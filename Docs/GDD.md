@@ -26,12 +26,18 @@
 8. Activación de la extracción.
 9. Escape o fracaso.
 
-Reglas de sesión: solo se entra desde el lobby (sin incorporación tardía). Si el host se desconecta, la partida termina y todos vuelven al lobby.
+Reglas de sesión:
+- Solo se entra desde el lobby (sin incorporación tardía).
+- Si el host se desconecta, la partida termina y todos vuelven al lobby (sin migración de host en v1.0).
+- **Reconexión:** un jugador que se cae dispone de una ventana de **60 segundos** para volver; se buscará recuperar su personaje, rol e inventario si el host sigue activo. Detalles técnicos pendientes.
 
 ## 3. Jugador: derribo, muerte y espectador
 - **Derribos antes que muertes.** Un ataque de criatura derriba; los compañeros pueden reanimar. El prototipo se centra en derribo y reanimación.
 - **Muerte definitiva sin reaparición** en v1.0.
-- El jugador eliminado entra en **modo espectador**, con reglas de información que no favorezcan a los supervivientes (detalle pendiente, ver §11).
+- El jugador eliminado entra en **modo espectador**, con reglas de información que no favorezcan a los supervivientes:
+  - Los espectadores **no pueden comunicarse** con jugadores vivos.
+  - No pueden transmitir información desconocida para los supervivientes.
+  - El alcance exacto de lo que puede observar un espectador está pendiente (ver §11).
 
 ## 4. Criaturas
 Criaturas de v1.0: **Rastreador, Observador, Residente, Trepador**. Detalle en [`design/CREATURES.md`](design/CREATURES.md).
@@ -44,7 +50,7 @@ Reglas fundamentales:
 5. Comportamientos variados; pueden equivocarse.
 6. La adaptación no castiga injustamente a jugadores habilidosos.
 7. **Sin memoria entre partidas** en v1.0: cada partida empieza con la memoria reiniciada.
-8. La **identidad** de la criatura es **desconocida** al inicio; el Investigador puede identificarla reuniendo evidencias.
+8. La **identidad** de la criatura es **desconocida** al inicio; el Investigador puede identificarla reuniendo **dos evidencias independientes** (evidencias concretas, condiciones y herramientas pendientes).
 9. **Ninguna criatura imita voces humanas** ni se hace pasar por un jugador.
 
 Composición:
@@ -58,7 +64,7 @@ Composición:
 - Tokens: una persecución activa a la vez; emboscadas con enfriamiento global.
 
 ## 6. Roles
-Sistema **híbrido**: ventajas, no exclusividad. Ningún rol es obligatorio. Detalle en [`design/ROLES.md`](design/ROLES.md). El diseño del **Comunicador está pendiente**.
+Sistema **híbrido**: ventajas, no exclusividad. Ningún rol es obligatorio. Detalle en [`design/ROLES.md`](design/ROLES.md). El **Comunicador** tiene aprobada su orientación (**coordinación del equipo**: repetidores, señales de emergencia, gestión de comunicaciones); sus habilidades, valores y limitaciones están pendientes.
 
 ## 7. Mapas
 v1.0: **Hospital abandonado**, **Laboratorio subterráneo**, **Estación de investigación forestal**.
@@ -77,6 +83,9 @@ Reglas oficiales (detalle en [`design/AUDIO_COMMUNICATION.md`](design/AUDIO_COMM
 5. Las criaturas **nunca imitan voces humanas** ni utilizan voces falsas para engañar a los jugadores.
 6. Los **pings de interfaz no** son estímulos perceptibles por las criaturas.
 7. Los **sonidos físicos** producidos por los jugadores **sí** pueden ser percibidos si están dentro del alcance de los sensores de la criatura.
+8. Las criaturas **no pueden escuchar el chat de voz** por proximidad.
+9. **Frases rápidas** predefinidas como alternativa al micrófono (p. ej. «Ven aquí», «Necesito ayuda», «Encontré algo», «No hagas ruido», «Estoy perdido», «Reagrupémonos»). No reproducen voces humanas. Diseño técnico y restricciones pendientes.
+10. Los **espectadores** no pueden comunicarse con jugadores vivos.
 
 ## 9. Rejugabilidad
 Selección de criaturas, combinaciones controladas, objetivos variables, eventos aleatorios, variantes de escenario, extracciones distintas, adaptación de las criaturas y dificultad dinámica. Composición mediante el **Run Composer** (determinista con semilla, en el host).
@@ -85,8 +94,9 @@ Selección de criaturas, combinaciones controladas, objetivos variables, eventos
 Ver [`SCOPE.md`](SCOPE.md).
 
 ## 11. Pendiente de definir
-- Diseño definitivo del **Comunicador** (D-11).
-- Reglas de información y de voz del **modo espectador**.
-- Si la **voz de proximidad** de los jugadores es un estímulo audible para las criaturas.
-- Proveedor técnico del chat de voz.
-- Reconexión de un jugador que se cae durante la partida.
+- **Comunicador** (D-11): habilidades definitivas, valores y limitaciones.
+- **Espectadores** (D-16): alcance exacto de observación.
+- **Investigador** (D-17): evidencias definitivas, condiciones de aparición y herramientas.
+- **Frases rápidas** (C-07): diseño técnico y restricciones.
+- **Reconexión** (T-21): detalles técnicos de recuperación.
+- Proveedor técnico del chat de voz (T-18).

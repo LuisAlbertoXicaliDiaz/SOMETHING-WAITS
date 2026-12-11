@@ -4,22 +4,24 @@
 > Las decisiones técnicas de arquitectura tienen además su ADR en [`decisions/`](decisions/).
 > Última actualización: 2026-12-10.
 
-Estados: **Aprobada** · **Pendiente** · **Propuesta** (recomendación técnica aún no confirmada) · **Sustituida**
+Estados: **Aprobada** · **Pendiente** · **Propuesta** (recomendación técnica aún no confirmada) · **Rechazada** · **Sustituida**
 
 ---
 
 ## A. Decisiones de diseño del handoff 001 (revisión cerrada)
 
-Resultado: **9 aprobadas · 1 pendiente**. Numeración tomada de [`handoff/PROMPT_CHATGPT_001.md`](handoff/PROMPT_CHATGPT_001.md) §9.
+Resultado al cerrar el handoff 001: **9 aprobadas · 1 pendiente** (D-11).
+Actualización del handoff 002: la **orientación** de D-11 queda aprobada; sus habilidades, valores y limitaciones siguen **pendientes**.
+Numeración tomada de [`handoff/PROMPT_CHATGPT_001.md`](handoff/PROMPT_CHATGPT_001.md) §9.
 
 | ID | Decisión | Estado | Detalle |
 |---|---|---|---|
 | D-06 | Máximo de criaturas simultáneas | **Aprobada** | Máximo **2 criaturas simultáneas** en v1.0. En solitario y en dificultades bajas, **una sola** criatura. |
-| D-07 | Identidad de la criatura | **Aprobada** | Al empezar la partida la identidad es **desconocida**. El **Investigador** puede identificarla reuniendo evidencias. |
+| D-07 | Identidad de la criatura | **Aprobada** | Al empezar la partida la identidad es **desconocida**. El **Investigador** puede identificarla reuniendo evidencias (ver D-17). |
 | D-08 | Derribos o muertes | **Aprobada** | **Derribos antes que muertes.** El prototipo se centra inicialmente en derribo y reanimación. |
-| D-09 | Reglas de muerte | **Aprobada** | **Muerte definitiva sin reaparición** en v1.0. El jugador eliminado accede a un **modo espectador**, sujeto a reglas de información que no favorezcan a los supervivientes. |
+| D-09 | Reglas de muerte | **Aprobada** | **Muerte definitiva sin reaparición** en v1.0. El jugador eliminado accede a un **modo espectador**, sujeto a reglas de información que no favorezcan a los supervivientes (ver D-16). |
 | D-10 | Memoria entre partidas | **Aprobada** | **Sin memoria entre partidas** en v1.0. Cada partida comienza con la memoria de las criaturas reiniciada; el aprendizaje ocurre durante la partida. |
-| D-11 | Rol Comunicador | **Pendiente** | El diseño definitivo **no está aprobado**. Propuesta actual: herramientas de coordinación, señales, repetidores y gestión de comunicaciones. Ver [`design/ROLES.md`](design/ROLES.md). |
+| D-11 | Rol Comunicador | **Aprobada (orientación)** · detalles **Pendientes** | Orientación aprobada: **coordinación del equipo**. Se considerarán repetidores, señales de emergencia y gestión de comunicaciones. **Pendiente:** habilidades definitivas, valores y limitaciones. Ver [`design/ROLES.md`](design/ROLES.md). |
 | D-12 | "Arrastre" del Trepador | **Aprobada** | **Descartado.** No se implementa en v1.0. |
 | D-13 | Trepador en el mapa forestal | **Aprobada** | **Limitado a interiores.** Sin escalada en árboles inicialmente; usa estructuras diseñadas para su navegación vertical. |
 | D-14 | Residente + Trepador | **Aprobada** | **Combinación prohibida** en la selección de criaturas de v1.0. Puede reconsiderarse tras pruebas de balance. |
@@ -33,9 +35,18 @@ Resultado: **9 aprobadas · 1 pendiente**. Numeración tomada de [`handoff/PROMP
 | C-02 | El chat de voz **no** es una herramienta exclusiva del Comunicador. | **Aprobada** |
 | C-03 | Ninguna criatura imita voces humanas, reproduce voces falsas de compañeros ni se hace pasar por un jugador. | **Aprobada** |
 | C-04 | Los pings de interfaz **no** son estímulos perceptibles por las criaturas. | **Aprobada** |
-| C-05 | Los sonidos físicos de los jugadores **sí** pueden ser percibidos si están dentro del alcance de los sensores de la criatura. | **Aprobada** |
+| C-05 | Los sonidos físicos de los jugadores **sí** pueden ser percibidos si están dentro del alcance de los sensores de la criatura. | **Aprobada** (se mantiene) |
+| C-06 | Las criaturas **no** pueden escuchar el chat de voz por proximidad. La propuesta "las criaturas oyen la voz de los jugadores" queda **Rechazada**. | **Aprobada** (handoff 002) |
+| C-07 | **Frases rápidas** predefinidas como alternativa al micrófono (p. ej. «Ven aquí», «Necesito ayuda», «Encontré algo», «No hagas ruido», «Estoy perdido», «Reagrupémonos»). **No** reproducen voces humanas. Diseño técnico y restricciones **pendientes**. | **Aprobada** (handoff 002) |
 
 Reglas completas: [`GDD.md` §8](GDD.md#8-audio-y-comunicación) y [`design/AUDIO_COMMUNICATION.md`](design/AUDIO_COMMUNICATION.md).
+
+## B2. Espectadores e Investigador (handoff 002)
+
+| ID | Decisión | Estado | Pendiente |
+|---|---|---|---|
+| D-16 | **Espectadores:** no pueden comunicarse con jugadores vivos ni transmitir información desconocida para los supervivientes. | **Aprobada** | Alcance exacto de lo que puede observar un espectador. |
+| D-17 | **Investigador:** identificar una criatura requiere **dos evidencias independientes**. | **Aprobada** | Evidencias definitivas, condiciones de aparición y herramientas. |
 
 ## C. Decisiones técnicas y de producción
 
@@ -46,6 +57,7 @@ Reglas completas: [`GDD.md` §8](GDD.md#8-audio-y-comunicación) y [`design/AUDI
 | T-03 | Netcode for GameObjects con **host autoritativo**; multijugador desde la Fase 1. | **Aprobada** (base del plan aceptado) | [ADR-0003](decisions/ADR-0003-netcode-host-autoritativo.md) |
 | T-16 | Si el host abandona o pierde conexión, **la partida termina y todos vuelven al lobby**. Sin migración de host en v1.0. | **Aprobada** | [ADR-0004](decisions/ADR-0004-desconexion-host.md) |
 | T-17 | **Sin incorporación tardía** en v1.0: solo se entra mientras la sesión está en el lobby. | **Aprobada** | [ADR-0005](decisions/ADR-0005-sin-incorporacion-tardia.md) |
+| T-21 | **Reconexión:** ventana de **60 segundos** para que un jugador que se cae vuelva a su partida. Se buscará recuperar personaje, rol e inventario **si el host sigue activo**. Sin migración de host en v1.0. Detalles técnicos de recuperación **pendientes**. | **Aprobada** | [ADR-0005](decisions/ADR-0005-sin-incorporacion-tardia.md) |
 | T-18 | Chat de voz por proximidad: **proveedor técnico** (Vivox, Steam Voice, Dissonance u otro). | **Pendiente** | [ADR-0006](decisions/ADR-0006-chat-de-voz-proximidad.md) |
 | T-19 | Navegación multicapa + **Red de Escalada** para el Trepador (en lugar de NavMesh en paredes y techos). | **Propuesta** (validar con prueba técnica) | [ADR-0008](decisions/ADR-0008-navegacion-multicapa.md) |
 | T-20 | **Modelo de luz jugable** en servidor (`LightService`). | **Propuesta** | [ADR-0009](decisions/ADR-0009-light-service.md) |
@@ -65,7 +77,19 @@ Reglas completas: [`GDD.md` §8](GDD.md#8-audio-y-comunicación) y [`design/AUDI
 
 ---
 
-## E. Historial de cambios del registro
+## E. Pendientes abiertos
+
+| Tema | Qué falta | Origen |
+|---|---|---|
+| Comunicador | Habilidades definitivas, valores y limitaciones | D-11 |
+| Espectadores | Alcance exacto de observación | D-16 |
+| Investigador | Evidencias definitivas, condiciones de aparición y herramientas | D-17 |
+| Frases rápidas | Diseño técnico y restricciones | C-07 |
+| Reconexión | Detalles técnicos de recuperación | T-21 |
+| Voz | Proveedor técnico | T-18 |
+| Producción | Arte; hardware objetivo y estilo visual; presupuesto | P-03, P-04, P-05 |
+
+## F. Historial de cambios del registro
 
 | Fecha | Cambio |
 |---|---|
@@ -73,3 +97,4 @@ Reglas completas: [`GDD.md` §8](GDD.md#8-audio-y-comunicación) y [`design/AUDI
 | 2026-12-10 | **Sustituida** la propuesta anterior "sin chat de voz integrado; comunicación solo por pings y texto" → ahora **chat de voz por proximidad aprobado** (C-01). Se mantiene la prohibición de imitación de voces. |
 | 2026-12-10 | **Sustituida** la propuesta anterior "Residente + Trepador condicional en dificultad alta" → ahora **prohibida** (D-14). |
 | 2026-12-10 | **Sustituida** la propuesta anterior "Arrastre como candidato" → ahora **descartado** (D-12). |
+| 2026-12-10 | Handoff 002: **Rechazada** la propuesta "las criaturas escuchan el chat de voz" (registrada como C-06). Aprobadas C-07 (frases rápidas), D-16 (espectadores), D-17 (Investigador), T-21 (reconexión 60 s) y la orientación de D-11 (Comunicador). C-05 se mantiene sin cambios. |

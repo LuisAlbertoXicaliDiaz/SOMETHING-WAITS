@@ -51,7 +51,7 @@ SOMETHING-WAITS/                  raíz Git = proyecto Unity
 - Se verifica con `Tests/EditMode/ArchitectureTests.cs`. Assemblies y namespaces: `SomethingWaits.<Módulo>`.
 
 ## 4. Red
-- Host autoritativo. Fin de partida si cae el host (ADR-0004). Sin incorporación tardía (ADR-0005).
+- Host autoritativo. Fin de partida si cae el host (ADR-0004). Sin incorporación tardía de jugadores nuevos, pero **reconexión en 60 s** para quien ya estaba en la partida (ADR-0005; detalles técnicos pendientes).
 - Replicación: estado crítico con `NetworkVariable`/RPC validadas; criaturas replican solo presentación; Red de Escalada replica tramo + progreso.
 - Pruebas: Multiplayer Play Mode (≤4 jugadores), builds independientes para 5–6, simulación de latencia y pérdida (Multiplayer Tools).
 
@@ -62,6 +62,9 @@ Ver [`design/CREATURES.md`](design/CREATURES.md), ADR-0007, ADR-0008, ADR-0009.
 
 ## 6. Voz por proximidad
 Aprobada en diseño; proveedor pendiente (ADR-0006). Módulo aislado; la lógica de criaturas no depende de él.
+- El audio de voz **nunca** se conecta a la percepción de las criaturas (C-06).
+- Los espectadores no emiten voz hacia los vivos (D-16).
+- Las frases rápidas (C-07) son un sistema aparte, sin voces humanas; diseño técnico pendiente.
 
 ## 7. Compilación y pruebas
 - `Tools/run-editmode-tests.ps1`: compila y ejecuta los tests EditMode en batch (el Editor debe estar cerrado). Resultados en `TestResults/`, log en `BuildLogs/`.

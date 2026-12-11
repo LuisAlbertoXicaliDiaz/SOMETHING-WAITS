@@ -11,11 +11,13 @@
 - Los dispositivos de comunicación podrán ampliar o estabilizar la comunicación.
 - **Ninguna criatura** imita voces humanas, reproduce voces falsas de compañeros ni se hace pasar por un jugador.
 - Los pings de interfaz no son estímulos perceptibles por las criaturas.
+- **Actualización 2026-12-10 (handoff 002):** las criaturas **no pueden escuchar** el chat de voz (C-06; propuesta contraria rechazada).
+- **Actualización 2026-12-10 (handoff 002):** los espectadores **no pueden comunicarse** con jugadores vivos (D-16).
 
 ## Pendiente
-- **Proveedor:** Vivox (Unity), Steam Voice, Dissonance (asset de pago) u otro. Criterios: espacialización/oclusión, soporte de canales de radio, coste, integración con NGO y Steam.
-- ¿La voz de los jugadores es un estímulo audible para las criaturas? **Sin decidir** (ver `design/AUDIO_COMMUNICATION.md`).
-- Reglas de voz para espectadores (D-09).
+- **Proveedor:** Vivox (Unity), Steam Voice, Dissonance (asset de pago) u otro. Criterios: espacialización/oclusión, soporte de canales de radio, coste, integración con NGO y Steam, y capacidad de separar el canal de espectadores del de los vivos.
 
 ## Consecuencias
 - La voz se integra como módulo aislado (`SomethingWaits.Voice` o dentro de `SomethingWaits.Net`), sin que la lógica de criaturas dependa de ella.
+- El audio de voz **nunca** se conecta al sistema de percepción de las criaturas.
+- Los espectadores no pueden emitir voz hacia los jugadores vivos.

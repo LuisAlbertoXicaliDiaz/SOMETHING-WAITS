@@ -20,6 +20,10 @@
 
 ## 3. Reglas a verificar en fases posteriores (no exhaustivo)
 - Solo se entra a la partida desde el lobby (ADR-0005).
+- Un jugador desconectado puede volver en 60 s y recupera personaje, rol e inventario si el host sigue activo; pasado ese tiempo, no (T-21).
+- Las criaturas no reaccionan al chat de voz (C-06).
+- Los espectadores no pueden comunicarse con los vivos (D-16).
+- La identificación de una criatura exige dos evidencias independientes (D-17).
 - Si cae el host, todos vuelven al lobby sin estados colgados (ADR-0004).
 - Ninguna RPC de cliente aplica resultados sin validación del host.
 - Las criaturas no reaccionan a pings de interfaz.

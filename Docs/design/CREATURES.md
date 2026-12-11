@@ -6,10 +6,11 @@
 ## 1. Reglas comunes (aprobadas)
 - Solo aprenden de lo percibido; sin omnisciencia; memoria limitada con deterioro y confianza.
 - **Sin memoria entre partidas** en v1.0.
-- **Identidad desconocida** al inicio; el Investigador la identifica con evidencias.
+- **Identidad desconocida** al inicio; el Investigador la identifica con **dos evidencias independientes** (D-17). Las evidencias concretas de cada criatura están pendientes.
 - **Derriban antes que matar.**
 - **No imitan voces humanas** ni se hacen pasar por jugadores. Producen solo sonidos propios (pasos, respiraciones, gruñidos, golpes, sonidos ambientales).
-- No perciben pings de interfaz. Sí perciben sonidos físicos de los jugadores dentro del alcance de sus sensores.
+- No perciben pings de interfaz ni **el chat de voz por proximidad** (C-06). Sí perciben sonidos físicos de los jugadores dentro del alcance de sus sensores.
+- La memoria nunca recibe información de espectadores (D-16) ni del chat de voz (C-06). Si las frases rápidas son perceptibles está pendiente (C-07).
 
 ## 2. Composición (aprobada)
 - Máximo **2 simultáneas**; **1** en solitario y dificultades bajas.
