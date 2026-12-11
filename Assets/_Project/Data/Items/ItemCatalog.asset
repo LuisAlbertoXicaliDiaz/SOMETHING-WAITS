@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: ItemCatalog
   m_EditorClassIdentifier: SomethingWaits.Inventory::SomethingWaits.Inventory.ItemCatalog
   items:
-  - {fileID: 11400000, guid: 3eb9c9f3c1e20ad41857e472e616e097, type: 2}
+  - {fileID: 11400000, guid: 3a807b8a9c059e4499d2f53140c9a2e1, type: 2}
   - {fileID: 11400000, guid: 30ed302c0f920bc42a976989298af5bd, type: 2}
-  - {fileID: 11400000, guid: aba863bdeef45ef4285e3ba58ea79bdb, type: 2}
+  - {fileID: 11400000, guid: 3448b67d1bb36f84b8085e1134036fa2, type: 2}
+  - {fileID: 11400000, guid: 6d19e9b6649f5ac44a736418d9b722af, type: 2}

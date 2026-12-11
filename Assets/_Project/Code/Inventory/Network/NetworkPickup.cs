@@ -87,6 +87,7 @@ namespace SomethingWaits.Inventory
             var inventory = InventoryOf(clientId);
             if (inventory == null || inventory.ServerTryAdd(itemId.Value) < 0) return;
             taken = true;
+            StimulusService.TryEmit(StimulusType.PickupItem, transform.position, clientId);
             PlayPickupSoundRpc(transform.position);
             NetworkObject.Despawn(destroy: !IsInScene);
         }

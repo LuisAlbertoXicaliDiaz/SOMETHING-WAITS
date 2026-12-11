@@ -8,7 +8,8 @@ namespace SomethingWaits.Inventory
 {
     /// <summary>
     /// Inventario del jugador. El host guarda el estado real (<see cref="InventoryModel"/>) y lo replica
-    /// en una lista que solo él escribe. El propietario elige hueco (1–4, rueda) localmente y pide soltar (G).
+    /// en una lista que solo él escribe. El propietario elige hueco (1–4, rueda) localmente y pide
+    /// usar (clic izquierdo), soltar (G) o cambiar la batería de la linterna (R).
     /// </summary>
     public sealed class PlayerInventory : NetworkBehaviour
     {
@@ -18,6 +19,8 @@ namespace SomethingWaits.Inventory
         [SerializeField] private NetworkObject pickupPrefab;
         [SerializeField] private Transform dropOrigin;
         [SerializeField] private float dropDistance = 0.9f;
+        [Tooltip("Objetos con los que aparece el jugador (handoff 003: linterna y una batería de repuesto).")]
+        [SerializeField] private ItemDefinition[] startingItems = new ItemDefinition[0];
 
         private readonly NetworkList<int> slots = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private InventoryModel model;
@@ -44,6 +47,9 @@ namespace SomethingWaits.Inventory
                 model.Clear();
                 slots.Clear();
                 for (int i = 0; i < model.Capacity; i++) slots.Add(InventoryModel.Empty);
+                if (catalog != null)
+                    foreach (var item in startingItems) if (item != null) ServerTryAdd(catalog.IdOf(item));
+                SyncEquipment();
             }
         }
 
@@ -78,6 +84,7 @@ namespace SomethingWaits.Inventory
                 if (kb.gKey.wasPressedThisFrame) RequestDrop(selectedSlot);
                 if (kb.rKey.wasPressedThisFrame) RequestUseBattery();
             }
+            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) RequestUseSelected();
             var mouse = Mouse.current;
             if (mouse != null)
             {
@@ -108,44 +115,103 @@ namespace SomethingWaits.Inventory
             ServerDrop(slot);
         }
 
-        /// <summary>Pide al host gastar una batería del inventario para recargar el equipo (linterna).</summary>
+        /// <summary>Pide al host usar el objeto del hueco elegido (linterna: encender; batería: recargar).</summary>
+        public void RequestUseSelected()
+        {
+            if (IsSpawned && GetItem(selectedSlot) != InventoryModel.Empty) UseSlotRpc(selectedSlot);
+        }
+
+        /// <summary>Pide al host cambiar la batería de la linterna con una del inventario.</summary>
         public void RequestUseBattery()
         {
             if (IsSpawned) UseBatteryRpc();
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void UseSlotRpc(int slot, RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
+            Reply(ServerUseSlot(slot));
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         private void UseBatteryRpc(RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
-            var result = ServerUseBattery();
-            if (result != BatteryUseResult.Ok) BatteryFeedbackRpc(result, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
+            Reply(ServerUseBattery());
+        }
+
+        private void Reply(ItemUseResult result)
+        {
+            if (Describe(result) != null) FeedbackRpc(result, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
         }
 
         [Rpc(SendTo.SpecifiedInParams)]
-        private void BatteryFeedbackRpc(BatteryUseResult result, RpcParams rpcParams) => PlayerFeedback.ShowLocal(Describe(result));
+        private void FeedbackRpc(ItemUseResult result, RpcParams rpcParams) => PlayerFeedback.ShowLocal(Describe(result));
 
-        public static string Describe(BatteryUseResult result) => result switch
+        public static string Describe(ItemUseResult result) => result switch
         {
-            BatteryUseResult.NoBattery => "No tienes baterías",
-            BatteryUseResult.AlreadyFull => "La linterna ya está cargada",
-            BatteryUseResult.NothingToRecharge => "No llevas nada que recargar",
+            ItemUseResult.NoBattery => "No tienes baterías",
+            ItemUseResult.AlreadyFull => "La linterna ya está cargada",
+            ItemUseResult.NotEquipped => EquipmentText.Describe(EquipmentUseResult.NotEquipped),
+            ItemUseResult.Recharging => EquipmentText.Describe(EquipmentUseResult.Busy),
+            ItemUseResult.FlashlightEmpty => EquipmentText.Describe(EquipmentUseResult.Empty),
+            ItemUseResult.UseKeyOnDoor => "Usa la llave en su puerta (E)",
+            ItemUseResult.UseOnTarget => "Llévalo a su sitio y pulsa E",
             _ => null,
         };
 
-        /// <summary>Solo host: gasta una batería y recarga el equipo del jugador.</summary>
-        public BatteryUseResult ServerUseBattery()
+        /// <summary>Solo host: usar el objeto de un hueco según su tipo.</summary>
+        public ItemUseResult ServerUseSlot(int slot)
         {
-            if (!IsServer) return BatteryUseResult.NothingToRecharge;
+            if (!IsServer || !model.IsValidSlot(slot)) return ItemUseResult.Nothing;
+            var item = catalog != null ? catalog.Get(model[slot]) : null;
+            if (item == null) return ItemUseResult.Nothing;
+            switch (item.Kind)
+            {
+                case ItemKind.Flashlight:
+                    var equipment = GetComponent<IHandEquipment>();
+                    if (equipment == null) return ItemUseResult.Nothing;
+                    return equipment.ServerUse() switch
+                    {
+                        EquipmentUseResult.Empty => ItemUseResult.FlashlightEmpty,
+                        EquipmentUseResult.Busy => ItemUseResult.Recharging,
+                        EquipmentUseResult.NotEquipped => ItemUseResult.NotEquipped,
+                        _ => ItemUseResult.Ok,
+                    };
+                case ItemKind.Battery: return ServerUseBattery();
+                case ItemKind.Key: return ItemUseResult.UseKeyOnDoor;
+                case ItemKind.Objective: return ItemUseResult.UseOnTarget;
+                default: return ItemUseResult.Nothing;
+            }
+        }
+
+        /// <summary>
+        /// Solo host: gasta una batería y empieza el cambio de batería (3 s) de la linterna.
+        /// La batería se gasta al empezar: no se puede reutilizar ni duplicar.
+        /// </summary>
+        public ItemUseResult ServerUseBattery()
+        {
+            if (!IsServer) return ItemUseResult.Nothing;
             var rechargeable = GetComponent<IRechargeable>();
-            if (rechargeable == null) return BatteryUseResult.NothingToRecharge;
+            if (rechargeable == null) return ItemUseResult.Nothing;
+            var equipment = GetComponent<IHandEquipment>();
+            if (equipment != null && !equipment.IsEquipped) return ItemUseResult.NotEquipped;
+            if (rechargeable.IsRecharging) return ItemUseResult.Recharging;
             int batteryId = FindItemOfKind(ItemKind.Battery);
-            if (batteryId == InventoryModel.Empty) return BatteryUseResult.NoBattery;
-            if (!rechargeable.ServerCanRecharge) return BatteryUseResult.AlreadyFull;
+            if (batteryId == InventoryModel.Empty) return ItemUseResult.NoBattery;
+            if (!rechargeable.ServerCanRecharge) return ItemUseResult.AlreadyFull;
 
             ServerTryConsume(batteryId);
-            rechargeable.ServerRecharge(1f);
-            return BatteryUseResult.Ok;
+            rechargeable.ServerBeginRecharge(1f);
+            return ItemUseResult.Ok;
+        }
+
+        /// <summary>Solo host: avisa al equipo (linterna) de si el jugador lleva su objeto.</summary>
+        private void SyncEquipment()
+        {
+            var equipment = GetComponent<IHandEquipment>();
+            if (IsServer && equipment != null) equipment.ServerSetEquipped(FindItemOfKind(ItemKind.Flashlight) != InventoryModel.Empty);
         }
 
         /// <summary>Id del primer objeto del tipo indicado que hay en el inventario (replicado).</summary>
@@ -184,6 +250,7 @@ namespace SomethingWaits.Inventory
             if (slot < 0) return -1;
             slots[slot] = itemId;
             ServerItemAdded?.Invoke(this, itemId);
+            SyncEquipment();
             return slot;
         }
 
@@ -196,6 +263,7 @@ namespace SomethingWaits.Inventory
             model.TryRemoveAt(slot);
             slots[slot] = InventoryModel.Empty;
             ServerItemRemoved?.Invoke(this, itemId);
+            SyncEquipment();
             return true;
         }
 
@@ -209,11 +277,13 @@ namespace SomethingWaits.Inventory
             model.TryRemoveAt(slot);
             slots[slot] = InventoryModel.Empty;
             ServerItemRemoved?.Invoke(this, itemId);
+            SyncEquipment();
 
             var instance = Instantiate(pickupPrefab, DropPosition(), Quaternion.Euler(0f, transform.eulerAngles.y, 0f));
             var pickup = instance.GetComponent<NetworkPickup>();
             pickup.ServerSetItem(itemId);
             instance.Spawn(destroyWithScene: true);
+            StimulusService.TryEmit(StimulusType.DropItem, instance.transform.position, OwnerClientId);
             return pickup;
         }
 
@@ -235,11 +305,16 @@ namespace SomethingWaits.Inventory
         }
     }
 
-    public enum BatteryUseResult : byte
+    public enum ItemUseResult : byte
     {
         Ok = 0,
-        NoBattery = 1,
-        AlreadyFull = 2,
-        NothingToRecharge = 3,
+        Nothing = 1,
+        NoBattery = 2,
+        AlreadyFull = 3,
+        NotEquipped = 4,
+        Recharging = 5,
+        FlashlightEmpty = 6,
+        UseKeyOnDoor = 7,
+        UseOnTarget = 8,
     }
 }

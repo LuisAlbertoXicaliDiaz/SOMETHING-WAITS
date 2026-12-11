@@ -9,9 +9,9 @@
 |---|---|---|---|
 | 1. Controlador y red | **Implementado** | EditMode 35/35 · PlayMode 4/4 | **Parcial**: 2 jugadores conectan y se ven (usuario, MPPM). Resto de §4 sin confirmar |
 | 2. Interacción | **Implementado** | EditMode 42/42 · PlayMode 11/11 | **Hecha**: el usuario confirma que todo funciona (MPPM, 2 jugadores) |
-| 3. Inventario | **Implementado** | EditMode 51/51 · PlayMode 19/19 | **Parcial**: funciona (usuario); recoger era difícil → corregido (§10), pendiente de reprobar |
-| 4. Linterna y batería | **Implementado** | EditMode 57/57 · PlayMode 24/24 | **Pendiente** (§12) |
-| 5. Estímulos | Pendiente | — | — |
+| 3. Inventario | **Implementado, corregido** (§13) | EditMode 51/51 · PlayMode 19/19 (tras la corrección: ver Hito 5) | **Parcial**: funciona (usuario); recoger era difícil → corregido (§10). Los objetos del handoff (§13) están sin probar a mano |
+| 4. Linterna y batería | **Implementado, corregido** (§13) | EditMode 57/57 · PlayMode 24/24 (tras la corrección: ver Hito 5) | **Pendiente** (§12) |
+| 5. Estímulos (+ corrección 3-4) | **Implementado** | EditMode 81/81 · PlayMode 35/35 | **Pendiente** (§15) |
 | 6. Greybox | Pendiente | — | — |
 | 7. Misión y extracción | Pendiente | — | — |
 | 8. Integración y QA | Pendiente | — | — |
@@ -131,21 +131,24 @@ Con host y Player 2 conectados como en §4, id al tabique del fondo (al norte de
 - El host guarda el inventario real y lo replica en una lista que solo él escribe.
 - Recoger: el host comprueba distancia y hueco libre, añade el objeto y lo retira de la red **en la misma operación**. Un segundo intento sobre el mismo objeto se ignora: no hay duplicados.
 - Soltar (G): RPC que solo puede invocar el dueño del inventario (permiso de Netcode + comprobación del remitente). El host crea un objeto de red nuevo en el suelo, delante del jugador (o a sus pies si hay pared).
-- Llave: si quien abre la puerta roja lleva la *Llave roja*, el host quita la cerradura, gasta la llave y abre en la misma acción.
+- Llave: si quien abre la puerta roja lleva la *Llave*, el host quita la cerradura, gasta la llave y abre en la misma acción.
 - Los objetos de la escena se retiran de la red sin destruirse y se ocultan en todos los equipos (recomendación de Netcode); los soltados sí se destruyen.
 - Test de autoridad (criterio 12): recorre todas las variables replicadas de la escena y del jugador y exige que solo el host pueda escribirlas, salvo `PlayerMotor.crouching` (propuesta T-22).
 
 **Objetos de prototipo** (para probar el sistema; **no** son decisiones de contenido de v1.0):
 
-| Objeto | Tipo | Uso en la Fase 1 |
-|---|---|---|
-| Llave roja | Llave | Abre la puerta roja (se gasta) |
-| Batería | Batería | Recargará la linterna (Hito 4) |
-| Muestra | Objetivo | Objeto de misión genérico (Hito 7) |
+Objetos de prueba del handoff 003 §1.3 (corregidos en el Hito 5, ver §13):
 
-En la escena hay 5 objetos (llave, 2 baterías, 2 muestras) delante del punto de aparición, entre dos líneas amarillas: uno más que huecos, para probar el inventario lleno.
+| Id | Objeto | Tipo | Uso en la Fase 1 |
+|---:|---|---|---|
+| 1 | Linterna | Linterna | Sin ella en el inventario no hay luz. Usarla la enciende/apaga |
+| 2 | Batería | Batería | Cambia la batería de la linterna (3 s) |
+| 3 | Llave | Llave | Abre la puerta roja (se gasta) |
+| 4 | Fusible | Objetivo | Objeto de misión (se llevará al generador en el Hito 7) |
 
-**Controles:** E recoger · 1–4 o rueda elegir hueco · G soltar el hueco elegido.
+Cada jugador aparece con **Linterna y una Batería** (handoff §1.4). En la escena hay 5 objetos (llave, 2 baterías, 2 fusibles) delante del punto de aparición, entre dos líneas amarillas: con los 2 iniciales caben 2 más, y el tercero prueba el inventario lleno.
+
+**Controles:** E recoger · 1–4 o rueda elegir hueco · **clic izquierdo usar el objeto elegido** · G soltar el hueco elegido.
 
 **Limitaciones:** el objeto elegido no se ve en la mano ni lo ven los demás; no hay objetos pesados (rol Logística) ni apilado; los objetos soltados no tienen físicas (caen al suelo por rayo).
 
@@ -199,14 +202,17 @@ Sin arte final (excluido en la Fase 1); solo legibilidad y ambiente del greybox:
 **Comportamiento:**
 - Empieza apagada y llena. Solo gasta encendida.
 - Por debajo del 20 % la luz se debilita (hasta el 45 %); por debajo del 8 % parpadea; a 0 se apaga sola y no se enciende ("Sin batería: pulsa R para cambiarla").
-- R gasta una batería del inventario y deja la carga al 100 %. Con la linterna casi llena (≥ 99 %) no gasta la batería ("La linterna ya está cargada"); sin baterías avisa ("No tienes baterías").
+- R (o usar la Batería) gasta una batería **al empezar** y tarda 3 s; durante el cambio la linterna está apagada y no se enciende; al terminar queda al 100 %. Con la linterna casi llena (≥ 99 %) no gasta la batería ("La linterna ya está cargada"); sin baterías avisa ("No tienes baterías"). *(Corregido en el Hito 5; antes era instantáneo.)*
+- Solo funciona si el jugador lleva el objeto Linterna: al soltarla se apaga, y si se suelta durante un cambio de batería, el cambio se cancela y la batería se pierde.
 - Sombras solo en la linterna propia (coste de render con varios jugadores); los demás ven el haz sin sombras.
 
 **Parámetros de prototipo** (`Data/Players/FlashlightSettings_Prototype.asset`):
 
 | Parámetro | Valor | Origen |
 |---|---:|---|
-| Duración de una batería | 240 s (4 min) | Claude Code (provisional) |
+| Duración de una batería | 360 s (6 min) | Handoff 003 (corregido; antes 240 s por error, §13) |
+| Tiempo de cambio de batería | 3 s | Handoff 003 |
+| Baterías de repuesto al aparecer | 1 | Handoff 003 |
 | Umbral bajo / crítico | 20 % / 8 % | Claude Code (provisional) |
 | Intensidad mínima antes de apagarse | 45 % | Claude Code (provisional) |
 | Recarga por batería | 100 % | Claude Code (provisional) |
@@ -214,7 +220,7 @@ Sin arte final (excluido en la Fase 1); solo legibilidad y ambiente del greybox:
 
 **Escena:** la sala del norte (tras las tres puertas) tiene techo y la luz ambiente es más baja: bajo techo está a oscuras y hace falta la linterna. Al aire libre ilumina el sol de atardecer.
 
-**Limitaciones:** la linterna no se ve como objeto en la mano (solo el haz); no se puede soltar ni prestar; el papel de la luz con las criaturas llegará con `LightService` (fuera de la Fase 1).
+**Limitaciones:** la linterna no se ve como objeto en la mano (solo el haz). La carga pertenece al jugador, no al objeto: si alguien suelta su linterna y otro la recoge, el segundo usa su propia carga (simplificación de prototipo); el papel de la luz con las criaturas llegará con `LightService` (fuera de la Fase 1).
 
 ## 12. Pruebas manuales del Hito 4 (pendientes)
 
@@ -222,6 +228,77 @@ Sin arte final (excluido en la Fase 1); solo legibilidad y ambiente del greybox:
 - [ ] El haz del otro jugador sube y baja cuando mira arriba y abajo.
 - [ ] La sala del norte está oscura y se recorre bien con la linterna.
 - [ ] La barra baja con la linterna encendida y se queda quieta apagada.
-- [ ] Con una batería recogida, R recarga al 100 % y la batería desaparece del inventario; sin baterías aparece el aviso.
+- [ ] Con la batería inicial, R (o clic con la Batería elegida) apaga la linterna, muestra "Cambiando batería..." 3 s y la deja al 100 %; la batería desaparece al empezar. Sin baterías aparece el aviso.
+- [ ] Soltar la linterna (G con el hueco 1): el haz se apaga, el indicador desaparece y F dice "No llevas la linterna". Recogerla la devuelve.
 - [ ] (Opcional, largo) Dejarla encendida hasta el final: se atenúa, parpadea y se apaga.
 - [ ] Repetir desde el cliente.
+
+## 13. Desviación de los Hitos 3 y 4 y su corrección
+
+**Qué pasó:** tras una compactación del contexto, Claude Code perdió los valores exactos del handoff 003 e implementó los Hitos 3 y 4 con valores propios. Se detectó al preparar el Hito 5 y se corrigió antes de continuar. Para evitar que se repita, el encargo completo está guardado literalmente en `Docs/handoff/PROMPT_CHATGPT_003.md`.
+
+| Aspecto | Implementado por error | Handoff 003 | Estado |
+|---|---|---|---|
+| Objetos de prueba | Llave roja, Batería, Muestra | Linterna, Batería, Llave, Fusible | Corregido |
+| Linterna como objeto | No existía | Objeto del inventario | Corregido: sin ella no hay luz |
+| Utilizar objeto | No existía | Función del inventario | Corregido: clic izquierdo |
+| Duración de la batería | 240 s | 6 min (360 s) | Corregido |
+| Batería de repuesto inicial | Ninguna | Una | Corregido |
+| Recarga | Instantánea | 3 s | Corregido |
+
+Los ids de red cambian (Linterna 1, Batería 2, Llave 3, Fusible 4). Los assets de prototipo se regeneran con el builder.
+
+## 14. Hito 5 — Estímulos de ruido
+
+| Módulo | Elementos |
+|---|---|
+| World/Stimuli | `StimulusType`, `Stimulus` (secuencia, tipo, intensidad, posición, jugador responsable, tiempo), `StimulusSettings` (tabla 0–100), `StimulusLog` (registro circular con consultas por radio y tiempo), `IStimulusAttenuation` + `NoAttenuation` + `LinearDistanceAttenuation`, `StimulusService`, `IStealthMovement` |
+| World/Interaction | Emisores en `NetworkDoor` (lenta/rápida), `NetworkSwitch`, `NetworkGenerator`; nuevo `NetworkNoiseMaker` (panel metálico) |
+| Inventory | Recoger y soltar emiten estímulo |
+| Players/Noise | `FootstepClassifier` (lógica pura) y `PlayerNoiseEmitter` (pasos, solo en el host) |
+| DebugTools | `StimulusDebugOverlay` (F2) |
+
+**Reglas:**
+- Solo el host registra estímulos. `StimulusService.TryEmit` no hace nada en un cliente, y las acciones lo llaman **después** de validarlas, así que un cliente no puede inventar ruido.
+- Pasos: el host los deduce de lo que **observa** (velocidad de la posición replicada y estado de agachado), no de lo que declara el cliente. Ir agachado más rápido de lo permitido cuenta como caminar o correr.
+- Puerta: si quien la mueve va agachado, gira despacio (1.4 s) y suena más bajo → *puerta lenta* (8); si no → *puerta rápida* (20). El estado se replica para que todos vean el mismo giro.
+- **No hay estímulos de voz, pings ni frases rápidas** (C-04, C-06, handoff). Un test comprueba que esos tipos no existen.
+- **No está conectado con criaturas.** Para el futuro quedan: el registro consultable por radio y tiempo, y la regla de atenuación intercambiable (`IStimulusAttenuation`), donde irán distancia, obstáculos y percepción por criatura.
+
+**Intensidades** (`Data/World/StimulusSettings_Prototype.asset`, configurables):
+
+| Acción | Intensidad | Origen |
+|---|---:|---|
+| Caminar | 10 | Handoff 003 |
+| Agacharse | 3 | Handoff 003 |
+| Correr | 25 | Handoff 003 |
+| Abrir puerta lentamente | 8 | Handoff 003 |
+| Abrir puerta rápidamente | 20 | Handoff 003 |
+| Recoger objeto | 5 | Handoff 003 |
+| Golpear estructura | 35 | Handoff 003 |
+| Activar maquinaria | 45 | Handoff 003 |
+| Soltar objeto | 5 | Claude Code (provisional, fuera de la tabla) |
+| Interruptor | 6 | Claude Code (provisional, fuera de la tabla) |
+| Intervalo de pasos caminar / correr / agachado | 0.5 / 0.35 / 0.8 s | Claude Code (provisional) |
+| Velocidad mínima para pasos | 0.5 m/s | Claude Code (provisional) |
+| Regla de distancia provisional | alcance = intensidad × 0.6 m (caminar 6 m, correr 15 m, maquinaria 27 m) | Claude Code (provisional; solo depuración) |
+| Registro | últimos 256 estímulos | Claude Code (provisional) |
+
+**Depuración (F2, solo en el host):** lista de los últimos 12 estímulos (antigüedad, tipo, intensidad, jugador) y marcas en pantalla en su origen durante 3 s con el alcance de la regla provisional. En la vista de escena del Editor, esferas con ese alcance.
+
+**Escena:** panel metálico gris en el tabique (x = −12) que se golpea con E.
+
+**Otros cambios:** el `CharacterController` del jugador usa `minMoveDistance = 0`. Con el valor por defecto (1 mm), si un frame dura muy poco el desplazamiento agachado no llega al mínimo y el jugador no se mueve. Lo detectó el test de pasos.
+
+**Limitaciones:** los estímulos no tienen sonido propio nuevo (se usan los sonidos existentes); no hay obstáculos en la regla de distancia; los pasos no distinguen superficies.
+
+## 15. Pruebas manuales del Hito 5 y de la corrección (pendientes)
+
+- [ ] El inventario empieza con Linterna (hueco 1) y Batería (hueco 2), en host y cliente.
+- [ ] Clic izquierdo con la Linterna elegida la enciende y apaga; con la Llave o el Fusible aparece una pista.
+- [ ] En el host, F2 muestra la lista. Caminar, correr y agacharse generan *Caminar 10*, *Correr 25* y *Agachado 3*; quieto no genera nada.
+- [ ] Los pasos del **cliente** aparecen en el F2 del host con su número de cliente.
+- [ ] Abrir la puerta normal de pie → *Puerta rápida 20*; agachado → *Puerta lenta 8*, y el giro es más lento en las dos pantallas.
+- [ ] Recoger → *Recoger 5*; soltar → *Soltar 5*; generador → *Maquinaria 45*; panel metálico → *Golpe estructura 35*; interruptor → *Interruptor 6*.
+- [ ] Hablar por un chat de voz externo o pulsar teclas no relacionadas no genera estímulos.
+- [ ] En el cliente, F2 indica que solo está disponible en el host.

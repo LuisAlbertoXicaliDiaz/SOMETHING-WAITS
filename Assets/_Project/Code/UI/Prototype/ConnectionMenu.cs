@@ -123,7 +123,7 @@ namespace SomethingWaits.UI
             DrawSessionInfo(nm, identity);
             if (motor != null) DrawStamina(motor);
             if (inventory != null) DrawInventory(inventory);
-            if (flashlight != null) DrawFlashlight(flashlight, inventory);
+            if (flashlight != null && flashlight.IsEquipped) DrawFlashlight(flashlight, inventory);
             if (IsPlaying) DrawCrosshair(interactor);
             if (showDebug && motor != null) DrawDebug(motor);
             if (!IsPlaying) DrawPause();
@@ -180,7 +180,7 @@ namespace SomethingWaits.UI
             }
 
             var selectedItem = catalog != null ? catalog.Get(inventory.GetItem(inventory.SelectedSlot)) : null;
-            string caption = selectedItem != null ? $"{selectedItem.DisplayName}    G soltar" : "1-4 / rueda: elegir hueco";
+            string caption = selectedItem != null ? $"{selectedItem.DisplayName}    clic usar · G soltar" : "1-4 / rueda: elegir hueco";
             HudSkin.Shadowed(new Rect(0, y + size + HudSkin.S(8), Screen.width, HudSkin.S(24)), caption,
                 HudSkin.Label(selectedItem != null ? 16 : 13, selectedItem != null ? HudSkin.Text : HudSkin.TextDim, TextAnchor.MiddleCenter));
         }
@@ -197,7 +197,8 @@ namespace SomethingWaits.UI
             Color color = flashlight.IsCritical ? HudSkin.Danger : flashlight.IsLow ? HudSkin.Accent : HudSkin.Text;
             float dim = flashlight.IsOn ? 1f : 0.55f;
 
-            string title = flashlight.IsOn ? "Linterna" : "Linterna (apagada)";
+            string title = flashlight.IsRecharging ? $"Cambiando batería... {flashlight.RechargeRemaining:0.0} s"
+                : flashlight.IsOn ? "Linterna" : "Linterna (apagada)";
             HudSkin.Shadowed(new Rect(x - HudSkin.S(140), y - HudSkin.S(6), HudSkin.S(140) + barW, HudSkin.S(20)),
                 $"{title}  {charge * 100f:0}%", HudSkin.Label(14, new Color(color.r, color.g, color.b, dim), TextAnchor.MiddleRight));
 
@@ -261,7 +262,7 @@ namespace SomethingWaits.UI
         private void DrawPause()
         {
             HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), HudSkin.Overlay);
-            float w = HudSkin.S(380), h = HudSkin.S(450);
+            float w = HudSkin.S(400), h = HudSkin.S(490);
             var panel = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f - HudSkin.S(40), w, h);
             HudSkin.Rect(panel, HudSkin.Panel);
             HudSkin.Rect(new Rect(panel.x, panel.y, panel.width, HudSkin.S(3)), HudSkin.Accent);
@@ -271,7 +272,7 @@ namespace SomethingWaits.UI
             GUILayout.Label("Pausa", HudSkin.Label(26, HudSkin.Text, TextAnchor.MiddleCenter, bold: true));
             GUILayout.Label("La partida sigue en marcha", HudSkin.Label(13, HudSkin.TextDim, TextAnchor.MiddleCenter));
             GUILayout.Space(HudSkin.S(16));
-            GUILayout.Label("WASD  mover\nShift  correr\nC  agacharse\nE  usar / recoger\nF  linterna\nR  cambiar batería\n1-4 · rueda  elegir hueco\nG  soltar\nF1  depuración", HudSkin.Label(15, HudSkin.TextDim));
+            GUILayout.Label("WASD  mover\nShift  correr\nC  agacharse\nE  usar / recoger\nF  linterna\nR  cambiar batería\nClic  usar objeto elegido\n1-4 · rueda  elegir hueco\nG  soltar\nF1  depuración · F2  estímulos (host)", HudSkin.Label(15, HudSkin.TextDim));
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Reanudar  (Esc)", HudSkin.Button)) PlayerCameraRig.SetCursorLocked(true);
             GUILayout.Space(HudSkin.S(8));

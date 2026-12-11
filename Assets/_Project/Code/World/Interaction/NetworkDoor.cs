@@ -14,16 +14,21 @@ namespace SomethingWaits.World
         [SerializeField] private Vector2 doorSize = new Vector2(1.2f, 2.2f);
         [SerializeField] private float openAngle = -100f;
         [SerializeField, Min(0.05f)] private float swingSeconds = 0.6f;
+        [Tooltip("Giro al abrir/cerrar con cuidado (agachado): más lento y silencioso.")]
+        [SerializeField, Min(0.05f)] private float slowSwingSeconds = 1.4f;
         [SerializeField] private bool startLocked;
 
         private readonly NetworkVariable<bool> isOpen = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> isLocked = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<bool> movedSlowly = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private Quaternion closedRotation;
         private float currentAngle;
         private static readonly Collider[] OverlapBuffer = new Collider[8];
 
         public bool IsOpen => isOpen.Value;
+        /// <summary>El último movimiento fue cuidadoso (agachado): giro lento y estímulo "puerta lenta".</summary>
+        public bool MovedSlowly => movedSlowly.Value;
         public override bool IsLocked => isLocked.Value;
         public Vector2 DoorSize => doorSize;
 
@@ -44,13 +49,14 @@ namespace SomethingWaits.World
 
         public override void OnNetworkDespawn() => isOpen.OnValueChanged -= OnOpenChanged;
 
-        private void OnOpenChanged(bool previous, bool current) => PlaySound(ProceduralSounds.Thunk);
+        private void OnOpenChanged(bool previous, bool current) => PlaySound(ProceduralSounds.Thunk, movedSlowly.Value ? 0.35f : 1f);
 
         private void Update()
         {
             float target = isOpen.Value ? openAngle : 0f;
             if (Mathf.Approximately(currentAngle, target)) return;
-            currentAngle = Mathf.MoveTowards(currentAngle, target, Mathf.Abs(openAngle) / swingSeconds * Time.deltaTime);
+            float seconds = movedSlowly.Value ? slowSwingSeconds : swingSeconds;
+            currentAngle = Mathf.MoveTowards(currentAngle, target, Mathf.Abs(openAngle) / seconds * Time.deltaTime);
             ApplyAngle();
         }
 
@@ -69,7 +75,23 @@ namespace SomethingWaits.World
             return InteractionResult.Ok;
         }
 
-        protected override void ServerInteract(ulong clientId) => isOpen.Value = !isOpen.Value;
+        protected override void ServerInteract(ulong clientId)
+        {
+            // Con cuidado (agachado) la puerta se mueve despacio y hace menos ruido (handoff 003: 8 frente a 20).
+            bool slow = IsSneaking(clientId);
+            movedSlowly.Value = slow;
+            isOpen.Value = !isOpen.Value;
+            StimulusService.TryEmit(slow ? StimulusType.DoorSlow : StimulusType.DoorFast, DoorwayCenter, clientId);
+        }
+
+        private bool IsSneaking(ulong clientId)
+        {
+            if (!NetworkManager.ConnectedClients.TryGetValue(clientId, out var client) || client.PlayerObject == null) return false;
+            var stealth = client.PlayerObject.GetComponent<IStealthMovement>();
+            return stealth != null && stealth.IsSneaking;
+        }
+
+        public Vector3 DoorwayCenter => transform.TransformPoint(new Vector3(doorSize.x * 0.5f, doorSize.y * 0.5f, 0f));
 
         /// <summary>Solo host: cerrar/abrir la cerradura (lo usarán llaves y misiones).</summary>
         public void ServerSetLocked(bool locked)

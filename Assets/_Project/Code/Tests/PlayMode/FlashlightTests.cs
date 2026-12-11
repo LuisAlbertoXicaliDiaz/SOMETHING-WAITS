@@ -86,33 +86,73 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator BatteryFromInventoryRechargesAndIsConsumed()
+        public IEnumerator StartsEquippedWithOneSpareBattery()
         {
-            // Sin baterías.
-            inventory.RequestUseBattery();
-            yield return Frames(3);
-            Assert.That(messages, Has.Some.EqualTo("No tienes baterías"));
+            Assert.IsTrue(flashlight.IsEquipped, "Lleva la linterna en el inventario");
+            Assert.AreEqual(1, inventory.CountOfKind(ItemKind.Battery), "Handoff 003: una batería de repuesto");
+            yield return null;
+        }
 
-            // Coger una batería del suelo.
-            var pickup = Find<NetworkPickup>("Pickup_Bateria_A");
-            yield return TeleportLocal(new Vector3(pickup.transform.position.x, 0.05f, -11.2f));
-            Assert.AreEqual(InteractionResult.Ok, pickup.ServerTryInteract(LocalClientId));
-            yield return Frames(2);
-            Assert.AreEqual(1, inventory.CountOfKind(ItemKind.Battery));
-
-            // Con la linterna llena no se gasta.
-            messages.Clear();
+        [UnityTest]
+        public IEnumerator FullFlashlightKeepsTheBattery()
+        {
             inventory.RequestUseBattery();
             yield return Frames(3);
             Assert.AreEqual(1, inventory.CountOfKind(ItemKind.Battery), "Llena: la batería se conserva");
             Assert.That(messages, Has.Some.EqualTo("La linterna ya está cargada"));
+        }
 
-            // Casi vacía: se recarga y la batería se gasta.
+        [UnityTest]
+        public IEnumerator RechargeTakesThreeSecondsAndConsumesTheBattery()
+        {
+            yield return Toggle();
             flashlight.ServerSetCharge(0.1f);
             inventory.RequestUseBattery();
             yield return Frames(3);
-            Assert.AreEqual(1f, flashlight.Charge01, 1e-4f);
-            Assert.AreEqual(0, inventory.CountOfKind(ItemKind.Battery));
+
+            Assert.IsTrue(flashlight.IsRecharging, "Empieza el cambio de batería");
+            Assert.IsFalse(flashlight.IsOn, "Se apaga mientras se cambia");
+            Assert.AreEqual(0, inventory.CountOfKind(ItemKind.Battery), "La batería se gasta al empezar: no se puede duplicar");
+            Assert.AreEqual(0.1f, flashlight.Charge01, 0.01f, "Aún no está recargada");
+
+            yield return Toggle();
+            Assert.IsFalse(flashlight.IsOn, "No se enciende durante el cambio");
+
+            yield return new WaitForSeconds(flashlight.Settings.RechargeSeconds);
+            Assert.IsFalse(flashlight.IsRecharging);
+            Assert.AreEqual(1f, flashlight.Charge01, 1e-3f, "Recargada al terminar los 3 s");
+
+            messages.Clear();
+            inventory.RequestUseBattery();
+            yield return Frames(3);
+            Assert.That(messages, Has.Some.EqualTo("No tienes baterías"), "No hay recarga gratuita sin batería");
+        }
+
+        [UnityTest]
+        public IEnumerator DroppingTheFlashlightTurnsItOff()
+        {
+            yield return Toggle();
+            Assert.IsTrue(flashlight.IsOn);
+
+            inventory.RequestDrop(0); // hueco 1: linterna
+            yield return Frames(3);
+            Assert.IsFalse(flashlight.IsEquipped);
+            Assert.IsFalse(flashlight.IsOn, "Sin la linterna en el inventario no hay luz");
+
+            messages.Clear();
+            yield return Toggle();
+            Assert.IsFalse(flashlight.IsOn);
+            Assert.That(messages, Has.Some.EqualTo("No llevas la linterna"));
+        }
+
+        [UnityTest]
+        public IEnumerator UsingTheSelectedItemTogglesTheFlashlight()
+        {
+            inventory.Select(0);
+            yield return new WaitForSeconds(flashlight.Settings.ToggleCooldownSeconds + 0.05f);
+            inventory.RequestUseSelected();
+            yield return Frames(3);
+            Assert.IsTrue(flashlight.IsOn, "Usar el objeto Linterna la enciende");
         }
 
         [UnityTest]

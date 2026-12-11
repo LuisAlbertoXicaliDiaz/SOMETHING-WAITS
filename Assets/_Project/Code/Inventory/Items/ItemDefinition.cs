@@ -8,6 +8,7 @@ namespace SomethingWaits.Inventory
         Key = 1,
         Battery = 2,
         Objective = 3,
+        Flashlight = 4,
     }
 
     /// <summary>Datos de un tipo de objeto. El id lo asigna el catálogo y es lo que viaja por red.</summary>

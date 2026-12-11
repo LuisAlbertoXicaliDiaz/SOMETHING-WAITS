@@ -5,17 +5,13 @@ using UnityEngine.InputSystem;
 
 namespace SomethingWaits.Players
 {
-    public enum FlashlightFeedback : byte
-    {
-        Empty = 1,
-    }
-
     /// <summary>
-    /// Linterna del jugador. El host decide si está encendida y cuánta batería queda (lo que cuenta
-    /// para el juego); cada equipo solo dibuja la luz a partir de ese estado (ADR-0009, propuesta).
-    /// El propietario pide encender/apagar con F.
+    /// Linterna del jugador. Solo funciona si lleva el objeto "Linterna" en el inventario.
+    /// El host decide si está encendida, cuánta batería queda y el cambio de batería (3 s);
+    /// cada equipo solo dibuja la luz a partir de ese estado (ADR-0009, propuesta).
+    /// El propietario pide encender/apagar con F (o usando el objeto en el inventario).
     /// </summary>
-    public sealed class PlayerFlashlight : NetworkBehaviour, IRechargeable
+    public sealed class PlayerFlashlight : NetworkBehaviour, IRechargeable, IHandEquipment
     {
         private const float ChargeSyncInterval = 0.25f;
 
@@ -25,14 +21,20 @@ namespace SomethingWaits.Players
 
         private readonly NetworkVariable<bool> isOn = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<float> charge = new(1f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<bool> equipped = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<float> rechargeRemaining = new(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private FlashlightModel model;
         private float syncTimer;
         private float lastToggleTime = float.NegativeInfinity;
+        private float pendingRecharge;
         private float flickerSeed;
 
         public FlashlightSettings Settings => settings;
         public bool IsOn => isOn.Value;
+        public bool IsEquipped => equipped.Value;
+        public bool IsRecharging => rechargeRemaining.Value > 0f;
+        public float RechargeRemaining => rechargeRemaining.Value;
         public float Charge01 => IsServer && model != null ? model.Charge : charge.Value;
         public bool IsLow => Charge01 < settings.LowThreshold;
         public bool IsCritical => Charge01 < settings.CriticalThreshold;
@@ -60,6 +62,7 @@ namespace SomethingWaits.Players
                 model.SetCharge(1f);
                 charge.Value = 1f;
                 isOn.Value = false;
+                rechargeRemaining.Value = 0f;
             }
             // Sombras solo en la linterna propia (coste de render con varios jugadores).
             if (beam != null) beam.shadows = IsOwner ? LightShadows.Soft : LightShadows.None;
@@ -91,6 +94,18 @@ namespace SomethingWaits.Players
 
         private void ServerTick(float dt)
         {
+            if (rechargeRemaining.Value > 0f)
+            {
+                float left = Mathf.Max(0f, rechargeRemaining.Value - dt);
+                if (left <= 0f)
+                {
+                    model.Recharge(pendingRecharge);
+                    pendingRecharge = 0f;
+                    charge.Value = model.Charge;
+                }
+                rechargeRemaining.Value = left;
+            }
+
             model.Tick(dt, isOn.Value);
             if (isOn.Value && model.IsEmpty) isOn.Value = false;
 
@@ -132,24 +147,24 @@ namespace SomethingWaits.Players
         private void ToggleRpc(RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
-            if (!ServerToggle()) FeedbackRpc(FlashlightFeedback.Empty, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
+            var result = ServerUse();
+            if (EquipmentText.Describe(result) != null) FeedbackRpc(result, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
         }
 
         [Rpc(SendTo.SpecifiedInParams)]
-        private void FeedbackRpc(FlashlightFeedback feedback, RpcParams rpcParams)
-        {
-            if (feedback == FlashlightFeedback.Empty) PlayerFeedback.ShowLocal("Sin batería: pulsa R para cambiarla");
-        }
+        private void FeedbackRpc(EquipmentUseResult result, RpcParams rpcParams) => PlayerFeedback.ShowLocal(EquipmentText.Describe(result));
 
-        /// <summary>Solo host. Devuelve false si se intentó encender sin batería.</summary>
-        public bool ServerToggle()
+        /// <summary>Solo host: encender/apagar con todas las comprobaciones.</summary>
+        public EquipmentUseResult ServerUse()
         {
-            if (!IsServer) return false;
-            if (Time.time - lastToggleTime < settings.ToggleCooldownSeconds) return true;
-            if (!isOn.Value && model.IsEmpty) return false;
+            if (!IsServer) return EquipmentUseResult.Busy;
+            if (!equipped.Value) return EquipmentUseResult.NotEquipped;
+            if (IsRecharging) return EquipmentUseResult.Busy;
+            if (Time.time - lastToggleTime < settings.ToggleCooldownSeconds) return EquipmentUseResult.Ok; // pulsación repetida: se ignora
+            if (!isOn.Value && model.IsEmpty) return EquipmentUseResult.Empty;
             lastToggleTime = Time.time;
             isOn.Value = !isOn.Value;
-            return true;
+            return EquipmentUseResult.Ok;
         }
 
         /// <summary>Solo host: fija la carga (pruebas, misiones).</summary>
@@ -160,15 +175,30 @@ namespace SomethingWaits.Players
             charge.Value = model.Charge;
         }
 
+        // ---------------- IHandEquipment ----------------
+
+        public void ServerSetEquipped(bool value)
+        {
+            if (!IsServer || equipped.Value == value) return;
+            equipped.Value = value;
+            if (value) return;
+            // Sin el objeto: se apaga y se cancela un cambio de batería en curso (la batería ya se gastó).
+            isOn.Value = false;
+            rechargeRemaining.Value = 0f;
+            pendingRecharge = 0f;
+        }
+
         // ---------------- IRechargeable ----------------
 
-        public bool ServerCanRecharge => IsServer && model.Charge < 0.99f;
+        public bool ServerCanRecharge => IsServer && equipped.Value && !IsRecharging && model.Charge < 0.99f;
 
-        public void ServerRecharge(float amount01)
+        public bool ServerBeginRecharge(float amount01)
         {
-            if (!IsServer) return;
-            model.Recharge(amount01);
-            charge.Value = model.Charge;
+            if (!ServerCanRecharge) return false;
+            isOn.Value = false; // se apaga para cambiar la batería
+            pendingRecharge = amount01;
+            rechargeRemaining.Value = Mathf.Max(0.01f, settings.RechargeSeconds);
+            return true;
         }
 
         // ---------------- Luz lógica ----------------

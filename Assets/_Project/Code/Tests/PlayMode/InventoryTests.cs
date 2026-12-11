@@ -14,7 +14,7 @@ namespace SomethingWaits.Tests.PlayMode
     /// <summary>Hito 3: inventario de 4 huecos validado por el host.</summary>
     public class InventoryTests : HostSceneFixture
     {
-        private const int Key = 1, Battery = 2, Sample = 3; // ids del catálogo de prototipo
+        private const int Flashlight = 1, Battery = 2, Key = 3, Fuse = 4; // ids del catálogo de prototipo (handoff 003)
         private const float PickupZ = -11.2f;
 
         private PlayerInventory inventory;
@@ -47,9 +47,19 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator PlayerStartsWithFlashlightAndSpareBattery()
+        {
+            // Handoff 003 §1.4: linterna y una batería de repuesto.
+            Assert.AreEqual(4, inventory.Capacity);
+            Assert.AreEqual(Flashlight, inventory.GetItem(0));
+            Assert.AreEqual(Battery, inventory.GetItem(1));
+            Assert.AreEqual(InventoryModel.Empty, inventory.GetItem(2));
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator PickingUpMovesItemToInventoryAndRemovesItFromWorld()
         {
-            Assert.AreEqual(4, inventory.Capacity);
             yield return GoTo("Pickup_Bateria_A");
             var pickup = Find<NetworkPickup>("Pickup_Bateria_A");
             Assert.AreEqual(Battery, pickup.ItemId);
@@ -57,7 +67,7 @@ namespace SomethingWaits.Tests.PlayMode
             pickup.RequestInteract();
             yield return Frames(3);
 
-            Assert.AreEqual(Battery, inventory.GetItem(0));
+            Assert.AreEqual(Battery, inventory.GetItem(2), "Va al primer hueco libre");
             Assert.IsFalse(pickup.IsSpawned, "El objeto deja de existir en la red");
             Assert.IsFalse(pickup.gameObject.activeInHierarchy, "y desaparece del suelo");
             CollectionAssert.IsEmpty(rejections);
@@ -94,8 +104,8 @@ namespace SomethingWaits.Tests.PlayMode
         [UnityTest]
         public IEnumerator AimAssistDoesNotSeeThroughWalls()
         {
-            yield return GoTo("Pickup_Muestra_A");
-            var pickup = Find<NetworkPickup>("Pickup_Muestra_A");
+            yield return GoTo("Pickup_Fusible_A");
+            var pickup = Find<NetworkPickup>("Pickup_Fusible_A");
             var interactor = player.GetComponent<SomethingWaits.Players.PlayerInteractor>();
 
             // Muro bajo entre el jugador y el objeto, colocado solo para la prueba.
@@ -111,8 +121,8 @@ namespace SomethingWaits.Tests.PlayMode
         [UnityTest]
         public IEnumerator SimultaneousRequestsDoNotDuplicate()
         {
-            yield return GoTo("Pickup_Muestra_A");
-            var pickup = Find<NetworkPickup>("Pickup_Muestra_A");
+            yield return GoTo("Pickup_Fusible_A");
+            var pickup = Find<NetworkPickup>("Pickup_Fusible_A");
 
             var first = pickup.ServerTryInteract(LocalClientId);
             var second = pickup.ServerTryInteract(LocalClientId);
@@ -120,13 +130,14 @@ namespace SomethingWaits.Tests.PlayMode
 
             Assert.AreEqual(InteractionResult.Ok, first);
             Assert.AreNotEqual(InteractionResult.Ok, second);
-            Assert.AreEqual(1, CountOf(Sample), "Un objeto nunca acaba dos veces en el inventario");
+            Assert.AreEqual(1, CountOf(Fuse), "Un objeto nunca acaba dos veces en el inventario");
         }
 
         [UnityTest]
         public IEnumerator FullInventoryRejectsFifthItem()
         {
-            foreach (var name in new[] { "Pickup_LlaveRoja", "Pickup_Bateria_A", "Pickup_Bateria_B", "Pickup_Muestra_A" })
+            // Ya lleva linterna y batería: caben dos más.
+            foreach (var name in new[] { "Pickup_Llave", "Pickup_Fusible_A" })
             {
                 yield return GoTo(name);
                 Assert.AreEqual(InteractionResult.Ok, Find<NetworkPickup>(name).ServerTryInteract(LocalClientId), name);
@@ -134,47 +145,47 @@ namespace SomethingWaits.Tests.PlayMode
             }
             Assert.IsTrue(inventory.IsFull);
 
-            yield return GoTo("Pickup_Muestra_B");
-            var fifth = Find<NetworkPickup>("Pickup_Muestra_B");
+            yield return GoTo("Pickup_Fusible_B");
+            var fifth = Find<NetworkPickup>("Pickup_Fusible_B");
             fifth.RequestInteract();
             yield return Frames(3);
 
-            Assert.IsTrue(fifth != null && fifth.IsSpawned, "El quinto objeto sigue en el suelo");
+            Assert.IsTrue(fifth != null && fifth.IsSpawned, "El objeto que no cabe sigue en el suelo");
             CollectionAssert.AreEqual(new[] { InteractionResult.InventoryFull }, rejections);
         }
 
         [UnityTest]
         public IEnumerator DroppingCreatesPickupThatCanBeTakenAgain()
         {
-            yield return GoTo("Pickup_Bateria_B");
-            Find<NetworkPickup>("Pickup_Bateria_B").ServerTryInteract(LocalClientId);
+            yield return GoTo("Pickup_Fusible_B");
+            Find<NetworkPickup>("Pickup_Fusible_B").ServerTryInteract(LocalClientId);
             yield return Frames(2);
-            Assert.AreEqual(Battery, inventory.GetItem(0));
+            Assert.AreEqual(Fuse, inventory.GetItem(2));
 
-            inventory.Select(0);
-            inventory.RequestDrop(0);
+            inventory.Select(2);
+            inventory.RequestDrop(2);
             yield return Frames(3);
 
-            Assert.AreEqual(InventoryModel.Empty, inventory.GetItem(0), "El hueco queda vacío");
+            Assert.AreEqual(InventoryModel.Empty, inventory.GetItem(2), "El hueco queda vacío");
             var dropped = Object.FindObjectsByType<NetworkPickup>(FindObjectsSortMode.None)
-                .Where(p => p.IsSpawned && p.ItemId == Battery)
+                .Where(p => p.IsSpawned && p.ItemId == Fuse && p.name != "Pickup_Fusible_A")
                 .OrderBy(p => Vector3.Distance(p.transform.position, player.transform.position))
                 .FirstOrDefault();
-            Assert.IsNotNull(dropped, "Aparece un objeto de red con la misma batería");
+            Assert.IsNotNull(dropped, "Aparece un objeto de red con el mismo fusible");
             Assert.Less(Vector3.Distance(dropped.transform.position, player.transform.position), 1.5f, "Cae delante del jugador");
             Assert.Less(Mathf.Abs(dropped.transform.position.y), 0.05f, "Cae al suelo");
 
             yield return new WaitForSeconds(0.4f);
             Assert.AreEqual(InteractionResult.Ok, dropped.ServerTryInteract(LocalClientId));
             yield return Frames(2);
-            Assert.AreEqual(1, CountOf(Battery));
+            Assert.AreEqual(1, CountOf(Fuse));
         }
 
         [UnityTest]
         public IEnumerator RedKeyOpensLockedDoorAndIsConsumed()
         {
-            yield return GoTo("Pickup_LlaveRoja");
-            Find<NetworkPickup>("Pickup_LlaveRoja").ServerTryInteract(LocalClientId);
+            yield return GoTo("Pickup_Llave");
+            Find<NetworkPickup>("Pickup_Llave").ServerTryInteract(LocalClientId);
             yield return Frames(2);
             Assert.AreEqual(1, CountOf(Key));
 
@@ -219,6 +230,7 @@ namespace SomethingWaits.Tests.PlayMode
             {
                 "PlayerInventory.slots", "NetworkPickup.itemId", "NetworkDoor.isOpen", "NetworkDoor.isLocked",
                 "NetworkSwitch.isOn", "NetworkGenerator.state", "PlayerFlashlight.isOn", "PlayerFlashlight.charge",
+                "PlayerFlashlight.equipped", "PlayerFlashlight.rechargeRemaining", "NetworkDoor.movedSlowly",
             });
             yield return null;
         }

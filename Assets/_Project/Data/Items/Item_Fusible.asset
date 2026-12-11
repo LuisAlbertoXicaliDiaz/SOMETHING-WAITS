@@ -10,9 +10,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 53148e5d0d4784c4f9b69c346a6d2d9d, type: 3}
-  m_Name: Item_LlaveRoja
+  m_Name: Item_Fusible
   m_EditorClassIdentifier: SomethingWaits.Inventory::SomethingWaits.Inventory.ItemDefinition
-  displayName: Llave roja
-  kind: 1
-  color: {r: 0.85, g: 0.22, b: 0.18, a: 1}
-  size: {x: 0.32, y: 0.07, z: 0.14}
+  displayName: Fusible
+  kind: 3
+  color: {r: 0.3, g: 0.8, b: 0.75, a: 1}
+  size: {x: 0.12, y: 0.28, z: 0.12}

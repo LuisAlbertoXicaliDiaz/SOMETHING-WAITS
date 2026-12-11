@@ -3,6 +3,7 @@
     "rootNamespace": "SomethingWaits.DebugTools.Editor",
     "references": [
         "SomethingWaits.Core",
+        "SomethingWaits.DebugTools",
         "SomethingWaits.Net",
         "SomethingWaits.World",
         "SomethingWaits.Players",

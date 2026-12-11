@@ -79,6 +79,7 @@ namespace SomethingWaits.World
             {
                 runningAt = Time.time + startupSeconds;
                 state.Value = startupSeconds <= 0f ? GeneratorState.Running : GeneratorState.Starting;
+                StimulusService.TryEmit(StimulusType.Machinery, transform.position, clientId);
             }
             else
             {

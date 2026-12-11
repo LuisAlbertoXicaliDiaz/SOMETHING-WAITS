@@ -102,14 +102,16 @@ namespace SomethingWaits.Tests.EditMode.Inventory
         }
 
         [Test]
-        public void PrototypeCatalogHasKeyBatteryAndSample()
+        public void PrototypeCatalogMatchesHandoffTestItems()
         {
+            // Handoff 003 §1.3: Linterna, Batería, Llave, Fusible.
             var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemCatalog>("Assets/_Project/Data/Items/ItemCatalog.asset");
             Assert.IsNotNull(catalog);
-            Assert.AreEqual(3, catalog.Count);
-            Assert.AreEqual(ItemKind.Key, catalog.Get(1).Kind);
-            Assert.AreEqual(ItemKind.Battery, catalog.Get(2).Kind);
-            Assert.AreEqual(ItemKind.Objective, catalog.Get(3).Kind);
+            Assert.AreEqual(4, catalog.Count);
+            Assert.AreEqual(("Linterna", ItemKind.Flashlight), (catalog.Get(1).DisplayName, catalog.Get(1).Kind));
+            Assert.AreEqual(("Batería", ItemKind.Battery), (catalog.Get(2).DisplayName, catalog.Get(2).Kind));
+            Assert.AreEqual(("Llave", ItemKind.Key), (catalog.Get(3).DisplayName, catalog.Get(3).Kind));
+            Assert.AreEqual(("Fusible", ItemKind.Objective), (catalog.Get(4).DisplayName, catalog.Get(4).Kind));
         }
     }
 }

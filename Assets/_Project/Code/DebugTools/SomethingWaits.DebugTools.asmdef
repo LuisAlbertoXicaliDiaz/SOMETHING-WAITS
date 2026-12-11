@@ -5,7 +5,9 @@
         "SomethingWaits.Core",
         "SomethingWaits.World",
         "SomethingWaits.Creatures.Core",
-        "SomethingWaits.Director"
+        "SomethingWaits.Director",
+        "Unity.Netcode.Runtime",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

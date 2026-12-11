@@ -215,6 +215,7 @@ GameObject:
   - component: {fileID: 4310539329717705869}
   - component: {fileID: 608967604074756099}
   - component: {fileID: 670654706648992473}
+  - component: {fileID: 828747257974091492}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -262,7 +263,7 @@ CharacterController:
   m_SlopeLimit: 45
   m_StepOffset: 0.3
   m_SkinWidth: 0.03
-  m_MinMoveDistance: 0.001
+  m_MinMoveDistance: 0
   m_Center: {x: 0, y: 0.9, z: 0}
 --- !u!114 &3565910874538446453
 MonoBehaviour:
@@ -467,6 +468,22 @@ MonoBehaviour:
   pickupPrefab: {fileID: 6036851699373425464, guid: d6d970521bb8bb740b8cac2d4044961e, type: 3}
   dropOrigin: {fileID: 5846045849705200605}
   dropDistance: 0.9
+  startingItems:
+  - {fileID: 11400000, guid: 3a807b8a9c059e4499d2f53140c9a2e1, type: 2}
+  - {fileID: 11400000, guid: 30ed302c0f920bc42a976989298af5bd, type: 2}
+--- !u!114 &828747257974091492
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5135760270117530953}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5fb4aecbf6e335c46b9c430b48ce7ff9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SomethingWaits.Players::SomethingWaits.Players.PlayerNoiseEmitter
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1 &5362868555775799125
 GameObject:
   m_ObjectHideFlags: 0

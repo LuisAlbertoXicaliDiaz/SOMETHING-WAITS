@@ -60,6 +60,10 @@ namespace SomethingWaits.World
 
         public override string GetPrompt() => isOn.Value ? "Apagar interruptor" : "Encender interruptor";
 
-        protected override void ServerInteract(ulong clientId) => isOn.Value = !isOn.Value;
+        protected override void ServerInteract(ulong clientId)
+        {
+            isOn.Value = !isOn.Value;
+            StimulusService.TryEmit(StimulusType.Switch, transform.position, clientId);
+        }
     }
 }

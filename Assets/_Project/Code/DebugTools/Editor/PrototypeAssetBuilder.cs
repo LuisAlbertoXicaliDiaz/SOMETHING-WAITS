@@ -1,4 +1,5 @@
 using System.IO;
+using SomethingWaits.DebugTools;
 using SomethingWaits.Inventory;
 using SomethingWaits.Net;
 using SomethingWaits.Players;
@@ -27,6 +28,7 @@ namespace SomethingWaits.DebugTools.Editor
         public const string SceneFolder = "Assets/_Project/Scenes";
         public const string MovementSettingsPath = DataFolder + "/MovementSettings_Prototype.asset";
         public const string FlashlightSettingsPath = DataFolder + "/FlashlightSettings_Prototype.asset";
+        public const string StimulusSettingsPath = "Assets/_Project/Data/World/StimulusSettings_Prototype.asset";
         public const string PlayerPrefabPath = PrefabFolder + "/Player.prefab";
         public const string NetworkTestScenePath = SceneFolder + "/Proto_NetworkTest.unity";
         public const string ItemFolder = "Assets/_Project/Data/Items";
@@ -48,7 +50,7 @@ namespace SomethingWaits.DebugTools.Editor
         private static readonly Color FogColor = new Color(0.11f, 0.12f, 0.15f);
 
         private static ItemCatalog catalog;
-        private static ItemDefinition keyItem;
+        private static ItemDefinition flashlightItem, batteryItem, keyItem, fuseItem;
 
         [MenuItem("SOMETHING WAITS/Prototipo/Regenerar assets")]
         public static void BuildAll()
@@ -58,6 +60,7 @@ namespace SomethingWaits.DebugTools.Editor
             EnsureFolder(SceneFolder);
             EnsureFolder(ItemFolder);
             EnsureFolder(ItemPrefabFolder);
+            EnsureFolder("Assets/_Project/Data/World");
 
             var settings = GetOrCreateMovementSettings();
             catalog = GetOrCreateCatalog();
@@ -92,29 +95,34 @@ namespace SomethingWaits.DebugTools.Editor
 
         private static ItemCatalog GetOrCreateCatalog()
         {
-            // Objetos de PROTOTIPO: sirven para probar el inventario; no son decisiones de contenido de v1.0.
-            keyItem = GetOrCreateItem("Item_LlaveRoja", "Llave roja", ItemKind.Key, new Color(0.85f, 0.22f, 0.18f), new Vector3(0.32f, 0.07f, 0.14f));
-            var battery = GetOrCreateItem("Item_Bateria", "Batería", ItemKind.Battery, new Color(0.95f, 0.80f, 0.22f), new Vector3(0.13f, 0.26f, 0.13f));
-            var sample = GetOrCreateItem("Item_Muestra", "Muestra", ItemKind.Objective, new Color(0.30f, 0.80f, 0.75f), new Vector3(0.18f, 0.24f, 0.18f));
+            // Objetos de prueba del handoff 003 (§1.3): Linterna, Batería, Llave y Fusible.
+            // Son datos de PROTOTIPO generados: el orden fija los ids de red (1–4).
+            flashlightItem = WriteItem("Item_Linterna", "Linterna", ItemKind.Flashlight, new Color(0.22f, 0.24f, 0.28f), new Vector3(0.1f, 0.1f, 0.3f));
+            batteryItem = WriteItem("Item_Bateria", "Batería", ItemKind.Battery, new Color(0.95f, 0.80f, 0.22f), new Vector3(0.13f, 0.26f, 0.13f));
+            keyItem = WriteItem("Item_Llave", "Llave", ItemKind.Key, new Color(0.85f, 0.22f, 0.18f), new Vector3(0.32f, 0.07f, 0.14f));
+            fuseItem = WriteItem("Item_Fusible", "Fusible", ItemKind.Objective, new Color(0.30f, 0.80f, 0.75f), new Vector3(0.12f, 0.28f, 0.12f));
 
             var cat = AssetDatabase.LoadAssetAtPath<ItemCatalog>(CatalogPath);
             if (cat == null)
             {
                 cat = ScriptableObject.CreateInstance<ItemCatalog>();
                 AssetDatabase.CreateAsset(cat, CatalogPath);
-                SetArray(cat, "items", new Object[] { keyItem, battery, sample });
             }
+            SetArray(cat, "items", new Object[] { flashlightItem, batteryItem, keyItem, fuseItem });
             cat.AssignIds();
+            EditorUtility.SetDirty(cat);
             return cat;
         }
 
-        private static ItemDefinition GetOrCreateItem(string file, string displayName, ItemKind kind, Color color, Vector3 size)
+        private static ItemDefinition WriteItem(string file, string displayName, ItemKind kind, Color color, Vector3 size)
         {
             string path = $"{ItemFolder}/{file}.asset";
             var item = AssetDatabase.LoadAssetAtPath<ItemDefinition>(path);
-            if (item != null) return item; // No pisamos ajustes hechos a mano.
-            item = ScriptableObject.CreateInstance<ItemDefinition>();
-            AssetDatabase.CreateAsset(item, path);
+            if (item == null)
+            {
+                item = ScriptableObject.CreateInstance<ItemDefinition>();
+                AssetDatabase.CreateAsset(item, path);
+            }
             var so = new SerializedObject(item);
             so.FindProperty("displayName").stringValue = displayName;
             so.FindProperty("kind").enumValueIndex = (int)kind;
@@ -180,6 +188,8 @@ namespace SomethingWaits.DebugTools.Editor
             try
             {
                 var controller = root.AddComponent<CharacterController>();
+                // 0: con fps altos los pasos agachado (1.8 m/s) quedan por debajo del mínimo por defecto (1 mm) y no se mueve.
+                controller.minMoveDistance = 0f;
                 controller.radius = 0.35f;
                 controller.height = settings.StandingHeight;
                 controller.center = new Vector3(0f, settings.StandingHeight * 0.5f, 0f);
@@ -270,6 +280,10 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(inventory, "catalog", catalog);
                 SetRef(inventory, "pickupPrefab", pickupPrefab.GetComponent<NetworkObject>());
                 SetRef(inventory, "dropOrigin", pivot.transform);
+                SetArray(inventory, "startingItems", new Object[] { flashlightItem, batteryItem }); // handoff 003: linterna + 1 batería de repuesto
+
+                // Estímulos de pasos (Hito 5): los calcula el host a partir del movimiento observado.
+                root.AddComponent<PlayerNoiseEmitter>();
 
                 return PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
             }
@@ -350,6 +364,12 @@ namespace SomethingWaits.DebugTools.Editor
             };
             var prefabList = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(NetworkPrefabsListPath);
             if (prefabList != null) nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(prefabList);
+            // Estímulos (Hito 5): servicio central del host y su herramienta de depuración (F2).
+            var stimulusGo = new GameObject("StimulusService");
+            var stimulusService = stimulusGo.AddComponent<StimulusService>();
+            SetRef(stimulusService, "settings", GetOrCreate<StimulusSettings>(StimulusSettingsPath));
+            stimulusGo.AddComponent<StimulusDebugOverlay>();
+
             var session = netGo.AddComponent<SessionService>();
             SetRef(session, "spawnPoints", spawnSet);
             var menu = netGo.AddComponent<ConnectionMenu>();
@@ -418,6 +438,8 @@ namespace SomethingWaits.DebugTools.Editor
             BuildDoor(interactables, "Door_Powered", new Vector3(4f - gap * 0.5f, 0f, z), gap, doorH, locked: false, power: generator);
             Lamp(interactables, "Lamp_PoweredDoor", new Vector3(4f, 2.7f, z - 0.4f), generator);
 
+            BuildNoisePanel(interactables, new Vector3(-12f, 1.2f, z - 0.2f));
+
             var sw = BuildSwitch(interactables, new Vector3(-8f, 1.3f, z - 0.2f));
             Lamp(interactables, "Lamp_Switch", new Vector3(-8f, 2.7f, z - 0.4f), sw);
         }
@@ -445,6 +467,23 @@ namespace SomethingWaits.DebugTools.Editor
             SetBool(door, "startLocked", locked);
             if (power != null) SetRef(door, "requiredPower", power);
             return door;
+        }
+
+        /// <summary>Panel metálico que se golpea con E: estímulo "Golpear estructura" (35).</summary>
+        private static void BuildNoisePanel(Transform parent, Vector3 position)
+        {
+            var root = new GameObject("Panel_Metalico");
+            root.transform.SetParent(parent, false);
+            root.transform.position = position;
+            root.AddComponent<NetworkObject>();
+            var audio = AddAudio(root);
+            var plate = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            plate.name = "Plate";
+            plate.transform.SetParent(root.transform, false);
+            plate.transform.localScale = new Vector3(1.2f, 1.2f, 0.06f);
+            Tint(plate, new Color(0.55f, 0.58f, 0.62f));
+            var maker = root.AddComponent<NetworkNoiseMaker>();
+            SetRef(maker, "audioSource", audio);
         }
 
         private static NetworkSwitch BuildSwitch(Transform parent, Vector3 position)
@@ -587,23 +626,24 @@ namespace SomethingWaits.DebugTools.Editor
         }
 
         // ---------------- Zona de objetos (Hito 3) ----------------
-        // Delante del punto de aparición: una llave roja, dos baterías y dos muestras (5 objetos para 4 huecos).
+        // Delante del punto de aparición: llave, dos baterías y dos fusibles. Cada jugador ya lleva
+        // linterna y batería, así que caben 2 más: el tercero prueba el inventario lleno.
         private static void BuildPickupArea(Transform geometry, GameObject pickupPrefab)
         {
             var root = new GameObject("Pickups").transform;
-            var items = new (string name, int catalogIndex, float x)[]
+            var items = new (string name, ItemDefinition item, float x)[]
             {
-                ("Pickup_LlaveRoja", 1, -4f), ("Pickup_Bateria_A", 2, -2f), ("Pickup_Bateria_B", 2, -0.5f),
-                ("Pickup_Muestra_A", 3, 1f), ("Pickup_Muestra_B", 3, 2.5f),
+                ("Pickup_Llave", keyItem, -4f), ("Pickup_Bateria_A", batteryItem, -2f), ("Pickup_Bateria_B", batteryItem, -0.5f),
+                ("Pickup_Fusible_A", fuseItem, 1f), ("Pickup_Fusible_B", fuseItem, 2.5f),
             };
             const float z = -10f;
-            foreach (var (name, index, x) in items)
+            foreach (var (name, item, x) in items)
             {
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(pickupPrefab);
                 go.name = name;
                 go.transform.SetParent(root, false);
                 go.transform.position = new Vector3(x, 0f, z);
-                SetRef(go.GetComponent<NetworkPickup>(), "initialItem", catalog.Get(index));
+                SetRef(go.GetComponent<NetworkPickup>(), "initialItem", item);
             }
             Marking(geometry, "Mark_Pickups_Front", new Vector3(-0.75f, 0f, z - 0.8f), new Vector2(8f, 0.08f));
             Marking(geometry, "Mark_Pickups_Back", new Vector3(-0.75f, 0f, z + 0.8f), new Vector2(8f, 0.08f));

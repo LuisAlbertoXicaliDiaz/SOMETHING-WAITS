@@ -1,3 +1,4 @@
+using SomethingWaits.World;
 using Unity.Netcode;
 using Unity.Netcode.Components;
 using UnityEngine;
@@ -11,7 +12,7 @@ namespace SomethingWaits.Players
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     [RequireComponent(typeof(NetworkTransform))]
-    public sealed class PlayerMotor : NetworkBehaviour
+    public sealed class PlayerMotor : NetworkBehaviour, IStealthMovement
     {
         [SerializeField] private MovementSettings settings;
         [SerializeField] private PlayerInputReader input;
@@ -43,6 +44,8 @@ namespace SomethingWaits.Players
         public float Stamina01 => stamina?.Value ?? 1f;
         public bool IsExhausted => stamina?.IsExhausted ?? false;
         public bool IsCrouching => crouching.Value;
+        /// <summary>IStealthMovement: agachado cuenta como moverse con cuidado.</summary>
+        public bool IsSneaking => crouching.Value;
         public float HorizontalSpeed => horizontalVelocity.magnitude;
 
         private void Awake()
