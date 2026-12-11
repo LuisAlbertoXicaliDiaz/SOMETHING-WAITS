@@ -12,8 +12,12 @@ namespace SomethingWaits.Players
     {
         [SerializeField] private PlayerInputReader input;
         [SerializeField] private Transform viewPoint;
-        [SerializeField, Min(0.5f)] private float range = 2.5f;
+        [SerializeField, Min(0.5f)] private float range = 2.8f;
+        [Tooltip("Radio de la ayuda al apuntado: detecta objetos cercanos al centro de la pantalla aunque no estén justo debajo.")]
+        [SerializeField, Min(0f)] private float aimAssistRadius = 0.25f;
         [SerializeField] private LayerMask mask = ~0;
+
+        private static readonly RaycastHit[] Hits = new RaycastHit[16];
 
         public NetworkInteractable Target { get; private set; }
         public string Prompt => Target != null ? Target.GetPrompt() : null;
@@ -40,10 +44,68 @@ namespace SomethingWaits.Players
         public NetworkInteractable FindTarget()
         {
             if (viewPoint == null) return null;
-            // El rayo nace dentro de la cápsula propia, que no lo bloquea.
-            if (!Physics.Raycast(viewPoint.position, viewPoint.forward, out var hit, range, mask, QueryTriggerInteraction.Ignore))
-                return null;
-            return hit.collider.GetComponentInParent<NetworkInteractable>();
+            var ray = new Ray(viewPoint.position, viewPoint.forward);
+
+            // 1) Rayo exacto. Incluye triggers: los objetos recogibles tienen una zona de detección amplia.
+            //    Al mirar hacia abajo el rayo toca la cápsula propia: se ignoran siempre los colliders del jugador.
+            if (TryNearest(Physics.RaycastNonAlloc(ray, Hits, range, mask, QueryTriggerInteraction.Collide), out var hit))
+            {
+                var exact = hit.collider.GetComponentInParent<NetworkInteractable>();
+                if (exact != null) return exact;
+            }
+
+            // 2) Ayuda al apuntado: un rayo grueso busca el interactuable más centrado en la vista,
+            //    siempre que haya línea de visión directa hasta él (no atraviesa paredes).
+            if (aimAssistRadius <= 0f) return null;
+            int n = Physics.SphereCastNonAlloc(ray, aimAssistRadius, Hits, range, mask, QueryTriggerInteraction.Collide);
+            NetworkInteractable best = null;
+            Collider bestCollider = null;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                var h = Hits[i];
+                if (h.distance <= 0f || h.collider.transform.IsChildOf(transform)) continue;
+                var candidate = h.collider.GetComponentInParent<NetworkInteractable>();
+                if (candidate == null) continue;
+                Vector3 toCenter = h.collider.bounds.center - ray.origin;
+                float offAxis = Vector3.Cross(ray.direction, toCenter).magnitude; // lo más centrado gana
+                if (offAxis < bestScore)
+                {
+                    bestScore = offAxis;
+                    best = candidate;
+                    bestCollider = h.collider;
+                }
+            }
+            if (best == null || !HasLineOfSight(ray.origin, bestCollider.bounds.center, best)) return null;
+            return best;
+        }
+
+        private bool HasLineOfSight(Vector3 from, Vector3 to, NetworkInteractable target)
+        {
+            Vector3 delta = to - from;
+            int n = Physics.RaycastNonAlloc(from, delta.normalized, Hits, delta.magnitude, mask, QueryTriggerInteraction.Ignore);
+            if (!TryNearest(n, out var block)) return true;
+            return block.collider.GetComponentInParent<NetworkInteractable>() == target;
+        }
+
+        /// <summary>Impacto más cercano que no sea del propio jugador.</summary>
+        private bool TryNearest(int count, out RaycastHit nearest)
+        {
+            nearest = default;
+            float best = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < count; i++)
+            {
+                var h = Hits[i];
+                if (h.collider.transform.IsChildOf(transform)) continue;
+                if (h.distance < best)
+                {
+                    best = h.distance;
+                    nearest = h;
+                    found = true;
+                }
+            }
+            return found;
         }
     }
 }

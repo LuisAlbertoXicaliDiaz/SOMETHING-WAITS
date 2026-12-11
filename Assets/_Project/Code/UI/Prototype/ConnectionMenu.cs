@@ -72,14 +72,14 @@ namespace SomethingWaits.UI
         {
             HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0.02f, 0.025f, 0.03f, 0.92f));
 
-            float w = HudSkin.S(440), h = HudSkin.S(470);
+            float w = HudSkin.S(540), h = HudSkin.S(480);
             var panel = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
             HudSkin.Rect(panel, HudSkin.Panel);
             HudSkin.Rect(new Rect(panel.x, panel.y, panel.width, HudSkin.S(3)), HudSkin.Accent);
 
             float pad = HudSkin.S(32);
             GUILayout.BeginArea(new Rect(panel.x + pad, panel.y + pad, panel.width - pad * 2, panel.height - pad * 2));
-            GUILayout.Label("SOMETHING WAITS", HudSkin.Title);
+            GUILayout.Label("SOMETHING WAITS", HudSkin.TitleFitting("SOMETHING WAITS", panel.width - pad * 2));
             GUILayout.Label("Prototipo en red · Fase 1", HudSkin.Label(14, HudSkin.TextDim, TextAnchor.MiddleCenter));
             GUILayout.Space(HudSkin.S(24));
 

@@ -9,7 +9,7 @@
 |---|---|---|---|
 | 1. Controlador y red | **Implementado** | EditMode 35/35 · PlayMode 4/4 | **Parcial**: 2 jugadores conectan y se ven (usuario, MPPM). Resto de §4 sin confirmar |
 | 2. Interacción | **Implementado** | EditMode 42/42 · PlayMode 11/11 | **Hecha**: el usuario confirma que todo funciona (MPPM, 2 jugadores) |
-| 3. Inventario | **Implementado** | EditMode 51/51 · PlayMode 17/17 | **Pendiente** (§8) |
+| 3. Inventario | **Implementado** | EditMode 51/51 · PlayMode 19/19 | **Parcial**: funciona (usuario); recoger era difícil → corregido (§10), pendiente de reprobar |
 | 4. Linterna y batería | Pendiente | — | — |
 | 5. Estímulos | Pendiente | — | — |
 | 6. Greybox | Pendiente | — | — |
@@ -97,7 +97,7 @@ Assets generados (no editar a mano; se regeneran con *SOMETHING WAITS → Protot
 
 | Parámetro | Valor | Origen |
 |---|---:|---|
-| Alcance de interacción (cliente) | 2.5 m | Claude Code (provisional) |
+| Alcance de interacción (cliente) | 2.8 m (antes 2.5) | Claude Code (provisional) |
 | Margen del host sobre el alcance | +0.75 m | Claude Code (provisional) |
 | Enfriamiento por objeto | 0.35 s | Claude Code (provisional) |
 | Arranque del generador | 3 s | Claude Code (provisional) |
@@ -165,3 +165,18 @@ Sin arte final (excluido en la Fase 1); solo legibilidad y ambiente del greybox:
 
 - **HUD:** menú central con título; información de sesión discreta arriba; barra de resistencia fina que solo aparece cuando no está llena (roja al agotarse); inventario de 4 huecos abajo con el elegido resaltado; punto de mira que cambia de color sobre un objeto usable; aviso con tecla **E**; motivo de rechazo en rojo que se desvanece; **Esc** abre una pausa con controles, Reanudar y Salir; **F1** muestra datos de depuración (modo, velocidad, resistencia). Todo escala con la resolución.
 - **Escena:** suelo con cuadrícula de 1 m (textura generada) para leer distancias; iluminación de atardecer fría con niebla; colores por tipo de superficie (muros, tabique, túnel, rampa, cajas); marcas amarillas en el suelo delante de puertas, túnel y zona de objetos; fondo de cámara del color de la niebla.
+
+## 10. Corrección tras la prueba del Hito 3
+
+**Problema (usuario):** recoger objetos era muy difícil aunque se apuntara al centro. El título del menú salía recortado.
+
+**Causa:** al mirar hacia abajo, el rayo de interacción chocaba con la cápsula del propio jugador (a ~4 cm de los ojos) y no llegaba al objeto. Además, el objeto en el suelo era un blanco pequeño (0.45 × 0.3 m).
+
+**Corrección:**
+- El rayo ignora siempre los colliders del propio jugador (los de otros jugadores sí bloquean).
+- Cada objeto recogible tiene una zona de detección invisible de 0.45 m de radio (trigger: no bloquea el paso).
+- Ayuda al apuntado: si el rayo exacto no toca nada usable, un rayo grueso (0.25 m) elige el objeto más centrado en la vista, solo si hay línea de visión directa (no atraviesa paredes).
+- Alcance del cliente 2.8 m; el host sigue validando la distancia real (2.5 m + 0.75 m de margen desde el centro del jugador).
+- Menú: panel más ancho y título que reduce su tamaño hasta caber.
+
+**Tests nuevos:** detectar el objeto apuntando encima, a 0.35 m y a 0.6 m al lado; no detectarlo a 1.5 m; no detectarlo con una pared delante.

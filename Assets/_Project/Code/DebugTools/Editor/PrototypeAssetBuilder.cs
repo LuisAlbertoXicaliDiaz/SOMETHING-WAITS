@@ -124,6 +124,11 @@ namespace SomethingWaits.DebugTools.Editor
                 var box = root.AddComponent<BoxCollider>();
                 box.size = new Vector3(0.45f, 0.3f, 0.45f);
                 box.center = new Vector3(0f, 0.15f, 0f);
+                // Zona de detección amplia e invisible (trigger): no bloquea el paso y facilita apuntar.
+                var aim = root.AddComponent<SphereCollider>();
+                aim.isTrigger = true;
+                aim.radius = 0.45f;
+                aim.center = new Vector3(0f, 0.2f, 0f);
                 var audio = AddAudio(root);
 
                 var visual = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -233,6 +238,7 @@ namespace SomethingWaits.DebugTools.Editor
                 root.AddComponent<ServerMovementGuard>();
 
                 var interactor = root.AddComponent<PlayerInteractor>();
+                SetFloat(interactor, "range", 2.8f);
                 SetRef(interactor, "input", input);
                 SetRef(interactor, "viewPoint", pivot.transform);
 
@@ -674,6 +680,19 @@ namespace SomethingWaits.DebugTools.Editor
                 return;
             }
             prop.objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetFloat(Object target, string field, float value)
+        {
+            var so = new SerializedObject(target);
+            var prop = so.FindProperty(field);
+            if (prop == null)
+            {
+                Debug.LogError($"[PrototypeAssetBuilder] Campo '{field}' no encontrado en {target.GetType().Name}.");
+                return;
+            }
+            prop.floatValue = value;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 

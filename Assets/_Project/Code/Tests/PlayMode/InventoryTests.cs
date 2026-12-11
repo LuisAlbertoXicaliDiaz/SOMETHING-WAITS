@@ -63,6 +63,51 @@ namespace SomethingWaits.Tests.PlayMode
             CollectionAssert.IsEmpty(rejections);
         }
 
+        /// <summary>Apunta la cámara del jugador local a un punto del mundo (solo en este fotograma).</summary>
+        private Transform AimAt(Vector3 worldPoint)
+        {
+            var pivot = player.GetComponent<SomethingWaits.Players.PlayerCameraRig>().PlayerCamera.transform;
+            pivot.rotation = Quaternion.LookRotation(worldPoint - pivot.position);
+            return pivot;
+        }
+
+        [UnityTest]
+        public IEnumerator FloorItemIsDetectedWhenAimingNearIt()
+        {
+            yield return GoTo("Pickup_Bateria_A");
+            var pickup = Find<NetworkPickup>("Pickup_Bateria_A");
+            var interactor = player.GetComponent<SomethingWaits.Players.PlayerInteractor>();
+            Vector3 p = pickup.transform.position;
+
+            // Justo encima, al lado (0.35 m) y algo más lejos (0.6 m): todo cuenta como apuntar al objeto.
+            foreach (var offset in new[] { new Vector3(0f, 0.18f, 0f), new Vector3(0.35f, 0f, 0f), new Vector3(-0.6f, 0f, 0.1f), new Vector3(0f, 0f, 0.6f) })
+            {
+                AimAt(p + offset);
+                Assert.AreSame(pickup, interactor.FindTarget(), $"Apuntando con desvío {offset}");
+            }
+
+            // Muy lejos del objeto (1.5 m) no se selecciona.
+            AimAt(p + new Vector3(1.5f, 0f, 0f));
+            Assert.AreNotSame(pickup, interactor.FindTarget());
+        }
+
+        [UnityTest]
+        public IEnumerator AimAssistDoesNotSeeThroughWalls()
+        {
+            yield return GoTo("Pickup_Muestra_A");
+            var pickup = Find<NetworkPickup>("Pickup_Muestra_A");
+            var interactor = player.GetComponent<SomethingWaits.Players.PlayerInteractor>();
+
+            // Muro bajo entre el jugador y el objeto, colocado solo para la prueba.
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.position = Vector3.Lerp(player.transform.position, pickup.transform.position, 0.5f) + Vector3.up * 0.5f;
+            wall.transform.localScale = new Vector3(2f, 1.2f, 0.2f);
+            Physics.SyncTransforms();
+            AimAt(pickup.transform.position + new Vector3(0.4f, 0f, 0f));
+            Assert.IsNull(interactor.FindTarget(), "Con una pared delante no se detecta el objeto");
+            Object.Destroy(wall);
+        }
+
         [UnityTest]
         public IEnumerator SimultaneousRequestsDoNotDuplicate()
         {

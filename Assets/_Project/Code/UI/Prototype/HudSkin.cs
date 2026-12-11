@@ -75,6 +75,16 @@ namespace SomethingWaits.UI
         }
 
         public static GUIStyle Title { get { EnsureStyles(); return title; } }
+
+        /// <summary>Estilo de título que reduce la letra hasta que el texto cabe en el ancho dado.</summary>
+        public static GUIStyle TitleFitting(string text, float width)
+        {
+            EnsureStyles();
+            var s = new GUIStyle(title);
+            var content = new GUIContent(text);
+            while (s.fontSize > 12 && s.CalcSize(content).x > width) s.fontSize -= 1;
+            return s;
+        }
         public static GUIStyle Button { get { EnsureStyles(); return button; } }
         public static GUIStyle Field { get { EnsureStyles(); return field; } }
 

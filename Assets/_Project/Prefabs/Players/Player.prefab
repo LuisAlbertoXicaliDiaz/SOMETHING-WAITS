@@ -232,7 +232,8 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   input: {fileID: 1481125217580697035}
   viewPoint: {fileID: 5846045849705200605}
-  range: 2.5
+  range: 2.8
+  aimAssistRadius: 0.25
   mask:
     serializedVersion: 2
     m_Bits: 4294967295
