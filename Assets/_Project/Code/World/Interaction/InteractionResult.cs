@@ -1,0 +1,28 @@
+namespace SomethingWaits.World
+{
+    /// <summary>Resultado de una solicitud de interacción validada por el host.</summary>
+    public enum InteractionResult : byte
+    {
+        Ok = 0,
+        TooFar = 1,
+        Busy = 2,      // enfriamiento o acción en curso: se ignora sin avisar
+        Locked = 3,
+        NoPower = 4,
+        Blocked = 5,
+        NotAllowed = 6,
+    }
+
+    public static class InteractionText
+    {
+        /// <summary>Texto para el jugador cuando el host rechaza su acción (null si no hay que avisar).</summary>
+        public static string Describe(InteractionResult result) => result switch
+        {
+            InteractionResult.TooFar => "Demasiado lejos",
+            InteractionResult.Locked => "Cerrada con llave",
+            InteractionResult.NoPower => "Sin energía",
+            InteractionResult.Blocked => "Algo bloquea el paso",
+            InteractionResult.NotAllowed => "No puedes hacer eso ahora",
+            _ => null,
+        };
+    }
+}

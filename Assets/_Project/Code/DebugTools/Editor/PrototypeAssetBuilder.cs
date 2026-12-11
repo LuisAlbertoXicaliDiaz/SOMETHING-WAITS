@@ -123,6 +123,10 @@ namespace SomethingWaits.DebugTools.Editor
 
                 root.AddComponent<ServerMovementGuard>();
 
+                var interactor = root.AddComponent<PlayerInteractor>();
+                SetRef(interactor, "input", input);
+                SetRef(interactor, "viewPoint", pivot.transform);
+
                 return PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
             }
             finally
@@ -161,6 +165,8 @@ namespace SomethingWaits.DebugTools.Editor
             Block(geometry, "Crate_B", new Vector3(2.5f, 0.75f, 9f), new Vector3(1.5f, 1.5f, 1.5f));
             Block(geometry, "Pillar", new Vector3(-2f, 1.5f, 12f), new Vector3(1f, 3f, 1f));
 
+            BuildInteractionArea(geometry);
+
             // Puntos de aparición (6 plazas).
             var spawnRoot = new GameObject("SpawnPoints");
             var points = new Transform[ConnectionRules.MaxPlayers];
@@ -197,7 +203,207 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(menu, "session", session);
 
             EditorSceneManager.SaveScene(scene, NetworkTestScenePath);
+            AssignInSceneNetworkIds(scene);
+            EditorSceneManager.SaveScene(scene, NetworkTestScenePath);
             AddSceneToBuildSettings(NetworkTestScenePath, first: true);
+        }
+
+        /// <summary>
+        /// Netcode identifica los NetworkObject colocados en escena con un hash que calcula en OnValidate,
+        /// pero solo cuando la escena ya está guardada. Al generarla por código hay que forzarlo.
+        /// </summary>
+        private static void AssignInSceneNetworkIds(Scene scene)
+        {
+            var validate = typeof(NetworkObject).GetMethod("OnValidate",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            if (validate == null)
+            {
+                Debug.LogError("[PrototypeAssetBuilder] NetworkObject.OnValidate no encontrado: revisar versión de Netcode.");
+                return;
+            }
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                foreach (var no in root.GetComponentsInChildren<NetworkObject>(true))
+                {
+                    validate.Invoke(no, null);
+                    EditorUtility.SetDirty(no);
+                }
+            }
+            EditorSceneManager.MarkSceneDirty(scene);
+        }
+
+        // ---------- Hito 2: zona de interacción ----------
+        // Tabique en z = 16 con tres puertas: normal (x = -4), con llave (x = 0) y con energía del generador (x = 4).
+        private static void BuildInteractionArea(Transform geometry)
+        {
+            const float z = 16f, gap = 1.2f, doorH = 2.2f, wallH = 3f, thick = 0.3f;
+            float[] doorCenters = { -4f, 0f, 4f };
+
+            float left = -20f;
+            foreach (float c in doorCenters)
+            {
+                float right = c - gap * 0.5f;
+                Block(geometry, $"Partition_{left:0}_{right:0.0}", new Vector3((left + right) * 0.5f, wallH * 0.5f, z), new Vector3(right - left, wallH, thick));
+                Block(geometry, $"Lintel_{c:0}", new Vector3(c, (doorH + wallH) * 0.5f, z), new Vector3(gap, wallH - doorH, thick));
+                left = c + gap * 0.5f;
+            }
+            Block(geometry, $"Partition_{left:0.0}_20", new Vector3((left + 20f) * 0.5f, wallH * 0.5f, z), new Vector3(20f - left, wallH, thick));
+
+            var interactables = new GameObject("Interactables").transform;
+
+            var generator = BuildGenerator(interactables, new Vector3(10f, 0f, 13f));
+            BuildDoor(interactables, "Door_Normal", new Vector3(-4f - gap * 0.5f, 0f, z), gap, doorH, locked: false, power: null);
+            BuildDoor(interactables, "Door_Locked", new Vector3(0f - gap * 0.5f, 0f, z), gap, doorH, locked: true, power: null);
+            BuildDoor(interactables, "Door_Powered", new Vector3(4f - gap * 0.5f, 0f, z), gap, doorH, locked: false, power: generator);
+            Lamp(interactables, "Lamp_PoweredDoor", new Vector3(4f, 2.7f, z - 0.4f), generator);
+
+            var sw = BuildSwitch(interactables, new Vector3(-8f, 1.3f, z - 0.2f));
+            Lamp(interactables, "Lamp_Switch", new Vector3(-8f, 2.7f, z - 0.4f), sw);
+        }
+
+        private static NetworkDoor BuildDoor(Transform parent, string name, Vector3 hingePos, float width, float height, bool locked, MonoBehaviour power)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = hingePos;
+            root.AddComponent<NetworkObject>();
+            var audio = AddAudio(root);
+
+            var hinge = new GameObject("Hinge").transform;
+            hinge.SetParent(root.transform, false);
+            var leaf = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            leaf.name = "Leaf";
+            leaf.transform.SetParent(hinge, false);
+            leaf.transform.localPosition = new Vector3(width * 0.5f, height * 0.5f, 0f);
+            leaf.transform.localScale = new Vector3(width - 0.04f, height - 0.02f, 0.08f);
+            Tint(leaf, locked ? new Color(0.55f, 0.25f, 0.2f) : power != null ? new Color(0.25f, 0.35f, 0.55f) : new Color(0.45f, 0.35f, 0.25f));
+
+            var door = root.AddComponent<NetworkDoor>();
+            SetRef(door, "hinge", hinge);
+            SetRef(door, "audioSource", audio);
+            SetBool(door, "startLocked", locked);
+            if (power != null) SetRef(door, "requiredPower", power);
+            return door;
+        }
+
+        private static NetworkSwitch BuildSwitch(Transform parent, Vector3 position)
+        {
+            var root = new GameObject("Switch_Lights");
+            root.transform.SetParent(parent, false);
+            root.transform.position = position;
+            root.AddComponent<NetworkObject>();
+            var audio = AddAudio(root);
+
+            var plate = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            plate.name = "Plate";
+            plate.transform.SetParent(root.transform, false);
+            plate.transform.localScale = new Vector3(0.3f, 0.4f, 0.08f);
+            Tint(plate, new Color(0.7f, 0.7f, 0.65f));
+
+            var lever = new GameObject("Lever").transform;
+            lever.SetParent(root.transform, false);
+            lever.localPosition = new Vector3(0f, 0f, -0.06f);
+            var handle = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            handle.name = "Handle";
+            Object.DestroyImmediate(handle.GetComponent<Collider>());
+            handle.transform.SetParent(lever, false);
+            handle.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+            handle.transform.localScale = new Vector3(0.06f, 0.16f, 0.06f);
+            Tint(handle, new Color(0.2f, 0.2f, 0.2f));
+
+            var sw = root.AddComponent<NetworkSwitch>();
+            SetRef(sw, "lever", lever);
+            SetRef(sw, "audioSource", audio);
+            return sw;
+        }
+
+        private static NetworkGenerator BuildGenerator(Transform parent, Vector3 position)
+        {
+            var root = new GameObject("Generator");
+            root.transform.SetParent(parent, false);
+            root.transform.position = position;
+            root.AddComponent<NetworkObject>();
+            var audio = AddAudio(root);
+            var hum = AddAudio(root);
+            hum.loop = true;
+            hum.volume = 0.5f;
+
+            var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            body.name = "Body";
+            body.transform.SetParent(root.transform, false);
+            body.transform.localPosition = new Vector3(0f, 0.5f, 0f);
+            body.transform.localScale = new Vector3(1.4f, 1f, 0.9f);
+            Tint(body, new Color(0.3f, 0.4f, 0.25f));
+
+            var gen = root.AddComponent<NetworkGenerator>();
+            SetRef(gen, "audioSource", audio);
+            SetRef(gen, "humSource", hum);
+
+            var indicator = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            indicator.name = "Indicator";
+            Object.DestroyImmediate(indicator.GetComponent<Collider>());
+            indicator.transform.SetParent(root.transform, false);
+            indicator.transform.localPosition = new Vector3(0f, 1.1f, 0f);
+            indicator.transform.localScale = Vector3.one * 0.2f;
+            var lights = indicator.AddComponent<PoweredLights>();
+            SetRef(lights, "source", gen);
+            SetArray(lights, "lights", new Object[0]);
+            SetArray(lights, "indicators", new Object[] { indicator.GetComponent<Renderer>() });
+            return gen;
+        }
+
+        private static void Lamp(Transform parent, string name, Vector3 position, MonoBehaviour source)
+        {
+            var bulb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            bulb.name = name;
+            Object.DestroyImmediate(bulb.GetComponent<Collider>());
+            bulb.transform.SetParent(parent, false);
+            bulb.transform.position = position;
+            bulb.transform.localScale = Vector3.one * 0.25f;
+
+            var light = new GameObject("Light").AddComponent<Light>();
+            light.transform.SetParent(bulb.transform, false);
+            light.transform.localPosition = new Vector3(0f, -0.3f, 0f);
+            light.type = LightType.Point;
+            light.range = 6f;
+            light.intensity = 3f;
+            light.color = new Color(1f, 0.85f, 0.6f);
+            light.enabled = false;
+
+            var powered = bulb.AddComponent<PoweredLights>();
+            SetRef(powered, "source", source);
+            SetArray(powered, "lights", new Object[] { light });
+            SetArray(powered, "indicators", new Object[] { bulb.GetComponent<Renderer>() });
+        }
+
+        private static AudioSource AddAudio(GameObject go)
+        {
+            var a = go.AddComponent<AudioSource>();
+            a.playOnAwake = false;
+            a.spatialBlend = 1f;
+            a.minDistance = 1.5f;
+            a.maxDistance = 25f;
+            a.rolloffMode = AudioRolloffMode.Linear;
+            return a;
+        }
+
+        public const string MaterialFolder = "Assets/_Project/Art/Materials/Proto";
+
+        // Los MaterialPropertyBlock no se guardan en la escena: usamos materiales (uno por color).
+        private static void Tint(GameObject go, Color color)
+        {
+            EnsureFolder(MaterialFolder);
+            string path = $"{MaterialFolder}/Proto_{ColorUtility.ToHtmlStringRGB(color)}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                mat = new Material(shader);
+                mat.SetColor("_BaseColor", color);
+                mat.color = color;
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            go.GetComponent<Renderer>().sharedMaterial = mat;
         }
 
         private static GameObject Block(Transform parent, string name, Vector3 position, Vector3 size)
@@ -239,6 +445,19 @@ namespace SomethingWaits.DebugTools.Editor
                 return;
             }
             prop.objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetBool(Object target, string field, bool value)
+        {
+            var so = new SerializedObject(target);
+            var prop = so.FindProperty(field);
+            if (prop == null)
+            {
+                Debug.LogError($"[PrototypeAssetBuilder] Campo '{field}' no encontrado en {target.GetType().Name}.");
+                return;
+            }
+            prop.boolValue = value;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 

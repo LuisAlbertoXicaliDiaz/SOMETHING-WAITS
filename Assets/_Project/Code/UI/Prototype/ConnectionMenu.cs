@@ -1,5 +1,6 @@
 using SomethingWaits.Net;
 using SomethingWaits.Players;
+using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -18,15 +19,26 @@ namespace SomethingWaits.UI
         private string port = SessionService.DefaultPort.ToString();
         private string status;
         private GUIStyle box;
+        private GUIStyle prompt;
+        private string rejection;
+        private float rejectionUntil;
 
         private void OnEnable()
         {
             if (session != null) session.SessionEnded += OnSessionEnded;
+            NetworkInteractable.LocalInteractionRejected += OnRejected;
         }
 
         private void OnDisable()
         {
             if (session != null) session.SessionEnded -= OnSessionEnded;
+            NetworkInteractable.LocalInteractionRejected -= OnRejected;
+        }
+
+        private void OnRejected(InteractionResult result)
+        {
+            rejection = InteractionText.Describe(result);
+            rejectionUntil = Time.unscaledTime + 2f;
         }
 
         private void OnSessionEnded(string reason)
@@ -50,6 +62,7 @@ namespace SomethingWaits.UI
         {
             if (session == null) return;
             box ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, fontSize = 13 };
+            prompt ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 16 };
 
             if (!IsConnected) DrawMenu();
             else DrawHud();
@@ -102,10 +115,25 @@ namespace SomethingWaits.UI
                 GUI.Box(new Rect(12, 94, 200f * motor.Stamina01, 10), GUIContent.none);
             }
 
+            DrawInteraction(local != null ? local.GetComponent<PlayerInteractor>() : null);
+
             if (Cursor.lockState != CursorLockMode.Locked && GUI.Button(new Rect(10, 112, 120, 24), "Salir"))
             {
                 session.Leave();
             }
+        }
+
+        private void DrawInteraction(PlayerInteractor interactor)
+        {
+            float cx = Screen.width * 0.5f, cy = Screen.height * 0.5f;
+            GUI.Box(new Rect(cx - 2f, cy - 2f, 4f, 4f), GUIContent.none); // punto de mira
+
+            string action = interactor != null ? interactor.Prompt : null;
+            if (!string.IsNullOrEmpty(action))
+                GUI.Label(new Rect(cx - 200f, cy + 24f, 400f, 26f), $"[E] {action}", prompt);
+
+            if (!string.IsNullOrEmpty(rejection) && Time.unscaledTime < rejectionUntil)
+                GUI.Label(new Rect(cx - 200f, cy + 52f, 400f, 26f), rejection, prompt);
         }
     }
 }

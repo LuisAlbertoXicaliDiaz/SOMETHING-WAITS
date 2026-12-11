@@ -1,0 +1,119 @@
+using System;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace SomethingWaits.World
+{
+    /// <summary>
+    /// Base de todo objeto con el que se interactúa. El cliente solo *solicita* (RPC al servidor);
+    /// el host valida distancia, enfriamiento, cerradura y energía, y es el único que cambia el estado.
+    /// </summary>
+    [RequireComponent(typeof(NetworkObject))]
+    public abstract class NetworkInteractable : NetworkBehaviour
+    {
+        /// <summary>Margen del host sobre el alcance del cliente (latencia y altura de los ojos).</summary>
+        public const float ServerSlack = 0.75f;
+        /// <summary>Altura desde la que el host mide la distancia del jugador.</summary>
+        public const float PlayerCenterHeight = 0.9f;
+
+        [SerializeField, Min(0.5f)] private float interactionRange = 2.5f;
+        [SerializeField, Min(0f)] private float cooldownSeconds = 0.35f;
+        [Tooltip("Fuente de energía necesaria (interruptor o generador). Vacío = no necesita energía.")]
+        [SerializeField] private MonoBehaviour requiredPower;
+        [SerializeField] protected AudioSource audioSource;
+
+        /// <summary>Solo en el cliente que hizo la solicitud: el host la rechazó.</summary>
+        public static event Action<InteractionResult> LocalInteractionRejected;
+        /// <summary>Solo en el host: interacción aceptada (lo usarán los estímulos del Hito 5).</summary>
+        public static event Action<NetworkInteractable, ulong> ServerInteracted;
+
+        private IPowerSource power;
+        private Collider[] colliders;
+        private float lastInteractTime = float.NegativeInfinity;
+
+        public float InteractionRange => interactionRange;
+        public IPowerSource RequiredPower => power;
+        public bool HasPower => power == null || power.IsPowered;
+        public virtual bool IsLocked => false;
+
+        /// <summary>Texto de la acción que se muestra al apuntar (p. ej. "Abrir puerta").</summary>
+        public abstract string GetPrompt();
+
+        protected virtual void Awake()
+        {
+            colliders = GetComponentsInChildren<Collider>();
+            if (requiredPower != null)
+            {
+                power = requiredPower as IPowerSource;
+                if (power == null) Debug.LogError($"[{name}] {requiredPower.name} no es una fuente de energía.", this);
+            }
+        }
+
+        /// <summary>Llamado por el jugador local. No cambia nada: pide al host que lo haga.</summary>
+        public void RequestInteract()
+        {
+            if (IsSpawned) InteractRpc();
+        }
+
+        [Rpc(SendTo.Server)]
+        private void InteractRpc(RpcParams rpcParams = default)
+        {
+            ulong sender = rpcParams.Receive.SenderClientId;
+            var result = ServerTryInteract(sender);
+            if (InteractionText.Describe(result) != null)
+                RejectedRpc(result, RpcTarget.Single(sender, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void RejectedRpc(InteractionResult result, RpcParams rpcParams) => LocalInteractionRejected?.Invoke(result);
+
+        /// <summary>Validación y aplicación en el host. Público para pruebas.</summary>
+        public InteractionResult ServerTryInteract(ulong clientId)
+        {
+            if (!IsServer) return InteractionResult.NotAllowed;
+            if (!NetworkManager.ConnectedClients.TryGetValue(clientId, out var client) || client.PlayerObject == null)
+                return InteractionResult.NotAllowed;
+
+            Vector3 origin = client.PlayerObject.transform.position + Vector3.up * PlayerCenterHeight;
+            var result = InteractionRules.Evaluate(new InteractionCheck
+            {
+                Distance = DistanceFrom(origin),
+                MaxDistance = interactionRange + ServerSlack,
+                SecondsSinceLast = Time.time - lastInteractTime,
+                CooldownSeconds = cooldownSeconds,
+                Locked = IsLocked,
+                Powered = HasPower,
+            });
+            if (result == InteractionResult.Ok) result = ServerCanInteract(clientId);
+            if (result != InteractionResult.Ok) return result;
+
+            lastInteractTime = Time.time;
+            ServerInteract(clientId);
+            ServerInteracted?.Invoke(this, clientId);
+            return InteractionResult.Ok;
+        }
+
+        /// <summary>Comprobaciones propias del objeto (p. ej. puerta bloqueada). Solo host.</summary>
+        protected virtual InteractionResult ServerCanInteract(ulong clientId) => InteractionResult.Ok;
+
+        /// <summary>Aplica la acción. Solo host; debe cambiar estado replicado.</summary>
+        protected abstract void ServerInteract(ulong clientId);
+
+        public float DistanceFrom(Vector3 point)
+        {
+            if (colliders == null || colliders.Length == 0) return Vector3.Distance(point, transform.position);
+            float best = float.MaxValue;
+            foreach (var c in colliders)
+            {
+                if (c == null || !c.enabled) continue;
+                best = Mathf.Min(best, Vector3.Distance(point, c.ClosestPoint(point)));
+            }
+            return best;
+        }
+
+        protected void PlaySound(AudioClip clip, float volume = 1f)
+        {
+            if (audioSource != null && clip != null) audioSource.PlayOneShot(clip, volume);
+        }
+    }
+}

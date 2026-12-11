@@ -27,6 +27,18 @@ namespace SomethingWaits.Players
             timer = 0f;
         }
 
+        /// <summary>
+        /// Solo host: acepta un desplazamiento legítimo (reaparición, evento de misión, pruebas)
+        /// para que no se trate como movimiento imposible.
+        /// </summary>
+        public void ServerAcceptTeleport(Vector3 position)
+        {
+            if (!IsServer) return;
+            lastValidPosition = position;
+            timer = 0f;
+            awaitingCorrection = false;
+        }
+
         private void Update()
         {
             if (!IsSpawned || !IsServer) return;

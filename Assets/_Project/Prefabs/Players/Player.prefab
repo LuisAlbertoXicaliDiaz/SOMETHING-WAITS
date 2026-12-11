@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 8483353517770544498}
   - component: {fileID: 8970931526761198640}
   - component: {fileID: 3351947822407315439}
+  - component: {fileID: 4310539329717705869}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -215,6 +216,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: SomethingWaits.Players::SomethingWaits.Players.ServerMovementGuard
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &4310539329717705869
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5135760270117530953}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9bc880bba8a1b9948aec389381bbb3e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SomethingWaits.Players::SomethingWaits.Players.PlayerInteractor
+  ShowTopMostFoldoutHeaderGroup: 1
+  input: {fileID: 1481125217580697035}
+  viewPoint: {fileID: 5846045849705200605}
+  range: 2.5
+  mask:
+    serializedVersion: 2
+    m_Bits: 4294967295
 --- !u!1 &5362868555775799125
 GameObject:
   m_ObjectHideFlags: 0

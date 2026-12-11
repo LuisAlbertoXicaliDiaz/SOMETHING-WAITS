@@ -10,57 +10,8 @@ using UnityEngine.TestTools;
 
 namespace SomethingWaits.Tests.PlayMode
 {
-    /// <summary>
-    /// Pruebas con un host real (un solo proceso) sobre la escena generada Proto_NetworkTest.
-    /// La conexión de un segundo jugador se verifica manualmente con Multiplayer Play Mode.
-    /// </summary>
-    public class HostSessionTests
+    public class HostSessionTests : HostSceneFixture
     {
-        private const string ScenePath = "Assets/_Project/Scenes/Proto_NetworkTest.unity";
-        private const ushort TestPort = 7791;
-        private const float Dt = 0.02f;
-
-        private SessionService session;
-        private PlayerMotor motor;
-
-        [UnitySetUp]
-        public IEnumerator SetUp()
-        {
-#if UNITY_EDITOR
-            var op = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
-                ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
-            while (!op.isDone) yield return null;
-#else
-            Assert.Ignore("Requiere el Editor.");
-#endif
-            session = Object.FindAnyObjectByType<SessionService>();
-            Assert.IsNotNull(session, "La escena de prueba debe tener un SessionService");
-            Assert.IsTrue(session.StartHost(TestPort), "El host debe arrancar");
-
-            float timeout = 5f;
-            while (timeout > 0f && session.Network.LocalClient?.PlayerObject == null)
-            {
-                timeout -= Time.unscaledDeltaTime;
-                yield return null;
-            }
-            Assert.IsNotNull(session.Network.LocalClient?.PlayerObject, "El host debe tener jugador local");
-            motor = session.Network.LocalClient.PlayerObject.GetComponent<PlayerMotor>();
-        }
-
-        [UnityTearDown]
-        public IEnumerator TearDown()
-        {
-            if (session != null)
-            {
-                var nm = session.Network;
-                session.Leave();
-                while (nm != null && nm.ShutdownInProgress) yield return null;
-                if (nm != null) Object.Destroy(nm.gameObject);
-            }
-            yield return null;
-            PlayerCameraRig.SetCursorLocked(false);
-        }
-
         [UnityTest]
         public IEnumerator HostSpawnsOwnedPlayerAtFirstSpawnPoint()
         {
@@ -143,11 +94,6 @@ namespace SomethingWaits.Tests.PlayMode
             Vector3 flat = player.transform.position - start;
             flat.y = 0f;
             Assert.Less(flat.magnitude, 1f, "El host devuelve al jugador a su última posición válida");
-        }
-
-        private IEnumerator WaitGrounded()
-        {
-            for (int i = 0; i < 30; i++) yield return null;
         }
 
         private float Travel(PlayerInputFrame frame, float seconds)

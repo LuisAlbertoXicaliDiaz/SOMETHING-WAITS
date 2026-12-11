@@ -1,0 +1,92 @@
+using System.Collections;
+using NUnit.Framework;
+using SomethingWaits.Net;
+using SomethingWaits.Players;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace SomethingWaits.Tests.PlayMode
+{
+    /// <summary>
+    /// Base de las pruebas con host real (un proceso) sobre la escena generada Proto_NetworkTest.
+    /// La conexión de un segundo jugador se verifica manualmente con Multiplayer Play Mode.
+    /// </summary>
+    public abstract class HostSceneFixture
+    {
+        protected const string ScenePath = "Assets/_Project/Scenes/Proto_NetworkTest.unity";
+        protected const ushort TestPort = 7791;
+        protected const float Dt = 0.02f;
+
+        protected SessionService session;
+        protected PlayerMotor motor;
+        protected NetworkObject player;
+
+        protected ulong LocalClientId => session.Network.LocalClientId;
+
+        [UnitySetUp]
+        public IEnumerator SetUpHost()
+        {
+#if UNITY_EDITOR
+            var op = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            while (!op.isDone) yield return null;
+#else
+            Assert.Ignore("Requiere el Editor.");
+#endif
+            session = Object.FindAnyObjectByType<SessionService>();
+            Assert.IsNotNull(session, "La escena de prueba debe tener un SessionService");
+            Assert.IsTrue(session.StartHost(TestPort), "El host debe arrancar");
+
+            float timeout = 5f;
+            while (timeout > 0f && session.Network.LocalClient?.PlayerObject == null)
+            {
+                timeout -= Time.unscaledDeltaTime;
+                yield return null;
+            }
+            player = session.Network.LocalClient?.PlayerObject;
+            Assert.IsNotNull(player, "El host debe tener jugador local");
+            motor = player.GetComponent<PlayerMotor>();
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDownHost()
+        {
+            if (session != null)
+            {
+                var nm = session.Network;
+                session.Leave();
+                while (nm != null && nm.ShutdownInProgress) yield return null;
+                if (nm != null) Object.Destroy(nm.gameObject);
+            }
+            yield return null;
+            PlayerCameraRig.SetCursorLocked(false);
+        }
+
+        protected static IEnumerator Frames(int n)
+        {
+            for (int i = 0; i < n; i++) yield return null;
+        }
+
+        protected IEnumerator WaitGrounded() => Frames(30);
+
+        /// <summary>Teletransporte legítimo del jugador local (el host lo acepta).</summary>
+        protected IEnumerator TeleportLocal(Vector3 position)
+        {
+            player.GetComponent<ServerMovementGuard>().ServerAcceptTeleport(position);
+            motor.TeleportOwner(position);
+            player.transform.rotation = Quaternion.identity; // mirando a +Z
+            yield return Frames(3);
+        }
+
+        protected static T Find<T>(string name) where T : Component
+        {
+            var go = GameObject.Find(name);
+            Assert.IsNotNull(go, $"No existe '{name}' en la escena");
+            var c = go.GetComponent<T>();
+            Assert.IsNotNull(c, $"'{name}' no tiene {typeof(T).Name}");
+            return c;
+        }
+    }
+}
