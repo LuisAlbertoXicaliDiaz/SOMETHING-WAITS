@@ -195,8 +195,8 @@ namespace SomethingWaits.Tests.PlayMode
         public IEnumerator ClientsCannotWriteAuthoritativeState()
         {
             // Criterio 12: todo estado replicado lo escribe solo el host, salvo el agachado del propio jugador
-            // (movimiento con autoridad del propietario, propuesta T-22).
-            var allowedOwnerWrite = new HashSet<string> { "PlayerMotor.crouching" };
+            // y la inclinación de su mirada (movimiento con autoridad del propietario, propuesta T-22).
+            var allowedOwnerWrite = new HashSet<string> { "PlayerMotor.crouching", "PlayerMotor.aimPitch" };
             var checkedFields = new List<string>();
 
             foreach (var behaviour in Object.FindObjectsByType<NetworkBehaviour>(FindObjectsSortMode.None))
@@ -218,7 +218,7 @@ namespace SomethingWaits.Tests.PlayMode
             CollectionAssert.IsSupersetOf(checkedFields.Distinct().ToList(), new[]
             {
                 "PlayerInventory.slots", "NetworkPickup.itemId", "NetworkDoor.isOpen", "NetworkDoor.isLocked",
-                "NetworkSwitch.isOn", "NetworkGenerator.state",
+                "NetworkSwitch.isOn", "NetworkGenerator.state", "PlayerFlashlight.isOn", "PlayerFlashlight.charge",
             });
             yield return null;
         }

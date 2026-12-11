@@ -28,17 +28,22 @@ namespace SomethingWaits.UI
         {
             if (session != null) session.SessionEnded += OnSessionEnded;
             NetworkInteractable.LocalInteractionRejected += OnRejected;
+            PlayerFeedback.LocalMessage += ShowMessage;
         }
 
         private void OnDisable()
         {
             if (session != null) session.SessionEnded -= OnSessionEnded;
             NetworkInteractable.LocalInteractionRejected -= OnRejected;
+            PlayerFeedback.LocalMessage -= ShowMessage;
         }
 
-        private void OnRejected(InteractionResult result)
+        private void OnRejected(InteractionResult result) => ShowMessage(InteractionText.Describe(result));
+
+        private void ShowMessage(string message)
         {
-            rejection = InteractionText.Describe(result);
+            if (string.IsNullOrEmpty(message)) return;
+            rejection = message;
             rejectionUntil = Time.unscaledTime + 2f;
         }
 
@@ -113,10 +118,12 @@ namespace SomethingWaits.UI
             var identity = local != null ? local.GetComponent<PlayerIdentity>() : null;
             var inventory = local != null ? local.GetComponent<PlayerInventory>() : null;
             var interactor = local != null ? local.GetComponent<PlayerInteractor>() : null;
+            var flashlight = local != null ? local.GetComponent<PlayerFlashlight>() : null;
 
             DrawSessionInfo(nm, identity);
             if (motor != null) DrawStamina(motor);
             if (inventory != null) DrawInventory(inventory);
+            if (flashlight != null) DrawFlashlight(flashlight, inventory);
             if (IsPlaying) DrawCrosshair(interactor);
             if (showDebug && motor != null) DrawDebug(motor);
             if (!IsPlaying) DrawPause();
@@ -178,6 +185,37 @@ namespace SomethingWaits.UI
                 HudSkin.Label(selectedItem != null ? 16 : 13, selectedItem != null ? HudSkin.Text : HudSkin.TextDim, TextAnchor.MiddleCenter));
         }
 
+        private void DrawFlashlight(PlayerFlashlight flashlight, PlayerInventory inventory)
+        {
+            float charge = flashlight.Charge01;
+            const int segments = 5;
+            float segW = HudSkin.S(18), segH = HudSkin.S(8), gap = HudSkin.S(3);
+            float barW = segments * segW + (segments - 1) * gap;
+            float m = HudSkin.S(28);
+            float x = Screen.width - m - barW, y = Screen.height - m - HudSkin.S(46);
+
+            Color color = flashlight.IsCritical ? HudSkin.Danger : flashlight.IsLow ? HudSkin.Accent : HudSkin.Text;
+            float dim = flashlight.IsOn ? 1f : 0.55f;
+
+            string title = flashlight.IsOn ? "Linterna" : "Linterna (apagada)";
+            HudSkin.Shadowed(new Rect(x - HudSkin.S(140), y - HudSkin.S(6), HudSkin.S(140) + barW, HudSkin.S(20)),
+                $"{title}  {charge * 100f:0}%", HudSkin.Label(14, new Color(color.r, color.g, color.b, dim), TextAnchor.MiddleRight));
+
+            float by = y + HudSkin.S(18);
+            for (int i = 0; i < segments; i++)
+            {
+                var r = new Rect(x + i * (segW + gap), by, segW, segH);
+                HudSkin.Rect(r, new Color(0f, 0f, 0f, 0.55f));
+                float fill = Mathf.Clamp01(charge * segments - i);
+                if (fill > 0f) HudSkin.Rect(new Rect(r.x, r.y, r.width * fill, r.height), new Color(color.r, color.g, color.b, 0.9f * dim));
+            }
+
+            int batteries = inventory != null ? inventory.CountOfKind(ItemKind.Battery) : 0;
+            string hint = batteries > 0 ? $"F encender · R cambiar batería ({batteries})" : "F encender · sin baterías de repuesto";
+            HudSkin.Shadowed(new Rect(x - HudSkin.S(220), by + HudSkin.S(14), HudSkin.S(220) + barW, HudSkin.S(20)), hint,
+                HudSkin.Label(12, HudSkin.TextDim, TextAnchor.MiddleRight));
+        }
+
         private void DrawCrosshair(PlayerInteractor interactor)
         {
             float cx = Screen.width * 0.5f, cy = Screen.height * 0.5f;
@@ -223,7 +261,7 @@ namespace SomethingWaits.UI
         private void DrawPause()
         {
             HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), HudSkin.Overlay);
-            float w = HudSkin.S(380), h = HudSkin.S(400);
+            float w = HudSkin.S(380), h = HudSkin.S(450);
             var panel = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f - HudSkin.S(40), w, h);
             HudSkin.Rect(panel, HudSkin.Panel);
             HudSkin.Rect(new Rect(panel.x, panel.y, panel.width, HudSkin.S(3)), HudSkin.Accent);
@@ -233,7 +271,7 @@ namespace SomethingWaits.UI
             GUILayout.Label("Pausa", HudSkin.Label(26, HudSkin.Text, TextAnchor.MiddleCenter, bold: true));
             GUILayout.Label("La partida sigue en marcha", HudSkin.Label(13, HudSkin.TextDim, TextAnchor.MiddleCenter));
             GUILayout.Space(HudSkin.S(16));
-            GUILayout.Label("WASD  mover\nShift  correr\nC  agacharse\nE  usar / recoger\n1-4 · rueda  elegir hueco\nG  soltar\nF1  depuración", HudSkin.Label(15, HudSkin.TextDim));
+            GUILayout.Label("WASD  mover\nShift  correr\nC  agacharse\nE  usar / recoger\nF  linterna\nR  cambiar batería\n1-4 · rueda  elegir hueco\nG  soltar\nF1  depuración", HudSkin.Label(15, HudSkin.TextDim));
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Reanudar  (Esc)", HudSkin.Button)) PlayerCameraRig.SetCursorLocked(true);
             GUILayout.Space(HudSkin.S(8));

@@ -10,7 +10,7 @@
 | 1. Controlador y red | **Implementado** | EditMode 35/35 · PlayMode 4/4 | **Parcial**: 2 jugadores conectan y se ven (usuario, MPPM). Resto de §4 sin confirmar |
 | 2. Interacción | **Implementado** | EditMode 42/42 · PlayMode 11/11 | **Hecha**: el usuario confirma que todo funciona (MPPM, 2 jugadores) |
 | 3. Inventario | **Implementado** | EditMode 51/51 · PlayMode 19/19 | **Parcial**: funciona (usuario); recoger era difícil → corregido (§10), pendiente de reprobar |
-| 4. Linterna y batería | Pendiente | — | — |
+| 4. Linterna y batería | **Implementado** | EditMode 57/57 · PlayMode 24/24 | **Pendiente** (§12) |
 | 5. Estímulos | Pendiente | — | — |
 | 6. Greybox | Pendiente | — | — |
 | 7. Misión y extracción | Pendiente | — | — |
@@ -180,3 +180,48 @@ Sin arte final (excluido en la Fase 1); solo legibilidad y ambiente del greybox:
 - Menú: panel más ancho y título que reduce su tamaño hasta caber.
 
 **Tests nuevos:** detectar el objeto apuntando encima, a 0.35 m y a 0.6 m al lado; no detectarlo a 1.5 m; no detectarlo con una pared delante.
+
+## 11. Hito 4 — Linterna y batería
+
+| Módulo | Elementos |
+|---|---|
+| Players | Lógica pura: `FlashlightModel`. Datos: `FlashlightSettings`. Red: `PlayerFlashlight`. `PlayerMotor` replica ahora la inclinación de la mirada (`aimPitch`) |
+| World | `IRechargeable` (equipo recargable) y `PlayerFeedback` (mensajes breves al jugador local) |
+| Inventory | `PlayerInventory.RequestUseBattery` / `ServerUseBattery` |
+| UI | Indicador de linterna abajo a la derecha (5 segmentos, %, baterías de repuesto) y mensajes |
+
+**Autoridad:**
+- El host decide si la linterna está encendida y cuánta batería queda; la carga se replica 4 veces por segundo. Cada equipo solo dibuja la luz a partir de ese estado.
+- F (encender/apagar) y R (cambiar batería) son RPC que solo puede invocar el dueño.
+- El cono de luz lógico (`TryGetLightCone`) es igual en todos los equipos; lo consultará el futuro `LightService` (ADR-0009, **propuesta**) para Observador, Trepador y Residente. No se ha implementado `LightService`.
+- **Ampliación de T-22 (pendiente de aprobación):** la inclinación de la mirada la escribe el propietario, igual que su posición, para que los demás vean hacia dónde apunta su cabeza y su linterna. El test de autoridad la admite junto al agachado.
+
+**Comportamiento:**
+- Empieza apagada y llena. Solo gasta encendida.
+- Por debajo del 20 % la luz se debilita (hasta el 45 %); por debajo del 8 % parpadea; a 0 se apaga sola y no se enciende ("Sin batería: pulsa R para cambiarla").
+- R gasta una batería del inventario y deja la carga al 100 %. Con la linterna casi llena (≥ 99 %) no gasta la batería ("La linterna ya está cargada"); sin baterías avisa ("No tienes baterías").
+- Sombras solo en la linterna propia (coste de render con varios jugadores); los demás ven el haz sin sombras.
+
+**Parámetros de prototipo** (`Data/Players/FlashlightSettings_Prototype.asset`):
+
+| Parámetro | Valor | Origen |
+|---|---:|---|
+| Duración de una batería | 240 s (4 min) | Claude Code (provisional) |
+| Umbral bajo / crítico | 20 % / 8 % | Claude Code (provisional) |
+| Intensidad mínima antes de apagarse | 45 % | Claude Code (provisional) |
+| Recarga por batería | 100 % | Claude Code (provisional) |
+| Alcance / ángulo / intensidad | 18 m / 55° / 8 | Claude Code (provisional) |
+
+**Escena:** la sala del norte (tras las tres puertas) tiene techo y la luz ambiente es más baja: bajo techo está a oscuras y hace falta la linterna. Al aire libre ilumina el sol de atardecer.
+
+**Limitaciones:** la linterna no se ve como objeto en la mano (solo el haz); no se puede soltar ni prestar; el papel de la luz con las criaturas llegará con `LightService` (fuera de la Fase 1).
+
+## 12. Pruebas manuales del Hito 4 (pendientes)
+
+- [ ] F enciende y apaga la linterna; el otro jugador ve tu haz y oye el clic.
+- [ ] El haz del otro jugador sube y baja cuando mira arriba y abajo.
+- [ ] La sala del norte está oscura y se recorre bien con la linterna.
+- [ ] La barra baja con la linterna encendida y se queda quieta apagada.
+- [ ] Con una batería recogida, R recarga al 100 % y la batería desaparece del inventario; sin baterías aparece el aviso.
+- [ ] (Opcional, largo) Dejarla encendida hasta el final: se atenúa, parpadea y se apaga.
+- [ ] Repetir desde el cliente.

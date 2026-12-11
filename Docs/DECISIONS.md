@@ -61,7 +61,7 @@ Reglas completas: [`GDD.md` §8](GDD.md#8-audio-y-comunicación) y [`design/AUDI
 | T-18 | Chat de voz por proximidad: **proveedor técnico** (Vivox, Steam Voice, Dissonance u otro). | **Pendiente** | [ADR-0006](decisions/ADR-0006-chat-de-voz-proximidad.md) |
 | T-19 | Navegación multicapa + **Red de Escalada** para el Trepador (en lugar de NavMesh en paredes y techos). | **Propuesta** (validar con prueba técnica) | [ADR-0008](decisions/ADR-0008-navegacion-multicapa.md) |
 | T-20 | **Modelo de luz jugable** en servidor (`LightService`). | **Propuesta** | [ADR-0009](decisions/ADR-0009-light-service.md) |
-| T-22 | **Movimiento del jugador con autoridad del propietario** (`NetworkTransform` Owner) y **validación de velocidad en el host**, con corrección a la última posición válida. Interacciones, objetos y misión siguen siendo autoritativos del host. | **Propuesta** (Fase 1, pendiente de aprobación) | [PHASE1_PROTOTYPE.md](PHASE1_PROTOTYPE.md) |
+| T-22 | **Movimiento del jugador con autoridad del propietario** (`NetworkTransform` Owner) y **validación de velocidad en el host**, con corrección a la última posición válida. Incluye la **inclinación de la mirada** (Hito 4), para que los demás vean hacia dónde apunta la cabeza y la linterna. Interacciones, objetos, linterna y misión siguen siendo autoritativos del host. | **Propuesta** (Fase 1, pendiente de aprobación) | [PHASE1_PROTOTYPE.md](PHASE1_PROTOTYPE.md) |
 | P-03 | ¿Quién produce el arte? | **Pendiente** | — |
 | P-04 | Hardware objetivo (GPU de referencia) y estilo visual. | **Pendiente** | — |
 | P-05 | Presupuesto (Steam Direct, assets de pago, servicio de voz). | **Pendiente** | — |

@@ -76,6 +76,7 @@ namespace SomethingWaits.Inventory
                 if (kb.digit3Key.wasPressedThisFrame) Select(2);
                 if (kb.digit4Key.wasPressedThisFrame) Select(3);
                 if (kb.gKey.wasPressedThisFrame) RequestDrop(selectedSlot);
+                if (kb.rKey.wasPressedThisFrame) RequestUseBattery();
             }
             var mouse = Mouse.current;
             if (mouse != null)
@@ -105,6 +106,70 @@ namespace SomethingWaits.Inventory
             // Doble comprobación: solo el dueño de este inventario puede soltar sus objetos.
             if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
             ServerDrop(slot);
+        }
+
+        /// <summary>Pide al host gastar una batería del inventario para recargar el equipo (linterna).</summary>
+        public void RequestUseBattery()
+        {
+            if (IsSpawned) UseBatteryRpc();
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void UseBatteryRpc(RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
+            var result = ServerUseBattery();
+            if (result != BatteryUseResult.Ok) BatteryFeedbackRpc(result, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void BatteryFeedbackRpc(BatteryUseResult result, RpcParams rpcParams) => PlayerFeedback.ShowLocal(Describe(result));
+
+        public static string Describe(BatteryUseResult result) => result switch
+        {
+            BatteryUseResult.NoBattery => "No tienes baterías",
+            BatteryUseResult.AlreadyFull => "La linterna ya está cargada",
+            BatteryUseResult.NothingToRecharge => "No llevas nada que recargar",
+            _ => null,
+        };
+
+        /// <summary>Solo host: gasta una batería y recarga el equipo del jugador.</summary>
+        public BatteryUseResult ServerUseBattery()
+        {
+            if (!IsServer) return BatteryUseResult.NothingToRecharge;
+            var rechargeable = GetComponent<IRechargeable>();
+            if (rechargeable == null) return BatteryUseResult.NothingToRecharge;
+            int batteryId = FindItemOfKind(ItemKind.Battery);
+            if (batteryId == InventoryModel.Empty) return BatteryUseResult.NoBattery;
+            if (!rechargeable.ServerCanRecharge) return BatteryUseResult.AlreadyFull;
+
+            ServerTryConsume(batteryId);
+            rechargeable.ServerRecharge(1f);
+            return BatteryUseResult.Ok;
+        }
+
+        /// <summary>Id del primer objeto del tipo indicado que hay en el inventario (replicado).</summary>
+        public int FindItemOfKind(ItemKind kind)
+        {
+            if (catalog == null) return InventoryModel.Empty;
+            for (int i = 0; i < slots.Count; i++)
+            {
+                var item = catalog.Get(slots[i]);
+                if (item != null && item.Kind == kind) return slots[i];
+            }
+            return InventoryModel.Empty;
+        }
+
+        public int CountOfKind(ItemKind kind)
+        {
+            if (catalog == null) return 0;
+            int n = 0;
+            for (int i = 0; i < slots.Count; i++)
+            {
+                var item = catalog.Get(slots[i]);
+                if (item != null && item.Kind == kind) n++;
+            }
+            return n;
         }
 
         // ---------------- Host ----------------
@@ -168,5 +233,13 @@ namespace SomethingWaits.Inventory
                 return floor.point;
             return transform.position;
         }
+    }
+
+    public enum BatteryUseResult : byte
+    {
+        Ok = 0,
+        NoBattery = 1,
+        AlreadyFull = 2,
+        NothingToRecharge = 3,
     }
 }

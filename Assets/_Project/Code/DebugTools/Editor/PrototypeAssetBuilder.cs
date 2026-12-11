@@ -26,6 +26,7 @@ namespace SomethingWaits.DebugTools.Editor
         public const string PrefabFolder = "Assets/_Project/Prefabs/Players";
         public const string SceneFolder = "Assets/_Project/Scenes";
         public const string MovementSettingsPath = DataFolder + "/MovementSettings_Prototype.asset";
+        public const string FlashlightSettingsPath = DataFolder + "/FlashlightSettings_Prototype.asset";
         public const string PlayerPrefabPath = PrefabFolder + "/Player.prefab";
         public const string NetworkTestScenePath = SceneFolder + "/Proto_NetworkTest.unity";
         public const string ItemFolder = "Assets/_Project/Data/Items";
@@ -67,6 +68,15 @@ namespace SomethingWaits.DebugTools.Editor
 
             AssetDatabase.SaveAssets();
             Debug.Log("[PrototypeAssetBuilder] Assets del prototipo regenerados.");
+        }
+
+        private static T GetOrCreate<T>(string path) where T : ScriptableObject
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (asset != null) return asset; // No pisamos valores ajustados a mano.
+            asset = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(asset, path);
+            return asset;
         }
 
         private static MovementSettings GetOrCreateMovementSettings()
@@ -242,6 +252,20 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(interactor, "input", input);
                 SetRef(interactor, "viewPoint", pivot.transform);
 
+                // Linterna (Hito 4): foco en el pivote de cámara para seguir la mirada; lo ven todos.
+                var flashlightSettings = GetOrCreate<FlashlightSettings>(FlashlightSettingsPath);
+                var beamGo = new GameObject("Flashlight");
+                beamGo.transform.SetParent(pivot.transform, false);
+                beamGo.transform.localPosition = new Vector3(0.22f, -0.18f, 0.15f);
+                var beam = beamGo.AddComponent<Light>();
+                beam.type = LightType.Spot;
+                beam.enabled = false;
+                var flashlightAudio = AddAudio(beamGo);
+                var flashlight = root.AddComponent<PlayerFlashlight>();
+                SetRef(flashlight, "settings", flashlightSettings);
+                SetRef(flashlight, "beam", beam);
+                SetRef(flashlight, "audioSource", flashlightAudio);
+
                 var inventory = root.AddComponent<PlayerInventory>();
                 SetRef(inventory, "catalog", catalog);
                 SetRef(inventory, "pickupPrefab", pickupPrefab.GetComponent<NetworkObject>());
@@ -377,6 +401,9 @@ namespace SomethingWaits.DebugTools.Editor
                 left = c + gap * 0.5f;
             }
             Block(geometry, $"Partition_{left:0.0}_20", new Vector3((left + 20f) * 0.5f, wallH * 0.5f, z), new Vector3(20f - left, wallH, thick));
+
+            // Techo de la sala norte (z 16–20): queda a oscuras, para probar la linterna.
+            Block(geometry, "NorthRoom_Roof", new Vector3(0f, wallH + 0.15f, 18f), new Vector3(40f, 0.3f, 4.3f), WallColor);
 
             foreach (float c in doorCenters) Marking(geometry, $"Mark_Door_{c:0}", new Vector3(c, 0f, z - 0.9f), new Vector2(gap, 0.1f));
 
@@ -588,9 +615,10 @@ namespace SomethingWaits.DebugTools.Editor
         {
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.30f, 0.33f, 0.40f);
-            RenderSettings.ambientEquatorColor = new Color(0.20f, 0.21f, 0.24f);
-            RenderSettings.ambientGroundColor = new Color(0.09f, 0.09f, 0.10f);
+            // Ambiente bajo: al aire libre ilumina el sol; bajo techo hace falta la linterna (Hito 4).
+            RenderSettings.ambientSkyColor = new Color(0.17f, 0.19f, 0.24f);
+            RenderSettings.ambientEquatorColor = new Color(0.10f, 0.11f, 0.13f);
+            RenderSettings.ambientGroundColor = new Color(0.04f, 0.04f, 0.05f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = FogColor;

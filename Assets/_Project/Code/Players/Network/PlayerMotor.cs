@@ -31,7 +31,14 @@ namespace SomethingWaits.Players
         private readonly NetworkVariable<bool> crouching = new NetworkVariable<bool>(
             false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
+        // Inclinación de la mirada (centésimas de grado): la escribe el propietario, como el movimiento (T-22).
+        // Sirve para que los demás vean hacia dónde apunta su cabeza y su linterna.
+        private readonly NetworkVariable<short> aimPitch = new NetworkVariable<short>(
+            0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
         public MovementSettings Settings => settings;
+        /// <summary>Inclinación de la mirada en grados (positivo = hacia abajo), igual en todos los equipos.</summary>
+        public float AimPitch => IsOwner ? pitch : aimPitch.Value / 100f;
         public MovementMode Mode { get; private set; }
         public float Stamina01 => stamina?.Value ?? 1f;
         public bool IsExhausted => stamina?.IsExhausted ?? false;
@@ -62,7 +69,12 @@ namespace SomethingWaits.Players
 
         private void Update()
         {
-            if (!IsSpawned || !IsOwner) return;
+            if (!IsSpawned) return;
+            if (!IsOwner)
+            {
+                ApplyRemotePitch(Time.deltaTime);
+                return;
+            }
             var frame = input != null ? input.Read() : default;
             Simulate(frame, Time.deltaTime);
         }
@@ -122,6 +134,19 @@ namespace SomethingWaits.Players
             transform.Rotate(0f, look.x * sens, 0f, Space.Self);
             pitch = Mathf.Clamp(pitch - look.y * sens, -settings.MaxPitch, settings.MaxPitch);
             if (cameraPivot != null) cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+
+            if (IsSpawned && IsOwner)
+            {
+                short q = (short)Mathf.RoundToInt(pitch * 100f);
+                if (Mathf.Abs(q - aimPitch.Value) >= 50) aimPitch.Value = q; // cambios de ≥0.5°
+            }
+        }
+
+        private void ApplyRemotePitch(float deltaTime)
+        {
+            if (cameraPivot == null) return;
+            var target = Quaternion.Euler(aimPitch.Value / 100f, 0f, 0f);
+            cameraPivot.localRotation = Quaternion.Slerp(cameraPivot.localRotation, target, 1f - Mathf.Exp(-15f * deltaTime));
         }
 
         private bool CanStandUp()
