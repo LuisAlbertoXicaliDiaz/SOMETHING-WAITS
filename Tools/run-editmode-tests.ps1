@@ -1,38 +1,69 @@
-# Compila el proyecto y ejecuta los tests EditMode en modo batch.
-# Uso:  powershell -ExecutionPolicy Bypass -File Tools\run-editmode-tests.ps1
+# Compila el proyecto y ejecuta tests en modo batch.
+# Uso:
+#   powershell -ExecutionPolicy Bypass -File Tools\run-editmode-tests.ps1                    (EditMode)
+#   powershell -ExecutionPolicy Bypass -File Tools\run-editmode-tests.ps1 -Platform PlayMode
+#   powershell -ExecutionPolicy Bypass -File Tools\run-editmode-tests.ps1 -BuildPrototypeAssets
 # Requisito: el proyecto NO debe estar abierto en el Editor.
 param(
+    [ValidateSet("EditMode", "PlayMode")]
+    [string]$Platform = "EditMode",
+    [switch]$BuildPrototypeAssets,
     [string]$UnityPath = "C:\Program Files\Unity\Hub\Editor\6000.6.2f1\Editor\Unity.exe"
 )
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$results = Join-Path $root "TestResults\editmode.xml"
-$log = Join-Path $root "BuildLogs\editmode.log"
+$tag = $Platform.ToLower()
+$results = Join-Path $root "TestResults\$tag.xml"
+$log = Join-Path $root "BuildLogs\$tag.log"
 New-Item -ItemType Directory -Force (Split-Path $results), (Split-Path $log) | Out-Null
 if (Test-Path $results) { Remove-Item $results }
 
 if (-not (Test-Path $UnityPath)) { Write-Error "No se encuentra Unity en $UnityPath" }
-if (Test-Path (Join-Path $root "Temp\UnityLockfile")) {
-    try { [IO.File]::Open((Join-Path $root "Temp\UnityLockfile"), 'Open', 'ReadWrite', 'None').Close() }
+$lock = Join-Path $root "Temp\UnityLockfile"
+if (Test-Path $lock) {
+    try { [IO.File]::Open($lock, 'Open', 'ReadWrite', 'None').Close() }
     catch { Write-Error "El proyecto parece abierto en el Editor. Ciérralo y vuelve a intentarlo." }
 }
 
-Write-Host "Ejecutando tests EditMode (puede tardar varios minutos)..."
-$p = Start-Process -FilePath $UnityPath -Wait -PassThru -NoNewWindow -ArgumentList @(
+function Test-CompileErrors([string]$logPath) {
+    $errors = Select-String -Path $logPath -Pattern "error CS\d+" -ErrorAction SilentlyContinue
+    if ($errors) {
+        Write-Host "ERRORES DE COMPILACION:" -ForegroundColor Red
+        $errors | Select-Object -First 20 | ForEach-Object { Write-Host $_.Line }
+        exit 2
+    }
+}
+
+if ($BuildPrototypeAssets) {
+    $buildLog = Join-Path $root "BuildLogs\build-assets.log"
+    Write-Host "Regenerando assets del prototipo..."
+    # Sin -Wait: Start-Process -Wait esperaría también al servidor de compilación que Unity deja vivo.
+    $b = Start-Process -FilePath $UnityPath -PassThru -NoNewWindow -ArgumentList @(
+        "-batchmode", "-nographics", "-quit",
+        "-projectPath", "`"$root`"",
+        "-executeMethod", "SomethingWaits.DebugTools.Editor.PrototypeAssetBuilder.BuildAll",
+        "-logFile", "`"$buildLog`""
+    )
+    $null = $b.Handle  # necesario para que ExitCode esté disponible tras WaitForExit
+    $b.WaitForExit()
+    Test-CompileErrors $buildLog
+    if ($b.ExitCode -ne 0) { Write-Host "Fallo al generar assets (código $($b.ExitCode)). Revisa $buildLog" -ForegroundColor Red; exit 4 }
+    Write-Host "Assets regenerados."
+}
+
+Write-Host "Ejecutando tests $Platform (puede tardar varios minutos)..."
+$p = Start-Process -FilePath $UnityPath -PassThru -NoNewWindow -ArgumentList @(
     "-batchmode", "-nographics",
     "-projectPath", "`"$root`"",
-    "-runTests", "-testPlatform", "EditMode",
+    "-runTests", "-testPlatform", $Platform,
     "-testResults", "`"$results`"",
     "-logFile", "`"$log`""
 )
+$null = $p.Handle
+$p.WaitForExit()
 
-$compileErrors = Select-String -Path $log -Pattern "error CS\d+" -ErrorAction SilentlyContinue
-if ($compileErrors) {
-    Write-Host "ERRORES DE COMPILACION:" -ForegroundColor Red
-    $compileErrors | Select-Object -First 20 | ForEach-Object { Write-Host $_.Line }
-    exit 2
-}
+Test-CompileErrors $log
 if (-not (Test-Path $results)) {
     Write-Host "No se generaron resultados (código de salida $($p.ExitCode)). Revisa $log" -ForegroundColor Red
     exit 3

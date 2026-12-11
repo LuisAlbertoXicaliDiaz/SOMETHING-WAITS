@@ -52,6 +52,7 @@ SOMETHING-WAITS/                  raíz Git = proyecto Unity
 
 ## 4. Red
 - Host autoritativo. Fin de partida si cae el host (ADR-0004). Sin incorporación tardía de jugadores nuevos, pero **reconexión en 60 s** para quien ya estaba en la partida (ADR-0005; detalles técnicos pendientes).
+- Movimiento del jugador (propuesta T-22): autoridad del propietario con validación de velocidad en el host (`ServerMovementGuard`). Detalle en [`PHASE1_PROTOTYPE.md`](PHASE1_PROTOTYPE.md).
 - Replicación: estado crítico con `NetworkVariable`/RPC validadas; criaturas replican solo presentación; Red de Escalada replica tramo + progreso.
 - Pruebas: Multiplayer Play Mode (≤4 jugadores), builds independientes para 5–6, simulación de latencia y pérdida (Multiplayer Tools).
 

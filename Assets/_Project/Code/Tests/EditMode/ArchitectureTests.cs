@@ -70,9 +70,11 @@ namespace SomethingWaits.Tests.EditMode
         {
             foreach (var kv in RuntimeAssemblies())
             {
-                if (kv.Key == "SomethingWaits.UI" || kv.Key == "SomethingWaits.DebugTools") continue;
+                // UI y las herramientas de depuración (incluido su ensamblado de editor) son la capa superior.
+                if (kv.Key == "SomethingWaits.UI" || kv.Key.StartsWith("SomethingWaits.DebugTools")) continue;
                 CollectionAssert.DoesNotContain(kv.Value, "SomethingWaits.UI", $"{kv.Key} no debe depender de UI");
-                CollectionAssert.DoesNotContain(kv.Value, "SomethingWaits.DebugTools", $"{kv.Key} no debe depender de DebugTools");
+                Assert.IsFalse(kv.Value.Any(r => r.StartsWith("SomethingWaits.DebugTools")),
+                    $"{kv.Key} no debe depender de DebugTools");
             }
         }
 

@@ -18,6 +18,13 @@
 - [x] Tests EditMode de arquitectura pasan: 8/8 (`Tools/run-editmode-tests.ps1`).
 - [ ] Apertura del proyecto en el Editor con interfaz gráfica (pendiente: la hace el responsable del proyecto).
 
+## 2b. Fase 1 — seguimiento
+Estado por hito y pruebas manuales en [`PHASE1_PROTOTYPE.md`](PHASE1_PROTOTYPE.md).
+- Tests EditMode: `Tools/run-editmode-tests.ps1`
+- Tests PlayMode (host real en un proceso): `Tools/run-editmode-tests.ps1 -Platform PlayMode`
+- Regenerar prefab y escena de prueba: `Tools/run-editmode-tests.ps1 -BuildPrototypeAssets`
+- La conexión de 2+ jugadores reales **no** se cubre en batch: se verifica con Multiplayer Play Mode.
+
 ## 3. Reglas a verificar en fases posteriores (no exhaustivo)
 - Solo se entra a la partida desde el lobby (ADR-0005).
 - Un jugador desconectado puede volver en 60 s y recupera personaje, rol e inventario si el host sigue activo; pasado ese tiempo, no (T-21).

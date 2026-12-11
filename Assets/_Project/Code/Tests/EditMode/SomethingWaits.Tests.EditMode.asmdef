@@ -4,7 +4,10 @@
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "SomethingWaits.Core"
+        "SomethingWaits.Core",
+        "SomethingWaits.Net",
+        "SomethingWaits.World",
+        "SomethingWaits.Players"
     ],
     "includePlatforms": [
         "Editor"

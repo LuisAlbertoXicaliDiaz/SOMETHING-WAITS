@@ -1,0 +1,81 @@
+using Unity.Netcode;
+using UnityEngine;
+
+namespace SomethingWaits.Players
+{
+    /// <summary>
+    /// Validación del host sobre el movimiento con autoridad del propietario.
+    /// Si un cliente se desplaza más rápido de lo legal, el host le ordena volver a la última
+    /// posición válida. Protege el criterio "un cliente no modifica estados autoritativos".
+    /// </summary>
+    [RequireComponent(typeof(PlayerMotor))]
+    public sealed class ServerMovementGuard : NetworkBehaviour
+    {
+        private PlayerMotor motor;
+        private Vector3 lastValidPosition;
+        private float timer;
+        private bool awaitingCorrection;
+
+        /// <summary>Correcciones aplicadas a este jugador (depuración y pruebas).</summary>
+        public int Violations { get; private set; }
+
+        private void Awake() => motor = GetComponent<PlayerMotor>();
+
+        public override void OnNetworkSpawn()
+        {
+            lastValidPosition = transform.position;
+            timer = 0f;
+        }
+
+        private void Update()
+        {
+            if (!IsSpawned || !IsServer) return;
+
+            var settings = motor.Settings;
+            timer += Time.deltaTime;
+            if (timer < settings.ServerCheckInterval) return;
+
+            Vector3 current = transform.position;
+            float maxSpeed = MovementModel.MaxLegalSpeed(settings);
+
+            if (awaitingCorrection)
+            {
+                // Esperamos a que el propietario aplique la corrección antes de volver a evaluar.
+                if ((current - lastValidPosition).sqrMagnitude < 0.25f)
+                {
+                    awaitingCorrection = false;
+                }
+                else
+                {
+                    // Sin confirmar todavía: reenviamos la corrección tras unos intervalos.
+                    if (timer >= settings.ServerCheckInterval * 4f)
+                    {
+                        CorrectPositionRpc(lastValidPosition);
+                        timer = 0f;
+                    }
+                    return;
+                }
+            }
+
+            if (MovementValidator.IsPlausible(lastValidPosition, current, timer, maxSpeed, settings.ServerSpeedTolerance))
+            {
+                lastValidPosition = current;
+            }
+            else
+            {
+                Violations++;
+                awaitingCorrection = true;
+                Debug.LogWarning($"[ServerMovementGuard] Movimiento inválido de cliente {OwnerClientId}: corrigiendo.");
+                CorrectPositionRpc(lastValidPosition);
+            }
+
+            timer = 0f;
+        }
+
+        [Rpc(SendTo.Owner)]
+        private void CorrectPositionRpc(Vector3 position)
+        {
+            motor.TeleportOwner(position);
+        }
+    }
+}

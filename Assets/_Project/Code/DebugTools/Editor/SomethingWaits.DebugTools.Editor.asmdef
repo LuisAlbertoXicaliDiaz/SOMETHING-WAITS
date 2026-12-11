@@ -1,0 +1,23 @@
+{
+    "name": "SomethingWaits.DebugTools.Editor",
+    "rootNamespace": "SomethingWaits.DebugTools.Editor",
+    "references": [
+        "SomethingWaits.Core",
+        "SomethingWaits.Net",
+        "SomethingWaits.World",
+        "SomethingWaits.Players",
+        "SomethingWaits.UI",
+        "Unity.Netcode.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

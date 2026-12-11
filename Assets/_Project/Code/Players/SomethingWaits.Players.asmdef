@@ -6,7 +6,8 @@
         "SomethingWaits.Net",
         "SomethingWaits.World",
         "Unity.Netcode.Runtime",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Unity.Collections"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

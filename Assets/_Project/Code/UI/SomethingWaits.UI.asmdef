@@ -10,7 +10,8 @@
         "SomethingWaits.Missions",
         "SomethingWaits.Roles",
         "SomethingWaits.Director",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Unity.Netcode.Runtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
