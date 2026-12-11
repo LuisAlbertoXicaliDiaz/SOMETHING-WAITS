@@ -1,0 +1,75 @@
+# Registro de decisiones — SOMETHING WAITS
+
+> **Fuente única de verdad.** Si una decisión no aparece aquí como **Aprobada**, no es definitiva.
+> Las decisiones técnicas de arquitectura tienen además su ADR en [`decisions/`](decisions/).
+> Última actualización: 2026-12-10.
+
+Estados: **Aprobada** · **Pendiente** · **Propuesta** (recomendación técnica aún no confirmada) · **Sustituida**
+
+---
+
+## A. Decisiones de diseño del handoff 001 (revisión cerrada)
+
+Resultado: **9 aprobadas · 1 pendiente**. Numeración tomada de [`handoff/PROMPT_CHATGPT_001.md`](handoff/PROMPT_CHATGPT_001.md) §9.
+
+| ID | Decisión | Estado | Detalle |
+|---|---|---|---|
+| D-06 | Máximo de criaturas simultáneas | **Aprobada** | Máximo **2 criaturas simultáneas** en v1.0. En solitario y en dificultades bajas, **una sola** criatura. |
+| D-07 | Identidad de la criatura | **Aprobada** | Al empezar la partida la identidad es **desconocida**. El **Investigador** puede identificarla reuniendo evidencias. |
+| D-08 | Derribos o muertes | **Aprobada** | **Derribos antes que muertes.** El prototipo se centra inicialmente en derribo y reanimación. |
+| D-09 | Reglas de muerte | **Aprobada** | **Muerte definitiva sin reaparición** en v1.0. El jugador eliminado accede a un **modo espectador**, sujeto a reglas de información que no favorezcan a los supervivientes. |
+| D-10 | Memoria entre partidas | **Aprobada** | **Sin memoria entre partidas** en v1.0. Cada partida comienza con la memoria de las criaturas reiniciada; el aprendizaje ocurre durante la partida. |
+| D-11 | Rol Comunicador | **Pendiente** | El diseño definitivo **no está aprobado**. Propuesta actual: herramientas de coordinación, señales, repetidores y gestión de comunicaciones. Ver [`design/ROLES.md`](design/ROLES.md). |
+| D-12 | "Arrastre" del Trepador | **Aprobada** | **Descartado.** No se implementa en v1.0. |
+| D-13 | Trepador en el mapa forestal | **Aprobada** | **Limitado a interiores.** Sin escalada en árboles inicialmente; usa estructuras diseñadas para su navegación vertical. |
+| D-14 | Residente + Trepador | **Aprobada** | **Combinación prohibida** en la selección de criaturas de v1.0. Puede reconsiderarse tras pruebas de balance. |
+| D-15 | Greybox del laboratorio | **Aprobada** | El greybox del laboratorio es la **base del mapa definitivo**: se reutiliza su distribución como punto de partida. El greybox **no** es el mapa comercial terminado. |
+
+## B. Reglas de audio y comunicación (confirmadas por el usuario)
+
+| ID | Regla | Estado |
+|---|---|---|
+| C-01 | El juego **tendrá chat de voz por proximidad**, disponible para **todos** los jugadores. | **Aprobada** |
+| C-02 | El chat de voz **no** es una herramienta exclusiva del Comunicador. | **Aprobada** |
+| C-03 | Ninguna criatura imita voces humanas, reproduce voces falsas de compañeros ni se hace pasar por un jugador. | **Aprobada** |
+| C-04 | Los pings de interfaz **no** son estímulos perceptibles por las criaturas. | **Aprobada** |
+| C-05 | Los sonidos físicos de los jugadores **sí** pueden ser percibidos si están dentro del alcance de los sensores de la criatura. | **Aprobada** |
+
+Reglas completas: [`GDD.md` §8](GDD.md#8-audio-y-comunicación) y [`design/AUDIO_COMMUNICATION.md`](design/AUDIO_COMMUNICATION.md).
+
+## C. Decisiones técnicas y de producción
+
+| ID | Decisión | Estado | ADR |
+|---|---|---|---|
+| T-01 | Unity **6000.6.2f1**, mientras los paquetes necesarios sean compatibles. No actualizar sin razón técnica justificada. | **Aprobada** | [ADR-0001](decisions/ADR-0001-unity-version.md) |
+| T-02 | Repositorio **GitHub privado con Git LFS**. `main` protegida; otros agentes trabajan en ramas independientes. Creado: `LuisAlbertoXicaliDiaz/SOMETHING-WAITS`. La protección técnica de ramas requiere GitHub Pro; mientras tanto se aplica por proceso. | **Aprobada** | [ADR-0002](decisions/ADR-0002-repositorio-git.md) |
+| T-03 | Netcode for GameObjects con **host autoritativo**; multijugador desde la Fase 1. | **Aprobada** (base del plan aceptado) | [ADR-0003](decisions/ADR-0003-netcode-host-autoritativo.md) |
+| T-16 | Si el host abandona o pierde conexión, **la partida termina y todos vuelven al lobby**. Sin migración de host en v1.0. | **Aprobada** | [ADR-0004](decisions/ADR-0004-desconexion-host.md) |
+| T-17 | **Sin incorporación tardía** en v1.0: solo se entra mientras la sesión está en el lobby. | **Aprobada** | [ADR-0005](decisions/ADR-0005-sin-incorporacion-tardia.md) |
+| T-18 | Chat de voz por proximidad: **proveedor técnico** (Vivox, Steam Voice, Dissonance u otro). | **Pendiente** | [ADR-0006](decisions/ADR-0006-chat-de-voz-proximidad.md) |
+| T-19 | Navegación multicapa + **Red de Escalada** para el Trepador (en lugar de NavMesh en paredes y techos). | **Propuesta** (validar con prueba técnica) | [ADR-0008](decisions/ADR-0008-navegacion-multicapa.md) |
+| T-20 | **Modelo de luz jugable** en servidor (`LightService`). | **Propuesta** | [ADR-0009](decisions/ADR-0009-light-service.md) |
+| P-03 | ¿Quién produce el arte? | **Pendiente** | — |
+| P-04 | Hardware objetivo (GPU de referencia) y estilo visual. | **Pendiente** | — |
+| P-05 | Presupuesto (Steam Direct, assets de pago, servicio de voz). | **Pendiente** | — |
+
+## D. Contenido
+
+| ID | Decisión | Estado | ADR |
+|---|---|---|---|
+| K-01 | **Imitador eliminado**. Criaturas de v1.0: Rastreador, Observador, Residente, Trepador. | **Aprobada** | [ADR-0007](decisions/ADR-0007-criaturas-v1.md) |
+| K-02 | Mínimo **3 mapas** en v1.0: Hospital, Laboratorio subterráneo, Estación forestal. | **Aprobada** | — |
+| K-03 | Sistema de roles **híbrido** (ventajas, no exclusividad). | **Aprobada** | — |
+| K-04 | **Dificultad dinámica** en dos capas (número de jugadores + adaptación en partida). | **Aprobada** | — |
+| K-05 | Orden de implementación de criaturas: Rastreador → Observador → Trepador → Residente. | **Propuesta** | — |
+
+---
+
+## E. Historial de cambios del registro
+
+| Fecha | Cambio |
+|---|---|
+| 2026-12-10 | Creación del registro. Cierre de la revisión del handoff 001 (9 aprobadas, 1 pendiente). |
+| 2026-12-10 | **Sustituida** la propuesta anterior "sin chat de voz integrado; comunicación solo por pings y texto" → ahora **chat de voz por proximidad aprobado** (C-01). Se mantiene la prohibición de imitación de voces. |
+| 2026-12-10 | **Sustituida** la propuesta anterior "Residente + Trepador condicional en dificultad alta" → ahora **prohibida** (D-14). |
+| 2026-12-10 | **Sustituida** la propuesta anterior "Arrastre como candidato" → ahora **descartado** (D-12). |

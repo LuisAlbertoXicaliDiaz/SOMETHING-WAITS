@@ -1,0 +1,69 @@
+# Criaturas — SOMETHING WAITS
+
+> Estado: diseño de v1.0. Las decisiones oficiales están en [`../DECISIONS.md`](../DECISIONS.md).
+> Lo que aquí figura como "propuesta" no es definitivo hasta validarse en pruebas de juego.
+
+## 1. Reglas comunes (aprobadas)
+- Solo aprenden de lo percibido; sin omnisciencia; memoria limitada con deterioro y confianza.
+- **Sin memoria entre partidas** en v1.0.
+- **Identidad desconocida** al inicio; el Investigador la identifica con evidencias.
+- **Derriban antes que matar.**
+- **No imitan voces humanas** ni se hacen pasar por jugadores. Producen solo sonidos propios (pasos, respiraciones, gruñidos, golpes, sonidos ambientales).
+- No perciben pings de interfaz. Sí perciben sonidos físicos de los jugadores dentro del alcance de sus sensores.
+
+## 2. Composición (aprobada)
+- Máximo **2 simultáneas**; **1** en solitario y dificultades bajas.
+- **Residente + Trepador: prohibidas juntas** en v1.0 (reconsiderable tras balance).
+
+Matriz de compatibilidad:
+
+| | Rastreador | Observador | Residente | Trepador |
+|---|---|---|---|---|
+| **Rastreador** | — | ✅ Permitida | ✅ Permitida | ✅ Permitida (sin persecución y emboscada sobre la misma zona) |
+| **Observador** | | — | ✅ Permitida | ⚠️ Desaconsejada (peso bajo) — *propuesta* |
+| **Residente** | | | — | ❌ **Prohibida** (D-14) |
+| **Trepador** | | | | — |
+
+## 3. Creature Kit (núcleo compartido) — propuesta técnica
+- **Perception:** sensores Vista · Oído · Rastro · Vibración (orientados según la cabeza, válidos desde el techo).
+- **EventLog → Memory → Analyzer:** eventos percibidos, memoria por zonas con olvido y confianza, detectores de tendencias (rutas, permanencia, detención, reparación, agrupación, ruido).
+- **Brain:** utilidad + máquina de estados jerárquica + enfriamientos + error + tokens del director + tope de estrategias activas.
+- **Movement:** `GroundLayer` (NavMesh) y `ClimbLayer` (Red de Escalada) — ADR-0008.
+- **Abilities / Stimuli / NetPresenter.** `LightService` compartido en `SW.World` — ADR-0009.
+- El núcleo nunca referencia a una criatura concreta.
+
+### CreatureDefinition (ScriptableObject)
+Identidad y firma sonora · stats por capa · perfiles de sensores · perfil de memoria · pesos del analizador · estrategias, estados y habilidades · `MovementCapabilities` · `LightResponse` · debilidades y contrajuego · coste de amenaza · etiquetas · incompatibilidades · requisitos de mapa · uso de tokens.
+
+## 4. Las cuatro criaturas (propuestas de diseño)
+
+| | **Rastreador** | **Observador** | **Residente** | **Trepador** |
+|---|---|---|---|---|
+| Fantasía | Depredador que no suelta el rastro | Algo te mira desde la oscuridad | Esta zona es suya | "Estaba encima de ti todo el tiempo" |
+| Distancia | Media → corta | Larga | Variable | Muy corta |
+| Sentido clave | Rastro | Vista | Vibración en su territorio | Vibración + vista hacia abajo |
+| Mecánica | Rastros que se desvanecen | Exposición acumulada | Territorio, puertas, energía, nidos | Paredes, techos, conductos; emboscada en caída |
+| Aprende | Rutas repetidas | Zonas de permanencia | Zonas de reparación | Zonas de detención |
+| Debilidad | Agua/químicos borran rastros; puertas lo frenan | Luz intensa, bengalas, romper línea de visión | Débil fuera de su territorio; restaurar energía | Luz directa; zonas iluminadas; sensores; vulnerable en el suelo |
+| Contrajuego | Separarse, variar rutas | Cobertura, vigilar en parejas | Recuperar zonas | Mirar arriba, iluminar, sellar rejillas |
+| Etiquetas | `pursuit, tracking, ground` | `stalker, long-range, light-weak` | `territorial, environment, power-control` | `ambush, vertical, close-range, light-averse` |
+
+### Trepador — reglas específicas
+- **Aprobado:** sin "arrastre" en v1.0 (D-12). Limitado a **interiores** en la Estación forestal (D-13), sobre estructuras diseñadas para su navegación vertical.
+- Propuesta: emboscada en caída que **derriba**, con aviso previo (polvo, goteo, chasquidos, sombra en la linterna) de duración superior a la latencia de red; no embosca dos veces seguidas al mismo jugador; el director concede cada emboscada; repliegue obligatorio tras atacar.
+- Requisito de arte: techos con detalle y siluetas legibles.
+
+## 5. Afinidad por mapa (propuesta, a validar)
+
+| | Hospital | Laboratorio | Estación forestal |
+|---|---|---|---|
+| Rastreador | Alta | Alta | Muy alta |
+| Observador | Media | Baja | Muy alta |
+| Residente | Muy alta | Alta | Media |
+| Trepador | Alta | Muy alta | Baja (solo interiores) |
+
+## 6. Orden de implementación (propuesta)
+Rastreador (prototipo) → Observador (prueba de reutilización) → Trepador → Residente. Prueba técnica aislada de la Red de Escalada en la Fase 2.
+
+## 7. Eliminado
+**Imitador**, sensor electrónico, detector de uso de radio y cualquier engaño basado en voz.

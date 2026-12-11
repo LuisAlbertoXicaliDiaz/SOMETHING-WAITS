@@ -1,0 +1,32 @@
+# Plan de pruebas — SOMETHING WAITS
+
+> Versión 0.1. Se amplía en cada fase.
+
+## 1. Niveles
+| Nivel | Herramienta | Qué cubre |
+|---|---|---|
+| Unitarias (EditMode) | Unity Test Framework | Lógica pura: memoria, deterioro, confianza, selección determinista, compatibilidad, presión, Run Composer |
+| Arquitectura (EditMode) | Test sobre `.asmdef` | Dirección de dependencias; el núcleo de criaturas no referencia criaturas concretas |
+| Integración (PlayMode) | Unity Test Framework | Sensores, navegación, spawn de red, cambios de estado |
+| Multijugador | Multiplayer Play Mode (≤4) + builds independientes (5–6) | Host/cliente, solicitudes inválidas, desconexión, latencia y pérdida simuladas |
+| Rendimiento | Profiler, Memory Profiler, Multiplayer Tools | Caso peor: 2 criaturas + 6 jugadores |
+| Playtest | Sesiones con personas | ¿Se percibe la adaptación? ¿Es justa? ¿Da miedo? |
+
+## 2. Fase 0 — criterios
+- [x] El proyecto compila en batch con Unity 6000.6.2f1 sin errores ni advertencias de C# (2026-12-10).
+- [x] Paquetes fijados y resueltos (`PackageVersionTests`).
+- [x] Tests EditMode de arquitectura pasan: 8/8 (`Tools/run-editmode-tests.ps1`).
+- [ ] Apertura del proyecto en el Editor con interfaz gráfica (pendiente: la hace el responsable del proyecto).
+
+## 3. Reglas a verificar en fases posteriores (no exhaustivo)
+- Solo se entra a la partida desde el lobby (ADR-0005).
+- Si cae el host, todos vuelven al lobby sin estados colgados (ADR-0004).
+- Ninguna RPC de cliente aplica resultados sin validación del host.
+- Las criaturas no reaccionan a pings de interfaz.
+- Las criaturas no reciben información que no hayan percibido.
+- Residente y Trepador nunca aparecen juntos; nunca más de 2 criaturas; 1 en solitario/dificultad baja.
+- La memoria de criaturas se reinicia en cada partida.
+- El aviso de emboscada llega a todos los clientes relevantes con latencia simulada.
+
+## 4. Regla
+Una compilación correcta no demuestra comportamiento. Ninguna función se declara terminada sin la prueba correspondiente.

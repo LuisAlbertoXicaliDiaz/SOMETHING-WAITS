@@ -1,0 +1,19 @@
+{
+    "name": "SomethingWaits.Inventory",
+    "rootNamespace": "SomethingWaits.Inventory",
+    "references": [
+        "SomethingWaits.Core",
+        "SomethingWaits.Net",
+        "SomethingWaits.World",
+        "Unity.Netcode.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

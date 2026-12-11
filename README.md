@@ -17,3 +17,8 @@ Fase 0 — Fundación.
 ## Requisitos
 - Unity 6000.6.2f1
 - Git + Git LFS (`git lfs install`)
+
+## Compilar y ejecutar tests (con el Editor cerrado)
+```powershell
+powershell -ExecutionPolicy Bypass -File Tools\run-editmode-tests.ps1
+```

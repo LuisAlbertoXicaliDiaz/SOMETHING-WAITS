@@ -1,0 +1,20 @@
+{
+    "name": "SomethingWaits.Players",
+    "rootNamespace": "SomethingWaits.Players",
+    "references": [
+        "SomethingWaits.Core",
+        "SomethingWaits.Net",
+        "SomethingWaits.World",
+        "Unity.Netcode.Runtime",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

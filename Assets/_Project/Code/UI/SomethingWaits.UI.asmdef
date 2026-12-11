@@ -1,0 +1,24 @@
+{
+    "name": "SomethingWaits.UI",
+    "rootNamespace": "SomethingWaits.UI",
+    "references": [
+        "SomethingWaits.Core",
+        "SomethingWaits.Net",
+        "SomethingWaits.World",
+        "SomethingWaits.Players",
+        "SomethingWaits.Inventory",
+        "SomethingWaits.Missions",
+        "SomethingWaits.Roles",
+        "SomethingWaits.Director",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
