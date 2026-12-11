@@ -6,6 +6,7 @@
         "SomethingWaits.Net",
         "SomethingWaits.World",
         "SomethingWaits.Players",
+        "SomethingWaits.Inventory",
         "SomethingWaits.UI",
         "Unity.Netcode.Runtime"
     ],

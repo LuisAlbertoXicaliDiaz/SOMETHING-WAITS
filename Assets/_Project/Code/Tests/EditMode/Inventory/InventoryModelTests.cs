@@ -1,0 +1,115 @@
+using NUnit.Framework;
+using SomethingWaits.Inventory;
+using UnityEngine;
+
+namespace SomethingWaits.Tests.EditMode.Inventory
+{
+    public class InventoryModelTests
+    {
+        [Test]
+        public void DefaultsToFourEmptySlots()
+        {
+            var m = new InventoryModel();
+            Assert.AreEqual(4, m.Capacity);
+            Assert.AreEqual(0, m.Count);
+            Assert.IsFalse(m.IsFull);
+        }
+
+        [Test]
+        public void FillsFirstFreeSlotAndRejectsWhenFull()
+        {
+            var m = new InventoryModel();
+            Assert.AreEqual(0, m.TryAdd(7));
+            Assert.AreEqual(1, m.TryAdd(7));
+            Assert.AreEqual(2, m.TryAdd(3));
+            Assert.AreEqual(3, m.TryAdd(9));
+            Assert.IsTrue(m.IsFull);
+            Assert.AreEqual(-1, m.TryAdd(5));
+            Assert.AreEqual(4, m.Count);
+        }
+
+        [Test]
+        public void RemovingFreesSlotForReuse()
+        {
+            var m = new InventoryModel();
+            m.TryAdd(1); m.TryAdd(2); m.TryAdd(3);
+            Assert.AreEqual(2, m.TryRemoveAt(1));
+            Assert.AreEqual(InventoryModel.Empty, m[1]);
+            Assert.AreEqual(1, m.TryAdd(8), "Se reutiliza el primer hueco libre");
+        }
+
+        [Test]
+        public void RemovingEmptyOrInvalidSlotReturnsEmpty()
+        {
+            var m = new InventoryModel();
+            Assert.AreEqual(InventoryModel.Empty, m.TryRemoveAt(0));
+            Assert.AreEqual(InventoryModel.Empty, m.TryRemoveAt(-1));
+            Assert.AreEqual(InventoryModel.Empty, m.TryRemoveAt(4));
+        }
+
+        [Test]
+        public void ConsumeRemovesOneUnit()
+        {
+            var m = new InventoryModel();
+            m.TryAdd(5); m.TryAdd(5);
+            Assert.IsTrue(m.TryConsume(5));
+            Assert.IsTrue(m.Contains(5));
+            Assert.IsTrue(m.TryConsume(5));
+            Assert.IsFalse(m.TryConsume(5));
+        }
+
+        [Test]
+        public void EmptyIdIsNeverStored()
+        {
+            var m = new InventoryModel();
+            Assert.AreEqual(-1, m.TryAdd(InventoryModel.Empty));
+            Assert.IsFalse(m.Contains(InventoryModel.Empty));
+        }
+
+        [Test]
+        public void CapacityIsConfigurable()
+        {
+            var m = new InventoryModel(3); // p. ej. un rol con menos inventario
+            m.TryAdd(1); m.TryAdd(1); m.TryAdd(1);
+            Assert.IsTrue(m.IsFull);
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => new InventoryModel(0));
+        }
+    }
+
+    public class ItemCatalogTests
+    {
+        [Test]
+        public void IdsAreOneBasedPositions()
+        {
+            var a = ScriptableObject.CreateInstance<ItemDefinition>();
+            var b = ScriptableObject.CreateInstance<ItemDefinition>();
+            var catalog = ScriptableObject.CreateInstance<ItemCatalog>();
+            try
+            {
+                catalog.SetItems(new[] { a, b });
+                Assert.AreEqual(1, catalog.IdOf(a));
+                Assert.AreEqual(2, catalog.IdOf(b));
+                Assert.AreSame(b, catalog.Get(2));
+                Assert.IsNull(catalog.Get(0), "0 significa hueco vacío");
+                Assert.IsNull(catalog.Get(3));
+            }
+            finally
+            {
+                Object.DestroyImmediate(a);
+                Object.DestroyImmediate(b);
+                Object.DestroyImmediate(catalog);
+            }
+        }
+
+        [Test]
+        public void PrototypeCatalogHasKeyBatteryAndSample()
+        {
+            var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemCatalog>("Assets/_Project/Data/Items/ItemCatalog.asset");
+            Assert.IsNotNull(catalog);
+            Assert.AreEqual(3, catalog.Count);
+            Assert.AreEqual(ItemKind.Key, catalog.Get(1).Kind);
+            Assert.AreEqual(ItemKind.Battery, catalog.Get(2).Kind);
+            Assert.AreEqual(ItemKind.Objective, catalog.Get(3).Kind);
+        }
+    }
+}

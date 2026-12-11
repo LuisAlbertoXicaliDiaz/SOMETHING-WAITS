@@ -1,4 +1,5 @@
 using System.IO;
+using SomethingWaits.Inventory;
 using SomethingWaits.Net;
 using SomethingWaits.Players;
 using SomethingWaits.UI;
@@ -27,6 +28,26 @@ namespace SomethingWaits.DebugTools.Editor
         public const string MovementSettingsPath = DataFolder + "/MovementSettings_Prototype.asset";
         public const string PlayerPrefabPath = PrefabFolder + "/Player.prefab";
         public const string NetworkTestScenePath = SceneFolder + "/Proto_NetworkTest.unity";
+        public const string ItemFolder = "Assets/_Project/Data/Items";
+        public const string ItemPrefabFolder = "Assets/_Project/Prefabs/Items";
+        public const string CatalogPath = ItemFolder + "/ItemCatalog.asset";
+        public const string PickupPrefabPath = ItemPrefabFolder + "/Pickup.prefab";
+        public const string TextureFolder = "Assets/_Project/Art/Textures/Proto";
+        public const string GridTexturePath = TextureFolder + "/Proto_Grid.png";
+        public const string NetworkPrefabsListPath = "Assets/DefaultNetworkPrefabs.asset";
+
+        // Paleta del greybox (legible, sin arte final).
+        private static readonly Color FloorColor = new Color(0.30f, 0.31f, 0.33f);
+        private static readonly Color WallColor = new Color(0.40f, 0.41f, 0.43f);
+        private static readonly Color PartitionColor = new Color(0.47f, 0.45f, 0.42f);
+        private static readonly Color TunnelColor = new Color(0.30f, 0.33f, 0.38f);
+        private static readonly Color RampColor = new Color(0.40f, 0.38f, 0.34f);
+        private static readonly Color CrateColor = new Color(0.52f, 0.40f, 0.26f);
+        private static readonly Color MarkingColor = new Color(0.85f, 0.70f, 0.25f);
+        private static readonly Color FogColor = new Color(0.11f, 0.12f, 0.15f);
+
+        private static ItemCatalog catalog;
+        private static ItemDefinition keyItem;
 
         [MenuItem("SOMETHING WAITS/Prototipo/Regenerar assets")]
         public static void BuildAll()
@@ -34,10 +55,15 @@ namespace SomethingWaits.DebugTools.Editor
             EnsureFolder(DataFolder);
             EnsureFolder(PrefabFolder);
             EnsureFolder(SceneFolder);
+            EnsureFolder(ItemFolder);
+            EnsureFolder(ItemPrefabFolder);
 
             var settings = GetOrCreateMovementSettings();
-            var prefab = BuildPlayerPrefab(settings);
-            BuildNetworkTestScene(prefab);
+            catalog = GetOrCreateCatalog();
+            var pickup = BuildPickupPrefab();
+            RegisterNetworkPrefab(pickup);
+            var prefab = BuildPlayerPrefab(settings, pickup);
+            BuildNetworkTestScene(prefab, pickup);
 
             AssetDatabase.SaveAssets();
             Debug.Log("[PrototypeAssetBuilder] Assets del prototipo regenerados.");
@@ -52,7 +78,88 @@ namespace SomethingWaits.DebugTools.Editor
             return settings;
         }
 
-        private static GameObject BuildPlayerPrefab(MovementSettings settings)
+        // ---------------- Objetos (Hito 3) ----------------
+
+        private static ItemCatalog GetOrCreateCatalog()
+        {
+            // Objetos de PROTOTIPO: sirven para probar el inventario; no son decisiones de contenido de v1.0.
+            keyItem = GetOrCreateItem("Item_LlaveRoja", "Llave roja", ItemKind.Key, new Color(0.85f, 0.22f, 0.18f), new Vector3(0.32f, 0.07f, 0.14f));
+            var battery = GetOrCreateItem("Item_Bateria", "Batería", ItemKind.Battery, new Color(0.95f, 0.80f, 0.22f), new Vector3(0.13f, 0.26f, 0.13f));
+            var sample = GetOrCreateItem("Item_Muestra", "Muestra", ItemKind.Objective, new Color(0.30f, 0.80f, 0.75f), new Vector3(0.18f, 0.24f, 0.18f));
+
+            var cat = AssetDatabase.LoadAssetAtPath<ItemCatalog>(CatalogPath);
+            if (cat == null)
+            {
+                cat = ScriptableObject.CreateInstance<ItemCatalog>();
+                AssetDatabase.CreateAsset(cat, CatalogPath);
+                SetArray(cat, "items", new Object[] { keyItem, battery, sample });
+            }
+            cat.AssignIds();
+            return cat;
+        }
+
+        private static ItemDefinition GetOrCreateItem(string file, string displayName, ItemKind kind, Color color, Vector3 size)
+        {
+            string path = $"{ItemFolder}/{file}.asset";
+            var item = AssetDatabase.LoadAssetAtPath<ItemDefinition>(path);
+            if (item != null) return item; // No pisamos ajustes hechos a mano.
+            item = ScriptableObject.CreateInstance<ItemDefinition>();
+            AssetDatabase.CreateAsset(item, path);
+            var so = new SerializedObject(item);
+            so.FindProperty("displayName").stringValue = displayName;
+            so.FindProperty("kind").enumValueIndex = (int)kind;
+            so.FindProperty("color").colorValue = color;
+            so.FindProperty("size").vector3Value = size;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return item;
+        }
+
+        private static GameObject BuildPickupPrefab()
+        {
+            var root = new GameObject("Pickup");
+            try
+            {
+                root.AddComponent<NetworkObject>();
+                // Collider bajo: se puede pisar (escalón 0.3 m) y el rayo de interacción lo detecta.
+                var box = root.AddComponent<BoxCollider>();
+                box.size = new Vector3(0.45f, 0.3f, 0.45f);
+                box.center = new Vector3(0f, 0.15f, 0f);
+                var audio = AddAudio(root);
+
+                var visual = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                visual.name = "Visual";
+                Object.DestroyImmediate(visual.GetComponent<Collider>());
+                visual.transform.SetParent(root.transform, false);
+                visual.transform.localPosition = new Vector3(0f, 0.18f, 0f);
+                visual.transform.localScale = Vector3.one * 0.25f;
+                Tint(visual, Color.white);
+
+                var pickup = root.AddComponent<NetworkPickup>();
+                SetRef(pickup, "catalog", catalog);
+                SetRef(pickup, "visual", visual.transform);
+                SetArray(pickup, "tinted", new Object[] { visual.GetComponent<Renderer>() });
+                SetRef(pickup, "audioSource", audio);
+                return PrefabUtility.SaveAsPrefabAsset(root, PickupPrefabPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        private static void RegisterNetworkPrefab(GameObject prefab)
+        {
+            var list = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(NetworkPrefabsListPath);
+            if (list == null)
+            {
+                Debug.LogError($"[PrototypeAssetBuilder] No existe {NetworkPrefabsListPath}.");
+                return;
+            }
+            if (!list.Contains(prefab)) list.Add(new NetworkPrefab { Prefab = prefab });
+            EditorUtility.SetDirty(list);
+        }
+
+        private static GameObject BuildPlayerPrefab(MovementSettings settings, GameObject pickupPrefab)
         {
             var root = new GameObject("Player");
             try
@@ -100,6 +207,8 @@ namespace SomethingWaits.DebugTools.Editor
                 var cam = pivot.AddComponent<Camera>();
                 cam.nearClipPlane = 0.05f;
                 cam.fieldOfView = 70f;
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = FogColor;
                 cam.enabled = false;
                 var listener = pivot.AddComponent<AudioListener>();
                 listener.enabled = false;
@@ -127,6 +236,11 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(interactor, "input", input);
                 SetRef(interactor, "viewPoint", pivot.transform);
 
+                var inventory = root.AddComponent<PlayerInventory>();
+                SetRef(inventory, "catalog", catalog);
+                SetRef(inventory, "pickupPrefab", pickupPrefab.GetComponent<NetworkObject>());
+                SetRef(inventory, "dropOrigin", pivot.transform);
+
                 return PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
             }
             finally
@@ -135,37 +249,42 @@ namespace SomethingWaits.DebugTools.Editor
             }
         }
 
-        private static void BuildNetworkTestScene(GameObject playerPrefab)
+        private static void BuildNetworkTestScene(GameObject playerPrefab, GameObject pickupPrefab)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            SetupAtmosphere();
 
             var light = new GameObject("Directional Light").AddComponent<Light>();
             light.type = LightType.Directional;
-            light.intensity = 1.1f;
+            light.intensity = 0.6f;
+            light.color = new Color(0.78f, 0.82f, 0.95f);
             light.shadows = LightShadows.Soft;
-            light.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            light.transform.rotation = Quaternion.Euler(38f, -35f, 0f);
 
             var geometry = new GameObject("Geometry").transform;
-            Block(geometry, "Floor", new Vector3(0f, -0.5f, 0f), new Vector3(40f, 1f, 40f));
-            Block(geometry, "Wall_N", new Vector3(0f, 1.5f, 20f), new Vector3(40f, 3f, 0.5f));
-            Block(geometry, "Wall_S", new Vector3(0f, 1.5f, -20f), new Vector3(40f, 3f, 0.5f));
-            Block(geometry, "Wall_E", new Vector3(20f, 1.5f, 0f), new Vector3(0.5f, 3f, 40f));
-            Block(geometry, "Wall_W", new Vector3(-20f, 1.5f, 0f), new Vector3(0.5f, 3f, 40f));
+            var floor = Block(geometry, "Floor", new Vector3(0f, -0.5f, 0f), new Vector3(40f, 1f, 40f));
+            floor.GetComponent<Renderer>().sharedMaterial = GridMaterial("Proto_Floor", FloorColor, new Vector2(40f, 40f));
+            Block(geometry, "Wall_N", new Vector3(0f, 1.5f, 20f), new Vector3(40f, 3f, 0.5f), WallColor);
+            Block(geometry, "Wall_S", new Vector3(0f, 1.5f, -20f), new Vector3(40f, 3f, 0.5f), WallColor);
+            Block(geometry, "Wall_E", new Vector3(20f, 1.5f, 0f), new Vector3(0.5f, 3f, 40f), WallColor);
+            Block(geometry, "Wall_W", new Vector3(-20f, 1.5f, 0f), new Vector3(0.5f, 3f, 40f), WallColor);
 
             // Túnel bajo (1.35 m) para probar agacharse: de pie no se cabe.
-            Block(geometry, "CrouchTunnel_Roof", new Vector3(-8f, 1.6f, 4f), new Vector3(3f, 0.5f, 8f));
-            Block(geometry, "CrouchTunnel_WallL", new Vector3(-9.75f, 1f, 4f), new Vector3(0.5f, 2f, 8f));
-            Block(geometry, "CrouchTunnel_WallR", new Vector3(-6.25f, 1f, 4f), new Vector3(0.5f, 2f, 8f));
+            Block(geometry, "CrouchTunnel_Roof", new Vector3(-8f, 1.6f, 4f), new Vector3(3f, 0.5f, 8f), TunnelColor);
+            Block(geometry, "CrouchTunnel_WallL", new Vector3(-9.75f, 1f, 4f), new Vector3(0.5f, 2f, 8f), TunnelColor);
+            Block(geometry, "CrouchTunnel_WallR", new Vector3(-6.25f, 1f, 4f), new Vector3(0.5f, 2f, 8f), TunnelColor);
+            Marking(geometry, "Mark_Tunnel", new Vector3(-8f, 0f, -0.6f), new Vector2(3f, 0.15f));
 
             // Rampa y cajas para comprobar sincronización en desniveles y oclusión.
-            var ramp = Block(geometry, "Ramp", new Vector3(8f, 0.6f, 4f), new Vector3(4f, 0.3f, 8f));
+            var ramp = Block(geometry, "Ramp", new Vector3(8f, 0.6f, 4f), new Vector3(4f, 0.3f, 8f), RampColor);
             ramp.transform.rotation = Quaternion.Euler(-15f, 0f, 0f);
-            Block(geometry, "Platform", new Vector3(8f, 1.05f, 10f), new Vector3(4f, 0.3f, 4f));
-            Block(geometry, "Crate_A", new Vector3(0f, 0.5f, 6f), new Vector3(1f, 1f, 1f));
-            Block(geometry, "Crate_B", new Vector3(2.5f, 0.75f, 9f), new Vector3(1.5f, 1.5f, 1.5f));
-            Block(geometry, "Pillar", new Vector3(-2f, 1.5f, 12f), new Vector3(1f, 3f, 1f));
+            Block(geometry, "Platform", new Vector3(8f, 1.05f, 10f), new Vector3(4f, 0.3f, 4f), RampColor);
+            Block(geometry, "Crate_A", new Vector3(0f, 0.5f, 6f), new Vector3(1f, 1f, 1f), CrateColor);
+            Block(geometry, "Crate_B", new Vector3(2.5f, 0.75f, 9f), new Vector3(1.5f, 1.5f, 1.5f), CrateColor);
+            Block(geometry, "Pillar", new Vector3(-2f, 1.5f, 12f), new Vector3(1f, 3f, 1f), WallColor);
 
             BuildInteractionArea(geometry);
+            BuildPickupArea(geometry, pickupPrefab);
 
             // Puntos de aparición (6 plazas).
             var spawnRoot = new GameObject("SpawnPoints");
@@ -184,7 +303,9 @@ namespace SomethingWaits.DebugTools.Editor
             var overview = new GameObject("OverviewCamera");
             overview.transform.position = new Vector3(0f, 18f, -28f);
             overview.transform.rotation = Quaternion.Euler(35f, 0f, 0f);
-            overview.AddComponent<Camera>();
+            var overviewCam = overview.AddComponent<Camera>();
+            overviewCam.clearFlags = CameraClearFlags.SolidColor;
+            overviewCam.backgroundColor = FogColor;
             overview.AddComponent<AudioListener>();
             overview.AddComponent<OverviewCamera>();
 
@@ -197,6 +318,8 @@ namespace SomethingWaits.DebugTools.Editor
                 PlayerPrefab = playerPrefab,
                 ConnectionApproval = true,
             };
+            var prefabList = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(NetworkPrefabsListPath);
+            if (prefabList != null) nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(prefabList);
             var session = netGo.AddComponent<SessionService>();
             SetRef(session, "spawnPoints", spawnSet);
             var menu = netGo.AddComponent<ConnectionMenu>();
@@ -249,11 +372,16 @@ namespace SomethingWaits.DebugTools.Editor
             }
             Block(geometry, $"Partition_{left:0.0}_20", new Vector3((left + 20f) * 0.5f, wallH * 0.5f, z), new Vector3(20f - left, wallH, thick));
 
+            foreach (float c in doorCenters) Marking(geometry, $"Mark_Door_{c:0}", new Vector3(c, 0f, z - 0.9f), new Vector2(gap, 0.1f));
+
             var interactables = new GameObject("Interactables").transform;
 
             var generator = BuildGenerator(interactables, new Vector3(10f, 0f, 13f));
             BuildDoor(interactables, "Door_Normal", new Vector3(-4f - gap * 0.5f, 0f, z), gap, doorH, locked: false, power: null);
-            BuildDoor(interactables, "Door_Locked", new Vector3(0f - gap * 0.5f, 0f, z), gap, doorH, locked: true, power: null);
+            var lockedDoor = BuildDoor(interactables, "Door_Locked", new Vector3(0f - gap * 0.5f, 0f, z), gap, doorH, locked: true, power: null);
+            var keyLock = lockedDoor.gameObject.AddComponent<KeyLock>();
+            SetRef(keyLock, "catalog", catalog);
+            SetRef(keyLock, "key", keyItem);
             BuildDoor(interactables, "Door_Powered", new Vector3(4f - gap * 0.5f, 0f, z), gap, doorH, locked: false, power: generator);
             Lamp(interactables, "Lamp_PoweredDoor", new Vector3(4f, 2.7f, z - 0.4f), generator);
 
@@ -406,7 +534,7 @@ namespace SomethingWaits.DebugTools.Editor
             go.GetComponent<Renderer>().sharedMaterial = mat;
         }
 
-        private static GameObject Block(Transform parent, string name, Vector3 position, Vector3 size)
+        private static GameObject Block(Transform parent, string name, Vector3 position, Vector3 size, Color? color = null)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
@@ -414,7 +542,108 @@ namespace SomethingWaits.DebugTools.Editor
             go.transform.SetParent(parent, false);
             go.transform.position = position;
             go.transform.localScale = size;
+            Tint(go, color ?? PartitionColor);
             return go;
+        }
+
+        /// <summary>Marca pintada en el suelo (sin colisión) para orientar en el greybox.</summary>
+        private static void Marking(Transform parent, string name, Vector3 position, Vector2 size)
+        {
+            var go = Block(parent, name, position + new Vector3(0f, 0.005f, 0f), new Vector3(size.x, 0.01f, size.y), MarkingColor);
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+        }
+
+        // ---------------- Zona de objetos (Hito 3) ----------------
+        // Delante del punto de aparición: una llave roja, dos baterías y dos muestras (5 objetos para 4 huecos).
+        private static void BuildPickupArea(Transform geometry, GameObject pickupPrefab)
+        {
+            var root = new GameObject("Pickups").transform;
+            var items = new (string name, int catalogIndex, float x)[]
+            {
+                ("Pickup_LlaveRoja", 1, -4f), ("Pickup_Bateria_A", 2, -2f), ("Pickup_Bateria_B", 2, -0.5f),
+                ("Pickup_Muestra_A", 3, 1f), ("Pickup_Muestra_B", 3, 2.5f),
+            };
+            const float z = -10f;
+            foreach (var (name, index, x) in items)
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(pickupPrefab);
+                go.name = name;
+                go.transform.SetParent(root, false);
+                go.transform.position = new Vector3(x, 0f, z);
+                SetRef(go.GetComponent<NetworkPickup>(), "initialItem", catalog.Get(index));
+            }
+            Marking(geometry, "Mark_Pickups_Front", new Vector3(-0.75f, 0f, z - 0.8f), new Vector2(8f, 0.08f));
+            Marking(geometry, "Mark_Pickups_Back", new Vector3(-0.75f, 0f, z + 0.8f), new Vector2(8f, 0.08f));
+        }
+
+        // ---------------- Ambiente del greybox ----------------
+
+        private static void SetupAtmosphere()
+        {
+            RenderSettings.skybox = null;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.30f, 0.33f, 0.40f);
+            RenderSettings.ambientEquatorColor = new Color(0.20f, 0.21f, 0.24f);
+            RenderSettings.ambientGroundColor = new Color(0.09f, 0.09f, 0.10f);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = FogColor;
+            RenderSettings.fogDensity = 0.035f;
+        }
+
+        /// <summary>Material con cuadrícula de 1 m (textura generada) para leer distancias y velocidad.</summary>
+        private static Material GridMaterial(string name, Color color, Vector2 tiling)
+        {
+            EnsureFolder(MaterialFolder);
+            string path = $"{MaterialFolder}/{name}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            var tex = GetOrCreateGridTexture();
+            mat.SetColor("_BaseColor", color);
+            mat.SetTexture("_BaseMap", tex);
+            mat.SetTextureScale("_BaseMap", tiling);
+            mat.mainTexture = tex;
+            mat.mainTextureScale = tiling;
+            mat.SetFloat("_Smoothness", 0.15f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Texture2D GetOrCreateGridTexture()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(GridTexturePath);
+            if (existing != null) return existing;
+
+            EnsureFolder(TextureFolder);
+            const int size = 256;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    bool major = x < 3 || y < 3;
+                    bool minor = x % 64 < 1 || y % 64 < 1;
+                    float v = major ? 1.35f : minor ? 1.1f : 1f;
+                    v *= 0.96f + 0.04f * Mathf.PerlinNoise(x * 0.07f, y * 0.07f);
+                    float c = Mathf.Clamp01(v * 0.74f);
+                    tex.SetPixel(x, y, new Color(c, c, c, 1f));
+                }
+            }
+            tex.Apply();
+            File.WriteAllBytes(GridTexturePath, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(GridTexturePath);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(GridTexturePath);
+            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.anisoLevel = 8;
+            importer.filterMode = FilterMode.Trilinear;
+            importer.mipmapEnabled = true;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(GridTexturePath);
         }
 
         private static void AddSceneToBuildSettings(string path, bool first)

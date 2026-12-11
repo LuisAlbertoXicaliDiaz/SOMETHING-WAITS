@@ -10,6 +10,7 @@ namespace SomethingWaits.World
         NoPower = 4,
         Blocked = 5,
         NotAllowed = 6,
+        InventoryFull = 7,
     }
 
     public static class InteractionText
@@ -22,6 +23,7 @@ namespace SomethingWaits.World
             InteractionResult.NoPower => "Sin energía",
             InteractionResult.Blocked => "Algo bloquea el paso",
             InteractionResult.NotAllowed => "No puedes hacer eso ahora",
+            InteractionResult.InventoryFull => "Inventario lleno",
             _ => null,
         };
     }

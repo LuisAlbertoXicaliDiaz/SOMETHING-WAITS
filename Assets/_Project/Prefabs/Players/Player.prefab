@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 8970931526761198640}
   - component: {fileID: 3351947822407315439}
   - component: {fileID: 4310539329717705869}
+  - component: {fileID: 670654706648992473}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -235,6 +236,24 @@ MonoBehaviour:
   mask:
     serializedVersion: 2
     m_Bits: 4294967295
+--- !u!114 &670654706648992473
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5135760270117530953}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e829c1e68f57284781d8b211b6c7d9d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SomethingWaits.Inventory::SomethingWaits.Inventory.PlayerInventory
+  ShowTopMostFoldoutHeaderGroup: 1
+  capacity: 4
+  catalog: {fileID: 11400000, guid: 8fdc732f4e8410441a7f7610e93bc7db, type: 2}
+  pickupPrefab: {fileID: 6036851699373425464, guid: d6d970521bb8bb740b8cac2d4044961e, type: 3}
+  dropOrigin: {fileID: 5846045849705200605}
+  dropDistance: 0.9
 --- !u!1 &5362868555775799125
 GameObject:
   m_ObjectHideFlags: 0
@@ -368,8 +387,8 @@ Camera:
   m_GameObject: {fileID: 7411281813632301968}
   m_Enabled: 0
   serializedVersion: 2
-  m_ClearFlags: 1
-  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
+  m_ClearFlags: 2
+  m_BackGroundColor: {r: 0.11, g: 0.12, b: 0.15, a: 1}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0

@@ -28,6 +28,7 @@ namespace SomethingWaits.World
         public static event Action<NetworkInteractable, ulong> ServerInteracted;
 
         private IPowerSource power;
+        private IServerInteractionHook[] hooks;
         private Collider[] colliders;
         private float lastInteractTime = float.NegativeInfinity;
 
@@ -42,6 +43,7 @@ namespace SomethingWaits.World
         protected virtual void Awake()
         {
             colliders = GetComponentsInChildren<Collider>();
+            hooks = GetComponents<IServerInteractionHook>();
             if (requiredPower != null)
             {
                 power = requiredPower as IPowerSource;
@@ -75,15 +77,28 @@ namespace SomethingWaits.World
                 return InteractionResult.NotAllowed;
 
             Vector3 origin = client.PlayerObject.transform.position + Vector3.up * PlayerCenterHeight;
-            var result = InteractionRules.Evaluate(new InteractionCheck
+            var check = new InteractionCheck
             {
                 Distance = DistanceFrom(origin),
                 MaxDistance = interactionRange + ServerSlack,
                 SecondsSinceLast = Time.time - lastInteractTime,
                 CooldownSeconds = cooldownSeconds,
-                Locked = IsLocked,
-                Powered = HasPower,
-            });
+                Locked = false,
+                Powered = true,
+            };
+
+            // 1) Distancia y enfriamiento. 2) Ganchos (p. ej. una llave que abre la cerradura).
+            // 3) Cerradura y energía con el estado ya actualizado por los ganchos.
+            var result = InteractionRules.Evaluate(check);
+            if (result != InteractionResult.Ok) return result;
+            foreach (var hook in hooks)
+            {
+                result = hook.ServerBeforeInteract(this, clientId);
+                if (result != InteractionResult.Ok) return result;
+            }
+            check.Locked = IsLocked;
+            check.Powered = HasPower;
+            result = InteractionRules.Evaluate(check);
             if (result == InteractionResult.Ok) result = ServerCanInteract(clientId);
             if (result != InteractionResult.Ok) return result;
 

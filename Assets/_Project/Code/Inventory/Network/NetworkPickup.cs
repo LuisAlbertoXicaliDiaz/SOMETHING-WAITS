@@ -1,0 +1,110 @@
+using SomethingWaits.World;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace SomethingWaits.Inventory
+{
+    /// <summary>
+    /// Objeto en el suelo que se puede recoger. Al recogerlo el host lo pasa al inventario y lo
+    /// retira de la red en la misma operación, así nunca existe a la vez en el suelo y en un inventario.
+    /// </summary>
+    public sealed class NetworkPickup : NetworkInteractable
+    {
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+
+        [SerializeField] private ItemCatalog catalog;
+        [SerializeField] private ItemDefinition initialItem;
+        [SerializeField] private Transform visual;
+        [SerializeField] private Renderer[] tinted;
+
+        private readonly NetworkVariable<int> itemId = new(InventoryModel.Empty, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private bool taken;
+        private MaterialPropertyBlock block;
+
+        public int ItemId => itemId.Value;
+        public ItemDefinition Item => catalog != null ? catalog.Get(itemId.Value) : null;
+        public bool IsTaken => taken;
+
+        public override void OnNetworkSpawn()
+        {
+            if (IsServer && itemId.Value == InventoryModel.Empty && initialItem != null && catalog != null)
+                itemId.Value = catalog.IdOf(initialItem);
+            itemId.OnValueChanged += OnItemChanged;
+            ApplyVisual();
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            itemId.OnValueChanged -= OnItemChanged;
+            // Los objetos colocados en la escena no se destruyen (Netcode lo desaconseja): se ocultan en todos los equipos.
+            if (IsInScene) gameObject.SetActive(false);
+        }
+
+        private bool IsInScene => NetworkObject.IsSceneObject != false;
+
+        private void OnItemChanged(int previous, int current) => ApplyVisual();
+
+        /// <summary>Solo host, antes o después de aparecer: qué objeto es.</summary>
+        public void ServerSetItem(int id)
+        {
+            if (IsSpawned && !IsServer) return;
+            itemId.Value = id;
+            ApplyVisual();
+        }
+
+        private void ApplyVisual()
+        {
+            var item = Item;
+            if (item == null) return;
+            if (visual != null) visual.localScale = item.Size;
+            block ??= new MaterialPropertyBlock();
+            if (tinted == null) return;
+            foreach (var r in tinted)
+            {
+                if (r == null) continue;
+                r.GetPropertyBlock(block);
+                block.SetColor(BaseColor, item.Color);
+                r.SetPropertyBlock(block);
+            }
+        }
+
+        public override string GetPrompt()
+        {
+            var item = Item;
+            return item != null ? $"Recoger {item.DisplayName}" : "Recoger";
+        }
+
+        protected override InteractionResult ServerCanInteract(ulong clientId)
+        {
+            if (taken || itemId.Value == InventoryModel.Empty) return InteractionResult.Busy;
+            var inventory = InventoryOf(clientId);
+            if (inventory == null) return InteractionResult.NotAllowed;
+            return inventory.IsFull ? InteractionResult.InventoryFull : InteractionResult.Ok;
+        }
+
+        protected override void ServerInteract(ulong clientId)
+        {
+            var inventory = InventoryOf(clientId);
+            if (inventory == null || inventory.ServerTryAdd(itemId.Value) < 0) return;
+            taken = true;
+            PlayPickupSoundRpc(transform.position);
+            NetworkObject.Despawn(destroy: !IsInScene);
+        }
+
+        // El objeto desaparece al instante: el sonido se reproduce en un punto suelto en cada equipo.
+        [Rpc(SendTo.Everyone)]
+        private void PlayPickupSoundRpc(Vector3 position) => AudioSource.PlayClipAtPoint(ProceduralSounds.Click, position, 0.6f);
+
+        private PlayerInventory InventoryOf(ulong clientId)
+        {
+            if (!NetworkManager.ConnectedClients.TryGetValue(clientId, out var client) || client.PlayerObject == null) return null;
+            return client.PlayerObject.GetComponent<PlayerInventory>();
+        }
+
+        private void Update()
+        {
+            // Giro suave para que se distinga en el greybox (solo visual).
+            if (visual != null) visual.Rotate(0f, 45f * Time.deltaTime, 0f, Space.World);
+        }
+    }
+}

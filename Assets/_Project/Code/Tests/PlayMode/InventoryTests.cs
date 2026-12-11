@@ -1,0 +1,181 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using SomethingWaits.Inventory;
+using SomethingWaits.World;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace SomethingWaits.Tests.PlayMode
+{
+    /// <summary>Hito 3: inventario de 4 huecos validado por el host.</summary>
+    public class InventoryTests : HostSceneFixture
+    {
+        private const int Key = 1, Battery = 2, Sample = 3; // ids del catálogo de prototipo
+        private const float PickupZ = -11.2f;
+
+        private PlayerInventory inventory;
+        private readonly List<InteractionResult> rejections = new();
+
+        [UnitySetUp]
+        public IEnumerator SetUpInventory()
+        {
+            inventory = player.GetComponent<PlayerInventory>();
+            Assert.IsNotNull(inventory);
+            rejections.Clear();
+            NetworkInteractable.LocalInteractionRejected += rejections.Add;
+            yield return WaitGrounded();
+        }
+
+        [TearDown]
+        public void StopListening() => NetworkInteractable.LocalInteractionRejected -= rejections.Add;
+
+        private IEnumerator GoTo(string pickupName)
+        {
+            var p = Find<NetworkPickup>(pickupName);
+            yield return TeleportLocal(new Vector3(p.transform.position.x, 0.05f, PickupZ));
+        }
+
+        private int CountOf(int itemId)
+        {
+            int n = 0;
+            for (int i = 0; i < inventory.Capacity; i++) if (inventory.GetItem(i) == itemId) n++;
+            return n;
+        }
+
+        [UnityTest]
+        public IEnumerator PickingUpMovesItemToInventoryAndRemovesItFromWorld()
+        {
+            Assert.AreEqual(4, inventory.Capacity);
+            yield return GoTo("Pickup_Bateria_A");
+            var pickup = Find<NetworkPickup>("Pickup_Bateria_A");
+            Assert.AreEqual(Battery, pickup.ItemId);
+
+            pickup.RequestInteract();
+            yield return Frames(3);
+
+            Assert.AreEqual(Battery, inventory.GetItem(0));
+            Assert.IsFalse(pickup.IsSpawned, "El objeto deja de existir en la red");
+            Assert.IsFalse(pickup.gameObject.activeInHierarchy, "y desaparece del suelo");
+            CollectionAssert.IsEmpty(rejections);
+        }
+
+        [UnityTest]
+        public IEnumerator SimultaneousRequestsDoNotDuplicate()
+        {
+            yield return GoTo("Pickup_Muestra_A");
+            var pickup = Find<NetworkPickup>("Pickup_Muestra_A");
+
+            var first = pickup.ServerTryInteract(LocalClientId);
+            var second = pickup.ServerTryInteract(LocalClientId);
+            yield return Frames(2);
+
+            Assert.AreEqual(InteractionResult.Ok, first);
+            Assert.AreNotEqual(InteractionResult.Ok, second);
+            Assert.AreEqual(1, CountOf(Sample), "Un objeto nunca acaba dos veces en el inventario");
+        }
+
+        [UnityTest]
+        public IEnumerator FullInventoryRejectsFifthItem()
+        {
+            foreach (var name in new[] { "Pickup_LlaveRoja", "Pickup_Bateria_A", "Pickup_Bateria_B", "Pickup_Muestra_A" })
+            {
+                yield return GoTo(name);
+                Assert.AreEqual(InteractionResult.Ok, Find<NetworkPickup>(name).ServerTryInteract(LocalClientId), name);
+                yield return null;
+            }
+            Assert.IsTrue(inventory.IsFull);
+
+            yield return GoTo("Pickup_Muestra_B");
+            var fifth = Find<NetworkPickup>("Pickup_Muestra_B");
+            fifth.RequestInteract();
+            yield return Frames(3);
+
+            Assert.IsTrue(fifth != null && fifth.IsSpawned, "El quinto objeto sigue en el suelo");
+            CollectionAssert.AreEqual(new[] { InteractionResult.InventoryFull }, rejections);
+        }
+
+        [UnityTest]
+        public IEnumerator DroppingCreatesPickupThatCanBeTakenAgain()
+        {
+            yield return GoTo("Pickup_Bateria_B");
+            Find<NetworkPickup>("Pickup_Bateria_B").ServerTryInteract(LocalClientId);
+            yield return Frames(2);
+            Assert.AreEqual(Battery, inventory.GetItem(0));
+
+            inventory.Select(0);
+            inventory.RequestDrop(0);
+            yield return Frames(3);
+
+            Assert.AreEqual(InventoryModel.Empty, inventory.GetItem(0), "El hueco queda vacío");
+            var dropped = Object.FindObjectsByType<NetworkPickup>(FindObjectsSortMode.None)
+                .Where(p => p.IsSpawned && p.ItemId == Battery)
+                .OrderBy(p => Vector3.Distance(p.transform.position, player.transform.position))
+                .FirstOrDefault();
+            Assert.IsNotNull(dropped, "Aparece un objeto de red con la misma batería");
+            Assert.Less(Vector3.Distance(dropped.transform.position, player.transform.position), 1.5f, "Cae delante del jugador");
+            Assert.Less(Mathf.Abs(dropped.transform.position.y), 0.05f, "Cae al suelo");
+
+            yield return new WaitForSeconds(0.4f);
+            Assert.AreEqual(InteractionResult.Ok, dropped.ServerTryInteract(LocalClientId));
+            yield return Frames(2);
+            Assert.AreEqual(1, CountOf(Battery));
+        }
+
+        [UnityTest]
+        public IEnumerator RedKeyOpensLockedDoorAndIsConsumed()
+        {
+            yield return GoTo("Pickup_LlaveRoja");
+            Find<NetworkPickup>("Pickup_LlaveRoja").ServerTryInteract(LocalClientId);
+            yield return Frames(2);
+            Assert.AreEqual(1, CountOf(Key));
+
+            yield return TeleportLocal(new Vector3(0f, 0.05f, 14.8f));
+            var door = Find<NetworkDoor>("Door_Locked");
+            Assert.IsTrue(door.IsLocked);
+
+            door.RequestInteract();
+            yield return Frames(3);
+
+            Assert.IsFalse(door.IsLocked, "La llave abre la cerradura");
+            Assert.IsTrue(door.IsOpen, "y la puerta se abre en la misma acción");
+            Assert.AreEqual(0, CountOf(Key), "La llave se gasta");
+            CollectionAssert.IsEmpty(rejections);
+        }
+
+        [UnityTest]
+        public IEnumerator ClientsCannotWriteAuthoritativeState()
+        {
+            // Criterio 12: todo estado replicado lo escribe solo el host, salvo el agachado del propio jugador
+            // (movimiento con autoridad del propietario, propuesta T-22).
+            var allowedOwnerWrite = new HashSet<string> { "PlayerMotor.crouching" };
+            var checkedFields = new List<string>();
+
+            foreach (var behaviour in Object.FindObjectsByType<NetworkBehaviour>(FindObjectsSortMode.None))
+            {
+                for (var type = behaviour.GetType(); type != null && type != typeof(NetworkBehaviour); type = type.BaseType)
+                {
+                    foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly))
+                    {
+                        if (!typeof(NetworkVariableBase).IsAssignableFrom(field.FieldType)) continue;
+                        var variable = (NetworkVariableBase)field.GetValue(behaviour);
+                        string id = $"{type.Name}.{field.Name}";
+                        checkedFields.Add(id);
+                        if (allowedOwnerWrite.Contains(id)) continue;
+                        Assert.AreEqual(NetworkVariableWritePermission.Server, variable.WritePerm, $"{id} debe escribirlo solo el host");
+                    }
+                }
+            }
+
+            CollectionAssert.IsSupersetOf(checkedFields.Distinct().ToList(), new[]
+            {
+                "PlayerInventory.slots", "NetworkPickup.itemId", "NetworkDoor.isOpen", "NetworkDoor.isLocked",
+                "NetworkSwitch.isOn", "NetworkGenerator.state",
+            });
+            yield return null;
+        }
+    }
+}

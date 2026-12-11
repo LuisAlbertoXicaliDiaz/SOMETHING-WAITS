@@ -8,8 +8,8 @@
 | Hito | Estado | Verificación automática | Verificación manual |
 |---|---|---|---|
 | 1. Controlador y red | **Implementado** | EditMode 35/35 · PlayMode 4/4 | **Parcial**: 2 jugadores conectan y se ven (usuario, MPPM). Resto de §4 sin confirmar |
-| 2. Interacción | **Implementado** | EditMode 42/42 · PlayMode 11/11 | **Pendiente** (§6) |
-| 3. Inventario | Pendiente | — | — |
+| 2. Interacción | **Implementado** | EditMode 42/42 · PlayMode 11/11 | **Hecha**: el usuario confirma que todo funciona (MPPM, 2 jugadores) |
+| 3. Inventario | **Implementado** | EditMode 51/51 · PlayMode 17/17 | **Pendiente** (§8) |
 | 4. Linterna y batería | Pendiente | — | — |
 | 5. Estímulos | Pendiente | — | — |
 | 6. Greybox | Pendiente | — | — |
@@ -118,3 +118,50 @@ Con host y Player 2 conectados como en §4, id al tabique del fondo (al norte de
 - [ ] La puerta azul muestra "Sin energía". Tras arrancar el generador (3 s, zumbido) se enciende su luz y se abre.
 - [ ] El interruptor enciende/apaga la lámpara y ambos jugadores la ven igual.
 - [ ] Pulsar E a la vez sobre la misma puerta no la deja en estados distintos en cada pantalla.
+
+## 7. Hito 3 — Inventario (4 huecos)
+
+| Módulo | Elementos |
+|---|---|
+| Inventory | Lógica pura: `InventoryModel` (capacidad configurable, 4 por defecto; ROLES.md prevé roles con menos). Datos: `ItemDefinition`, `ItemCatalog` (id = posición + 1). Red: `PlayerInventory`, `NetworkPickup`, `KeyLock` |
+| World | `IServerInteractionHook`: permite que Inventario amplíe una interacción (llaves) sin que World dependa de Inventario. Nuevo motivo `InventoryFull` |
+| UI | HUD rediseñado (ver §9) con los 4 huecos |
+
+**Reglas de autoridad:**
+- El host guarda el inventario real y lo replica en una lista que solo él escribe.
+- Recoger: el host comprueba distancia y hueco libre, añade el objeto y lo retira de la red **en la misma operación**. Un segundo intento sobre el mismo objeto se ignora: no hay duplicados.
+- Soltar (G): RPC que solo puede invocar el dueño del inventario (permiso de Netcode + comprobación del remitente). El host crea un objeto de red nuevo en el suelo, delante del jugador (o a sus pies si hay pared).
+- Llave: si quien abre la puerta roja lleva la *Llave roja*, el host quita la cerradura, gasta la llave y abre en la misma acción.
+- Los objetos de la escena se retiran de la red sin destruirse y se ocultan en todos los equipos (recomendación de Netcode); los soltados sí se destruyen.
+- Test de autoridad (criterio 12): recorre todas las variables replicadas de la escena y del jugador y exige que solo el host pueda escribirlas, salvo `PlayerMotor.crouching` (propuesta T-22).
+
+**Objetos de prototipo** (para probar el sistema; **no** son decisiones de contenido de v1.0):
+
+| Objeto | Tipo | Uso en la Fase 1 |
+|---|---|---|
+| Llave roja | Llave | Abre la puerta roja (se gasta) |
+| Batería | Batería | Recargará la linterna (Hito 4) |
+| Muestra | Objetivo | Objeto de misión genérico (Hito 7) |
+
+En la escena hay 5 objetos (llave, 2 baterías, 2 muestras) delante del punto de aparición, entre dos líneas amarillas: uno más que huecos, para probar el inventario lleno.
+
+**Controles:** E recoger · 1–4 o rueda elegir hueco · G soltar el hueco elegido.
+
+**Limitaciones:** el objeto elegido no se ve en la mano ni lo ven los demás; no hay objetos pesados (rol Logística) ni apilado; los objetos soltados no tienen físicas (caen al suelo por rayo).
+
+## 8. Pruebas manuales del Hito 3 (pendientes)
+
+- [ ] A recoge la batería: desaparece del suelo en **las dos** pantallas y aparece en su primer hueco.
+- [ ] A y B pulsan E a la vez sobre el mismo objeto: solo uno lo consigue; el objeto no queda en los dos inventarios.
+- [ ] Con 4 objetos, el quinto muestra "Inventario lleno" y sigue en el suelo.
+- [ ] Elegir hueco con 1–4 y con la rueda; G suelta el objeto delante y el otro jugador lo ve y puede recogerlo.
+- [ ] Soltar mirando a una pared: el objeto queda a los pies, no al otro lado.
+- [ ] Con la llave, la puerta roja se abre y la llave desaparece del inventario. Sin llave sigue "Cerrada con llave".
+- [ ] El cliente (no solo el host) puede recoger, soltar y usar la llave.
+
+## 9. Mejora visual del prototipo (encargo del usuario)
+
+Sin arte final (excluido en la Fase 1); solo legibilidad y ambiente del greybox:
+
+- **HUD:** menú central con título; información de sesión discreta arriba; barra de resistencia fina que solo aparece cuando no está llena (roja al agotarse); inventario de 4 huecos abajo con el elegido resaltado; punto de mira que cambia de color sobre un objeto usable; aviso con tecla **E**; motivo de rechazo en rojo que se desvanece; **Esc** abre una pausa con controles, Reanudar y Salir; **F1** muestra datos de depuración (modo, velocidad, resistencia). Todo escala con la resolución.
+- **Escena:** suelo con cuadrícula de 1 m (textura generada) para leer distancias; iluminación de atardecer fría con niebla; colores por tipo de superficie (muros, tabique, túnel, rampa, cajas); marcas amarillas en el suelo delante de puertas, túnel y zona de objetos; fondo de cámara del color de la niebla.

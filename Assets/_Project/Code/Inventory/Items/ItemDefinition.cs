@@ -1,0 +1,38 @@
+using UnityEngine;
+
+namespace SomethingWaits.Inventory
+{
+    public enum ItemKind
+    {
+        Generic = 0,
+        Key = 1,
+        Battery = 2,
+        Objective = 3,
+    }
+
+    /// <summary>Datos de un tipo de objeto. El id lo asigna el catálogo y es lo que viaja por red.</summary>
+    [CreateAssetMenu(menuName = "SOMETHING WAITS/Objeto", fileName = "Item_")]
+    public sealed class ItemDefinition : ScriptableObject
+    {
+        [SerializeField] private string displayName = "Objeto";
+        [SerializeField] private ItemKind kind;
+        [SerializeField] private Color color = Color.white;
+        [SerializeField] private Vector3 size = new Vector3(0.25f, 0.25f, 0.25f);
+
+        public string DisplayName => displayName;
+        public ItemKind Kind => kind;
+        public Color Color => color;
+        public Vector3 Size => size;
+
+        /// <summary>Id de red (≥ 1). Lo fija el catálogo al cargarse.</summary>
+        public int Id { get; internal set; }
+
+        internal void Configure(string name, ItemKind itemKind, Color itemColor, Vector3 itemSize)
+        {
+            displayName = name;
+            kind = itemKind;
+            color = itemColor;
+            size = itemSize;
+        }
+    }
+}
