@@ -50,7 +50,11 @@ namespace SomethingWaits.World
             (Mathf.Sin(Tau * 173f * t) + Mathf.Sin(Tau * 241f * t) * 0.7f + Mathf.Sin(Tau * 397f * t) * 0.3f)
             * 0.2f * Mathf.Exp(-t * 1.7f) * Mathf.Min(1f, t * 60f));
 
-        private static AudioClip heartbeat, drip;
+        private static AudioClip heartbeat, drip, hatch;
+        /// <summary>Chapa de taquilla o tapa de contenedor.</summary>
+        public static AudioClip Hatch => hatch ??= Make("hatch", 0.6f, (t, i) =>
+            (Mathf.Sin(Tau * 310f * t) * 0.25f + Mathf.Sin(Tau * 487f * t) * 0.16f + Noise(i) * 0.35f) * Mathf.Exp(-t * 18f)
+            + (t > 0.28f ? (Mathf.Sin(Tau * 142f * t) * 0.6f + Noise(i) * 0.3f) * Mathf.Exp(-(t - 0.28f) * 24f) : 0f));
         public static AudioClip Drip => drip ??= Make("drip", 0.22f, (t, i) =>
             Mathf.Sin(Tau * (620f + 2600f * t) * t) * Mathf.Exp(-t * 32f) * 0.5f + (t < 0.006f ? Noise(i) * 0.3f : 0f));
         public static AudioClip Heartbeat => heartbeat ??= Make("heartbeat", 0.42f, (t, i) =>
@@ -60,7 +64,7 @@ namespace SomethingWaits.World
         public static void Prewarm()
         {
             _ = (Click, Thunk, GeneratorStart, GeneratorHum, DoorSwing, DoorSlide, ConsoleBeep);
-            _ = (ElevatorBell, ElevatorRumble, Ambience, DistantClang, Heartbeat, Drip, Footstep(0));
+            _ = (ElevatorBell, ElevatorRumble, Ambience, DistantClang, Heartbeat, Drip, Hatch, Footstep(0));
         }
 
         /// <summary>Paso de bota sobre suelo duro, con variaciones.</summary>
@@ -96,6 +100,26 @@ namespace SomethingWaits.World
             int n = Mathf.CeilToInt(seconds * Rate);
             var data = new float[n];
             for (int i = 0; i < n; i++) data[i] = Mathf.Clamp(sample(i / (float)Rate, i), -1f, 1f);
+            var clip = AudioClip.Create(name, n, 1, Rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// Como <see cref="Make"/>, pero a todo volumen: normaliza y satura con suavidad. Más <paramref name="drive"/> = más denso y áspero.
+        /// </summary>
+        public static AudioClip Loud(string name, float seconds, float drive, System.Func<float, int, float> sample)
+        {
+            int n = Mathf.CeilToInt(seconds * Rate);
+            var data = new float[n];
+            float peak = 0.0001f;
+            for (int i = 0; i < n; i++)
+            {
+                data[i] = sample(i / (float)Rate, i);
+                peak = Mathf.Max(peak, Mathf.Abs(data[i]));
+            }
+            float top = (float)System.Math.Tanh(drive);
+            for (int i = 0; i < n; i++) data[i] = 0.98f * (float)System.Math.Tanh(data[i] / peak * drive) / top;
             var clip = AudioClip.Create(name, n, 1, Rate, false);
             clip.SetData(data, 0);
             return clip;

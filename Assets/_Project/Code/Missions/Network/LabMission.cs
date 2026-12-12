@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using SomethingWaits.Net;
 using SomethingWaits.World;
 using Unity.Netcode;
@@ -10,11 +11,13 @@ namespace SomethingWaits.Missions
     /// Misión del laboratorio. Solo el host observa el mundo y decide la etapa; los clientes la leen.
     /// Al autorizar la entrada la sesión pasa a "en partida" y ya no se aceptan jugadores (ADR-0005).
     /// </summary>
-    public sealed class LabMission : NetworkBehaviour
+    public sealed class LabMission : NetworkBehaviour, IPowerSource
     {
         [SerializeField] private NetworkConsole entryConsole;
         [SerializeField] private NetworkDoor entryGate;
         [SerializeField] private NetworkGenerator generator;
+        [Tooltip("Consolas que hay que activar, con energía, antes de poder llamar al ascensor.")]
+        [SerializeField] private NetworkConsole[] systems = Array.Empty<NetworkConsole>();
         [SerializeField] private NetworkConsole extractionConsole;
         [SerializeField] private NetworkElevator elevator;
         [Tooltip("Segundos que todos deben permanecer dentro antes de cerrar (prototipo, Claude Code).")]
@@ -41,7 +44,14 @@ namespace SomethingWaits.Missions
         public int PlayersTotal => playersTotal.Value;
         /// <summary>Duración final en segundos (válida al completar).</summary>
         public float ElapsedSeconds => elapsed.Value;
-        public string Objective => MissionModel.Describe(stage.Value, playersInside.Value, playersTotal.Value);
+        public string Objective => stage.Value == MissionStage.RestoreSystems
+            ? MissionModel.DescribeSystems(systems.Count(s => s.IsActivated), systems.Length, string.Join(", ", systems.Where(s => !s.IsActivated).Select(s => s.DisplayName)))
+            : MissionModel.Describe(stage.Value, playersInside.Value, playersTotal.Value);
+        public NetworkConsole[] Systems => systems;
+
+        /// <summary>IPowerSource para la consola de extracción: solo responde con los sistemas en marcha.</summary>
+        public bool IsPowered => stage.Value is MissionStage.ActivateExtraction or MissionStage.WaitForElevator or MissionStage.Gather or MissionStage.Completed;
+        public event Action<bool> PowerChanged;
         public NetworkGenerator Generator => generator;
         public NetworkConsole EntryConsole => entryConsole;
         public NetworkConsole ExtractionConsole => extractionConsole;
@@ -64,7 +74,11 @@ namespace SomethingWaits.Missions
             if (Instance == this) Instance = null;
         }
 
-        private static void OnStage(MissionStage previous, MissionStage current) => StageChanged?.Invoke(current);
+        private void OnStage(MissionStage previous, MissionStage current)
+        {
+            StageChanged?.Invoke(current);
+            PowerChanged?.Invoke(IsPowered);
+        }
 
         private void OnStarted()
         {
@@ -84,7 +98,7 @@ namespace SomethingWaits.Missions
             {
                 if (client.PlayerObject == null) continue;
                 total++;
-                if (client.PlayerObject.TryGetComponent(out IVitals vitals) && vitals.IsDowned) down++;
+                if (client.PlayerObject.TryGetComponent(out IVitals vitals) && vitals.IsDowned && !vitals.WillRecover) down++;
                 if (elevator.Contains(client.PlayerObject.transform.position)) inside++;
                 if (client.PlayerObject.TryGetComponent(out ICarriesObjective carrier) && carrier.CarriesObjective) fuse = true;
             }
@@ -100,6 +114,7 @@ namespace SomethingWaits.Missions
                 FuseCarried = fuse,
                 FuseInstalled = generator.HasFuse,
                 Powered = generator.IsPowered,
+                SystemsRestored = systems.All(s => s.IsActivated),
                 ExtractionActivated = extractionConsole.IsActivated,
                 ElevatorOpen = elevator.State is ElevatorState.Open or ElevatorState.Closing,
                 Escaped = escaped,

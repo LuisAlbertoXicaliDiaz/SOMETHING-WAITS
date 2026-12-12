@@ -48,6 +48,9 @@ namespace SomethingWaits.Tests.PlayMode
             ("C_despacho", new Vector3(-14.6f, 0f, 6f), -45f), ("C_centro", new Vector3(-10f, 0f, 9.4f), 170f), ("D_almacen", new Vector3(2.9f, 0f, -12.6f), 50f),
             ("E_generador", new Vector3(7.2f, 0f, 2.2f), 28f), ("E_cerca", new Vector3(10.4f, 0f, 6.1f), 0f), ("F_contencion", new Vector3(3.6f, 0f, 15.6f), -55f), ("F_celda", new Vector3(-5.8f, 0f, 20.6f), 0f),
             ("G_extraccion", new Vector3(7.2f, 0f, 16.6f), 30f), ("G_ascensor", new Vector3(11f, 0f, 21.6f), 0f),
+            ("H_vestuarios", new Vector3(-7.2f, 0f, -22.6f), -80f), ("H_duchas", new Vector3(-12.2f, 0f, -17.8f), -70f), ("H_dormitorios", new Vector3(-8.4f, 0f, -12.6f), -75f), ("H_filtracion", new Vector3(-10.6f, 0f, -9.0f), 120f),
+            ("I_bombas", new Vector3(17.2f, 0f, -8.6f), 100f), ("I_consola", new Vector3(26.6f, 0f, -7.6f), 60f), ("I_archivo", new Vector3(17.2f, 0f, 6.4f), 75f), ("I_mesa", new Vector3(28.6f, 0f, 7.2f), -155f),
+            ("J_invernadero", new Vector3(21.2f, 0f, 11.2f), 10f), ("J_fondo", new Vector3(28.2f, 0f, 22.2f), -130f), ("K_criogenia", new Vector3(-14.4f, 0f, 13.0f), -20f), ("K_consola", new Vector3(-15.6f, 0f, 20.4f), 10f),
         };
 
         [UnityTest]

@@ -15,6 +15,9 @@ namespace SomethingWaits.Players
         [Tooltip("Parte de la velocidad agachado al arrastrarse.")]
         [Range(0.05f, 1f)] public float CrawlFactor = 0.35f;
 
+        [Tooltip("Jugando en solitario: segundos que tarda en levantarse por su cuenta, una vez por partida. 0 = sin segunda oportunidad.")]
+        [Min(0f)] public float SecondWindSeconds = 5f;
+
         [Header("Visibilidad para las criaturas")]
         [Min(0f)] public float FlashlightVisibility = 1.5f;
         [Min(0f)] public float CrouchVisibility = 0.6f;

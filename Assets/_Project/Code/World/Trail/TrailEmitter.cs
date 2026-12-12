@@ -36,6 +36,7 @@ namespace SomethingWaits.World
             moved.y = 0f;
             if (moved.magnitude < service.Settings.Spacing) return;
             lastMark = feet;
+            if (HidingSpot.Of(OwnerClientId) != null) return; // dentro de un escondite
             // Un derribado no deja rastro nuevo: la criatura no debe volver a por él.
             if (!IsWashed && (vitals == null || !vitals.IsDowned)) service.Field.Add(OwnerClientId, feet, Time.timeAsDouble);
         }

@@ -9,9 +9,16 @@ Juego de terror cooperativo en primera persona (1–6 jugadores) para PC, desarr
 ## Estado
 **Fases 1 (prototipo en red) y 2 (primera criatura): implementadas**, pendientes de sus pruebas manuales ([Fase 1](Docs/PHASE1_PROTOTYPE.md), [Fase 2](Docs/PHASE2_CREATURE.md)).
 
-Ya se puede jugar una misión completa: autorizar la entrada, encontrar el fusible, arrancar el generador, cruzar contención, llamar al ascensor y escapar todos juntos, mientras algo os busca por el ruido, el olor y la luz.
+Ya se puede jugar una misión completa: autorizar la entrada, encontrar el fusible, arrancar el generador, poner en marcha los tres sistemas del nivel, cruzar contención, llamar al ascensor y escapar todos juntos, mientras algo os busca por el ruido, el olor y la luz.
 
 ## Capturas
+
+### Menú y escondites
+| ![Menú de inicio](Docs/images/menu.jpg) | ![Opciones gráficas](Docs/images/opciones.jpg) |
+| --- | --- |
+| Menú de inicio | Opciones de gráficos, sonido y controles |
+| ![Dentro de una taquilla](Docs/images/escondido.jpg) | ![Dormitorios](Docs/images/dormitorios.jpg) |
+| Escondido en una taquilla | Dormitorios |
 
 ### No estáis solos
 | ![Algo viene por el pasillo](Docs/images/criatura_pasillo.jpg) | ![El golpe](Docs/images/criatura_golpe.jpg) |
@@ -28,6 +35,8 @@ Ya se puede jugar una misión completa: autorizar la entrada, encontrar el fusib
 | Almacén | Generador con el fusible colocado |
 | ![Contención](Docs/images/contencion.jpg) | ![Extracción](Docs/images/extraccion.jpg) |
 | Contención | Ascensor de extracción |
+| ![Invernadero](Docs/images/invernadero.jpg) | ![Criogenia](Docs/images/criogenia.jpg) |
+| Invernadero | Criogenia |
 
 ### Partida de 6 jugadores
 Capturas de una prueba automática con seis procesos del juego en el mismo equipo.
@@ -55,10 +64,10 @@ Para generar un ejecutable en `Builds/Windows/`: **SOMETHING WAITS → Compilar 
 |---|---|
 | WASD · ratón | Moverse · mirar |
 | Mayús · C | Correr · agacharse |
-| E | Interactuar · reanimar a un compañero |
+| E | Interactuar · reanimar a un compañero · esconderse y salir |
 | 1–4 · G | Elegir objeto · soltarlo |
 | F · R | Linterna · cambiar batería |
-| Esc | Pausa: sensibilidad y volumen |
+| Esc | Pausa y opciones: gráficos, sonido y controles |
 | Clic | Usar el objeto elegido |
 | F2 · F3 | Ver los ruidos · ver qué percibe la criatura (solo el host) |
 

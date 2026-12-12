@@ -40,11 +40,11 @@ namespace SomethingWaits.Creatures.Tracker
             var clip = sniffing ? TrackerSounds.Sniff : TrackerSounds.Breath;
             float volume = state switch
             {
-                CreatureState.Track => 0.85f,
-                CreatureState.Search => 0.75f,
-                CreatureState.Roam => 0.45f,
+                CreatureState.Track => 1f,
+                CreatureState.Search => 0.95f,
+                CreatureState.Roam => 0.7f,
                 CreatureState.Chase => 1f,
-                _ => 0.7f,
+                _ => 0.9f,
             };
             if (loop.clip != clip)
             {
@@ -60,12 +60,18 @@ namespace SomethingWaits.Creatures.Tracker
 
             if (state != last)
             {
-                if (state == CreatureState.Investigate) Say(TrackerSounds.Growl, 0.7f, 1.1f);
+                if (state == CreatureState.Investigate) Say(TrackerSounds.Growl, 1f, 1.1f);
                 last = state;
+            }
+            // Rondando también gruñe de vez en cuando: se la oye antes de verla.
+            if (state is CreatureState.Roam or CreatureState.Search && Time.time >= nextGrowl)
+            {
+                Say(TrackerSounds.Growl, 0.85f, Random.Range(0.72f, 0.9f));
+                nextGrowl = Time.time + Random.Range(9f, 17f);
             }
             if (state == CreatureState.Chase && Time.time >= nextGrowl)
             {
-                Say(TrackerSounds.Growl, 0.9f, Random.Range(0.9f, 1.25f));
+                Say(TrackerSounds.Growl, 1f, Random.Range(0.9f, 1.25f));
                 nextGrowl = Time.time + Random.Range(1.3f, 2.4f);
             }
         }
@@ -93,8 +99,8 @@ namespace SomethingWaits.Creatures.Tracker
         {
             float k = Mathf.Clamp01(speed / 4f);
             feet.pitch = Random.Range(0.92f, 1.08f);
-            feet.PlayOneShot(TrackerSounds.Step, Mathf.Lerp(0.25f, 1f, k));
-            feet.PlayOneShot(TrackerSounds.Claws, Mathf.Lerp(0.12f, 0.4f, k));
+            feet.PlayOneShot(TrackerSounds.Step, Mathf.Lerp(0.5f, 1f, k));
+            feet.PlayOneShot(TrackerSounds.Claws, Mathf.Lerp(0.25f, 0.6f, k));
         }
     }
 }

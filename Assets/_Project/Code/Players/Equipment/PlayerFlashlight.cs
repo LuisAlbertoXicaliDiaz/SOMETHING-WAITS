@@ -181,12 +181,19 @@ namespace SomethingWaits.Players
         {
             if (!IsServer) return EquipmentUseResult.Busy;
             if (!equipped.Value) return EquipmentUseResult.NotEquipped;
+            if (HidingSpot.Of(OwnerClientId) != null) return EquipmentUseResult.Ok; // escondido no se enciende: se ignora
             if (IsRecharging) return EquipmentUseResult.Busy;
             if (Time.time - lastToggleTime < settings.ToggleCooldownSeconds) return EquipmentUseResult.Ok; // pulsación repetida: se ignora
             if (!isOn.Value && model.IsEmpty) return EquipmentUseResult.Empty;
             lastToggleTime = Time.time;
             isOn.Value = !isOn.Value;
             return EquipmentUseResult.Ok;
+        }
+
+        /// <summary>Solo host: la apaga sin comprobaciones (al esconderse).</summary>
+        public void ServerTurnOff()
+        {
+            if (IsServer) isOn.Value = false;
         }
 
         /// <summary>Solo host: fija la carga (pruebas, misiones).</summary>

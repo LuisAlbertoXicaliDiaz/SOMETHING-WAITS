@@ -19,6 +19,7 @@ Numeración tomada de [`handoff/PROMPT_CHATGPT_001.md`](handoff/PROMPT_CHATGPT_0
 | D-06 | Máximo de criaturas simultáneas | **Aprobada** | Máximo **2 criaturas simultáneas** en v1.0. En solitario y en dificultades bajas, **una sola** criatura. |
 | D-07 | Identidad de la criatura | **Aprobada** | Al empezar la partida la identidad es **desconocida**. El **Investigador** puede identificarla reuniendo evidencias (ver D-17). |
 | D-08 | Derribos o muertes | **Aprobada** | **Derribos antes que muertes.** El prototipo se centra inicialmente en derribo y reanimación. |
+| D-18 | Segunda oportunidad en solitario | **Aprobada** (usuario, 2026-12-12) | Sin compañeros que reanimen, el jugador **se levanta solo una vez por partida**. El siguiente derribo termina la partida. Los tiempos son parámetros de prototipo. |
 | D-09 | Reglas de muerte | **Aprobada** | **Muerte definitiva sin reaparición** en v1.0. El jugador eliminado accede a un **modo espectador**, sujeto a reglas de información que no favorezcan a los supervivientes (ver D-16). |
 | D-10 | Memoria entre partidas | **Aprobada** | **Sin memoria entre partidas** en v1.0. Cada partida comienza con la memoria de las criaturas reiniciada; el aprendizaje ocurre durante la partida. |
 | D-11 | Rol Comunicador | **Aprobada (orientación)** · detalles **Pendientes** | Orientación aprobada: **coordinación del equipo**. Se considerarán repetidores, señales de emergencia y gestión de comunicaciones. **Pendiente:** habilidades definitivas, valores y limitaciones. Ver [`design/ROLES.md`](design/ROLES.md). |
@@ -99,3 +100,4 @@ Reglas completas: [`GDD.md` §8](GDD.md#8-audio-y-comunicación) y [`design/AUDI
 | 2026-12-10 | **Sustituida** la propuesta anterior "Residente + Trepador condicional en dificultad alta" → ahora **prohibida** (D-14). |
 | 2026-12-10 | **Sustituida** la propuesta anterior "Arrastre como candidato" → ahora **descartado** (D-12). |
 | 2026-12-10 | Handoff 002: **Rechazada** la propuesta "las criaturas escuchan el chat de voz" (registrada como C-06). Aprobadas C-07 (frases rápidas), D-16 (espectadores), D-17 (Investigador), T-21 (reconexión 60 s) y la orientación de D-11 (Comunicador). C-05 se mantiene sin cambios. |
+| 2026-12-12 | Aprobada por el usuario D-18 (segunda oportunidad en solitario). |

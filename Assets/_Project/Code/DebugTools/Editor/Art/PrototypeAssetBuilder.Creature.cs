@@ -55,7 +55,7 @@ namespace SomethingWaits.DebugTools.Editor
                 nav.stoppingDistance = 0.2f;
                 nav.autoBraking = true;
 
-                TrackerFactory.Build(root.transform, out var bones, out _);
+                TrackerFactory.Build(root.transform, out var bones, out var skin);
                 var sense = new GameObject("Senses").transform;
                 sense.SetParent(root.transform, false);
                 sense.localPosition = new Vector3(0f, 1.15f, 0.55f);
@@ -73,9 +73,14 @@ namespace SomethingWaits.DebugTools.Editor
                 var voice = root.AddComponent<TrackerVoice>();
                 SetRef(voice, "agent", agent);
                 SetRef(voice, "animator", animator);
-                SetRef(voice, "loop", CreatureAudio(bones[(int)TrackerBone.Head].gameObject, 16f));
-                SetRef(voice, "mouth", CreatureAudio(bones[(int)TrackerBone.Head].gameObject, 38f));
-                SetRef(voice, "feet", CreatureAudio(root, 24f));
+                SetRef(voice, "loop", CreatureAudio(bones[(int)TrackerBone.Head].gameObject, 24f));
+                SetRef(voice, "mouth", CreatureAudio(bones[(int)TrackerBone.Head].gameObject, 55f));
+                SetRef(voice, "feet", CreatureAudio(root, 32f));
+
+                var scare = root.AddComponent<TrackerJumpscare>();
+                SetRef(scare, "agent", agent);
+                SetRef(scare, "animator", animator);
+                SetRef(scare, "body", skin);
                 return PrefabUtility.SaveAsPrefabAsset(root, TrackerPrefabPath);
             }
             finally
@@ -87,7 +92,7 @@ namespace SomethingWaits.DebugTools.Editor
         private static AudioSource CreatureAudio(GameObject go, float reach)
         {
             var a = AddAudio(go);
-            a.minDistance = 2f;
+            a.minDistance = 4.5f;
             a.maxDistance = reach;
             a.dopplerLevel = 0f;
             return a;
@@ -104,18 +109,24 @@ namespace SomethingWaits.DebugTools.Editor
             Puddle(water, "Charco_Laboratorio", new Vector3(-10.2f, 0f, 3.4f), new Vector2(1.2f, 1.6f), 7);
             Puddle(water, "Charco_Generador", new Vector3(5.2f, 0f, 5.2f), new Vector2(1.5f, 1.1f), 11);
             Puddle(water, "Charco_Contencion", new Vector3(1.6f, 0f, 20.4f), new Vector2(1.7f, 1.2f), 17);
+            Puddle(water, "Charco_Duchas", new Vector3(-17.4f, 0f, -17.0f), new Vector2(1.7f, 1.1f), 23);
+            Puddle(water, "Charco_Bombas", new Vector3(19.4f, 0f, -5.4f), new Vector2(1.9f, 1.3f), 29);
+            Puddle(water, "Charco_Invernadero", new Vector3(24.8f, 0f, 12.2f), new Vector2(1.8f, 1.0f), 37);
 
             var go = new GameObject("Criatura");
             var spawner = go.AddComponent<CreatureSpawner>();
             SetRef(spawner, "prefab", trackerPrefab.GetComponent<NetworkObject>());
             SetRef(spawner, "trigger", entry);
-            SetFloat(spawner, "delaySeconds", 40f);
-            SetArray(spawner, "spawnPoints", Points(go.transform, "Aparicion", new Vector3(-17.2f, 0f, -3.4f), new Vector3(13.0f, 0f, -11.6f), new Vector3(12.4f, 0f, 0.4f)));
+            SetFloat(spawner, "delaySeconds", 25f);
+            SetArray(spawner, "spawnPoints", Points(go.transform, "Aparicion", new Vector3(-17.2f, 0f, -3.4f), new Vector3(13.0f, 0f, -11.6f), new Vector3(12.4f, 0f, 0.4f), new Vector3(27.6f, 0f, -11.6f), new Vector3(-15f, 0f, -11.4f), new Vector3(27.8f, 0f, 21.6f), new Vector3(-15f, 0f, 22.6f)));
             SetArray(spawner, "territory", Points(go.transform, "Ronda",
                 new Vector3(0f, 0f, -18.6f), new Vector3(0f, 0f, -8f), new Vector3(0f, 0f, 1.5f), new Vector3(0f, 0f, 10.5f),
                 new Vector3(-5f, 0f, -2.6f), new Vector3(-15.6f, 0f, -2.6f), new Vector3(-9.8f, 0f, 7.6f), new Vector3(-16f, 0f, 3.2f), new Vector3(-16f, 0f, 8.0f),
                 new Vector3(5.6f, 0f, -5.4f), new Vector3(12.6f, 0f, -9.8f), new Vector3(6.4f, 0f, 2.2f), new Vector3(11.6f, 0f, 4.6f),
-                new Vector3(0f, 0f, 17.2f), new Vector3(-7.4f, 0f, 20.6f), new Vector3(9.4f, 0f, 19.6f), new Vector3(13f, 0f, 22.4f)));
+                new Vector3(0f, 0f, 17.2f), new Vector3(-7.4f, 0f, 20.6f), new Vector3(9.4f, 0f, 19.6f), new Vector3(13f, 0f, 22.4f),
+                new Vector3(-8.2f, 0f, -21.6f), new Vector3(-17.6f, 0f, -21.4f), new Vector3(-9.2f, 0f, -11.6f), new Vector3(-16.4f, 0f, -11.6f),
+                new Vector3(18.4f, 0f, -8.6f), new Vector3(27.4f, 0f, -5.0f), new Vector3(18.4f, 0f, 6.4f), new Vector3(26.4f, 0f, 6.8f),
+                new Vector3(19.0f, 0f, 12.2f), new Vector3(27.8f, 0f, 21.0f), new Vector3(-16.4f, 0f, 14.2f), new Vector3(-15.2f, 0f, 21.0f)));
 
             foreach (var door in Object.FindObjectsByType<NetworkDoor>())
             {
@@ -215,7 +226,7 @@ namespace SomethingWaits.DebugTools.Editor
             settings.overrideVoxelSize = true;
             settings.voxelSize = 0.06f;
             settings.minRegionArea = 0.5f;
-            var bounds = new Bounds(new Vector3(-2f, 1f, -2f), new Vector3(44f, 4f, 66f));
+            var bounds = new Bounds(new Vector3(5f, 1f, -2f), new Vector3(58f, 4f, 66f));
             var data = UnityEngine.AI.NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
             data.name = "NavMesh_Lab";
             AssetDatabase.DeleteAsset(LabNavPath);
@@ -242,6 +253,7 @@ namespace SomethingWaits.DebugTools.Editor
             zone.enabled = false;
             SetRef(root.AddComponent<Players.PlayerRevive>(), "zone", zone);
             root.AddComponent<TrailEmitter>();
+            root.AddComponent<Players.PlayerHiding>();
         }
     }
 }

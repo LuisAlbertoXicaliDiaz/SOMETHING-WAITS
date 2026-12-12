@@ -48,7 +48,8 @@ namespace SomethingWaits.Players
         private void Update()
         {
             if (!IsSpawned || !IsOwner) return;
-            Target = vitals != null && vitals.IsDowned ? null : FindTarget();
+            var hidden = HidingSpot.Of(OwnerClientId);
+            Target = vitals != null && vitals.IsDowned ? null : hidden != null ? hidden : FindTarget();
 
             // Con el cursor liberado (menú) no se interactúa.
             if (Cursor.lockState != CursorLockMode.Locked || input == null) return;

@@ -23,6 +23,7 @@ namespace SomethingWaits.Players
 
         private PlayerMotor motor;
         private PlayerFlashlight flashlight;
+        private bool secondWindUsed;
         private float protectedUntil = float.NegativeInfinity;
 
         public event Action ServerDowned;
@@ -33,11 +34,14 @@ namespace SomethingWaits.Players
         public bool IsDowned => downed.Value;
         public bool IsBeingRevived => reviver.Value != Nobody;
         public ulong ReviverId => reviver.Value;
+        public bool WillRecover => downed.Value && reviver.Value == OwnerClientId;
         public float ReviveProgress => progress.Value;
 
         public ulong PreyId => OwnerClientId;
         public Transform Root => transform;
-        public Vector3 Feet => transform.position;
+        public bool IsHidden => Hiding != null;
+        private HidingSpot Hiding => HidingSpot.Of(OwnerClientId);
+        public Vector3 Feet => IsHidden ? Hiding.ExitPosition : transform.position;
         public Vector3 Eyes => eyes.position;
         public float Visibility => (motor.IsCrouching ? settings.CrouchVisibility : 1f) * (flashlight != null && flashlight.IsOn ? settings.FlashlightVisibility : 1f);
         public bool CanBeHunted => IsSpawned && !downed.Value && Time.time >= protectedUntil;
@@ -65,6 +69,7 @@ namespace SomethingWaits.Players
         public bool ServerHit(Vector3 from)
         {
             if (!IsServer || !CanBeHunted) return false;
+            if (Hiding != null) Hiding.ServerRelease(); // lo saca a rastras
             downed.Value = true;
             ServerDowned?.Invoke();
             return true;
@@ -87,20 +92,32 @@ namespace SomethingWaits.Players
 
         private void Update()
         {
-            if (!IsSpawned || !IsServer || !IsBeingRevived) return;
-            if (!CanRevive(reviver.Value))
+            if (!IsSpawned || !IsServer) return;
+            if (!IsBeingRevived) TrySecondWind();
+            if (!IsBeingRevived) return;
+            if (!WillRecover && !CanRevive(reviver.Value))
             {
                 reviver.Value = Nobody;
                 progress.Value = 0f;
                 return;
             }
-            float value = progress.Value + Time.deltaTime / settings.ReviveSeconds;
+            float value = progress.Value + Time.deltaTime / (WillRecover ? settings.SecondWindSeconds : settings.ReviveSeconds);
             if (value < 1f)
             {
                 progress.Value = value;
                 return;
             }
             ServerRecover();
+        }
+
+        /// <summary>Sin compañeros que puedan ayudar, la primera caída no es el final: se levanta por su cuenta, una sola vez.</summary>
+        private void TrySecondWind()
+        {
+            if (!downed.Value || secondWindUsed || settings.SecondWindSeconds <= 0f) return;
+            if (NetworkManager.ConnectedClientsIds.Count != 1 || !NetworkManager.ConnectedClients.ContainsKey(OwnerClientId)) return;
+            secondWindUsed = true;
+            progress.Value = 0f;
+            reviver.Value = OwnerClientId;
         }
 
         /// <summary>Solo host: vuelve a estar en pie.</summary>

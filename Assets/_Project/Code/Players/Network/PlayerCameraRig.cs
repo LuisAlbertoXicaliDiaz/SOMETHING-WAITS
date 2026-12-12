@@ -16,6 +16,15 @@ namespace SomethingWaits.Players
         [SerializeField] private Renderer[] hideForOwner;
 
         public Camera PlayerCamera => playerCamera;
+        private float appliedFov;
+
+        private void Update()
+        {
+            // Solo al cambiar la preferencia: otros efectos pueden mover el campo de visión un instante.
+            if (!IsSpawned || !IsOwner || Mathf.Approximately(appliedFov, PlayerPreferences.FieldOfView)) return;
+            appliedFov = PlayerPreferences.FieldOfView;
+            playerCamera.fieldOfView = appliedFov;
+        }
 
         public override void OnNetworkSpawn()
         {

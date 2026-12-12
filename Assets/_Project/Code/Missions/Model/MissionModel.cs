@@ -7,11 +7,13 @@ namespace SomethingWaits.Missions
         FindFuse = 1,
         DeliverFuse = 2,
         StartGenerator = 3,
-        ActivateExtraction = 4,
-        WaitForElevator = 5,
-        Gather = 6,
-        Completed = 7,
-        Failed = 8,
+        /// <summary>Poner en marcha los sistemas repartidos por las alas del laboratorio.</summary>
+        RestoreSystems = 4,
+        ActivateExtraction = 5,
+        WaitForElevator = 6,
+        Gather = 7,
+        Completed = 8,
+        Failed = 9,
     }
 
     /// <summary>Hechos del mundo que el host observa; de ellos se deduce la etapa.</summary>
@@ -21,6 +23,7 @@ namespace SomethingWaits.Missions
         public bool FuseCarried;
         public bool FuseInstalled;
         public bool Powered;
+        public bool SystemsRestored;
         public bool ExtractionActivated;
         public bool ElevatorOpen;
         public bool Escaped;
@@ -39,7 +42,7 @@ namespace SomethingWaits.Missions
             if (f.Escaped) return MissionStage.Completed;
             if (f.EveryoneDowned) return MissionStage.Failed;
             if (f.ExtractionActivated) return f.ElevatorOpen ? MissionStage.Gather : MissionStage.WaitForElevator;
-            if (f.Powered) return MissionStage.ActivateExtraction;
+            if (f.Powered) return f.SystemsRestored ? MissionStage.ActivateExtraction : MissionStage.RestoreSystems;
             if (f.FuseInstalled) return MissionStage.StartGenerator;
             return f.FuseCarried ? MissionStage.DeliverFuse : MissionStage.FindFuse;
         }
@@ -49,12 +52,17 @@ namespace SomethingWaits.Missions
 
         public static bool IsOver(MissionStage stage) => stage is MissionStage.Completed or MissionStage.Failed;
 
+        /// <summary>Objetivo de los sistemas con lo que falta: "Restablece los sistemas (1/3): bombas, criogenia".</summary>
+        public static string DescribeSystems(int done, int total, string pending) =>
+            $"Restablece los sistemas ({done}/{total}): {pending}";
+
         public static string Describe(MissionStage stage, int inside, int connected) => stage switch
         {
             MissionStage.Briefing => "Autoriza la entrada en la consola de seguridad",
             MissionStage.FindFuse => "Encuentra el fusible en el laboratorio principal",
             MissionStage.DeliverFuse => "Lleva el fusible a la sala del generador",
             MissionStage.StartGenerator => "Arranca el generador",
+            MissionStage.RestoreSystems => "Restablece los sistemas del laboratorio",
             MissionStage.ActivateExtraction => "Cruza contención y activa la extracción",
             MissionStage.WaitForElevator => "El ascensor está llegando",
             MissionStage.Gather => $"Reuníos en el ascensor ({inside}/{connected})",

@@ -31,3 +31,9 @@ EditMode 113/113, PlayMode 66/66, compilación correcta. Partidas reales de 1, 2
 
 ## 6. Siguiente paso recomendado
 Pruebas manuales de ambas fases con dos personas en equipos distintos, ajustar valores y después Fase 3 (bucle de partida, M1).
+
+## Adenda (2026-12-12): ampliación pedida por el usuario
+- **Aprobado:** segunda oportunidad en solitario, una por partida (D-18).
+- **Añadido:** cuatro zonas (vestuarios y dormitorios, bombas y archivo, invernadero, criogenia), objetivo de tres sistemas, 22 escondites, susto al ser golpeado, sonidos más fuertes, menú de inicio y opciones gráficas.
+- **Cambiado (provisional):** linterna 150 s, 2 baterías en el mapa, criatura a los 25 s.
+- **Sin verificar:** partida completa de varias personas en el nivel ampliado, volumen real de los sonidos y duración de la partida. Detalle en `PHASE2_CREATURE.md` §6 y §7.

@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 namespace SomethingWaits.UI
 {
     /// <summary>
-    /// Menú de conexión y HUD PROVISIONALES del prototipo (IMGUI). Se sustituirán por la UI definitiva.
+    /// Menú de inicio, pausa y HUD PROVISIONALES del prototipo (IMGUI). Se sustituirán por la UI definitiva.
     /// Esc: pausa (libera el cursor). F1: datos de depuración.
     /// </summary>
     public sealed class ConnectionMenu : MonoBehaviour
@@ -89,7 +89,12 @@ namespace SomethingWaits.UI
 
         private void Update()
         {
-            if (IsConnected && session.Network.LocalClient?.PlayerObject != null) played = true;
+            var body = IsConnected ? session.Network.LocalClient?.PlayerObject : null;
+            if (body != null && !played)
+            {
+                played = true;
+                GraphicsPreferences.ApplyTo(body.GetComponent<PlayerCameraRig>().PlayerCamera);
+            }
             var kb = Keyboard.current;
             if (kb == null || !IsConnected) return;
             if (kb.escapeKey.wasPressedThisFrame && !MissionOver) PlayerCameraRig.SetCursorLocked(!IsPlaying);
@@ -104,43 +109,111 @@ namespace SomethingWaits.UI
             if (session == null) return;
             if (!IsConnected) DrawMenu();
             else DrawHud();
+            DrawFps();
         }
 
         // ---------------- Menú principal ----------------
 
+        private enum Page { Main, Host, Join, Options }
+
+        private Page page;
+
+        /// <summary>Solo para las capturas automáticas: abre una página sin ratón.</summary>
+        public void ShowForCapture(string name)
+        {
+            if (System.Enum.TryParse(name, out Page p)) page = p;
+            else pauseOptions = true;
+        }
+
+        private void Go(Page next)
+        {
+            page = page == next ? Page.Main : next;
+            status = null;
+            GUI.FocusControl(null);
+        }
+
         private void DrawMenu()
         {
-            HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0.01f, 0.012f, 0.015f, 0.55f));
+            float w = Screen.width, h = Screen.height;
+            HudSkin.Rect(new Rect(0, 0, w, h), new Color(0.004f, 0.006f, 0.008f, 0.22f));
+            HudSkin.FadeRect(new Rect(0, 0, w * 0.72f, h), new Color(0.004f, 0.006f, 0.008f, 0.94f));
 
-            float w = HudSkin.S(540), h = HudSkin.S(480);
-            var panel = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
-            HudSkin.Rect(panel, HudSkin.Panel);
-            HudSkin.Rect(new Rect(panel.x, panel.y, panel.width, HudSkin.S(3)), HudSkin.Accent);
+            float x = HudSkin.S(96), column = HudSkin.S(430), y = h * 0.17f;
+            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(76)), "SOMETHING", HudSkin.Label(62, HudSkin.Text, TextAnchor.MiddleLeft, bold: true));
+            HudSkin.Shadowed(new Rect(x, y + HudSkin.S(62), w, HudSkin.S(76)), "WAITS", HudSkin.Label(62, HudSkin.Text, TextAnchor.MiddleLeft, bold: true));
+            HudSkin.Rect(new Rect(x + HudSkin.S(2), y + HudSkin.S(146), HudSkin.S(64), HudSkin.S(3)), HudSkin.Accent);
+            HudSkin.Shadowed(new Rect(x, y + HudSkin.S(158), w, HudSkin.S(28)), "Algo te espera", HudSkin.Label(19, HudSkin.TextDim, TextAnchor.MiddleLeft));
 
-            float pad = HudSkin.S(32);
-            GUILayout.BeginArea(new Rect(panel.x + pad, panel.y + pad, panel.width - pad * 2, panel.height - pad * 2));
-            GUILayout.Label("SOMETHING WAITS", HudSkin.TitleFitting("SOMETHING WAITS", panel.width - pad * 2));
-            GUILayout.Label("Prototipo en red · Fase 2", HudSkin.Label(14, HudSkin.TextDim, TextAnchor.MiddleCenter));
-            GUILayout.Space(HudSkin.S(24));
+            y = h * 0.47f;
+            float item = HudSkin.S(52), gap = HudSkin.S(4), left = x - HudSkin.S(18);
+            Rect Next()
+            {
+                var r = new Rect(left, y, column, item);
+                y += item + gap;
+                return r;
+            }
+            if (HudSkin.MenuItem(Next(), "Crear partida", page == Page.Host)) Go(Page.Host);
+            if (HudSkin.MenuItem(Next(), "Unirse a una partida", page == Page.Join)) Go(Page.Join);
+            if (HudSkin.MenuItem(Next(), "Opciones", page == Page.Options)) Go(Page.Options);
+            if (HudSkin.MenuItem(Next(), "Salir del juego")) Quit();
 
-            GUILayout.Label("Dirección del host", HudSkin.Label(14, HudSkin.TextDim));
-            address = GUILayout.TextField(address, HudSkin.Field);
-            GUILayout.Space(HudSkin.S(8));
-            GUILayout.Label("Puerto", HudSkin.Label(14, HudSkin.TextDim));
+            if (!string.IsNullOrEmpty(status))
+                HudSkin.Shadowed(new Rect(x, y + HudSkin.S(14), w * 0.4f, HudSkin.S(26)), status, HudSkin.Label(16, HudSkin.Accent, TextAnchor.MiddleLeft));
+            HudSkin.Shadowed(new Rect(x, h - HudSkin.S(58), w, HudSkin.S(22)), "Prototipo · Fase 2 · de 1 a 6 jugadores", HudSkin.Label(13, HudSkin.TextDim, TextAnchor.MiddleLeft));
+
+            float px = left + column + HudSkin.S(56), pw = Mathf.Min(HudSkin.S(720), w - px - HudSkin.S(48));
+            if (page == Page.Options)
+            {
+                float ph = Mathf.Min(HudSkin.S(700), h - HudSkin.S(120));
+                OptionsPanel.Draw(new Rect(px, (h - ph) * 0.5f, pw, ph));
+            }
+            else if (page != Page.Main) DrawConnect(new Rect(px, h * 0.47f, Mathf.Min(pw, HudSkin.S(520)), HudSkin.S(page == Page.Host ? 250 : 330)));
+        }
+
+        private void DrawConnect(Rect area)
+        {
+            bool host = page == Page.Host;
+            HudSkin.Rect(area, new Color(0.03f, 0.037f, 0.042f, 0.90f));
+            HudSkin.Rect(new Rect(area.x, area.y, HudSkin.S(2), area.height), new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.55f));
+            float pad = HudSkin.S(30);
+            GUILayout.BeginArea(new Rect(area.x + pad, area.y + HudSkin.S(24), area.width - pad * 2f, area.height - HudSkin.S(40)));
+            GUILayout.Label(host ? "Los demás se unen con tu dirección IP y este puerto." : "Pide a quien crea la partida su dirección y su puerto.", HudSkin.Label(14, HudSkin.TextDim));
+            GUILayout.Space(HudSkin.S(16));
+            if (!host)
+            {
+                GUILayout.Label("Dirección", HudSkin.Label(14, HudSkin.Text));
+                address = GUILayout.TextField(address, HudSkin.Field);
+                GUILayout.Space(HudSkin.S(10));
+            }
+            GUILayout.Label("Puerto", HudSkin.Label(14, HudSkin.Text));
             port = GUILayout.TextField(port, HudSkin.Field);
             GUILayout.Space(HudSkin.S(20));
-
-            ushort p = ushort.TryParse(port, out var parsed) ? parsed : SessionService.DefaultPort;
-            if (GUILayout.Button("Crear partida", HudSkin.Button))
-                status = session.StartHost(p) ? null : "No se pudo crear la partida.";
-            GUILayout.Space(HudSkin.S(8));
-            if (GUILayout.Button("Unirse", HudSkin.Button))
-                status = session.StartClient(address, p) ? "Conectando..." : "No se pudo conectar.";
-
-            GUILayout.Space(HudSkin.S(12));
-            if (!string.IsNullOrEmpty(status))
-                GUILayout.Label(status, HudSkin.Label(15, HudSkin.Accent, TextAnchor.MiddleCenter));
+            if (GUILayout.Button(host ? "Entrar al laboratorio" : "Unirse", HudSkin.Button))
+            {
+                bool ok = ushort.TryParse(port, out ushort p) && p > 0;
+                if (!ok) status = "El puerto debe ser un número entre 1 y 65535.";
+                else if (host) status = session.StartHost(p) ? null : "No se pudo crear la partida: ¿el puerto está en uso?";
+                else status = session.StartClient(address.Trim(), p) ? "Conectando..." : "No se pudo conectar.";
+            }
             GUILayout.EndArea();
+        }
+
+        private static void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
+        private float fps;
+
+        private void DrawFps()
+        {
+            if (!GraphicsPreferences.ShowFps) return;
+            if (Event.current.type == EventType.Repaint) fps = Mathf.Lerp(fps, 1f / Mathf.Max(0.0001f, Time.unscaledDeltaTime), 0.06f);
+            HudSkin.Shadowed(new Rect(0, HudSkin.S(14), Screen.width - HudSkin.S(20), HudSkin.S(22)), $"{fps:0} fps", HudSkin.Label(14, HudSkin.TextDim, TextAnchor.MiddleRight));
         }
 
         // ---------------- HUD en partida ----------------
@@ -160,12 +233,15 @@ namespace SomethingWaits.UI
                 DrawEnding(LabMission.Instance);
                 return;
             }
+            if (ThreatSense.IsScaring) return;
+            bool hidden = local != null && HidingSpot.Of(local.OwnerClientId) != null;
+            if (local != null) HidingHud.Draw(local.OwnerClientId);
             VitalsHud.Draw(local);
             DrawSessionInfo(nm, identity);
             if (LabMission.Instance != null) DrawObjective(LabMission.Instance, local != null && local.GetComponent<PlayerVitals>().IsDowned);
             if (motor != null) DrawStamina(motor);
-            if (inventory != null) DrawInventory(inventory);
-            if (flashlight != null && flashlight.IsEquipped) DrawFlashlight(flashlight, inventory);
+            if (inventory != null && !hidden) DrawInventory(inventory);
+            if (flashlight != null && flashlight.IsEquipped && !hidden) DrawFlashlight(flashlight, inventory);
             if (IsPlaying) DrawCrosshair(interactor);
             if (showDebug && motor != null) DrawDebug(motor);
             if (!IsPlaying) DrawPause();
@@ -342,34 +418,26 @@ namespace SomethingWaits.UI
             GUI.Label(new Rect(r.x + HudSkin.S(10), r.y + HudSkin.S(8), r.width, r.height), text, HudSkin.Label(14, HudSkin.Text));
         }
 
-        private static float Slider(string label, float value, float min, float max)
-        {
-            GUILayout.Label(label, HudSkin.Label(14, HudSkin.Text));
-            return GUILayout.HorizontalSlider(value, min, max, GUILayout.Height(HudSkin.S(18)));
-        }
+        private bool pauseOptions;
 
         private void DrawPause()
         {
-            HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), HudSkin.Overlay);
-            float w = HudSkin.S(400), h = HudSkin.S(610);
-            var panel = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f - HudSkin.S(40), w, h);
-            HudSkin.Rect(panel, HudSkin.Panel);
-            HudSkin.Rect(new Rect(panel.x, panel.y, panel.width, HudSkin.S(3)), HudSkin.Accent);
-
-            float pad = HudSkin.S(28);
-            GUILayout.BeginArea(new Rect(panel.x + pad, panel.y + pad, panel.width - pad * 2, panel.height - pad * 2));
-            GUILayout.Label("Pausa", HudSkin.Label(26, HudSkin.Text, TextAnchor.MiddleCenter, bold: true));
-            GUILayout.Label("La partida sigue en marcha", HudSkin.Label(13, HudSkin.TextDim, TextAnchor.MiddleCenter));
-            GUILayout.Space(HudSkin.S(16));
-            GUILayout.Label("WASD  mover\nShift  correr\nC  agacharse\nE  usar / recoger\nF  linterna\nR  cambiar batería\nClic  usar objeto elegido\n1-4 · rueda  elegir hueco\nG  soltar\nF1  depuración · F2  estímulos · F3  criatura (host)", HudSkin.Label(15, HudSkin.TextDim));
-            GUILayout.Space(HudSkin.S(14));
-            PlayerPreferences.LookMultiplier = Slider($"Sensibilidad del ratón  {PlayerPreferences.LookMultiplier:0.0}x", PlayerPreferences.LookMultiplier, 0.2f, 3f);
-            PlayerPreferences.Volume = Slider($"Volumen  {PlayerPreferences.Volume * 100f:0}%", PlayerPreferences.Volume, 0f, 1f);
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Reanudar  (Esc)", HudSkin.Button)) PlayerCameraRig.SetCursorLocked(true);
-            GUILayout.Space(HudSkin.S(8));
-            if (GUILayout.Button(session.Network.IsHost ? "Cerrar partida" : "Salir de la partida", HudSkin.Button)) session.Leave();
-            GUILayout.EndArea();
+            float w = Screen.width, h = Screen.height;
+            HudSkin.Rect(new Rect(0, 0, w, h), HudSkin.Overlay);
+            HudSkin.FadeRect(new Rect(0, 0, w * 0.7f, h), new Color(0.004f, 0.006f, 0.008f, 0.92f));
+            float x = HudSkin.S(96), column = HudSkin.S(430), y = h * 0.30f, item = HudSkin.S(52);
+            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(56)), "PAUSA", HudSkin.Label(44, HudSkin.Text, TextAnchor.MiddleLeft, bold: true));
+            HudSkin.Shadowed(new Rect(x, y + HudSkin.S(56), w, HudSkin.S(24)), "La partida sigue en marcha", HudSkin.Label(15, HudSkin.TextDim, TextAnchor.MiddleLeft));
+            y += HudSkin.S(112);
+            float left = x - HudSkin.S(18);
+            if (HudSkin.MenuItem(new Rect(left, y, column, item), "Reanudar")) PlayerCameraRig.SetCursorLocked(true);
+            if (HudSkin.MenuItem(new Rect(left, y + item * 1.08f, column, item), "Opciones", pauseOptions)) pauseOptions = !pauseOptions;
+            if (HudSkin.MenuItem(new Rect(left, y + item * 2.16f, column, item), session.Network.IsHost ? "Cerrar la partida" : "Salir de la partida")) session.Leave();
+            if (session.Network.IsHost && session.Network.ConnectedClientsIds.Count > 1)
+                HudSkin.Shadowed(new Rect(x, y + item * 3.2f, w, HudSkin.S(24)), "Eres el host: si la cierras, termina para todos", HudSkin.Label(14, HudSkin.TextDim, TextAnchor.MiddleLeft));
+            if (!pauseOptions) return;
+            float px = left + column + HudSkin.S(56), pw = Mathf.Min(HudSkin.S(720), w - px - HudSkin.S(48)), ph = Mathf.Min(HudSkin.S(700), h - HudSkin.S(120));
+            OptionsPanel.Draw(new Rect(px, (h - ph) * 0.5f, pw, ph));
         }
     }
 }

@@ -25,6 +25,17 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Solo pruebas: sustituye el margen antes de aparecer (null = valor de la escena).</summary>
         public static float? DelayOverride { get; set; }
 
+        /// <summary>
+        /// El editor no recarga los scripts al darle a Play: sin esto, lo que dejan las pruebas
+        /// (criatura desactivada) seguiría vigente al jugar después.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        public static void ResetOverrides()
+        {
+            Enabled = true;
+            DelayOverride = null;
+        }
+
         public Transform[] SpawnPoints => spawnPoints;
         public Transform[] Territory => territory;
         public CreatureAgent Current { get; private set; }

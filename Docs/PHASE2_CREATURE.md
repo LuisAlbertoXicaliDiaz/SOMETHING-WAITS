@@ -5,11 +5,12 @@
 > Todos los valores de este documento son **parámetros de prototipo**, no decisiones de v1.0.
 
 ## 1. Qué hay de nuevo al jugar
-1. Unos 40 s después de autorizar la entrada aparece una criatura en el punto más alejado del equipo.
+1. Unos 25 s después de autorizar la entrada aparece una criatura en el punto más alejado del equipo.
 2. Ronda, oye ruidos físicos, huele el rastro y ve. Avisa con un chillido antes de perseguir.
 3. Si golpea a alguien, lo **derriba**: queda en el suelo, se arrastra y suelta el fusible si lo llevaba. La criatura se retira un rato.
 4. Un compañero lo **reanima** con E y quedándose a su lado 4 s.
-5. Si todo el equipo está derribado a la vez, la partida termina: «NADIE HA SALIDO».
+5. Si todo el equipo está derribado a la vez, la partida termina: «NADIE HA SALIDO». En solitario te levantas solo **una vez** (D-18).
+6. Tras arrancar el generador hay que poner en marcha **tres sistemas** repartidos por el nivel antes de llamar al ascensor.
 
 El juego nunca dice qué criatura es (D-07).
 
@@ -20,6 +21,7 @@ El juego nunca dice qué criatura es (D-07).
 | Sigue tu rastro | Pisar un charco corta el olor unos 10 s |
 | Te ve | Romper la línea de visión; apagar la linterna (encendida se te ve a 1.5 veces más distancia); agacharse |
 | Te persigue | Correr (5.2 m/s frente a 4.6 m/s, mientras dure la resistencia), cerrar puertas, meterse en el conducto A–C, donde no cabe |
+| Va a por ti y hay cerca un escondite | Taquillas, contenedores y catres: si **no te ve entrar**, no te encuentra. Si te ve, va y te saca |
 | Va a golpear | Se alza medio segundo antes: apartarse evita el golpe |
 
 ## 3. Sistemas
@@ -44,11 +46,17 @@ El juego nunca dice qué criatura es (D-07).
 | Vista · olfato | 13 m · 3.2 m | ídem |
 | Aviso · preparación del golpe · retirada | 1.1 · 0.5 · 16 s | ídem |
 | Inicio del golpe · alcance real | 2.3 · 2.6 m | ídem |
-| Abrir puerta, en calma / persiguiendo | 2.6 / 1.7 s | ídem |
+| Abrir puerta, en calma / persiguiendo / retirándose | 2.6 / 1.7 / 0.6 s | ídem |
+| Ver entrar en un escondite · recordarlo | 0.8 · 14 s | `CreatureDefinition` |
+| Segunda oportunidad en solitario | 5 s, una vez | `VitalsSettings` |
+| Duración de la linterna | 150 s (antes 360) | `FlashlightSettings_Prototype.asset` |
+| Baterías por el mapa | 2 (antes 4) | `Lab_01` |
 | Reanimar · alcance · protección posterior | 4 s · 2.4 m · 5 s | `VitalsSettings.asset` |
 | Rastro de olor · mojado | 40 s · 10 s | `Data/World/TrailSettings.asset` |
 
 ## 6. Pruebas ejecutadas (2026-12-12)
+**Tras la ampliación** (nivel, escondites, susto, menú): EditMode 113/113; PlayMode con tarjeta gráfica 75/75; capturas de menú, escondites y susto con el editor en ventana, 1/1. No se ha generado ningún ejecutable, así que **no se ha repetido ninguna partida con varios procesos**: la tabla siguiente es de la versión anterior, más pequeña.
+
 | Prueba | Resultado |
 |---|---|
 | EditMode | 113/113 |
@@ -77,7 +85,11 @@ Builds\Windows\SomethingWaits.exe -autoplay client -players 2
 - [ ] **Derribo y reanimación** entre dos personas: caer, arrastrarse, reanimar, alejarse a mitad (debe cancelarse).
 - [ ] **Portador del fusible derribado:** el fusible cae y otro lo recoge.
 - [ ] **Derrota:** caen todos; la pantalla final permite volver al menú y empezar otra partida.
-- [ ] **En solitario:** un golpe termina la partida. ¿Es lo que se quiere? Ver §9.
+- [ ] **En solitario:** el primer golpe te deja levantarte; el segundo termina la partida.
+- [ ] **Escondites con dos personas:** el compañero deja de verte al entrar, te ve salir, y dos no caben en el mismo.
+- [ ] **Susto:** solo lo ve quien es golpeado. ¿Asusta? ¿El volumen es fuerte sin molestar?
+- [ ] **Ritmo:** ¿la partida dura lo suficiente? ¿150 s de linterna y 2 baterías son pocas?
+- [ ] **Gráficos:** cada opción se nota y se conserva al volver a entrar.
 - [ ] **Pausa:** sensibilidad y volumen se aplican y se conservan al reiniciar.
 - [ ] **Dos equipos distintos:** la criatura se mueve sin saltos en el cliente.
 - [ ] **Prueba de escalada:** menú *SOMETHING WAITS → Abrir prueba de escalada*, Play, crear partida.
@@ -86,12 +98,10 @@ F3 (solo el host) muestra qué percibe y decide la criatura.
 
 ## 8. Limitaciones
 - Modelo, animación y sonidos son procedurales; no sustituyen el trabajo de un artista.
-- La partida dura poco si se juega deprisa: un equipo rápido puede salir casi sin ver a la criatura.
 - La criatura no salta obstáculos ni entra en el conducto.
 - Sin espectadores: quien cae espera a que lo levanten.
 - La reconexión de 60 s (T-21) sigue sin implementarse.
 
 ## 9. Pendiente de decisión
-1. **Solitario:** sin compañeros nadie puede reanimar. ¿Un golpe = derrota, o una segunda oportunidad?
-2. **Derribo sin límite de tiempo ni de veces.** ¿Debe haber muerte definitiva? D-08 solo fija que el derribo va antes.
-3. **T-19 / ADR-0008:** aprobar o no la Red de Escalada con los datos de la prueba.
+1. **Derribo sin límite de tiempo ni de veces.** ¿Debe haber muerte definitiva? D-08 solo fija que el derribo va antes.
+2. **T-19 / ADR-0008:** aprobar o no la Red de Escalada con los datos de la prueba.

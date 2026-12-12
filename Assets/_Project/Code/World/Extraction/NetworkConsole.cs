@@ -12,6 +12,10 @@ namespace SomethingWaits.World
     {
         [SerializeField] private string prompt = "Activar consola";
         [SerializeField] private string activatedPrompt = "Consola activada";
+        [Tooltip("Texto cuando aún no responde. Vacío = el de siempre.")]
+        [SerializeField] private string unpoweredPrompt = "";
+        [Tooltip("Nombre corto para el objetivo de la misión.")]
+        [SerializeField] private string displayName = "";
 
         private readonly NetworkVariable<bool> activated = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
@@ -20,6 +24,7 @@ namespace SomethingWaits.World
         public event Action ServerActivated;
 
         public bool IsActivated => activated.Value;
+        public string DisplayName => displayName;
         public bool IsPowered => activated.Value;
 
         public override void OnNetworkSpawn()
@@ -36,7 +41,7 @@ namespace SomethingWaits.World
             PowerChanged?.Invoke(current);
         }
 
-        public override string GetPrompt() => activated.Value ? activatedPrompt : prompt;
+        public override string GetPrompt() => activated.Value ? activatedPrompt : !HasPower && unpoweredPrompt.Length > 0 ? unpoweredPrompt : prompt;
 
         protected override InteractionResult ServerCanInteract(ulong clientId) =>
             activated.Value ? InteractionResult.Busy : InteractionResult.Ok;

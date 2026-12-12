@@ -9,6 +9,8 @@ namespace SomethingWaits.World
     {
         /// <summary>Derribado: se arrastra, no puede interactuar y un compañero puede reanimarlo.</summary>
         bool IsDowned { get; }
+        /// <summary>Derribado, pero ya se está levantando por su cuenta (segunda oportunidad en solitario).</summary>
+        bool WillRecover { get; }
         /// <summary>Solo host: acaba de ser derribado.</summary>
         event Action ServerDowned;
     }
@@ -25,6 +27,11 @@ namespace SomethingWaits.World
         Vector3 Eyes { get; }
         /// <summary>Cuánto destaca: más con la linterna encendida, menos agachado. 1 = normal.</summary>
         float Visibility { get; }
+        /// <summary>
+        /// Metido en un escondite: no se le ve. <see cref="Feet"/> es entonces el sitio delante del escondite,
+        /// donde se plantaría quien lo haya visto entrar.
+        /// </summary>
+        bool IsHidden { get; }
         /// <summary>Falso si está derribado o recién reanimado.</summary>
         bool CanBeHunted { get; }
         /// <summary>Solo host: recibe el golpe. Devuelve true si lo derriba.</summary>
@@ -54,6 +61,17 @@ namespace SomethingWaits.World
     {
         private static float level, writtenAt = -1f;
         public static float Level => Time.unscaledTime - writtenAt > 0.5f ? 0f : level;
+        /// <summary>Durante un susto la pantalla es suya: el HUD se aparta.</summary>
+        public static bool IsScaring { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Reset()
+        {
+            IsScaring = false;
+            level = 0f;
+            writtenAt = -1f;
+        }
+
         public static void Report(float value)
         {
             level = Mathf.Clamp01(value);

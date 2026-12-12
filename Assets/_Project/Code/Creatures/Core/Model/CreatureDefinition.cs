@@ -19,6 +19,11 @@ namespace SomethingWaits.Creatures.Core
         [Tooltip("Atención que pierde por segundo al dejar de ver.")]
         [Min(0f)] public float AttentionDecay = 0.4f;
 
+        [Tooltip("Si vio a alguien hace menos de esto cuando se esconde, sabe dónde está.")]
+        [Min(0f)] public float WitnessSeconds = 0.8f;
+        [Tooltip("Cuánto recuerda un escondite en el que vio meterse a alguien.")]
+        [Min(0f)] public float HideoutMemorySeconds = 14f;
+
         [Header("Oído")]
         [Tooltip("Intensidad percibida mínima para reaccionar (escala 0–100).")]
         [Min(0f)] public float HearingThreshold = 2f;
@@ -37,6 +42,7 @@ namespace SomethingWaits.Creatures.Core
         [Header("Puertas")]
         [Min(0f)] public float DoorSecondsCalm = 2.6f;
         [Min(0f)] public float DoorSecondsChasing = 1.7f;
+        [Min(0f)] public float DoorSecondsRetreating = 0.6f;
 
         public abstract CreatureBrain CreateBrain(IReadOnlyList<Vector3> territory, int seed);
     }

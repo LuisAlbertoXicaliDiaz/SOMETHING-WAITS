@@ -31,7 +31,7 @@ namespace SomethingWaits.UI
             if (!me.IsDowned) return;
             float y = Screen.height * 0.30f;
             HudSkin.Shadowed(new Rect(0, y, Screen.width, HudSkin.S(50)), "DERRIBADO", HudSkin.Label(36, HudSkin.Danger, TextAnchor.MiddleCenter, bold: true));
-            string hint = me.IsBeingRevived ? "Te están reanimando" : "Arrástrate y espera a un compañero";
+            string hint = me.WillRecover ? "Segunda oportunidad: te estás levantando. No habrá otra" : me.IsBeingRevived ? "Te están reanimando" : "Arrástrate y espera a un compañero";
             HudSkin.Shadowed(new Rect(0, y + HudSkin.S(52), Screen.width, HudSkin.S(30)), hint, HudSkin.Label(18, HudSkin.Text, TextAnchor.MiddleCenter));
             if (me.IsBeingRevived) Progress(null, me.ReviveProgress);
         }

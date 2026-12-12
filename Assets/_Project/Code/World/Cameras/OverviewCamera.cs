@@ -11,6 +11,20 @@ namespace SomethingWaits.World
     {
         private static OverviewCamera active;
 
+        [Tooltip("Vaivén lento, en grados: el fondo del menú respira.")]
+        [SerializeField, Min(0f)] private float sway;
+
+        private Quaternion start;
+
+        private void Awake() => start = transform.rotation;
+
+        private void Update()
+        {
+            if (sway <= 0f) return;
+            float t = Time.unscaledTime;
+            transform.rotation = start * Quaternion.Euler(Mathf.Sin(t * 0.21f) * sway * 0.35f, Mathf.Sin(t * 0.13f) * sway, Mathf.Sin(t * 0.17f + 1f) * sway * 0.15f);
+        }
+
         private void OnEnable() => active = this;
 
         private void OnDisable()

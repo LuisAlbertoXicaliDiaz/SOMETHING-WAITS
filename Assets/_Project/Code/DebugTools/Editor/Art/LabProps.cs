@@ -252,6 +252,124 @@ namespace SomethingWaits.DebugTools.Editor
             m.Collider(V(0f, 1f, 0f), V(w * count, 2f, d));
         }
 
+        /// <summary>Taquilla grande en la que cabe una persona. Franja y tirador ámbar: se distingue de las cerradas.</summary>
+        public static void HideLocker(PropMesh m)
+        {
+            const float w = 0.80f, h = 2.05f, d = 0.66f;
+            m.Box(M.MetalGrey, V(0f, h * 0.5f + 0.04f, 0.01f), V(w, h, d - 0.02f), 0.012f);
+            m.Box(M.MetalTeal, V(0f, h * 0.5f + 0.04f, -d * 0.5f - 0.008f), V(w - 0.07f, h - 0.10f, 0.026f), 0.006f);
+            for (int k = 0; k < 7; k++)
+            {
+                m.Box(M.Rubber, V(0f, 1.80f - k * 0.055f, -d * 0.5f - 0.022f), V(0.46f, 0.022f, 0.006f), 0f);
+                m.Box(M.MetalTeal, V(0f, 1.815f - k * 0.055f, -d * 0.5f - 0.030f), V(0.48f, 0.014f, 0.022f), 0.003f, Quaternion.Euler(28f, 0f, 0f));
+            }
+            for (int k = 0; k < 4; k++) m.Box(M.Rubber, V(0f, 0.42f - k * 0.05f, -d * 0.5f - 0.022f), V(0.34f, 0.016f, 0.006f), 0f);
+            m.Box(M.MetalYellow, V(0f, 1.27f, -d * 0.5f - 0.023f), V(w - 0.07f, 0.07f, 0.006f), 0f);
+            m.Box(M.MetalYellow, V(0.27f, 1.05f, -d * 0.5f - 0.045f), V(0.035f, 0.20f, 0.035f), 0.008f);
+            foreach (float y in new[] { 0.35f, 1.75f }) m.Cylinder(M.MetalBare, V(-w * 0.5f + 0.03f, y - 0.06f, -d * 0.5f - 0.012f), V(-w * 0.5f + 0.03f, y + 0.06f, -d * 0.5f - 0.012f), 0.016f, 10);
+            m.Box(M.Rubber, V(0f, 0.02f, 0.02f), V(w - 0.06f, 0.04f, d - 0.08f), 0f);
+            m.Collider(V(0f, 1.05f, 0f), V(w, 2.1f, d + 0.04f));
+        }
+
+        /// <summary>Contenedor industrial con la tapa entreabierta: cabe alguien agachado.</summary>
+        public static void HideBin(PropMesh m)
+        {
+            m.Box(M.MetalYellow, V(0f, 0.50f, 0.02f), V(1.30f, 0.78f, 0.74f), 0.03f);
+            m.Box(M.MetalDark, V(0f, 0.905f, 0.02f), V(1.36f, 0.05f, 0.80f), 0.012f);
+            m.Box(M.Rubber, V(0f, 0.935f, 0f), V(1.22f, 0.02f, 0.66f), 0f);
+            m.Box(M.MetalYellow, V(0f, 1.075f, 0.045f), V(1.36f, 0.045f, 0.82f), 0.014f, Quaternion.Euler(-12f, 0f, 0f));
+            m.Box(M.Rubber, V(0f, 1.00f, 0.38f), V(1.20f, 0.14f, 0.03f), 0.005f);
+            foreach (float x in new[] { -0.42f, 0f, 0.42f }) m.Box(M.MetalDark, V(x, 0.50f, -0.355f), V(0.07f, 0.74f, 0.04f), 0.01f);
+            m.Box(M.Hazard, V(0f, 0.78f, -0.378f), V(1.20f, 0.09f, 0.006f), 0f);
+            foreach (float x in new[] { -0.5f, 0.5f })
+                foreach (float z in new[] { -0.24f, 0.26f }) m.Cylinder(M.Rubber, V(x - 0.03f, 0.06f, z), V(x + 0.03f, 0.06f, z), 0.06f, 16);
+            m.Cylinder(M.MetalBare, V(-0.35f, 1.0f, -0.40f), V(0.35f, 1.0f, -0.40f), 0.014f, 10);
+            m.Collider(V(0f, 0.58f, 0.01f), V(1.36f, 1.16f, 0.84f));
+        }
+
+        /// <summary>Catre con hueco debajo. La manta cuelga un poco por el lado abierto.</summary>
+        public static void Cot(PropMesh m, int seed)
+        {
+            foreach (float x in new[] { -0.96f, 0.96f })
+                foreach (float z in new[] { -0.42f, 0.42f }) m.Box(M.MetalDark, V(x, 0.46f, z), V(0.05f, 0.92f, 0.05f), 0.008f);
+            foreach (float x in new[] { -0.96f, 0.96f })
+                foreach (float y in new[] { 0.66f, 0.88f }) m.Box(M.MetalDark, V(x, y, 0f), V(0.035f, 0.035f, 0.84f), 0.006f);
+            m.Box(M.MetalGrey, V(0f, 0.50f, 0f), V(1.92f, 0.05f, 0.88f), 0.01f);
+            m.Box(M.Paper, V(0f, 0.585f, 0f), V(1.84f, 0.13f, 0.82f), 0.04f);
+            m.Box(M.Paper, V(-0.72f, 0.69f, 0f), V(0.34f, 0.10f, 0.52f), 0.045f);
+            float tilt = (seed * 37 % 9) - 4f;
+            m.Box(M.SuitDark, V(0.22f, 0.662f, 0f), V(1.34f, 0.035f, 0.86f), 0.012f, Quaternion.Euler(0f, tilt * 0.5f, 0f));
+            m.Box(M.SuitDark, V(0.34f, 0.555f, -0.437f), V(0.98f, 0.20f, 0.018f), 0.006f, Quaternion.Euler(-3f, 0f, tilt * 0.4f));
+            m.Collider(V(0f, 0.60f, 0f), V(1.97f, 0.26f, 0.90f));
+            foreach (float x in new[] { -0.96f, 0.96f }) m.Collider(V(x, 0.46f, 0f), V(0.06f, 0.92f, 0.90f));
+        }
+
+        /// <summary>Jardinera con plantas de laboratorio bajo una lámpara de cultivo.</summary>
+        public static void Planter(PropMesh m, float length, int seed, bool dry)
+        {
+            m.Box(M.MetalGrey, V(0f, 0.30f, 0f), V(1.10f, 0.60f, length), 0.02f);
+            m.Box(M.Soil, V(0f, 0.605f, 0f), V(0.98f, 0.04f, length - 0.12f), 0f);
+            m.Box(M.MetalBare, V(0f, 0.62f, length * 0.5f - 0.03f), V(1.12f, 0.06f, 0.06f), 0.01f);
+            m.Box(M.MetalBare, V(0f, 0.62f, -length * 0.5f + 0.03f), V(1.12f, 0.06f, 0.06f), 0.01f);
+            var rng = new System.Random(seed);
+            float R01() => (float)rng.NextDouble();
+            for (float z = -length * 0.5f + 0.35f; z < length * 0.5f - 0.2f; z += 0.42f)
+                foreach (float x in new[] { -0.26f, 0.26f })
+                {
+                    if (R01() < 0.14f) continue;
+                    float h = 0.45f + R01() * 0.75f, lean = R01() * 10f - 5f, spin = R01() * 360f;
+                    Vector3 foot = V(x + R01() * 0.10f - 0.05f, 0.61f, z + R01() * 0.10f - 0.05f);
+                    Vector3 up = Quaternion.Euler(lean, spin, lean) * Vector3.up;
+                    bool dead = dry || R01() < 0.18f;
+                    var leaf = dead ? M.LeafDry : M.Leaf;
+                    m.Cylinder(leaf, foot, foot + up * h, 0.010f, 6, 0f);
+                    int n = 7 + rng.Next(5);
+                    for (int i = 0; i < n; i++)
+                    {
+                        float k = 0.25f + 0.75f * i / (n - 1f), size = (0.34f - 0.19f * k) * (0.8f + 0.5f * R01());
+                        var rot = Quaternion.Euler(0f, spin + i * 137.5f, 0f) * Quaternion.Euler(dead ? 46f : -18f - 22f * k, 0f, 0f);
+                        m.Box(leaf, foot + up * (h * k) + rot * V(0f, 0f, size * 0.5f), V(size * 0.42f, 0.006f, size), 0f, rot * Quaternion.Euler(0f, 0f, R01() * 30f - 15f));
+                    }
+                }
+            // Lámpara de cultivo.
+            foreach (float z in new[] { -length * 0.4f, length * 0.4f }) m.Cylinder(M.MetalDark, V(0f, 2.36f, z), V(0f, 3.2f, z), 0.008f, 6, 0f);
+            m.Box(M.MetalDark, V(0f, 2.34f, 0f), V(0.34f, 0.07f, length * 0.86f), 0.012f);
+            m.Box(M.GlowViolet, V(0f, 2.300f, 0f), V(0.12f, 0.012f, length * 0.80f), 0f);
+            m.Collider(V(0f, 0.45f, 0f), V(1.12f, 0.90f, length));
+        }
+
+        /// <summary>Bomba de agua con motor y volante.</summary>
+        public static void Pump(PropMesh m)
+        {
+            m.Box(M.MetalDark, V(0f, 0.09f, 0f), V(2.1f, 0.18f, 1.1f), 0.02f);
+            m.Cylinder(M.MetalTeal, V(-0.95f, 0.66f, 0f), V(0.15f, 0.66f, 0f), 0.40f, 34, 0.06f);
+            for (int i = 0; i < 7; i++) m.Cylinder(M.MetalDark, V(-0.80f + i * 0.13f, 0.66f, 0f), V(-0.76f + i * 0.13f, 0.66f, 0f), 0.43f, 30, 0.008f);
+            m.Cylinder(M.MetalBare, V(0.15f, 0.66f, 0f), V(0.40f, 0.66f, 0f), 0.09f, 18);
+            m.Cylinder(M.MetalRed, V(0.40f, 0.66f, 0f), V(0.82f, 0.66f, 0f), 0.46f, 34, 0.08f);
+            m.Pipe(M.MetalGrey, 0.15f, V(0.61f, 1.0f, 0f), V(0.61f, 3.2f, 0f));
+            m.Cylinder(M.MetalBare, V(0.61f, 1.55f, 0f), V(0.61f, 1.62f, 0f), 0.22f, 22);
+            m.Cylinder(M.MetalYellow, V(0.61f, 1.85f, -0.34f), V(0.61f, 1.85f, -0.31f), 0.17f, 24);
+            m.Cylinder(M.MetalBare, V(0.61f, 1.85f, -0.33f), V(0.61f, 1.85f, 0f), 0.022f, 10);
+            m.Collider(V(0f, 0.6f, 0f), V(2.1f, 1.2f, 1.1f));
+            m.Collider(V(0.61f, 2.1f, 0f), V(0.36f, 2.2f, 0.36f));
+        }
+
+        /// <summary>Armario de servidores con testigos.</summary>
+        public static void Rack(PropMesh m, int seed)
+        {
+            m.Box(M.MetalDark, V(0f, 1.05f, 0f), V(0.70f, 2.10f, 0.80f), 0.015f);
+            m.Box(M.Plastic, V(0f, 1.05f, -0.402f), V(0.62f, 2.0f, 0.01f), 0.002f);
+            var rng = new System.Random(seed);
+            for (int i = 0; i < 12; i++)
+            {
+                float y = 0.16f + i * 0.155f;
+                m.Box(M.MetalGrey, V(0f, y, -0.409f), V(0.58f, 0.125f, 0.012f), 0.003f);
+                for (int k = 0; k < 5; k++)
+                    if (rng.Next(3) == 0) m.Box(rng.Next(4) == 0 ? M.GlowAmber : M.GlowGreen, V(-0.24f + k * 0.035f, y + 0.03f, -0.417f), V(0.012f, 0.010f, 0.004f), 0f);
+            }
+            m.Collider(V(0f, 1.05f, 0f), V(0.72f, 2.10f, 0.84f));
+        }
+
         public static void Gurney(PropMesh m)
         {
             m.Box(M.MetalBare, V(0f, 0.72f, 0f), V(1.95f, 0.04f, 0.66f), 0.01f);

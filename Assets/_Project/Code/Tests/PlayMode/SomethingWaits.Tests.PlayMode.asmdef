@@ -11,6 +11,8 @@
         "SomethingWaits.Inventory",
         "SomethingWaits.Missions",
         "SomethingWaits.UI",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime",
         "SomethingWaits.DebugTools",
         "Unity.Netcode.Runtime",
         "SomethingWaits.Creatures.Core",

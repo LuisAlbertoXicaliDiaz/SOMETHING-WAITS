@@ -104,6 +104,46 @@ namespace SomethingWaits.UI
             Rect(new Rect(r.xMax - thickness, r.y, thickness, r.height), c);
         }
 
+        /// <summary>Zona de arrastre sin dibujo: la barra se pinta aparte.</summary>
+        public static GUIStyle InvisibleTrack(float height) => new GUIStyle { fixedHeight = height, fixedWidth = 0f };
+
+        private static Texture2D fade;
+        /// <summary>Degradado horizontal: opaco a la izquierda, transparente a la derecha.</summary>
+        public static Texture2D Fade
+        {
+            get
+            {
+                if (fade != null) return fade;
+                fade = new Texture2D(256, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+                for (int x = 0; x < 256; x++) fade.SetPixel(x, 0, new Color(1f, 1f, 1f, 1f - Mathf.SmoothStep(0f, 1f, x / 255f)));
+                fade.Apply();
+                return fade;
+            }
+        }
+
+        public static void FadeRect(Rect r, Color c)
+        {
+            var old = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(r, Fade);
+            GUI.color = old;
+        }
+
+        /// <summary>Entrada de menú: solo texto, con una marca ámbar al pasar por encima.</summary>
+        public static bool MenuItem(Rect r, string text, bool selected = false, bool enabled = true)
+        {
+            bool over = enabled && r.Contains(Event.current.mousePosition);
+            if (over || selected)
+            {
+                FadeRect(r, new Color(Accent.r, Accent.g, Accent.b, over ? 0.20f : 0.11f));
+                Rect(new Rect(r.x, r.y, S(3), r.height), Accent);
+            }
+            var c = over || selected ? Accent : Text;
+            c.a = enabled ? 1f : 0.35f;
+            Shadowed(new Rect(r.x + S(over ? 24 : 18), r.y, r.width, r.height), text, Label(24, c, TextAnchor.MiddleLeft));
+            return enabled && GUI.Button(r, GUIContent.none, GUIStyle.none);
+        }
+
         /// <summary>Texto con sombra para que se lea sobre cualquier fondo.</summary>
         public static void Shadowed(Rect r, string text, GUIStyle style)
         {

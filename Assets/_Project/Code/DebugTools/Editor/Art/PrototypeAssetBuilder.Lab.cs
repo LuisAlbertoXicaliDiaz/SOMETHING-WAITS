@@ -17,7 +17,7 @@ using P = SomethingWaits.DebugTools.Editor.LabProps;
 namespace SomethingWaits.DebugTools.Editor
 {
     /// <summary>
-    /// Laboratorio de la Fase 1 (handoff 003 §1.6), zonas A–G. Metros; x = este, z = norte.
+    /// Laboratorio (handoff 003 §1.6, zonas A–G; ampliado en la Fase 2 con las alas H–K). Metros; x = este, z = norte.
     /// Entrada → Pasillo → Laboratorio → Generador → Contención → Extracción, con rutas alternativas:
     /// almacén (A↔D↔B), atajo con llave (D↔E) y conducto agachado (A↔C).
     /// </summary>
@@ -63,7 +63,8 @@ namespace SomethingWaits.DebugTools.Editor
             // ---- Sistemas de los que dependen luces y puertas ----
             var generator = BuildLabGenerator(new Vector3(10.5f, 0f, 8.3f));
             var entry = BuildConsole("Consola_Entrada", new Vector3(2.5f, 0f, -24.75f), 0f, "screen_access", "Autorizar entrada", "Entrada autorizada", null);
-            var extraction = BuildConsole("Consola_Extraccion", new Vector3(14.0f, 0f, 25.3f), 0f, "screen_lift", "Llamar al ascensor", "Ascensor en camino", generator);
+            var extraction = BuildConsole("Consola_Extraccion", new Vector3(14.0f, 0f, 25.3f), 0f, "screen_lift", "Llamar al ascensor", "Ascensor en camino", null);
+            SetString(extraction, "unpoweredPrompt", "Sin respuesta: faltan sistemas");
             var elevator = BuildElevator(new Vector3(11f, 0f, 26f));
 
             // ---- Puertas ----
@@ -90,15 +91,15 @@ namespace SomethingWaits.DebugTools.Editor
             BuildZoneE(generator);
             BuildZoneF(generator);
             BuildZoneG(generator, extraction);
+            var systems = BuildWings(generator);
+            BuildHidingSpots();
 
             // ---- Objetos ----
             var pickups = new GameObject("Objetos").transform;
             Pickup(pickups, pickupPrefab, "Fusible", fuseItem, new Vector3(-18.6f, 0.765f, 10.0f));
             Pickup(pickups, pickupPrefab, "Llave", keyItem, new Vector3(-6.6f, 0.925f, 3.0f));
-            Pickup(pickups, pickupPrefab, "Bateria_Seguridad", batteryItem, new Vector3(-3.2f, 0.765f, -19.3f));
-            Pickup(pickups, pickupPrefab, "Bateria_Laboratorio", batteryItem, new Vector3(-13.6f, 0.925f, -3.6f));
-            Pickup(pickups, pickupPrefab, "Bateria_Almacen_1", batteryItem, new Vector3(13.2f, 0.91f, -8.0f));
-            Pickup(pickups, pickupPrefab, "Bateria_Almacen_2", batteryItem, new Vector3(6.0f, 0f, -3.2f));
+            Pickup(pickups, pickupPrefab, "Bateria_Laboratorio", batteryItem, new Vector3(-13.6f, 0.925f, -5.35f));
+            Pickup(pickups, pickupPrefab, "Bateria_Archivo", batteryItem, new Vector3(27.4f, 0.765f, 2.2f));
 
             // ---- Misión ----
             var missionGo = new GameObject("Mision");
@@ -108,6 +109,8 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(mission, "entryGate", gate);
             SetRef(mission, "generator", generator);
             SetRef(mission, "extractionConsole", extraction);
+            SetArray(mission, "systems", systems);
+            SetRef(extraction, "requiredPower", mission);
             SetRef(mission, "elevator", elevator);
 
             BuildLabCreature(trackerPrefab, entry);
@@ -132,7 +135,7 @@ namespace SomethingWaits.DebugTools.Editor
             Wall(m, false, -4f, -32f, -24f, con, con);
             Wall(m, false, 4f, -32f, -24f, con, con);
             Wall(m, true, -24f, -6f, 6f, con, lab, new Opening(0f, 2.4f, 2.4f));
-            Wall(m, false, -6f, -24f, -14f, con, lab);
+            Wall(m, false, -6f, -24f, -14f, lab, lab, new Opening(-22.4f, 1.2f));
             Wall(m, false, 6f, -24f, -14f, lab, con);
             Wall(m, true, -14f, -6f, 6f, lab, lab, new Opening(-4f, 1.4f, 1.25f), new Opening(0f, 1.4f), new Opening(4.2f, 1.2f));
             Wall(m, true, -14f, 6f, 16f, con, con);
@@ -144,24 +147,26 @@ namespace SomethingWaits.DebugTools.Editor
             m.Build("Muros_Pasillo", labStatic, labMeshes);
 
             m = new PropMesh();
-            Wall(m, true, -6f, -20f, -2f, con, lab, new Opening(-4f, 1.4f, 1.25f));
-            Wall(m, true, 12f, -20f, -2f, lab, con);
+            Wall(m, true, -6f, -20f, -2f, lab, lab, new Opening(-10.75f, 1.2f), new Opening(-4f, 1.4f, 1.25f));
+            Wall(m, true, 12f, -20f, -2f, lab, con, new Opening(-16.9f, 1.2f));
             Wall(m, false, -20f, -6f, 12f, con, lab);
             m.Build("Muros_Laboratorio", labStatic, labMeshes);
 
             m = new PropMesh();
             Wall(m, true, -2f, 2f, 16f, con, con, new Opening(9f, 1.2f));
             Wall(m, true, 10f, 2f, 16f, con, con);
-            Wall(m, false, 16f, -14f, 10f, con, con);
+            Wall(m, false, 16f, -14f, 10f, con, con, new Opening(-8.95f, 1.2f), new Opening(6.5f, 1.4f));
             m.Build("Muros_Este", labStatic, labMeshes);
 
             m = new PropMesh();
             Wall(m, true, 14f, -12f, 16f, con, con, new Opening(0f, 2.4f, 2.5f));
             Wall(m, true, 26f, -12f, 16f, con, con, new Opening(11f, 1.9f, 2.3f));
-            Wall(m, false, -12f, 14f, 26f, con, con);
+            Wall(m, false, -12f, 14f, 26f, con, con, new Opening(20f, 2.0f, 2.3f));
             Wall(m, false, 6f, 14f, 26f, con, con, new Opening(20f, 1.4f));
-            Wall(m, false, 16f, 14f, 26f, con, con);
+            Wall(m, false, 16f, 14f, 26f, con, con, new Opening(20f, 2.0f, 2.3f));
             m.Build("Muros_Norte", labStatic, labMeshes);
+
+            BuildWingShell();
 
             // Conducto de mantenimiento (agachado): A ↔ C.
             m = new PropMesh();
@@ -516,7 +521,7 @@ namespace SomethingWaits.DebugTools.Editor
             CeilingLamp("Luz_F_3", new Vector3(2.8f, WallHeight, 22.6f), 0f, generator, sick, 5f, shadows: false);
             foreach (float x in new[] { -9.9f, -6.0f, -2.1f }) PointGlow($"Brillo_Celda_{x:0}", new Vector3(x, 2.35f, 23.9f), new Color(1f, 0.22f, 0.12f), 2.4f, 4.5f);
             PointGlow("Brillo_Tanque_F", new Vector3(-8.6f, 1.4f, 15.4f), new Color(0.25f, 1f, 0.55f), 2.4f, 4.5f);
-            EmergencyLight("Emergencia_F", new Vector3(-11.82f, 2.5f, 19.2f), Vector3.right, null);
+            EmergencyLight("Emergencia_F", new Vector3(-11.82f, 2.5f, 17.9f), Vector3.right, null);
         }
 
         private static void BuildZoneG(NetworkGenerator generator, NetworkConsole extraction)
@@ -530,7 +535,7 @@ namespace SomethingWaits.DebugTools.Editor
             P.Barrel(m.At(new Vector3(15.3f, 0f, 16.6f)), M.MetalYellow);
             P.Barrel(m.At(new Vector3(15.4f, 0f, 17.3f), 50f), M.MetalTeal);
             P.Locker(m.At(new Vector3(9.4f, 0f, 14.45f), 180f), 3);
-            P.Extinguisher(m.At(new Vector3(15.85f, 0f, 21.4f), 90f));
+            P.Extinguisher(m.At(new Vector3(15.85f, 0f, 22.0f), 90f));
             m.At(Vector3.zero);
             // Barandillas que guían al ascensor.
             foreach (float x in new[] { 9.3f, 12.7f })
@@ -690,11 +695,11 @@ namespace SomethingWaits.DebugTools.Editor
         }
 
         /// <summary>Testigo rojo/verde junto a una puerta o un ascensor.</summary>
-        private static void StatusLight(string name, Vector3 position, MonoBehaviour source)
+        private static void StatusLight(string name, Vector3 position, MonoBehaviour source, float yaw = 0f)
         {
             var m = new PropMesh();
             m.Box(M.MetalDark, Vector3.zero, new Vector3(0.14f, 0.24f, 0.05f), 0.01f);
-            var root = m.Build(name, labStatic, labMeshes, position);
+            var root = m.Build(name, labStatic, labMeshes, position, yaw);
             var lamp = new PropMesh();
             lamp.Cylinder(M.GlowRed, new Vector3(0f, 0.03f, -0.02f), new Vector3(0f, 0.03f, -0.045f), 0.04f, 20, 0.008f);
             var lens = lamp.Build("Testigo", root.transform, labMeshes, isStatic: false).GetComponent<Renderer>();
@@ -933,6 +938,7 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(elevator, "leftLeaf", left);
             SetRef(elevator, "rightLeaf", right);
             SetRef(elevator, "audioSource", audio);
+            SetFloat(elevator, "arrivalSeconds", 20f); // prototipo: los últimos segundos hay que aguantarlos
             return elevator;
         }
 
@@ -998,14 +1004,14 @@ namespace SomethingWaits.DebugTools.Editor
             SetArray(spawnSet, "points", points);
 
             var overview = new GameObject("OverviewCamera");
-            overview.transform.SetPositionAndRotation(new Vector3(3.2f, 1.9f, -31.0f), Quaternion.Euler(6f, -24f, 0f));
+            overview.transform.SetPositionAndRotation(new Vector3(-1.2f, 1.65f, 16.2f), Quaternion.Euler(1f, -62f, 0f)); // contención: fondo del menú
             var cam = overview.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Color.black;
             cam.nearClipPlane = 0.05f;
             cam.GetUniversalAdditionalCameraData().renderPostProcessing = true;
             overview.AddComponent<AudioListener>();
-            overview.AddComponent<OverviewCamera>();
+            SetFloat(overview.AddComponent<OverviewCamera>(), "sway", 2.5f);
 
             var stimulusGo = new GameObject("StimulusService");
             SetRef(stimulusGo.AddComponent<StimulusService>(), "settings", GetOrCreate<StimulusSettings>(StimulusSettingsPath));

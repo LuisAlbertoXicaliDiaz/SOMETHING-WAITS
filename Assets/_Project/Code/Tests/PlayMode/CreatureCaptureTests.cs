@@ -131,6 +131,28 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator CaptureJumpscare()
+        {
+            cam.gameObject.SetActive(false);
+            cam = player.GetComponent<PlayerCameraRig>().PlayerCamera;
+            cam.targetTexture = target;
+            yield return TeleportLocal(new Vector3(0f, 0.05f, 2f));
+            player.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+            var agent = Object.FindAnyObjectByType<CreatureSpawner>().ServerSpawn(new Vector3(0f, 0f, -1f), 11);
+            yield return Frames(5);
+            var scare = agent.GetComponent<TrackerJumpscare>();
+            Time.captureDeltaTime = 1f / 60f;
+            scare.Play(cam);
+            for (int i = 0; i < 70 && scare.IsPlaying; i++)
+            {
+                yield return null;
+                if (i is 2 or 5 or 9 or 16 or 24 or 36 or 50 or 66) Save($"susto_{i:00}");
+            }
+            cam.targetTexture = null;
+        }
+
+        [UnityTest]
         public IEnumerator CaptureDownedTeammate()
         {
             yield return TeleportLocal(new Vector3(3f, 0.05f, -31f));

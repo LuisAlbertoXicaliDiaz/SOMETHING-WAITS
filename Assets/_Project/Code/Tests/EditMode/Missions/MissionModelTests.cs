@@ -18,6 +18,8 @@ namespace SomethingWaits.Tests.EditMode.Missions
             f.FuseInstalled = true;
             Assert.AreEqual(MissionStage.StartGenerator, MissionModel.Evaluate(f));
             f.Powered = true;
+            Assert.AreEqual(MissionStage.RestoreSystems, MissionModel.Evaluate(f));
+            f.SystemsRestored = true;
             Assert.AreEqual(MissionStage.ActivateExtraction, MissionModel.Evaluate(f));
             f.ExtractionActivated = true;
             Assert.AreEqual(MissionStage.WaitForElevator, MissionModel.Evaluate(f));

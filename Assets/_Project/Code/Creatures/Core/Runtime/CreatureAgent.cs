@@ -173,7 +173,8 @@ namespace SomethingWaits.Creatures.Core
                 if (ahead < -0.1f || ahead > 1.35f || (to - heading * ahead).magnitude > door.DoorSize.x * 0.5f + 0.1f) continue;
                 forcing = door;
                 bool chasing = Brain.State is CreatureState.Chase or CreatureState.Track;
-                forceLeft = chasing ? definition.DoorSecondsChasing : definition.DoorSecondsCalm;
+                // Al retirarse las atraviesa casi sin pararse: no debe quedarse junto a quien acaba de derribar.
+                forceLeft = Brain.State == CreatureState.Retreat ? definition.DoorSecondsRetreating : chasing ? definition.DoorSecondsChasing : definition.DoorSecondsCalm;
                 DoorHitRpc();
                 return true;
             }

@@ -39,12 +39,24 @@ namespace SomethingWaits.Players
             awaitingCorrection = false;
         }
 
+        /// <summary>Solo host: coloca al jugador (entrar o salir de un escondite). Insiste hasta que el propietario lo aplica.</summary>
+        public void ServerMove(Vector3 position)
+        {
+            if (!IsServer) return;
+            lastValidPosition = position;
+            awaitingCorrection = true;
+            timer = 0f;
+            CorrectPositionRpc(position);
+        }
+
         private void Update()
         {
             if (!IsSpawned || !IsServer) return;
 
             var settings = motor.Settings;
             timer += Time.deltaTime;
+            // Se comprueba en cada fotograma: si no, quien echa a correr nada más llegar volvería atrás.
+            if (awaitingCorrection && (transform.position - lastValidPosition).sqrMagnitude < 0.25f) awaitingCorrection = false;
             if (timer < settings.ServerCheckInterval) return;
 
             Vector3 current = transform.position;

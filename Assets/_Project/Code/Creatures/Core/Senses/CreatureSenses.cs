@@ -16,6 +16,10 @@ namespace SomethingWaits.Creatures.Core
         private readonly Transform root, head;
         private readonly Dictionary<ulong, float> attention = new();
         private readonly List<ulong> keys = new();
+        private readonly Dictionary<ulong, float> lastSeen = new();
+        private readonly Dictionary<ulong, float> hideouts = new(); // hasta cuándo recuerda dónde se metió
+        private readonly HashSet<ulong> hiddenBefore = new();
+        private float clock;
 
         private bool heard;
         private Vector3 noisePosition;
@@ -60,6 +64,7 @@ namespace SomethingWaits.Creatures.Core
 
         private void Look(float dt, ref Percepts p)
         {
+            clock += dt;
             keys.Clear();
             keys.AddRange(attention.Keys);
             foreach (ulong k in keys) attention[k] = Mathf.Max(0f, attention[k] - definition.AttentionDecay * dt);
@@ -67,7 +72,28 @@ namespace SomethingWaits.Creatures.Core
             float best = float.NegativeInfinity;
             foreach (var prey in PreyRegistry.All)
             {
+                if (prey.IsHidden && hiddenBefore.Add(prey.PreyId))
+                {
+                    bool watched = AttentionOn(prey.PreyId) >= 0.6f && lastSeen.TryGetValue(prey.PreyId, out float at) && clock - at <= definition.WitnessSeconds;
+                    hideouts[prey.PreyId] = watched ? clock + definition.HideoutMemorySeconds : 0f;
+                }
+                else if (!prey.IsHidden) hiddenBefore.Remove(prey.PreyId);
                 if (!prey.CanBeHunted) continue;
+                if (prey.IsHidden)
+                {
+                    if (hideouts[prey.PreyId] <= clock) continue;
+                    // No la ve: recuerda dónde se ha metido y va a por ella.
+                    attention[prey.PreyId] = 1.4f;
+                    Vector3 spot = prey.Feet - root.position;
+                    spot.y = 0f;
+                    if (1.4f - spot.magnitude * 0.05f <= best) continue;
+                    best = 1.4f - spot.magnitude * 0.05f;
+                    p.SeesPrey = p.Certain = true;
+                    p.PreyId = prey.PreyId;
+                    p.PreyPosition = prey.Feet;
+                    p.PreyDistance = spot.magnitude;
+                    continue;
+                }
                 Vector3 flat = prey.Feet - root.position;
                 flat.y = 0f;
                 float angle = Vector3.Angle(new Vector3(root.forward.x, 0f, root.forward.z), flat);
@@ -75,6 +101,7 @@ namespace SomethingWaits.Creatures.Core
                 if (gain <= 0f || !CanSee(prey)) continue;
                 float a = Mathf.Min(1.4f, AttentionOn(prey.PreyId) + (gain + definition.AttentionDecay) * dt);
                 attention[prey.PreyId] = a;
+                lastSeen[prey.PreyId] = clock;
                 float score = a - flat.magnitude * 0.05f;
                 if (score <= best) continue;
                 best = score;
@@ -86,7 +113,10 @@ namespace SomethingWaits.Creatures.Core
             }
         }
 
-        public bool CanSee(IPrey prey) =>
+        /// <summary>¿Recuerda haberla visto meterse donde está ahora?</summary>
+        public bool KnowsHideout(ulong prey) => hideouts.TryGetValue(prey, out float until) && until > clock;
+
+        public bool CanSee(IPrey prey) => prey.IsHidden ? KnowsHideout(prey.PreyId) :
             Obstacles(head.position, prey.Eyes, prey.Root) == 0 || Obstacles(head.position, prey.Feet + Vector3.up * 0.5f, prey.Root) == 0;
 
         private void Smell(CreatureBrain brain, ref Percepts p)

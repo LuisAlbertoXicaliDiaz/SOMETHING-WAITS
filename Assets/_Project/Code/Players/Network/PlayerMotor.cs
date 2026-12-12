@@ -23,6 +23,9 @@ namespace SomethingWaits.Players
         private NetworkTransform networkTransform;
         private StaminaModel stamina;
         private PlayerVitals vitals;
+        private PlayerHiding hiding;
+        private HidingSpot inside;
+        private const float HiddenYaw = 48f, HiddenPitch = 26f;
 
         private Vector3 horizontalVelocity;
         private float verticalVelocity;
@@ -56,6 +59,7 @@ namespace SomethingWaits.Players
             controller = GetComponent<CharacterController>();
             networkTransform = GetComponent<NetworkTransform>();
             vitals = GetComponent<PlayerVitals>();
+            hiding = GetComponent<PlayerHiding>();
             stamina = new StaminaModel(settings.StaminaRunSeconds, settings.StaminaFullRecoverySeconds, settings.SprintResumeThreshold);
             currentHeight = settings.StandingHeight;
             ApplyHeight(currentHeight);
@@ -88,6 +92,7 @@ namespace SomethingWaits.Players
                 ApplyRemotePitch(Time.deltaTime);
                 return;
             }
+            UpdateHiding();
             var frame = input != null ? input.Read() : default;
             Simulate(frame, Time.deltaTime);
         }
@@ -101,6 +106,16 @@ namespace SomethingWaits.Players
             if (!IsOwner || deltaTime <= 0f) return;
 
             ApplyLook(frame.Look);
+            if (inside != null)
+            {
+                // Escondido: solo puede mirar por la rendija.
+                horizontalVelocity = Vector3.zero;
+                stamina.Tick(deltaTime, false);
+                Mode = MovementMode.Idle;
+                if (!crouching.Value) crouching.Value = true; // respira bajo y no llama la atención
+                cameraPivot.position = inside.View.position;
+                return;
+            }
             if (vitals != null && vitals.IsDowned)
             {
                 // Derribado: solo puede arrastrarse.
@@ -141,10 +156,29 @@ namespace SomethingWaits.Players
             if (!IsOwner) return;
             controller.enabled = false;
             transform.position = position;
-            controller.enabled = true;
+            controller.enabled = inside == null;
             horizontalVelocity = Vector3.zero;
             verticalVelocity = 0f;
             if (networkTransform.IsSpawned) networkTransform.Teleport(position, transform.rotation, transform.localScale);
+        }
+
+        private void UpdateHiding()
+        {
+            var spot = hiding != null ? hiding.Spot : null;
+            if (spot == inside) return;
+            bool entering = spot != null;
+            inside = spot;
+            // Al entrar mira hacia fuera; al salir conserva la mirada y recupera la altura de los ojos.
+            controller.enabled = !entering;
+            if (entering)
+            {
+                transform.rotation = Quaternion.Euler(0f, spot.View.eulerAngles.y, 0f);
+                pitch = 0f;
+                cameraPivot.localRotation = Quaternion.identity;
+                return;
+            }
+            cameraPivot.localPosition = new Vector3(0f, cameraPivot.localPosition.y, 0f);
+            ApplyHeight(currentHeight);
         }
 
         /// <summary>Grados por unidad de ratón, con la preferencia de esta persona.</summary>
@@ -155,7 +189,14 @@ namespace SomethingWaits.Players
             if (look == Vector2.zero) return;
             float sens = LookSensitivity;
             transform.Rotate(0f, look.x * sens, 0f, Space.Self);
-            pitch = Mathf.Clamp(pitch - look.y * sens, -settings.MaxPitch, settings.MaxPitch);
+            float limit = inside != null ? HiddenPitch : settings.MaxPitch;
+            pitch = Mathf.Clamp(pitch - look.y * sens, -limit, limit);
+            if (inside != null)
+            {
+                float front = inside.View.eulerAngles.y;
+                float off = Mathf.Clamp(Mathf.DeltaAngle(front, transform.eulerAngles.y), -HiddenYaw, HiddenYaw);
+                transform.rotation = Quaternion.Euler(0f, front + off, 0f);
+            }
             if (cameraPivot != null) cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
 
             if (IsSpawned && IsOwner)

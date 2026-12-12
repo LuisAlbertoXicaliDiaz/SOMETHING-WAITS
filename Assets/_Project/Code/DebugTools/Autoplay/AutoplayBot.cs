@@ -24,7 +24,7 @@ namespace SomethingWaits.DebugTools
     /// </summary>
     public sealed class AutoplayBot : MonoBehaviour
     {
-        private static readonly Rect LabArea = new Rect(-21f, -33f, 38f, 63f);
+        private static readonly Rect LabArea = new Rect(-21f, -33f, 52f, 63f);
 
         private bool host;
         private int expectedPlayers = 2;
@@ -249,6 +249,13 @@ namespace SomethingWaits.DebugTools
                     if (leader && mission.Generator.State == GeneratorState.Off) UseTarget(mission.Generator, new Vector3(10.4f, 0f, 6.6f));
                     else if (!leader) MoveTo(new Vector3(9.5f, 0f, 4.2f) + wait);
                     else Idle();
+                    break;
+                case MissionStage.RestoreSystems:
+                    // Se reparten los sistemas pendientes por orden de número.
+                    var pending = mission.Systems.Where(s => !s.IsActivated).ToArray();
+                    if (pending.Length == 0) { Idle(); break; }
+                    var system = pending[(number - 1) % pending.Length];
+                    UseTarget(system, system.transform.position - system.transform.forward * 1.0f);
                     break;
                 case MissionStage.ActivateExtraction:
                     if (fetcher) UseTarget(mission.ExtractionConsole, new Vector3(14f, 0f, 24.3f));

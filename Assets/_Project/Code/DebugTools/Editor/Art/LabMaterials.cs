@@ -19,6 +19,7 @@ namespace SomethingWaits.DebugTools.Editor
         public static Material TubeOn, TubeOff, GlowRed, GlowGreen, GlowAmber, GlowCyan;
 
         public static Material CreatureSkin, CreatureMouth, CreatureClaw, CreatureEye, Water;
+        public static Material Leaf, LeafDry, Soil, GlowViolet;
 
         private static readonly Dictionary<string, Material> Images = new();
 
@@ -53,6 +54,10 @@ namespace SomethingWaits.DebugTools.Editor
             Glass = Transparent("Glass", new Color(0.55f, 0.70f, 0.72f, 0.16f));
             GlassGreen = Transparent("GlassGreen", new Color(0.25f, 0.75f, 0.48f, 0.34f));
 
+            Leaf = Lit("Leaf", "fabric", new Color(0.10f, 0.26f, 0.09f), 0.3f);
+            LeafDry = Lit("LeafDry", "fabric", new Color(0.30f, 0.24f, 0.10f), 0.3f);
+            Soil = Lit("Soil", "concrete_floor", new Color(0.22f, 0.16f, 0.11f), 0.8f);
+            GlowViolet = Glow("GlowViolet", new Color(2.2f, 0.7f, 3.4f));
             Suit = Lit("Suit", "fabric", new Color(0.56f, 0.47f, 0.28f), 0.5f);
             SuitDark = Lit("SuitDark", "fabric", new Color(0.13f, 0.14f, 0.15f), 0.4f);
             Glove = Lit("Glove", "fabric", new Color(0.09f, 0.09f, 0.10f), 0.2f);

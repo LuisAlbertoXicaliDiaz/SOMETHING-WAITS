@@ -60,7 +60,17 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.IsFalse(Inventory.CarriesObjective, "El fusible se gasta al colocarlo");
                 yield return new WaitForSeconds(0.5f);
                 Assert.AreEqual(InteractionResult.Ok, Mission.Generator.ServerTryInteract(LocalClientId));
-                yield return Until(() => Mission.Stage == MissionStage.ActivateExtraction, 6f);
+                yield return Until(() => Mission.Stage == MissionStage.RestoreSystems, 6f);
+                yield return TeleportLocal(new Vector3(14f, 0.05f, 24.4f));
+                Assert.AreEqual(InteractionResult.NoPower, Mission.ExtractionConsole.ServerTryInteract(LocalClientId), "Faltan los sistemas");
+                Assert.AreEqual(3, Mission.Systems.Length);
+                StringAssert.Contains("0/3", Mission.Objective);
+                foreach (var s in Mission.Systems)
+                {
+                    StringAssert.Contains(s.DisplayName, Mission.Objective);
+                    yield return Use(s.transform.position - s.transform.forward + Vector3.up * 0.05f, s);
+                }
+                yield return Until(() => Mission.Stage == MissionStage.ActivateExtraction, 2f);
 
                 yield return Use(new Vector3(0f, 0.05f, 12.8f), Find<NetworkDoor>("Puerta_Contencion"));
                 Assert.IsTrue(Find<NetworkDoor>("Puerta_Contencion").IsOpen);
@@ -77,7 +87,7 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.AreEqual(ElevatorState.Departed, Mission.Elevator.State);
                 CollectionAssert.AreEqual(new[]
                 {
-                    MissionStage.FindFuse, MissionStage.DeliverFuse, MissionStage.StartGenerator, MissionStage.ActivateExtraction,
+                    MissionStage.FindFuse, MissionStage.DeliverFuse, MissionStage.StartGenerator, MissionStage.RestoreSystems, MissionStage.ActivateExtraction,
                     MissionStage.WaitForElevator, MissionStage.Gather, MissionStage.Completed,
                 }, changes);
             }
@@ -91,13 +101,15 @@ namespace SomethingWaits.Tests.PlayMode
         public IEnumerator EveryZoneAndObjectIsReachable()
         {
             yield return WaitGrounded();
-            var area = new Rect(-21f, -33f, 38f, 63f);
+            var area = new Rect(-21f, -33f, 52f, 63f);
             Vector3 spawn = new Vector3(0f, 0f, -28.4f);
             var open = new GridNavigator(area);
             var zones = new (string name, Vector3 at)[]
             {
                 ("A", new Vector3(0f, 0f, -18f)), ("B", new Vector3(0f, 0f, 4f)), ("C", new Vector3(-10f, 0f, 4f)), ("C despacho", new Vector3(-16f, 0f, 8f)),
                 ("D", new Vector3(6f, 0f, -8f)), ("E", new Vector3(8f, 0f, 4f)), ("F", new Vector3(0f, 0f, 20f)), ("F celda abierta", new Vector3(-6f, 0f, 23.8f)),
+                ("H vestuarios", new Vector3(-8.2f, 0f, -21.6f)), ("H dormitorios", new Vector3(-9.2f, 0f, -11.6f)), ("I bombas", new Vector3(18.4f, 0f, -8.6f)), ("I archivo", new Vector3(18.4f, 0f, 6.4f)),
+                ("J", new Vector3(19f, 0f, 12.2f)), ("K", new Vector3(-16f, 0f, 21f)),
                 ("G", new Vector3(11f, 0f, 20f)), ("Ascensor", new Vector3(11f, 0f, 27.6f)),
             };
             foreach (var (name, at) in zones) Assert.IsTrue(open.CanReach(spawn, at, 0.6f), $"No se llega a la zona {name}");
@@ -107,6 +119,7 @@ namespace SomethingWaits.Tests.PlayMode
             // Sin energía, contención está cerrada; el resto tiene rutas alternativas.
             var dark = new GridNavigator(area, d => d.HasPower);
             Assert.IsFalse(dark.CanReach(spawn, new Vector3(0f, 0f, 20f), 0.6f), "Contención debe exigir energía");
+            foreach (var (name, at) in zones.Where(z => z.name[0] is 'H' or 'I' or 'J' or 'K')) Assert.IsTrue(dark.CanReach(spawn, at, 0.6f), $"{name} se puede explorar sin energía");
             Vector3 lab = new Vector3(-10f, 0f, 4f), hall = new Vector3(0f, 0f, 4f), power = new Vector3(8f, 0f, 4f);
             Assert.IsTrue(new GridNavigator(area, d => d.name is "Puerta_Acceso").CanReach(spawn, lab, 0.6f), "Conducto A-C");
             Assert.IsTrue(new GridNavigator(area, d => d.name is "Puerta_Acceso" or "Puerta_A-D" or "Puerta_B-D").CanReach(spawn, hall, 0.6f), "Ruta por el almacén");

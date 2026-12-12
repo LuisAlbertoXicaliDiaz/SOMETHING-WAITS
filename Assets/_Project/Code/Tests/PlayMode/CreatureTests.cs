@@ -47,7 +47,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return WaitGrounded();
             Vector3 corridor = new(0f, 0f, 0f), containment = new(0f, 0f, 17.2f);
             foreach (var t in Spawner.Territory)
-                Assert.AreEqual(t.position.z < 14f, Reaches(corridor, t.position), $"{t.name} {t.position} sin energía");
+                Assert.AreEqual(!(t.position.z > 14f && t.position.x is > -12f and < 16f), Reaches(corridor, t.position), $"{t.name} {t.position} sin energía");
             foreach (var t in Spawner.SpawnPoints) Assert.IsTrue(Reaches(corridor, t.position), t.name);
             Assert.IsFalse(NavMesh.SamplePosition(new Vector3(-4f, 0f, -10f), out _, 0.5f, NavMesh.AllAreas), "El conducto es un refugio");
             Assert.IsFalse(Reaches(corridor, new Vector3(0f, 0f, -28f)), "La esclusa está cerrada antes de empezar");
@@ -80,11 +80,13 @@ namespace SomethingWaits.Tests.PlayMode
             yield return Until(() => Vitals.IsDowned, 10f, "Debe alcanzarlo si no se mueve");
             Assert.Greater(Time.time - spawned, 2.5f, "Nunca sin margen de reacción");
             Assert.AreEqual(CreatureState.Retreat, agent.State);
-            yield return Until(() => LabMission.Instance.Stage == MissionStage.Failed, 4f, "Todos derribados: derrota");
-            float away = 0f;
-            yield return new WaitForSeconds(3f);
-            away = Vector3.Distance(agent.transform.position, player.transform.position);
-            Assert.Greater(away, 4f, "Se aleja tras derribar");
+            yield return Until(() => Vitals.WillRecover, 1f, "En solitario hay una segunda oportunidad");
+            yield return Until(() => Vector3.Distance(agent.transform.position, player.transform.position) > 5f, Vitals.Settings.SecondWindSeconds, "Se aleja antes de que se levante. " + agent.transform.position + " → " + agent.Brain.Goal);
+            Assert.AreNotEqual(MissionStage.Failed, LabMission.Instance.Stage);
+            yield return Until(() => !Vitals.IsDowned, Vitals.Settings.SecondWindSeconds, "Se levanta por su cuenta");
+            yield return new WaitForSeconds(Vitals.Settings.ProtectedSeconds + 0.1f);
+            Assert.IsTrue(Vitals.ServerHit(Vector3.zero));
+            yield return Until(() => LabMission.Instance.Stage == MissionStage.Failed, 4f, "La segunda caída es la derrota");
         }
 
         [UnityTest]
@@ -178,7 +180,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return new WaitForSeconds(2f);
             Assert.IsEmpty(CreatureAgent.All, "Hay un margen de entrada");
             Time.timeScale = 8f;
-            try { yield return new WaitForSeconds(39.5f); }
+            try { yield return new WaitForSeconds(25f); }
             finally { Time.timeScale = 1f; }
             yield return Frames(5);
             Assert.AreEqual(1, CreatureAgent.All.Count);

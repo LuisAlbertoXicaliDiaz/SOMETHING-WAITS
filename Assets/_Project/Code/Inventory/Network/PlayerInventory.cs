@@ -136,7 +136,7 @@ namespace SomethingWaits.Inventory
         private void DropRpc(int slot, RpcParams rpcParams = default)
         {
             // Doble comprobación: solo el dueño de este inventario puede soltar sus objetos.
-            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsDowned) return;
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsDowned || HidingSpot.Of(OwnerClientId) != null) return;
             ServerDrop(slot);
         }
 

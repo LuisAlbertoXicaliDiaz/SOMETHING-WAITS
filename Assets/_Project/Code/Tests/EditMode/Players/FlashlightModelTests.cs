@@ -55,7 +55,7 @@ namespace SomethingWaits.Tests.EditMode.Players
             var s = ScriptableObject.CreateInstance<FlashlightSettings>();
             try
             {
-                Assert.AreEqual(360f, s.DurationSeconds, "Handoff 003: 6 minutos de uso continuo");
+                Assert.AreEqual(150f, s.DurationSeconds, "Pedido del usuario: la pila dura menos (prototipo, antes 360 s)");
                 Assert.AreEqual(3f, s.RechargeSeconds, "Handoff 003: recarga de 3 s");
                 Assert.AreEqual(0.2f, s.LowThreshold);
                 Assert.Less(s.CriticalThreshold, s.LowThreshold);
