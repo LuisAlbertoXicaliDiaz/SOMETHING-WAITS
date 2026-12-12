@@ -12,7 +12,10 @@
         "SomethingWaits.Inventory",
         "SomethingWaits.Missions",
         "SomethingWaits.UI",
-        "Unity.Netcode.Runtime"
+        "Unity.Netcode.Runtime",
+        "SomethingWaits.Creatures.Core",
+        "SomethingWaits.Creatures.Tracker",
+        "Unity.AI.Navigation"
     ],
     "includePlatforms": [
         "Editor"

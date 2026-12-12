@@ -10,7 +10,9 @@
         "SomethingWaits.Players",
         "SomethingWaits.Inventory",
         "SomethingWaits.Missions",
-        "Unity.Netcode.Runtime"
+        "Unity.Netcode.Runtime",
+        "SomethingWaits.Creatures.Core",
+        "SomethingWaits.Creatures.Tracker"
     ],
     "includePlatforms": [
         "Editor"

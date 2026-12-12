@@ -71,8 +71,10 @@ namespace SomethingWaits.DebugTools.Editor
             var pickup = BuildPickupPrefab();
             RegisterNetworkPrefab(pickup);
             var prefab = BuildPlayerPrefab(settings, pickup);
+            var tracker = BuildTrackerPrefab();
+            RegisterNetworkPrefab(tracker);
             BuildNetworkTestScene(prefab, pickup);
-            BuildLabScene(prefab, pickup);
+            BuildLabScene(prefab, pickup, tracker);
 
             AssetDatabase.SaveAssets();
             Debug.Log("[PrototypeAssetBuilder] Assets del prototipo regenerados.");
@@ -316,6 +318,8 @@ namespace SomethingWaits.DebugTools.Editor
                 var carried = root.AddComponent<CarriedItemVisuals>();
                 SetRef(carried, "objective", Attach(fuseItem.Model, bones[(int)CharacterBone.Hips], new Vector3(-0.20f, -0.06f, 0.06f), Quaternion.Euler(0f, 0f, 8f)));
                 SetRef(carried, "key", Attach(keyItem.Model, bones[(int)CharacterBone.Chest], new Vector3(0.10f, 0.02f, 0.145f), Quaternion.Euler(-90f, 0f, 0f)));
+
+                AddVitals(root, pivot.transform, animator);
 
                 // Estímulos de pasos (Hito 5): los calcula el host a partir del movimiento observado.
                 root.AddComponent<PlayerNoiseEmitter>();

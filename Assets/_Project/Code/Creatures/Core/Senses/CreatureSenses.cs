@@ -1,0 +1,121 @@
+using System.Collections.Generic;
+using SomethingWaits.World;
+using UnityEngine;
+
+namespace SomethingWaits.Creatures.Core
+{
+    /// <summary>
+    /// Vista, oído y olfato de una criatura, en el host. Es la única puerta entre el mundo y sus decisiones:
+    /// convierte cuerpos, ruidos y rastros en <see cref="Percepts"/> tras comprobar distancia, ángulo y obstáculos.
+    /// </summary>
+    public sealed class CreatureSenses
+    {
+        private static readonly RaycastHit[] Hits = new RaycastHit[24];
+
+        private readonly CreatureDefinition definition;
+        private readonly Transform root, head;
+        private readonly Dictionary<ulong, float> attention = new();
+        private readonly List<ulong> keys = new();
+
+        private bool heard;
+        private Vector3 noisePosition;
+        private float noiseLoudness;
+
+        public CreatureSenses(CreatureDefinition definition, Transform root, Transform head)
+        {
+            this.definition = definition;
+            this.root = root;
+            this.head = head;
+        }
+
+        public float AttentionOn(ulong prey) => attention.TryGetValue(prey, out float a) ? a : 0f;
+
+        /// <summary>Llega un ruido del mundo. Se guarda solo el más fuerte y solo su lugar: no quién lo hizo.</summary>
+        public void Hear(in Stimulus stimulus, IStimulusAttenuation attenuation)
+        {
+            // Descarta lo inaudible antes de lanzar rayos.
+            if (attenuation.Perceived(stimulus, head.position) < definition.HearingThreshold) return;
+            int walls = Obstacles(stimulus.Position + Vector3.up * 0.8f, head.position);
+            float loudness = SenseRules.Loudness(stimulus, head.position, walls, attenuation, definition);
+            if (loudness < definition.HearingThreshold || (heard && loudness <= noiseLoudness)) return;
+            heard = true;
+            noisePosition = stimulus.Position;
+            noiseLoudness = loudness;
+        }
+
+        public Percepts Sense(float dt, CreatureBrain brain, bool arrived)
+        {
+            var p = new Percepts { Self = root.position, Arrived = arrived };
+            Look(dt, ref p);
+            if (heard)
+            {
+                p.Heard = true;
+                p.NoisePosition = noisePosition;
+                p.NoiseLoudness = noiseLoudness;
+                heard = false;
+            }
+            Smell(brain, ref p);
+            return p;
+        }
+
+        private void Look(float dt, ref Percepts p)
+        {
+            keys.Clear();
+            keys.AddRange(attention.Keys);
+            foreach (ulong k in keys) attention[k] = Mathf.Max(0f, attention[k] - definition.AttentionDecay * dt);
+
+            float best = float.NegativeInfinity;
+            foreach (var prey in PreyRegistry.All)
+            {
+                if (!prey.CanBeHunted) continue;
+                Vector3 flat = prey.Feet - root.position;
+                flat.y = 0f;
+                float angle = Vector3.Angle(new Vector3(root.forward.x, 0f, root.forward.z), flat);
+                float gain = SenseRules.AttentionPerSecond(flat.magnitude, angle, prey.Visibility, definition);
+                if (gain <= 0f || !CanSee(prey)) continue;
+                float a = Mathf.Min(1.4f, AttentionOn(prey.PreyId) + (gain + definition.AttentionDecay) * dt);
+                attention[prey.PreyId] = a;
+                float score = a - flat.magnitude * 0.05f;
+                if (score <= best) continue;
+                best = score;
+                p.SeesPrey = true;
+                p.Certain = a >= 1f;
+                p.PreyId = prey.PreyId;
+                p.PreyPosition = prey.Feet;
+                p.PreyDistance = flat.magnitude;
+            }
+        }
+
+        public bool CanSee(IPrey prey) =>
+            Obstacles(head.position, prey.Eyes, prey.Root) == 0 || Obstacles(head.position, prey.Feet + Vector3.up * 0.5f, prey.Root) == 0;
+
+        private void Smell(CreatureBrain brain, ref Percepts p)
+        {
+            var trails = TrailService.Instance;
+            if (trails == null) return;
+            if (!trails.Field.TryFind(root.position, definition.SmellRadius, Time.timeAsDouble, trails.Settings.LifetimeSeconds,
+                    brain.TrailCursor, brain.TrailScent, out var mark)) return;
+            p.SmellsTrail = true;
+            p.TrailPosition = mark.Position;
+            p.TrailTime = mark.Time;
+            p.TrailScent = mark.Scent;
+        }
+
+        /// <summary>Obstáculos sólidos entre dos puntos, sin contar los cuerpos de jugadores ni el propio.</summary>
+        private int Obstacles(Vector3 from, Vector3 to, Transform ignore = null)
+        {
+            Vector3 d = to - from;
+            float length = d.magnitude;
+            if (length < 0.05f) return 0;
+            int n = Physics.RaycastNonAlloc(from, d / length, Hits, length, ~0, QueryTriggerInteraction.Ignore), count = 0;
+            for (int i = 0; i < n; i++)
+            {
+                var t = Hits[i].collider.transform;
+                if (t.IsChildOf(root) || (ignore != null && t.IsChildOf(ignore))) continue;
+                if (Hits[i].collider is CharacterController) continue;
+                count++;
+            }
+            return count;
+        }
+    }
+}

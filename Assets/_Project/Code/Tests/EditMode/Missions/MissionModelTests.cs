@@ -35,6 +35,15 @@ namespace SomethingWaits.Tests.EditMode.Missions
         }
 
         [Test]
+        public void EveryoneDownedLosesUnlessTheyAlreadyEscaped()
+        {
+            Assert.AreEqual(MissionStage.Failed, MissionModel.Evaluate(new MissionFacts { Started = true, Powered = true, EveryoneDowned = true }));
+            Assert.AreEqual(MissionStage.Completed, MissionModel.Evaluate(new MissionFacts { Started = true, Escaped = true, EveryoneDowned = true }));
+            Assert.IsTrue(MissionModel.IsOver(MissionStage.Failed));
+            Assert.IsFalse(MissionModel.IsOver(MissionStage.Gather));
+        }
+
+        [Test]
         public void NothingAdvancesBeforeStarting() =>
             Assert.AreEqual(MissionStage.Briefing, MissionModel.Evaluate(new MissionFacts { FuseCarried = true, Powered = true, Escaped = true }));
 

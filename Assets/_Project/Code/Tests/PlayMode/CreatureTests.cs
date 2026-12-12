@@ -1,0 +1,188 @@
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using SomethingWaits.Creatures.Core;
+using SomethingWaits.Missions;
+using SomethingWaits.Players;
+using SomethingWaits.World;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.TestTools;
+
+namespace SomethingWaits.Tests.PlayMode
+{
+    /// <summary>Fase 2: el Rastreador en el laboratorio real, con host real.</summary>
+    public class CreatureTests : HostSceneFixture
+    {
+        protected override string SceneToLoad => LabCaptureTests.LabScene;
+
+        private CreatureSpawner Spawner => Object.FindAnyObjectByType<CreatureSpawner>();
+        private PlayerVitals Vitals => player.GetComponent<PlayerVitals>();
+
+        private CreatureAgent Spawn(Vector3 at, float yaw)
+        {
+            var agent = Spawner.ServerSpawn(at, 11);
+            agent.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            return agent;
+        }
+
+        private static IEnumerator Until(System.Func<bool> condition, float seconds, string what)
+        {
+            float end = Time.time + seconds;
+            while (!condition() && Time.time < end) yield return null;
+            Assert.IsTrue(condition(), what);
+        }
+
+        private static bool Reaches(Vector3 from, Vector3 to)
+        {
+            if (!NavMesh.SamplePosition(from, out var a, 1f, NavMesh.AllAreas) || !NavMesh.SamplePosition(to, out var b, 1f, NavMesh.AllAreas)) return false;
+            var path = new NavMeshPath();
+            return NavMesh.CalculatePath(a.position, b.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+        }
+
+        [UnityTest]
+        public IEnumerator NavigationCoversTheLabAndRespectsLockedDoorsAndTheDuct()
+        {
+            yield return WaitGrounded();
+            Vector3 corridor = new(0f, 0f, 0f), containment = new(0f, 0f, 17.2f);
+            foreach (var t in Spawner.Territory)
+                Assert.AreEqual(t.position.z < 14f, Reaches(corridor, t.position), $"{t.name} {t.position} sin energía");
+            foreach (var t in Spawner.SpawnPoints) Assert.IsTrue(Reaches(corridor, t.position), t.name);
+            Assert.IsFalse(NavMesh.SamplePosition(new Vector3(-4f, 0f, -10f), out _, 0.5f, NavMesh.AllAreas), "El conducto es un refugio");
+            Assert.IsFalse(Reaches(corridor, new Vector3(0f, 0f, -28f)), "La esclusa está cerrada antes de empezar");
+
+            LabMission.Instance.Generator.ServerInstallFuse();
+            yield return TeleportLocal(new Vector3(10.5f, 0.05f, 6.6f));
+            LabMission.Instance.Generator.ServerTryInteract(LocalClientId);
+            yield return new WaitForSeconds(0.5f);
+            LabMission.Instance.Generator.ServerTryInteract(LocalClientId);
+            yield return Until(() => Reaches(corridor, containment), LabMission.Instance.Generator.StartupSeconds + 2f, "Con energía puede entrar en contención");
+
+            foreach (var door in NetworkDoor.All.ToArray()) if (door.CreatureCanPass) door.ServerSetOpen(true);
+            yield return new WaitForSeconds(2.5f);
+            foreach (var t in Spawner.Territory) Assert.IsTrue(Reaches(corridor, t.position), $"{t.name} con las puertas abiertas");
+        }
+
+        [UnityTest]
+        public IEnumerator SeesWarnsChasesAndDownsAPlayerAndTheMissionIsLost()
+        {
+            yield return WaitGrounded();
+            var entry = LabMission.Instance.EntryConsole;
+            yield return TeleportLocal(new Vector3(2.5f, 0.05f, -25.6f));
+            entry.ServerTryInteract(LocalClientId);
+            yield return TeleportLocal(new Vector3(0f, 0.05f, 2f));
+            var agent = Spawn(new Vector3(0f, 0f, -8f), 0f);
+            float spawned = Time.time;
+            yield return Until(() => agent.State == CreatureState.Alert, 5f, "Debe verlo");
+            Assert.IsFalse(Vitals.IsDowned);
+            yield return Until(() => agent.State == CreatureState.Chase, 3f, "Debe perseguir");
+            yield return Until(() => Vitals.IsDowned, 10f, "Debe alcanzarlo si no se mueve");
+            Assert.Greater(Time.time - spawned, 2.5f, "Nunca sin margen de reacción");
+            Assert.AreEqual(CreatureState.Retreat, agent.State);
+            yield return Until(() => LabMission.Instance.Stage == MissionStage.Failed, 4f, "Todos derribados: derrota");
+            float away = 0f;
+            yield return new WaitForSeconds(3f);
+            away = Vector3.Distance(agent.transform.position, player.transform.position);
+            Assert.Greater(away, 4f, "Se aleja tras derribar");
+        }
+
+        [UnityTest]
+        public IEnumerator DoesNotSeeThroughWalls()
+        {
+            yield return WaitGrounded();
+            yield return TeleportLocal(new Vector3(4f, 0.05f, -8f)); // almacén, tabique por medio
+            var agent = Spawn(new Vector3(0f, 0f, -8f), 90f);
+            yield return Frames(3);
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsFalse(agent.LastPercepts.SeesPrey);
+            Assert.Zero(agent.Senses.AttentionOn(LocalClientId));
+        }
+
+        [UnityTest]
+        public IEnumerator ForcesAClosedDoorToReachANoise()
+        {
+            yield return WaitGrounded();
+            var door = Find<NetworkDoor>("Puerta_B-D");
+            var agent = Spawn(new Vector3(0f, 0f, -6f), 0f);
+            yield return Frames(5);
+            StimulusService.TryEmit(StimulusType.StructureHit, new Vector3(6f, 0f, -6f), StimulusService.Instance ? LocalClientId : 0);
+            yield return Until(() => agent.State == CreatureState.Investigate, 1f, "Debe oírlo");
+            yield return Until(() => agent.IsForcingDoor, 4f, "Debe pararse en la puerta");
+            float started = Time.time;
+            Assert.IsFalse(door.IsOpen);
+            yield return Until(() => door.IsOpen, 5f, "Debe forzarla");
+            Assert.Greater(Time.time - started, agent.Definition.DoorSecondsCalm * 0.8f, "Cerrar la puerta da tiempo");
+            yield return Until(() => agent.transform.position.x > 4f, 6f, "Y pasar");
+        }
+
+        [UnityTest]
+        public IEnumerator FollowsATrailRoundTheCorner()
+        {
+            yield return WaitGrounded();
+            Find<NetworkDoor>("Puerta_B-C_Sur").ServerSetOpen(true);
+            yield return new WaitForSeconds(1.2f);
+            var agent = Spawn(new Vector3(0f, 0f, -9f), 180f);
+            double now = Time.timeAsDouble;
+            var trail = TrailService.Instance.Field;
+            for (int i = 0; i < 7; i++) trail.Add(42, new Vector3(0f, 0f, -8f + i), now - 20 + i);
+            for (int i = 0; i < 10; i++) trail.Add(42, new Vector3(-1f - i, 0f, -2f), now - 13 + i);
+            yield return Until(() => agent.State == CreatureState.Track, 2f, "Debe oler el rastro");
+            yield return Until(() => Vector3.Distance(agent.transform.position, new Vector3(-10f, 0f, -2f)) < 1.6f, 14f, "Debe llegar al final del rastro");
+        }
+
+        [UnityTest]
+        public IEnumerator WaterBreaksTheTrail()
+        {
+            yield return WaitGrounded();
+            var field = TrailService.Instance.Field;
+            field.Clear();
+            var scent = player.GetComponent<TrailEmitter>();
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -4f));
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -6f));
+            int before = field.Count;
+            Assert.Greater(before, 0, "Al moverse deja rastro");
+            yield return TeleportLocal(new Vector3(-0.35f, 0.05f, -11.4f));
+            Assert.IsTrue(scent.IsWashed);
+            int wet = field.Count;
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -8f));
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -2f));
+            Assert.AreEqual(wet, field.Count, "Mojado no deja rastro");
+        }
+
+        [UnityTest]
+        public IEnumerator OnlyTheHostCanWriteItsState()
+        {
+            yield return WaitGrounded();
+            var agent = Spawn(new Vector3(0f, 0f, -9f), 0f);
+            yield return null;
+            foreach (var field in typeof(CreatureAgent).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic))
+                if (field.GetValue(agent) is NetworkVariableBase v) Assert.AreEqual(NetworkVariableWritePermission.Server, v.WritePerm);
+            Assert.AreEqual(Unity.Netcode.Components.NetworkTransform.AuthorityModes.Server, agent.GetComponent<Unity.Netcode.Components.NetworkTransform>().AuthorityMode);
+        }
+    }
+
+    /// <summary>La aparición automática: solo tras autorizar la entrada y con margen.</summary>
+    public class CreatureSpawnTests : HostSceneFixture
+    {
+        protected override string SceneToLoad => LabCaptureTests.LabScene;
+        protected override bool CreatureEnabled => true;
+
+        [UnityTest]
+        public IEnumerator AppearsFarAwayAfterTheEntryIsAuthorized()
+        {
+            yield return WaitGrounded();
+            Assert.IsEmpty(CreatureAgent.All);
+            yield return TeleportLocal(new Vector3(2.5f, 0.05f, -25.6f));
+            LabMission.Instance.EntryConsole.ServerTryInteract(LocalClientId);
+            yield return new WaitForSeconds(2f);
+            Assert.IsEmpty(CreatureAgent.All, "Hay un margen de entrada");
+            Time.timeScale = 8f;
+            try { yield return new WaitForSeconds(39.5f); }
+            finally { Time.timeScale = 1f; }
+            yield return Frames(5);
+            Assert.AreEqual(1, CreatureAgent.All.Count);
+            Assert.Greater(Vector3.Distance(CreatureAgent.All[0].transform.position, player.transform.position), 12f);
+        }
+    }
+}

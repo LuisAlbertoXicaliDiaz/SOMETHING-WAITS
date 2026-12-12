@@ -12,7 +12,9 @@
         "SomethingWaits.Missions",
         "SomethingWaits.UI",
         "SomethingWaits.DebugTools",
-        "Unity.Netcode.Runtime"
+        "Unity.Netcode.Runtime",
+        "SomethingWaits.Creatures.Core",
+        "SomethingWaits.Creatures.Tracker"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

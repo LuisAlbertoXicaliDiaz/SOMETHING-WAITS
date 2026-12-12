@@ -1,0 +1,247 @@
+using System.Collections.Generic;
+using System.Linq;
+using SomethingWaits.Creatures.Core;
+using SomethingWaits.Creatures.Tracker;
+using SomethingWaits.Inventory;
+using SomethingWaits.World;
+using Unity.AI.Navigation;
+using Unity.Netcode;
+using Unity.Netcode.Components;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.AI;
+using M = SomethingWaits.DebugTools.Editor.LabMaterials;
+
+namespace SomethingWaits.DebugTools.Editor
+{
+    /// <summary>Fase 2: prefab del Rastreador, rastros, agua, navegación y aparición en el laboratorio.</summary>
+    public static partial class PrototypeAssetBuilder
+    {
+        public const string TrackerPrefabPath = "Assets/_Project/Prefabs/Creatures/Tracker.prefab";
+        private const string TrackerDataPath = "Assets/_Project/Data/Creatures/Tracker.asset";
+        private const string TrailDataPath = "Assets/_Project/Data/World/TrailSettings.asset";
+        private const string LabNavPath = "Assets/_Project/Data/World/NavMesh_Lab.asset";
+        private const float CreatureRadius = 0.36f, CreatureHeight = 1.4f;
+
+        private static GameObject BuildTrackerPrefab()
+        {
+            EnsureFolder("Assets/_Project/Prefabs/Creatures");
+            EnsureFolder("Assets/_Project/Data/Creatures");
+            var root = new GameObject("Tracker");
+            try
+            {
+                root.AddComponent<NetworkObject>();
+                var nt = root.AddComponent<NetworkTransform>();
+                nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
+                nt.SyncRotAngleX = nt.SyncRotAngleZ = false;
+                nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
+                nt.Interpolate = true;
+
+                var body = root.AddComponent<CapsuleCollider>();
+                body.direction = 2;
+                body.radius = 0.30f;
+                body.height = 1.5f;
+                body.center = new Vector3(0f, 0.85f, 0f);
+                var rb = root.AddComponent<Rigidbody>();
+                rb.isKinematic = true;
+                rb.useGravity = false;
+
+                var nav = root.AddComponent<NavMeshAgent>();
+                nav.enabled = false;
+                nav.radius = CreatureRadius;
+                nav.height = CreatureHeight;
+                nav.acceleration = 16f;
+                nav.angularSpeed = 300f;
+                nav.stoppingDistance = 0.2f;
+                nav.autoBraking = true;
+
+                TrackerFactory.Build(root.transform, out var bones, out _);
+                var sense = new GameObject("Senses").transform;
+                sense.SetParent(root.transform, false);
+                sense.localPosition = new Vector3(0f, 1.15f, 0.55f);
+
+                var agent = root.AddComponent<CreatureAgent>();
+                SetRef(agent, "definition", GetOrCreate<TrackerDefinition>(TrackerDataPath));
+                SetRef(agent, "senseOrigin", sense);
+                root.AddComponent<ThreatPresence>();
+
+                var animator = root.AddComponent<TrackerAnimator>();
+                SetRef(animator, "agent", agent);
+                SetRef(animator, "root", root.transform);
+                SetArray(animator, "bones", bones);
+
+                var voice = root.AddComponent<TrackerVoice>();
+                SetRef(voice, "agent", agent);
+                SetRef(voice, "animator", animator);
+                SetRef(voice, "loop", CreatureAudio(bones[(int)TrackerBone.Head].gameObject, 16f));
+                SetRef(voice, "mouth", CreatureAudio(bones[(int)TrackerBone.Head].gameObject, 38f));
+                SetRef(voice, "feet", CreatureAudio(root, 24f));
+                return PrefabUtility.SaveAsPrefabAsset(root, TrackerPrefabPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        private static AudioSource CreatureAudio(GameObject go, float reach)
+        {
+            var a = AddAudio(go);
+            a.minDistance = 2f;
+            a.maxDistance = reach;
+            a.dopplerLevel = 0f;
+            return a;
+        }
+
+        // ---------------- Laboratorio ----------------
+
+        private static void BuildLabCreature(GameObject trackerPrefab, NetworkConsole entry)
+        {
+            SetRef(new GameObject("TrailService").AddComponent<TrailService>(), "settings", GetOrCreate<TrailSettings>(TrailDataPath));
+
+            var water = new GameObject("Agua").transform;
+            Puddle(water, "Charco_Pasillo", new Vector3(-0.35f, 0f, -11.4f), new Vector2(1.35f, 1.0f), 3);
+            Puddle(water, "Charco_Laboratorio", new Vector3(-10.2f, 0f, 3.4f), new Vector2(1.2f, 1.6f), 7);
+            Puddle(water, "Charco_Generador", new Vector3(5.2f, 0f, 5.2f), new Vector2(1.5f, 1.1f), 11);
+            Puddle(water, "Charco_Contencion", new Vector3(1.6f, 0f, 20.4f), new Vector2(1.7f, 1.2f), 17);
+
+            var go = new GameObject("Criatura");
+            var spawner = go.AddComponent<CreatureSpawner>();
+            SetRef(spawner, "prefab", trackerPrefab.GetComponent<NetworkObject>());
+            SetRef(spawner, "trigger", entry);
+            SetFloat(spawner, "delaySeconds", 40f);
+            SetArray(spawner, "spawnPoints", Points(go.transform, "Aparicion", new Vector3(-17.2f, 0f, -3.4f), new Vector3(13.0f, 0f, -11.6f), new Vector3(12.4f, 0f, 0.4f)));
+            SetArray(spawner, "territory", Points(go.transform, "Ronda",
+                new Vector3(0f, 0f, -18.6f), new Vector3(0f, 0f, -8f), new Vector3(0f, 0f, 1.5f), new Vector3(0f, 0f, 10.5f),
+                new Vector3(-5f, 0f, -2.6f), new Vector3(-15.6f, 0f, -2.6f), new Vector3(-9.8f, 0f, 7.6f), new Vector3(-16f, 0f, 3.2f), new Vector3(-16f, 0f, 8.0f),
+                new Vector3(5.6f, 0f, -5.4f), new Vector3(12.6f, 0f, -9.8f), new Vector3(6.4f, 0f, 2.2f), new Vector3(11.6f, 0f, 4.6f),
+                new Vector3(0f, 0f, 17.2f), new Vector3(-7.4f, 0f, 20.6f), new Vector3(9.4f, 0f, 19.6f), new Vector3(13f, 0f, 22.4f)));
+
+            foreach (var door in Object.FindObjectsByType<NetworkDoor>())
+            {
+                var blocker = door.gameObject.AddComponent<DoorNavBlocker>();
+                door.GetComponent<NavMeshObstacle>().enabled = false;
+                var leaf = door.transform.Find("Hinge/Leaf");
+                if (leaf == null) continue;
+                var o = leaf.gameObject.AddComponent<NavMeshObstacle>();
+                var bounds = leaf.GetComponent<MeshFilter>().sharedMesh.bounds;
+                o.shape = NavMeshObstacleShape.Box;
+                o.center = new Vector3(bounds.center.x + 0.06f, 1f, 0f);
+                o.size = new Vector3(bounds.size.x - 0.12f, 2f, 0.04f);
+                o.carving = true;
+                o.carveOnlyStationary = true;
+                o.carvingTimeToStationary = 0.2f;
+                o.enabled = false;
+                SetArray(blocker, "openLeaves", new Object[] { o });
+            }
+            foreach (string leaf in new[] { "LeftLeaf", "RightLeaf" })
+            {
+                var o = GameObject.Find("Ascensor").transform.Find(leaf).gameObject.AddComponent<NavMeshObstacle>();
+                o.shape = NavMeshObstacleShape.Box;
+                o.center = new Vector3(0f, 1.15f, 0f);
+                o.size = new Vector3(0.95f, 2.3f, 0.1f);
+                o.carving = true;
+                o.carvingTimeToStationary = 0.2f;
+            }
+            BakeLabNavigation();
+        }
+
+        private static Object[] Points(Transform parent, string name, params Vector3[] positions)
+        {
+            var result = new Object[positions.Length];
+            for (int i = 0; i < positions.Length; i++)
+            {
+                var t = new GameObject($"{name}_{i + 1}").transform;
+                t.SetParent(parent, false);
+                t.position = positions[i];
+                result[i] = t;
+            }
+            return result;
+        }
+
+        /// <summary>Charco irregular con gotera. Borra el rastro de quien lo pisa.</summary>
+        private static void Puddle(Transform parent, string name, Vector3 position, Vector2 radii, int seed)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = position;
+            const int n = 48;
+            var verts = new List<Vector3> { new(0f, 0.007f, 0f) };
+            var tris = new List<int>();
+            for (int i = 0; i < n; i++)
+            {
+                float a = i * Mathf.PI * 2f / n;
+                float r = 1.02f + 0.16f * Mathf.Sin(a * 3f + seed) + 0.09f * Mathf.Sin(a * 5f + seed * 2.3f) + 0.05f * Mathf.Sin(a * 9f + seed);
+                verts.Add(new Vector3(Mathf.Cos(a) * radii.x * r, 0.007f, Mathf.Sin(a) * radii.y * r));
+                tris.AddRange(new[] { 0, 1 + (i + 1) % n, 1 + i });
+            }
+            var mesh = new Mesh { name = name };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.SetNormals(Enumerable.Repeat(Vector3.up, verts.Count).ToList());
+            mesh.SetUVs(0, verts.ConvertAll(v => new Vector2(v.x, v.z)));
+            AssetDatabase.AddObjectToAsset(mesh, labMeshes);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r2 = go.AddComponent<MeshRenderer>();
+            r2.sharedMaterial = M.Water;
+            r2.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            SetVector2(go.AddComponent<ScentBreaker>(), "radii", radii);
+            var audio = AddAudio(go);
+            audio.maxDistance = 9f;
+            audio.volume = 0.5f;
+            go.AddComponent<DripAudio>();
+        }
+
+        /// <summary>
+        /// Navegación de la criatura a partir de las colisiones. Las puertas no cuentan (se abren o se recortan en juego)
+        /// y el conducto queda fuera por altura: es un refugio.
+        /// </summary>
+        private static void BakeLabNavigation()
+        {
+            Physics.SyncTransforms();
+            var ignored = new List<NavMeshBuildMarkup>();
+            foreach (var t in Object.FindObjectsByType<NetworkDoor>().Select(d => d.transform)
+                .Concat(Object.FindObjectsByType<NetworkPickup>().Select(p => p.transform)).Append(GameObject.Find("Ascensor").transform))
+                ignored.Add(new NavMeshBuildMarkup { root = t, ignoreFromBuild = true });
+            var sources = new List<NavMeshBuildSource>();
+            UnityEngine.AI.NavMeshBuilder.CollectSources(null, ~0, NavMeshCollectGeometry.PhysicsColliders, 0, ignored, sources);
+            sources.RemoveAll(s => s.component is Collider c && c.isTrigger);
+
+            var settings = NavMesh.GetSettingsByID(0);
+            settings.agentRadius = CreatureRadius;
+            settings.agentHeight = CreatureHeight;
+            settings.agentClimb = 0.12f;
+            settings.agentSlope = 30f;
+            settings.overrideVoxelSize = true;
+            settings.voxelSize = 0.06f;
+            settings.minRegionArea = 0.5f;
+            var bounds = new Bounds(new Vector3(-2f, 1f, -2f), new Vector3(44f, 4f, 66f));
+            var data = UnityEngine.AI.NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
+            data.name = "NavMesh_Lab";
+            AssetDatabase.DeleteAsset(LabNavPath);
+            AssetDatabase.CreateAsset(data, LabNavPath);
+            var surface = new GameObject("Navegacion").AddComponent<NavMeshSurface>();
+            surface.navMeshData = data;
+            EditorUtility.SetDirty(surface);
+            Debug.Log($"[PrototypeAssetBuilder] Navegación: {sources.Count} obstáculos.");
+        }
+
+        /// <summary>Derribo, reanimación, rastro y latido del jugador.</summary>
+        private static void AddVitals(GameObject root, Transform eyes, MonoBehaviour animator)
+        {
+            var vitals = root.AddComponent<Players.PlayerVitals>();
+            SetRef(vitals, "settings", GetOrCreate<Players.VitalsSettings>(DataFolder + "/VitalsSettings.asset"));
+            SetRef(vitals, "eyes", eyes);
+            SetRef(animator, "vitals", vitals);
+
+            var zone = new GameObject("ReviveZone").AddComponent<BoxCollider>();
+            zone.transform.SetParent(root.transform, false);
+            zone.isTrigger = true;
+            zone.center = new Vector3(0f, 0.35f, -0.25f);
+            zone.size = new Vector3(0.9f, 0.7f, 1.9f);
+            zone.enabled = false;
+            SetRef(root.AddComponent<Players.PlayerRevive>(), "zone", zone);
+            root.AddComponent<TrailEmitter>();
+        }
+    }
+}

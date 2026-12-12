@@ -27,9 +27,13 @@ namespace SomethingWaits.Tests.PlayMode
 
         protected ulong LocalClientId => session.Network.LocalClientId;
 
+        /// <summary>La criatura no aparece sola en las pruebas de otros sistemas.</summary>
+        protected virtual bool CreatureEnabled => false;
+
         [UnitySetUp]
         public IEnumerator SetUpHost()
         {
+            SomethingWaits.Creatures.Core.CreatureSpawner.Enabled = CreatureEnabled;
 #if UNITY_EDITOR
             var op = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
                 SceneToLoad, new LoadSceneParameters(LoadSceneMode.Single));

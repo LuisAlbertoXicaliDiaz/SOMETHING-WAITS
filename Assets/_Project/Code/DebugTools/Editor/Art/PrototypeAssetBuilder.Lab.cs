@@ -50,7 +50,7 @@ namespace SomethingWaits.DebugTools.Editor
             if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene(LabScenePath);
         }
 
-        private static void BuildLabScene(GameObject playerPrefab, GameObject pickupPrefab)
+        private static void BuildLabScene(GameObject playerPrefab, GameObject pickupPrefab, GameObject trackerPrefab)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             labMeshes = MeshContainer("Assets/_Project/Art/Models/Lab.asset");
@@ -110,6 +110,7 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(mission, "extractionConsole", extraction);
             SetRef(mission, "elevator", elevator);
 
+            BuildLabCreature(trackerPrefab, entry);
             BuildLabSession(playerPrefab);
 
             EditorSceneManager.SaveScene(scene, LabScenePath);
@@ -249,6 +250,7 @@ namespace SomethingWaits.DebugTools.Editor
             m.Pipe(M.MetalRed, 0.04f, new Vector3(-3.5f, 2.98f, -31.8f), new Vector3(-3.5f, 2.98f, -24.2f));
             P.Duct(m, new Vector3(2.9f, 2.92f, -31.8f), new Vector3(2.9f, 2.92f, -24.2f));
             Poster(m, "poster_ruido", new Vector3(3.84f, 1.65f, -26.6f), Vector3.left);
+            Poster(m, "poster_rastro", new Vector3(3.84f, 1.65f, -25.8f), Vector3.left);
             Sign(m, "entrada", new Vector3(0f, 2.80f, -24.17f), Vector3.back);
 
             // Seguridad.
@@ -277,7 +279,7 @@ namespace SomethingWaits.DebugTools.Editor
             Sign(m, "almacen", new Vector3(4.2f, 2.62f, -14.17f), Vector3.back);
             Sign(m, "entrada", new Vector3(0f, 2.80f, -23.83f), Vector3.forward);
             Poster(m, "poster_contencion", new Vector3(2.15f, 1.65f, -14.16f), Vector3.back);
-            Poster(m, "poster_ruido", new Vector3(-2.0f, 1.65f, -14.16f), Vector3.back);
+            Poster(m, "poster_rastro", new Vector3(-2.0f, 1.65f, -14.16f), Vector3.back);
             P.CableTray(m, new Vector3(-4.8f, 2.95f, -23.8f), new Vector3(-4.8f, 2.95f, -14.2f));
             m.Build("Zona_A", labStatic, labMeshes);
 
@@ -378,7 +380,7 @@ namespace SomethingWaits.DebugTools.Editor
             Sign(m, "pasillo", new Vector3(-2.17f, 2.55f, -2f), Vector3.left);
             Sign(m, "pasillo", new Vector3(-2.17f, 2.55f, 8f), Vector3.left);
             Poster(m, "poster_contencion", new Vector3(-2.16f, 1.65f, 4.6f), Vector3.left);
-            Poster(m, "poster_ruido", new Vector3(-19.84f, 1.8f, 4.3f), Vector3.right);
+            Poster(m, "poster_rastro", new Vector3(-19.84f, 1.8f, 4.3f), Vector3.right);
             P.Vent(m, new Vector3(-15f, 3.185f, -2f), Vector3.down, 0.6f, 0.6f);
             P.Vent(m, new Vector3(-5f, 3.185f, 8.6f), Vector3.down, 0.6f, 0.6f);
             m.Build("Zona_C", labStatic, labMeshes);
@@ -949,6 +951,7 @@ namespace SomethingWaits.DebugTools.Editor
             var ambience = new GameObject("Ambiente");
             ambience.AddComponent<AudioSource>().playOnAwake = false;
             ambience.AddComponent<AmbientAudio>();
+            new GameObject("Latido").AddComponent<HeartbeatAudio>();
         }
 
         private static VolumeProfile LabPostProcess()
@@ -1007,6 +1010,7 @@ namespace SomethingWaits.DebugTools.Editor
             var stimulusGo = new GameObject("StimulusService");
             SetRef(stimulusGo.AddComponent<StimulusService>(), "settings", GetOrCreate<StimulusSettings>(StimulusSettingsPath));
             stimulusGo.AddComponent<StimulusDebugOverlay>();
+            stimulusGo.AddComponent<CreatureDebugOverlay>();
 
             var netGo = new GameObject("NetworkManager");
             var nm = netGo.AddComponent<NetworkManager>();

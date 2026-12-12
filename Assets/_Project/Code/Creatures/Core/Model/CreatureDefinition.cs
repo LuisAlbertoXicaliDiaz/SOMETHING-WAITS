@@ -1,0 +1,42 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SomethingWaits.Creatures.Core
+{
+    /// <summary>Datos comunes de una criatura. Cada criatura añade los suyos y crea su cerebro.</summary>
+    public abstract class CreatureDefinition : ScriptableObject
+    {
+        [Header("Vista")]
+        [Min(0f)] public float ViewDistance = 13f;
+        [Tooltip("Medio ángulo de visión clara.")]
+        [Range(0f, 180f)] public float ViewHalfAngle = 55f;
+        [Tooltip("Medio ángulo de visión periférica (más lenta).")]
+        [Range(0f, 180f)] public float PeripheralHalfAngle = 95f;
+        [Tooltip("A esta distancia nota a alguien aunque no lo mire.")]
+        [Min(0f)] public float TouchDistance = 1.8f;
+        [Tooltip("Segundos para estar segura: de cerca y al límite de la vista.")]
+        public Vector2 CertaintySeconds = new Vector2(0.25f, 2.2f);
+        [Tooltip("Atención que pierde por segundo al dejar de ver.")]
+        [Min(0f)] public float AttentionDecay = 0.4f;
+
+        [Header("Oído")]
+        [Tooltip("Intensidad percibida mínima para reaccionar (escala 0–100).")]
+        [Min(0f)] public float HearingThreshold = 2f;
+        [Tooltip("Parte del ruido que pasa por cada obstáculo.")]
+        [Range(0f, 1f)] public float WallTransmission = 0.6f;
+
+        [Header("Olfato")]
+        [Min(0f)] public float SmellRadius = 3.2f;
+
+        [Header("Golpe")]
+        [Min(0f)] public float AttackDistance = 1.7f;
+        [Tooltip("Alcance real en el momento del golpe: apartarse a tiempo lo evita.")]
+        [Min(0f)] public float StrikeReach = 2.1f;
+
+        [Header("Puertas")]
+        [Min(0f)] public float DoorSecondsCalm = 2.6f;
+        [Min(0f)] public float DoorSecondsChasing = 1.7f;
+
+        public abstract CreatureBrain CreateBrain(IReadOnlyList<Vector3> territory, int seed);
+    }
+}

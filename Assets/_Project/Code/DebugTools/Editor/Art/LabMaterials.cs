@@ -18,6 +18,8 @@ namespace SomethingWaits.DebugTools.Editor
         public static Material Suit, SuitDark, Glove, Helmet, Visor, Accent;
         public static Material TubeOn, TubeOff, GlowRed, GlowGreen, GlowAmber, GlowCyan;
 
+        public static Material CreatureSkin, CreatureMouth, CreatureClaw, CreatureEye, Water;
+
         private static readonly Dictionary<string, Material> Images = new();
 
         public static void Build()
@@ -63,6 +65,16 @@ namespace SomethingWaits.DebugTools.Editor
             GlowRed = Glow("GlowRed", new Color(4.5f, 0.35f, 0.2f));
             GlowGreen = Glow("GlowGreen", new Color(0.3f, 3.2f, 1.1f));
             GlowAmber = Glow("GlowAmber", new Color(4f, 1.9f, 0.4f));
+            CreatureSkin = Lit("CreatureSkin", "creature_skin", Color.white, 0.55f);
+            CreatureMouth = Plain("CreatureMouth", new Color(0.26f, 0.045f, 0.04f), 0.88f);
+            CreatureClaw = Plain("CreatureClaw", new Color(0.19f, 0.165f, 0.12f), 0.65f);
+            CreatureEye = Plain("CreatureEye", new Color(0.05f, 0.03f, 0.02f), 0.97f);
+            CreatureEye.shader = Shader.Find("Universal Render Pipeline/Lit");
+            CreatureEye.EnableKeyword("_EMISSION");
+            CreatureEye.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            CreatureEye.SetColor("_EmissionColor", new Color(0.30f, 0.10f, 0.025f));
+            Water = Transparent("Water", new Color(0.10f, 0.20f, 0.18f, 0.55f));
+
             GlowCyan = Glow("GlowCyan", new Color(0.35f, 2.2f, 2.8f));
         }
 

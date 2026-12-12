@@ -226,6 +226,20 @@ def fabric():
 
 # ---------------- Rotulación y pantallas ----------------
 
+def creature_skin():
+    """Piel pálida y húmeda: manchas, venas finas y poros."""
+    big, mid, fine = noise(3, 301, 5), noise(16, 302, 4), noise(150, 303, 2)
+    veins = 1 - step(0.0, 0.016, np.abs(noise(6, 304, 4) - 0.5))
+    veins *= step(0.40, 0.62, noise(3, 305, 3))
+    folds = np.abs(noise(9, 306, 4, stretch=(3, 1)) - 0.5) * 2
+    pores = step(0.70, 0.80, noise(110, 307, 2))
+    c = mix(color((0.47, 0.42, 0.37)), color((0.27, 0.21, 0.20)), step(0.35, 0.70, big))
+    c = mix(c, color((0.36, 0.17, 0.15)), 0.45 * step(0.55, 0.75, mid))
+    c = mix(c, color((0.22, 0.15, 0.19)), 0.65 * veins)
+    c *= (0.86 + 0.20 * folds + 0.12 * (fine - 0.5) - 0.16 * pores)[..., None]
+    save("creature_skin", c, folds * 0.9 + veins * 0.25 - pores * 0.35 + fine * 0.08, 4, 0, 0.50 + 0.22 * (mid - 0.5) + 0.12 * veins - 0.15 * pores, 0.72 + 0.28 * folds)
+
+
 def font(size, bold=True):
     for f in (("arialbd.ttf", "arial.ttf")[0 if bold else 1], "DejaVuSans-Bold.ttf"):
         try:
@@ -387,6 +401,7 @@ if __name__ == "__main__":
     metal_grate()
     hazard()
     fabric()
+    creature_skin()
     A, B, R = (176, 138, 62), (92, 148, 150), (176, 74, 58)
     sign("entrada", "A", "ENTRADA", B)
     sign("pasillo", "B", "PASILLO CENTRAL", B)
@@ -398,5 +413,6 @@ if __name__ == "__main__":
     warning("ruido", "SILENCIO", ["REDUZCA EL RUIDO", "EN TODO MOMENTO", "PROTOCOLO 7"])
     warning("tension", "PELIGRO", ["ALTA TENSIÓN", "SOLO PERSONAL", "AUTORIZADO"])
     warning("contencion", "ATENCIÓN", ["NO MIRE DIRECTAMENTE", "A LOS SUJETOS", "NIVEL 4"])
+    warning("rastro", "RASTRO", ["SIGUE SU OLOR", "EL AGUA LO BORRA", "CIERRE LAS PUERTAS"])
     screens()
     icons()
