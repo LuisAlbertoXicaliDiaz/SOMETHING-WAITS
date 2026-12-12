@@ -26,6 +26,10 @@ Ya se puede jugar una misión completa: autorizar la entrada, encontrar el fusib
 | Algo viene por el pasillo | Demasiado cerca |
 | ![Derribado](Docs/images/derribado.jpg) | ![Derrota](Docs/images/derrota.jpg) |
 | Un compañero te está reanimando | Si caéis todos |
+| ![El Huésped](Docs/images/huesped_pasillo.jpg) | ![Su cara](Docs/images/huesped_cara.jpg) |
+| «Mi amigo», lo llaman en los dibujos | No te acerques |
+| ![Quirófano](Docs/images/quirofano.jpg) | ![El nido](Docs/images/nido.jpg) |
+| Planta alta: quirófano | Planta alta: el nido |
 
 ### El laboratorio
 | ![Entrada](Docs/images/entrada.jpg) | ![Tanques del laboratorio](Docs/images/laboratorio_tanques.jpg) |
