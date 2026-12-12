@@ -7,8 +7,7 @@ namespace SomethingWaits.World
     /// <summary>
     /// Servicio central de estímulos. Solo el host registra estímulos (los clientes no pueden emitir:
     /// las llamadas fuera del host se ignoran). Las acciones de juego lo llaman en el host tras validar.
-    /// NO está conectado con criaturas (handoff 003): queda preparado con el registro, la consulta por
-    /// radio y la regla de atenuación intercambiable.
+    /// Las criaturas lo escuchan a través de sus sentidos (Fase 2): reciben el lugar y la intensidad, nunca al autor.
     /// </summary>
     public sealed class StimulusService : MonoBehaviour
     {

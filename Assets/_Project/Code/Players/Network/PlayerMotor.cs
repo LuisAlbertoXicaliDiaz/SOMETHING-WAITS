@@ -22,11 +22,14 @@ namespace SomethingWaits.Players
         private CharacterController controller;
         private NetworkTransform networkTransform;
         private StaminaModel stamina;
+        private PlayerVitals vitals;
 
         private Vector3 horizontalVelocity;
         private float verticalVelocity;
         private float pitch;
         private float currentHeight;
+        private float lowered; // 1 = derribado, ojos a ras de suelo
+        private const float DownedEyeHeight = 0.42f;
 
         // Agachado: lo escribe el propietario, lo leen todos (visual del resto).
         private readonly NetworkVariable<bool> crouching = new NetworkVariable<bool>(
@@ -52,6 +55,7 @@ namespace SomethingWaits.Players
         {
             controller = GetComponent<CharacterController>();
             networkTransform = GetComponent<NetworkTransform>();
+            vitals = GetComponent<PlayerVitals>();
             stamina = new StaminaModel(settings.StaminaRunSeconds, settings.StaminaFullRecoverySeconds, settings.SprintResumeThreshold);
             currentHeight = settings.StandingHeight;
             ApplyHeight(currentHeight);
@@ -73,6 +77,12 @@ namespace SomethingWaits.Players
         private void Update()
         {
             if (!IsSpawned) return;
+            float target = vitals != null && vitals.IsDowned ? 1f : 0f;
+            if (!Mathf.Approximately(lowered, target))
+            {
+                lowered = Mathf.MoveTowards(lowered, target, Time.deltaTime * 2.2f);
+                ApplyHeight(currentHeight);
+            }
             if (!IsOwner)
             {
                 ApplyRemotePitch(Time.deltaTime);
@@ -91,6 +101,13 @@ namespace SomethingWaits.Players
             if (!IsOwner || deltaTime <= 0f) return;
 
             ApplyLook(frame.Look);
+            if (vitals != null && vitals.IsDowned)
+            {
+                // Derribado: solo puede arrastrarse.
+                frame.Move *= vitals.Settings.CrawlFactor;
+                frame.SprintHeld = false;
+                frame.CrouchHeld = true;
+            }
 
             bool wantsCrouch = frame.CrouchHeld || (crouching.Value && !CanStandUp());
             if (wantsCrouch != crouching.Value) crouching.Value = wantsCrouch;
@@ -187,7 +204,7 @@ namespace SomethingWaits.Players
             if (cameraPivot != null)
             {
                 var p = cameraPivot.localPosition;
-                cameraPivot.localPosition = new Vector3(p.x, height - settings.EyeOffsetFromTop, p.z);
+                cameraPivot.localPosition = new Vector3(p.x, Mathf.Lerp(height - settings.EyeOffsetFromTop, DownedEyeHeight, Mathf.SmoothStep(0f, 1f, lowered)), p.z);
             }
             if (body != null)
             {

@@ -29,6 +29,7 @@ namespace SomethingWaits.Players
         [SerializeField] private PlayerFlashlight flashlight;
         [SerializeField] private HandRig handRig;
         [SerializeField] private PlayerInteractor interactor;
+        [SerializeField] private PlayerVitals vitals;
         [SerializeField] private Transform[] bones;
         [SerializeField] private AudioSource feetAudio;
 
@@ -39,6 +40,7 @@ namespace SomethingWaits.Players
         private float crouch;
         private float move;           // 0 quieto, 1 en marcha
         private float armed;
+        private float down;
         private float gestureTime = -1f;
         private int stepCount;
 
@@ -76,7 +78,9 @@ namespace SomethingWaits.Players
             float speed = Speed;
             move = Mathf.MoveTowards(move, speed > 0.25f ? 1f : 0f, dt * 5f);
             crouch = Mathf.MoveTowards(crouch, motor.IsCrouching ? 1f : 0f, dt * 5f);
-            armed = Mathf.MoveTowards(armed, flashlight.IsEquipped ? 1f : 0f, dt * 4f);
+            bool fallen = vitals != null && vitals.IsDowned;
+            down = Mathf.MoveTowards(down, fallen ? 1f : 0f, dt * (fallen ? 2.6f : 1.4f));
+            armed = Mathf.MoveTowards(armed, flashlight.IsEquipped && !fallen ? 1f : 0f, dt * 4f);
 
             float run = Mathf.InverseLerp(3.4f, 5f, speed);
             float stride = Mathf.Lerp(Mathf.Lerp(1.45f, 2.5f, run), 1.0f, crouch); // metros por ciclo completo
@@ -85,6 +89,32 @@ namespace SomethingWaits.Players
             if (move > 0.5f && (phase < before || (before < 0.5f && phase >= 0.5f))) Footstep(speed, run);
 
             Pose(speed, run, stride);
+            if (down > 0f) PoseDowned(Mathf.SmoothStep(0f, 1f, down));
+        }
+
+        /// <summary>Boca abajo, apoyado en los antebrazos; al arrastrarse tira alternando los brazos.</summary>
+        private void PoseDowned(float k)
+        {
+            float pull = Mathf.Sin(phase * Mathf.PI * 2f) * move, breathe = Mathf.Sin(Time.time * 2.6f) * 1.5f;
+            Vector3 from = Local(CharacterBone.Hips);
+            Set(CharacterBone.Hips, Vector3.Lerp(from, new Vector3(0f, 0.17f, -0.30f), k), Blend(CharacterBone.Hips, Quaternion.Euler(84f, pull * 7f, 0f), k));
+            Rotate(CharacterBone.Spine, Blend(CharacterBone.Spine, Quaternion.Euler(76f, pull * 4f, 0f), k));
+            Rotate(CharacterBone.Chest, Blend(CharacterBone.Chest, Quaternion.Euler(60f + breathe, -pull * 7f, 0f), k));
+            Rotate(CharacterBone.Neck, Blend(CharacterBone.Neck, Quaternion.Euler(32f + breathe, 0f, 0f), k));
+            Rotate(CharacterBone.Head, Blend(CharacterBone.Head, Quaternion.Euler(8f + breathe, pull * 5f, 0f), k));
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var leg = side < 0f ? CharacterBone.LeftUpperLeg : CharacterBone.RightUpperLeg;
+                var arm = side < 0f ? CharacterBone.LeftUpperArm : CharacterBone.RightUpperArm;
+                Vector3 foot = Vector3.Lerp(Local(leg + 2), new Vector3(side * 0.15f, 0.10f, -1.08f + side * pull * 0.14f), k);
+                Solve(leg, foot, new Vector3(side * 0.9f, 0.35f, 0.1f));
+                bones[(int)leg + 2].rotation = transform.rotation * Blend(leg + 2, Quaternion.Euler(78f, side * 12f, 0f), k);
+                Vector3 hand = Vector3.Lerp(Local(arm + 2), new Vector3(side * 0.24f, 0.07f, 0.50f - side * pull * 0.16f), k);
+                Solve(arm, hand, new Vector3(side * 1f, 0.15f, -0.5f));
+            }
+
+            Quaternion Blend(CharacterBone bone, Quaternion target, float t) =>
+                Quaternion.Slerp(Quaternion.Inverse(transform.rotation) * bones[(int)bone].rotation, target, t);
         }
 
         private void Pose(float speed, float run, float stride)

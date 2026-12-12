@@ -11,6 +11,7 @@ namespace SomethingWaits.Missions
         WaitForElevator = 5,
         Gather = 6,
         Completed = 7,
+        Failed = 8,
     }
 
     /// <summary>Hechos del mundo que el host observa; de ellos se deduce la etapa.</summary>
@@ -23,6 +24,7 @@ namespace SomethingWaits.Missions
         public bool ExtractionActivated;
         public bool ElevatorOpen;
         public bool Escaped;
+        public bool EveryoneDowned;
     }
 
     /// <summary>
@@ -35,6 +37,7 @@ namespace SomethingWaits.Missions
         {
             if (!f.Started) return MissionStage.Briefing;
             if (f.Escaped) return MissionStage.Completed;
+            if (f.EveryoneDowned) return MissionStage.Failed;
             if (f.ExtractionActivated) return f.ElevatorOpen ? MissionStage.Gather : MissionStage.WaitForElevator;
             if (f.Powered) return MissionStage.ActivateExtraction;
             if (f.FuseInstalled) return MissionStage.StartGenerator;
@@ -43,6 +46,8 @@ namespace SomethingWaits.Missions
 
         /// <summary>Condición de extracción: todos los conectados dentro, y al menos uno.</summary>
         public static bool EveryoneInside(int inside, int connected) => connected > 0 && inside >= connected;
+
+        public static bool IsOver(MissionStage stage) => stage is MissionStage.Completed or MissionStage.Failed;
 
         public static string Describe(MissionStage stage, int inside, int connected) => stage switch
         {
@@ -54,6 +59,7 @@ namespace SomethingWaits.Missions
             MissionStage.WaitForElevator => "El ascensor está llegando",
             MissionStage.Gather => $"Reuníos en el ascensor ({inside}/{connected})",
             MissionStage.Completed => "Extracción completada",
+            MissionStage.Failed => "Nadie ha salido",
             _ => string.Empty,
         };
     }

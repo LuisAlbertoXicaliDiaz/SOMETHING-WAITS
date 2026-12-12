@@ -36,6 +36,8 @@ namespace SomethingWaits.World
         public IPowerSource RequiredPower => power;
         public bool HasPower => power == null || power.IsPowered;
         public virtual bool IsLocked => false;
+        /// <summary>Ahora mismo se puede apuntar a él. Falso = como si no fuera interactuable (p. ej. un compañero en pie).</summary>
+        public virtual bool IsAvailable => true;
 
         /// <summary>Texto de la acción que se muestra al apuntar (p. ej. "Abrir puerta").</summary>
         public abstract string GetPrompt();
@@ -75,6 +77,7 @@ namespace SomethingWaits.World
             if (!IsServer) return InteractionResult.NotAllowed;
             if (!NetworkManager.ConnectedClients.TryGetValue(clientId, out var client) || client.PlayerObject == null)
                 return InteractionResult.NotAllowed;
+            if (client.PlayerObject.TryGetComponent(out IVitals vitals) && vitals.IsDowned) return InteractionResult.NotAllowed;
 
             Vector3 origin = client.PlayerObject.transform.position + Vector3.up * PlayerCenterHeight;
             var check = new InteractionCheck

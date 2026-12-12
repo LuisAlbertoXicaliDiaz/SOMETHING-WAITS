@@ -51,11 +51,13 @@ namespace SomethingWaits.Inventory
                 if (catalog != null)
                     foreach (var item in startingItems) if (item != null) ServerTryAdd(catalog.IdOf(item));
                 SyncEquipment();
+                if (TryGetComponent(out IVitals vitals)) vitals.ServerDowned += DropObjective;
             }
         }
 
         public override void OnNetworkDespawn()
         {
+            if (TryGetComponent(out IVitals vitals)) vitals.ServerDowned -= DropObjective;
             slots.OnListChanged -= OnListChanged;
             // Si un jugador se desconecta, lo imprescindible (fusible, llaves) queda en el suelo: la misión sigue siendo posible.
             if (!IsServer || NetworkManager == null || NetworkManager.ShutdownInProgress || catalog == null) return;
@@ -67,6 +69,15 @@ namespace SomethingWaits.Inventory
                 model.TryRemoveAt(i);
                 ServerSpawnPickup(id);
             }
+        }
+
+        private bool IsDowned => TryGetComponent(out IVitals vitals) && vitals.IsDowned;
+
+        /// <summary>Al caer, el fusible queda en el suelo para que otro pueda llevarlo.</summary>
+        private void DropObjective()
+        {
+            int id = FindItemOfKind(ItemKind.Objective);
+            if (id != InventoryModel.Empty) ServerDrop(model.IndexOf(id));
         }
 
         private void OnListChanged(NetworkListEvent<int> e) => Changed?.Invoke();
@@ -125,7 +136,7 @@ namespace SomethingWaits.Inventory
         private void DropRpc(int slot, RpcParams rpcParams = default)
         {
             // Doble comprobación: solo el dueño de este inventario puede soltar sus objetos.
-            if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsDowned) return;
             ServerDrop(slot);
         }
 
@@ -144,14 +155,14 @@ namespace SomethingWaits.Inventory
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         private void UseSlotRpc(int slot, RpcParams rpcParams = default)
         {
-            if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsDowned) return;
             Reply(ServerUseSlot(slot));
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         private void UseBatteryRpc(RpcParams rpcParams = default)
         {
-            if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsDowned) return;
             Reply(ServerUseBattery());
         }
 

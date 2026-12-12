@@ -19,6 +19,8 @@ namespace SomethingWaits.Missions
         [SerializeField] private NetworkElevator elevator;
         [Tooltip("Segundos que todos deben permanecer dentro antes de cerrar (prototipo, Claude Code).")]
         [SerializeField, Min(0f)] private float gatherSeconds = 3f;
+        [Tooltip("Segundos con todos derribados antes de perder (prototipo, Claude Code).")]
+        [SerializeField, Min(0f)] private float defeatSeconds = 2.5f;
 
         private readonly NetworkVariable<MissionStage> stage = new(MissionStage.Briefing, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<int> playersInside = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -28,6 +30,7 @@ namespace SomethingWaits.Missions
         private float startedAt;
         private float insideSince = -1f;
         private bool escaped;
+        private float allDownSince = -1f;
 
         public static LabMission Instance { get; private set; }
         /// <summary>En todos los equipos: cambia la etapa.</summary>
@@ -73,20 +76,23 @@ namespace SomethingWaits.Missions
 
         private void Update()
         {
-            if (!IsSpawned || !IsServer || stage.Value == MissionStage.Completed) return;
+            if (!IsSpawned || !IsServer || MissionModel.IsOver(stage.Value)) return;
 
-            int total = 0, inside = 0;
+            int total = 0, inside = 0, down = 0;
             bool fuse = false;
             foreach (var client in NetworkManager.ConnectedClientsList)
             {
                 if (client.PlayerObject == null) continue;
                 total++;
+                if (client.PlayerObject.TryGetComponent(out IVitals vitals) && vitals.IsDowned) down++;
                 if (elevator.Contains(client.PlayerObject.transform.position)) inside++;
                 if (client.PlayerObject.TryGetComponent(out ICarriesObjective carrier) && carrier.CarriesObjective) fuse = true;
             }
             Set(playersTotal, total);
             Set(playersInside, inside);
             UpdateElevator(MissionModel.EveryoneInside(inside, total));
+            if (total == 0 || down < total) allDownSince = -1f;
+            else if (allDownSince < 0f) allDownSince = Time.time;
 
             var next = MissionModel.Evaluate(new MissionFacts
             {
@@ -97,9 +103,10 @@ namespace SomethingWaits.Missions
                 ExtractionActivated = extractionConsole.IsActivated,
                 ElevatorOpen = elevator.State is ElevatorState.Open or ElevatorState.Closing,
                 Escaped = escaped,
+                EveryoneDowned = allDownSince >= 0f && Time.time - allDownSince >= defeatSeconds,
             });
             if (next == stage.Value) return;
-            if (next == MissionStage.Completed) elapsed.Value = Time.time - startedAt;
+            if (MissionModel.IsOver(next)) elapsed.Value = Time.time - startedAt;
             stage.Value = next;
         }
 

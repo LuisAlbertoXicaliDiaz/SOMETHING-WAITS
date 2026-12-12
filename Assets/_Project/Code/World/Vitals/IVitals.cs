@@ -1,0 +1,63 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SomethingWaits.World
+{
+    /// <summary>Estado físico de un jugador, sin conocer el módulo Players.</summary>
+    public interface IVitals
+    {
+        /// <summary>Derribado: se arrastra, no puede interactuar y un compañero puede reanimarlo.</summary>
+        bool IsDowned { get; }
+        /// <summary>Solo host: acaba de ser derribado.</summary>
+        event Action ServerDowned;
+    }
+
+    /// <summary>
+    /// Lo que los sentidos de una criatura pueden captar de un jugador. No expone inventario, nombre, objetivos
+    /// ni voz: solo su cuerpo. Los sensores filtran además por distancia, ángulo y obstáculos.
+    /// </summary>
+    public interface IPrey
+    {
+        ulong PreyId { get; }
+        Transform Root { get; }
+        Vector3 Feet { get; }
+        Vector3 Eyes { get; }
+        /// <summary>Cuánto destaca: más con la linterna encendida, menos agachado. 1 = normal.</summary>
+        float Visibility { get; }
+        /// <summary>Falso si está derribado o recién reanimado.</summary>
+        bool CanBeHunted { get; }
+        /// <summary>Solo host: recibe el golpe. Devuelve true si lo derriba.</summary>
+        bool ServerHit(Vector3 from);
+    }
+
+    /// <summary>Cuerpos presentes en el mundo. Solo lo consultan los sensores, nunca las decisiones.</summary>
+    public static class PreyRegistry
+    {
+        private static readonly List<IPrey> Bodies = new();
+        public static IReadOnlyList<IPrey> All => Bodies;
+        public static void Add(IPrey prey) { if (!Bodies.Contains(prey)) Bodies.Add(prey); }
+        public static void Remove(IPrey prey) => Bodies.Remove(prey);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Reset() => Bodies.Clear();
+    }
+
+    /// <summary>Un cuerpo que impide cerrar una puerta sobre él.</summary>
+    public interface IBlocksDoors { }
+
+    /// <summary>
+    /// Cercanía del peligro para el jugador local (0–1), solo presentación: latido y viñeta.
+    /// La escribe cada equipo con lo que ya se replica; no decide nada.
+    /// </summary>
+    public static class ThreatSense
+    {
+        private static float level, writtenAt = -1f;
+        public static float Level => Time.unscaledTime - writtenAt > 0.5f ? 0f : level;
+        public static void Report(float value)
+        {
+            level = Mathf.Clamp01(value);
+            writtenAt = Time.unscaledTime;
+        }
+    }
+}

@@ -26,6 +26,10 @@ namespace SomethingWaits.Players
         /// <summary>En los equipos de los demás: este jugador acaba de usar algo (gesto de la mano).</summary>
         public event System.Action RemoteUsed;
 
+        private PlayerVitals vitals;
+
+        private void Awake() => vitals = GetComponent<PlayerVitals>();
+
         public override void OnNetworkSpawn()
         {
             if (IsServer) NetworkInteractable.ServerInteracted += OnServerInteracted;
@@ -44,7 +48,7 @@ namespace SomethingWaits.Players
         private void Update()
         {
             if (!IsSpawned || !IsOwner) return;
-            Target = FindTarget();
+            Target = vitals != null && vitals.IsDowned ? null : FindTarget();
 
             // Con el cursor liberado (menú) no se interactúa.
             if (Cursor.lockState != CursorLockMode.Locked || input == null) return;
@@ -69,7 +73,7 @@ namespace SomethingWaits.Players
             if (TryNearest(Physics.RaycastNonAlloc(ray, Hits, range, mask, QueryTriggerInteraction.Collide), out var hit))
             {
                 var exact = hit.collider.GetComponentInParent<NetworkInteractable>();
-                if (exact != null) return exact;
+                if (exact != null && exact.IsAvailable) return exact;
             }
 
             // 2) Ayuda al apuntado: un rayo grueso busca el interactuable más centrado en la vista,
@@ -84,7 +88,7 @@ namespace SomethingWaits.Players
                 var h = Hits[i];
                 if (h.distance <= 0f || h.collider.transform.IsChildOf(transform)) continue;
                 var candidate = h.collider.GetComponentInParent<NetworkInteractable>();
-                if (candidate == null) continue;
+                if (candidate == null || !candidate.IsAvailable) continue;
                 Vector3 toCenter = h.collider.bounds.center - ray.origin;
                 float offAxis = Vector3.Cross(ray.direction, toCenter).magnitude; // lo más centrado gana
                 if (offAxis < bestScore)

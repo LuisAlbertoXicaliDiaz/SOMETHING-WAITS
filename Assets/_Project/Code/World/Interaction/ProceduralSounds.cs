@@ -50,6 +50,19 @@ namespace SomethingWaits.World
             (Mathf.Sin(Tau * 173f * t) + Mathf.Sin(Tau * 241f * t) * 0.7f + Mathf.Sin(Tau * 397f * t) * 0.3f)
             * 0.2f * Mathf.Exp(-t * 1.7f) * Mathf.Min(1f, t * 60f));
 
+        private static AudioClip heartbeat, drip;
+        public static AudioClip Drip => drip ??= Make("drip", 0.22f, (t, i) =>
+            Mathf.Sin(Tau * (620f + 2600f * t) * t) * Mathf.Exp(-t * 32f) * 0.5f + (t < 0.006f ? Noise(i) * 0.3f : 0f));
+        public static AudioClip Heartbeat => heartbeat ??= Make("heartbeat", 0.42f, (t, i) =>
+            Mathf.Sin(Tau * (54f - 30f * t) * t) * (Mathf.Exp(-t * 26f) + (t > 0.16f ? 0.7f * Mathf.Exp(-(t - 0.16f) * 24f) : 0f)));
+
+        /// <summary>Crea los sonidos del laboratorio al cargar, no en mitad de la partida (evita tirones).</summary>
+        public static void Prewarm()
+        {
+            _ = (Click, Thunk, GeneratorStart, GeneratorHum, DoorSwing, DoorSlide, ConsoleBeep);
+            _ = (ElevatorBell, ElevatorRumble, Ambience, DistantClang, Heartbeat, Drip, Footstep(0));
+        }
+
         /// <summary>Paso de bota sobre suelo duro, con variaciones.</summary>
         public static AudioClip Footstep(int index)
         {
@@ -68,7 +81,7 @@ namespace SomethingWaits.World
         }
 
         /// <summary>Ruido con filtro paso bajo y una envolvente, más un tono opcional.</summary>
-        private static System.Func<float, int, float> Filtered(float cutoff, System.Func<float, float> envelope, System.Func<float, float> tone = null)
+        public static System.Func<float, int, float> Filtered(float cutoff, System.Func<float, float> envelope, System.Func<float, float> tone = null)
         {
             float state = 0f;
             return (t, i) =>
@@ -78,7 +91,7 @@ namespace SomethingWaits.World
             };
         }
 
-        private static AudioClip Make(string name, float seconds, System.Func<float, int, float> sample)
+        public static AudioClip Make(string name, float seconds, System.Func<float, int, float> sample)
         {
             int n = Mathf.CeilToInt(seconds * Rate);
             var data = new float[n];
@@ -89,7 +102,7 @@ namespace SomethingWaits.World
         }
 
         // Ruido determinista (hash entero) para no depender de UnityEngine.Random.
-        private static float Noise(int i)
+        public static float Noise(int i)
         {
             unchecked
             {

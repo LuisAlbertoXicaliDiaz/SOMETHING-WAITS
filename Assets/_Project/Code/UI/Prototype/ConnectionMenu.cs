@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 namespace SomethingWaits.UI
 {
     /// <summary>
-    /// Menú de conexión y HUD PROVISIONALES de la Fase 1 (IMGUI). Se sustituirán por la UI definitiva.
+    /// Menú de conexión y HUD PROVISIONALES del prototipo (IMGUI). Se sustituirán por la UI definitiva.
     /// Esc: pausa (libera el cursor). F1: datos de depuración.
     /// </summary>
     public sealed class ConnectionMenu : MonoBehaviour
@@ -82,17 +82,17 @@ namespace SomethingWaits.UI
         private void OnStageChanged(MissionStage stage)
         {
             stageChangedAt = Time.unscaledTime;
-            if (stage == MissionStage.Completed) PlayerCameraRig.SetCursorLocked(false);
+            if (MissionModel.IsOver(stage)) PlayerCameraRig.SetCursorLocked(false);
         }
 
-        private static bool MissionCompleted => LabMission.Instance != null && LabMission.Instance.Stage == MissionStage.Completed;
+        private static bool MissionOver => LabMission.Instance != null && MissionModel.IsOver(LabMission.Instance.Stage);
 
         private void Update()
         {
             if (IsConnected && session.Network.LocalClient?.PlayerObject != null) played = true;
             var kb = Keyboard.current;
             if (kb == null || !IsConnected) return;
-            if (kb.escapeKey.wasPressedThisFrame && !MissionCompleted) PlayerCameraRig.SetCursorLocked(!IsPlaying);
+            if (kb.escapeKey.wasPressedThisFrame && !MissionOver) PlayerCameraRig.SetCursorLocked(!IsPlaying);
             if (kb.f1Key.wasPressedThisFrame) showDebug = !showDebug;
         }
 
@@ -120,7 +120,7 @@ namespace SomethingWaits.UI
             float pad = HudSkin.S(32);
             GUILayout.BeginArea(new Rect(panel.x + pad, panel.y + pad, panel.width - pad * 2, panel.height - pad * 2));
             GUILayout.Label("SOMETHING WAITS", HudSkin.TitleFitting("SOMETHING WAITS", panel.width - pad * 2));
-            GUILayout.Label("Prototipo en red · Fase 1", HudSkin.Label(14, HudSkin.TextDim, TextAnchor.MiddleCenter));
+            GUILayout.Label("Prototipo en red · Fase 2", HudSkin.Label(14, HudSkin.TextDim, TextAnchor.MiddleCenter));
             GUILayout.Space(HudSkin.S(24));
 
             GUILayout.Label("Dirección del host", HudSkin.Label(14, HudSkin.TextDim));
@@ -155,11 +155,12 @@ namespace SomethingWaits.UI
             var interactor = local != null ? local.GetComponent<PlayerInteractor>() : null;
             var flashlight = local != null ? local.GetComponent<PlayerFlashlight>() : null;
 
-            if (MissionCompleted)
+            if (MissionOver)
             {
                 DrawEnding(LabMission.Instance);
                 return;
             }
+            VitalsHud.Draw(local);
             DrawSessionInfo(nm, identity);
             if (LabMission.Instance != null) DrawObjective(LabMission.Instance);
             if (motor != null) DrawStamina(motor);
@@ -198,14 +199,15 @@ namespace SomethingWaits.UI
 
         private void DrawEnding(LabMission mission)
         {
+            bool won = mission.Stage == MissionStage.Completed;
             float k = Mathf.Clamp01((Time.unscaledTime - stageChangedAt) / 2.5f);
             HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.92f * k));
             if (k < 0.6f) return;
             float cy = Screen.height * 0.36f;
-            HudSkin.Shadowed(new Rect(0, cy, Screen.width, HudSkin.S(60)), "EXTRACCIÓN COMPLETADA", HudSkin.Label(42, HudSkin.Accent, TextAnchor.MiddleCenter, bold: true));
+            HudSkin.Shadowed(new Rect(0, cy, Screen.width, HudSkin.S(60)), won ? "EXTRACCIÓN COMPLETADA" : "NADIE HA SALIDO", HudSkin.Label(42, won ? HudSkin.Accent : HudSkin.Danger, TextAnchor.MiddleCenter, bold: true));
             int seconds = Mathf.RoundToInt(mission.ElapsedSeconds), n = mission.PlayersTotal;
             HudSkin.Shadowed(new Rect(0, cy + HudSkin.S(70), Screen.width, HudSkin.S(30)),
-                $"Tiempo {seconds / 60}:{seconds % 60:00}   ·   {n} superviviente{(n == 1 ? "" : "s")}", HudSkin.Label(20, HudSkin.Text, TextAnchor.MiddleCenter));
+                $"Tiempo {seconds / 60}:{seconds % 60:00}   ·   " + (won ? $"{n} superviviente{(n == 1 ? "" : "s")}" : "todo el equipo derribado"), HudSkin.Label(20, HudSkin.Text, TextAnchor.MiddleCenter));
             float w = HudSkin.S(320);
             if (GUI.Button(new Rect((Screen.width - w) * 0.5f, cy + HudSkin.S(140), w, HudSkin.S(44)), "Volver al menú", HudSkin.Button)) session.Leave();
         }
@@ -353,7 +355,7 @@ namespace SomethingWaits.UI
             GUILayout.Label("Pausa", HudSkin.Label(26, HudSkin.Text, TextAnchor.MiddleCenter, bold: true));
             GUILayout.Label("La partida sigue en marcha", HudSkin.Label(13, HudSkin.TextDim, TextAnchor.MiddleCenter));
             GUILayout.Space(HudSkin.S(16));
-            GUILayout.Label("WASD  mover\nShift  correr\nC  agacharse\nE  usar / recoger\nF  linterna\nR  cambiar batería\nClic  usar objeto elegido\n1-4 · rueda  elegir hueco\nG  soltar\nF1  depuración · F2  estímulos (host)", HudSkin.Label(15, HudSkin.TextDim));
+            GUILayout.Label("WASD  mover\nShift  correr\nC  agacharse\nE  usar / recoger\nF  linterna\nR  cambiar batería\nClic  usar objeto elegido\n1-4 · rueda  elegir hueco\nG  soltar\nF1  depuración · F2  estímulos · F3  criatura (host)", HudSkin.Label(15, HudSkin.TextDim));
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Reanudar  (Esc)", HudSkin.Button)) PlayerCameraRig.SetCursorLocked(true);
             GUILayout.Space(HudSkin.S(8));
