@@ -20,6 +20,12 @@ namespace SomethingWaits.Creatures.Core
         public Vector3? Facing { get; protected set; }
         /// <summary>Presa a la que dirige el golpe.</summary>
         public ulong TargetId { get; protected set; }
+        /// <summary>Presa escondida a la que ha descubierto al registrar su escondite.</summary>
+        public ulong? Unmasked { get; protected set; }
+        /// <summary>Rejilla por la que saldrá al viajar por los conductos.</summary>
+        public Vector3 DuctExit { get; protected set; }
+        /// <summary>m/s² al cambiar de velocidad.</summary>
+        public float Acceleration { get; protected set; } = 16f;
 
         /// <summary>Marca del rastro a partir de la cual buscar la siguiente.</summary>
         public double TrailCursor { get; protected set; } = double.NegativeInfinity;

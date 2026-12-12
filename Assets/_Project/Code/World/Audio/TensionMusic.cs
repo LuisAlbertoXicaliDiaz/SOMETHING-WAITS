@@ -1,0 +1,105 @@
+using System.Threading.Tasks;
+using UnityEngine;
+
+namespace SomethingWaits.World
+{
+    /// <summary>
+    /// Música local por capas: fondo grave casi siempre, cuerdas cuando el peligro se acerca y pulso al ser perseguido.
+    /// De vez en cuando calla del todo: el silencio también asusta. No es un estímulo ni revela dónde está nada.
+    /// </summary>
+    public sealed class TensionMusic : MonoBehaviour
+    {
+        [SerializeField, Range(0f, 1f)] private float droneVolume = 0.30f;
+        [SerializeField, Range(0f, 1f)] private float stringsVolume = 0.17f;
+        [SerializeField, Range(0f, 1f)] private float pulseVolume = 0.34f;
+        [SerializeField, Range(0f, 1f)] private float noteVolume = 0.16f;
+        [SerializeField] private Vector2 noteEverySeconds = new Vector2(14f, 34f);
+        [SerializeField] private Vector2 silenceEverySeconds = new Vector2(70f, 130f);
+        [SerializeField] private Vector2 silenceSeconds = new Vector2(8f, 15f);
+
+        private static readonly double[] Notes = { 82.4, 87.3, 116.5, 123.5, 164.8 };
+        private static AudioClip drone, strings, pulse, swell;
+        private static AudioClip[] notes;
+
+        private AudioSource droneSource, stringsSource, pulseSource, accents;
+        private float threat, nextNote, nextSilence, silentUntil;
+        private bool alarmed;
+
+        /// <summary>Tensión que está sonando, 0–1 (pruebas).</summary>
+        public float Intensity => threat;
+        public bool IsReady { get; private set; }
+
+        private async void Start()
+        {
+            if (drone == null)
+            {
+                var render = Task.Run(() => (d: ScoreSynth.Drone(), s: ScoreSynth.Strings(), p: ScoreSynth.Pulse(), w: ScoreSynth.Swell(),
+                    n: System.Array.ConvertAll(Notes, hz => ScoreSynth.Note(hz))));
+                var r = await render;
+                if (this == null) return; // se cerró la escena mientras tanto
+                drone = Clip("musica_fondo", r.d);
+                strings = Clip("musica_cuerdas", r.s);
+                pulse = Clip("musica_pulso", r.p);
+                swell = Clip("musica_oleada", r.w);
+                notes = new AudioClip[r.n.Length];
+                for (int i = 0; i < notes.Length; i++) notes[i] = Clip("musica_nota_" + i, r.n[i]);
+            }
+            droneSource = Layer(drone);
+            stringsSource = Layer(strings);
+            pulseSource = Layer(pulse);
+            accents = Layer(null);
+            nextNote = Time.time + Random.Range(noteEverySeconds.x, noteEverySeconds.y) * 0.5f;
+            nextSilence = Time.time + Random.Range(silenceEverySeconds.x, silenceEverySeconds.y);
+            IsReady = true;
+        }
+
+        private static AudioClip Clip(string name, float[] data)
+        {
+            var clip = AudioClip.Create(name, data.Length / 2, 2, ScoreSynth.Rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioSource Layer(AudioClip clip)
+        {
+            var a = gameObject.AddComponent<AudioSource>();
+            a.playOnAwake = false;
+            a.spatialBlend = 0f;
+            a.priority = 8;
+            a.volume = clip == null ? 1f : 0f;
+            a.loop = clip != null;
+            a.clip = clip;
+            if (clip != null) a.Play();
+            return a;
+        }
+
+        private void Update()
+        {
+            if (!IsReady) return;
+            float dt = Time.deltaTime, mix = AudioMix.Music * (ThreatSense.IsScaring ? 0f : 1f), level = ThreatSense.Level;
+            threat = Mathf.MoveTowards(threat, level, dt * (level > threat ? 0.45f : 0.09f)); // sube rápido, tarda en irse
+
+            bool calm = threat < 0.12f;
+            if (calm && Time.time >= nextSilence)
+            {
+                silentUntil = Time.time + Random.Range(silenceSeconds.x, silenceSeconds.y);
+                nextSilence = silentUntil + Random.Range(silenceEverySeconds.x, silenceEverySeconds.y);
+            }
+            bool silent = calm && Time.time < silentUntil;
+
+            Fade(droneSource, silent ? 0f : droneVolume * Mathf.Lerp(0.75f, 1.15f, threat) * mix, dt * 0.12f);
+            Fade(stringsSource, stringsVolume * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.10f, 0.60f, threat)) * mix, dt * 0.16f);
+            Fade(pulseSource, pulseVolume * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.85f, threat)) * mix, dt * 0.5f);
+
+            if (threat > 0.5f && !alarmed) accents.PlayOneShot(swell, 0.42f * mix);
+            if (threat > 0.5f) alarmed = true;
+            else if (threat < 0.15f) alarmed = false;
+
+            if (Time.time < nextNote) return;
+            nextNote = Time.time + Random.Range(noteEverySeconds.x, noteEverySeconds.y);
+            if (!silent && threat < 0.4f) accents.PlayOneShot(notes[Random.Range(0, notes.Length)], noteVolume * Random.Range(0.5f, 1f) * mix);
+        }
+
+        private static void Fade(AudioSource a, float target, float step) => a.volume = Mathf.MoveTowards(a.volume, target, ThreatSense.IsScaring ? 1f : step);
+    }
+}

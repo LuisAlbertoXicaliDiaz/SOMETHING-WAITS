@@ -18,6 +18,8 @@ namespace SomethingWaits.Creatures.Core
         [SerializeField, Min(0f)] private float delaySeconds = 20f;
         [SerializeField] private Transform[] spawnPoints;
         [SerializeField] private Transform[] territory;
+        [Tooltip("Delante de cada rejilla por la que cabe la criatura.")]
+        [SerializeField] private Transform[] ducts = System.Array.Empty<Transform>();
 
         /// <summary>Las pruebas de otros sistemas la desactivan para no depender de la criatura.</summary>
         public static bool Enabled { get; set; } = true;
@@ -38,6 +40,7 @@ namespace SomethingWaits.Creatures.Core
 
         public Transform[] SpawnPoints => spawnPoints;
         public Transform[] Territory => territory;
+        public Transform[] Ducts => ducts;
         public CreatureAgent Current { get; private set; }
 
         private void OnEnable() => trigger.ServerActivated += OnTriggered;
@@ -63,7 +66,7 @@ namespace SomethingWaits.Creatures.Core
             if (NavMesh.SamplePosition(position, out var hit, 4f, NavMesh.AllAreas)) position = hit.position;
             var instance = Instantiate(prefab, position, Quaternion.Euler(0f, seed % 360, 0f));
             Current = instance.GetComponent<CreatureAgent>();
-            Current.ServerSetup(territory.Select(t => t.position).ToArray(), seed);
+            Current.ServerSetup(new CreatureHabitat(territory.Select(t => t.position).ToArray(), HidingSpot.All.Select(h => h.ExitPosition).ToArray(), ducts.Select(d => d.position).ToArray()), seed);
             instance.Spawn(destroyWithScene: true);
             return Current;
         }

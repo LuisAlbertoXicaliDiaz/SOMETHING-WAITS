@@ -12,6 +12,14 @@ namespace SomethingWaits.Creatures.Core
         Recover = 6,
         Search = 7,
         Retreat = 8,
+        /// <summary>Ha visto a alguien y se acerca en silencio, sin avisar todavía.</summary>
+        Stalk = 9,
+        /// <summary>Se encoge y salta en línea recta: apartarse a un lado lo evita.</summary>
+        Pounce = 10,
+        /// <summary>Se planta delante de un escondite y olfatea.</summary>
+        Inspect = 11,
+        /// <summary>Va a una rejilla y viaja por los conductos.</summary>
+        Duct = 12,
     }
 
     public enum CreatureAction : byte
@@ -23,5 +31,14 @@ namespace SomethingWaits.Creatures.Core
         WindUp = 2,
         /// <summary>Momento del golpe: el host comprueba si alcanza.</summary>
         Strike = 3,
+        /// <summary>Las luces de alrededor ceden unos segundos.</summary>
+        Smother = 4,
+        EnterDuct = 5,
+        ExitDuct = 6,
+        /// <summary>Se encoge antes de saltar.</summary>
+        Coil = 7,
+        Leap = 8,
+        /// <summary>Ruido en la rejilla por la que va a salir.</summary>
+        DuctNoise = 9,
     }
 }

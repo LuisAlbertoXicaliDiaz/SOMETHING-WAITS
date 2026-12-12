@@ -5,8 +5,9 @@ using UnityEngine;
 namespace SomethingWaits.Creatures.Tracker
 {
     /// <summary>
-    /// Rastreador: ronda → investiga ruidos → sigue rastros → avisa → persigue → golpea → se retira.
-    /// No aprende entre encuentros (memoria y adaptación llegan en la Fase 4).
+    /// Rastreador: ronda → investiga ruidos → sigue rastros → acecha o avisa → persigue y salta → golpea → se retira.
+    /// Registra los escondites cercanos a donde perdió a su presa y viaja por los conductos.
+    /// Aprende durante la partida (acecha más, registra más y descansa menos); nada pasa a la siguiente (D-10).
     /// </summary>
     public sealed class TrackerBrain : CreatureBrain
     {
@@ -18,11 +19,27 @@ namespace SomethingWaits.Creatures.Tracker
         private float clock, pause, unseenFor, sinceTrail, noiseLoudness;
         private int roamIndex = -1;
         private Vector3 searchCenter;
+        private readonly IReadOnlyList<Vector3> hideouts, ducts;
+        private readonly List<Vector3> toInspect = new();
+        private float nextPounce, nextDuct, nextSmother, ductLeft, inspected;
+        private bool leaping, pounced, inDuct, ductWarned, sniffing;
+        private Vector3 lastSeenAt, lastHeading;
+        private Vector3? rumor; // última zona con actividad: un ruido, una presa
+        private int escapes;
 
-        public TrackerBrain(TrackerDefinition definition, IReadOnlyList<Vector3> territory, int seed)
+        /// <summary>0 al empezar; sube con el tiempo y con cada presa que se le escapa.</summary>
+        public int Level => Mathf.Min(d.MaxLevel, Mathf.FloorToInt(clock / d.SecondsPerLevel) + escapes);
+        /// <summary>Veces que le han dado esquinazo.</summary>
+        public int Escapes => escapes;
+
+        public TrackerBrain(TrackerDefinition definition, CreatureHabitat habitat, int seed)
         {
             d = definition;
-            this.territory = territory;
+            territory = habitat.Rounds;
+            hideouts = habitat.Hideouts;
+            ducts = habitat.Ducts;
+            nextDuct = d.DuctCooldown * 0.5f;
+            nextSmother = d.SmotherCooldown * 0.4f;
             random = new System.Random(seed);
             lastVisit = new float[territory.Count];
             for (int i = 0; i < lastVisit.Length; i++) lastVisit[i] = -100f - (float)random.NextDouble() * 50f;
@@ -32,6 +49,8 @@ namespace SomethingWaits.Creatures.Tracker
         {
             clock += dt;
             if (roamIndex < 0) Roam(p, "empieza a rondar");
+            if (p.Heard) rumor = p.NoisePosition;
+            if (p.SeesPrey) rumor = p.PreyPosition;
 
             switch (State)
             {
@@ -42,13 +61,17 @@ namespace SomethingWaits.Creatures.Tracker
                 case CreatureState.Alert: ThinkAlert(p); break;
                 case CreatureState.Chase: ThinkChase(dt, p); break;
                 case CreatureState.Attack: ThinkAttack(p); break;
+                case CreatureState.Stalk: ThinkStalk(dt, p); break;
+                case CreatureState.Pounce: ThinkPounce(p); break;
+                case CreatureState.Inspect: ThinkInspect(dt, p); break;
+                case CreatureState.Duct: ThinkDuct(dt, p); break;
                 case CreatureState.Recover:
-                    if (SecondsInState < d.RecoverSeconds) break;
+                    if (SecondsInState < (pounced ? d.PounceRecoverSeconds : d.RecoverSeconds)) break;
                     if (p.SeesPrey) Chase(p, "falló y aún la ve");
                     else Search(p.Self, "falló y la perdió");
                     break;
                 case CreatureState.Retreat:
-                    if (SecondsInState >= d.RetreatSeconds) Roam(p, "termina la retirada");
+                    if (SecondsInState >= d.RetreatSeconds * (1f - 0.12f * Level)) Roam(p, "termina la retirada");
                     else if (p.Arrived) Speed = 0f;
                     break;
             }
@@ -67,7 +90,7 @@ namespace SomethingWaits.Creatures.Tracker
 
         private void ThinkInvestigate(in Percepts p)
         {
-            if (p.Certain) Alert(p);
+            if (p.Certain) Notice(p);
             else if (p.Heard && (p.NoiseLoudness >= noiseLoudness * 0.5f || SecondsInState > 2f)) Investigate(p);
             else if (p.SeesPrey) Glimpse(p);
             else if (p.Arrived) Search(p.Self, "no hay nada en el origen del ruido");
@@ -77,7 +100,7 @@ namespace SomethingWaits.Creatures.Tracker
         {
             if (p.Certain)
             {
-                Alert(p);
+                Notice(p);
                 return;
             }
             sinceTrail += dt;
@@ -92,15 +115,24 @@ namespace SomethingWaits.Creatures.Tracker
                 return;
             }
             if (p.Heard && p.NoiseLoudness > 6f) Investigate(p);
-            else if (sinceTrail >= d.TrackGiveUpSeconds) Search(p.Self, "el rastro se acaba");
+            else if (sinceTrail >= d.TrackGiveUpSeconds)
+            {
+                PlanInspection(p.Self);
+                Search(p.Self, "el rastro se acaba");
+            }
         }
 
         private void ThinkSearch(float dt, in Percepts p)
         {
             if (Notices(p)) return;
+            if (toInspect.Count > 0)
+            {
+                Inspect();
+                return;
+            }
             if (SecondsInState >= d.SearchSeconds)
             {
-                Roam(p, "no encuentra nada");
+                if (!TakeDuct(p)) Roam(p, "no encuentra nada");
                 return;
             }
             // Da vueltas cortas alrededor, deteniéndose a escuchar.
@@ -131,7 +163,16 @@ namespace SomethingWaits.Creatures.Tracker
                 TargetId = p.PreyId;
                 Goal = p.PreyPosition;
                 unseenFor = 0f;
+                Vector3 moved = p.PreyPosition - lastSeenAt;
+                if (moved.sqrMagnitude < 4f) lastHeading = Vector3.Lerp(lastHeading, moved / Mathf.Max(dt, 0.01f), 0.4f);
+                lastSeenAt = p.PreyPosition;
+                if (SecondsInState > 1.2f && clock >= nextPounce && p.PreyDistance >= d.PounceRange.x && p.PreyDistance <= d.PounceRange.y)
+                {
+                    Coil(p);
+                    return;
+                }
                 if (p.PreyDistance > d.AttackDistance) return;
+                pounced = false;
                 Enter(CreatureState.Attack, "a su alcance");
                 Speed = 0f;
                 Facing = p.PreyPosition;
@@ -140,12 +181,18 @@ namespace SomethingWaits.Creatures.Tracker
             }
             unseenFor += dt;
             if (p.Heard) Goal = p.NoisePosition;
+            else if (unseenFor <= dt * 1.5f) Goal = lastSeenAt + Vector3.ClampMagnitude(lastHeading, 5f) * 0.7f; // dobla la esquina por donde iba
             if (unseenFor < d.LoseSightSeconds && !p.Arrived) return;
             // Perdida de vista: lo suyo es el rastro.
             TrailCursor = double.NegativeInfinity;
             TrailScent = null;
             if (p.SmellsTrail) Track(p, "la pierde de vista y sigue su rastro");
-            else if (p.Arrived) Search(p.Self, "la pierde de vista");
+            else if (p.Arrived)
+            {
+                escapes++;
+                PlanInspection(p.Self);
+                Search(p.Self, "la pierde de vista");
+            }
         }
 
         private void ThinkAttack(in Percepts p)
@@ -159,7 +206,9 @@ namespace SomethingWaits.Creatures.Tracker
 
         public override void OnStrikeResolved(bool hit)
         {
+            Unmasked = null;
             if (!hit) return;
+            toInspect.Clear();
             // D-08: derriba y se aleja; no remata.
             Enter(CreatureState.Retreat, "ha derribado a una presa");
             Goal = Farthest(Goal);
@@ -167,12 +216,216 @@ namespace SomethingWaits.Creatures.Tracker
             ForgetTrail();
         }
 
+        // ---------------- Habilidades ----------------
+
+        /// <summary>Está segura de ver a alguien: si está lejos y no la han alumbrado, se lo calla y se acerca.</summary>
+        private void Notice(in Percepts p)
+        {
+            if (p.InLight || p.PreyDistance < d.StalkFrom || random.NextDouble() > d.StalkChance + d.StalkChancePerLevel * Level)
+            {
+                Alert(p);
+                return;
+            }
+            Enter(CreatureState.Stalk, "acecha");
+            TargetId = p.PreyId;
+            Facing = null;
+            TrailScent = null;
+            unseenFor = 0f;
+            Goal = p.PreyPosition;
+            Speed = d.StalkSpeed;
+            if (clock < nextSmother) return;
+            nextSmother = clock + d.SmotherCooldown * (1f - 0.12f * Level);
+            Do(CreatureAction.Smother);
+        }
+
+        private void ThinkStalk(float dt, in Percepts p)
+        {
+            if (p.SeesPrey)
+            {
+                unseenFor = 0f;
+                TargetId = p.PreyId;
+                Goal = p.PreyPosition;
+                // La alumbran, ya está encima o se cansa de esperar: se acabó disimular.
+                if (p.InLight || p.PreyDistance <= d.StalkUntil || SecondsInState >= d.StalkSeconds) Alert(p);
+                return;
+            }
+            unseenFor += dt;
+            if (unseenFor < 1.2f && !p.Arrived) return;
+            if (p.SmellsTrail) Track(p, "la pierde mientras acechaba");
+            else if (p.Arrived || unseenFor > 5f) Search(p.Self, "la pierde mientras acechaba");
+        }
+
+        private void Coil(in Percepts p)
+        {
+            Enter(CreatureState.Pounce, "se prepara para saltar");
+            nextPounce = clock + d.PounceCooldown * (1f - 0.15f * Level);
+            leaping = false;
+            pounced = true;
+            Speed = 0f;
+            Facing = p.PreyPosition;
+            Do(CreatureAction.Coil);
+        }
+
+        private void ThinkPounce(in Percepts p)
+        {
+            if (!leaping)
+            {
+                // Deja de corregir la puntería un instante antes: quien se aparta al final, se libra.
+                if (p.SeesPrey && SecondsInState < d.CoilSeconds * 0.7f) Facing = p.PreyPosition;
+                if (SecondsInState < d.CoilSeconds) return;
+                leaping = true;
+                Vector3 to = (Facing ?? Goal) - p.Self;
+                to.y = 0f;
+                Goal = p.Self + to.normalized * (to.magnitude + 1.2f);
+                Facing = null;
+                Speed = d.LeapSpeed;
+                Acceleration = 90f;
+                Do(CreatureAction.Leap);
+                return;
+            }
+            bool contact = p.SeesPrey && p.PreyId == TargetId && p.PreyDistance < 1.6f;
+            if (!contact && SecondsInState < d.CoilSeconds + d.LeapSeconds) return;
+            Acceleration = 16f;
+            Speed = 0f;
+            Enter(CreatureState.Recover, contact ? "cae encima" : "falla el salto");
+            if (contact) Do(CreatureAction.Strike);
+        }
+
+        /// <summary>Elige qué muebles registrar cerca de donde la perdió: más cuanto más la han burlado.</summary>
+        private void PlanInspection(Vector3 around)
+        {
+            toInspect.Clear();
+            int count = Mathf.Min(1 + Level, 3);
+            while (toInspect.Count < count)
+            {
+                float best = d.InspectRadius;
+                Vector3? pick = null;
+                foreach (var h in hideouts)
+                {
+                    if (toInspect.Contains(h) || Mathf.Abs(h.y - around.y) > 1.5f) continue;
+                    float k = Vector3.Distance(h, around) * (0.7f + 0.6f * (float)random.NextDouble());
+                    if (k >= best) continue;
+                    best = k;
+                    pick = h;
+                }
+                if (pick == null) return;
+                toInspect.Add(pick.Value);
+            }
+        }
+
+        private void Inspect()
+        {
+            Enter(CreatureState.Inspect, "registra un escondite");
+            Goal = toInspect[0];
+            toInspect.RemoveAt(0);
+            Facing = null;
+            Speed = d.InvestigateSpeed;
+            inspected = 0f;
+            sniffing = false;
+        }
+
+        private void ThinkInspect(float dt, in Percepts p)
+        {
+            if (p.Certain)
+            {
+                Notice(p);
+                return;
+            }
+            if (!sniffing)
+            {
+                Vector3 to = Goal - p.Self;
+                to.y = 0f;
+                if (to.magnitude > 1.0f && !p.Arrived)
+                {
+                    if (p.Heard && p.NoiseLoudness > 12f) Investigate(p);
+                    return;
+                }
+                sniffing = true;
+                Speed = 0f;
+                return;
+            }
+            inspected += dt;
+            if (inspected < d.InspectSeconds) return;
+            float chance = Mathf.Min(d.FindChanceMax, d.FindChance + d.FindChancePerEscape * escapes);
+            if (p.SmellsHidden && (p.HiddenShowsLight || random.NextDouble() < chance))
+            {
+                TargetId = p.HiddenId;
+                Unmasked = p.HiddenId;
+                pounced = false;
+                Enter(CreatureState.Attack, p.HiddenShowsLight ? "ve luz dentro" : "da con quien se escondía");
+                Do(CreatureAction.WindUp);
+                return;
+            }
+            if (toInspect.Count > 0) Inspect();
+            else if (!TakeDuct(p)) Roam(p, "cree que el escondite está vacío");
+        }
+
+        /// <summary>
+        /// Cruza el edificio por dentro de las paredes hacia la última zona donde notó actividad.
+        /// No va hacia los jugadores: no sabe dónde están.
+        /// </summary>
+        private bool TakeDuct(in Percepts p)
+        {
+            if (clock < nextDuct || ducts.Count < 2) return false;
+            int from = Nearest(p.Self, -1);
+            if (Vector3.Distance(ducts[from], p.Self) > 22f) return false;
+            int to = Nearest(rumor ?? ducts[random.Next(ducts.Count)], from);
+            rumor = null;
+            nextDuct = clock + d.DuctCooldown * (1f - 0.15f * Level);
+            Enter(CreatureState.Duct, "busca una rejilla");
+            Facing = null;
+            TrailScent = null;
+            inDuct = ductWarned = false;
+            Goal = ducts[from];
+            DuctExit = ducts[to];
+            Speed = d.InvestigateSpeed;
+            return true;
+        }
+
+        private int Nearest(Vector3 point, int except)
+        {
+            int best = except == 0 ? 1 : 0;
+            for (int i = 0; i < ducts.Count; i++)
+                if (i != except && Vector3.Distance(ducts[i], point) < Vector3.Distance(ducts[best], point)) best = i;
+            return best;
+        }
+
+        private void ThinkDuct(float dt, in Percepts p)
+        {
+            if (!inDuct)
+            {
+                if (Notices(p)) return;
+                Vector3 to = Goal - p.Self;
+                if (Mathf.Abs(to.y) > 1f || new Vector2(to.x, to.z).magnitude > 1f)
+                {
+                    if (p.Arrived || SecondsInState > 25f) Roam(p, "no llega a la rejilla");
+                    return;
+                }
+                inDuct = true;
+                Speed = 0f;
+                ductLeft = d.DuctWarningSeconds + Vector3.Distance(p.Self, DuctExit) / d.DuctSpeed;
+                Do(CreatureAction.EnterDuct);
+                return;
+            }
+            ductLeft -= dt;
+            if (!ductWarned && ductLeft <= d.DuctWarningSeconds)
+            {
+                ductWarned = true;
+                Do(CreatureAction.DuctNoise);
+                return;
+            }
+            if (ductLeft > 0f) return;
+            inDuct = false;
+            Do(CreatureAction.ExitDuct);
+            Search(DuctExit, "sale por una rejilla");
+        }
+
         // ---------------- Transiciones ----------------
 
         /// <summary>Reacciones comunes de los estados tranquilos, por prioridad: vista, oído, olfato.</summary>
         private bool Notices(in Percepts p)
         {
-            if (p.Certain) Alert(p);
+            if (p.Certain) Notice(p);
             else if (p.Heard) Investigate(p);
             else if (p.SeesPrey) Glimpse(p);
             else if (p.SmellsTrail) Track(p, "encuentra un rastro");
@@ -230,7 +483,11 @@ namespace SomethingWaits.Creatures.Tracker
             }
             Facing = null;
             unseenFor = 0f;
-            Speed = d.ChaseSpeed;
+            Speed = d.ChaseSpeed + d.ChaseSpeedPerLevel * Level;
+            Acceleration = 16f;
+            lastHeading = Vector3.zero;
+            if (p.SeesPrey) lastSeenAt = p.PreyPosition;
+            toInspect.Clear();
             ForgetTrail();
         }
 
@@ -255,6 +512,8 @@ namespace SomethingWaits.Creatures.Tracker
         private void Roam(in Percepts p, string reason)
         {
             Enter(CreatureState.Roam, reason);
+            Acceleration = 16f;
+            Unmasked = null;
             Facing = null;
             TrailScent = null;
             pause = Mathf.Lerp(d.RoamPause.x, d.RoamPause.y, (float)random.NextDouble());

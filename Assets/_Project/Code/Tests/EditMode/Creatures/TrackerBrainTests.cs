@@ -11,6 +11,9 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         private const float Dt = 0.1f;
         private static readonly Vector3[] Territory = { new(0, 0, 0), new(10, 0, 0), new(0, 0, 20), new(-15, 0, 5) };
 
+        private static readonly Vector3[] Hideouts = { new(2, 0, 2), new(30, 0, 30) };
+        private static readonly Vector3[] Ducts = { new(1, 0, 0), new(20, 0, 0) };
+
         private TrackerDefinition d;
         private TrackerBrain brain;
 
@@ -18,7 +21,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         public void SetUp()
         {
             d = ScriptableObject.CreateInstance<TrackerDefinition>();
-            brain = new TrackerBrain(d, Territory, 7);
+            brain = new TrackerBrain(d, new CreatureHabitat(Territory, Hideouts, Ducts), 7);
             brain.Tick(Dt, default);
         }
 
@@ -49,7 +52,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         [Test]
         public void SameSeedMakesTheSameDecisions()
         {
-            var twin = new TrackerBrain(d, Territory, 7);
+            var twin = new TrackerBrain(d, new CreatureHabitat(Territory, Hideouts, Ducts), 7);
             twin.Tick(Dt, default);
             for (int i = 0; i < 400; i++)
             {
@@ -76,6 +79,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         [Test]
         public void ATrailIsFollowedMarkByMark()
         {
+            d.InspectRadius = 0f;
             brain.Tick(Dt, new Percepts { SmellsTrail = true, TrailScent = 5, TrailTime = 10, TrailPosition = new Vector3(0, 0, 3) });
             Assert.AreEqual(CreatureState.Track, brain.State);
             Assert.AreEqual(5ul, brain.TrailScent);
@@ -144,11 +148,119 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         [Test]
         public void LosingSightFollowsTheTrailOrSearches()
         {
+            d.InspectRadius = 0f;
             Chase();
             Run(d.LoseSightSeconds + 0.1f, new Percepts { SmellsTrail = true, TrailScent = 3, TrailTime = 1, TrailPosition = Vector3.right });
             Assert.AreEqual(CreatureState.Track, brain.State);
             Chase();
             Run(d.LoseSightSeconds + 0.1f, new Percepts { Arrived = true });
+            Assert.AreEqual(CreatureState.Search, brain.State);
+        }
+
+        [Test]
+        public void FarAwayItStalksInSilenceUntilItIsLitOrClose()
+        {
+            d.StalkChance = 1f;
+            brain.Tick(Dt, Seen(12f));
+            Assert.AreEqual(CreatureState.Stalk, brain.State);
+            Assert.AreEqual(d.StalkSpeed, brain.Speed);
+            Assert.AreNotEqual(CreatureAction.Screech, brain.TakeAction(), "No avisa todavía");
+            var lit = Seen(12f);
+            lit.InLight = true;
+            brain.Tick(Dt, lit);
+            Assert.AreEqual(CreatureState.Alert, brain.State, "Alumbrarla la delata");
+        }
+
+        [Test]
+        public void StalkingStillWarnsBeforeChasing()
+        {
+            d.StalkChance = 1f;
+            brain.Tick(Dt, Seen(12f));
+            brain.TakeAction();
+            brain.Tick(Dt, Seen(d.StalkUntil - 0.5f));
+            Assert.AreEqual(CreatureState.Alert, brain.State);
+            Assert.AreEqual(CreatureAction.Screech, brain.TakeAction());
+        }
+
+        [Test]
+        public void ThePounceIsAnnouncedAndCanBeDodged()
+        {
+            Chase();
+            Run(1.5f, Seen(5f));
+            Assert.AreEqual(CreatureState.Pounce, brain.State);
+            Assert.AreEqual(CreatureAction.Coil, brain.TakeAction());
+            Assert.Zero(brain.Speed, "Se encoge antes de saltar");
+            Run(d.CoilSeconds, Seen(5f));
+            Assert.AreEqual(CreatureAction.Leap, brain.TakeAction());
+            Vector3 aimed = brain.Goal;
+            var aside = Seen(4f);
+            aside.PreyPosition = new Vector3(4f, 0f, 0f);
+            Run(d.LeapSeconds + 0.1f, aside);
+            Assert.AreEqual(aimed, brain.Goal, "No corrige en el aire");
+            Assert.AreEqual(CreatureState.Recover, brain.State);
+            Assert.AreEqual(CreatureAction.None, brain.TakeAction(), "Quien se aparta no recibe el golpe");
+            Run(d.PounceRecoverSeconds - 0.9f, default);
+            Assert.AreEqual(CreatureState.Recover, brain.State, "Fallar la deja vendida");
+        }
+
+        [Test]
+        public void SearchesTheNearbyHideoutAndFindsWhoeverShowsLight()
+        {
+            LoseIt();
+            brain.Tick(Dt, default);
+            Assert.AreEqual(CreatureState.Inspect, brain.State);
+            Assert.AreEqual(Hideouts[0], brain.Goal, "Solo los de alrededor");
+            Run(d.InspectSeconds + 0.5f, new Percepts { Self = Hideouts[0], Arrived = true, SmellsHidden = true, HiddenId = 3, HiddenShowsLight = true });
+            Assert.AreEqual(CreatureState.Attack, brain.State);
+            Assert.AreEqual(3ul, brain.Unmasked);
+        }
+
+        [Test]
+        public void InTheDarkTheHideoutUsuallyWorks()
+        {
+            d.FindChance = d.FindChancePerEscape = 0f;
+            LoseIt();
+            brain.Tick(Dt, default);
+            Run(d.InspectSeconds + 0.5f, new Percepts { Self = Hideouts[0], Arrived = true, SmellsHidden = true, HiddenId = 3 });
+            Assert.AreNotEqual(CreatureState.Attack, brain.State);
+            Assert.IsNull(brain.Unmasked);
+        }
+
+        [Test]
+        public void TravelsThroughTheDuctsAndIsHeardBeforeComingOut()
+        {
+            d.InspectRadius = 0f;
+            Run(d.DuctCooldown, default);
+            brain.Tick(Dt, new Percepts { Heard = true, NoisePosition = new Vector3(19, 0, 0), NoiseLoudness = 12f });
+            brain.Tick(Dt, new Percepts { Arrived = true });
+            Run(d.SearchSeconds + 0.2f, default);
+            Assert.AreEqual(CreatureState.Duct, brain.State);
+            brain.Tick(Dt, new Percepts { Self = Ducts[0] });
+            Assert.AreEqual(CreatureAction.EnterDuct, brain.TakeAction());
+            Assert.AreEqual(Ducts[1], brain.DuctExit, "Hacia el último ruido que oyó");
+            float silent = 0f;
+            while (brain.TakeAction() != CreatureAction.DuctNoise && silent < 20f) { brain.Tick(Dt, default); silent += Dt; }
+            Run(d.DuctWarningSeconds - 0.3f, default);
+            Assert.AreEqual(CreatureAction.None, brain.TakeAction(), "Da tiempo a apartarse de la rejilla");
+            Run(0.6f, default);
+            Assert.AreEqual(CreatureAction.ExitDuct, brain.TakeAction());
+        }
+
+        [Test]
+        public void EveryEscapeMakesItLearnButOnlyDuringTheMatch()
+        {
+            Assert.Zero(brain.Level);
+            LoseIt();
+            Assert.AreEqual(1, brain.Level);
+            Run(d.SecondsPerLevel * 6f, default);
+            Assert.AreEqual(d.MaxLevel, brain.Level, "Tiene techo");
+            Assert.Zero(new TrackerBrain(d, new CreatureHabitat(Territory), 7).Level, "La partida siguiente empieza de cero");
+        }
+
+        private void LoseIt()
+        {
+            Chase();
+            for (int i = 0; i < 50 && brain.State == CreatureState.Chase; i++) brain.Tick(Dt, new Percepts { Arrived = true });
             Assert.AreEqual(CreatureState.Search, brain.State);
         }
 

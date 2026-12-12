@@ -52,7 +52,7 @@ namespace SomethingWaits.World
 
         private static AudioClip heartbeat, drip, hatch;
         /// <summary>Chapa de taquilla o tapa de contenedor.</summary>
-        public static AudioClip Hatch => hatch ??= Make("hatch", 0.6f, (t, i) =>
+        public static AudioClip Hatch => hatch ??= Soft("hatch", 0.6f, 0.5f, 1500f, (t, i) =>
             (Mathf.Sin(Tau * 310f * t) * 0.25f + Mathf.Sin(Tau * 487f * t) * 0.16f + Noise(i) * 0.35f) * Mathf.Exp(-t * 18f)
             + (t > 0.28f ? (Mathf.Sin(Tau * 142f * t) * 0.6f + Noise(i) * 0.3f) * Mathf.Exp(-(t - 0.28f) * 24f) : 0f));
         public static AudioClip Drip => drip ??= Make("drip", 0.22f, (t, i) =>
@@ -67,7 +67,7 @@ namespace SomethingWaits.World
             _ = (ElevatorBell, ElevatorRumble, Ambience, DistantClang, Heartbeat, Drip, Hatch, Footstep(0));
         }
 
-        /// <summary>Paso de bota sobre suelo duro, con variaciones.</summary>
+        /// <summary>Paso de suela blanda: un apoyo sordo y un roce leve, sin golpe ni agudos.</summary>
         public static AudioClip Footstep(int index)
         {
             if (steps == null)
@@ -75,10 +75,10 @@ namespace SomethingWaits.World
                 steps = new AudioClip[6];
                 for (int k = 0; k < steps.Length; k++)
                 {
-                    float pitch = 62f + k * 7f;
-                    steps[k] = Make("step_" + k, 0.2f, Filtered(0.16f + k * 0.02f,
-                        t => Mathf.Exp(-t * 34f) * 2.2f + Mathf.Exp(-Mathf.Abs(t - 0.06f) * 70f) * 0.7f,
-                        t => Mathf.Sin(Tau * pitch * t) * Mathf.Exp(-t * 30f) * 0.7f));
+                    float pitch = 66f + k * 4f, roll = 0.075f + k * 0.006f;
+                    steps[k] = Soft("step_" + k, 0.26f, 0.5f, 620f + k * 45f, Filtered(0.10f,
+                        t => Mathf.Min(1f, t * 90f) * Mathf.Exp(-t * 26f) * 1.1f + Mathf.Exp(-Mathf.Pow((t - roll) * 34f, 2f)) * 0.55f,
+                        t => Mathf.Sin(Tau * pitch * t) * Mathf.Min(1f, t * 110f) * Mathf.Exp(-t * 32f) * 0.32f), 0.004f);
                 }
             }
             return steps[((index % steps.Length) + steps.Length) % steps.Length];
@@ -100,6 +100,29 @@ namespace SomethingWaits.World
             int n = Mathf.CeilToInt(seconds * Rate);
             var data = new float[n];
             for (int i = 0; i < n; i++) data[i] = Mathf.Clamp(sample(i / (float)Rate, i), -1f, 1f);
+            var clip = AudioClip.Create(name, n, 1, Rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// Como <see cref="Make"/>, pero sin asperezas: quita los agudos, ajusta el pico y suaviza el principio y el final.
+        /// <paramref name="cutoff"/> en Hz.
+        /// </summary>
+        public static AudioClip Soft(string name, float seconds, float peak, float cutoff, System.Func<float, int, float> sample, float fade = 0.006f)
+        {
+            int n = Mathf.CeilToInt(seconds * Rate);
+            var data = new float[n];
+            float k = 1f - Mathf.Exp(-2f * Mathf.PI * cutoff / Rate), a = 0f, b = 0f, top = 0.0001f;
+            for (int i = 0; i < n; i++)
+            {
+                a += (sample(i / (float)Rate, i) - a) * k;
+                b += (a - b) * k;
+                data[i] = b;
+                top = Mathf.Max(top, Mathf.Abs(b));
+            }
+            int edge = Mathf.Max(1, (int)(fade * Rate));
+            for (int i = 0; i < n; i++) data[i] *= peak / top * Mathf.Clamp01(Mathf.Min(i, n - 1 - i) / (float)edge);
             var clip = AudioClip.Create(name, n, 1, Rate, false);
             clip.SetData(data, 0);
             return clip;

@@ -22,18 +22,22 @@ namespace SomethingWaits.Creatures.Core
 
         private readonly NetworkVariable<CreatureState> state = new(CreatureState.Roam, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        private readonly NetworkVariable<bool> inDuct = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         private static readonly List<CreatureAgent> Active = new();
 
         private NavMeshAgent nav;
         private CreatureSenses senses;
         private Percepts percepts;
-        private IReadOnlyList<Vector3> territory = Array.Empty<Vector3>();
+        private CreatureHabitat habitat = new(null);
         private int seed;
         private float senseTimer;
         private Vector3 requestedGoal = Vector3.positiveInfinity;
         private float stuckFor;
         private NetworkDoor forcing;
         private float forceLeft;
+        private Renderer[] skin;
+        private Collider[] bodies;
 
         public static IReadOnlyList<CreatureAgent> All => Active;
 
@@ -48,26 +52,34 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>En todos los equipos, para animación y sonido.</summary>
         public event Action<CreatureAction> Acted;
         public event Action DoorHit;
+        /// <summary>Se la oye dentro de los conductos, en este punto.</summary>
+        public event Action<Vector3> DuctNoise;
+        /// <summary>Viaja por los conductos: no se la ve ni se la puede tocar. Igual en todos los equipos.</summary>
+        public bool IsInDuct => inDuct.Value;
 
         private void Awake()
         {
             nav = GetComponent<NavMeshAgent>();
             nav.enabled = false;
+            skin = GetComponentsInChildren<Renderer>(true);
+            bodies = GetComponentsInChildren<Collider>(true);
         }
 
         /// <summary>Solo host, antes de aparecer en la red.</summary>
-        public void ServerSetup(IReadOnlyList<Vector3> roamPoints, int randomSeed)
+        public void ServerSetup(CreatureHabitat known, int randomSeed)
         {
-            territory = roamPoints;
+            habitat = known;
             seed = randomSeed;
         }
 
         public override void OnNetworkSpawn()
         {
             Active.Add(this);
+            inDuct.OnValueChanged += OnDuct;
+            OnDuct(false, inDuct.Value);
             if (!IsServer) return;
             nav.enabled = true;
-            Brain = definition.CreateBrain(territory, seed);
+            Brain = definition.CreateBrain(habitat, seed);
             senses = new CreatureSenses(definition, transform, senseOrigin);
             StimulusService.Emitted += OnStimulus;
         }
@@ -75,6 +87,7 @@ namespace SomethingWaits.Creatures.Core
         public override void OnNetworkDespawn()
         {
             Active.Remove(this);
+            inDuct.OnValueChanged -= OnDuct;
             StimulusService.Emitted -= OnStimulus;
             nav.enabled = false;
         }
@@ -92,13 +105,33 @@ namespace SomethingWaits.Creatures.Core
             senseTimer += dt;
             if (senseTimer >= SenseInterval)
             {
-                percepts = senses.Sense(senseTimer, Brain, HasArrived(senseTimer));
+                percepts = inDuct.Value ? senses.Blind() : senses.Sense(senseTimer, Brain, HasArrived(senseTimer));
                 Brain.Tick(senseTimer, percepts);
                 senseTimer = 0f;
                 Perform(Brain.TakeAction());
                 if (state.Value != Brain.State) state.Value = Brain.State;
             }
-            Move(dt);
+            if (!inDuct.Value) Move(dt);
+        }
+
+        private void OnDuct(bool previous, bool current)
+        {
+            foreach (var r in skin) if (r != null) r.forceRenderingOff = current;
+            foreach (var c in bodies) if (c != null) c.enabled = !current;
+        }
+
+        /// <summary>Dentro: se queda donde entró, invisible. Fuera: aparece en la rejilla elegida.</summary>
+        private void Travel(bool entering)
+        {
+            if (!entering)
+            {
+                nav.Warp(NavMesh.SamplePosition(Brain.DuctExit, out var hit, 2f, NavMesh.AllAreas) ? hit.position : Brain.DuctExit);
+                GetComponent<Unity.Netcode.Components.NetworkTransform>().Teleport(transform.position, transform.rotation, transform.localScale);
+                requestedGoal = Vector3.positiveInfinity;
+            }
+            nav.isStopped = true;
+            nav.velocity = Vector3.zero;
+            inDuct.Value = entering;
         }
 
         // ---------------- Movimiento ----------------
@@ -113,6 +146,7 @@ namespace SomethingWaits.Creatures.Core
             }
 
             nav.speed = Brain.Speed;
+            nav.acceleration = Brain.Acceleration;
             nav.isStopped = Brain.Speed <= 0.01f;
             if (nav.isStopped) nav.velocity = Vector3.MoveTowards(nav.velocity, Vector3.zero, 14f * dt);
             if (!SameAsRequested())
@@ -168,6 +202,7 @@ namespace SomethingWaits.Creatures.Core
             {
                 if (door.IsOpen || !door.CreatureCanPass) continue;
                 Vector3 to = door.DoorwayCenter - transform.position;
+                if (to.y is < -0.5f or > 2.5f) continue; // en otra planta
                 to.y = 0f;
                 float ahead = Vector3.Dot(to, heading);
                 if (ahead < -0.1f || ahead > 1.35f || (to - heading * ahead).magnitude > door.DoorSize.x * 0.5f + 0.1f) continue;
@@ -186,6 +221,12 @@ namespace SomethingWaits.Creatures.Core
         private void Perform(CreatureAction action)
         {
             if (action == CreatureAction.None) return;
+            if (action is CreatureAction.EnterDuct or CreatureAction.ExitDuct) Travel(action == CreatureAction.EnterDuct);
+            if (action == CreatureAction.DuctNoise)
+            {
+                DuctNoiseRpc(Brain.DuctExit);
+                return;
+            }
             if (action == CreatureAction.Strike) Brain.OnStrikeResolved(ResolveStrike());
             ActedRpc(action);
         }
@@ -196,7 +237,7 @@ namespace SomethingWaits.Creatures.Core
             {
                 if (prey.PreyId != Brain.TargetId) continue;
                 Vector3 to = prey.Feet - transform.position;
-                bool reaches = Mathf.Abs(to.y) < 1.5f && new Vector2(to.x, to.z).magnitude <= definition.StrikeReach && senses.CanSee(prey);
+                bool reaches = Mathf.Abs(to.y) < 1.5f && new Vector2(to.x, to.z).magnitude <= definition.StrikeReach && (Brain.Unmasked == prey.PreyId || senses.CanSee(prey));
                 return reaches && prey.ServerHit(transform.position);
             }
             return false;
@@ -204,6 +245,9 @@ namespace SomethingWaits.Creatures.Core
 
         [Rpc(SendTo.Everyone)]
         private void ActedRpc(CreatureAction action) => Acted?.Invoke(action);
+
+        [Rpc(SendTo.Everyone)]
+        private void DuctNoiseRpc(Vector3 at) => DuctNoise?.Invoke(at);
 
         [Rpc(SendTo.Everyone)]
         private void DoorHitRpc() => DoorHit?.Invoke();

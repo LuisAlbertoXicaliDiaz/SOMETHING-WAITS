@@ -28,6 +28,7 @@ namespace SomethingWaits.World
             float slow = Mathf.PerlinNoise(Time.time * 0.6f, seed);
             float fast = Mathf.PerlinNoise(Time.time * 22f, seed + 9f);
             float level = slow < instability && fast < 0.55f ? 0.08f : 1f;
+            level *= Dread.LampFactor(target.transform.position, seed);
             target.intensity = baseIntensity * level;
             if (!target.enabled) level = 0.04f; // sin energía
             if (tube == null) return;

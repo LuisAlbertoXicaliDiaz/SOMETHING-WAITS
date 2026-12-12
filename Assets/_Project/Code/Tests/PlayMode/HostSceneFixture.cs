@@ -29,11 +29,15 @@ namespace SomethingWaits.Tests.PlayMode
 
         /// <summary>La criatura no aparece sola en las pruebas de otros sistemas.</summary>
         protected virtual bool CreatureEnabled => false;
+        /// <summary>Los objetos se quedan en un sitio conocido salvo en la prueba del reparto.</summary>
+        protected virtual bool ScatterEnabled => false;
 
         [UnitySetUp]
         public IEnumerator SetUpHost()
         {
             SomethingWaits.Creatures.Core.CreatureSpawner.Enabled = CreatureEnabled;
+            SomethingWaits.Creatures.Guest.GuestApparition.Enabled = false;
+            SomethingWaits.Inventory.ItemScatter.Enabled = ScatterEnabled;
 #if UNITY_EDITOR
             var op = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
                 SceneToLoad, new LoadSceneParameters(LoadSceneMode.Single));

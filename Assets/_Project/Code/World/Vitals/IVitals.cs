@@ -32,6 +32,8 @@ namespace SomethingWaits.World
         /// donde se plantaría quien lo haya visto entrar.
         /// </summary>
         bool IsHidden { get; }
+        /// <summary>Su linterna encendida: foco y dirección. Falso si va a oscuras.</summary>
+        bool TryGetBeam(out Vector3 origin, out Vector3 direction, out float halfAngle);
         /// <summary>Falso si está derribado o recién reanimado.</summary>
         bool CanBeHunted { get; }
         /// <summary>Solo host: recibe el golpe. Devuelve true si lo derriba.</summary>

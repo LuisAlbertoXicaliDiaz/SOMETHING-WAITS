@@ -17,12 +17,18 @@ namespace SomethingWaits.World
 
         private IPowerSource power;
         private MaterialPropertyBlock block;
+        private float[] full = System.Array.Empty<float>();
+        private float shown = 1f, seed;
+        private bool managed; // otro componente (tubo averiado) ya mueve la intensidad
 
         public bool IsLit { get; private set; }
 
         private void Awake()
         {
             power = source as IPowerSource;
+            managed = TryGetComponent<FlickerLight>(out _);
+            seed = transform.position.x * 2.7f + transform.position.z * 5.3f;
+            if (lights != null) full = System.Array.ConvertAll(lights, l => l != null ? l.intensity : 0f);
             if (power == null)
             {
                 Debug.LogError($"[{name}] Falta una fuente de energía válida.", this);
@@ -30,6 +36,16 @@ namespace SomethingWaits.World
             }
             power.PowerChanged += Apply;
             Apply(power.IsPowered);
+        }
+
+        private void Update()
+        {
+            if (managed || !IsLit || full.Length == 0) return;
+            float factor = Dread.LampFactor(transform.position, seed);
+            if (Mathf.Approximately(factor, shown)) return;
+            shown = factor;
+            for (int i = 0; i < full.Length; i++) if (lights[i] != null) lights[i].intensity = full[i] * factor;
+            Tint(onColor * factor);
         }
 
         private void OnDestroy()
@@ -42,13 +58,20 @@ namespace SomethingWaits.World
             on ^= invert;
             IsLit = on;
             if (lights != null) foreach (var l in lights) if (l != null) l.enabled = on;
+            shown = 1f;
+            for (int i = 0; !managed && i < full.Length; i++) if (lights[i] != null) lights[i].intensity = full[i];
+            Tint(on ? onColor : offColor);
+        }
+
+        private void Tint(Color color)
+        {
             if (indicators == null) return;
             block ??= new MaterialPropertyBlock();
             foreach (var r in indicators)
             {
                 if (r == null) continue;
                 r.GetPropertyBlock(block);
-                block.SetColor(BaseColor, on ? onColor : offColor);
+                block.SetColor(BaseColor, color);
                 r.SetPropertyBlock(block);
             }
         }

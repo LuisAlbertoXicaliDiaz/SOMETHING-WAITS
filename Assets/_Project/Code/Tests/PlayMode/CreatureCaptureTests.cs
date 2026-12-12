@@ -73,6 +73,10 @@ namespace SomethingWaits.Tests.PlayMode
             yield return Pose(a, "bicho_09_perseguir_c", CreatureState.Chase, 30f, 4.6f, 74);
             yield return Pose(a, "bicho_10_preparar", CreatureState.Attack, 50f, 0f, 60, CreatureAction.WindUp, 26);
             yield return Pose(a, "bicho_11_golpe", CreatureState.Recover, 50f, 0f, 60, CreatureAction.Strike, 9);
+            yield return Pose(a, "bicho_11b_acecho", CreatureState.Stalk, 60f, 1.9f, 80);
+            yield return Pose(a, "bicho_11c_encogido", CreatureState.Pounce, 60f, 0f, 45, CreatureAction.Coil, 40);
+            yield return Pose(a, "bicho_11d_salto", CreatureState.Pounce, 75f, 6f, 60, CreatureAction.Leap, 20);
+            yield return Pose(a, "bicho_11e_registrar", CreatureState.Inspect, 60f, 0f, 120);
             cam.fieldOfView = 17f;
             yield return Pose(a, "bicho_12_cabeza", CreatureState.Investigate, 35f, 0f, 60);
             yield return Pose(a, "bicho_13_cabeza_grito", CreatureState.Alert, 60f, 0f, 60, CreatureAction.Screech, 24);

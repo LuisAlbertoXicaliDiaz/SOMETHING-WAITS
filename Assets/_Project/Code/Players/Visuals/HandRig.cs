@@ -28,6 +28,8 @@ namespace SomethingWaits.Players
         private float lowered;
         private float retract;
         private Vector2 lag;
+        private Vector3 kick, kickVelocity; // muelle: frenazos, giros y pisadas fuertes
+        private float lastSpeed;
         private Quaternion lastLook;
 
         public Transform Pivot => pivot;
@@ -74,12 +76,20 @@ namespace SomethingWaits.Players
             var target = new Vector2(Mathf.DeltaAngle(0f, e.y), Mathf.DeltaAngle(0f, e.x)) / dt * 0.00010f;
             lag = Vector2.Lerp(lag, Vector2.ClampMagnitude(target, 0.03f), 1f - Mathf.Exp(-9f * dt));
 
+            float change = Mathf.Clamp((speed - lastSpeed) / dt, -20f, 20f);
+            lastSpeed = speed;
+            float step = Mathf.Min(dt, 1f / 30f);
+            var pushed = new Vector3(-lag.x * 0.9f, -Mathf.Abs(change) * 0.0007f, -change * 0.0016f);
+            kickVelocity += ((pushed - kick) * 120f - kickVelocity * 14f) * step;
+            kick += kickVelocity * step;
+            float breath = Mathf.Sin(Time.time * 1.6f) * 0.0035f, running = Mathf.InverseLerp(3.6f, 5f, speed);
+
             float amount = Mathf.Clamp01(speed / 3.2f) * 0.011f;
             Vector3 offset = new Vector3(Mathf.Sin(bobTime) * amount - lag.x, -Mathf.Abs(Mathf.Cos(bobTime)) * amount + lag.y, -retract);
             // Mirando hacia abajo, la mano ajena se adelanta: si no, la linterna quedaría dentro del cuerpo.
             if (!IsOwner) offset.y += 0.34f * Mathf.Max(0f, -pivot.forward.y);
-            rig.localPosition = holdPosition + offset + new Vector3(-0.08f, -0.06f, -0.06f) * down;
-            rig.localRotation = Quaternion.Euler(Mathf.Sin(bobTime * 2f) * amount * 30f + 38f * down, -30f * down + lag.x * 120f, 0f);
+            rig.localPosition = holdPosition + offset + kick + new Vector3(0.015f * running, breath - 0.03f * running, -0.03f * running) + new Vector3(-0.08f, -0.06f, -0.06f) * down;
+            rig.localRotation = Quaternion.Euler(Mathf.Sin(bobTime * 2f) * amount * 30f + 38f * down + breath * 180f + 3f * running, -30f * down + lag.x * 120f, kick.x * 260f - 5f * running * Mathf.Sin(bobTime));
         }
     }
 }

@@ -101,7 +101,7 @@ namespace SomethingWaits.Tests.PlayMode
         public IEnumerator EveryZoneAndObjectIsReachable()
         {
             yield return WaitGrounded();
-            var area = new Rect(-21f, -33f, 52f, 63f);
+            var area = new Rect(-21f, -33f, 58f, 63f);
             Vector3 spawn = new Vector3(0f, 0f, -28.4f);
             var open = new GridNavigator(area);
             var zones = new (string name, Vector3 at)[]
@@ -114,7 +114,19 @@ namespace SomethingWaits.Tests.PlayMode
             };
             foreach (var (name, at) in zones) Assert.IsTrue(open.CanReach(spawn, at, 0.6f), $"No se llega a la zona {name}");
             foreach (var target in Object.FindObjectsByType<NetworkInteractable>())
-                if (target is not NetworkDoor) Assert.IsTrue(open.CanReach(spawn, target.transform.position, 1.6f), $"No se llega a {target.name}");
+                if (target is not NetworkDoor && target.transform.position.y < 1.9f) Assert.IsTrue(open.CanReach(spawn, target.transform.position, 1.6f), $"No se llega a {target.name}");
+
+            // Planta alta: se entra por cualquiera de las dos escaleras y se llega a todo.
+            var above = new GridNavigator(area, null, 4f);
+            Vector3 south = new Vector3(10.4f, 4f, -22.3f), east = new Vector3(34f, 4f, 1.5f);
+            Assert.IsTrue(open.CanReach(spawn, new Vector3(7.5f, 0f, -22.4f), 0.6f), "Pie de la escalera sur");
+            Assert.IsTrue(open.CanReach(spawn, new Vector3(31.5f, 0f, 1.6f), 0.6f), "Pie de la escalera este");
+            Assert.IsTrue(above.CanReach(south, east, 0.6f), "Las dos escaleras se comunican arriba");
+            foreach (var (name, at) in new[] { ("Quirófano", new Vector3(27f, 4f, -18.2f)), ("Depósito", new Vector3(10.6f, 4f, -6f)), ("Observación", new Vector3(8.4f, 4f, 2.4f)), ("Nido", new Vector3(24.4f, 4f, -8.6f)), ("Dirección", new Vector3(25f, 4f, 5.4f)), ("Fondo", new Vector3(20f, 4f, 8f)) })
+                Assert.IsTrue(above.CanReach(south, at, 0.6f), $"No se llega a {name}");
+            foreach (var target in Object.FindObjectsByType<NetworkInteractable>())
+                if (target is not NetworkDoor && target.transform.position.y > 3.9f) Assert.IsTrue(above.CanReach(south, target.transform.position, 1.6f), $"No se llega a {target.name}");
+            Assert.IsFalse(new GridNavigator(area, d => d.name != "Puerta_Alta_Direccion", 4f).CanReach(south, new Vector3(25f, 4f, 5.4f), 0.6f), "Dirección solo se abre con la llave");
 
             // Sin energía, contención está cerrada; el resto tiene rutas alternativas.
             var dark = new GridNavigator(area, d => d.HasPower);

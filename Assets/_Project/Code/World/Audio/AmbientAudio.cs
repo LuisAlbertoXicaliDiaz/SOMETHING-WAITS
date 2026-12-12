@@ -6,7 +6,7 @@ namespace SomethingWaits.World
     [RequireComponent(typeof(AudioSource))]
     public sealed class AmbientAudio : MonoBehaviour
     {
-        [SerializeField, Range(0f, 1f)] private float volume = 0.22f;
+        [SerializeField, Range(0f, 1f)] private float volume = 0.13f;
         [SerializeField] private Vector2 distantEverySeconds = new Vector2(18f, 45f);
 
         private AudioSource source;
@@ -27,7 +27,7 @@ namespace SomethingWaits.World
         private void Update()
         {
             if (Time.time < nextDistant) return;
-            source.PlayOneShot(ProceduralSounds.DistantClang, Random.Range(0.35f, 0.8f));
+            source.PlayOneShot(ProceduralSounds.DistantClang, Random.Range(0.10f, 0.28f));
             Schedule();
         }
 

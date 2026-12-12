@@ -18,6 +18,8 @@ namespace SomethingWaits.Inventory
         [SerializeField] private Renderer[] tinted;
 
         private readonly NetworkVariable<int> itemId = new(InventoryModel.Empty, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        // Sitio sorteado por el host (solo objetos de la escena): se aplica al aparecer, también a quien entra después.
+        private readonly NetworkVariable<Vector3> place = new(Vector3.positiveInfinity, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private bool taken;
         private GameObject modelInstance, shownModel;
         private MaterialPropertyBlock block;
@@ -25,11 +27,19 @@ namespace SomethingWaits.Inventory
         public int ItemId => itemId.Value;
         public ItemDefinition Item => catalog != null ? catalog.Get(itemId.Value) : null;
         public bool IsTaken => taken;
+        public ItemKind InitialKind => initialItem != null ? initialItem.Kind : default;
 
         public override void OnNetworkSpawn()
         {
             if (IsServer && itemId.Value == InventoryModel.Empty && initialItem != null && catalog != null)
                 itemId.Value = catalog.IdOf(initialItem);
+            if (IsServer && IsInScene)
+            {
+                var scatter = FindAnyObjectByType<ItemScatter>();
+                if (scatter != null && scatter.TryPlace(this, out var at)) place.Value = at;
+            }
+            place.OnValueChanged += OnPlaced;
+            ApplyPlace();
             itemId.OnValueChanged += OnItemChanged;
             ApplyVisual();
         }
@@ -37,6 +47,7 @@ namespace SomethingWaits.Inventory
         public override void OnNetworkDespawn()
         {
             itemId.OnValueChanged -= OnItemChanged;
+            place.OnValueChanged -= OnPlaced;
             // Los objetos colocados en la escena no se destruyen (Netcode lo desaconseja): se ocultan en todos los equipos.
             if (IsInScene) gameObject.SetActive(false);
         }
@@ -44,6 +55,12 @@ namespace SomethingWaits.Inventory
         private bool IsInScene => NetworkObject.IsSceneObject != false;
 
         private void OnItemChanged(int previous, int current) => ApplyVisual();
+        private void OnPlaced(Vector3 previous, Vector3 current) => ApplyPlace();
+
+        private void ApplyPlace()
+        {
+            if (!float.IsInfinity(place.Value.x)) transform.position = place.Value;
+        }
 
         /// <summary>Solo host, antes o después de aparecer: qué objeto es.</summary>
         public void ServerSetItem(int id)

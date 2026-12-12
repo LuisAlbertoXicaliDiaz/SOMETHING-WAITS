@@ -13,17 +13,31 @@ namespace SomethingWaits.Creatures.Core
 
         private CreatureAgent agent;
 
-        private void Awake() => agent = GetComponent<CreatureAgent>();
+        private void Awake()
+        {
+            agent = GetComponent<CreatureAgent>();
+            agent.Acted += OnActed;
+        }
+
+        private void OnDestroy() => agent.Acted -= OnActed;
+
+        private void OnActed(CreatureAction action)
+        {
+            if (action == CreatureAction.Smother) Dread.Smother(transform.position, agent.Definition.SmotherRadius, agent.Definition.SmotherSeconds);
+        }
 
         private void Update()
         {
             var nm = NetworkManager.Singleton;
             var body = nm != null ? nm.LocalClient?.PlayerObject : null;
+            if (!agent.IsInDuct) Dread.Report(transform.position);
             if (body == null) return;
-            bool hunting = agent.State is CreatureState.Alert or CreatureState.Chase or CreatureState.Attack or CreatureState.Recover;
+            bool hunting = agent.State is CreatureState.Alert or CreatureState.Chase or CreatureState.Attack or CreatureState.Recover or CreatureState.Pounce;
             float reach = hunting ? huntDistance : calmDistance;
-            float near = 1f - Mathf.Clamp01(Vector3.Distance(body.transform.position, transform.position) / reach);
-            ThreatSense.Report(hunting ? Mathf.Clamp01(near * 1.4f) : near * 0.6f);
+            Vector3 apart = body.transform.position - transform.position;
+            apart.y *= 2.2f; // en otra planta
+            float near = agent.IsInDuct ? 0f : 1f - Mathf.Clamp01(apart.magnitude / reach);
+            ThreatSense.Report(hunting ? Mathf.Clamp01(near * 1.4f) : near * (agent.State == CreatureState.Inspect ? 0.95f : 0.6f));
         }
     }
 }

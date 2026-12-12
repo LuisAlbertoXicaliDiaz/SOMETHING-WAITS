@@ -18,6 +18,8 @@ namespace SomethingWaits.Creatures.Core
         public ulong PreyId;
         public Vector3 PreyPosition;
         public float PreyDistance;
+        /// <summary>Una linterna la está alumbrando: sabe que la han visto.</summary>
+        public bool InLight;
 
         // Oído: el ruido más fuerte desde el último instante.
         public bool Heard;
@@ -29,5 +31,12 @@ namespace SomethingWaits.Creatures.Core
         public Vector3 TrailPosition;
         public double TrailTime;
         public ulong TrailScent;
+
+        // Escondites: solo lo que nota plantada justo delante.
+        /// <summary>Hay alguien dentro del escondite que tiene delante (olor cercano).</summary>
+        public bool SmellsHidden;
+        public ulong HiddenId;
+        /// <summary>Además se le escapa luz por la rendija.</summary>
+        public bool HiddenShowsLight;
     }
 }

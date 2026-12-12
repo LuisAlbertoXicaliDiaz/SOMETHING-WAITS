@@ -13,7 +13,7 @@ namespace SomethingWaits.Creatures.Tracker
     public sealed class TrackerJumpscare : MonoBehaviour
     {
         public const float Seconds = 1.25f;
-        private const float FaceDistance = 0.74f; // del ojo a la base del cráneo: el hocico sobresale
+        private const float FaceDistance = 0.62f; // del ojo a la base del cráneo: el hocico sobresale
 
         [SerializeField] private CreatureAgent agent;
         [SerializeField] private TrackerAnimator animator;
@@ -72,7 +72,7 @@ namespace SomethingWaits.Creatures.Tracker
             ThreatSense.IsScaring = true;
             lights = camera.GetComponentsInChildren<Light>();
             body.updateWhenOffscreen = true;
-            scream.PlayOneShot(TrackerSounds.Scare, 1f);
+            scream.PlayOneShot(TrackerSounds.Scare, 0.75f);
             glare = new GameObject("Destello").AddComponent<Light>();
             glare.type = LightType.Point;
             glare.range = 2.4f;
@@ -110,7 +110,7 @@ namespace SomethingWaits.Creatures.Tracker
             // La cabeza se planta delante de los ojos; el resto del cuerpo la acompaña.
             Transform hips = animator.Bone(TrackerBone.Hips), head = animator.Bone(TrackerBone.Head), jaw = animator.Bone(TrackerBone.Jaw);
             Quaternion facing = Quaternion.LookRotation(-eye.forward, eye.up) * Quaternion.Euler(-6f + jitter.y * 160f, jitter.x * 150f, 9f * Mathf.Sin(clock * 21f));
-            Vector3 place = eye.position + eye.forward * (Mathf.Lerp(2.2f, FaceDistance, rush) - 0.10f * press) + eye.up * 0.10f + eye.rotation * jitter;
+            Vector3 place = eye.position + eye.forward * (Mathf.Lerp(2.2f, FaceDistance, rush) - 0.10f * press) + eye.up * 0.03f + eye.rotation * jitter;
             Quaternion turn = facing * Quaternion.Inverse(head.rotation);
             hips.SetPositionAndRotation(place + turn * (hips.position - head.position), turn * hips.rotation);
             jaw.rotation = head.rotation * Quaternion.Euler(44f + 12f * Mathf.Sin(clock * 58f), 0f, 0f);

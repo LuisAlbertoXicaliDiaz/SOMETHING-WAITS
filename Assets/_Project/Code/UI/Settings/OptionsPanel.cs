@@ -1,5 +1,6 @@
 using System;
 using SomethingWaits.Players;
+using SomethingWaits.World;
 using UnityEngine;
 
 namespace SomethingWaits.UI
@@ -94,6 +95,7 @@ namespace SomethingWaits.UI
         private static void Sound(Rows row)
         {
             PlayerPreferences.Volume = row.Slider("Volumen general", $"{PlayerPreferences.Volume * 100f:0} %", PlayerPreferences.Volume, 0f, 1f);
+            AudioMix.Music = row.Slider("Música", $"{AudioMix.Music * 100f:0} %", AudioMix.Music, 0f, 1f);
             row.Space();
             row.Note("Recomendado", "auriculares: se oye por dónde viene");
             row.Note("Aviso", "hay sustos con ruidos fuertes y repentinos");

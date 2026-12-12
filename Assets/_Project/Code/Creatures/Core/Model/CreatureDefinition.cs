@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace SomethingWaits.Creatures.Core
@@ -44,6 +43,14 @@ namespace SomethingWaits.Creatures.Core
         [Min(0f)] public float DoorSecondsChasing = 1.7f;
         [Min(0f)] public float DoorSecondsRetreating = 0.6f;
 
-        public abstract CreatureBrain CreateBrain(IReadOnlyList<Vector3> territory, int seed);
+        [Header("Luz")]
+        [Tooltip("Ve la luz que se escapa de un escondite hasta esta distancia.")]
+        [Min(0f)] public float LeakedLightDistance = 9f;
+        [Tooltip("Nota que la alumbran hasta esta distancia.")]
+        [Min(0f)] public float LitDistance = 14f;
+        [Min(0f)] public float SmotherRadius = 13f;
+        [Min(0f)] public float SmotherSeconds = 7f;
+
+        public abstract CreatureBrain CreateBrain(CreatureHabitat habitat, int seed);
     }
 }

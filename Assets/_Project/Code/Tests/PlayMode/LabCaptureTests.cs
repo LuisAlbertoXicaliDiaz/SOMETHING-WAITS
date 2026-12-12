@@ -51,7 +51,39 @@ namespace SomethingWaits.Tests.PlayMode
             ("H_vestuarios", new Vector3(-7.2f, 0f, -22.6f), -80f), ("H_duchas", new Vector3(-12.2f, 0f, -17.8f), -70f), ("H_dormitorios", new Vector3(-8.4f, 0f, -12.6f), -75f), ("H_filtracion", new Vector3(-10.6f, 0f, -9.0f), 120f),
             ("I_bombas", new Vector3(17.2f, 0f, -8.6f), 100f), ("I_consola", new Vector3(26.6f, 0f, -7.6f), 60f), ("I_archivo", new Vector3(17.2f, 0f, 6.4f), 75f), ("I_mesa", new Vector3(28.6f, 0f, 7.2f), -155f),
             ("J_invernadero", new Vector3(21.2f, 0f, 11.2f), 10f), ("J_fondo", new Vector3(28.2f, 0f, 22.2f), -130f), ("K_criogenia", new Vector3(-14.4f, 0f, 13.0f), -20f), ("K_consola", new Vector3(-15.6f, 0f, 20.4f), 10f),
+            ("S_escalera_abajo", new Vector3(7.2f, 0f, -23f), 20f), ("S_escalera_hueco", new Vector3(11.2f, 0f, -23.2f), -8f), ("S_escalera_arriba", new Vector3(11.2f, 4f, -22.6f), -20f), ("S_escalera_este", new Vector3(31.2f, 0f, 1.0f), 25f),
+            ("U_recepcion", new Vector3(12.8f, 4f, -22.6f), 35f), ("U_recepcion_fondo", new Vector3(18.8f, 4f, -22.8f), -35f), ("U_quirofano", new Vector3(20.8f, 4f, -20.8f), 65f), ("U_quirofano_mesa", new Vector3(27.4f, 4f, -21.6f), -40f),
+            ("U_pasillo", new Vector3(20f, 4f, -13f), 0f), ("U_pasillo_fondo", new Vector3(20.2f, 4f, 2.6f), 5f), ("U_deposito", new Vector3(17f, 4f, -6.6f), -115f), ("U_deposito_nichos", new Vector3(10.8f, 4f, -9.4f), -155f),
+            ("U_observacion", new Vector3(13.2f, 4f, 1.8f), -60f), ("U_observacion_cama", new Vector3(7.2f, 4f, 2.6f), 50f), ("U_observacion_cabina", new Vector3(17.2f, 4f, 0.4f), -100f),
+            ("U_nido", new Vector3(22.8f, 4f, -6.6f), 80f), ("U_nido_puerta", new Vector3(26f, 4f, -13f), 5f), ("U_cruce", new Vector3(22.8f, 4f, 0.6f), 88f), ("U_direccion", new Vector3(26f, 4f, 3.8f), 10f),
         };
+
+        /// <summary>Todo el mapa visto sin techo, para comprobar la distribución.</summary>
+        [UnityTest]
+        public IEnumerator CapturePlans()
+        {
+            foreach (var l in Object.FindObjectsByType<Light>()) l.enabled = false;
+            var sun = new GameObject("Sol").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.2f;
+            sun.transform.rotation = Quaternion.Euler(70f, 30f, 0f);
+            RenderSettings.fog = false;
+            var plan = new GameObject("Plano").AddComponent<Camera>();
+            plan.orthographic = true;
+            plan.orthographicSize = 33f;
+            plan.targetTexture = target;
+            view.targetTexture = null;
+            view = plan;
+            foreach (var (name, height) in new[] { ("plano_baja", 3.15f), ("plano_alta", 7.15f) })
+            {
+                plan.transform.SetPositionAndRotation(new Vector3(8f, height + 10f, -1f), Quaternion.Euler(90f, 0f, 0f));
+                plan.nearClipPlane = 10.02f;
+                plan.farClipPlane = 13.6f;
+                yield return Frames(3);
+                Save(name);
+            }
+            RenderSettings.fog = true;
+        }
 
         [UnityTest]
         public IEnumerator CaptureEveryZoneWithAndWithoutPower()

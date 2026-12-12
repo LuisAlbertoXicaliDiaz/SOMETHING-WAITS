@@ -44,6 +44,14 @@ namespace SomethingWaits.Players
         public Vector3 Feet => IsHidden ? Hiding.ExitPosition : transform.position;
         public Vector3 Eyes => eyes.position;
         public float Visibility => (motor.IsCrouching ? settings.CrouchVisibility : 1f) * (flashlight != null && flashlight.IsOn ? settings.FlashlightVisibility : 1f);
+        public bool TryGetBeam(out Vector3 origin, out Vector3 direction, out float halfAngle)
+        {
+            origin = direction = default;
+            halfAngle = 0f;
+            if (flashlight == null || !flashlight.TryGetLightCone(out origin, out direction, out _, out float angle)) return false;
+            halfAngle = angle * 0.5f;
+            return true;
+        }
         public bool CanBeHunted => IsSpawned && !downed.Value && Time.time >= protectedUntil;
 
         private void Awake()

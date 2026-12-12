@@ -27,6 +27,12 @@ namespace SomethingWaits.Players
         private HidingSpot inside;
         private const float HiddenYaw = 48f, HiddenPitch = 26f;
 
+        // Meterse en un escondite o salir: el cuerpo y la vista recorren el camino, no saltan.
+        private Vector3 glideFrom, glideTo, eyeFrom;
+        private float glideClock, glideSeconds, yawFrom, pitchFrom;
+        private bool gliding;
+        private float bobPhase, bobAmount, strideRoll;
+
         private Vector3 horizontalVelocity;
         private float verticalVelocity;
         private float pitch;
@@ -105,6 +111,13 @@ namespace SomethingWaits.Players
         {
             if (!IsOwner || deltaTime <= 0f) return;
 
+            if (gliding)
+            {
+                Mode = MovementMode.Idle;
+                stamina.Tick(deltaTime, false);
+                Glide(deltaTime);
+                return;
+            }
             ApplyLook(frame.Look);
             if (inside != null)
             {
@@ -146,6 +159,68 @@ namespace SomethingWaits.Players
 
             UpdateHeight(deltaTime);
             controller.Move((horizontalVelocity + Vector3.up * verticalVelocity) * deltaTime);
+            Bob(deltaTime);
+        }
+
+        /// <summary>El host manda ir hasta ahí en este tiempo. Solo el propietario.</summary>
+        public void GlideOwner(Vector3 position, float seconds)
+        {
+            if (!IsOwner) return;
+            glideFrom = transform.position;
+            glideTo = position;
+            eyeFrom = cameraPivot.position;
+            yawFrom = transform.eulerAngles.y;
+            pitchFrom = pitch;
+            glideClock = 0f;
+            glideSeconds = Mathf.Max(0.05f, seconds);
+            gliding = true;
+            controller.enabled = false;
+            horizontalVelocity = Vector3.zero;
+            verticalVelocity = 0f;
+        }
+
+        /// <summary>
+        /// Entrar: mira el escondite, se mete y se da la vuelta. Salir: asoma hacia delante y se incorpora.
+        /// El cuerpo (que ven los demás) y la vista propia siguen el mismo recorrido.
+        /// </summary>
+        private void Glide(float dt)
+        {
+            glideClock += dt;
+            float t = Mathf.Clamp01(glideClock / glideSeconds), go = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(inside != null ? 0.16f : 0f, 0.95f, t));
+            var spot = inside != null ? inside : hiding != null ? hiding.Moving : null;
+            var kind = spot != null ? spot.Kind : HidingKind.Locker;
+            Vector3 hop = Vector3.up * (kind == HidingKind.Bin ? Mathf.Sin(go * Mathf.PI) * 0.62f : 0f);
+            transform.position = Vector3.Lerp(glideFrom, glideTo, go) + hop;
+
+            float roll = 0f;
+            if (inside != null)
+            {
+                float front = inside.View.eulerAngles.y, facing = front + 180f;
+                float look = Mathf.SmoothStep(0f, 1f, t / 0.28f), turn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.40f, 1f, t));
+                float yaw = Mathf.LerpAngle(yawFrom, facing, look) + 180f * turn;
+                transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                pitch = Mathf.Lerp(pitchFrom, kind == HidingKind.Locker ? 4f : 32f, look) * (1f - turn);
+                roll = Mathf.Sin(turn * Mathf.PI) * (kind == HidingKind.Bed ? 38f : 7f);
+                if (t > 0.35f && !crouching.Value && kind != HidingKind.Locker) crouching.Value = true;
+                cameraPivot.position = Vector3.Lerp(eyeFrom, inside.View.position, go) + hop * 0.5f;
+            }
+            else
+            {
+                crouching.Value = false;
+                ApplyHeight(Mathf.Lerp(currentHeight, settings.StandingHeight, go));
+                Vector3 eye = transform.TransformPoint(new Vector3(0f, cameraPivot.localPosition.y, 0f));
+                cameraPivot.position = Vector3.Lerp(eyeFrom, eye, go) + hop * 0.3f;
+                pitch = Mathf.Lerp(pitchFrom, 0f, go);
+            }
+            cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, roll);
+            if (t < 1f) return;
+
+            gliding = false;
+            transform.position = glideTo;
+            if (inside != null) return;
+            controller.enabled = true;
+            cameraPivot.localPosition = new Vector3(0f, cameraPivot.localPosition.y, 0f);
+            ApplyHeight(currentHeight);
         }
 
         /// <summary>
@@ -154,6 +229,7 @@ namespace SomethingWaits.Players
         public void TeleportOwner(Vector3 position)
         {
             if (!IsOwner) return;
+            gliding = false;
             controller.enabled = false;
             transform.position = position;
             controller.enabled = inside == null;
@@ -166,19 +242,26 @@ namespace SomethingWaits.Players
         {
             var spot = hiding != null ? hiding.Spot : null;
             if (spot == inside) return;
-            bool entering = spot != null;
             inside = spot;
-            // Al entrar mira hacia fuera; al salir conserva la mirada y recupera la altura de los ojos.
-            controller.enabled = !entering;
-            if (entering)
-            {
-                transform.rotation = Quaternion.Euler(0f, spot.View.eulerAngles.y, 0f);
-                pitch = 0f;
-                cameraPivot.localRotation = Quaternion.identity;
-                return;
-            }
+            controller.enabled = spot == null && !gliding;
+            if (spot != null || gliding) return;
             cameraPivot.localPosition = new Vector3(0f, cameraPivot.localPosition.y, 0f);
             ApplyHeight(currentHeight);
+        }
+
+        /// <summary>Vaivén leve de la vista al andar y al correr: peso, no mareo. Solo el propietario.</summary>
+        private void Bob(float dt)
+        {
+            float speed = controller.isGrounded ? horizontalVelocity.magnitude : 0f;
+            bobAmount = Mathf.Lerp(bobAmount, Mathf.Clamp01(speed / 5.2f), 1f - Mathf.Exp(-8f * dt));
+            bobPhase += speed * dt * 2.15f;
+            float side = Mathf.Sin(bobPhase) * 0.022f * bobAmount, up = -Mathf.Abs(Mathf.Cos(bobPhase)) * 0.030f * bobAmount;
+            // La altura de los ojos la recalcula ApplyHeight en cada paso: aquí solo se desplaza.
+            ApplyHeight(currentHeight);
+            cameraPivot.localPosition = new Vector3(side, cameraPivot.localPosition.y + up, 0f);
+            float lean = -transform.InverseTransformDirection(horizontalVelocity).x * 0.28f;
+            strideRoll = Mathf.Lerp(strideRoll, lean + Mathf.Sin(bobPhase) * 0.45f * bobAmount, 1f - Mathf.Exp(-9f * dt));
+            cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, strideRoll);
         }
 
         /// <summary>Grados por unidad de ratón, con la preferencia de esta persona.</summary>
@@ -197,7 +280,7 @@ namespace SomethingWaits.Players
                 float off = Mathf.Clamp(Mathf.DeltaAngle(front, transform.eulerAngles.y), -HiddenYaw, HiddenYaw);
                 transform.rotation = Quaternion.Euler(0f, front + off, 0f);
             }
-            if (cameraPivot != null) cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            if (cameraPivot != null) cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, strideRoll);
 
             if (IsSpawned && IsOwner)
             {

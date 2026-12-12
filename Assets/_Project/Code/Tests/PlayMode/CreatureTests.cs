@@ -49,6 +49,13 @@ namespace SomethingWaits.Tests.PlayMode
             foreach (var t in Spawner.Territory)
                 Assert.AreEqual(!(t.position.z > 14f && t.position.x is > -12f and < 16f), Reaches(corridor, t.position), $"{t.name} {t.position} sin energía");
             foreach (var t in Spawner.SpawnPoints) Assert.IsTrue(Reaches(corridor, t.position), t.name);
+            Assert.GreaterOrEqual(Spawner.Ducts.Length, 12);
+            foreach (var t in Spawner.Ducts)
+            {
+                Assert.IsTrue(Reaches(corridor, t.position), $"{t.name} {t.position}: la rejilla da a un sitio alcanzable");
+                Assert.IsTrue(NavMesh.SamplePosition(t.position, out var front, 0.25f, NavMesh.AllAreas) && Mathf.Abs(front.position.y - t.position.y) < 0.2f, $"{t.name} {t.position}: cabe delante de la rejilla");
+            }
+            Assert.IsFalse(NavMesh.SamplePosition(new Vector3(0f, 3.5f, 0f), out _, 0.3f, NavMesh.AllAreas), "Los tejados no son suelo");
             Assert.IsFalse(NavMesh.SamplePosition(new Vector3(-4f, 0f, -10f), out _, 0.5f, NavMesh.AllAreas), "El conducto es un refugio");
             Assert.IsFalse(Reaches(corridor, new Vector3(0f, 0f, -28f)), "La esclusa está cerrada antes de empezar");
 
@@ -150,6 +157,18 @@ namespace SomethingWaits.Tests.PlayMode
             yield return TeleportLocal(new Vector3(0f, 0.05f, -8f));
             yield return TeleportLocal(new Vector3(0f, 0.05f, -2f));
             Assert.AreEqual(wet, field.Count, "Mojado no deja rastro");
+        }
+
+        [UnityTest]
+        public IEnumerator FollowsANoiseUpTheStairs()
+        {
+            yield return WaitGrounded();
+            foreach (string d in new[] { "Puerta_A-Escalera", "Puerta_Alta_Recepcion" }) Find<NetworkDoor>(d).ServerSetOpen(true);
+            yield return new WaitForSeconds(1.2f);
+            var agent = Spawn(new Vector3(7.6f, 0f, -22.4f), 90f);
+            yield return Frames(5);
+            StimulusService.TryEmit(StimulusType.StructureHit, new Vector3(11.0f, 4f, -22.2f), LocalClientId);
+            yield return Until(() => agent.transform.position.y > 3.7f, 16f, "Sube la escalera hasta el ruido");
         }
 
         [UnityTest]

@@ -15,6 +15,7 @@ namespace SomethingWaits.Players
         private Vector3 lastValidPosition;
         private float timer;
         private bool awaitingCorrection;
+        private float glideLeft;
 
         /// <summary>Correcciones aplicadas a este jugador (depuración y pruebas).</summary>
         public int Violations { get; private set; }
@@ -36,6 +37,7 @@ namespace SomethingWaits.Players
             if (!IsServer) return;
             lastValidPosition = position;
             timer = 0f;
+            glideLeft = 0f;
             awaitingCorrection = false;
         }
 
@@ -49,9 +51,27 @@ namespace SomethingWaits.Players
             CorrectPositionRpc(position);
         }
 
+        /// <summary>Solo host: lo lleva hasta ahí poco a poco (meterse en un escondite o salir). Si no llega, lo coloca.</summary>
+        public void ServerGlide(Vector3 position, float seconds)
+        {
+            if (!IsServer) return;
+            lastValidPosition = position;
+            awaitingCorrection = true;
+            glideLeft = seconds + 0.6f;
+            timer = 0f;
+            GlideRpc(position, seconds);
+        }
+
         private void Update()
         {
             if (!IsSpawned || !IsServer) return;
+            if (glideLeft > 0f)
+            {
+                glideLeft -= Time.deltaTime;
+                if ((transform.position - lastValidPosition).sqrMagnitude > 0.0025f) return;
+                glideLeft = 0f;
+                timer = 0f;
+            }
 
             var settings = motor.Settings;
             timer += Time.deltaTime;
@@ -95,6 +115,9 @@ namespace SomethingWaits.Players
 
             timer = 0f;
         }
+
+        [Rpc(SendTo.Owner)]
+        private void GlideRpc(Vector3 position, float seconds) => motor.GlideOwner(position, seconds);
 
         [Rpc(SendTo.Owner)]
         private void CorrectPositionRpc(Vector3 position)

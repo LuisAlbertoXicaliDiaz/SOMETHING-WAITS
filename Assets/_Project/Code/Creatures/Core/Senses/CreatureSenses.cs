@@ -47,10 +47,19 @@ namespace SomethingWaits.Creatures.Core
             noiseLoudness = loudness;
         }
 
+        /// <summary>Dentro de un conducto no ve ni huele; lo que oiga se pierde.</summary>
+        public Percepts Blind()
+        {
+            heard = false;
+            return new Percepts { Self = root.position };
+        }
+
         public Percepts Sense(float dt, CreatureBrain brain, bool arrived)
         {
             var p = new Percepts { Self = root.position, Arrived = arrived };
             Look(dt, ref p);
+            FeelLight(ref p);
+            SniffHideout(ref p);
             if (heard)
             {
                 p.Heard = true;
@@ -81,6 +90,7 @@ namespace SomethingWaits.Creatures.Core
                 if (!prey.CanBeHunted) continue;
                 if (prey.IsHidden)
                 {
+                    if (hideouts[prey.PreyId] <= clock && SeesLeakedLight(prey)) hideouts[prey.PreyId] = clock + definition.HideoutMemorySeconds;
                     if (hideouts[prey.PreyId] <= clock) continue;
                     // No la ve: recuerda dónde se ha metido y va a por ella.
                     attention[prey.PreyId] = 1.4f;
@@ -118,6 +128,41 @@ namespace SomethingWaits.Creatures.Core
 
         public bool CanSee(IPrey prey) => prey.IsHidden ? KnowsHideout(prey.PreyId) :
             Obstacles(head.position, prey.Eyes, prey.Root) == 0 || Obstacles(head.position, prey.Feet + Vector3.up * 0.5f, prey.Root) == 0;
+
+        /// <summary>Luz que sale por la rendija de un escondite, si mira hacia allí y no hay nada en medio.</summary>
+        private bool SeesLeakedLight(IPrey prey)
+        {
+            if (!prey.TryGetBeam(out _, out _, out _)) return false;
+            Vector3 to = prey.Eyes - head.position;
+            return to.magnitude <= definition.LeakedLightDistance && Vector3.Angle(root.forward, new Vector3(to.x, 0f, to.z)) <= definition.ViewHalfAngle
+                && Obstacles(head.position, prey.Eyes, prey.Root) == 0;
+        }
+
+        /// <summary>Una linterna le da de lleno: nota la luz, no quién la lleva.</summary>
+        private void FeelLight(ref Percepts p)
+        {
+            Vector3 body = root.position + Vector3.up * 0.9f;
+            foreach (var prey in PreyRegistry.All)
+            {
+                if (!prey.TryGetBeam(out var origin, out var direction, out float halfAngle)) continue;
+                Vector3 to = body - origin;
+                if (to.magnitude > definition.LitDistance || Vector3.Angle(direction, to) > halfAngle * 0.7f || Obstacles(origin, body, prey.Root) > 0) continue;
+                p.InLight = true;
+                return;
+            }
+        }
+
+        private void SniffHideout(ref Percepts p)
+        {
+            foreach (var prey in PreyRegistry.All)
+            {
+                if (!prey.IsHidden || !prey.CanBeHunted || (prey.Feet - root.position).sqrMagnitude > 1.7f * 1.7f) continue;
+                p.SmellsHidden = true;
+                p.HiddenId = prey.PreyId;
+                p.HiddenShowsLight = prey.TryGetBeam(out _, out _, out _);
+                return;
+            }
+        }
 
         private void Smell(CreatureBrain brain, ref Percepts p)
         {

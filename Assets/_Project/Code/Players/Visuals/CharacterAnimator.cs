@@ -41,6 +41,9 @@ namespace SomethingWaits.Players
         private float move;           // 0 quieto, 1 en marcha
         private float armed;
         private float down;
+        private PlayerHiding hiding;
+        private Vector3 sway, swayVelocity, lastVelocity; // inercia del tronco al arrancar, frenar y girar
+        private float lastYaw, turnRate, effort, turnStep;
         private float gestureTime = -1f;
         private int stepCount;
 
@@ -53,6 +56,8 @@ namespace SomethingWaits.Players
             rest = new Vector3[bones.Length];
             for (int i = 0; i < bones.Length; i++) rest[i] = transform.InverseTransformPoint(bones[i].position);
             lastPosition = transform.position;
+            lastYaw = transform.eulerAngles.y;
+            hiding = GetComponent<PlayerHiding>();
             if (interactor != null) interactor.RemoteUsed += PlayUse;
         }
 
@@ -79,7 +84,10 @@ namespace SomethingWaits.Players
             move = Mathf.MoveTowards(move, speed > 0.25f ? 1f : 0f, dt * 5f);
             crouch = Mathf.MoveTowards(crouch, motor.IsCrouching ? 1f : 0f, dt * 5f);
             bool fallen = vitals != null && vitals.IsDowned;
-            down = Mathf.MoveTowards(down, fallen ? 1f : 0f, dt * (fallen ? 2.6f : 1.4f));
+            var spot = hiding != null ? hiding.Moving : null;
+            bool crawling = spot != null && spot.Kind == HidingKind.Bed; // bajo la cama se entra cuerpo a tierra
+            Inertia(dt, speed);
+            down = Mathf.MoveTowards(down, fallen || crawling ? 1f : 0f, dt * (crawling ? 3.6f : fallen ? 2.6f : 1.4f));
             armed = Mathf.MoveTowards(armed, flashlight.IsEquipped && !fallen ? 1f : 0f, dt * 4f);
 
             float run = Mathf.InverseLerp(3.4f, 5f, speed);
@@ -89,7 +97,48 @@ namespace SomethingWaits.Players
             if (move > 0.5f && (phase < before || (before < 0.5f && phase >= 0.5f))) Footstep(speed, run);
 
             Pose(speed, run, stride);
+            if (spot != null && !crawling) PoseEntering(spot, hiding.Depth);
             if (down > 0f) PoseDowned(Mathf.SmoothStep(0f, 1f, down));
+        }
+
+        /// <summary>El tronco llega tarde a los cambios de marcha, y tras correr se jadea un rato.</summary>
+        private void Inertia(float dt, float speed)
+        {
+            Vector3 change = Vector3.ClampMagnitude((velocity - lastVelocity) / dt, 16f);
+            lastVelocity = velocity;
+            float yaw = Mathf.Clamp(Mathf.DeltaAngle(lastYaw, transform.eulerAngles.y) / dt, -260f, 260f);
+            lastYaw = transform.eulerAngles.y;
+            turnRate = Mathf.Lerp(turnRate, yaw, 1f - Mathf.Exp(-9f * dt));
+            var target = new Vector3(Mathf.Clamp(change.z * 1.5f, -13f, 13f), Mathf.Clamp(-turnRate * 0.07f, -15f, 15f), Mathf.Clamp(-change.x * 1.2f - turnRate * 0.02f * speed, -10f, 10f));
+            float step = Mathf.Min(dt, 1f / 30f);
+            swayVelocity += ((target - sway) * 90f - swayVelocity * 13f) * step;
+            sway += swayVelocity * step;
+            effort = Mathf.MoveTowards(effort, speed > 4.2f ? 1f : 0f, dt * (speed > 4.2f ? 0.22f : 0.12f));
+            // Girar parado también mueve los pies.
+            turnStep = Mathf.MoveTowards(turnStep, speed < 0.3f && Mathf.Abs(turnRate) > 35f ? 1f : 0f, dt * 5f);
+            if (turnStep > 0.1f) phase = Mathf.Repeat(phase + Mathf.Abs(turnRate) * 0.0042f * dt, 1f);
+        }
+
+        /// <summary>Tira de la puerta, se encoge al pasar y se queda pegado al fondo. Al salir, al revés.</summary>
+        private void PoseEntering(HidingSpot spot, float depth)
+        {
+            float pull = Mathf.Sin(Mathf.Clamp01(depth / 0.45f) * Mathf.PI), tuck = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.30f, 0.85f, depth));
+            bool bin = spot.Kind == HidingKind.Bin;
+            Vector3 handle = transform.InverseTransformPoint(spot.transform.TransformPoint(bin ? new Vector3(0.25f, 1.05f, -0.42f) : new Vector3(0.26f, 1.1f, -0.40f)));
+            Vector3 chest = Local(CharacterBone.Chest);
+            Vector3 right = Vector3.Lerp(Local(CharacterBone.RightHand), handle, pull), left = Local(CharacterBone.LeftHand);
+            right = Vector3.Lerp(right, chest + new Vector3(0.10f, -0.06f, 0.24f), tuck * (1f - armed));
+            left = Vector3.Lerp(left, chest + new Vector3(-0.10f, -0.02f, 0.24f), tuck);
+            Solve(CharacterBone.RightUpperArm, right, new Vector3(0.7f, -0.8f, -0.55f));
+            Solve(CharacterBone.LeftUpperArm, left, new Vector3(-0.7f, -0.55f, -0.8f));
+            if (!bin) return;
+            // Sube las rodillas para pasar por encima del borde.
+            float climb = Mathf.Sin(Mathf.Clamp01(depth) * Mathf.PI);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var leg = side < 0f ? CharacterBone.LeftUpperLeg : CharacterBone.RightUpperLeg;
+                Solve(leg, Vector3.Lerp(Local(leg + 2), Local(CharacterBone.Hips) + new Vector3(side * 0.14f, -0.42f, 0.16f), climb), new Vector3(side * 0.2f, 0.1f, 1f));
+            }
         }
 
         /// <summary>Boca abajo, apoyado en los antebrazos; al arrastrarse tira alternando los brazos.</summary>
@@ -119,32 +168,33 @@ namespace SomethingWaits.Players
 
         private void Pose(float speed, float run, float stride)
         {
-            float breathe = Mathf.Sin(Time.time * 1.7f + transform.position.x);
+            float breathe = Mathf.Sin(Time.time * Mathf.Lerp(1.7f, 2.2f, effort) + transform.position.x) * (1f + effort * 2.4f);
+            float idle = (1f - move) * (1f - crouch), shift = (Mathf.PerlinNoise(Time.time * 0.16f, transform.position.z) - 0.5f) * 2f * idle;
             float bob = Mathf.Cos(phase * Mathf.PI * 4f) * Mathf.Lerp(0.022f, 0.045f, run) * move;
-            float sway = Mathf.Sin(phase * Mathf.PI * 2f);
+            float wave = Mathf.Sin(phase * Mathf.PI * 2f);
 
             // ---- Cadera y tronco ----
             Vector3 dir = speed > 0.05f ? new Vector3(velocity.x, 0f, velocity.z) / speed : Vector3.forward;
             float drop = 0.60f * crouch + Mathf.Lerp(0.02f, 0.06f, run) * move + 0.012f;
-            Vector3 hips = rest[0] + new Vector3(sway * 0.018f * move, -drop - bob + breathe * 0.003f, -0.14f * crouch);
+            Vector3 hips = rest[0] + new Vector3(wave * 0.018f * move + shift * 0.035f, -drop - bob + breathe * 0.003f, -0.14f * crouch);
             float lean = Mathf.Lerp(3f, 13f, run) * move + 34f * crouch;
-            float hipYaw = sway * Mathf.Lerp(5f, 9f, run) * move * Mathf.Abs(dir.z);
-            Set(CharacterBone.Hips, hips, Quaternion.Euler(lean * 0.35f, hipYaw, -dir.x * 4f * move));
+            float hipYaw = wave * Mathf.Lerp(5f, 9f, run) * move * Mathf.Abs(dir.z);
+            Set(CharacterBone.Hips, hips, Quaternion.Euler(lean * 0.35f + sway.x * 0.4f, hipYaw + sway.y * 0.35f, -dir.x * 4f * move + sway.z * 0.5f - shift * 2.5f));
 
             float pitch = Mathf.Clamp(motor.AimPitch, -75f, 75f);
-            Quaternion spine = Quaternion.Euler(lean * 0.6f + pitch * 0.12f, -hipYaw * 0.3f, 0f);
-            Quaternion chest = Quaternion.Euler(lean * 0.75f + pitch * 0.28f + breathe * 0.6f, -hipYaw, 0f);
+            Quaternion spine = Quaternion.Euler(lean * 0.6f + pitch * 0.12f + sway.x * 0.7f, -hipYaw * 0.3f + sway.y * 0.7f, sway.z * 0.8f + shift * 2f);
+            Quaternion chest = Quaternion.Euler(lean * 0.75f + pitch * 0.28f + breathe * 0.8f + sway.x, -hipYaw + sway.y, sway.z);
             Rotate(CharacterBone.Spine, spine);
             Rotate(CharacterBone.Chest, chest);
             Rotate(CharacterBone.Neck, Quaternion.Euler(lean * 0.3f + pitch * 0.55f, 0f, 0f));
-            Rotate(CharacterBone.Head, Quaternion.Euler(pitch * 0.85f, 0f, 0f));
+            Rotate(CharacterBone.Head, Quaternion.Euler(pitch * 0.85f - sway.x * 0.35f, -sway.y * 0.5f + (Mathf.PerlinNoise(Time.time * 0.22f, 7f + transform.position.x) - 0.5f) * 16f * idle, -sway.z * 0.4f));
 
             // ---- Piernas ----
             Leg(CharacterBone.LeftUpperLeg, phase, dir, stride, run, -1f);
             Leg(CharacterBone.RightUpperLeg, Mathf.Repeat(phase + 0.5f, 1f), dir, stride, run, 1f);
 
             // ---- Brazos ----
-            float swing = sway * Mathf.Lerp(0.16f, 0.30f, run) * move;
+            float swing = wave * Mathf.Lerp(0.16f, 0.30f, run) * move;
             Vector3 left = ArmTarget(-1f, swing, run, breathe);
             Vector3 right = ArmTarget(1f, -swing, run, breathe);
             Vector3 grip = transform.InverseTransformPoint(handRig.Grip.position);
@@ -199,7 +249,7 @@ namespace SomethingWaits.Players
             }
 
             Vector3 stand = rest[(int)upper + 2] + new Vector3(side * 0.035f * crouch, 0f, side * -0.11f * crouch + 0.02f);
-            Vector3 foot = stand + (dir * along + Vector3.up * lift) * move;
+            Vector3 foot = stand + (dir * along + Vector3.up * lift) * move + Vector3.up * (lift * 0.55f * turnStep * (1f - move));
             float toe = roll * move * Mathf.Sign(dir.z + 0.01f);
             foot.y += Mathf.Max(0f, Mathf.Sin(toe * Mathf.Deg2Rad)) * 0.11f; // el talón sube al rodar sobre la punta
 
@@ -256,7 +306,8 @@ namespace SomethingWaits.Players
         {
             stepCount++;
             if (feetAudio == null) return;
-            float volume = Mathf.Lerp(Mathf.Lerp(0.35f, 0.8f, run), 0.10f, crouch) * Mathf.Clamp01(speed / 1.5f);
+            float volume = Mathf.Lerp(Mathf.Lerp(0.16f, 0.30f, run), 0.04f, crouch) * Mathf.Clamp01(speed / 1.5f);
+            feetAudio.pitch = 0.94f + 0.12f * Mathf.PerlinNoise(stepCount * 0.73f, 4f);
             feetAudio.PlayOneShot(ProceduralSounds.Footstep(stepCount * 5 + (stepCount >> 2)), volume);
         }
     }

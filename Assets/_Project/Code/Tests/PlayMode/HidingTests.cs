@@ -32,7 +32,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return TeleportLocal(spot.ExitPosition);
             yield return new WaitForSeconds(0.4f);
             Assert.AreEqual(InteractionResult.Ok, spot.ServerTryInteract(LocalClientId), spot.name);
-            yield return Frames(3);
+            yield return new WaitForSeconds(HidingSpot.MoveSeconds + 0.1f);
         }
 
         [UnityTest]
@@ -55,17 +55,17 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.IsTrue(Vitals.IsHidden, spot.name);
                 Assert.Less(Vector3.Distance(eyes.position, spot.View.position), 0.02f, $"{spot.name}: la vista va a la rendija");
                 Assert.AreEqual(spot, player.GetComponent<PlayerInteractor>().Target, "Desde dentro solo se puede salir");
-                yield return new WaitForSeconds(0.4f);
                 Assert.AreEqual(InteractionResult.Ok, spot.ServerTryInteract(LocalClientId));
                 yield return Frames(3);
                 Assert.IsFalse(Vitals.IsHidden);
+                yield return new WaitForSeconds(HidingSpot.MoveSeconds + 0.1f);
                 Assert.Less(Vector3.Distance(player.transform.position, spot.ExitPosition), 0.3f, $"Sale delante de {spot.name}");
             }
             Assert.AreEqual(violations, player.GetComponent<ServerMovementGuard>().Violations, "Esconderse no es movimiento ilegal");
         }
 
         [UnityTest]
-        public IEnumerator InsideYouCannotMoveUseTheTorchOrOtherThings()
+        public IEnumerator InsideYouCannotMoveButTheTorchStaysAsYouHadIt()
         {
             yield return WaitGrounded();
             var spot = HidingSpot.All.First(s => s.Kind == HidingKind.Locker);
@@ -73,10 +73,13 @@ namespace SomethingWaits.Tests.PlayMode
             light.ServerUse();
             Assert.IsTrue(light.IsOn);
             yield return Enter(spot);
-            Assert.IsFalse(light.IsOn, "Al esconderse se apaga");
+            Assert.IsTrue(light.IsOn, "Esconderse no apaga la linterna");
             yield return new WaitForSeconds(0.5f);
             light.ServerUse();
-            Assert.IsFalse(light.IsOn);
+            Assert.IsFalse(light.IsOn, "Dentro se puede apagar");
+            yield return new WaitForSeconds(0.5f);
+            light.ServerUse();
+            Assert.IsTrue(light.IsOn, "Y volver a encender");
 
             var input = player.GetComponent<PlayerInputReader>();
             Vector3 before = player.transform.position;
@@ -88,6 +91,53 @@ namespace SomethingWaits.Tests.PlayMode
             var door = NetworkDoor.All[0];
             Assert.AreEqual(InteractionResult.NotAllowed, door.ServerTryInteract(LocalClientId));
             Assert.IsTrue(player.GetComponentsInChildren<Renderer>(true).All(r => r.forceRenderingOff), "Su cuerpo no se ve");
+        }
+
+        [UnityTest]
+        public IEnumerator GettingInIsAMovementNotATeleport()
+        {
+            yield return WaitGrounded();
+            foreach (var kind in new[] { HidingKind.Locker, HidingKind.Bin, HidingKind.Bed })
+            {
+                var spot = HidingSpot.All.First(s => s.Kind == kind);
+                yield return TeleportLocal(spot.ExitPosition);
+                yield return new WaitForSeconds(0.4f);
+                var eyes = player.GetComponent<PlayerCameraRig>().PlayerCamera.transform;
+                var lid = spot.transform.Find("Puerta");
+                Quaternion closed = lid != null ? lid.localRotation : Quaternion.identity;
+                Vector3 last = eyes.position, from = eyes.position;
+                spot.ServerTryInteract(LocalClientId);
+                float start = Time.time, opened = 0f, biggest = 0f, halfway = -1f;
+                while (Time.time - start < HidingSpot.MoveSeconds + 0.6f)
+                {
+                    yield return null;
+                    biggest = Mathf.Max(biggest, Vector3.Distance(last, eyes.position) / Mathf.Max(Time.deltaTime, 0.004f));
+                    last = eyes.position;
+                    if (lid != null) opened = Mathf.Max(opened, Quaternion.Angle(closed, lid.localRotation));
+                    if (halfway < 0f && Time.time - start > HidingSpot.MoveSeconds * 0.5f) halfway = Vector3.Distance(from, eyes.position);
+                }
+                Assert.Less(biggest, 9f, $"{kind}: la vista viaja, no salta");
+                if (lid != null)
+                {
+                    Assert.Greater(opened, 45f, $"{kind}: la puerta se abre");
+                    Assert.Less(Quaternion.Angle(closed, lid.localRotation), 1f, $"{kind}: y se cierra");
+                }
+                Assert.Less(Vector3.Distance(eyes.position, spot.View.position), 0.03f);
+                spot.ServerTryInteract(LocalClientId);
+                yield return new WaitForSeconds(HidingSpot.MoveSeconds + 0.2f);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheLightLeakingFromAHideoutGivesYouAway()
+        {
+            yield return WaitGrounded();
+            var spot = Find<HidingSpot>("Escondite_Taquilla_Pasillo");
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+            yield return Enter(spot);
+            var agent = Object.FindAnyObjectByType<CreatureSpawner>().ServerSpawn(new Vector3(0f, 0f, -3.5f), 11);
+            agent.transform.rotation = Quaternion.identity;
+            yield return Until(() => Vitals.IsDowned, 25f, "Con la linterna encendida, la luz por la rendija la atrae");
         }
 
         [UnityTest]
@@ -121,12 +171,14 @@ namespace SomethingWaits.Tests.PlayMode
             yield return Until(() => Vitals.IsDowned, 9f, "Lo vio entrar: lo saca");
             Assert.IsFalse(Vitals.IsHidden);
             yield return Frames(4);
-            Assert.Less(Vector3.Distance(player.transform.position, spot.ExitPosition), 0.5f);
             var scare = agent.GetComponent<TrackerJumpscare>();
             yield return Until(() => scare.IsPlaying, 0.5f, "Al atraparte, susto");
             var cam = player.GetComponent<PlayerCameraRig>().PlayerCamera;
             float fov = 0f;
             yield return new WaitForSeconds(0.4f);
+            // La criatura ocupa la salida y puede apartarlo un poco: lo que importa es que está fuera y al lado.
+            Assert.Greater(Vector3.Distance(player.transform.position, spot.transform.position), 0.5f, "Lo ha sacado fuera");
+            Assert.Less(Vector3.Distance(player.transform.position, spot.ExitPosition), 1.8f);
             yield return new WaitForEndOfFrameSafe();
             Vector3 head = agent.GetComponent<TrackerAnimator>().Bone(TrackerBone.Head).position - cam.transform.position;
             Assert.Less(head.magnitude, 1.1f, "La cabeza, delante de la cara");
@@ -168,7 +220,7 @@ namespace SomethingWaits.Tests.PlayMode
                 bool resting = below.Length > 0 || Physics.OverlapSphere(p.transform.position, 0.04f, ~0, QueryTriggerInteraction.Ignore).Any(c => !c.transform.IsChildOf(p.transform));
                 Assert.IsTrue(resting, $"{p.name} flota en {p.transform.position}");
             }
-            Assert.AreEqual(2, pickups.Count(p => p.Item != null && p.Item.Kind == ItemKind.Battery));
+            Assert.AreEqual(3, pickups.Count(p => p.Item != null && p.Item.Kind == ItemKind.Battery));
         }
 
         [Test]

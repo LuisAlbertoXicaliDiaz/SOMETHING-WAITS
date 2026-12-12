@@ -235,7 +235,7 @@ namespace SomethingWaits.UI
             }
             if (ThreatSense.IsScaring) return;
             bool hidden = local != null && HidingSpot.Of(local.OwnerClientId) != null;
-            if (local != null) HidingHud.Draw(local.OwnerClientId);
+            if (local != null && local.TryGetComponent(out PlayerHiding hiding)) HidingHud.Draw(hiding.Spot != null ? hiding.Spot : hiding.Moving, hiding.Depth);
             VitalsHud.Draw(local);
             DrawSessionInfo(nm, identity);
             if (LabMission.Instance != null) DrawObjective(LabMission.Instance, local != null && local.GetComponent<PlayerVitals>().IsDowned);

@@ -59,7 +59,7 @@ namespace SomethingWaits.Missions
         public static string Describe(MissionStage stage, int inside, int connected) => stage switch
         {
             MissionStage.Briefing => "Autoriza la entrada en la consola de seguridad",
-            MissionStage.FindFuse => "Encuentra el fusible en el laboratorio principal",
+            MissionStage.FindFuse => "Encuentra el fusible: puede estar en cualquier sala",
             MissionStage.DeliverFuse => "Lleva el fusible a la sala del generador",
             MissionStage.StartGenerator => "Arranca el generador",
             MissionStage.RestoreSystems => "Restablece los sistemas del laboratorio",
