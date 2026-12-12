@@ -10,7 +10,7 @@
 | 1. Controlador y red | **Implementado** | EditMode 35/35 · PlayMode 4/4 | **Parcial**: 2 jugadores conectan y se ven (usuario, MPPM). Resto de §4 sin confirmar |
 | 2. Interacción | **Implementado** | EditMode 42/42 · PlayMode 11/11 | **Hecha**: el usuario confirma que todo funciona (MPPM, 2 jugadores) |
 | 3. Inventario | **Implementado, corregido** (§13) | EditMode 51/51 · PlayMode 19/19 (tras la corrección: ver Hito 5) | **Parcial**: funciona (usuario); recoger era difícil → corregido (§10). Los objetos del handoff (§13) están sin probar a mano |
-| 4. Linterna y batería | **Implementado, corregido** (§13) | EditMode 57/57 · PlayMode 24/24 (tras la corrección: ver Hito 5) | **Pendiente** (§12) |
+| 4. Linterna y batería | **Implementado, corregido** (§13, §16) | EditMode 57/57 · PlayMode 24/24 (tras la corrección: ver Hito 5) | **Pendiente** (§12) |
 | 5. Estímulos (+ corrección 3-4) | **Implementado** | EditMode 81/81 · PlayMode 35/35 | **Pendiente** (§15) |
 | 6. Greybox | Pendiente | — | — |
 | 7. Misión y extracción | Pendiente | — | — |
@@ -204,7 +204,7 @@ Sin arte final (excluido en la Fase 1); solo legibilidad y ambiente del greybox:
 - Por debajo del 20 % la luz se debilita (hasta el 45 %); por debajo del 8 % parpadea; a 0 se apaga sola y no se enciende ("Sin batería: pulsa R para cambiarla").
 - R (o usar la Batería) gasta una batería **al empezar** y tarda 3 s; durante el cambio la linterna está apagada y no se enciende; al terminar queda al 100 %. Con la linterna casi llena (≥ 99 %) no gasta la batería ("La linterna ya está cargada"); sin baterías avisa ("No tienes baterías"). *(Corregido en el Hito 5; antes era instantáneo.)*
 - Solo funciona si el jugador lleva el objeto Linterna: al soltarla se apaga, y si se suelta durante un cambio de batería, el cambio se cancela y la batería se pierde.
-- Sombras solo en la linterna propia (coste de render con varios jugadores); los demás ven el haz sin sombras.
+- Todas las linternas proyectan sombras (la propia suaves, las ajenas duras) para que la luz no atraviese paredes. Falta medir el coste con 6 jugadores.
 
 **Parámetros de prototipo** (`Data/Players/FlashlightSettings_Prototype.asset`):
 
@@ -216,7 +216,8 @@ Sin arte final (excluido en la Fase 1); solo legibilidad y ambiente del greybox:
 | Umbral bajo / crítico | 20 % / 8 % | Claude Code (provisional) |
 | Intensidad mínima antes de apagarse | 45 % | Claude Code (provisional) |
 | Recarga por batería | 100 % | Claude Code (provisional) |
-| Alcance / ángulo / intensidad | 18 m / 55° / 8 | Claude Code (provisional) |
+| Alcance / ángulo / intensidad | 24 m / 65° / 120 (antes 18 m / 55° / 8, §16) | Claude Code (provisional) |
+| Distancia de plena potencia | 8 m (más cerca, el foco baja para no quemar la imagen) | Claude Code (provisional) |
 
 **Escena:** la sala del norte (tras las tres puertas) tiene techo y la luz ambiente es más baja: bajo techo está a oscuras y hace falta la linterna. Al aire libre ilumina el sol de atardecer.
 
@@ -302,3 +303,33 @@ Los ids de red cambian (Linterna 1, Batería 2, Llave 3, Fusible 4). Los assets 
 - [ ] Recoger → *Recoger 5*; soltar → *Soltar 5*; generador → *Maquinaria 45*; panel metálico → *Golpe estructura 35*; interruptor → *Interruptor 6*.
 - [ ] Hablar por un chat de voz externo o pulsar teclas no relacionadas no genera estímulos.
 - [ ] En el cliente, F2 indica que solo está disponible en el host.
+
+## 16. Corrección tras la prueba del Hito 4: la luz se ve poco
+
+**Problema (usuario):** la linterna alumbra, pero el otro jugador no ve la luz; además, la diferencia entre encendida y apagada es mínima.
+
+**Causa:**
+- La luz sí se replicaba, pero un foco solo ilumina superficies. La linterna ajena no tenía lente ni haz visible, así que de frente o de lado no se veía nada.
+- La niebla gris azulada, el ambiente y los reflejos de entorno aclaraban los interiores sin necesidad de linterna, y el foco era débil a distancia.
+
+**Corrección:**
+- `FlashlightVisuals`: los demás jugadores ven el cuerpo de la linterna, la lente encendida, un halo al mirarla de frente y el haz en el aire (se acorta al chocar con una pared). El propietario no lo ve para que no tape su cámara. Solo presentación: lee el estado que replica el host.
+- Foco más potente, que se adapta al apuntar de cerca; mapeo de tonos neutro y resplandor suave (`PostProcess_Prototype`).
+- Ambiente, niebla y luz exterior más oscuros; sin reflejos de entorno.
+
+**Medición** (brillo medio, 0–255, que gana el 5 % de píxeles que más cambian al encender):
+
+| Situación | Antes | Después |
+|---|---:|---:|
+| Linterna ajena de frente, a 6 m | 0.5 | 43.3 |
+| Linterna ajena de lado | 2.4 | 85.3 |
+| Linterna ajena sobre una pared | 25.4 | 125.0 |
+| Linterna propia en la sala del norte | 4.3 | 88.3 |
+| Linterna propia ante el túnel | 163.8 (quemada) | 152.7 |
+
+**Tests nuevos:** `FlashlightVisualTests` (5) renderiza y mide estos casos. Necesitan tarjeta gráfica: `-Platform PlayMode -Graphics`; sin ella se omiten. El jugador ajeno se **simula** dentro del host; la vista desde un cliente real queda por confirmar a mano.
+
+**Por confirmar con 2 jugadores:**
+- [ ] El host ve la linterna del cliente y el cliente la del host: de frente, de lado y por detrás (la mancha en la pared).
+- [ ] La sala del norte y el túnel están oscuros sin linterna y se recorren bien con ella.
+- [ ] El exterior, sin linterna, permite orientarse.

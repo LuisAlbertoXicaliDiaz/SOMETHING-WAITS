@@ -4,6 +4,8 @@
     "references": [
         "SomethingWaits.Core",
         "SomethingWaits.DebugTools",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime",
         "SomethingWaits.Net",
         "SomethingWaits.World",
         "SomethingWaits.Players",

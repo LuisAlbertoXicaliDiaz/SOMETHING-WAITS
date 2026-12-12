@@ -18,10 +18,12 @@ namespace SomethingWaits.Players
         [Min(0f)] public float ToggleCooldownSeconds = 0.15f;
 
         [Header("Luz")]
-        [Min(1f)] public float Range = 18f;
-        [Range(10f, 120f)] public float SpotAngle = 55f;
-        [Range(5f, 110f)] public float InnerSpotAngle = 30f;
-        [Min(0f)] public float Intensity = 8f;
+        [Min(1f)] public float Range = 24f;
+        [Range(10f, 120f)] public float SpotAngle = 65f;
+        [Range(5f, 110f)] public float InnerSpotAngle = 25f;
+        [Min(0f)] public float Intensity = 120f;
+        [Tooltip("Al apuntar a algo más cerca de esta distancia, el foco baja para no quemar la imagen (solo presentación).")]
+        [Min(0.1f)] public float FullPowerDistance = 8f;
         public Color Color = new Color(1f, 0.95f, 0.85f);
         [Range(0.1f, 1f)] public float DimmedIntensityFactor = 0.45f;
     }

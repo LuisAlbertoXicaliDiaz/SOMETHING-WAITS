@@ -18,9 +18,10 @@ MonoBehaviour:
   CriticalThreshold: 0.08
   RechargeAmount: 1
   ToggleCooldownSeconds: 0.15
-  Range: 18
-  SpotAngle: 55
-  InnerSpotAngle: 30
-  Intensity: 8
+  Range: 24
+  SpotAngle: 65
+  InnerSpotAngle: 25
+  Intensity: 120
+  FullPowerDistance: 8
   Color: {r: 1, g: 0.95, b: 0.85, a: 1}
   DimmedIntensityFactor: 0.45

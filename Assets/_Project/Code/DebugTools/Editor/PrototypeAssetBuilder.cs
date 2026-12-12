@@ -11,6 +11,8 @@ using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 namespace SomethingWaits.DebugTools.Editor
@@ -47,7 +49,7 @@ namespace SomethingWaits.DebugTools.Editor
         private static readonly Color RampColor = new Color(0.40f, 0.38f, 0.34f);
         private static readonly Color CrateColor = new Color(0.52f, 0.40f, 0.26f);
         private static readonly Color MarkingColor = new Color(0.85f, 0.70f, 0.25f);
-        private static readonly Color FogColor = new Color(0.11f, 0.12f, 0.15f);
+        private static readonly Color FogColor = new Color(0.05f, 0.056f, 0.072f);
 
         private static ItemCatalog catalog;
         private static ItemDefinition flashlightItem, batteryItem, keyItem, fuseItem;
@@ -234,6 +236,7 @@ namespace SomethingWaits.DebugTools.Editor
                 cam.fieldOfView = 70f;
                 cam.clearFlags = CameraClearFlags.SolidColor;
                 cam.backgroundColor = FogColor;
+                cam.GetUniversalAdditionalCameraData().renderPostProcessing = true;
                 cam.enabled = false;
                 var listener = pivot.AddComponent<AudioListener>();
                 listener.enabled = false;
@@ -275,6 +278,7 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(flashlight, "settings", flashlightSettings);
                 SetRef(flashlight, "beam", beam);
                 SetRef(flashlight, "audioSource", flashlightAudio);
+                BuildFlashlightVisuals(root, beamGo.transform);
 
                 var inventory = root.AddComponent<PlayerInventory>();
                 SetRef(inventory, "catalog", catalog);
@@ -293,6 +297,67 @@ namespace SomethingWaits.DebugTools.Editor
             }
         }
 
+        /// <summary>Linterna visible para los demás jugadores: cuerpo, lente, halo y haz.</summary>
+        private static void BuildFlashlightVisuals(GameObject root, Transform beam)
+        {
+            // Delante de la cápsula (radio 0.35): el foco queda dentro del cuerpo y no se vería.
+            var model = new GameObject("Model");
+            model.transform.SetParent(beam, false);
+            model.transform.localPosition = new Vector3(0.04f, 0f, 0.22f);
+
+            var tube = VisualPart(PrimitiveType.Cylinder, "Tube", model.transform, Vector3.zero, new Vector3(0.09f, 0.11f, 0.09f));
+            tube.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            Tint(tube, new Color(0.22f, 0.24f, 0.28f));
+
+            var lens = VisualPart(PrimitiveType.Sphere, "Lens", model.transform, new Vector3(0f, 0f, 0.11f), new Vector3(0.085f, 0.085f, 0.03f));
+            lens.GetComponent<Renderer>().sharedMaterial = GlowMaterial("Flashlight_Lens", "Universal Render Pipeline/Unlit", "_BaseColor", new Color(6f, 5.6f, 4.8f), 0f);
+
+            var halo = VisualPart(PrimitiveType.Quad, "Halo", model.transform, new Vector3(0f, 0f, 0.14f), Vector3.one * 1.8f);
+            halo.GetComponent<Renderer>().sharedMaterial = GlowMaterial("Flashlight_Halo", "SomethingWaits/LightGlow", "_Color", new Color(1f, 0.93f, 0.8f), 0f);
+
+            var shaft = new GameObject("Beam", typeof(MeshFilter), typeof(MeshRenderer));
+            shaft.transform.SetParent(model.transform, false);
+            shaft.transform.localPosition = new Vector3(0f, 0f, 0.12f);
+            var shaftRenderer = shaft.GetComponent<Renderer>();
+            shaftRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            shaftRenderer.receiveShadows = false;
+            shaftRenderer.sharedMaterial = GlowMaterial("Flashlight_Beam", "SomethingWaits/LightGlow", "_Color", new Color(1f, 0.93f, 0.8f), 1f);
+
+            var visuals = root.AddComponent<FlashlightVisuals>();
+            SetRef(visuals, "model", model);
+            SetRef(visuals, "lens", lens.GetComponent<Renderer>());
+            SetRef(visuals, "halo", halo.GetComponent<Renderer>());
+            SetRef(visuals, "beam", shaft.GetComponent<MeshFilter>());
+        }
+
+        private static GameObject VisualPart(PrimitiveType type, string name, Transform parent, Vector3 position, Vector3 scale)
+        {
+            var part = GameObject.CreatePrimitive(type);
+            part.name = name;
+            Object.DestroyImmediate(part.GetComponent<Collider>());
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = position;
+            part.transform.localScale = scale;
+            part.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            return part;
+        }
+
+        private static Material GlowMaterial(string name, string shader, string colorProperty, Color color, float beam)
+        {
+            EnsureFolder(MaterialFolder);
+            string path = $"{MaterialFolder}/{name}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find(shader));
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.SetColor(colorProperty, color);
+            if (mat.HasProperty("_Beam")) mat.SetFloat("_Beam", beam);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
         private static void BuildNetworkTestScene(GameObject playerPrefab, GameObject pickupPrefab)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -300,8 +365,8 @@ namespace SomethingWaits.DebugTools.Editor
 
             var light = new GameObject("Directional Light").AddComponent<Light>();
             light.type = LightType.Directional;
-            light.intensity = 0.6f;
-            light.color = new Color(0.78f, 0.82f, 0.95f);
+            light.intensity = 0.5f; // noche: se orienta uno sin linterna, pero la linterna se nota
+            light.color = new Color(0.62f, 0.72f, 0.95f);
             light.shadows = LightShadows.Soft;
             light.transform.rotation = Quaternion.Euler(38f, -35f, 0f);
 
@@ -651,18 +716,45 @@ namespace SomethingWaits.DebugTools.Editor
 
         // ---------------- Ambiente del greybox ----------------
 
+        /// <summary>Mapeo de tonos (la linterna no quema lo cercano) y resplandor suave en las fuentes de luz.</summary>
+        private static VolumeProfile PostProcessProfile()
+        {
+            const string path = "Assets/_Project/Data/World/PostProcess_Prototype.asset";
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+            if (profile != null) return profile;
+            profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, path);
+            var tone = profile.Add<Tonemapping>();
+            tone.mode.Override(TonemappingMode.Neutral);
+            var bloom = profile.Add<Bloom>();
+            bloom.threshold.Override(1.1f);
+            bloom.intensity.Override(0.35f);
+            bloom.scatter.Override(0.6f);
+            AssetDatabase.AddObjectToAsset(tone, profile);
+            AssetDatabase.AddObjectToAsset(bloom, profile);
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
+            return profile;
+        }
+
         private static void SetupAtmosphere()
         {
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
             // Ambiente bajo: al aire libre ilumina el sol; bajo techo hace falta la linterna (Hito 4).
-            RenderSettings.ambientSkyColor = new Color(0.17f, 0.19f, 0.24f);
-            RenderSettings.ambientEquatorColor = new Color(0.10f, 0.11f, 0.13f);
-            RenderSettings.ambientGroundColor = new Color(0.04f, 0.04f, 0.05f);
+            RenderSettings.ambientSkyColor = new Color(0.13f, 0.145f, 0.18f);
+            RenderSettings.ambientEquatorColor = new Color(0.09f, 0.10f, 0.125f);
+            RenderSettings.ambientGroundColor = new Color(0.045f, 0.047f, 0.06f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = FogColor;
             RenderSettings.fogDensity = 0.035f;
+            // Sin reflejos de entorno: aclaraban los interiores aunque no hubiera luz.
+            RenderSettings.reflectionIntensity = 0f;
+
+            var volume = new GameObject("PostProcess").AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.sharedProfile = PostProcessProfile();
         }
 
         /// <summary>Material con cuadrícula de 1 m (textura generada) para leer distancias y velocidad.</summary>

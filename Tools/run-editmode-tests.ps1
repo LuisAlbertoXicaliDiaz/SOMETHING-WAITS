@@ -3,11 +3,15 @@
 #   powershell -ExecutionPolicy Bypass -File Tools\run-editmode-tests.ps1                    (EditMode)
 #   powershell -ExecutionPolicy Bypass -File Tools\run-editmode-tests.ps1 -Platform PlayMode
 #   powershell -ExecutionPolicy Bypass -File Tools\run-editmode-tests.ps1 -BuildPrototypeAssets
+#   powershell -ExecutionPolicy Bypass -File Tools\run-editmode-tests.ps1 -Platform PlayMode -Graphics   (incluye los tests de imagen)
+#   ... -Filter FlashlightVisualTests   (solo los tests cuyo nombre coincida)
 # Requisito: el proyecto NO debe estar abierto en el Editor.
 param(
     [ValidateSet("EditMode", "PlayMode")]
     [string]$Platform = "EditMode",
     [switch]$BuildPrototypeAssets,
+    [switch]$Graphics,
+    [string]$Filter = "",
     [string]$UnityPath = "C:\Program Files\Unity\Hub\Editor\6000.6.2f1\Editor\Unity.exe"
 )
 
@@ -53,13 +57,16 @@ if ($BuildPrototypeAssets) {
 }
 
 Write-Host "Ejecutando tests $Platform (puede tardar varios minutos)..."
-$p = Start-Process -FilePath $UnityPath -PassThru -NoNewWindow -ArgumentList @(
-    "-batchmode", "-nographics",
+$testArgs = @(
+    "-batchmode",
     "-projectPath", "`"$root`"",
     "-runTests", "-testPlatform", $Platform,
     "-testResults", "`"$results`"",
     "-logFile", "`"$log`""
 )
+if (-not $Graphics) { $testArgs += "-nographics" }
+if ($Filter) { $testArgs += @("-testFilter", "`"$Filter`"") }
+$p = Start-Process -FilePath $UnityPath -PassThru -NoNewWindow -ArgumentList $testArgs
 $null = $p.Handle
 $p.WaitForExit()
 

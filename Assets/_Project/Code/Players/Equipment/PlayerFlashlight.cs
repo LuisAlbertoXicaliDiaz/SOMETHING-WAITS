@@ -29,6 +29,7 @@ namespace SomethingWaits.Players
         private float lastToggleTime = float.NegativeInfinity;
         private float pendingRecharge;
         private float flickerSeed;
+        private float nearFactor = -1f;
 
         public FlashlightSettings Settings => settings;
         public bool IsOn => isOn.Value;
@@ -39,6 +40,8 @@ namespace SomethingWaits.Players
         public bool IsLow => Charge01 < settings.LowThreshold;
         public bool IsCritical => Charge01 < settings.CriticalThreshold;
         public Light Beam => beam;
+        /// <summary>Potencia visible 0–1 según la batería (incluye atenuación y parpadeo).</summary>
+        public float Power01 { get; private set; } = 1f;
 
         private void Awake()
         {
@@ -64,8 +67,8 @@ namespace SomethingWaits.Players
                 isOn.Value = false;
                 rechargeRemaining.Value = 0f;
             }
-            // Sombras solo en la linterna propia (coste de render con varios jugadores).
-            if (beam != null) beam.shadows = IsOwner ? LightShadows.Soft : LightShadows.None;
+            // Todas con sombras para que la luz no atraviese paredes; las ajenas, duras (más baratas).
+            if (beam != null) beam.shadows = IsOwner ? LightShadows.Soft : LightShadows.Hard;
             isOn.OnValueChanged += OnToggled;
             ApplyLight();
         }
@@ -123,7 +126,11 @@ namespace SomethingWaits.Players
             if (beam == null) return;
             bool on = isOn.Value && Charge01 > 0f;
             beam.enabled = on;
-            if (!on) return;
+            if (!on)
+            {
+                nearFactor = -1f; // al encender se adapta al instante
+                return;
+            }
 
             float factor = FlashlightModel.IntensityFactor(Charge01, settings.LowThreshold, settings.DimmedIntensityFactor);
             if (IsCritical)
@@ -132,7 +139,22 @@ namespace SomethingWaits.Players
                 float n = Mathf.PerlinNoise(Time.time * 9f, flickerSeed);
                 if (n < 0.32f) factor *= 0.15f;
             }
-            beam.intensity = settings.Intensity * factor;
+            Power01 = factor;
+            beam.intensity = settings.Intensity * factor * NearFactor();
+        }
+
+        /// <summary>
+        /// La luz cae con el cuadrado de la distancia: con potencia para ver lejos, lo cercano se quemaría.
+        /// Se reduce al apuntar de cerca, como hace el ojo al adaptarse. No afecta a la batería ni al cono lógico.
+        /// </summary>
+        private float NearFactor()
+        {
+            float distance = settings.FullPowerDistance;
+            var t = beam.transform;
+            if (Physics.Raycast(t.position, t.forward, out var hit, distance, ~0, QueryTriggerInteraction.Ignore)) distance = hit.distance;
+            float target = Mathf.Max(0.06f, Mathf.Pow(Mathf.Clamp01(distance / settings.FullPowerDistance), 1.5f));
+            nearFactor = nearFactor < 0f ? target : Mathf.Lerp(nearFactor, target, 1f - Mathf.Exp(-10f * Time.deltaTime));
+            return nearFactor;
         }
 
         // ---------------- Solicitudes ----------------
