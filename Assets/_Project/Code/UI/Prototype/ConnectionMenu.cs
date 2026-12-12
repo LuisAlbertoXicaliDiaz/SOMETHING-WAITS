@@ -162,7 +162,7 @@ namespace SomethingWaits.UI
             }
             VitalsHud.Draw(local);
             DrawSessionInfo(nm, identity);
-            if (LabMission.Instance != null) DrawObjective(LabMission.Instance);
+            if (LabMission.Instance != null) DrawObjective(LabMission.Instance, local != null && local.GetComponent<PlayerVitals>().IsDowned);
             if (motor != null) DrawStamina(motor);
             if (inventory != null) DrawInventory(inventory);
             if (flashlight != null && flashlight.IsEquipped) DrawFlashlight(flashlight, inventory);
@@ -180,7 +180,7 @@ namespace SomethingWaits.UI
             HudSkin.Shadowed(new Rect(m, m, HudSkin.S(600), HudSkin.S(26)), text, HudSkin.Label(15, HudSkin.TextDim));
         }
 
-        private void DrawObjective(LabMission mission)
+        private void DrawObjective(LabMission mission, bool downed)
         {
             float m = HudSkin.S(20), y = HudSkin.S(52);
             float age = Time.unscaledTime - stageChangedAt;
@@ -189,7 +189,7 @@ namespace SomethingWaits.UI
             HudSkin.Shadowed(new Rect(m + HudSkin.S(14), y, HudSkin.S(700), HudSkin.S(20)), "OBJETIVO", HudSkin.Label(12, HudSkin.TextDim, bold: true));
             HudSkin.Shadowed(new Rect(m + HudSkin.S(14), y + HudSkin.S(18), HudSkin.S(900), HudSkin.S(28)), mission.Objective,
                 HudSkin.Label(18, Color.Lerp(HudSkin.Text, HudSkin.Accent, pulse)));
-            if (age > 4f) return;
+            if (age > 4f || downed) return; // derribado, el centro es para su propio aviso
 
             float a = Mathf.Clamp01(age * 3f) * Mathf.Clamp01((4f - age) / 0.8f);
             var c = HudSkin.Text;

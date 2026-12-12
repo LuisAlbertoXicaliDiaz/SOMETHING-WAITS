@@ -22,6 +22,9 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Las pruebas de otros sistemas la desactivan para no depender de la criatura.</summary>
         public static bool Enabled { get; set; } = true;
 
+        /// <summary>Solo pruebas: sustituye el margen antes de aparecer (null = valor de la escena).</summary>
+        public static float? DelayOverride { get; set; }
+
         public Transform[] SpawnPoints => spawnPoints;
         public Transform[] Territory => territory;
         public CreatureAgent Current { get; private set; }
@@ -36,7 +39,7 @@ namespace SomethingWaits.Creatures.Core
 
         private IEnumerator SpawnLater()
         {
-            yield return new WaitForSeconds(delaySeconds);
+            yield return new WaitForSeconds(DelayOverride ?? delaySeconds);
             var nm = NetworkManager.Singleton;
             if (nm == null || !nm.IsServer || Current != null) yield break;
             var farthest = spawnPoints.OrderByDescending(p => PreyRegistry.All.Count == 0 ? 0f : PreyRegistry.All.Min(b => Vector3.Distance(b.Feet, p.position))).First();

@@ -17,7 +17,7 @@ namespace SomethingWaits.DebugTools
     /// <summary>
     /// Jugador automático para probar partidas reales con varios procesos. Solo en compilaciones de desarrollo y solo
     /// si se pide por línea de comandos:
-    ///   SomethingWaits.exe -autoplay host|client -players N [-port 7777] [-shots carpeta] [-nocreature] [-climb]
+    ///   SomethingWaits.exe -autoplay host|client -players N [-port 7777] [-shots carpeta] [-nocreature | -creaturedelay s] [-climb]
     /// Se mueve, abre puertas e interactúa con las mismas solicitudes que un jugador humano: no toca el estado.
     /// Termina con código 0 si la misión se completa, 3 si todo el equipo es derribado y 1 si se agota el tiempo.
     /// Con -climb abre la prueba de escalada y anota dónde ve cada equipo el maniquí, para comparar.
@@ -70,6 +70,7 @@ namespace SomethingWaits.DebugTools
             if (ushort.TryParse(Value("-port"), out ushort p)) bot.port = p;
             bot.shots = Value("-shots");
             bot.climb = args.Contains("-climb");
+            if (float.TryParse(Value("-creaturedelay"), out float delay)) CreatureSpawner.DelayOverride = delay;
             CreatureSpawner.Enabled = !args.Contains("-nocreature");
             Application.runInBackground = true;
         }
@@ -79,7 +80,12 @@ namespace SomethingWaits.DebugTools
         private void Start()
         {
             startedAt = Time.realtimeSinceStartup;
-            if (climb) SceneManager.LoadScene("Prueba_Escalada");
+            if (climb)
+            {
+                // NetworkManager persiste entre escenas: sin esto habría dos.
+                foreach (var nm in FindObjectsByType<Unity.Netcode.NetworkManager>(FindObjectsInactive.Include)) DestroyImmediate(nm.gameObject);
+                SceneManager.LoadScene("Prueba_Escalada");
+            }
             PlayerVitals.Changed += OnVitals;
         }
 
