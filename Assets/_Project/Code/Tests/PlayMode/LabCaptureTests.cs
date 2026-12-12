@@ -1,0 +1,168 @@
+using System.Collections;
+using System.IO;
+using NUnit.Framework;
+using SomethingWaits.Missions;
+using SomethingWaits.Players;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.TestTools;
+
+namespace SomethingWaits.Tests.PlayMode
+{
+    /// <summary>
+    /// Capturas del laboratorio y del personaje para revisarlas a ojo (BuildLogs/Captures). Necesita -Graphics.
+    /// Solo comprueba que la imagen no salga negra ni plana: el juicio estético es humano.
+    /// </summary>
+    public class LabCaptureTests : HostSceneFixture
+    {
+        public const string LabScene = "Assets/_Project/Scenes/Lab_01.unity";
+        private const int Width = 1280, Height = 720;
+
+        protected override string SceneToLoad => LabScene;
+
+        private RenderTexture target;
+        private Camera view;
+
+        [UnitySetUp]
+        public IEnumerator SetUpView()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica (-Graphics).");
+            yield return WaitGrounded();
+            view = player.GetComponent<PlayerCameraRig>().PlayerCamera;
+            target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            view.targetTexture = target;
+        }
+
+        [TearDown]
+        public void ReleaseView()
+        {
+            if (view != null) view.targetTexture = null;
+            if (target != null) target.Release();
+        }
+
+        private static readonly (string name, Vector3 position, float yaw)[] Views =
+        {
+            ("esclusa", new Vector3(0f, 0f, -30.8f), 0f), ("A_seguridad", new Vector3(3.8f, 0f, -23f), -25f), ("A_fondo", new Vector3(-1f, 0f, -16f), 175f),
+            ("B_pasillo", new Vector3(0f, 0f, -13f), 0f), ("C_laboratorio", new Vector3(-2.8f, 0f, -4.4f), -60f), ("C_tanques", new Vector3(-14.6f, 0f, 1.6f), -100f),
+            ("C_despacho", new Vector3(-14.6f, 0f, 6f), -45f), ("C_centro", new Vector3(-10f, 0f, 9.4f), 170f), ("D_almacen", new Vector3(2.9f, 0f, -12.6f), 50f),
+            ("E_generador", new Vector3(7.2f, 0f, 2.2f), 28f), ("E_cerca", new Vector3(10.4f, 0f, 6.1f), 0f), ("F_contencion", new Vector3(3.6f, 0f, 15.6f), -55f), ("F_celda", new Vector3(-5.8f, 0f, 20.6f), 0f),
+            ("G_extraccion", new Vector3(7.2f, 0f, 16.6f), 30f), ("G_ascensor", new Vector3(11f, 0f, 21.6f), 0f),
+        };
+
+        [UnityTest]
+        public IEnumerator CaptureEveryZoneWithAndWithoutPower()
+        {
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+            foreach (bool powered in new[] { false, true })
+            {
+                if (powered)
+                {
+                    var generator = LabMission.Instance.Generator;
+                    generator.ServerInstallFuse();
+                    yield return TeleportLocal(new Vector3(10.5f, 0.05f, 6.6f));
+                    generator.ServerTryInteract(LocalClientId); // solo coloca
+                    yield return new WaitForSeconds(0.5f);
+                    generator.ServerTryInteract(LocalClientId);
+                    yield return new WaitForSeconds(generator.StartupSeconds + 0.5f);
+                    Assert.IsTrue(generator.IsPowered);
+                }
+                foreach (var (name, position, yaw) in Views)
+                {
+                    yield return TeleportLocal(position + Vector3.up * 0.05f);
+                    player.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                    yield return Frames(25);
+                    Save($"lab_{name}_{(powered ? "con" : "sin")}_energia");
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CaptureCharacterPoses()
+        {
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -26.4f));
+            var prefab = session.Network.NetworkConfig.PlayerPrefab;
+            var go = Object.Instantiate(prefab, new Vector3(0f, 0.02f, -29f), Quaternion.Euler(0f, 0f, 0f));
+            go.GetComponent<NetworkObject>().SpawnWithOwnership(99, destroyWithScene: true);
+            // Sin réplica: esta prueba mueve el cuerpo a mano.
+            go.GetComponent<Unity.Netcode.Components.NetworkTransform>().enabled = false;
+            var light = go.GetComponent<PlayerFlashlight>();
+            view.fieldOfView = 46f;
+            view.GetComponentInParent<HandRig>().enabled = false;
+            foreach (var t in view.GetComponentsInChildren<Renderer>()) t.enabled = false;
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+
+            yield return Pose(go, "personaje_reposo_frente", 0f, 0f, 20);
+            yield return Pose(go, "personaje_reposo_espalda", 180f, 0f, 20);
+            yield return Pose(go, "personaje_reposo_perfil", 90f, 0f, 20);
+            light.ServerSetEquipped(true);
+            yield return Pose(go, "personaje_linterna", 35f, 0f, 60);
+            yield return Pose(go, "personaje_andar", 90f, 3.2f, 45);
+            yield return Pose(go, "personaje_correr", 90f, 5.2f, 40);
+            yield return Pose(go, "personaje_correr_frente", 30f, 5.2f, 44);
+            light.ServerSetEquipped(false);
+            yield return Pose(go, "personaje_correr_sin_linterna", 90f, 5.2f, 60);
+            var bag = go.GetComponent<SomethingWaits.Inventory.PlayerInventory>();
+            bag.ServerTryAdd(3);
+            bag.ServerTryAdd(4);
+            yield return Pose(go, "personaje_con_fusible_y_llave", 25f, 0f, 30);
+            go.GetComponent<NetworkObject>().Despawn();
+
+            // Agachado: el estado es del propietario, así que posa el jugador local visto desde una cámara externa.
+            yield return TeleportLocal(new Vector3(-1.5f, 0.05f, -29f));
+            foreach (var r in player.GetComponentsInChildren<SkinnedMeshRenderer>()) r.enabled = true;
+            player.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            var outside = new GameObject("Externa").AddComponent<Camera>();
+            outside.fieldOfView = 46f;
+            outside.targetTexture = target;
+            outside.transform.SetPositionAndRotation(new Vector3(-0.2f, 1.1f, -26.0f), Quaternion.Euler(6f, 180f, 0f));
+            view.targetTexture = null;
+            view = outside;
+            var input = player.GetComponent<PlayerInputReader>();
+            input.Simulated = new PlayerInputFrame { CrouchHeld = true };
+            yield return new WaitForSeconds(0.6f);
+            Save("personaje_agachado");
+            input.Simulated = new PlayerInputFrame { CrouchHeld = true, Move = Vector2.up };
+            yield return new WaitForSeconds(0.65f);
+            Save("personaje_agachado_andando");
+            float top = player.GetComponent<CharacterAnimator>().Bone(CharacterBone.Head).position.y + 0.21f;
+            Debug.Log($"[POSE] casco agachado: {top:0.00} m");
+            Assert.Less(top, 1.2f, "El casco atravesaría el techo del conducto (1,25 m)");
+        }
+
+        /// <summary>Mueve al personaje hacia donde mira y lo captura cuando pasa por el centro.</summary>
+        private IEnumerator Pose(GameObject go, string name, float yaw, float speed, int frames)
+        {
+            var rotation = Quaternion.Euler(0f, yaw, 0f);
+            Vector3 center = new Vector3(0f, 0.02f, -29f), forward = rotation * Vector3.forward;
+            Time.captureDeltaTime = 1f / 60f;
+            for (int i = 0; i < frames; i++)
+            {
+                float behind = (frames - 1 - i) / 60f * speed;
+                go.transform.SetPositionAndRotation(center - forward * behind, rotation);
+                view.transform.SetPositionAndRotation(new Vector3(0f, 1.25f, -26.0f), Quaternion.Euler(6f, 180f, 0f));
+                yield return null;
+            }
+            view.transform.SetPositionAndRotation(new Vector3(0f, 1.25f, -26.0f), Quaternion.Euler(6f, 180f, 0f));
+            Save(name);
+            Time.captureDeltaTime = 0f;
+        }
+
+        private void Save(string name)
+        {
+            view.Render();
+            var previous = RenderTexture.active;
+            RenderTexture.active = target;
+            var tex = new Texture2D(Width, Height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = previous;
+            Directory.CreateDirectory("BuildLogs/Captures");
+            File.WriteAllBytes($"BuildLogs/Captures/{name}.png", tex.EncodeToPNG());
+            float max = 0f;
+            foreach (var c in tex.GetPixels32()) max = Mathf.Max(max, c.g);
+            Object.Destroy(tex);
+            Assert.Greater(max, 20f, $"Imagen negra en {name}");
+        }
+    }
+}

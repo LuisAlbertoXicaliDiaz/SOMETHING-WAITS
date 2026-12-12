@@ -1,0 +1,215 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using SomethingWaits.DebugTools;
+using SomethingWaits.Inventory;
+using SomethingWaits.Missions;
+using SomethingWaits.Net;
+using SomethingWaits.Players;
+using SomethingWaits.World;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace SomethingWaits.Tests.PlayMode
+{
+    /// <summary>Hitos 6 y 7: laboratorio, misión y extracción en un host real.</summary>
+    public class LabMissionTests : HostSceneFixture
+    {
+        private const ulong RemoteClient = 99;
+
+        protected override string SceneToLoad => LabCaptureTests.LabScene;
+
+        private LabMission Mission => LabMission.Instance;
+        private PlayerInventory Inventory => player.GetComponent<PlayerInventory>();
+
+        [UnityTest]
+        public IEnumerator EverySceneObjectIsSpawnedWithAUniqueId()
+        {
+            yield return WaitGrounded();
+            var objects = Object.FindObjectsByType<NetworkObject>(FindObjectsInactive.Include).Where(o => o.IsSceneObject != false).ToArray();
+            Assert.Greater(objects.Length, 20);
+            foreach (var o in objects) Assert.IsTrue(o.IsSpawned, $"{o.name} no ha aparecido en la red");
+            Assert.AreEqual(objects.Length, objects.Select(o => o.NetworkObjectId).Distinct().Count());
+            Assert.IsNotNull(Mission);
+        }
+
+        [UnityTest]
+        public IEnumerator FullMissionFromEntranceToExtraction()
+        {
+            yield return WaitGrounded();
+            var changes = new List<MissionStage>();
+            void Record(MissionStage s) => changes.Add(s);
+            LabMission.StageChanged += Record;
+            try
+            {
+                Assert.AreEqual(MissionStage.Briefing, Mission.Stage);
+                Assert.AreEqual(SessionPhase.Lobby, session.Phase);
+
+                yield return Use(new Vector3(2.5f, 0.05f, -25.6f), Mission.EntryConsole);
+                yield return Until(() => Mission.Stage == MissionStage.FindFuse, 2f);
+                Assert.AreEqual(SessionPhase.InMatch, session.Phase, "Al empezar ya no entran jugadores nuevos");
+                Assert.IsTrue(Find<NetworkDoor>("Puerta_Acceso").IsOpen);
+
+                yield return Use(new Vector3(-17.4f, 0.05f, 8.9f), Find<NetworkPickup>("Objeto_Fusible"));
+                yield return Until(() => Mission.Stage == MissionStage.DeliverFuse, 2f);
+
+                yield return Use(new Vector3(10.5f, 0.05f, 6.5f), Mission.Generator);
+                yield return Until(() => Mission.Stage == MissionStage.StartGenerator, 2f);
+                Assert.IsFalse(Inventory.CarriesObjective, "El fusible se gasta al colocarlo");
+                yield return new WaitForSeconds(0.5f);
+                Assert.AreEqual(InteractionResult.Ok, Mission.Generator.ServerTryInteract(LocalClientId));
+                yield return Until(() => Mission.Stage == MissionStage.ActivateExtraction, 6f);
+
+                yield return Use(new Vector3(0f, 0.05f, 12.8f), Find<NetworkDoor>("Puerta_Contencion"));
+                Assert.IsTrue(Find<NetworkDoor>("Puerta_Contencion").IsOpen);
+
+                yield return Use(new Vector3(14f, 0.05f, 24.4f), Mission.ExtractionConsole);
+                yield return Until(() => Mission.Stage == MissionStage.WaitForElevator, 2f);
+                yield return Until(() => Mission.Stage == MissionStage.Gather, Mission.Elevator.ArrivalSeconds + 3f);
+                Assert.AreEqual(0, Mission.PlayersInside);
+
+                yield return TeleportLocal(new Vector3(11f, 0.05f, 27.5f));
+                yield return Until(() => Mission.PlayersInside == 1, 2f);
+                yield return Until(() => Mission.Stage == MissionStage.Completed, 10f);
+                Assert.Greater(Mission.ElapsedSeconds, 5f);
+                Assert.AreEqual(ElevatorState.Departed, Mission.Elevator.State);
+                CollectionAssert.AreEqual(new[]
+                {
+                    MissionStage.FindFuse, MissionStage.DeliverFuse, MissionStage.StartGenerator, MissionStage.ActivateExtraction,
+                    MissionStage.WaitForElevator, MissionStage.Gather, MissionStage.Completed,
+                }, changes);
+            }
+            finally
+            {
+                LabMission.StageChanged -= Record;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EveryZoneAndObjectIsReachable()
+        {
+            yield return WaitGrounded();
+            var area = new Rect(-21f, -33f, 38f, 63f);
+            Vector3 spawn = new Vector3(0f, 0f, -28.4f);
+            var open = new GridNavigator(area);
+            var zones = new (string name, Vector3 at)[]
+            {
+                ("A", new Vector3(0f, 0f, -18f)), ("B", new Vector3(0f, 0f, 4f)), ("C", new Vector3(-10f, 0f, 4f)), ("C despacho", new Vector3(-16f, 0f, 8f)),
+                ("D", new Vector3(6f, 0f, -8f)), ("E", new Vector3(8f, 0f, 4f)), ("F", new Vector3(0f, 0f, 20f)), ("F celda abierta", new Vector3(-6f, 0f, 23.8f)),
+                ("G", new Vector3(11f, 0f, 20f)), ("Ascensor", new Vector3(11f, 0f, 27.6f)),
+            };
+            foreach (var (name, at) in zones) Assert.IsTrue(open.CanReach(spawn, at, 0.6f), $"No se llega a la zona {name}");
+            foreach (var target in Object.FindObjectsByType<NetworkInteractable>())
+                if (target is not NetworkDoor) Assert.IsTrue(open.CanReach(spawn, target.transform.position, 1.6f), $"No se llega a {target.name}");
+
+            // Sin energía, contención está cerrada; el resto tiene rutas alternativas.
+            var dark = new GridNavigator(area, d => d.HasPower);
+            Assert.IsFalse(dark.CanReach(spawn, new Vector3(0f, 0f, 20f), 0.6f), "Contención debe exigir energía");
+            Vector3 lab = new Vector3(-10f, 0f, 4f), hall = new Vector3(0f, 0f, 4f), power = new Vector3(8f, 0f, 4f);
+            Assert.IsTrue(new GridNavigator(area, d => d.name is "Puerta_Acceso").CanReach(spawn, lab, 0.6f), "Conducto A-C");
+            Assert.IsTrue(new GridNavigator(area, d => d.name is "Puerta_Acceso" or "Puerta_A-D" or "Puerta_B-D").CanReach(spawn, hall, 0.6f), "Ruta por el almacén");
+            Assert.IsTrue(new GridNavigator(area, d => d.name is "Puerta_Acceso" or "Puerta_A-D" or "Puerta_D-E_Llave").CanReach(spawn, power, 0.6f), "Atajo con llave");
+        }
+
+        [UnityTest]
+        public IEnumerator DoorsThatGateTheMissionCannotBeForced()
+        {
+            yield return WaitGrounded();
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -25f));
+            Assert.AreEqual(InteractionResult.RemoteControlled, Find<NetworkDoor>("Puerta_Acceso").ServerTryInteract(LocalClientId));
+            yield return TeleportLocal(new Vector3(0f, 0.05f, 12.8f));
+            Assert.AreEqual(InteractionResult.NoPower, Find<NetworkDoor>("Puerta_Contencion").ServerTryInteract(LocalClientId));
+            yield return TeleportLocal(new Vector3(10.5f, 0.05f, 6.5f));
+            Assert.AreEqual(InteractionResult.MissingFuse, Mission.Generator.ServerTryInteract(LocalClientId));
+            yield return TeleportLocal(new Vector3(9f, 0.05f, -3.2f));
+            Assert.AreEqual(InteractionResult.Locked, Find<NetworkDoor>("Puerta_D-E_Llave").ServerTryInteract(LocalClientId));
+            yield return TeleportLocal(new Vector3(14f, 0.05f, 24.4f));
+            Assert.AreEqual(InteractionResult.NoPower, Mission.ExtractionConsole.ServerTryInteract(LocalClientId));
+        }
+
+        [UnityTest]
+        public IEnumerator DroppingTheFuseGoesBackToSearching()
+        {
+            yield return WaitGrounded();
+            yield return Use(new Vector3(2.5f, 0.05f, -25.6f), Mission.EntryConsole);
+            yield return Use(new Vector3(-17.4f, 0.05f, 8.9f), Find<NetworkPickup>("Objeto_Fusible"));
+            yield return Until(() => Mission.Stage == MissionStage.DeliverFuse, 2f);
+            int slot = Enumerable.Range(0, Inventory.Capacity).First(i => Inventory.Catalog.Get(Inventory.GetItem(i))?.Kind == ItemKind.Objective);
+            Assert.IsNotNull(Inventory.ServerDrop(slot));
+            yield return Until(() => Mission.Stage == MissionStage.FindFuse, 2f);
+        }
+
+        [UnityTest]
+        public IEnumerator ElevatorReopensIfSomeoneStepsOut()
+        {
+            yield return WaitGrounded();
+            yield return TeleportLocal(new Vector3(11f, 0.05f, 27.5f));
+            Mission.Elevator.ServerCall();
+            yield return Until(() => Mission.Elevator.State == ElevatorState.Closing, Mission.Elevator.ArrivalSeconds + 6f);
+            yield return TeleportLocal(new Vector3(11f, 0.05f, 23f));
+            yield return Until(() => Mission.Elevator.State == ElevatorState.Open, 2f);
+            yield return new WaitForSeconds(4f);
+            Assert.AreEqual(ElevatorState.Open, Mission.Elevator.State, "Con alguien fuera no se cierra");
+        }
+
+        [UnityTest]
+        public IEnumerator FuseIsLeftOnTheFloorWhenItsCarrierDisconnects()
+        {
+            yield return WaitGrounded();
+            var go = Object.Instantiate(session.Network.NetworkConfig.PlayerPrefab, new Vector3(-8f, 0.05f, -2f), Quaternion.identity);
+            go.GetComponent<NetworkObject>().SpawnWithOwnership(RemoteClient, destroyWithScene: true);
+            yield return Frames(3);
+            var inventory = go.GetComponent<PlayerInventory>();
+            var catalog = inventory.Catalog;
+            int fuse = Enumerable.Range(1, 8).First(id => catalog.Get(id) != null && catalog.Get(id).Kind == ItemKind.Objective);
+            Assert.GreaterOrEqual(inventory.ServerTryAdd(fuse), 0);
+            int before = Fuses();
+            go.GetComponent<NetworkObject>().Despawn();
+            yield return Frames(3);
+            Assert.AreEqual(before + 1, Fuses(), "El fusible debe quedar en el suelo");
+
+            static int Fuses() => Object.FindObjectsByType<NetworkPickup>().Count(p => p.IsSpawned && p.Item != null && p.Item.Kind == ItemKind.Objective);
+        }
+
+        [UnityTest]
+        public IEnumerator LeavingResetsTheSceneAndANewMatchCanStart()
+        {
+            yield return WaitGrounded();
+            yield return Use(new Vector3(-17.4f, 0.05f, 8.9f), Find<NetworkPickup>("Objeto_Fusible"));
+            var old = session;
+            session.Leave();
+            float end = Time.realtimeSinceStartup + 10f;
+            SessionService fresh = null;
+            while (fresh == null && Time.realtimeSinceStartup < end)
+            {
+                yield return null;
+                fresh = Object.FindObjectsByType<SessionService>().FirstOrDefault(s => s != null && s != old);
+            }
+            Assert.IsNotNull(fresh, "Debe haber una sesión nueva tras recargar");
+            session = fresh;
+            yield return Frames(3);
+            Assert.AreEqual(1, Object.FindObjectsByType<NetworkManager>().Length);
+            Assert.IsTrue(session.StartHost(TestPort));
+            yield return Frames(20);
+            Assert.IsNotNull(session.Network.LocalClient?.PlayerObject);
+            Assert.IsTrue(Find<NetworkPickup>("Objeto_Fusible").IsSpawned, "El fusible vuelve a su sitio");
+        }
+
+        private IEnumerator Use(Vector3 from, NetworkInteractable target)
+        {
+            yield return TeleportLocal(from);
+            yield return new WaitForSeconds(0.4f);
+            Assert.AreEqual(InteractionResult.Ok, target.ServerTryInteract(LocalClientId), target.name);
+            yield return null;
+        }
+
+        private static IEnumerator Until(System.Func<bool> condition, float seconds)
+        {
+            float end = Time.time + seconds;
+            while (!condition() && Time.time < end) yield return null;
+            Assert.IsTrue(condition(), "No ocurrió a tiempo");
+        }
+    }
+}

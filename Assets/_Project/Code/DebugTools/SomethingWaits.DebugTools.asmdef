@@ -3,7 +3,11 @@
     "rootNamespace": "SomethingWaits.DebugTools",
     "references": [
         "SomethingWaits.Core",
+        "SomethingWaits.Net",
         "SomethingWaits.World",
+        "SomethingWaits.Players",
+        "SomethingWaits.Inventory",
+        "SomethingWaits.Missions",
         "SomethingWaits.Creatures.Core",
         "SomethingWaits.Director",
         "Unity.Netcode.Runtime",

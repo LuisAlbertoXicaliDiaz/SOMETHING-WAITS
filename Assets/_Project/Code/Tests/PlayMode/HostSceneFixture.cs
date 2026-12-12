@@ -16,6 +16,8 @@ namespace SomethingWaits.Tests.PlayMode
     public abstract class HostSceneFixture
     {
         protected const string ScenePath = "Assets/_Project/Scenes/Proto_NetworkTest.unity";
+        /// <summary>Escena que carga la prueba (por defecto, la de mecánicas).</summary>
+        protected virtual string SceneToLoad => ScenePath;
         protected const ushort TestPort = 7791;
         protected const float Dt = 0.02f;
 
@@ -30,7 +32,7 @@ namespace SomethingWaits.Tests.PlayMode
         {
 #if UNITY_EDITOR
             var op = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
-                ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+                SceneToLoad, new LoadSceneParameters(LoadSceneMode.Single));
             while (!op.isDone) yield return null;
 #else
             Assert.Ignore("Requiere el Editor.");
@@ -56,6 +58,8 @@ namespace SomethingWaits.Tests.PlayMode
             if (session != null)
             {
                 var nm = session.Network;
+                // El menú recarga la escena al acabar una partida: aquí la siguiente prueba ya carga la suya.
+                if (session.TryGetComponent(out SomethingWaits.UI.ConnectionMenu menu)) menu.enabled = false;
                 session.Leave();
                 while (nm != null && nm.ShutdownInProgress) yield return null;
                 if (nm != null) Object.Destroy(nm.gameObject);
