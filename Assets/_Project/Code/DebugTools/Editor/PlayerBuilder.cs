@@ -17,7 +17,7 @@ namespace SomethingWaits.DebugTools.Editor
         {
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { PrototypeAssetBuilder.LabScenePath },
+                scenes = new[] { PrototypeAssetBuilder.LabScenePath, PrototypeAssetBuilder.ClimbScenePath },
                 locationPathName = Output,
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.Development,

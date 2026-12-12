@@ -145,7 +145,7 @@ namespace SomethingWaits.Creatures.Tracker
             float crouch = 0.10f * sniff + 0.12f * hunt * (1f - gallop * 0.5f) - 0.05f * tall;
             float bob = Mathf.Cos(phase * Mathf.PI * 4f) * 0.014f * move * (1f - run) + Mathf.Sin(phase * Mathf.PI * 2f + 0.6f) * 0.075f * gallop;
             Vector3 hips = rest[0] + new Vector3(wave * 0.018f * move * (1f - run), -crouch + bob + breathe * 0.004f - 0.10f * rear, -0.10f * rear + 0.34f * lunge + 0.16f * bang);
-            float pitch = 4f * sniff - 13f * tall - 24f * rear + 8f * lunge - 8f * bang + wave * 9f * gallop;
+            float pitch = 4f * sniff - 13f * tall - 24f * rear - 13f * lunge - 8f * bang + wave * 9f * gallop;
             float sway = wave * 5f * move * (1f - run * 0.6f), lean = Mathf.Clamp(turn * 0.05f, -9f, 9f);
             Set(TrackerBone.Hips, hips, Quaternion.Euler(pitch * 0.5f, sway - lean, -lean * 0.4f));
             Rotate(TrackerBone.Spine, Quaternion.Euler(pitch * 0.9f + breathe * 0.5f - wave * 7f * gallop, -sway * 0.2f, 0f));
@@ -154,10 +154,10 @@ namespace SomethingWaits.Creatures.Tracker
             // ---- Cuello y cabeza: el hocico barre el suelo al rastrear, se alza al avisar ----
             float search = Mathf.Sin(time * 2.1f) * 16f * sniff + Mathf.Sin(time * 0.7f + 1f) * 10f * (1f - hunt) * (1f - tall);
             float look = search + lean * 2.4f;
-            float neck = 34f * sniff - 15f * tall - 12f * hunt - 20f * rear + 14f * lunge - 9f * cry + wave * 3f * move + pitch * 0.4f;
+            float neck = 34f * sniff - 15f * tall - 12f * hunt - 20f * rear - 16f * lunge - 9f * cry + wave * 3f * move + pitch * 0.4f;
             Rotate(TrackerBone.Neck, Quaternion.Euler(neck + tremble, look * 0.35f, 0f));
             Rotate(TrackerBone.Neck2, Quaternion.Euler(neck * 1.25f + 8f * sniff + tremble, look * 0.7f, 0f));
-            float headPitch = 40f * sniff + 10f * tall + 8f * hunt - 4f * rear + 6f * lunge - 14f * cry + Mathf.Sin(time * 13f) * 2.2f * sniff + tremble * 1.5f;
+            float headPitch = 40f * sniff + 10f * tall + 8f * hunt - 4f * rear + 12f * lunge - 14f * cry + Mathf.Sin(time * 13f) * 2.2f * sniff + tremble * 1.5f;
             float tilt = Mathf.Sin(time * 0.43f) * 9f * (1f - hunt) * (1f - sniff);
             var head = Quaternion.Euler(headPitch, look, tilt + tremble);
             Rotate(TrackerBone.Head, head);
@@ -202,7 +202,7 @@ namespace SomethingWaits.Creatures.Tracker
             if (front)
             {
                 foot = Vector3.Lerp(foot, new Vector3(side * 0.36f, 0.98f, 0.52f), rear);
-                foot = Vector3.Lerp(foot, new Vector3(-side * 0.05f, 0.62f, 1.28f), lunge);
+                foot = Vector3.Lerp(foot, new Vector3(-side * 0.05f, 1.15f, 1.42f), lunge);
                 foot = Vector3.Lerp(foot, new Vector3(side * 0.12f, 1.05f, 0.95f), bang);
                 tip = Mathf.Lerp(Mathf.Lerp(tip, -50f, rear), 30f, Mathf.Max(lunge, 0f));
             }

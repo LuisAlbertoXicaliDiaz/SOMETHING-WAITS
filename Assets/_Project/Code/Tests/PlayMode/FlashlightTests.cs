@@ -159,7 +159,7 @@ namespace SomethingWaits.Tests.PlayMode
         public IEnumerator LookPitchIsReplicatedAndDrivesLightCone()
         {
             // Mirar hacia abajo ~30°: el ratón hacia abajo (y negativo) baja la vista.
-            float sens = motor.Settings.LookSensitivity;
+            float sens = motor.LookSensitivity;
             motor.Simulate(new PlayerInputFrame { Look = new Vector2(0f, -30f / sens) }, Dt);
             yield return Frames(3);
 

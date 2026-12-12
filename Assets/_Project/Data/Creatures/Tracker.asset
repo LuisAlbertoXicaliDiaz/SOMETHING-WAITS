@@ -21,8 +21,8 @@ MonoBehaviour:
   HearingThreshold: 2
   WallTransmission: 0.6
   SmellRadius: 3.2
-  AttackDistance: 1.7
-  StrikeReach: 2.1
+  AttackDistance: 2.3
+  StrikeReach: 2.6
   DoorSecondsCalm: 2.6
   DoorSecondsChasing: 1.7
   RoamSpeed: 1.5

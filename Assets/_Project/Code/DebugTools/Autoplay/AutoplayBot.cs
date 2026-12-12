@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SomethingWaits.Creatures.Core;
 using SomethingWaits.Inventory;
 using SomethingWaits.Missions;
 using SomethingWaits.Net;
@@ -9,15 +10,17 @@ using SomethingWaits.Players;
 using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace SomethingWaits.DebugTools
 {
     /// <summary>
     /// Jugador automático para probar partidas reales con varios procesos. Solo en compilaciones de desarrollo y solo
     /// si se pide por línea de comandos:
-    ///   SomethingWaits.exe -autoplay host|client -players N [-port 7777] [-shots carpeta]
+    ///   SomethingWaits.exe -autoplay host|client -players N [-port 7777] [-shots carpeta] [-nocreature] [-climb]
     /// Se mueve, abre puertas e interactúa con las mismas solicitudes que un jugador humano: no toca el estado.
-    /// Termina con código 0 si la misión se completa, 1 si se agota el tiempo.
+    /// Termina con código 0 si la misión se completa, 3 si todo el equipo es derribado y 1 si se agota el tiempo.
+    /// Con -climb abre la prueba de escalada y anota dónde ve cada equipo el maniquí, para comparar.
     /// </summary>
     public sealed class AutoplayBot : MonoBehaviour
     {
@@ -45,7 +48,10 @@ namespace SomethingWaits.DebugTools
         private readonly Dictionary<ulong, float> othersMoved = new();
         private readonly Dictionary<ulong, Vector3> othersAt = new();
         private readonly HashSet<string> seenLights = new();
-        private bool done;
+        private bool done, climb, connected;
+        private int exitCode, downs, revives;
+        private float climbUntil, nextClimbLog;
+        private CreatureState lastCreature = (CreatureState)255;
         private float quitAt;
         private int frames;
         private float worstFrame;
@@ -63,12 +69,41 @@ namespace SomethingWaits.DebugTools
             if (int.TryParse(Value("-players"), out int n)) bot.expectedPlayers = n;
             if (ushort.TryParse(Value("-port"), out ushort p)) bot.port = p;
             bot.shots = Value("-shots");
+            bot.climb = args.Contains("-climb");
+            CreatureSpawner.Enabled = !args.Contains("-nocreature");
             Application.runInBackground = true;
         }
 
         private static void Log(string text) => Debug.Log($"[AUTOPLAY] {text}");
 
-        private void Start() => startedAt = Time.realtimeSinceStartup;
+        private void Start()
+        {
+            startedAt = Time.realtimeSinceStartup;
+            if (climb) SceneManager.LoadScene("Prueba_Escalada");
+            PlayerVitals.Changed += OnVitals;
+        }
+
+        private void OnDestroy() => PlayerVitals.Changed -= OnVitals;
+
+        private void OnVitals(PlayerVitals who, bool down)
+        {
+            if (down) downs++;
+            else revives++;
+            Log($"veo a {who.GetComponent<PlayerIdentity>().DisplayName} {(down ? "caer" : "levantarse")} a los {Time.realtimeSinceStartup - startedAt:0.0} s");
+            nextShot = Mathf.Min(nextShot, Time.realtimeSinceStartup + 1f);
+        }
+
+        private void LateUpdate()
+        {
+            if (!climb || !connected) return;
+            var agent = FindAnyObjectByType<ClimbAgent>();
+            if (climbUntil == 0f) climbUntil = Time.realtimeSinceStartup + (host ? 45f : 35f);
+            if (Time.realtimeSinceStartup > climbUntil) Application.Quit(0);
+            if (agent == null || !agent.IsSpawned || Time.realtimeSinceStartup < nextClimbLog) return;
+            nextClimbLog = Time.realtimeSinceStartup + 0.1f;
+            Vector3 p = agent.transform.position;
+            Debug.Log(FormattableString.Invariant($"[CLIMB] {agent.NetworkManager.ServerTime.Time:0.0000} {p.x:0.0000} {p.y:0.0000} {p.z:0.0000} {agent.SegmentsSent}"));
+        }
 
         private void Update()
         {
@@ -81,7 +116,7 @@ namespace SomethingWaits.DebugTools
                     ScreenCapture.CaptureScreenshot($"{shots}/j{number}_final.png");
                     shots = null;
                 }
-                if (Time.realtimeSinceStartup > quitAt) Application.Quit(0);
+                if (Time.realtimeSinceStartup > quitAt) Application.Quit(exitCode);
                 return;
             }
             if (Time.realtimeSinceStartup - startedAt > timeLimit)
@@ -92,7 +127,10 @@ namespace SomethingWaits.DebugTools
                 Application.Quit(1);
                 return;
             }
+            if (climb && SceneManager.GetActiveScene().name != "Prueba_Escalada") return;
             if (!Connect()) return;
+            connected = true;
+            if (climb) { Idle(); return; }
             Observe();
             Play();
         }
@@ -136,6 +174,12 @@ namespace SomethingWaits.DebugTools
                 othersAt[id] = at;
                 if (p.GetComponent<PlayerFlashlight>().IsOn) seenLights.Add(p.DisplayName);
             }
+            if (CreatureAgent.All.Count > 0 && CreatureAgent.All[0].State != lastCreature)
+            {
+                lastCreature = CreatureAgent.All[0].State;
+                Log($"criatura: {lastCreature} a {Vector3.Distance(CreatureAgent.All[0].transform.position, body.transform.position):0} m, a los {Time.realtimeSinceStartup - startedAt:0.0} s");
+                if (lastCreature is CreatureState.Chase or CreatureState.Alert) nextShot = Mathf.Min(nextShot, Time.realtimeSinceStartup + 0.4f);
+            }
             var mission = LabMission.Instance;
             if (mission != null && mission.Stage != lastStage)
             {
@@ -143,7 +187,7 @@ namespace SomethingWaits.DebugTools
                 Log($"etapa {lastStage} a los {Time.realtimeSinceStartup - startedAt:0.0} s");
                 nextPath = 0f;
                 nextShot = Mathf.Min(nextShot, Time.realtimeSinceStartup + 0.5f);
-                if (lastStage == MissionStage.Completed) Finish(mission);
+                if (MissionModel.IsOver(lastStage)) Finish(mission);
             }
             if (shots != null && Time.realtimeSinceStartup > nextShot)
             {
@@ -157,7 +201,8 @@ namespace SomethingWaits.DebugTools
         {
             string others = string.Join(", ", othersMoved.Select(o => $"cliente {o.Key}: {o.Value:0} m"));
             float seconds = Time.realtimeSinceStartup - startedAt;
-            Log($"COMPLETADA en {mission.ElapsedSeconds:0} s con {mission.PlayersInside}/{mission.PlayersTotal} dentro. Vi moverse a [{others}]. Linternas ajenas vistas: [{string.Join(", ", seenLights)}]. FPS medio {frames / seconds:0}, peor fotograma {worstFrame * 1000f:0} ms");
+            exitCode = mission.Stage == MissionStage.Completed ? 0 : 3;
+            Log($"{(exitCode == 0 ? "COMPLETADA" : "DERROTA")} tras {downs} derribos y {revives} reanimaciones, en {mission.ElapsedSeconds:0} s con {mission.PlayersInside}/{mission.PlayersTotal} dentro. Vi moverse a [{others}]. Linternas ajenas vistas: [{string.Join(", ", seenLights)}]. FPS medio {frames / seconds:0}, peor fotograma {worstFrame * 1000f:0} ms");
             done = true;
             quitAt = Time.realtimeSinceStartup + (host ? 8f : 4f);
         }
@@ -167,6 +212,8 @@ namespace SomethingWaits.DebugTools
             var mission = LabMission.Instance;
             if (mission == null) { Idle(); return; }
             int connected = Players().Count();
+            if (body.GetComponent<PlayerVitals>().IsDowned) { Idle(); return; }
+            if (Help()) return;
             var light = body.GetComponent<PlayerFlashlight>();
             if (!light.IsOn && Time.time > nextUse) { light.RequestToggle(); nextUse = Time.time + 1f; }
 
@@ -208,6 +255,27 @@ namespace SomethingWaits.DebugTools
                     MoveTo(new Vector3(11f, 0f, 27.6f) + new Vector3((number % 3 - 1) * 0.9f, 0f, number > 3 ? 0.4f : -0.4f));
                     break;
             }
+        }
+
+        /// <summary>Va a por el compañero derribado más cercano y se queda con él hasta levantarlo.</summary>
+        private bool Help()
+        {
+            Vector3 at = body.transform.position;
+            var fallen = Players().Select(p => p.GetComponent<PlayerVitals>()).Where(v => !v.IsOwner && v.IsDowned && (!v.IsBeingRevived || v.ReviverId == session.Network.LocalClientId))
+                .OrderBy(v => Vector3.Distance(v.transform.position, at)).FirstOrDefault();
+            if (fallen == null) return false;
+            if (fallen.IsBeingRevived) { Idle(); return true; }
+            var revive = fallen.GetComponent<PlayerRevive>();
+            Vector3 chest = fallen.transform.position + Vector3.up * 0.3f;
+            if (Flat(fallen.transform.position - at) > 1.4f && !MoveTo(fallen.transform.position)) return true;
+            LookAt(chest, 0f, false);
+            if (interactor.Target == revive && Time.time > nextUse)
+            {
+                nextUse = Time.time + 1.2f;
+                Log(interactor.Prompt);
+                interactor.TryInteract();
+            }
+            return true;
         }
 
         private void Idle() => input.Simulated = default(PlayerInputFrame);
@@ -279,7 +347,7 @@ namespace SomethingWaits.DebugTools
             Vector3 to = point - eye;
             float yaw = Mathf.DeltaAngle(body.transform.eulerAngles.y, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
             float pitch = -Mathf.Atan2(to.y, Flat(to)) * Mathf.Rad2Deg - motor.AimPitch;
-            float max = 360f * Time.deltaTime, sens = motor.Settings.LookSensitivity;
+            float max = 360f * Time.deltaTime, sens = motor.LookSensitivity;
             input.Simulated = new PlayerInputFrame
             {
                 Look = new Vector2(Mathf.Clamp(yaw, -max, max), -Mathf.Clamp(pitch, -max, max)) / sens,

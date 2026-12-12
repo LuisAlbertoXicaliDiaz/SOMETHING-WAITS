@@ -147,10 +147,13 @@ namespace SomethingWaits.Players
             if (networkTransform.IsSpawned) networkTransform.Teleport(position, transform.rotation, transform.localScale);
         }
 
+        /// <summary>Grados por unidad de ratón, con la preferencia de esta persona.</summary>
+        public float LookSensitivity => settings.LookSensitivity * PlayerPreferences.LookMultiplier;
+
         private void ApplyLook(Vector2 look)
         {
             if (look == Vector2.zero) return;
-            float sens = settings.LookSensitivity;
+            float sens = LookSensitivity;
             transform.Rotate(0f, look.x * sens, 0f, Space.Self);
             pitch = Mathf.Clamp(pitch - look.y * sens, -settings.MaxPitch, settings.MaxPitch);
             if (cameraPivot != null) cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);

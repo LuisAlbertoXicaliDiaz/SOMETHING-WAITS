@@ -342,10 +342,16 @@ namespace SomethingWaits.UI
             GUI.Label(new Rect(r.x + HudSkin.S(10), r.y + HudSkin.S(8), r.width, r.height), text, HudSkin.Label(14, HudSkin.Text));
         }
 
+        private static float Slider(string label, float value, float min, float max)
+        {
+            GUILayout.Label(label, HudSkin.Label(14, HudSkin.Text));
+            return GUILayout.HorizontalSlider(value, min, max, GUILayout.Height(HudSkin.S(18)));
+        }
+
         private void DrawPause()
         {
             HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), HudSkin.Overlay);
-            float w = HudSkin.S(400), h = HudSkin.S(490);
+            float w = HudSkin.S(400), h = HudSkin.S(610);
             var panel = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f - HudSkin.S(40), w, h);
             HudSkin.Rect(panel, HudSkin.Panel);
             HudSkin.Rect(new Rect(panel.x, panel.y, panel.width, HudSkin.S(3)), HudSkin.Accent);
@@ -356,6 +362,9 @@ namespace SomethingWaits.UI
             GUILayout.Label("La partida sigue en marcha", HudSkin.Label(13, HudSkin.TextDim, TextAnchor.MiddleCenter));
             GUILayout.Space(HudSkin.S(16));
             GUILayout.Label("WASD  mover\nShift  correr\nC  agacharse\nE  usar / recoger\nF  linterna\nR  cambiar batería\nClic  usar objeto elegido\n1-4 · rueda  elegir hueco\nG  soltar\nF1  depuración · F2  estímulos · F3  criatura (host)", HudSkin.Label(15, HudSkin.TextDim));
+            GUILayout.Space(HudSkin.S(14));
+            PlayerPreferences.LookMultiplier = Slider($"Sensibilidad del ratón  {PlayerPreferences.LookMultiplier:0.0}x", PlayerPreferences.LookMultiplier, 0.2f, 3f);
+            PlayerPreferences.Volume = Slider($"Volumen  {PlayerPreferences.Volume * 100f:0}%", PlayerPreferences.Volume, 0f, 1f);
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Reanudar  (Esc)", HudSkin.Button)) PlayerCameraRig.SetCursorLocked(true);
             GUILayout.Space(HudSkin.S(8));

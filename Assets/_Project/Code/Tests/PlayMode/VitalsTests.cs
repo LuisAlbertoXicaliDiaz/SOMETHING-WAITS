@@ -60,7 +60,7 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.IsTrue(other.ServerHit(Vector3.zero));
             yield return Frames(3);
             player.transform.rotation = Quaternion.identity;
-            player.GetComponent<PlayerInputReader>().Simulated = new PlayerInputFrame { Look = new Vector2(0f, -38f / motor.Settings.LookSensitivity) };
+            player.GetComponent<PlayerInputReader>().Simulated = new PlayerInputFrame { Look = new Vector2(0f, -38f / motor.LookSensitivity) };
             yield return null;
             player.GetComponent<PlayerInputReader>().Simulated = default(PlayerInputFrame);
             yield return Frames(3);

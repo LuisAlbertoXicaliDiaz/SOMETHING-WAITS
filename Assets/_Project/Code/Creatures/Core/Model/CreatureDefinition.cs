@@ -29,9 +29,10 @@ namespace SomethingWaits.Creatures.Core
         [Min(0f)] public float SmellRadius = 3.2f;
 
         [Header("Golpe")]
-        [Min(0f)] public float AttackDistance = 1.7f;
+        [Tooltip("Entre centros: la cabeza sobresale ~1.4 m, así que más cerca atravesaría al jugador.")]
+        [Min(0f)] public float AttackDistance = 2.3f;
         [Tooltip("Alcance real en el momento del golpe: apartarse a tiempo lo evita.")]
-        [Min(0f)] public float StrikeReach = 2.1f;
+        [Min(0f)] public float StrikeReach = 2.6f;
 
         [Header("Puertas")]
         [Min(0f)] public float DoorSecondsCalm = 2.6f;

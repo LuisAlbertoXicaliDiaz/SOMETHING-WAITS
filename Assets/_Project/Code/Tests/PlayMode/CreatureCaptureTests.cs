@@ -117,13 +117,16 @@ namespace SomethingWaits.Tests.PlayMode
             var agent = Object.FindAnyObjectByType<CreatureSpawner>().ServerSpawn(new Vector3(0f, 0f, -11.5f), 4);
             agent.transform.rotation = Quaternion.identity;
             float start = Time.time;
-            for (int shot = 0; shot < 8 && !player.GetComponent<PlayerVitals>().IsDowned; shot++)
+            for (int shot = 0; shot < 40 && !player.GetComponent<PlayerVitals>().IsDowned; shot++)
             {
-                Save($"encuentro_{shot}_{agent.State}");
-                yield return new WaitForSeconds(0.55f);
+                Save($"encuentro_{shot:00}_{agent.State}");
+                yield return new WaitForSeconds(agent.State is CreatureState.Chase or CreatureState.Attack ? 0.12f : 0.55f);
             }
+            Save("encuentro_90_golpe");
+            yield return new WaitForSeconds(0.15f);
+            Save("encuentro_91_golpe");
             yield return new WaitForSeconds(1.2f);
-            Save("encuentro_9_derribado");
+            Save("encuentro_99_derribado");
             Assert.IsTrue(player.GetComponent<PlayerVitals>().IsDowned);
         }
 

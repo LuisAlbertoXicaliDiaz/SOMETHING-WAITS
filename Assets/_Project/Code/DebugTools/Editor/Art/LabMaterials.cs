@@ -65,7 +65,7 @@ namespace SomethingWaits.DebugTools.Editor
             GlowRed = Glow("GlowRed", new Color(4.5f, 0.35f, 0.2f));
             GlowGreen = Glow("GlowGreen", new Color(0.3f, 3.2f, 1.1f));
             GlowAmber = Glow("GlowAmber", new Color(4f, 1.9f, 0.4f));
-            CreatureSkin = Lit("CreatureSkin", "creature_skin", Color.white, 0.55f);
+            CreatureSkin = Lit("CreatureSkin", "creature_skin", new Color(0.56f, 0.50f, 0.48f), 0.5f);
             CreatureMouth = Plain("CreatureMouth", new Color(0.26f, 0.045f, 0.04f), 0.88f);
             CreatureClaw = Plain("CreatureClaw", new Color(0.19f, 0.165f, 0.12f), 0.65f);
             CreatureEye = Plain("CreatureEye", new Color(0.05f, 0.03f, 0.02f), 0.97f);
