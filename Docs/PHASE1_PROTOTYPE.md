@@ -10,11 +10,11 @@
 | 1. Controlador y red | **Implementado** | EditMode 35/35 · PlayMode 4/4 | **Parcial**: 2 jugadores conectan y se ven (usuario, MPPM). Resto de §4 sin confirmar |
 | 2. Interacción | **Implementado** | EditMode 42/42 · PlayMode 11/11 | **Hecha**: el usuario confirma que todo funciona (MPPM, 2 jugadores) |
 | 3. Inventario | **Implementado, corregido** (§13) | EditMode 51/51 · PlayMode 19/19 (tras la corrección: ver Hito 5) | **Parcial**: funciona (usuario); recoger era difícil → corregido (§10). Los objetos del handoff (§13) están sin probar a mano |
-| 4. Linterna y batería | **Implementado, corregido** (§13, §16) | EditMode 57/57 · PlayMode 24/24 (tras la corrección: ver Hito 5) | **Pendiente** (§12) |
+| 4. Linterna y batería | **Implementado, corregido** (§13, §16) | Incluido en la pasada final (§17) | **Parcial**: el usuario confirma que la luz ya se ve. Resto de §12 sin detallar |
 | 5. Estímulos (+ corrección 3-4) | **Implementado** | EditMode 81/81 · PlayMode 35/35 | **Pendiente** (§15) |
-| 6. Greybox | Pendiente | — | — |
-| 7. Misión y extracción | Pendiente | — | — |
-| 8. Integración y QA | Pendiente | — | — |
+| 6. Laboratorio | **Implementado**, con arte (§17) | Alcance de todas las zonas | **Pendiente** (§18) |
+| 7. Misión y extracción | **Implementado** (§17) | Tests y partidas reales de 2 y 6 procesos | **Pendiente** (§18) |
+| 8. Integración y QA | **Implementado** (§17) | EditMode 91/91 · PlayMode 50/50 | **Pendiente** (§18) |
 
 ## 2. Parámetros de prototipo
 
@@ -333,3 +333,44 @@ Los ids de red cambian (Linterna 1, Batería 2, Llave 3, Fusible 4). Los assets 
 - [ ] El host ve la linterna del cliente y el cliente la del host: de frente, de lado y por detrás (la mancha en la pared).
 - [ ] La sala del norte y el túnel están oscuros sin linterna y se recorren bien con ella.
 - [ ] El exterior, sin linterna, permite orientarse.
+
+## 17. Hitos 6, 7 y 8 — Laboratorio, misión y QA
+
+Informe completo: [`REPORT_CHATGPT_003.md`](handoff/REPORT_CHATGPT_003.md).
+
+**Escena:** `Assets/_Project/Scenes/Lab_01.unity`, primera del build. `Proto_NetworkTest` sigue como sala de pruebas.
+
+**Arte (ampliación autorizada por el usuario; el handoff la excluía).** Texturas, modelos y animaciones originales generados por código: `Tools/generate-textures.py` y `Code/DebugTools/Editor/Art/`. No cierra P-03 ni P-04. La escena y los modelos se regeneran con *SOMETHING WAITS → Prototipo → Regenerar assets*: los cambios a mano se pierden.
+
+| Parámetro de prototipo (Claude Code, provisional) | Valor |
+|---|---:|
+| Llegada del ascensor | 8 s |
+| Espera con todos dentro | 3 s |
+| Altura del conducto / del casco agachado | 1.25 m / 1.12 m |
+
+**Partida automática con procesos reales** (solo compilación de desarrollo):
+
+```powershell
+Builds\Windows\SomethingWaits.exe -autoplay host -players 2
+Builds\Windows\SomethingWaits.exe -autoplay client -players 2
+```
+
+Escribe `[AUTOPLAY]` en el registro y termina con código 0 si completa la misión.
+
+## 18. Pruebas manuales de cierre (pendientes)
+
+Preparación: menú *SOMETHING WAITS → Abrir laboratorio (Lab_01)* con Multiplayer Play Mode, o dos ventanas de `Builds/Windows/SomethingWaits.exe`. Uno crea la partida y el otro se une.
+
+1. [ ] La consola no muestra errores al abrir `Lab_01` y pulsar Play.
+2. [ ] Caminar, correr y agacharse se sienten bien; el compañero se ve animado en los tres casos.
+3. [ ] **Misión con dos personas:** consola de entrada → fusible en el despacho del laboratorio → colocarlo en el generador → arrancarlo → cruzar contención → consola de extracción → los dos en el ascensor → pantalla final.
+4. [ ] El objetivo en pantalla es el mismo en los dos jugadores.
+5. [ ] Al arrancar el generador se encienden las luces y se puede abrir contención.
+6. [ ] Con uno solo dentro del ascensor, no se va.
+7. [ ] Soltar el fusible (G) a medio camino: el compañero puede recogerlo y no se duplica.
+8. [ ] El cliente sale mientras lleva el fusible: queda en el suelo.
+9. [ ] Conducto agachado entre la entrada y el laboratorio; llave y atajo del almacén al generador.
+10. [ ] Linterna: R cambia la batería (3 s) y vuelve al 100 %.
+11. [ ] En el host, F2 muestra los ruidos: caminar 10, correr 25, agachado 3.
+12. [ ] Al terminar, «Volver al menú» permite crear otra partida desde cero.
+13. [ ] (Opcional) 5–6 ventanas del juego compilado, y dos equipos distintos por red local.

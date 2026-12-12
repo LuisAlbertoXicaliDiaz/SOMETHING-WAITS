@@ -5,7 +5,7 @@
 Juego de terror cooperativo en primera persona (1–6 jugadores) para PC, desarrollado en Unity 6000.6.2f1 (URP) con Netcode for GameObjects.
 
 ## Estado
-Fase 0 — Fundación.
+Fase 1 — Prototipo en red: implementada, pendiente de las pruebas manuales de [cierre](Docs/PHASE1_PROTOTYPE.md). Para jugar: *SOMETHING WAITS → Abrir laboratorio (Lab_01)* y Play.
 
 ## Documentación
 - [Registro de decisiones](Docs/DECISIONS.md) ← fuente única de verdad

@@ -23,7 +23,8 @@ Estado por hito y pruebas manuales en [`PHASE1_PROTOTYPE.md`](PHASE1_PROTOTYPE.m
 - Tests EditMode: `Tools/run-editmode-tests.ps1`
 - Tests PlayMode (host real en un proceso): `Tools/run-editmode-tests.ps1 -Platform PlayMode`
 - Regenerar prefab y escena de prueba: `Tools/run-editmode-tests.ps1 -BuildPrototypeAssets`
-- La conexión de 2+ jugadores reales **no** se cubre en batch: se verifica con Multiplayer Play Mode.
+- Tests de imagen: añadir `-Graphics`.
+- Partida con 2–6 procesos reales: jugador automático del juego compilado (`PHASE1_PROTOTYPE.md` §17). Corre en un solo equipo: latencia y redes reales se prueban a mano.
 
 ## 3. Reglas a verificar en fases posteriores (no exhaustivo)
 - Solo se entra a la partida desde el lobby (ADR-0005).
