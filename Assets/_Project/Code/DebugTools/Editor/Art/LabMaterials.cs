@@ -20,6 +20,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         public static Material CreatureSkin, CreatureMouth, CreatureClaw, CreatureEye, Water;
         public static Material CreatureTooth, CorpseSkin, Flesh, Sheet, BodyBag;
+        public static Material ObserverSkin, ObserverFlesh, ObserverEye, ObserverTooth, ObserverNail;
         public static Material GuestSkin, GuestGown, GuestHair, GuestEye, GuestPupil, GuestTooth, GuestLip, GuestBruise, GuestThroat, GuestFace, GuestRobe, GuestHand, GuestNail, GuestStrand;
         public static Material DecalPool, DecalSmear, DecalSplat, DecalHands, DecalClaws, Dust;
         public static Material Leaf, LeafDry, Soil, GlowViolet;
@@ -100,6 +101,16 @@ namespace SomethingWaits.DebugTools.Editor
             GuestEye.SetColor("_EmissionColor", new Color(0.030f, 0.028f, 0.022f));
             GuestEye.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             GuestEye.EnableKeyword("_EMISSION");
+            ObserverSkin = Lit("ObserverSkin", "creature_skin", new Color(0.115f, 0.108f, 0.112f), 0.42f);
+            ObserverFlesh = Lit("ObserverFlesh", "creature_skin", new Color(0.30f, 0.045f, 0.040f), 0.16f);
+            ObserverEye = Lit("ObserverEye", "guest_eye", new Color(0.86f, 0.80f, 0.66f), 1f);
+            // Devuelven la poca luz que hay, como los de un animal: en la oscuridad se ven antes que el cuerpo.
+            ObserverEye.SetTexture("_EmissionMap", Texture("guest_eye_color"));
+            ObserverEye.SetColor("_EmissionColor", new Color(0.34f, 0.27f, 0.14f));
+            ObserverEye.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            ObserverEye.EnableKeyword("_EMISSION");
+            ObserverTooth = Plain("ObserverTooth", new Color(0.50f, 0.44f, 0.32f), 0.75f);
+            ObserverNail = Plain("ObserverNail", new Color(0.020f, 0.017f, 0.016f), 0.82f);
             GuestPupil = Plain("GuestPupil", new Color(0.01f, 0.01f, 0.01f), 0.97f);
             GuestTooth = Lit("GuestTooth", "guest_tooth", new Color(0.88f, 0.86f, 0.80f), 1f);
             GuestLip = Plain("GuestLip", new Color(0.135f, 0.018f, 0.016f), 0.84f);

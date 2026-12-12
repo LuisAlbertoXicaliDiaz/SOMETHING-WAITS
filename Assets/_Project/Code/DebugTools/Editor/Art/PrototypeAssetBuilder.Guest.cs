@@ -1,16 +1,56 @@
-using System.Collections.Generic;
+using SomethingWaits.Creatures.Core;
 using SomethingWaits.Creatures.Guest;
-using SomethingWaits.World;
+using SomethingWaits.Creatures.Observer;
+using Unity.Netcode;
+using Unity.Netcode.Components;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.AI;
 
 namespace SomethingWaits.DebugTools.Editor
 {
-    /// <summary>El Huésped: prefab sin red y sitios del laboratorio donde se deja ver.</summary>
+    /// <summary>El Huésped y el Observador: prefabs de red. Y la lista de criaturas que pueden tocar en una partida.</summary>
     public static partial class PrototypeAssetBuilder
     {
         public const string GuestPrefabPath = "Assets/_Project/Prefabs/Creatures/Guest.prefab";
+        public const string ObserverPrefabPath = "Assets/_Project/Prefabs/Creatures/Observer.prefab";
+        private const string RosterPath = "Assets/_Project/Data/Creatures/CreatureRoster.asset";
+
+        /// <summary>Lo común de una criatura que anda a dos patas: red, colisión, navegación y sentidos.</summary>
+        private static CreatureAgent WalkingCreature(GameObject root, CreatureDefinition definition, float height, float eyes)
+        {
+            root.AddComponent<NetworkObject>();
+            var nt = root.AddComponent<NetworkTransform>();
+            nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
+            nt.SyncRotAngleX = nt.SyncRotAngleZ = false;
+            nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
+            nt.Interpolate = true;
+
+            var body = root.AddComponent<CapsuleCollider>();
+            body.radius = 0.24f;
+            body.height = height;
+            body.center = new Vector3(0f, height * 0.5f, 0f);
+            var rb = root.AddComponent<Rigidbody>();
+            rb.isKinematic = true;
+            rb.useGravity = false;
+
+            var nav = root.AddComponent<NavMeshAgent>();
+            nav.enabled = false;
+            nav.radius = CreatureRadius;
+            nav.height = CreatureHeight;
+            nav.angularSpeed = 260f;
+            nav.stoppingDistance = 0.2f;
+            nav.autoBraking = true;
+
+            var sense = new GameObject("Senses").transform;
+            sense.SetParent(root.transform, false);
+            sense.localPosition = new Vector3(0f, eyes, 0.16f);
+            var agent = root.AddComponent<CreatureAgent>();
+            SetRef(agent, "definition", definition);
+            SetRef(agent, "senseOrigin", sense);
+            root.AddComponent<ThreatPresence>();
+            return agent;
+        }
 
         private static GameObject BuildGuestPrefab()
         {
@@ -18,10 +58,22 @@ namespace SomethingWaits.DebugTools.Editor
             var root = new GameObject("Guest");
             try
             {
-                GuestFactory.Build(root.transform, out var bones, out _);
+                GuestFactory.Build(root.transform, out var bones, out var skin);
+                var agent = WalkingCreature(root, GetOrCreate<GuestDefinition>("Assets/_Project/Data/Creatures/Guest.asset"), 1.95f, 1.72f);
                 var animator = root.AddComponent<GuestAnimator>();
                 SetRef(animator, "root", root.transform);
                 SetArray(animator, "bones", bones);
+                var presence = root.AddComponent<GuestPresence>();
+                var head = animator.Bone(GuestBone.Head).gameObject;
+                SetRef(presence, "agent", agent);
+                SetRef(presence, "animator", animator);
+                SetRef(presence, "voice", CreatureAudio(head, 15f));
+                SetRef(presence, "mouth", CreatureAudio(head, 16f));
+                SetRef(presence, "feet", CreatureAudio(root, 9f));
+                var scare = root.AddComponent<GuestJumpscare>();
+                SetRef(scare, "agent", agent);
+                SetRef(scare, "animator", animator);
+                SetRef(scare, "body", skin);
                 return PrefabUtility.SaveAsPrefabAsset(root, GuestPrefabPath);
             }
             finally
@@ -30,55 +82,53 @@ namespace SomethingWaits.DebugTools.Editor
             }
         }
 
-        private static void BuildLabGuest(GameObject prefab, params Vector3[] stands)
+        private static GameObject BuildObserverPrefab()
         {
-            var go = new GameObject("Huesped");
-            var apparition = go.AddComponent<GuestApparition>();
-            var body = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-            body.transform.SetParent(go.transform, false);
-            var animator = body.GetComponent<GuestAnimator>();
-            SetRef(apparition, "guest", animator);
-            SetRef(apparition, "voice", CreatureAudio(animator.Bone(GuestBone.Head).gameObject, 16f));
+            var root = new GameObject("Observer");
+            try
+            {
+                ObserverFactory.Build(root.transform, out var bones, out var skin);
+                var agent = WalkingCreature(root, GetOrCreate<ObserverDefinition>("Assets/_Project/Data/Creatures/Observer.asset"), 2.0f, 1.80f);
+                var animator = root.AddComponent<ObserverAnimator>();
+                SetRef(animator, "agent", agent);
+                SetRef(animator, "root", root.transform);
+                SetArray(animator, "bones", bones);
+                var presence = root.AddComponent<ObserverPresence>();
+                var head = animator.Bone(ObserverBone.Head).gameObject;
+                SetRef(presence, "agent", agent);
+                SetRef(presence, "animator", animator);
+                SetRef(presence, "joints", CreatureAudio(root, 12f));
+                SetRef(presence, "skin", CreatureAudio(head, 12f));
+                SetRef(presence, "mouth", CreatureAudio(head, 15f));
+                var scare = root.AddComponent<ObserverJumpscare>();
+                SetRef(scare, "agent", agent);
+                SetRef(scare, "animator", animator);
+                SetRef(scare, "body", skin);
+                return PrefabUtility.SaveAsPrefabAsset(root, ObserverPrefabPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
 
-            Physics.SyncTransforms();
-            var posts = new List<Object>();
-            foreach (var p in stands)
+        /// <summary>Lista de criaturas: se rellena la primera vez; después se respetan los pesos puestos a mano.</summary>
+        private static CreatureRoster BuildRoster(params (string id, GameObject prefab)[] creatures)
+        {
+            var roster = GetOrCreate<CreatureRoster>(RosterPath);
+            var entries = new System.Collections.Generic.List<CreatureRoster.Entry>(roster.Entries);
+            foreach (var (id, prefab) in creatures)
             {
-                if (!NavMesh.SamplePosition(p, out var hit, 0.6f, NavMesh.AllAreas))
-                {
-                    Debug.LogWarning($"[PrototypeAssetBuilder] El Huésped no cabe en {p}");
-                    continue;
-                }
-                posts.Add(Post($"DePie_{posts.Count + 1}", hit.position, Quaternion.identity, 0, null));
+                int i = entries.FindIndex(e => e.Id == id);
+                var entry = i >= 0 ? entries[i] : new CreatureRoster.Entry { Id = id, Weight = 1f };
+                entry.Prefab = prefab.GetComponent<NetworkObject>();
+                if (i >= 0) entries[i] = entry;
+                else entries.Add(entry);
+                RegisterNetworkPrefab(prefab);
             }
-            // Junto a cada puerta de mano, por las dos caras del muro, en el lado de la cerradura.
-            foreach (var door in Object.FindObjectsByType<NetworkDoor>())
-            {
-                var hinge = door.transform.Find("Hinge");
-                if (hinge == null || hinge.Find("Leaf") == null) continue;
-                Vector3 along = door.transform.right;
-                float width = Mathf.Abs(door.DoorwayCenter.x - door.transform.position.x + door.DoorwayCenter.z - door.transform.position.z) * 2f;
-                foreach (float face in new[] { -1f, 1f })
-                {
-                    Vector3 normal = door.transform.forward * face, right = Vector3.Cross(Vector3.up, normal);
-                    Vector3 at = door.transform.position + along * (width + 0.36f) - normal * 0.46f;
-                    if (Physics.CheckCapsule(at + Vector3.up * 0.4f, at + Vector3.up * 1.7f, 0.20f, ~0, QueryTriggerInteraction.Ignore)) continue;
-                    posts.Add(Post($"Asomado_{door.name}_{(face < 0f ? 'a' : 'b')}", at, Quaternion.LookRotation(normal), Vector3.Dot(right, -along) > 0f ? 1 : -1, door));
-                }
-            }
-            SetArray(apparition, "posts", posts.ToArray());
-            body.SetActive(false);
-            Debug.Log($"[PrototypeAssetBuilder] El Huésped puede aparecer en {posts.Count} sitios.");
-
-            Object Post(string name, Vector3 at, Quaternion rotation, int side, NetworkDoor door)
-            {
-                var post = new GameObject(name).AddComponent<GuestPost>();
-                post.transform.SetParent(go.transform, false);
-                post.transform.SetPositionAndRotation(at, rotation);
-                SetProperty(post, "side", p => p.intValue = side);
-                if (door != null) SetRef(post, "door", door);
-                return post;
-            }
+            roster.Entries = entries.ToArray();
+            EditorUtility.SetDirty(roster);
+            return roster;
         }
     }
 }

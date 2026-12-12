@@ -31,13 +31,13 @@ namespace SomethingWaits.Creatures.Core
             var nm = NetworkManager.Singleton;
             var body = nm != null ? nm.LocalClient?.PlayerObject : null;
             if (!agent.IsInDuct) Dread.Report(transform.position);
-            if (body == null) return;
+            if (body == null || (body.TryGetComponent(out IVitals vitals) && vitals.IsDead)) return;
             bool hunting = agent.State is CreatureState.Alert or CreatureState.Chase or CreatureState.Attack or CreatureState.Recover or CreatureState.Pounce;
             float reach = hunting ? huntDistance : calmDistance;
             Vector3 apart = body.transform.position - transform.position;
             apart.y *= 2.2f; // en otra planta
             float near = agent.IsInDuct ? 0f : 1f - Mathf.Clamp01(apart.magnitude / reach);
-            ThreatSense.Report(hunting ? Mathf.Clamp01(near * 1.4f) : near * (agent.State == CreatureState.Inspect ? 0.95f : 0.6f));
+            ThreatSense.Report(hunting ? Mathf.Clamp01(near * 1.4f) : near * (agent.State is CreatureState.Inspect or CreatureState.Frozen ? 0.95f : 0.6f));
         }
     }
 }

@@ -29,6 +29,8 @@ namespace SomethingWaits.Tests.PlayMode
 
         /// <summary>La criatura no aparece sola en las pruebas de otros sistemas.</summary>
         protected virtual bool CreatureEnabled => false;
+        /// <summary>Qué criatura sale si la prueba pide una (null = al azar).</summary>
+        protected virtual string CreatureId => "rastreador";
         /// <summary>Los objetos se quedan en un sitio conocido salvo en la prueba del reparto.</summary>
         protected virtual bool ScatterEnabled => false;
 
@@ -36,7 +38,7 @@ namespace SomethingWaits.Tests.PlayMode
         public IEnumerator SetUpHost()
         {
             SomethingWaits.Creatures.Core.CreatureSpawner.Enabled = CreatureEnabled;
-            SomethingWaits.Creatures.Guest.GuestApparition.Enabled = false;
+            SomethingWaits.Creatures.Core.CreatureSpawner.ForcedId = CreatureId;
             SomethingWaits.Inventory.ItemScatter.Enabled = ScatterEnabled;
 #if UNITY_EDITOR
             var op = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(

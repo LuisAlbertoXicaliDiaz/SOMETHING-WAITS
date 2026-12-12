@@ -50,7 +50,13 @@ namespace SomethingWaits.World
             (Mathf.Sin(Tau * 173f * t) + Mathf.Sin(Tau * 241f * t) * 0.7f + Mathf.Sin(Tau * 397f * t) * 0.3f)
             * 0.2f * Mathf.Exp(-t * 1.7f) * Mathf.Min(1f, t * 60f));
 
-        private static AudioClip heartbeat, drip, hatch;
+        private static AudioClip heartbeat, drip, hatch, bandage, gasp;
+        /// <summary>Tela que se tensa y manos que aprietan. Bucle.</summary>
+        public static AudioClip Bandage => bandage ??= Soft("bandage", 1.6f, 0.4f, 1600f, Filtered(0.25f, t =>
+            Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t / 0.8f * Mathf.PI * 2f)), 2f) * 0.9f + Mathf.Exp(-Mathf.Abs(Mathf.Repeat(t, 0.8f) - 0.55f) * 30f) * 0.6f), 0.02f);
+        /// <summary>Aire que entra de golpe al recuperarse.</summary>
+        public static AudioClip Gasp => gasp ??= Soft("gasp", 0.9f, 0.5f, 1400f, Filtered(0.20f, t =>
+            t < 0.45f ? Mathf.Pow(t / 0.45f, 0.6f) : Mathf.Exp(-(t - 0.45f) * 7f) * 0.5f), 0.02f);
         /// <summary>Chapa de taquilla o tapa de contenedor.</summary>
         public static AudioClip Hatch => hatch ??= Soft("hatch", 0.6f, 0.5f, 1500f, (t, i) =>
             (Mathf.Sin(Tau * 310f * t) * 0.25f + Mathf.Sin(Tau * 487f * t) * 0.16f + Noise(i) * 0.35f) * Mathf.Exp(-t * 18f)

@@ -85,7 +85,7 @@ namespace SomethingWaits.Tests.PlayMode
         private GameObject AssetPrefab()
         {
             foreach (var list in session.Network.NetworkConfig.Prefabs.NetworkPrefabsLists)
-                foreach (var p in list.PrefabList) if (p.Prefab.GetComponent<CreatureAgent>() != null) return p.Prefab;
+                foreach (var p in list.PrefabList) if (p.Prefab.GetComponent<TrackerAnimator>() != null) return p.Prefab;
             Assert.Fail("La criatura no está en la lista de prefabs de red");
             return null;
         }
@@ -148,10 +148,10 @@ namespace SomethingWaits.Tests.PlayMode
             var scare = agent.GetComponent<TrackerJumpscare>();
             Time.captureDeltaTime = 1f / 60f;
             scare.Play(cam);
-            for (int i = 0; i < 70 && scare.IsPlaying; i++)
+            for (int i = 0; i < 105 && scare.IsPlaying; i++)
             {
                 yield return null;
-                if (i is 2 or 5 or 9 or 16 or 24 or 36 or 50 or 66) Save($"susto_{i:00}");
+                if (i is 2 or 9 or 30 or 34 or 44 or 60 or 78 or 90) Save($"susto_{i:00}");
             }
             cam.targetTexture = null;
         }

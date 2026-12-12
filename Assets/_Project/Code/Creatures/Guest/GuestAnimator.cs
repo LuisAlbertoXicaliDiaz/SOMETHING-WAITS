@@ -24,7 +24,7 @@ namespace SomethingWaits.Creatures.Guest
 
         private Vector3[] rest;
         private Vector3 lastPosition;
-        private float lean, tilt, smile, yaw, pitch, phase, walk, jerk, jerkUntil, nextJerk;
+        private float lean, tilt, smile, yaw, pitch, phase, walk, jerk, jerkUntil, nextJerk, hurry, reach, listen;
 
         /// <summary>Lado por el que se asoma: -1 izquierda, 1 derecha, 0 de pie.</summary>
         public int Side { get; set; }
@@ -34,6 +34,13 @@ namespace SomethingWaits.Creatures.Guest
         public float TiltTarget { get; set; }
         /// <summary>Cuánto abre la boca, 0–1.</summary>
         public float SmileTarget { get; set; }
+        /// <summary>Levanta los brazos hacia delante para agarrar, 0–1.</summary>
+        public float ReachTarget { get; set; }
+        /// <summary>Se agacha y escucha con la cabeza vuelta, 0–1.</summary>
+        public float ListenTarget { get; set; }
+        /// <summary>Apoya un pie: velocidad en m/s.</summary>
+        public event System.Action<float> Stepped;
+
         /// <summary>Lo que mira, en el mundo. Null = al frente.</summary>
         public Vector3? LookAt { get; set; }
 
@@ -64,13 +71,18 @@ namespace SomethingWaits.Creatures.Guest
             lean = Mathf.MoveTowards(lean, PeekTarget, dt * (PeekTarget > lean ? 0.55f : 2.6f));
             tilt = Mathf.MoveTowards(tilt, TiltTarget, dt * 0.28f);
             smile = Mathf.MoveTowards(smile, SmileTarget, dt * 0.5f);
-            Aim(1f - Mathf.Exp(-3.5f * dt));
+            reach = Mathf.MoveTowards(reach, ReachTarget, dt * (ReachTarget > reach ? 2.6f : 1.4f));
+            listen = Mathf.MoveTowards(listen, ListenTarget, dt * 1.6f);
+            Aim(1f - Mathf.Exp(-(3.5f + 5f * hurry) * dt));
 
             float speed = (root.position - lastPosition).magnitude / dt;
             lastPosition = root.position;
             if (speed > 12f) speed = 0f;
             walk = Mathf.MoveTowards(walk, speed > 0.1f ? 1f : 0f, dt * 5f);
-            phase = Mathf.Repeat(phase + speed / 1.25f * dt, 1f);
+            hurry = Mathf.MoveTowards(hurry, Mathf.InverseLerp(2.0f, 4.6f, speed), dt * 1.2f);
+            float before = phase;
+            phase = Mathf.Repeat(phase + speed / Mathf.Lerp(1.25f, 2.3f, hurry) * dt, 1f);
+            if (walk > 0.5f && (phase < before || (before < 0.5f && phase >= 0.5f))) Stepped?.Invoke(speed);
 
             if (Time.time > nextJerk)
             {
@@ -97,12 +109,14 @@ namespace SomethingWaits.Creatures.Guest
             float step = Mathf.Sin(phase * Mathf.PI * 2f) * walk;
 
             // ---- Tronco: encorvado de pie; doblado hacia el hueco al asomarse ----
-            Vector3 hips = rest[0] + new Vector3(side * 0.10f * l, -0.035f - 0.03f * Mathf.Abs(step), 0f);
-            Set(GuestBone.Hips, hips, Quaternion.Euler(2f, step * 5f, -side * 5f * l));
-            Rotate(GuestBone.Spine, Quaternion.Euler(7f * up + 3f, step * 2f, -side * 15f * l));
-            Rotate(GuestBone.Chest, Quaternion.Euler(13f * up + 4f + breath * 1.2f, yaw * 0.10f - step * 4f, -side * 27f * l));
+            // Con prisa se dobla hacia delante y la cabeza va por delante de los pies.
+            float bend = 24f * hurry + 14f * reach + 10f * listen;
+            Vector3 hips = rest[0] + new Vector3(side * 0.10f * l + step * 0.025f * hurry, -0.035f - (0.03f + 0.05f * hurry) * Mathf.Abs(step) - 0.05f * hurry, 0f);
+            Set(GuestBone.Hips, hips, Quaternion.Euler(2f + bend * 0.25f, step * (5f + 9f * hurry), -side * 5f * l + step * 4f * hurry));
+            Rotate(GuestBone.Spine, Quaternion.Euler(7f * up + 3f + bend * 0.6f, step * 2f, -side * 15f * l));
+            Rotate(GuestBone.Chest, Quaternion.Euler(13f * up + 4f + breath * 1.2f + bend, yaw * 0.10f - step * (4f + 12f * hurry), -side * 27f * l - step * 5f * hurry));
             // Nunca tiene la cabeza recta, y respira tan despacio que casi no se nota.
-            float roll = (7f * up + tilt * 34f) * (Side == 0 ? 1f : side * -0.55f) + twitch * 13f;
+            float roll = (7f * up + tilt * 34f + listen * 26f + step * 9f * hurry) * (Side == 0 ? 1f : side * -0.55f) + twitch * 13f;
             Rotate(GuestBone.Neck, Quaternion.Euler(26f * up + 6f + pitch * 0.2f, yaw * 0.30f, -side * 38f * l + roll * 0.35f));
             Rotate(GuestBone.Neck2, Quaternion.Euler(20f * up + 4f + pitch * 0.5f, yaw * 0.62f, -side * 50f * l + roll * 0.7f));
             var head = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(pitch + 4f + twitch * 5f, twitch * 9f, -side * 42f * l + roll);
@@ -122,13 +136,16 @@ namespace SomethingWaits.Creatures.Guest
         {
             int i = (int)upper;
             Vector3 shoulder = root.InverseTransformPoint(bones[i].position);
-            Vector3 hang = shoulder + new Vector3(side * 0.045f, -0.715f + side * 0.02f, 0.17f + swing * 0.08f);
+            Vector3 hang = shoulder + new Vector3(side * 0.045f, -0.715f + side * 0.02f, 0.17f + swing * (0.08f + 0.16f * hurry));
+            // Para agarrar: los dos brazos al frente, uno más alto que el otro, buscando la cara.
+            hang = Vector3.Lerp(hang, shoulder + new Vector3(side * (0.06f - 0.12f * reach), 0.02f + side * 0.07f, 0.70f), Mathf.SmoothStep(0f, 1f, reach));
             Vector3 jamb = new Vector3(side * 0.40f, 1.34f, 0.36f);
             Solve(i, Vector3.Lerp(hang, jamb, grip), Vector3.Lerp(new Vector3(side * 0.4f, 0f, -1f), new Vector3(side * 0.2f, -1f, -0.3f), grip));
             // Colgando, los dedos apuntan al suelo; agarrado, rodean el marco.
             var down = Quaternion.Euler(-6f + twitch * 8f, side * -22f, side * 3f);
             var wrapped = Quaternion.Euler(-92f, 0f, 0f) * Quaternion.Euler(0f, 0f, side * 22f);
-            var hand = Quaternion.Slerp(down, wrapped, grip);
+            var claw = Quaternion.Euler(-82f + 14f * Mathf.Sin(Time.time * 9f + side), side * -8f, side * 14f);
+            var hand = Quaternion.Slerp(Quaternion.Slerp(down, claw, reach), wrapped, grip);
             bones[i + 2].rotation = root.rotation * hand;
             float drum = grip > 0.9f ? 7f * Mathf.Max(0f, Mathf.Sin(Time.time * 2.1f)) : 0f;
             bones[i + 3].rotation = root.rotation * hand * Quaternion.Euler(-20f - 42f * grip + drum, 0f, 0f);
@@ -138,8 +155,9 @@ namespace SomethingWaits.Creatures.Guest
         {
             p = Mathf.Repeat(p, 1f);
             Vector3 foot = rest[(int)upper + 2];
-            float along = p < 0.62f ? Mathf.Lerp(0.26f, -0.26f, p / 0.62f) : Mathf.Lerp(-0.26f, 0.26f, (p - 0.62f) / 0.38f);
-            float lift = p < 0.62f ? 0f : Mathf.Sin((p - 0.62f) / 0.38f * Mathf.PI) * 0.045f;
+            float stride = 0.26f + 0.20f * hurry;
+            float along = p < 0.62f ? Mathf.Lerp(stride, -stride, p / 0.62f) : Mathf.Lerp(-stride, stride, (p - 0.62f) / 0.38f);
+            float lift = p < 0.62f ? 0f : Mathf.Sin((p - 0.62f) / 0.38f * Mathf.PI) * (0.045f + 0.06f * hurry);
             foot += new Vector3(0f, lift, along) * walk;
             Solve((int)upper, foot, new Vector3(side * 0.12f, 0f, 1f));
             bones[(int)upper + 2].rotation = root.rotation;

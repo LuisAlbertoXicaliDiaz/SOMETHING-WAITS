@@ -20,6 +20,10 @@ namespace SomethingWaits.Creatures.Core
         Inspect = 11,
         /// <summary>Va a una rejilla y viaja por los conductos.</summary>
         Duct = 12,
+        /// <summary>Se sabe observada: no mueve ni un dedo.</summary>
+        Frozen = 13,
+        /// <summary>Quieta, escuchando.</summary>
+        Listen = 14,
     }
 
     public enum CreatureAction : byte

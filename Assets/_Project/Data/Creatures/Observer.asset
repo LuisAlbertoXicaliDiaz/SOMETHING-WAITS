@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 686dc5375a388a84c9c75e1e3cd13994, type: 3}
+  m_Name: Observer
+  m_EditorClassIdentifier: SomethingWaits.Creatures.Observer::SomethingWaits.Creatures.Observer.ObserverDefinition
+  ViewDistance: 22
+  ViewHalfAngle: 70
+  PeripheralHalfAngle: 110
+  TouchDistance: 1.8
+  CertaintySeconds: {x: 0.4, y: 1.8}
+  AttentionDecay: 0.25
+  WitnessSeconds: 0.8
+  HideoutMemorySeconds: 14
+  HearingThreshold: 4
+  WallTransmission: 0.6
+  SmellRadius: 0
+  AttackDistance: 1.5
+  StrikeReach: 1.95
+  DoorSecondsCalm: 2.4
+  DoorSecondsChasing: 2.4
+  DoorSecondsRetreating: 0.6
+  LeakedLightDistance: 9
+  LitDistance: 15
+  SmotherRadius: 11
+  SmotherSeconds: 5
+  ObservedDistance: 17
+  ObservedInDarkDistance: 4.5
+  ObserverHalfAngle: 48
+  RoamSpeed: 1.6
+  InvestigateSpeed: 2.4
+  ApproachSpeed: {x: 2.2, y: 4.2}
+  HungerSeconds: 60
+  CloseDistance: 4
+  CloseSpeed: 1.9
+  FleeSpeed: 4.8
+  ReleaseSeconds: 0.35
+  PatienceSeconds: 6
+  SmotherCooldown: 24
+  BurnDistance: 9
+  BurnSeconds: 4.5
+  BurnResistance: 0.3
+  WindUpSeconds: 0.6
+  RecoverSeconds: 1.6
+  FleeSeconds: 18
+  SearchSeconds: 12
+  RoamPause: {x: 4, y: 9}

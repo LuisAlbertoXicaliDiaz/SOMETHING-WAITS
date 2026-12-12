@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9941aac454f120b4c8d14f78e22e8a05, type: 3}
+  m_Name: Guest
+  m_EditorClassIdentifier: SomethingWaits.Creatures.Guest::SomethingWaits.Creatures.Guest.GuestDefinition
+  ViewDistance: 10
+  ViewHalfAngle: 50
+  PeripheralHalfAngle: 80
+  TouchDistance: 1.8
+  CertaintySeconds: {x: 0.35, y: 2.8}
+  AttentionDecay: 0.4
+  WitnessSeconds: 0.8
+  HideoutMemorySeconds: 14
+  HearingThreshold: 1.2
+  WallTransmission: 0.8
+  SmellRadius: 0
+  AttackDistance: 1.35
+  StrikeReach: 1.75
+  DoorSecondsCalm: 2.2
+  DoorSecondsChasing: 1.4
+  DoorSecondsRetreating: 0.6
+  LeakedLightDistance: 9
+  LitDistance: 14
+  SmotherRadius: 0
+  SmotherSeconds: 7
+  ObservedDistance: 0
+  ObservedInDarkDistance: 4.5
+  ObserverHalfAngle: 48
+  RoamSpeed: 1.15
+  InvestigateSpeed: 2.3
+  SearchSpeed: 1.9
+  ChaseSpeed: {x: 2.9, y: 5}
+  AccelerateSeconds: 7
+  LeaveSpeed: 2.2
+  ListenSeconds: 1.5
+  NoiseMemorySeconds: 30
+  ClueRadius: 2.2
+  StareFrom: 5
+  StareSeconds: 2.4
+  WarnSeconds: 0.9
+  LoseSightSeconds: 2
+  SearchRadius: 13
+  SearchPlaces: 4
+  LookAroundSeconds: {x: 1.2, y: 2.4}
+  InspectSeconds: 2.8
+  CutOffDistance: 8
+  WindUpSeconds: 0.65
+  RecoverSeconds: 1.8
+  LeaveSeconds: 14
+  RoamPause: {x: 1.5, y: 4}
+  RumorSeconds: 60

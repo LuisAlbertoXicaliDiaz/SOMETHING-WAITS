@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 30e0079f7dd3499469a3796a1f22b999, type: 3}
+  m_Name: CreatureRoster
+  m_EditorClassIdentifier: SomethingWaits.Creatures.Core::SomethingWaits.Creatures.Core.CreatureRoster
+  Entries:
+  - Id: rastreador
+    Prefab: {fileID: 8921776275501047546, guid: 369f3c7306842704d8c409e6e8f5b0c5, type: 3}
+    Weight: 1
+  - Id: huesped
+    Prefab: {fileID: 9067737821792575762, guid: 9a8d02e39f476fb4cadd8382bfc8f379, type: 3}
+    Weight: 1
+  - Id: observador
+    Prefab: {fileID: 732244858009401240, guid: 86017992f7616f241a2587a1feec8210, type: 3}
+    Weight: 1

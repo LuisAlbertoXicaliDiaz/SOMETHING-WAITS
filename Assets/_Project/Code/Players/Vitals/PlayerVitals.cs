@@ -6,8 +6,8 @@ using UnityEngine;
 namespace SomethingWaits.Players
 {
     /// <summary>
-    /// Derribo y reanimación (D-08: derribos antes que muertes). Todo el estado lo escribe el host.
-    /// Un derribado se arrastra y espera ayuda; no hay muerte en esta fase (reglas de v1.0 en D-09).
+    /// Derribo, reanimación y muerte definitiva (D-08, D-09). Todo el estado lo escribe el host; las reglas están en <see cref="LifeModel"/>.
+    /// Un derribado se arrastra y espera ayuda. En solitario nadie puede darla: se levanta solo una vez (D-18).
     /// </summary>
     [RequireComponent(typeof(PlayerMotor))]
     public sealed class PlayerVitals : NetworkBehaviour, IVitals, IPrey
@@ -17,24 +17,37 @@ namespace SomethingWaits.Players
         [SerializeField] private VitalsSettings settings;
         [SerializeField] private Transform eyes;
 
-        private readonly NetworkVariable<bool> downed = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<LifeState> life = new(LifeState.Standing, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<byte> downs = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<float> bleedLeft = new(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<ulong> reviver = new(Nobody, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<float> progress = new(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private PlayerMotor motor;
         private PlayerFlashlight flashlight;
+        private LifeModel model;
+        private Vector3 reviverFrom;
         private bool secondWindUsed;
         private float protectedUntil = float.NegativeInfinity;
 
         public event Action ServerDowned;
+        public event Action ServerDied;
         /// <summary>En todos los equipos: alguien cae (true) o se levanta (false).</summary>
         public static event Action<PlayerVitals, bool> Changed;
 
         public VitalsSettings Settings => settings;
-        public bool IsDowned => downed.Value;
+        public LifeState Life => life.Value;
+        public bool IsDowned => life.Value != LifeState.Standing;
+        public bool IsDead => life.Value == LifeState.Dead;
+        /// <summary>Veces que ha caído en esta partida.</summary>
+        public int Downs => downs.Value;
+        /// <summary>Una captura más y es la última.</summary>
+        public bool IsLastChance => downs.Value >= settings.RecoverableDowns;
+        /// <summary>Segundos que le quedan derribado (se replica una vez por segundo).</summary>
+        public float BleedLeft => bleedLeft.Value;
         public bool IsBeingRevived => reviver.Value != Nobody;
         public ulong ReviverId => reviver.Value;
-        public bool WillRecover => downed.Value && reviver.Value == OwnerClientId;
+        public bool WillRecover => life.Value == LifeState.Downed && reviver.Value == OwnerClientId;
         public float ReviveProgress => progress.Value;
 
         public ulong PreyId => OwnerClientId;
@@ -43,6 +56,8 @@ namespace SomethingWaits.Players
         private HidingSpot Hiding => HidingSpot.Of(OwnerClientId);
         public Vector3 Feet => IsHidden ? Hiding.ExitPosition : transform.position;
         public Vector3 Eyes => eyes.position;
+        public Vector3 Gaze => eyes.forward;
+        public bool CanWatch => IsSpawned && !IsDead;
         public float Visibility => (motor.IsCrouching ? settings.CrouchVisibility : 1f) * (flashlight != null && flashlight.IsOn ? settings.FlashlightVisibility : 1f);
         public bool TryGetBeam(out Vector3 origin, out Vector3 direction, out float halfAngle)
         {
@@ -52,7 +67,7 @@ namespace SomethingWaits.Players
             halfAngle = angle * 0.5f;
             return true;
         }
-        public bool CanBeHunted => IsSpawned && !downed.Value && Time.time >= protectedUntil;
+        public bool CanBeHunted => IsSpawned && !IsDowned && Time.time >= protectedUntil;
 
         private void Awake()
         {
@@ -63,30 +78,52 @@ namespace SomethingWaits.Players
         public override void OnNetworkSpawn()
         {
             PreyRegistry.Add(this);
-            downed.OnValueChanged += OnDowned;
+            life.OnValueChanged += OnLife;
+            if (IsServer) model = new LifeModel(settings.RecoverableDowns, settings.BleedOutSeconds);
         }
 
         public override void OnNetworkDespawn()
         {
             PreyRegistry.Remove(this);
-            downed.OnValueChanged -= OnDowned;
+            life.OnValueChanged -= OnLife;
         }
 
-        private void OnDowned(bool previous, bool current) => Changed?.Invoke(this, current);
+        private void OnLife(LifeState previous, LifeState current)
+        {
+            bool was = previous != LifeState.Standing, now = current != LifeState.Standing;
+            if (was != now) Changed?.Invoke(this, now);
+        }
+
+        /// <summary>Copia las reglas al estado que ven todos.</summary>
+        private void Publish()
+        {
+            downs.Value = (byte)model.Downs;
+            bleedLeft.Value = Mathf.Ceil(model.BleedLeft);
+            life.Value = model.State;
+        }
+
+        private void ServerStopRevive()
+        {
+            reviver.Value = Nobody;
+            progress.Value = 0f;
+        }
 
         public bool ServerHit(Vector3 from)
         {
             if (!IsServer || !CanBeHunted) return false;
             if (Hiding != null) Hiding.ServerRelease(); // lo saca a rastras
-            downed.Value = true;
+            model.Hit();
+            Publish();
             ServerDowned?.Invoke();
+            if (model.State == LifeState.Dead) ServerDied?.Invoke();
             return true;
         }
 
         public bool ServerBeginRevive(ulong clientId)
         {
-            if (!IsServer || !downed.Value || IsBeingRevived || clientId == OwnerClientId || !CanRevive(clientId)) return false;
+            if (!IsServer || life.Value != LifeState.Downed || IsBeingRevived || clientId == OwnerClientId || !CanRevive(clientId)) return false;
             progress.Value = 0f;
+            reviverFrom = NetworkManager.ConnectedClients[clientId].PlayerObject.transform.position;
             reviver.Value = clientId;
             return true;
         }
@@ -98,17 +135,23 @@ namespace SomethingWaits.Players
             return Vector3.Distance(client.PlayerObject.transform.position, transform.position) <= settings.ReviveRange;
         }
 
+        private bool StandsStill(ulong clientId) =>
+            Vector3.Distance(NetworkManager.ConnectedClients[clientId].PlayerObject.transform.position, reviverFrom) <= settings.ReviveStandStill;
+
         private void Update()
         {
             if (!IsSpawned || !IsServer) return;
+            if (life.Value != LifeState.Downed) return;
             if (!IsBeingRevived) TrySecondWind();
-            if (!IsBeingRevived) return;
-            if (!WillRecover && !CanRevive(reviver.Value))
+            if (IsBeingRevived && !WillRecover && !(CanRevive(reviver.Value) && StandsStill(reviver.Value))) ServerStopRevive();
+            if (model.Tick(Time.deltaTime, IsBeingRevived))
             {
-                reviver.Value = Nobody;
-                progress.Value = 0f;
+                Publish();
+                ServerDied?.Invoke();
                 return;
             }
+            if (!Mathf.Approximately(bleedLeft.Value, Mathf.Ceil(model.BleedLeft))) bleedLeft.Value = Mathf.Ceil(model.BleedLeft);
+            if (!IsBeingRevived) return;
             float value = progress.Value + Time.deltaTime / (WillRecover ? settings.SecondWindSeconds : settings.ReviveSeconds);
             if (value < 1f)
             {
@@ -121,7 +164,7 @@ namespace SomethingWaits.Players
         /// <summary>Sin compañeros que puedan ayudar, la primera caída no es el final: se levanta por su cuenta, una sola vez.</summary>
         private void TrySecondWind()
         {
-            if (!downed.Value || secondWindUsed || settings.SecondWindSeconds <= 0f) return;
+            if (secondWindUsed || settings.SecondWindSeconds <= 0f) return;
             if (NetworkManager.ConnectedClientsIds.Count != 1 || !NetworkManager.ConnectedClients.ContainsKey(OwnerClientId)) return;
             secondWindUsed = true;
             progress.Value = 0f;
@@ -131,11 +174,10 @@ namespace SomethingWaits.Players
         /// <summary>Solo host: vuelve a estar en pie.</summary>
         public void ServerRecover()
         {
-            if (!IsServer || !downed.Value) return;
+            if (!IsServer || !model.Recover()) return;
             protectedUntil = Time.time + settings.ProtectedSeconds;
-            reviver.Value = Nobody;
-            progress.Value = 0f;
-            downed.Value = false;
+            ServerStopRevive();
+            Publish();
         }
     }
 }

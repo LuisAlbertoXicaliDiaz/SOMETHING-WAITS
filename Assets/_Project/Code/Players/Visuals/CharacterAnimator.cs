@@ -41,6 +41,8 @@ namespace SomethingWaits.Players
         private float move;           // 0 quieto, 1 en marcha
         private float armed;
         private float down;
+        private float helping;        // de rodillas atendiendo a alguien
+        private PlayerVitals patient;
         private PlayerHiding hiding;
         private Vector3 sway, swayVelocity, lastVelocity; // inercia del tronco al arrancar, frenar y girar
         private float lastYaw, turnRate, effort, turnStep;
@@ -84,6 +86,9 @@ namespace SomethingWaits.Players
             move = Mathf.MoveTowards(move, speed > 0.25f ? 1f : 0f, dt * 5f);
             crouch = Mathf.MoveTowards(crouch, motor.IsCrouching ? 1f : 0f, dt * 5f);
             bool fallen = vitals != null && vitals.IsDowned;
+            FindPatient(fallen);
+            helping = Mathf.MoveTowards(helping, patient != null ? 1f : 0f, dt * 3.5f);
+            crouch = Mathf.Max(crouch, Mathf.SmoothStep(0f, 1f, helping));
             var spot = hiding != null ? hiding.Moving : null;
             bool crawling = spot != null && spot.Kind == HidingKind.Bed; // bajo la cama se entra cuerpo a tierra
             Inertia(dt, speed);
@@ -98,6 +103,7 @@ namespace SomethingWaits.Players
 
             Pose(speed, run, stride);
             if (spot != null && !crawling) PoseEntering(spot, hiding.Depth);
+            if (helping > 0f && patient != null) PoseHelping(Mathf.SmoothStep(0f, 1f, helping));
             if (down > 0f) PoseDowned(Mathf.SmoothStep(0f, 1f, down));
         }
 
@@ -141,10 +147,29 @@ namespace SomethingWaits.Players
             }
         }
 
+        /// <summary>A quién está levantando, según lo que se replica.</summary>
+        private void FindPatient(bool fallen)
+        {
+            patient = null;
+            if (fallen || vitals == null || !vitals.IsSpawned) return;
+            foreach (var body in PreyRegistry.All)
+                if (body is PlayerVitals other && other != vitals && other.ReviverId == vitals.OwnerClientId) patient = other;
+        }
+
+        /// <summary>Arrodillado, con las dos manos sobre el herido, empujando a golpes.</summary>
+        private void PoseHelping(float k)
+        {
+            Vector3 body = transform.InverseTransformPoint(patient.transform.position + Vector3.up * 0.24f);
+            body = Vector3.ClampMagnitude(new Vector3(body.x, 0f, body.z), 0.62f) + Vector3.up * (0.34f + 0.05f * Mathf.Sin(Time.time * 7.8f));
+            Rotate(CharacterBone.Head, Quaternion.Slerp(Quaternion.Inverse(transform.rotation) * Bone(CharacterBone.Head).rotation, Quaternion.Euler(38f, Mathf.Atan2(body.x, body.z) * Mathf.Rad2Deg * 0.5f, 0f), k));
+            Solve(CharacterBone.LeftUpperArm, Vector3.Lerp(Local(CharacterBone.LeftHand), body + new Vector3(-0.09f, 0f, 0f), k), new Vector3(-0.7f, -0.2f, -0.5f));
+            Solve(CharacterBone.RightUpperArm, Vector3.Lerp(Local(CharacterBone.RightHand), body + new Vector3(0.09f, 0.02f, 0f), k), new Vector3(0.7f, -0.2f, -0.5f));
+        }
+
         /// <summary>Boca abajo, apoyado en los antebrazos; al arrastrarse tira alternando los brazos.</summary>
         private void PoseDowned(float k)
         {
-            float pull = Mathf.Sin(phase * Mathf.PI * 2f) * move, breathe = Mathf.Sin(Time.time * 2.6f) * 1.5f;
+            float pull = Mathf.Sin(phase * Mathf.PI * 2f) * move, breathe = vitals != null && vitals.IsDead ? 0f : Mathf.Sin(Time.time * 2.6f) * 1.5f;
             Vector3 from = Local(CharacterBone.Hips);
             Set(CharacterBone.Hips, Vector3.Lerp(from, new Vector3(0f, 0.17f, -0.30f), k), Blend(CharacterBone.Hips, Quaternion.Euler(84f, pull * 7f, 0f), k));
             Rotate(CharacterBone.Spine, Blend(CharacterBone.Spine, Quaternion.Euler(76f, pull * 4f, 0f), k));

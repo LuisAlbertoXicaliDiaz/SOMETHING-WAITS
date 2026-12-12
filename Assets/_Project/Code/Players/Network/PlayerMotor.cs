@@ -111,6 +111,7 @@ namespace SomethingWaits.Players
         {
             if (!IsOwner || deltaTime <= 0f) return;
 
+            if (vitals != null && vitals.IsDead) frame = default; // ya no hay nadie que mover
             if (gliding)
             {
                 Mode = MovementMode.Idle;

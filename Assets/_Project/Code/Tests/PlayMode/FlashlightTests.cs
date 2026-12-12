@@ -146,13 +146,13 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator UsingTheSelectedItemTogglesTheFlashlight()
+        public IEnumerator UsingTheSelectedItemDoesNotTouchTheFlashlight()
         {
             inventory.Select(0);
             yield return new WaitForSeconds(flashlight.Settings.ToggleCooldownSeconds + 0.05f);
             inventory.RequestUseSelected();
             yield return Frames(3);
-            Assert.IsTrue(flashlight.IsOn, "Usar el objeto Linterna la enciende");
+            Assert.IsFalse(flashlight.IsOn, "La linterna solo va con F");
         }
 
         [UnityTest]

@@ -72,10 +72,10 @@ namespace SomethingWaits.DebugTools.Editor
             RegisterNetworkPrefab(pickup);
             var prefab = BuildPlayerPrefab(settings, pickup);
             var tracker = BuildTrackerPrefab();
-            RegisterNetworkPrefab(tracker);
+            BuildRoster(("rastreador", tracker), ("huesped", BuildGuestPrefab()), ("observador", BuildObserverPrefab()));
             BuildNetworkTestScene(prefab, pickup);
             BuildClimbScene(prefab);
-            BuildLabScene(prefab, pickup, tracker, BuildGuestPrefab());
+            BuildLabScene(prefab, pickup);
 
             AssetDatabase.SaveAssets();
             Debug.Log("[PrototypeAssetBuilder] Assets del prototipo regenerados.");
@@ -256,6 +256,8 @@ namespace SomethingWaits.DebugTools.Editor
 
                 // Linterna (Hito 4): foco en el pivote de cámara para seguir la mirada; lo ven todos.
                 var flashlightSettings = GetOrCreate<FlashlightSettings>(FlashlightSettingsPath);
+                if (Mathf.Approximately(flashlightSettings.DurationSeconds, 150f)) flashlightSettings.DurationSeconds = 780f; // valor de la Fase 2, sin tocar a mano
+                EditorUtility.SetDirty(flashlightSettings);
                 var hand = new GameObject("HandRig").transform;
                 hand.SetParent(pivot.transform, false);
                 hand.localPosition = new Vector3(0.22f, -0.23f, 0.46f);

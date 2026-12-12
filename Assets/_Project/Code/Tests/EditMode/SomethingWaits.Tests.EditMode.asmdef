@@ -12,7 +12,9 @@
         "SomethingWaits.Missions",
         "Unity.Netcode.Runtime",
         "SomethingWaits.Creatures.Core",
-        "SomethingWaits.Creatures.Tracker"
+        "SomethingWaits.Creatures.Tracker",
+        "SomethingWaits.Creatures.Guest",
+        "SomethingWaits.Creatures.Observer"
     ],
     "includePlatforms": [
         "Editor"

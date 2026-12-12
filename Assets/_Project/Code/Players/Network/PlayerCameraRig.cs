@@ -55,6 +55,12 @@ namespace SomethingWaits.Players
             OverviewCamera.SetVisible(true);
         }
 
+        /// <summary>Tras morir, la cámara se va y el cuerpo se queda: el propietario también tiene que verlo.</summary>
+        public void ShowOwnBody()
+        {
+            foreach (var r in hideForOwner) if (r != null) r.enabled = true;
+        }
+
         public static void SetCursorLocked(bool locked)
         {
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;

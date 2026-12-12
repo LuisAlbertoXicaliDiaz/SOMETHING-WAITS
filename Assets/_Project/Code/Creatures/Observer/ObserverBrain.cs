@@ -1,0 +1,287 @@
+using SomethingWaits.Creatures.Core;
+using UnityEngine;
+
+namespace SomethingWaits.Creatures.Observer
+{
+    /// <summary>
+    /// Observador: elige a alguien desde lejos y se acerca solo cuando nadie lo mira. Si lo miran, no mueve ni un dedo;
+    /// si lo alumbran de cerca el tiempo suficiente, huye; si lo vigilan sin luz, acaba ahogando las lámparas.
+    /// Siempre va andando: no se teletransporta ni usa conductos, y los últimos metros los hace despacio.
+    /// </summary>
+    public sealed class ObserverBrain : CreatureBrain
+    {
+        private readonly ObserverDefinition d;
+        private readonly CreatureHabitat habitat;
+        private readonly System.Random random;
+        private readonly float[] lastVisit;
+
+        private float clock, hunger, held, burn, released, pause, nextSmother, veiledUntil = -1f;
+        private int roamIndex = -1, banished;
+        private bool hasPrey;
+        private Vector3 lastSeenAt;
+        private CreatureState resume = CreatureState.Roam;
+
+        public ObserverBrain(ObserverDefinition definition, CreatureHabitat habitat, int seed)
+        {
+            d = definition;
+            this.habitat = habitat;
+            random = new System.Random(seed);
+            lastVisit = new float[habitat.Rounds.Count];
+            for (int i = 0; i < lastVisit.Length; i++) lastVisit[i] = -60f * (float)random.NextDouble();
+            Braking = 400f; // al mirarlo se para en seco
+            Acceleration = 22f;
+            nextSmother = d.SmotherCooldown * 0.5f;
+        }
+
+        public override bool IsVeiled => clock < veiledUntil;
+        /// <summary>Cuánto le falta para huir de la luz, 0–1 (depuración y pruebas).</summary>
+        public float Burn01 => Mathf.Clamp01(burn / BurnLimit);
+        /// <summary>Veces que lo han echado con luz.</summary>
+        public int Banished => banished;
+        private float BurnLimit => d.BurnSeconds * (1f + d.BurnResistance * banished);
+
+        protected override void Think(float dt, in Percepts p)
+        {
+            clock += dt;
+            if (roamIndex < 0) Roam(p, "busca desde dónde mirar");
+            if (p.SeesPrey && p.Certain)
+            {
+                hasPrey = true;
+                lastSeenAt = p.PreyPosition;
+                TargetId = p.PreyId;
+            }
+            if (hasPrey && State != CreatureState.Retreat) hunger = Mathf.Min(1f, hunger + dt / d.HungerSeconds);
+            if (State != CreatureState.Frozen) burn = Mathf.Max(0f, burn - dt * 0.4f);
+
+            // Huyendo ya no disimula. En cualquier otro momento, una mirada lo clava.
+            if (p.Observed && State is not (CreatureState.Frozen or CreatureState.Retreat or CreatureState.Recover))
+            {
+                Freeze();
+                return;
+            }
+
+            switch (State)
+            {
+                case CreatureState.Frozen: ThinkFrozen(dt, p); break;
+                case CreatureState.Roam: ThinkRoam(dt, p); break;
+                case CreatureState.Investigate:
+                    if (Notices(p)) break;
+                    if (p.Heard) Goal = p.NoisePosition;
+                    else if (p.Arrived) Search(p.Self, "aquí no hay nadie");
+                    break;
+                case CreatureState.Stalk: ThinkApproach(p); break;
+                case CreatureState.Search: ThinkSearch(dt, p); break;
+                case CreatureState.Attack:
+                    if (p.SeesPrey && p.PreyId == TargetId) Facing = p.PreyPosition;
+                    if (SecondsInState < d.WindUpSeconds) break;
+                    Enter(CreatureState.Recover, "golpea");
+                    Do(CreatureAction.Strike);
+                    break;
+                case CreatureState.Recover:
+                    if (SecondsInState < d.RecoverSeconds) break;
+                    if (hasPrey) Approach("falló");
+                    else Search(p.Self, "falló y la perdió");
+                    break;
+                case CreatureState.Retreat:
+                    if (SecondsInState >= d.FleeSeconds) Roam(p, "vuelve a mirar");
+                    else if (p.Arrived) Speed = 0f;
+                    break;
+            }
+        }
+
+        // ---------------- Mirada ----------------
+
+        private void Freeze()
+        {
+            resume = State == CreatureState.Attack ? CreatureState.Stalk : State;
+            Enter(CreatureState.Frozen, "la están mirando");
+            Speed = 0f;
+            Facing = null;
+            released = 0f;
+        }
+
+        private void ThinkFrozen(float dt, in Percepts p)
+        {
+            if (p.Observed)
+            {
+                released = 0f;
+                held += dt;
+                burn = p.InLight && p.ObserverDistance <= d.BurnDistance ? burn + dt : Mathf.Max(0f, burn - dt * 0.25f);
+                if (burn >= BurnLimit)
+                {
+                    Flee(p.Self, "no aguanta la luz", true);
+                    return;
+                }
+                // Vigilarlo a oscuras no basta: pierde la paciencia y se lleva la luz.
+                if (held < d.PatienceSeconds || clock < nextSmother || p.InLight) return;
+                held = 0f;
+                nextSmother = clock + d.SmotherCooldown;
+                veiledUntil = clock + d.SmotherSeconds;
+                Do(CreatureAction.Smother);
+                return;
+            }
+            released += dt;
+            if (released < d.ReleaseSeconds) return;
+            if (released > 1f) held = 0f;
+            if (hasPrey) Approach("ya no la miran");
+            else if (resume == CreatureState.Investigate)
+            {
+                Enter(CreatureState.Investigate, "sigue hacia el ruido");
+                Speed = d.InvestigateSpeed;
+            }
+            else Roam(p, "ya no la miran");
+        }
+
+        // ---------------- Estados ----------------
+
+        private void ThinkRoam(float dt, in Percepts p)
+        {
+            if (Notices(p)) return;
+            if (p.Heard)
+            {
+                Enter(CreatureState.Investigate, $"oye algo ({p.NoiseLoudness:0})");
+                Goal = p.NoisePosition;
+                Facing = null;
+                Speed = d.InvestigateSpeed;
+                return;
+            }
+            if (!p.Arrived && Speed > 0f) return;
+            Speed = 0f;
+            pause -= dt;
+            if (pause <= 0f) Roam(p, "cambia de sitio");
+        }
+
+        private void ThinkApproach(in Percepts p)
+        {
+            if (p.SeesPrey)
+            {
+                Goal = p.PreyPosition;
+                Speed = p.PreyDistance < d.CloseDistance ? d.CloseSpeed : Mathf.Lerp(d.ApproachSpeed.x, d.ApproachSpeed.y, hunger);
+                if (p.PreyDistance > d.AttackDistance) return;
+                Enter(CreatureState.Attack, "a su alcance y sin que la miren");
+                Facing = p.PreyPosition;
+                Speed = 0f;
+                Do(CreatureAction.WindUp);
+                return;
+            }
+            Goal = p.Heard ? p.NoisePosition : lastSeenAt;
+            if (p.Heard) lastSeenAt = p.NoisePosition;
+            Speed = Mathf.Lerp(d.ApproachSpeed.x, d.ApproachSpeed.y, hunger);
+            if (p.Arrived && SecondsInState > 0.5f) Search(p.Self, "la pierde de vista");
+        }
+
+        private void ThinkSearch(float dt, in Percepts p)
+        {
+            if (Notices(p)) return;
+            if (p.Heard)
+            {
+                lastSeenAt = p.NoisePosition;
+                Approach("la oye cerca");
+                return;
+            }
+            if (SecondsInState >= d.SearchSeconds)
+            {
+                Roam(p, "la da por perdida");
+                return;
+            }
+            if (!p.Arrived && Speed > 0f) return;
+            Speed = 0f;
+            pause -= dt;
+            if (pause > 0f) return;
+            pause = 1.6f;
+            float a = (float)random.NextDouble() * Mathf.PI * 2f;
+            Goal = lastSeenAt + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (2f + 3f * (float)random.NextDouble());
+            Speed = d.RoamSpeed;
+        }
+
+        public override void OnStrikeResolved(bool hit)
+        {
+            Unmasked = null;
+            if (hit) Flee(Goal, "ha derribado a una presa", false); // D-08: no remata
+        }
+
+        // ---------------- Transiciones ----------------
+
+        private bool Notices(in Percepts p)
+        {
+            if (!p.Certain || !p.SeesPrey) return false;
+            Approach("elige a alguien");
+            return true;
+        }
+
+        private void Approach(string reason)
+        {
+            Enter(CreatureState.Stalk, reason);
+            Facing = null;
+            Goal = lastSeenAt;
+            Speed = Mathf.Lerp(d.ApproachSpeed.x, d.ApproachSpeed.y, hunger);
+        }
+
+        private void Search(Vector3 around, string reason)
+        {
+            Enter(CreatureState.Search, reason);
+            hasPrey = false;
+            lastSeenAt = around;
+            Goal = around;
+            Facing = null;
+            Speed = 0f;
+            pause = 0.8f;
+        }
+
+        private void Flee(Vector3 from, string reason, bool burned)
+        {
+            Enter(CreatureState.Retreat, reason);
+            if (burned)
+            {
+                banished++;
+                Do(CreatureAction.Screech);
+            }
+            // Lejos, y sin pasar por delante de quien la echa.
+            Vector3 threat = hasPrey ? lastSeenAt - from : Vector3.zero;
+            hasPrey = false;
+            hunger = burn = held = 0f;
+            Facing = null;
+            Goal = from;
+            float far = float.NegativeInfinity;
+            foreach (var r in habitat.Rounds)
+            {
+                float k = Vector3.Distance(r, from);
+                if (threat.sqrMagnitude > 1f && Vector3.Angle(threat, r - from) < 80f) k -= 200f;
+                if (k <= far) continue;
+                far = k;
+                Goal = r;
+            }
+            Speed = d.FleeSpeed;
+        }
+
+        private void Roam(in Percepts p, string reason)
+        {
+            Enter(CreatureState.Roam, reason);
+            hasPrey = false;
+            Facing = null;
+            hunger *= 0.5f;
+            pause = Mathf.Lerp(d.RoamPause.x, d.RoamPause.y, (float)random.NextDouble());
+            Speed = d.RoamSpeed;
+            if (habitat.Rounds.Count == 0)
+            {
+                roamIndex = 0;
+                Goal = p.Self;
+                Speed = 0f;
+                return;
+            }
+            int best = 0;
+            float bestScore = float.NegativeInfinity;
+            for (int i = 0; i < habitat.Rounds.Count; i++)
+            {
+                if (i == roamIndex && habitat.Rounds.Count > 1) continue;
+                float score = Mathf.Min(120f, clock - lastVisit[i]) - Vector3.Distance(habitat.Rounds[i], p.Self) + (float)random.NextDouble() * 50f;
+                if (score <= bestScore) continue;
+                bestScore = score;
+                best = i;
+            }
+            roamIndex = best;
+            lastVisit[best] = clock;
+            Goal = habitat.Rounds[best];
+        }
+    }
+}

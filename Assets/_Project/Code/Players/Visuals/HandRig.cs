@@ -49,7 +49,7 @@ namespace SomethingWaits.Players
 
             bool equipped = flashlight.IsEquipped;
             if (torch.activeSelf != equipped) torch.SetActive(equipped);
-            bool arm = equipped && IsOwner;
+            bool arm = equipped && IsOwner && !(TryGetComponent(out PlayerVitals vitals) && vitals.IsDowned);
             if (firstPersonArm.activeSelf != arm) firstPersonArm.SetActive(arm);
 
             bounce.enabled = flashlight.Beam.enabled;

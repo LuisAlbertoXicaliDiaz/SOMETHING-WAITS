@@ -99,5 +99,127 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.AreEqual(pickups + 1, Object.FindObjectsByType<NetworkPickup>().Length);
             Assert.AreEqual(1, bag.CountOfKind(ItemKind.Flashlight));
         }
+
+        [UnityTest]
+        public IEnumerator MovingWhileHelpingInterruptsIt()
+        {
+            yield return WaitGrounded();
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -14f));
+            var other = SpawnOther(new Vector3(0f, 0.05f, -12.8f));
+            yield return Frames(3);
+            other.ServerHit(Vector3.zero);
+            yield return Frames(3);
+            Assert.AreEqual(InteractionResult.Ok, other.GetComponent<PlayerRevive>().ServerTryInteract(LocalClientId));
+            yield return new WaitForSeconds(0.4f);
+            Assert.AreEqual(InteractionResult.Busy, RetryAfterCooldown(other), "Una reanimación cada vez");
+            yield return TeleportLocal(new Vector3(0.9f, 0.05f, -13.6f));
+            yield return Frames(3);
+            Assert.IsFalse(other.IsBeingRevived, "Sigue cerca, pero se ha movido");
+            Assert.IsTrue(other.IsDowned);
+        }
+
+        private InteractionResult RetryAfterCooldown(PlayerVitals other) => other.GetComponent<PlayerRevive>().ServerTryInteract(LocalClientId);
+
+        [UnityTest]
+        public IEnumerator TheThirdCaptureIsPermanentAndDropsEverything()
+        {
+            yield return WaitGrounded();
+            var other = SpawnOther(new Vector3(0f, 0.05f, -12.8f));
+            yield return Frames(3);
+            var bag = other.GetComponent<PlayerInventory>();
+            bag.ServerTryAdd(3);
+            int carried = bag.SlotCount();
+            for (int i = 1; i <= other.Settings.RecoverableDowns; i++)
+            {
+                Assert.IsTrue(other.ServerHit(Vector3.zero));
+                Assert.AreEqual(i, other.Downs);
+                Assert.IsFalse(other.IsDead);
+                other.ServerRecover();
+                yield return new WaitForSeconds(other.Settings.ProtectedSeconds + 0.1f);
+                Assert.IsTrue(other.CanBeHunted, "La protección dura lo justo");
+            }
+            Assert.IsTrue(other.IsLastChance);
+            Assert.IsTrue(other.ServerHit(Vector3.zero));
+            Assert.IsTrue(other.IsDead);
+            Assert.IsFalse(other.CanWatch);
+            yield return Frames(3);
+            other.ServerRecover();
+            Assert.IsTrue(other.IsDead, "No se vuelve");
+            var revive = other.GetComponent<PlayerRevive>();
+            Assert.IsFalse(revive.IsAvailable);
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -14f));
+            Assert.AreNotEqual(InteractionResult.Ok, revive.ServerTryInteract(LocalClientId));
+            for (int i = 0; i < carried; i++) Assert.AreEqual(InventoryModel.Empty, bag.GetItem(i), "Lo que llevaba queda para el resto");
+        }
+
+        [UnityTest]
+        public IEnumerator WithoutHelpTheTimeRunsOut()
+        {
+            yield return WaitGrounded();
+            var other = SpawnOther(new Vector3(0f, 0.05f, -12.8f));
+            yield return Frames(3);
+            other.ServerHit(Vector3.zero);
+            Assert.AreEqual(other.Settings.BleedOutSeconds, other.BleedLeft);
+            Time.timeScale = 20f;
+            try
+            {
+                yield return new WaitForSeconds(other.Settings.BleedOutSeconds - 6f);
+                Assert.IsFalse(other.IsDead);
+                Assert.Less(other.BleedLeft, 8f);
+                yield return new WaitForSeconds(8f);
+            }
+            finally { Time.timeScale = 1f; }
+            Assert.IsTrue(other.IsDead);
+        }
+
+        [UnityTest]
+        public IEnumerator TheDeadWatchTheLivingAndDoNothingElse()
+        {
+            yield return WaitGrounded();
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -20f));
+            var other = SpawnOther(new Vector3(0f, 0.05f, -8f));
+            yield return Frames(3);
+            for (int i = 0; i <= Mine.Settings.RecoverableDowns; i++)
+            {
+                if (i > 0) { Mine.ServerRecover(); yield return new WaitForSeconds(Mine.Settings.ProtectedSeconds + 0.1f); }
+                Assert.IsTrue(Mine.ServerHit(Vector3.zero));
+            }
+            Assert.IsTrue(Mine.IsDead);
+            var spectator = player.GetComponent<PlayerSpectator>();
+            Assert.IsFalse(spectator.IsSpectating, "Primero ve su propio final");
+            yield return new WaitForSeconds(3.3f);
+            Assert.AreEqual(other, spectator.Watching);
+            yield return new WaitForSeconds(0.5f);
+            var seen = player.gameObject.AddComponent<LateProbe>();
+            yield return Frames(3);
+            Assert.Less(Vector3.Distance(seen.CameraAt, other.Eyes), 2.4f);
+            Vector3 body = player.transform.position;
+            player.GetComponent<PlayerInputReader>().Simulated = new PlayerInputFrame { Move = Vector2.up };
+            yield return new WaitForSeconds(0.5f);
+            player.GetComponent<PlayerInputReader>().Simulated = null;
+            Assert.Less(Vector3.Distance(body, player.transform.position), 0.05f, "El cuerpo se queda");
+            var pickup = Object.FindAnyObjectByType<NetworkPickup>();
+            Assert.AreEqual(InteractionResult.NotAllowed, pickup.ServerTryInteract(LocalClientId));
+        }
+
+        [UnityTest]
+        public IEnumerator ClickingNeverTouchesTheTorch()
+        {
+            yield return WaitGrounded();
+            var bag = player.GetComponent<PlayerInventory>();
+            var torch = player.GetComponent<PlayerFlashlight>();
+            Assert.IsTrue(torch.IsEquipped);
+            int slot = 0;
+            while (bag.GetItem(slot) == InventoryModel.Empty) slot++;
+            Assert.AreEqual(ItemUseResult.UseTorchKey, bag.ServerUseSlot(slot));
+            Assert.IsFalse(torch.IsOn);
+            torch.RequestToggle();
+            yield return Frames(3);
+            Assert.IsTrue(torch.IsOn, "F sí");
+            bag.ServerUseSlot(slot);
+            yield return Frames(3);
+            Assert.IsTrue(torch.IsOn);
+            Assert.That(torch.Settings.DurationSeconds, Is.InRange(720f, 900f));
+        }
     }
 }

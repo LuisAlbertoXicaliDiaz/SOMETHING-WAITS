@@ -141,15 +141,44 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Una linterna le da de lleno: nota la luz, no quién la lleva.</summary>
         private void FeelLight(ref Percepts p)
         {
-            Vector3 body = root.position + Vector3.up * 0.9f;
             foreach (var prey in PreyRegistry.All)
             {
-                if (!prey.TryGetBeam(out var origin, out var direction, out float halfAngle)) continue;
-                Vector3 to = body - origin;
-                if (to.magnitude > definition.LitDistance || Vector3.Angle(direction, to) > halfAngle * 0.7f || Obstacles(origin, body, prey.Root) > 0) continue;
+                if (!IsLitBy(prey)) continue;
                 p.InLight = true;
                 return;
             }
+        }
+
+        /// <summary>
+        /// ¿La tiene alguien a la vista? Cuenta estar dentro de su campo de visión sin nada en medio, y lo bastante cerca o alumbrada.
+        /// </summary>
+        public bool IsObserved(bool veiled, out float distance)
+        {
+            distance = float.PositiveInfinity;
+            if (definition.ObservedDistance <= 0f) return false;
+            float naked = veiled ? definition.ObservedInDarkDistance : definition.ObservedDistance;
+            Vector3 up = Vector3.up * (head.position.y - root.position.y), side = root.right * 0.28f;
+            foreach (var prey in PreyRegistry.All)
+            {
+                if (!prey.CanWatch) continue;
+                Vector3 eyes = prey.Eyes;
+                float apart = Vector3.Distance(eyes, root.position + up * 0.6f);
+                if (apart >= distance || apart > Mathf.Max(naked, definition.LitDistance)) continue;
+                if (apart > naked && !IsLitBy(prey)) continue;
+                if (!Glimpsed(root.position + up) && !Glimpsed(root.position + up * 0.55f) && !Glimpsed(root.position + up * 0.75f + side) && !Glimpsed(root.position + up * 0.75f - side)) continue;
+                distance = apart;
+
+                bool Glimpsed(Vector3 point) =>
+                    Vector3.Angle(prey.Gaze, point - eyes) <= definition.ObserverHalfAngle && Obstacles(eyes, point, prey.Root) == 0;
+            }
+            return !float.IsPositiveInfinity(distance);
+        }
+
+        private bool IsLitBy(IPrey prey)
+        {
+            if (!prey.TryGetBeam(out var origin, out var direction, out float halfAngle)) return false;
+            Vector3 body = root.position + Vector3.up * 0.9f, to = body - origin;
+            return to.magnitude <= definition.LitDistance && Vector3.Angle(direction, to) <= halfAngle * 0.7f && Obstacles(origin, body, prey.Root) == 0;
         }
 
         private void SniffHideout(ref Percepts p)

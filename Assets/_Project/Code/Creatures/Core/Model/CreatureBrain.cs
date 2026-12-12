@@ -26,6 +26,10 @@ namespace SomethingWaits.Creatures.Core
         public Vector3 DuctExit { get; protected set; }
         /// <summary>m/s² al cambiar de velocidad.</summary>
         public float Acceleration { get; protected set; } = 16f;
+        /// <summary>m/s² al pararse. Muy alto = se queda clavada en el sitio.</summary>
+        public float Braking { get; protected set; } = 14f;
+        /// <summary>Con las luces ahogadas solo se la distingue de muy cerca o alumbrándola.</summary>
+        public virtual bool IsVeiled => false;
 
         /// <summary>Marca del rastro a partir de la cual buscar la siguiente.</summary>
         public double TrailCursor { get; protected set; } = double.NegativeInfinity;

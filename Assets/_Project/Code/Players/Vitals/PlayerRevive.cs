@@ -11,6 +11,8 @@ namespace SomethingWaits.Players
         [Tooltip("Zona de detección (trigger): solo activa mientras está derribado.")]
         [SerializeField] private Collider zone;
 
+        private AudioSource cloth;
+        private bool sounded;
         private PlayerVitals vitals;
         private PlayerIdentity identity;
 
@@ -24,17 +26,44 @@ namespace SomethingWaits.Players
 
         private void Update()
         {
-            bool active = IsSpawned && vitals.IsDowned;
+            bool active = IsSpawned && vitals.Life == LifeState.Downed;
             if (zone.enabled != active) zone.enabled = active;
+            Sound(active && vitals.IsBeingRevived && !vitals.WillRecover);
         }
 
-        public override bool IsAvailable => vitals.IsDowned;
+        /// <summary>Tela y presión mientras lo atienden; una bocanada al levantarse. Lo oyen quienes están cerca.</summary>
+        private void Sound(bool helping)
+        {
+            if (helping == sounded) return;
+            sounded = helping;
+            if (cloth == null)
+            {
+                cloth = gameObject.AddComponent<AudioSource>();
+                cloth.playOnAwake = false;
+                cloth.spatialBlend = 1f;
+                cloth.rolloffMode = AudioRolloffMode.Linear;
+                cloth.minDistance = 1f;
+                cloth.maxDistance = 9f;
+                cloth.loop = true;
+                cloth.clip = ProceduralSounds.Bandage;
+                cloth.volume = 0.5f;
+            }
+            if (helping)
+            {
+                cloth.Play();
+                return;
+            }
+            cloth.Stop();
+            if (IsSpawned && !vitals.IsDowned) cloth.PlayOneShot(ProceduralSounds.Gasp, 0.8f);
+        }
 
-        public override string GetPrompt() => vitals.IsBeingRevived ? "Reanimando... no te alejes" : $"Reanimar a {identity.DisplayName}";
+        public override bool IsAvailable => vitals.Life == LifeState.Downed;
+
+        public override string GetPrompt() => vitals.IsBeingRevived ? "Reanimando... no te muevas" : $"Reanimar a {identity.DisplayName} ({vitals.BleedLeft:0} s)";
 
         protected override InteractionResult ServerCanInteract(ulong clientId)
         {
-            if (!vitals.IsDowned || clientId == OwnerClientId) return InteractionResult.NotAllowed;
+            if (vitals.Life != LifeState.Downed || clientId == OwnerClientId) return InteractionResult.NotAllowed;
             return vitals.IsBeingRevived ? InteractionResult.Busy : InteractionResult.Ok;
         }
 

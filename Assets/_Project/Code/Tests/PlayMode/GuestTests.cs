@@ -1,65 +1,67 @@
 using System.Collections;
 using System.IO;
-using System.Linq;
 using NUnit.Framework;
+using SomethingWaits.Creatures.Core;
 using SomethingWaits.Creatures.Guest;
 using SomethingWaits.Players;
+using SomethingWaits.World;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 
 namespace SomethingWaits.Tests.PlayMode
 {
-    /// <summary>El Huésped: aparición local e inofensiva. Las capturas necesitan -Graphics.</summary>
+    /// <summary>El Huésped cazando en el laboratorio real. Las capturas necesitan -Graphics.</summary>
     public class GuestTests : HostSceneFixture
     {
         protected override string SceneToLoad => LabCaptureTests.LabScene;
+        protected override string CreatureId => "huesped";
 
-        private GuestApparition apparition;
-
-        [UnitySetUp]
-        public IEnumerator FindGuest()
+        private CreatureAgent Spawn(Vector3 at, float yaw)
         {
-            yield return WaitGrounded();
-            apparition = Object.FindAnyObjectByType<GuestApparition>();
-            Assert.IsNotNull(apparition);
+            var agent = Object.FindAnyObjectByType<CreatureSpawner>().ServerSpawn(at, 11);
+            agent.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            return agent;
         }
 
-        private GuestPost Stand() => apparition.Posts.Where(p => p.Side == 0).OrderBy(p => (p.transform.position - new Vector3(0f, 0f, 1.2f)).magnitude).First();
+        private static IEnumerator Until(System.Func<bool> condition, float seconds, string what)
+        {
+            float end = Time.time + seconds;
+            while (!condition() && Time.time < end) yield return null;
+            Assert.IsTrue(condition(), what);
+        }
 
         [UnityTest]
-        public IEnumerator VanishesWhenYouGetCloseAndNeverHurts()
+        public IEnumerator HearsStopsListensAndComes()
         {
-            var post = Stand();
-            yield return TeleportLocal(post.transform.position + new Vector3(0f, 0.05f, -9f));
-            apparition.Appear(post);
+            yield return WaitGrounded();
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -24f));
+            var agent = Spawn(new Vector3(0f, 0f, -6f), 0f);
+            Assert.IsInstanceOf<GuestDefinition>(agent.Definition);
             yield return Frames(5);
-            Assert.IsTrue(apparition.IsShowing);
-            yield return TeleportLocal(post.transform.position + new Vector3(0f, 0.05f, -3f));
-            float limit = Time.time + 3f;
-            while (apparition.IsShowing && Time.time < limit) yield return null;
-            Assert.IsFalse(apparition.IsShowing, "Al acercarse no hay nadie");
+            var noise = new Vector3(0f, 0f, 6f);
+            StimulusService.TryEmit(StimulusType.StructureHit, noise, LocalClientId);
+            yield return Until(() => agent.State == CreatureState.Listen, 1f, "Se para a escuchar");
+            Vector3 where = agent.transform.position;
+            yield return new WaitForSeconds(0.8f);
+            Assert.Less(Vector3.Distance(where, agent.transform.position), 0.3f, "Escucha quieto");
+            yield return Until(() => Vector3.Distance(agent.transform.position, noise) < 2f, 10f, "Va hasta el ruido. " + agent.Brain.Reason);
+            yield return Until(() => agent.State is CreatureState.Search or CreatureState.Inspect, 3f, "Y registra la zona");
             Assert.IsFalse(player.GetComponent<PlayerVitals>().IsDowned);
         }
 
         [UnityTest]
-        public IEnumerator MovesCloserOnlyWhileNobodyLooks()
+        public IEnumerator SeesStaresChasesAndDowns()
         {
-            var post = Stand();
-            yield return TeleportLocal(post.transform.position + new Vector3(0f, 0.05f, -11f));
-            apparition.Appear(post);
-            var body = apparition.Guest.transform;
-            Vector3 first = body.position;
-            for (int i = 0; i < 40; i++)
-            {
-                yield return null;
-                Assert.AreEqual(first, body.position, "Mirándolo no se mueve");
-            }
-            player.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
-            float limit = Time.time + 2.5f;
-            while (body.position == first && apparition.IsShowing && Time.time < limit) yield return null;
-            Assert.IsTrue(apparition.IsShowing);
-            Assert.Less(Vector3.Distance(body.position, player.transform.position), Vector3.Distance(first, player.transform.position) - 1f, "De espaldas a él, se acerca");
+            yield return WaitGrounded();
+            yield return TeleportLocal(new Vector3(0f, 0.05f, 0f));
+            var agent = Spawn(new Vector3(0f, 0f, -8f), 0f);
+            yield return Until(() => agent.State is CreatureState.Stalk or CreatureState.Alert, 5f, "Debe verlo. " + agent.Brain.Reason);
+            float seen = Time.time;
+            yield return Until(() => agent.State == CreatureState.Chase, 5f, "Viene");
+            yield return Until(() => player.GetComponent<PlayerVitals>().IsDowned, 10f, "Lo alcanza si no se mueve");
+            Assert.Greater(Time.time - seen, 2.5f, "Con margen para reaccionar");
+            yield return Until(() => Vector3.Distance(agent.transform.position, player.transform.position) > 4f, 6f, "Y se va");
         }
 
         [UnityTest]
@@ -67,13 +69,54 @@ namespace SomethingWaits.Tests.PlayMode
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica (-Graphics).");
             yield return TeleportLocal(new Vector3(3f, 0.05f, -31f));
-            var target = new RenderTexture(1800, 1800, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            var cam = new GameObject("Externa").AddComponent<Camera>();
+            var stage = new CreatureStage();
+            var agent = Spawn(new Vector3(0f, 0f, -29.4f), 0f);
+            yield return Frames(3);
+            agent.enabled = false;
+            agent.GetComponent<GuestPresence>().enabled = false;
+            agent.GetComponent<UnityEngine.AI.NavMeshAgent>().enabled = false;
+            var guest = agent.GetComponent<GuestAnimator>();
+            IEnumerator Take(string name, float yaw, float speed, float reach, float listen, float tilt, float smile)
+            {
+                guest.ReachTarget = reach;
+                guest.ListenTarget = listen;
+                guest.TiltTarget = tilt;
+                guest.SmileTarget = smile;
+                yield return stage.Walk(agent.transform, yaw, speed, 70, () => guest.LookAt = null);
+                stage.Shoot("huesped_" + name);
+            }
+            yield return Take("1_quieto", 20f, 0f, 0f, 0f, 0f, 0f);
+            yield return Take("2_escucha", 35f, 0f, 0f, 1f, 0f, 0f);
+            yield return Take("3_anda", 70f, 1.2f, 0f, 0f, 0f, 0f);
+            yield return Take("4_persigue", 60f, 4.6f, 0.22f, 0f, 0f, 0.5f);
+            yield return Take("5_persigue_frente", 8f, 4.6f, 0.22f, 0f, 0f, 0.5f);
+            yield return Take("6_agarra", 30f, 0f, 1f, 0f, 0f, 1f);
+            agent.GetComponent<GuestPresence>().enabled = true;
+            yield return stage.Scare(agent.GetComponent<GuestJumpscare>(), player, "huesped");
+            stage.Release();
+        }
+    }
+
+    /// <summary>Plató para fotografiar criaturas: dos focos y una cámara externa.</summary>
+    public sealed class CreatureStage
+    {
+        private static readonly Vector3 Center = new(0f, 0f, -29.4f);
+        private readonly RenderTexture target = new(1100, 1100, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        private Camera cam;
+
+        public Camera Camera => cam;
+
+        public CreatureStage()
+        {
+            cam = new GameObject("Externa").AddComponent<Camera>();
             cam.nearClipPlane = 0.03f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Color.black;
             cam.targetTexture = target;
-            foreach (var (at, intensity, color) in new[] { (new Vector3(1.4f, 2.3f, -27.0f), 4f, new Color(1f, 0.95f, 0.86f)), (new Vector3(-2.2f, 1.4f, -28.0f), 1.6f, new Color(0.6f, 0.8f, 1f)) })
+            cam.fieldOfView = 38f;
+            cam.transform.position = Center + new Vector3(0f, 1.45f, 3.9f);
+            cam.transform.LookAt(Center + Vector3.up * 1.05f);
+            foreach (var (at, intensity, color) in new[] { (new Vector3(1.6f, 2.3f, -26.8f), 5f, new Color(1f, 0.95f, 0.86f)), (new Vector3(-2.4f, 1.5f, -28.2f), 2.4f, new Color(0.6f, 0.8f, 1f)) })
             {
                 var l = new GameObject("Foco").AddComponent<Light>();
                 l.transform.position = at;
@@ -82,80 +125,55 @@ namespace SomethingWaits.Tests.PlayMode
                 l.color = color;
                 l.shadows = LightShadows.Soft;
             }
-            apparition.enabled = false;
-            var guest = apparition.Guest;
-            guest.gameObject.SetActive(true);
-            guest.transform.SetPositionAndRotation(new Vector3(0f, 0f, -29.4f), Quaternion.identity);
-            cam.fieldOfView = 40f;
-            void Shoot(string name)
-            {
-                cam.Render();
-                RenderTexture.active = target;
-                var tex = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
-                tex.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
-                tex.Apply();
-                RenderTexture.active = null;
-                Directory.CreateDirectory("BuildLogs/Captures");
-                File.WriteAllBytes($"BuildLogs/Captures/huesped_{name}.png", tex.EncodeToPNG());
-                Object.Destroy(tex);
-            }
-            IEnumerator Take(string name, Vector3 eye, Vector3 look, float yaw, int side, float tilt, float smile, float fov)
-            {
-                guest.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-                guest.Side = side;
-                guest.PeekTarget = side == 0 ? 0f : 1f;
-                guest.TiltTarget = tilt;
-                guest.SmileTarget = smile;
-                cam.transform.position = eye;
-                cam.transform.LookAt(look);
-                cam.fieldOfView = fov;
-                guest.LookAt = eye;
-                yield return null;
-                guest.Snap();
-                yield return Frames(2);
-                Shoot(name);
-            }
-            Vector3 c = guest.transform.position;
-            yield return Take("1_frente", c + new Vector3(0f, 1.5f, 3.6f), c + Vector3.up * 1.05f, 0f, 0, 0f, 0f, 40f);
-            yield return Take("2_perfil", c + new Vector3(0f, 1.5f, 3.6f), c + Vector3.up * 1.05f, 80f, 0, 0f, 0f, 40f);
-            yield return Take("3_espalda", c + new Vector3(0f, 1.5f, 3.6f), c + Vector3.up * 1.05f, 180f, 0, 0f, 0f, 40f);
-            yield return Take("4_cara", c + new Vector3(0f, 1.75f, 1.35f), c + new Vector3(0f, 1.80f, 0.15f), 0f, 0, 0f, 0f, 26f);
-            yield return Take("5_cara_ladeada", c + new Vector3(0f, 1.75f, 1.35f), c + new Vector3(-0.05f, 1.80f, 0.15f), 0f, 0, 1f, 1f, 28f);
-            yield return Take("6_asomado", c + new Vector3(0f, 1.5f, 3.4f), c + new Vector3(0.1f, 1.2f, 0f), 0f, 1, 0f, 0f, 40f);
-
-            // En su sitio de verdad, asomado a una puerta abierta y con la linterna del jugador.
-            apparition.enabled = true;
-            guest.gameObject.SetActive(false);
-            cam.gameObject.SetActive(false);
-            cam = player.GetComponent<PlayerCameraRig>().PlayerCamera;
-            cam.targetTexture = target;
-            player.GetComponent<PlayerFlashlight>().ServerUse();
-            int shots = 0;
-            foreach (var post in apparition.Posts.Where(p => p.Side != 0))
-            {
-                if (shots >= 4) break;
-                var door = Object.FindObjectsByType<World.NetworkDoor>().OrderBy(d => (d.DoorwayCenter - post.transform.position).sqrMagnitude).First();
-                door.ServerSetLocked(false);
-                door.ServerSetOpen(true);
-                Vector3 front = door.DoorwayCenter + post.transform.forward * 4.3f;
-                front.y = post.transform.position.y + 0.05f;
-                if (Physics.Linecast(front + Vector3.up * 1.6f, door.DoorwayCenter + post.transform.forward * 0.5f + Vector3.up * 0.4f, ~0, QueryTriggerInteraction.Ignore)) continue;
-                if (Physics.CheckCapsule(front + Vector3.up * 0.4f, front + Vector3.up * 1.6f, 0.3f, ~0, QueryTriggerInteraction.Ignore)) continue;
-                yield return TeleportLocal(front);
-                player.transform.rotation = Quaternion.LookRotation(-post.transform.forward);
-                yield return new WaitForSeconds(1.5f);
-                Debug.Log($"[Huésped] {post.name} {post.transform.position} puerta {door.name} {door.DoorwayCenter}");
-                apparition.Appear(post);
-                yield return Frames(6);
-                Shoot($"7_puerta_{shots++}");
-            }
-            var stand = Stand();
-            yield return TeleportLocal(stand.transform.position + new Vector3(0f, 0.05f, -6f));
-            apparition.Appear(stand);
-            yield return new WaitForSeconds(1.2f);
-            Shoot("8_pasillo");
-            cam.targetTexture = null;
-            Assert.Greater(shots, 0);
         }
+
+        /// <summary>Anda hacia el centro del plató y termina en él.</summary>
+        public IEnumerator Walk(Transform body, float yaw, float speed, int frames, System.Action each = null)
+        {
+            Time.captureDeltaTime = 1f / 60f;
+            var rotation = Quaternion.Euler(0f, yaw, 0f);
+            for (int i = 0; i < frames; i++)
+            {
+                body.SetPositionAndRotation(Center - rotation * Vector3.forward * ((frames - 1 - i) / 60f * speed), rotation);
+                each?.Invoke();
+                yield return null;
+            }
+            Time.captureDeltaTime = 0f;
+        }
+
+        public IEnumerator Scare(CreatureJumpscare scare, Unity.Netcode.NetworkObject player, string name)
+        {
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+            yield return null;
+            var own = player.GetComponent<PlayerCameraRig>().PlayerCamera;
+            var mine = cam;
+            own.targetTexture = target;
+            cam = own;
+            Time.captureDeltaTime = 1f / 60f;
+            scare.Play(own);
+            for (int i = 0; i < 110 && scare.IsPlaying; i++)
+            {
+                yield return null;
+                if (i is 31 or 38 or 46 or 54 or 66 or 86) Shoot($"{name}_susto_{i:00}");
+            }
+            Time.captureDeltaTime = 0f;
+            own.targetTexture = null;
+            cam = mine;
+        }
+
+        public void Shoot(string name)
+        {
+            cam.Render();
+            RenderTexture.active = target;
+            var tex = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            Directory.CreateDirectory("BuildLogs/Captures");
+            File.WriteAllBytes($"BuildLogs/Captures/{name}.png", tex.EncodeToPNG());
+            Object.Destroy(tex);
+        }
+
+        public void Release() => target.Release();
     }
 }

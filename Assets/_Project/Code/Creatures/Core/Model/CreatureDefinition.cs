@@ -51,6 +51,14 @@ namespace SomethingWaits.Creatures.Core
         [Min(0f)] public float SmotherRadius = 13f;
         [Min(0f)] public float SmotherSeconds = 7f;
 
+        [Header("Saberse observada")]
+        [Tooltip("Hasta dónde nota que la miran a simple vista. 0 = le da igual.")]
+        [Min(0f)] public float ObservedDistance = 0f;
+        [Tooltip("Lo mismo con las luces ahogadas. Una linterna que la alumbre cuenta siempre.")]
+        [Min(0f)] public float ObservedInDarkDistance = 4.5f;
+        [Tooltip("Medio ángulo de la vista de una persona.")]
+        [Range(0f, 90f)] public float ObserverHalfAngle = 48f;
+
         public abstract CreatureBrain CreateBrain(CreatureHabitat habitat, int seed);
     }
 }

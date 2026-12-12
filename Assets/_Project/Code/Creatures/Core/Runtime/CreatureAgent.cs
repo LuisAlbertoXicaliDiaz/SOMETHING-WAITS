@@ -47,6 +47,8 @@ namespace SomethingWaits.Creatures.Core
         public CreatureBrain Brain { get; private set; }
         public CreatureSenses Senses => senses;
         public Percepts LastPercepts => percepts;
+        /// <summary>Solo host, en pruebas: lo que notaría ahora mismo.</summary>
+        public bool IsObservedNow => senses.IsObserved(Brain.IsVeiled, out _);
         public bool IsForcingDoor => forcing != null;
 
         /// <summary>En todos los equipos, para animación y sonido.</summary>
@@ -103,9 +105,13 @@ namespace SomethingWaits.Creatures.Core
             float dt = Time.deltaTime;
 
             senseTimer += dt;
-            if (senseTimer >= SenseInterval)
+            // Que la miren se comprueba en cada fotograma: reacciona al instante, no en el siguiente turno de pensar.
+            bool observed = senses.IsObserved(Brain.IsVeiled, out float observer);
+            if (senseTimer >= SenseInterval || observed != percepts.Observed)
             {
                 percepts = inDuct.Value ? senses.Blind() : senses.Sense(senseTimer, Brain, HasArrived(senseTimer));
+                percepts.Observed = observed;
+                percepts.ObserverDistance = observer;
                 Brain.Tick(senseTimer, percepts);
                 senseTimer = 0f;
                 Perform(Brain.TakeAction());
@@ -148,7 +154,7 @@ namespace SomethingWaits.Creatures.Core
             nav.speed = Brain.Speed;
             nav.acceleration = Brain.Acceleration;
             nav.isStopped = Brain.Speed <= 0.01f;
-            if (nav.isStopped) nav.velocity = Vector3.MoveTowards(nav.velocity, Vector3.zero, 14f * dt);
+            if (nav.isStopped) nav.velocity = Vector3.MoveTowards(nav.velocity, Vector3.zero, Brain.Braking * dt);
             if (!SameAsRequested())
             {
                 requestedGoal = Brain.Goal;
@@ -179,6 +185,7 @@ namespace SomethingWaits.Creatures.Core
         {
             if (forcing != null)
             {
+                if (Brain.State == CreatureState.Frozen) return true;
                 if (forcing.IsOpen || !forcing.CreatureCanPass)
                 {
                     forcing = null;

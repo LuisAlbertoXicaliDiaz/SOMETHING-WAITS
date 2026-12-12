@@ -4,13 +4,13 @@ namespace SomethingWaits.Players
 {
     /// <summary>
     /// Parámetros de la linterna. Valores de PROTOTIPO (Fase 1), no decisiones de v1.0.
-    /// Duración y tiempo de recarga: recarga, handoff 003 (3 s); duración, acortada a petición del usuario (antes 6 min). El resto: Claude Code (provisional).
+    /// Duración y tiempo de recarga: recarga, handoff 003 (3 s); duración, 13 min (el handoff 004 pide entre 12 y 15). El resto: Claude Code (provisional).
     /// </summary>
     [CreateAssetMenu(menuName = "SOMETHING WAITS/Ajustes de linterna", fileName = "FlashlightSettings")]
     public sealed class FlashlightSettings : ScriptableObject
     {
         [Header("Batería")]
-        [Min(1f)] public float DurationSeconds = 150f;
+        [Min(1f)] public float DurationSeconds = 780f;
         [Min(0f)] public float RechargeSeconds = 3f;
         [Range(0f, 1f)] public float LowThreshold = 0.2f;
         [Range(0f, 1f)] public float CriticalThreshold = 0.08f;

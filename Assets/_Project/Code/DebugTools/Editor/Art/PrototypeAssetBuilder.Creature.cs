@@ -101,7 +101,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         // ---------------- Laboratorio ----------------
 
-        private static void BuildLabCreature(GameObject trackerPrefab, NetworkConsole entry, Vector3[] vents)
+        private static void BuildLabCreature(NetworkConsole entry, Vector3[] vents)
         {
             SetRef(new GameObject("TrailService").AddComponent<TrailService>(), "settings", GetOrCreate<TrailSettings>(TrailDataPath));
 
@@ -118,7 +118,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             var go = new GameObject("Criatura");
             var spawner = go.AddComponent<CreatureSpawner>();
-            SetRef(spawner, "prefab", trackerPrefab.GetComponent<NetworkObject>());
+            SetRef(spawner, "roster", AssetDatabase.LoadAssetAtPath<CreatureRoster>(RosterPath)); // al crear la escena Unity descarga la copia en memoria
             SetRef(spawner, "trigger", entry);
             SetFloat(spawner, "delaySeconds", 25f);
             SetArray(spawner, "spawnPoints", Points(go.transform, "Aparicion", new Vector3(-17.2f, 0f, -3.4f), new Vector3(13.0f, 0f, -11.6f), new Vector3(12.4f, 0f, 0.4f), new Vector3(27.6f, 0f, -11.6f), new Vector3(-15f, 0f, -11.4f), new Vector3(27.8f, 0f, 21.6f), new Vector3(-15f, 0f, 22.6f), U(25.4f, -9.2f), U(16.4f, 6.6f)));
@@ -256,9 +256,15 @@ namespace SomethingWaits.DebugTools.Editor
         private static void AddVitals(GameObject root, Transform eyes, MonoBehaviour animator)
         {
             var vitals = root.AddComponent<Players.PlayerVitals>();
-            SetRef(vitals, "settings", GetOrCreate<Players.VitalsSettings>(DataFolder + "/VitalsSettings.asset"));
+            var rules = GetOrCreate<Players.VitalsSettings>(DataFolder + "/VitalsSettings.asset");
+            if (Mathf.Approximately(rules.ProtectedSeconds, 5f)) rules.ProtectedSeconds = 1.5f; // valor de la Fase 2, sin tocar a mano
+            EditorUtility.SetDirty(rules);
+            SetRef(vitals, "settings", rules);
             SetRef(vitals, "eyes", eyes);
             SetRef(animator, "vitals", vitals);
+            var spectator = root.AddComponent<Players.PlayerSpectator>();
+            SetRef(spectator, "vitals", vitals);
+            SetRef(spectator, "rig", root.GetComponent<Players.PlayerCameraRig>());
 
             var zone = new GameObject("ReviveZone").AddComponent<BoxCollider>();
             zone.transform.SetParent(root.transform, false);

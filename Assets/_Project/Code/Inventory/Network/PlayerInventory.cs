@@ -51,13 +51,21 @@ namespace SomethingWaits.Inventory
                 if (catalog != null)
                     foreach (var item in startingItems) if (item != null) ServerTryAdd(catalog.IdOf(item));
                 SyncEquipment();
-                if (TryGetComponent(out IVitals vitals)) vitals.ServerDowned += DropObjective;
+                if (TryGetComponent(out IVitals vitals))
+                {
+                    vitals.ServerDowned += DropObjective;
+                    vitals.ServerDied += DropEverything;
+                }
             }
         }
 
         public override void OnNetworkDespawn()
         {
-            if (TryGetComponent(out IVitals vitals)) vitals.ServerDowned -= DropObjective;
+            if (TryGetComponent(out IVitals vitals))
+            {
+                vitals.ServerDowned -= DropObjective;
+                vitals.ServerDied -= DropEverything;
+            }
             slots.OnListChanged -= OnListChanged;
             // Si un jugador se desconecta, lo imprescindible (fusible, llaves) queda en el suelo: la misión sigue siendo posible.
             if (!IsServer || NetworkManager == null || NetworkManager.ShutdownInProgress || catalog == null) return;
@@ -78,6 +86,12 @@ namespace SomethingWaits.Inventory
         {
             int id = FindItemOfKind(ItemKind.Objective);
             if (id != InventoryModel.Empty) ServerDrop(model.IndexOf(id));
+        }
+
+        /// <summary>Al morir, todo lo que llevaba queda para los demás: llaves y baterías incluidas.</summary>
+        private void DropEverything()
+        {
+            for (int i = 0; i < model.Capacity; i++) ServerDrop(i);
         }
 
         private void OnListChanged(NetworkListEvent<int> e) => Changed?.Invoke();
@@ -140,7 +154,7 @@ namespace SomethingWaits.Inventory
             ServerDrop(slot);
         }
 
-        /// <summary>Pide al host usar el objeto del hueco elegido (linterna: encender; batería: recargar).</summary>
+        /// <summary>Pide al host usar el objeto del hueco elegido (batería: recargar). La linterna solo va con F.</summary>
         public void RequestUseSelected()
         {
             if (IsSpawned && GetItem(selectedSlot) != InventoryModel.Empty) UseSlotRpc(selectedSlot);
@@ -182,6 +196,7 @@ namespace SomethingWaits.Inventory
             ItemUseResult.Recharging => EquipmentText.Describe(EquipmentUseResult.Busy),
             ItemUseResult.FlashlightEmpty => EquipmentText.Describe(EquipmentUseResult.Empty),
             ItemUseResult.UseKeyOnDoor => "Usa la llave en su puerta (E)",
+            ItemUseResult.UseTorchKey => "La linterna se enciende con F",
             ItemUseResult.UseOnTarget => "Llévalo a su sitio y pulsa E",
             _ => null,
         };
@@ -195,15 +210,7 @@ namespace SomethingWaits.Inventory
             switch (item.Kind)
             {
                 case ItemKind.Flashlight:
-                    var equipment = GetComponent<IHandEquipment>();
-                    if (equipment == null) return ItemUseResult.Nothing;
-                    return equipment.ServerUse() switch
-                    {
-                        EquipmentUseResult.Empty => ItemUseResult.FlashlightEmpty,
-                        EquipmentUseResult.Busy => ItemUseResult.Recharging,
-                        EquipmentUseResult.NotEquipped => ItemUseResult.NotEquipped,
-                        _ => ItemUseResult.Ok,
-                    };
+                    return ItemUseResult.UseTorchKey; // el clic nunca la enciende ni la apaga
                 case ItemKind.Battery: return ServerUseBattery();
                 case ItemKind.Key: return ItemUseResult.UseKeyOnDoor;
                 case ItemKind.Objective: return ItemUseResult.UseOnTarget;
@@ -347,5 +354,6 @@ namespace SomethingWaits.Inventory
         FlashlightEmpty = 6,
         UseKeyOnDoor = 7,
         UseOnTarget = 8,
+        UseTorchKey = 20,
     }
 }

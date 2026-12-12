@@ -71,6 +71,7 @@ namespace SomethingWaits.DebugTools
             bot.shots = Value("-shots");
             bot.climb = args.Contains("-climb");
             if (float.TryParse(Value("-creaturedelay"), out float delay)) CreatureSpawner.DelayOverride = delay;
+            CreatureSpawner.ForcedId = Value("-creature");
             CreatureSpawner.Enabled = !args.Contains("-nocreature");
             Application.runInBackground = true;
         }
@@ -274,7 +275,7 @@ namespace SomethingWaits.DebugTools
         private bool Help()
         {
             Vector3 at = body.transform.position;
-            var fallen = Players().Select(p => p.GetComponent<PlayerVitals>()).Where(v => !v.IsOwner && v.IsDowned && (!v.IsBeingRevived || v.ReviverId == session.Network.LocalClientId))
+            var fallen = Players().Select(p => p.GetComponent<PlayerVitals>()).Where(v => !v.IsOwner && v.Life == LifeState.Downed && (!v.IsBeingRevived || v.ReviverId == session.Network.LocalClientId))
                 .OrderBy(v => Vector3.Distance(v.transform.position, at)).FirstOrDefault();
             if (fallen == null) return false;
             if (fallen.IsBeingRevived) { Idle(); return true; }

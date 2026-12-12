@@ -9,7 +9,7 @@ namespace SomethingWaits.Players
     /// Linterna del jugador. Solo funciona si lleva el objeto "Linterna" en el inventario.
     /// El host decide si está encendida, cuánta batería queda y el cambio de batería (3 s);
     /// cada equipo solo dibuja la luz a partir de ese estado (ADR-0009, propuesta).
-    /// El propietario pide encender/apagar con F (o usando el objeto en el inventario).
+    /// El propietario pide encender/apagar con F, y solo con F.
     /// </summary>
     public sealed class PlayerFlashlight : NetworkBehaviour, IRechargeable, IHandEquipment
     {

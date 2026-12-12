@@ -52,7 +52,7 @@ namespace SomethingWaits.DebugTools.Editor
             if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene(LabScenePath);
         }
 
-        private static void BuildLabScene(GameObject playerPrefab, GameObject pickupPrefab, GameObject trackerPrefab, GameObject guestPrefab)
+        private static void BuildLabScene(GameObject playerPrefab, GameObject pickupPrefab)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             labMeshes = MeshContainer("Assets/_Project/Art/Models/Lab.asset");
@@ -120,14 +120,8 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(extraction, "requiredPower", mission);
             SetRef(mission, "elevator", elevator);
 
-            BuildLabCreature(trackerPrefab, entry, vents);
+            BuildLabCreature(entry, vents);
             BuildItemScatter(items);
-            BuildLabGuest(guestPrefab,
-                V(0f, 0f, -12.6f), V(0f, 0f, 12.4f), V(-0.6f, 0f, 1.2f), V(-17.4f, 0f, 4.0f), V(-4.2f, 0f, 9.8f), V(-16.2f, 0f, -4.2f), V(3.4f, 0f, -12.2f), V(14.8f, 0f, -9.8f),
-                V(3.6f, 0f, 8.6f), V(14.8f, 0f, 0.4f), V(-18.8f, 0f, -17.6f), V(-7.6f, 0f, -18.6f), V(-18.8f, 0f, -10.0f), V(28.8f, 0f, -5.6f), V(17.2f, 0f, -11.6f), V(24.4f, 0f, 7.4f),
-                V(28.8f, 0f, 14.2f), V(17.4f, 0f, 22.8f), V(-13.4f, 0f, 23.6f), V(-17.0f, 0f, 13.2f),
-                V(11.0f, 0f, -21.8f), V(10.8f, 2f, -15.2f), V(34.6f, 2f, 9.0f), U(10.4f, -21.8f), U(18.6f, -20.8f), U(29.2f, -14.9f), U(22.0f, -21.4f), U(16.6f, -10.8f), U(7.2f, -10.4f),
-                U(20.0f, -12.8f), U(20.6f, 8.0f), U(20f, -0.6f), U(13.2f, -2.6f), U(16.0f, 8.0f), U(7.0f, 4.6f), U(16.9f, -0.2f), U(28.6f, 2.0f), U(23.4f, -8.6f), U(28.4f, -12.8f), U(23.4f, 7.6f), U(34.4f, 1.2f));
             bakedNavigation.Remove();
             BuildLabSession(playerPrefab);
 

@@ -190,6 +190,21 @@ namespace SomethingWaits.Tests.PlayMode
         protected override bool CreatureEnabled => true;
 
         [UnityTest]
+        public IEnumerator EveryCreatureOfTheRosterIsReadyToBeSent()
+        {
+            yield return WaitGrounded();
+            var spawner = Object.FindAnyObjectByType<CreatureSpawner>();
+            Assert.GreaterOrEqual(spawner.Roster.Entries.Length, 3);
+            foreach (var e in spawner.Roster.Entries)
+            {
+                Assert.Greater(e.Weight, 0f, e.Id);
+                Assert.IsNotNull(e.Prefab.GetComponent<CreatureAgent>().Definition, e.Id);
+                Assert.IsNotNull(e.Prefab.GetComponent<CreatureJumpscare>(), e.Id + " tiene su propio susto");
+                Assert.IsTrue(session.Network.NetworkConfig.Prefabs.NetworkPrefabsLists.Any(l => l.Contains(e.Prefab.gameObject)), e.Id + " está en la lista de red");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AppearsFarAwayAfterTheEntryIsAuthorized()
         {
             yield return WaitGrounded();
@@ -203,6 +218,11 @@ namespace SomethingWaits.Tests.PlayMode
             finally { Time.timeScale = 1f; }
             yield return Frames(5);
             Assert.AreEqual(1, CreatureAgent.All.Count);
+            // Una sola y la misma hasta el final: volver a pedirla no la cambia.
+            var spawner = Object.FindAnyObjectByType<CreatureSpawner>();
+            Assert.AreEqual("rastreador", spawner.ChosenId);
+            CreatureSpawner.ForcedId = null;
+            for (int seed = 1; seed < 20; seed++) Assert.AreEqual("rastreador", spawner.ServerChoose(seed));
             Assert.Greater(Vector3.Distance(CreatureAgent.All[0].transform.position, player.transform.position), 12f);
         }
     }

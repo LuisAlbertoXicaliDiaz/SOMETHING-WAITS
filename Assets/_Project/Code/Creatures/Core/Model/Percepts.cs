@@ -20,6 +20,9 @@ namespace SomethingWaits.Creatures.Core
         public float PreyDistance;
         /// <summary>Una linterna la está alumbrando: sabe que la han visto.</summary>
         public bool InLight;
+        /// <summary>Alguien la tiene a la vista. Solo lo notan las criaturas a las que les importa.</summary>
+        public bool Observed;
+        public float ObserverDistance;
 
         // Oído: el ruido más fuerte desde el último instante.
         public bool Heard;

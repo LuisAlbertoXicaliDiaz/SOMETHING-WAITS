@@ -92,20 +92,23 @@ namespace SomethingWaits.Missions
         {
             if (!IsSpawned || !IsServer || MissionModel.IsOver(stage.Value)) return;
 
-            int total = 0, inside = 0, down = 0;
+            int present = 0, living = 0, inside = 0, standing = 0;
             bool fuse = false;
             foreach (var client in NetworkManager.ConnectedClientsList)
             {
                 if (client.PlayerObject == null) continue;
-                total++;
-                if (client.PlayerObject.TryGetComponent(out IVitals vitals) && vitals.IsDowned && !vitals.WillRecover) down++;
+                present++;
+                bool known = client.PlayerObject.TryGetComponent(out IVitals vitals);
+                if (known && vitals.IsDead) continue; // D-09: el resto sigue sin él
+                living++;
+                if (!known || !vitals.IsDowned || vitals.WillRecover) standing++;
                 if (elevator.Contains(client.PlayerObject.transform.position)) inside++;
                 if (client.PlayerObject.TryGetComponent(out ICarriesObjective carrier) && carrier.CarriesObjective) fuse = true;
             }
-            Set(playersTotal, total);
+            Set(playersTotal, living);
             Set(playersInside, inside);
-            UpdateElevator(MissionModel.EveryoneInside(inside, total));
-            if (total == 0 || down < total) allDownSince = -1f;
+            UpdateElevator(MissionModel.EveryoneInside(inside, living));
+            if (present == 0 || standing > 0) allDownSince = -1f;
             else if (allDownSince < 0f) allDownSince = Time.time;
 
             var next = MissionModel.Evaluate(new MissionFacts

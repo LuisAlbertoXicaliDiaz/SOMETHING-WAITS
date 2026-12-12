@@ -233,7 +233,16 @@ namespace SomethingWaits.UI
                 DrawEnding(LabMission.Instance);
                 return;
             }
+            if (ThreatSense.Blackout > 0f) HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, ThreatSense.Blackout));
             if (ThreatSense.IsScaring) return;
+            if (local != null && local.TryGetComponent(out PlayerVitals vitals) && vitals.IsDead)
+            {
+                // Muerto: solo mira. Ni inventario, ni linterna, ni punto de mira.
+                VitalsHud.Draw(local);
+                if (LabMission.Instance != null) DrawObjective(LabMission.Instance, true);
+                if (!IsPlaying) DrawPause();
+                return;
+            }
             bool hidden = local != null && HidingSpot.Of(local.OwnerClientId) != null;
             if (local != null && local.TryGetComponent(out PlayerHiding hiding)) HidingHud.Draw(hiding.Spot != null ? hiding.Spot : hiding.Moving, hiding.Depth);
             VitalsHud.Draw(local);
@@ -283,7 +292,7 @@ namespace SomethingWaits.UI
             HudSkin.Shadowed(new Rect(0, cy, Screen.width, HudSkin.S(60)), won ? "EXTRACCIÓN COMPLETADA" : "NADIE HA SALIDO", HudSkin.Label(42, won ? HudSkin.Accent : HudSkin.Danger, TextAnchor.MiddleCenter, bold: true));
             int seconds = Mathf.RoundToInt(mission.ElapsedSeconds), n = mission.PlayersTotal;
             HudSkin.Shadowed(new Rect(0, cy + HudSkin.S(70), Screen.width, HudSkin.S(30)),
-                $"Tiempo {seconds / 60}:{seconds % 60:00}   ·   " + (won ? $"{n} superviviente{(n == 1 ? "" : "s")}" : "todo el equipo derribado"), HudSkin.Label(20, HudSkin.Text, TextAnchor.MiddleCenter));
+                $"Tiempo {seconds / 60}:{seconds % 60:00}   ·   " + (won ? $"{n} superviviente{(n == 1 ? "" : "s")}" : "nadie quedó en pie"), HudSkin.Label(20, HudSkin.Text, TextAnchor.MiddleCenter));
             float w = HudSkin.S(320);
             if (GUI.Button(new Rect((Screen.width - w) * 0.5f, cy + HudSkin.S(140), w, HudSkin.S(44)), "Volver al menú", HudSkin.Button)) session.Leave();
         }

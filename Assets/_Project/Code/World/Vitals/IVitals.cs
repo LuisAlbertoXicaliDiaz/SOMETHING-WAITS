@@ -7,12 +7,16 @@ namespace SomethingWaits.World
     /// <summary>Estado físico de un jugador, sin conocer el módulo Players.</summary>
     public interface IVitals
     {
-        /// <summary>Derribado: se arrastra, no puede interactuar y un compañero puede reanimarlo.</summary>
+        /// <summary>Fuera de combate: derribado o muerto. No puede interactuar.</summary>
         bool IsDowned { get; }
+        /// <summary>Muerte definitiva: nadie puede reanimarlo y deja de contar para la misión (D-09).</summary>
+        bool IsDead { get; }
         /// <summary>Derribado, pero ya se está levantando por su cuenta (segunda oportunidad en solitario).</summary>
         bool WillRecover { get; }
         /// <summary>Solo host: acaba de ser derribado.</summary>
         event Action ServerDowned;
+        /// <summary>Solo host: ha muerto.</summary>
+        event Action ServerDied;
     }
 
     /// <summary>
@@ -25,6 +29,10 @@ namespace SomethingWaits.World
         Transform Root { get; }
         Vector3 Feet { get; }
         Vector3 Eyes { get; }
+        /// <summary>Hacia dónde mira, igual en todos los equipos.</summary>
+        Vector3 Gaze { get; }
+        /// <summary>Falso si está muerto: ya no mira nada.</summary>
+        bool CanWatch { get; }
         /// <summary>Cuánto destaca: más con la linterna encendida, menos agachado. 1 = normal.</summary>
         float Visibility { get; }
         /// <summary>
@@ -65,11 +73,14 @@ namespace SomethingWaits.World
         public static float Level => Time.unscaledTime - writtenAt > 0.5f ? 0f : level;
         /// <summary>Durante un susto la pantalla es suya: el HUD se aparta.</summary>
         public static bool IsScaring { get; set; }
+        /// <summary>Pantalla en negro durante la captura, 0–1.</summary>
+        public static float Blackout { get; set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset()
         {
             IsScaring = false;
+            Blackout = 0f;
             level = 0f;
             writtenAt = -1f;
         }

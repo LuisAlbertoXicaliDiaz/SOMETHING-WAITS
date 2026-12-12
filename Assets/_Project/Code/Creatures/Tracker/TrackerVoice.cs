@@ -18,14 +18,15 @@ namespace SomethingWaits.Creatures.Tracker
         [Tooltip("Parte del sonido que pasa cuando hay algo sólido en medio (prototipo).")]
         [SerializeField, Range(0f, 1f)] private float throughWalls = 0.35f;
 
-        private AudioListener ear;
-        private float nextRattle, nextCheck, clear = 1f, clearTarget = 1f;
+        private CreatureEar ear;
+        private float nextRattle;
 
         /// <summary>1 = se oye sin nada en medio (pruebas).</summary>
-        public float Clarity => clear;
+        public float Clarity => ear.Clarity;
 
         private void Awake()
         {
+            ear = new CreatureEar(throughWalls);
             TrackerSounds.Prewarm();
             agent.Acted += OnActed;
             agent.DoorHit += OnDoorHit;
@@ -49,7 +50,7 @@ namespace SomethingWaits.Creatures.Tracker
             var state = agent.State;
             bool sniffing = state is CreatureState.Track or CreatureState.Search or CreatureState.Roam or CreatureState.Inspect;
             var clip = sniffing ? TrackerSounds.Sniff : TrackerSounds.Breath;
-            float volume = agent.IsInDuct ? 0f : clear * state switch
+            float volume = agent.IsInDuct ? 0f : ear.Clarity * state switch
             {
                 CreatureState.Inspect => 0.50f,
                 CreatureState.Track => 0.38f,
@@ -84,21 +85,7 @@ namespace SomethingWaits.Creatures.Tracker
             }
         }
 
-        private void UpdateClarity(float dt)
-        {
-            if (Time.time >= nextCheck)
-            {
-                nextCheck = Time.time + 0.2f;
-                if (ear == null || !ear.isActiveAndEnabled) ear = FindAnyObjectByType<AudioListener>();
-                if (ear != null)
-                {
-                    Vector3 from = loop.transform.position, to = ear.transform.position;
-                    clearTarget = (to - from).sqrMagnitude < 400f && Physics.Linecast(Vector3.MoveTowards(from, to, 0.7f), Vector3.MoveTowards(to, from, 0.5f), ~0, QueryTriggerInteraction.Ignore) ? throughWalls : 1f;
-                }
-            }
-            clear = Mathf.MoveTowards(clear, clearTarget, dt * 1.5f);
-            mouth.volume = feet.volume = clear;
-        }
+        private void UpdateClarity(float dt) => mouth.volume = feet.volume = ear.Update(loop.transform.position, dt);
 
         private void Say(AudioClip clip, float volume, float pitch)
         {
