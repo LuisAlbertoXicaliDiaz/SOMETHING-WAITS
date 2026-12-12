@@ -7,11 +7,18 @@ Juego de terror cooperativo en primera persona (1–6 jugadores) para PC, desarr
 ![Pasillo del laboratorio sin energía, iluminado por la linterna](Docs/images/portada_pasillo.jpg)
 
 ## Estado
-**Fase 1 — Prototipo en red: implementada**, pendiente de las [pruebas manuales de cierre](Docs/PHASE1_PROTOTYPE.md). Todavía no hay criaturas: llegan en la siguiente fase.
+**Fases 1 (prototipo en red) y 2 (primera criatura): implementadas**, pendientes de sus pruebas manuales ([Fase 1](Docs/PHASE1_PROTOTYPE.md), [Fase 2](Docs/PHASE2_CREATURE.md)).
 
-Ya se puede jugar una misión completa: autorizar la entrada, encontrar el fusible, arrancar el generador, cruzar contención, llamar al ascensor y escapar todos juntos.
+Ya se puede jugar una misión completa: autorizar la entrada, encontrar el fusible, arrancar el generador, cruzar contención, llamar al ascensor y escapar todos juntos, mientras algo os busca por el ruido, el olor y la luz.
 
 ## Capturas
+
+### No estáis solos
+| ![Algo viene por el pasillo](Docs/images/criatura_pasillo.jpg) | ![El golpe](Docs/images/criatura_golpe.jpg) |
+| --- | --- |
+| Algo viene por el pasillo | Demasiado cerca |
+| ![Derribado](Docs/images/derribado.jpg) | ![Derrota](Docs/images/derrota.jpg) |
+| Un compañero te está reanimando | Si caéis todos |
 
 ### El laboratorio
 | ![Entrada](Docs/images/entrada.jpg) | ![Tanques del laboratorio](Docs/images/laboratorio_tanques.jpg) |
@@ -48,12 +55,12 @@ Para generar un ejecutable en `Builds/Windows/`: **SOMETHING WAITS → Compilar 
 |---|---|
 | WASD · ratón | Moverse · mirar |
 | Mayús · C | Correr · agacharse |
-| E | Interactuar |
+| E | Interactuar · reanimar a un compañero |
 | 1–4 · G | Elegir objeto · soltarlo |
 | F · R | Linterna · cambiar batería |
-| Esc | Liberar el ratón |
+| Esc | Pausa: sensibilidad y volumen |
 | Clic | Usar el objeto elegido |
-| F2 | Ver los ruidos generados (solo el host) |
+| F2 · F3 | Ver los ruidos · ver qué percibe la criatura (solo el host) |
 
 ## Requisitos
 - Unity 6000.6.2f1
@@ -68,6 +75,7 @@ powershell -ExecutionPolicy Bypass -File Tools\run-editmode-tests.ps1
 - [Registro de decisiones](Docs/DECISIONS.md) ← fuente única de verdad
 - [GDD](Docs/GDD.md) · [Alcance](Docs/SCOPE.md)
 - [Fase 1](Docs/PHASE1_PROTOTYPE.md) · [Informe de la Fase 1](Docs/handoff/REPORT_CHATGPT_003.md)
+- [Fase 2](Docs/PHASE2_CREATURE.md) · [Informe de la Fase 2](Docs/handoff/REPORT_CHATGPT_004.md)
 - [Criaturas](Docs/design/CREATURES.md) · [Roles](Docs/design/ROLES.md) · [Audio y comunicación](Docs/design/AUDIO_COMMUNICATION.md)
 - [Diseño técnico](Docs/TECHNICAL_DESIGN.md) · [ADRs](Docs/decisions/) · [Plan de pruebas](Docs/TEST_PLAN.md)
 - [Flujo de trabajo con IAs](Docs/AI_WORKFLOW.md)

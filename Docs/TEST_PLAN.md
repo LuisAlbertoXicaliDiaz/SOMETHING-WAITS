@@ -26,6 +26,9 @@ Estado por hito y pruebas manuales en [`PHASE1_PROTOTYPE.md`](PHASE1_PROTOTYPE.m
 - Tests de imagen: añadir `-Graphics`.
 - Partida con 2–6 procesos reales: jugador automático del juego compilado (`PHASE1_PROTOTYPE.md` §17). Corre en un solo equipo: latencia y redes reales se prueban a mano.
 
+## 2c. Fase 2 — seguimiento
+Resultados y pruebas manuales en [`PHASE2_CREATURE.md`](PHASE2_CREATURE.md) §6 y §7.
+
 ## 3. Reglas a verificar en fases posteriores (no exhaustivo)
 - Solo se entra a la partida desde el lobby (ADR-0005).
 - Un jugador desconectado puede volver en 60 s y recupera personaje, rol e inventario si el host sigue activo; pasado ese tiempo, no (T-21).
