@@ -37,9 +37,9 @@
 | # | Hito | Estado |
 |---|---|---|
 | 1 | Auditoría y plan | **Hecho** |
-| 2 | Una criatura por partida | En curso |
-| 3 | Caza propia de cada criatura | En curso |
-| 4 | Dos derribos, 60 s, muerte y espectador | En curso |
+| 2 | Una criatura por partida | **Implementado.** Falta jugarlo con personas |
+| 3 | Caza propia de cada criatura | **Implementado.** Falta jugarlo con personas |
+| 4 | Dos derribos, 60 s, muerte y espectador | **Implementado.** Falta jugarlo con personas |
 | 5 | Objetivos variables | Pendiente |
 | 6 | Playtest de dos personas (ejecutable y guía) | Pendiente |
 | 7 | Rediseño y animación del Rastreador | Pendiente |
@@ -53,3 +53,51 @@
 | 15 | Integración final e informe | Pendiente |
 
 Orden: el del handoff. Se adelantan dos cambios pequeños: linterna solo con F y 13 minutos de batería.
+
+## 4. Cómo funciona lo hecho (hitos 2–4)
+
+### 4.1 Una criatura por partida
+- El host la elige al activarse el generador, con una semilla y los pesos de `Data/Creatures/CreatureRoster.asset` (ahora iguales). No cambia hasta que acaba la partida.
+- Los clientes la reciben como objeto de red: todos tienen la misma. La interfaz nunca dice cuál es (D-07).
+- **Añadir otra:** un prefab con su definición, decisiones, sonidos y susto, y una fila en la lista. Nada más.
+- **Para probar una concreta:** menú *SOMETHING WAITS → Criatura de la partida*. En el bot, `-creature rastreador|huesped|observador`.
+
+### 4.2 Qué distingue a cada una
+
+| | Rastreador | El Huésped | Observador |
+|---|---|---|---|
+| Te encuentra por | Oído, olfato y rastro | Oído, vista y pistas | Vista, desde muy lejos |
+| Se mueve | A cuatro patas, también por conductos | Andando, tarareando; acelera cuanto más te ve | Solo mientras nadie lo mira |
+| Si te pierde | Sigue el rastro | Te corta el paso y registra sala por sala | Busca cerca y vuelve a vigilar |
+| Escondites | Pasa de largo si no te vio entrar | Solo abre uno si oyó algo al lado, vio luz o te vio entrar | No los registra |
+| Cómo se le gana | Silencio, agua, puertas | Callarse cuando deja de tararear; correr en distancias largas | Mirarlo, y alumbrarlo de cerca hasta que huya |
+
+### 4.3 Derribo y muerte
+
+| Valor (`Data/Players/VitalsSettings.asset`) | Prototipo |
+|---|---|
+| Derribos recuperables | 2; la tercera captura mata |
+| Tiempo para ser levantado | 60 s, detenido mientras alguien ayuda |
+| A salvo al levantarse | 1,5 s (antes 5) |
+| Quien ayuda se interrumpe si se mueve | más de 0,8 m |
+
+Al morir se suelta todo lo que se llevaba. El muerto mira 3 s su final y pasa a seguir a un compañero vivo; con clic cambia. La misión sigue con los vivos y se pierde si no queda nadie en pie.
+
+### 4.4 Linterna
+Solo F la enciende y la apaga. Batería: 13 minutos seguidos.
+
+## 5. Pruebas
+
+### 5.1 Ejecutadas (2026-12-12)
+- EditMode: 141 de 141.
+- PlayMode sin gráficos: 82 pasan, 0 fallan, 17 omitidas (necesitan tarjeta gráfica).
+- PlayMode con gráficos: 98 pasan, 0 fallan, 1 omitida.
+- **No ejecutado:** ninguna prueba en red con varios procesos tras estos cambios; los «otros jugadores» de las pruebas son cuerpos simulados en el mismo proceso. Tampoco se ha medido el rendimiento.
+
+### 5.2 Manuales (pendientes, las hace una persona)
+- [ ] Con cada criatura: ¿se entiende cómo te encuentra y cómo evitarla?
+- [ ] Observador: ¿da miedo volverse? ¿se queda quieto siempre que lo miras?
+- [ ] Huésped: ¿registra de forma creíble? ¿se nota cuándo deja de tararear?
+- [ ] Sustos: ¿se ven bien de cerca y duran lo justo?
+- [ ] Dos jugadores: los dos ven la misma criatura; reanimar, interrumpir, tercer derribo, espectador y final con un muerto.
+- [ ] La linterna solo responde a F.
