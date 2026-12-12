@@ -17,13 +17,20 @@ namespace SomethingWaits.World
         [Tooltip("Giro al abrir/cerrar con cuidado (agachado): más lento y silencioso.")]
         [SerializeField, Min(0.05f)] private float slowSwingSeconds = 1.4f;
         [SerializeField] private bool startLocked;
+        [Header("Puerta corredera (opcional)")]
+        [Tooltip("Mayor que 0: las hojas se deslizan esta distancia en lugar de girar.")]
+        [SerializeField, Min(0f)] private float slideDistance;
+        [SerializeField] private Transform secondLeaf;
+        [Tooltip("Solo la abre la misión o una consola, no los jugadores.")]
+        [SerializeField] private bool remoteControlled;
 
         private readonly NetworkVariable<bool> isOpen = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> isLocked = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> movedSlowly = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private Quaternion closedRotation;
-        private float currentAngle;
+        private Vector3 firstClosed, secondClosed;
+        private float openness;
         private static readonly Collider[] OverlapBuffer = new Collider[8];
 
         public bool IsOpen => isOpen.Value;
@@ -37,39 +44,54 @@ namespace SomethingWaits.World
             base.Awake();
             if (hinge == null) hinge = transform;
             closedRotation = hinge.localRotation;
+            firstClosed = hinge.localPosition;
+            if (secondLeaf != null) secondClosed = secondLeaf.localPosition;
         }
 
         public override void OnNetworkSpawn()
         {
             if (IsServer) isLocked.Value = startLocked;
-            currentAngle = isOpen.Value ? openAngle : 0f;
-            ApplyAngle();
+            openness = isOpen.Value ? 1f : 0f;
+            ApplyPose();
             isOpen.OnValueChanged += OnOpenChanged;
         }
 
         public override void OnNetworkDespawn() => isOpen.OnValueChanged -= OnOpenChanged;
 
-        private void OnOpenChanged(bool previous, bool current) => PlaySound(ProceduralSounds.Thunk, movedSlowly.Value ? 0.35f : 1f);
+        private void OnOpenChanged(bool previous, bool current) => 
+            PlaySound(slideDistance > 0f ? ProceduralSounds.DoorSlide : ProceduralSounds.DoorSwing, movedSlowly.Value ? 0.35f : 1f);
 
         private void Update()
         {
-            float target = isOpen.Value ? openAngle : 0f;
-            if (Mathf.Approximately(currentAngle, target)) return;
+            float target = isOpen.Value ? 1f : 0f;
+            if (Mathf.Approximately(openness, target)) return;
             float seconds = movedSlowly.Value ? slowSwingSeconds : swingSeconds;
-            currentAngle = Mathf.MoveTowards(currentAngle, target, Mathf.Abs(openAngle) / seconds * Time.deltaTime);
-            ApplyAngle();
+            openness = Mathf.MoveTowards(openness, target, Time.deltaTime / seconds);
+            ApplyPose();
         }
 
-        private void ApplyAngle() => hinge.localRotation = closedRotation * Quaternion.Euler(0f, currentAngle, 0f);
+        private void ApplyPose()
+        {
+            float eased = Mathf.SmoothStep(0f, 1f, openness);
+            if (slideDistance <= 0f)
+            {
+                hinge.localRotation = closedRotation * Quaternion.Euler(0f, openAngle * eased, 0f);
+                return;
+            }
+            hinge.localPosition = firstClosed + Vector3.left * (slideDistance * eased);
+            if (secondLeaf != null) secondLeaf.localPosition = secondClosed + Vector3.right * (slideDistance * eased);
+        }
 
         public override string GetPrompt()
         {
+            if (remoteControlled) return isOpen.Value ? null : "Control de acceso";
             if (IsLocked) return "Puerta cerrada con llave";
             return isOpen.Value ? "Cerrar puerta" : "Abrir puerta";
         }
 
         protected override InteractionResult ServerCanInteract(ulong clientId)
         {
+            if (remoteControlled) return InteractionResult.RemoteControlled;
             // No se cierra sobre un jugador que está en el umbral.
             if (isOpen.Value && IsDoorwayOccupied()) return InteractionResult.Blocked;
             return InteractionResult.Ok;

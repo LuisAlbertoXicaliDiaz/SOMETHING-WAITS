@@ -20,6 +20,12 @@ namespace SomethingWaits.Inventory
         [SerializeField] private Color color = Color.white;
         [SerializeField] private Vector3 size = new Vector3(0.25f, 0.25f, 0.25f);
 
+        [Tooltip("Modelo que se ve en el suelo. Vacío = bloque de color.")]
+        [SerializeField] private GameObject model;
+        [SerializeField] private Texture2D icon;
+
+        public GameObject Model => model;
+        public Texture2D Icon => icon;
         public string DisplayName => displayName;
         public ItemKind Kind => kind;
         public Color Color => color;

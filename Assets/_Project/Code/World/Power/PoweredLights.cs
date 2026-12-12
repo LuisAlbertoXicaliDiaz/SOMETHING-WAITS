@@ -8,6 +8,8 @@ namespace SomethingWaits.World
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         [SerializeField] private MonoBehaviour source;
+        [Tooltip("Encendidas SIN energía (luces de emergencia).")]
+        [SerializeField] private bool invert;
         [SerializeField] private Light[] lights;
         [SerializeField] private Renderer[] indicators;
         [SerializeField] private Color onColor = new Color(1f, 0.85f, 0.4f);
@@ -37,6 +39,7 @@ namespace SomethingWaits.World
 
         private void Apply(bool on)
         {
+            on ^= invert;
             IsLit = on;
             if (lights != null) foreach (var l in lights) if (l != null) l.enabled = on;
             if (indicators == null) return;

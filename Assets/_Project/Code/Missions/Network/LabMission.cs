@@ -1,0 +1,135 @@
+using System;
+using SomethingWaits.Net;
+using SomethingWaits.World;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace SomethingWaits.Missions
+{
+    /// <summary>
+    /// Misión del laboratorio. Solo el host observa el mundo y decide la etapa; los clientes la leen.
+    /// Al autorizar la entrada la sesión pasa a "en partida" y ya no se aceptan jugadores (ADR-0005).
+    /// </summary>
+    public sealed class LabMission : NetworkBehaviour
+    {
+        [SerializeField] private NetworkConsole entryConsole;
+        [SerializeField] private NetworkDoor entryGate;
+        [SerializeField] private NetworkGenerator generator;
+        [SerializeField] private NetworkConsole extractionConsole;
+        [SerializeField] private NetworkElevator elevator;
+        [Tooltip("Segundos que todos deben permanecer dentro antes de cerrar (prototipo, Claude Code).")]
+        [SerializeField, Min(0f)] private float gatherSeconds = 3f;
+
+        private readonly NetworkVariable<MissionStage> stage = new(MissionStage.Briefing, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<int> playersInside = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<int> playersTotal = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<float> elapsed = new(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+        private float startedAt;
+        private float insideSince = -1f;
+        private bool escaped;
+
+        public static LabMission Instance { get; private set; }
+        /// <summary>En todos los equipos: cambia la etapa.</summary>
+        public static event Action<MissionStage> StageChanged;
+
+        public MissionStage Stage => stage.Value;
+        public int PlayersInside => playersInside.Value;
+        public int PlayersTotal => playersTotal.Value;
+        /// <summary>Duración final en segundos (válida al completar).</summary>
+        public float ElapsedSeconds => elapsed.Value;
+        public string Objective => MissionModel.Describe(stage.Value, playersInside.Value, playersTotal.Value);
+        public NetworkGenerator Generator => generator;
+        public NetworkConsole EntryConsole => entryConsole;
+        public NetworkConsole ExtractionConsole => extractionConsole;
+        public NetworkElevator Elevator => elevator;
+
+        public override void OnNetworkSpawn()
+        {
+            Instance = this;
+            stage.OnValueChanged += OnStage;
+            if (!IsServer) return;
+            entryConsole.ServerActivated += OnStarted;
+            extractionConsole.ServerActivated += elevator.ServerCall;
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            stage.OnValueChanged -= OnStage;
+            entryConsole.ServerActivated -= OnStarted;
+            extractionConsole.ServerActivated -= elevator.ServerCall;
+            if (Instance == this) Instance = null;
+        }
+
+        private static void OnStage(MissionStage previous, MissionStage current) => StageChanged?.Invoke(current);
+
+        private void OnStarted()
+        {
+            startedAt = Time.time;
+            entryGate.ServerSetOpen(true);
+            var session = NetworkManager.GetComponent<SessionService>();
+            if (session != null) session.SetPhase(SessionPhase.InMatch);
+        }
+
+        private void Update()
+        {
+            if (!IsSpawned || !IsServer || stage.Value == MissionStage.Completed) return;
+
+            int total = 0, inside = 0;
+            bool fuse = false;
+            foreach (var client in NetworkManager.ConnectedClientsList)
+            {
+                if (client.PlayerObject == null) continue;
+                total++;
+                if (elevator.Contains(client.PlayerObject.transform.position)) inside++;
+                if (client.PlayerObject.TryGetComponent(out ICarriesObjective carrier) && carrier.CarriesObjective) fuse = true;
+            }
+            Set(playersTotal, total);
+            Set(playersInside, inside);
+            UpdateElevator(MissionModel.EveryoneInside(inside, total));
+
+            var next = MissionModel.Evaluate(new MissionFacts
+            {
+                Started = entryConsole.IsActivated,
+                FuseCarried = fuse,
+                FuseInstalled = generator.HasFuse,
+                Powered = generator.IsPowered,
+                ExtractionActivated = extractionConsole.IsActivated,
+                ElevatorOpen = elevator.State is ElevatorState.Open or ElevatorState.Closing,
+                Escaped = escaped,
+            });
+            if (next == stage.Value) return;
+            if (next == MissionStage.Completed) elapsed.Value = Time.time - startedAt;
+            stage.Value = next;
+        }
+
+        /// <summary>Cierra con todos dentro; si alguien sale mientras se cierran las puertas, las vuelve a abrir.</summary>
+        private void UpdateElevator(bool everyoneInside)
+        {
+            if (elevator.State == ElevatorState.Open)
+            {
+                if (!everyoneInside) insideSince = -1f;
+                else if (insideSince < 0f) insideSince = Time.time;
+                else if (Time.time - insideSince >= gatherSeconds) elevator.ServerClose();
+            }
+            else if (elevator.State == ElevatorState.Closing)
+            {
+                if (!everyoneInside)
+                {
+                    insideSince = -1f;
+                    elevator.ServerReopen();
+                }
+                else if (elevator.ServerDoorsClosed)
+                {
+                    escaped = true;
+                    elevator.ServerDepart();
+                }
+            }
+        }
+
+        private static void Set(NetworkVariable<int> variable, int value)
+        {
+            if (variable.Value != value) variable.Value = value;
+        }
+    }
+}

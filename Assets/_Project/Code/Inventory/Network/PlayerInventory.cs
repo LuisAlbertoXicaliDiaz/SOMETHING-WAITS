@@ -11,7 +11,7 @@ namespace SomethingWaits.Inventory
     /// en una lista que solo él escribe. El propietario elige hueco (1–4, rueda) localmente y pide
     /// usar (clic izquierdo), soltar (G) o cambiar la batería de la linterna (R).
     /// </summary>
-    public sealed class PlayerInventory : NetworkBehaviour
+    public sealed class PlayerInventory : NetworkBehaviour, ICarriesObjective
     {
         [SerializeField, Min(1)] private int capacity = InventoryModel.DefaultCapacity;
         [SerializeField] private ItemCatalog catalog;
@@ -34,6 +34,7 @@ namespace SomethingWaits.Inventory
 
         public ItemCatalog Catalog => catalog;
         public int Capacity => model.Capacity;
+        public bool CarriesObjective => CountOfKind(ItemKind.Objective) > 0;
         public int SelectedSlot => selectedSlot;
         public bool IsFull => IsServer ? model.IsFull : CountReplicated() >= Capacity;
 
@@ -53,7 +54,20 @@ namespace SomethingWaits.Inventory
             }
         }
 
-        public override void OnNetworkDespawn() => slots.OnListChanged -= OnListChanged;
+        public override void OnNetworkDespawn()
+        {
+            slots.OnListChanged -= OnListChanged;
+            // Si un jugador se desconecta, lo imprescindible (fusible, llaves) queda en el suelo: la misión sigue siendo posible.
+            if (!IsServer || NetworkManager == null || NetworkManager.ShutdownInProgress || catalog == null) return;
+            for (int i = 0; i < model.Capacity; i++)
+            {
+                int id = model[i];
+                var item = catalog.Get(id);
+                if (item == null || item.Kind is not (ItemKind.Objective or ItemKind.Key)) continue;
+                model.TryRemoveAt(i);
+                ServerSpawnPickup(id);
+            }
+        }
 
         private void OnListChanged(NetworkListEvent<int> e) => Changed?.Invoke();
 
@@ -279,11 +293,17 @@ namespace SomethingWaits.Inventory
             ServerItemRemoved?.Invoke(this, itemId);
             SyncEquipment();
 
+            var pickup = ServerSpawnPickup(itemId);
+            StimulusService.TryEmit(StimulusType.DropItem, pickup.transform.position, OwnerClientId);
+            return pickup;
+        }
+
+        private NetworkPickup ServerSpawnPickup(int itemId)
+        {
             var instance = Instantiate(pickupPrefab, DropPosition(), Quaternion.Euler(0f, transform.eulerAngles.y, 0f));
             var pickup = instance.GetComponent<NetworkPickup>();
             pickup.ServerSetItem(itemId);
             instance.Spawn(destroyWithScene: true);
-            StimulusService.TryEmit(StimulusType.DropItem, instance.transform.position, OwnerClientId);
             return pickup;
         }
 

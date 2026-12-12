@@ -11,6 +11,8 @@ namespace SomethingWaits.World
         Blocked = 5,
         NotAllowed = 6,
         InventoryFull = 7,
+        MissingFuse = 8,
+        RemoteControlled = 9,
     }
 
     public static class InteractionText
@@ -24,6 +26,8 @@ namespace SomethingWaits.World
             InteractionResult.Blocked => "Algo bloquea el paso",
             InteractionResult.NotAllowed => "No puedes hacer eso ahora",
             InteractionResult.InventoryFull => "Inventario lleno",
+            InteractionResult.MissingFuse => "Falta el fusible",
+            InteractionResult.RemoteControlled => "Se abre desde la consola",
             _ => null,
         };
     }

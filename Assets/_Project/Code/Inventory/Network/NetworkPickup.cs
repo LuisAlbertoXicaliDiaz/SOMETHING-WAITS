@@ -19,6 +19,7 @@ namespace SomethingWaits.Inventory
 
         private readonly NetworkVariable<int> itemId = new(InventoryModel.Empty, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private bool taken;
+        private GameObject modelInstance, shownModel;
         private MaterialPropertyBlock block;
 
         public int ItemId => itemId.Value;
@@ -56,6 +57,11 @@ namespace SomethingWaits.Inventory
         {
             var item = Item;
             if (item == null) return;
+            if (item.Model != null)
+            {
+                ShowModel(item.Model);
+                return;
+            }
             if (visual != null) visual.localScale = item.Size;
             block ??= new MaterialPropertyBlock();
             if (tinted == null) return;
@@ -66,6 +72,15 @@ namespace SomethingWaits.Inventory
                 block.SetColor(BaseColor, item.Color);
                 r.SetPropertyBlock(block);
             }
+        }
+
+        private void ShowModel(GameObject prefab)
+        {
+            if (shownModel == prefab) return;
+            shownModel = prefab;
+            if (modelInstance != null) Destroy(modelInstance);
+            modelInstance = Instantiate(prefab, transform);
+            if (visual != null) visual.gameObject.SetActive(false);
         }
 
         public override string GetPrompt()
@@ -105,7 +120,7 @@ namespace SomethingWaits.Inventory
         private void Update()
         {
             // Giro suave para que se distinga en el greybox (solo visual).
-            if (visual != null) visual.Rotate(0f, 45f * Time.deltaTime, 0f, Space.World);
+            if (visual != null && visual.gameObject.activeSelf) visual.Rotate(0f, 45f * Time.deltaTime, 0f, Space.World);
         }
     }
 }

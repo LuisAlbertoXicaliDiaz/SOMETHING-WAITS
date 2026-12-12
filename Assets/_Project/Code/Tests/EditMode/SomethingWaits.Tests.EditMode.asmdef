@@ -9,6 +9,7 @@
         "SomethingWaits.World",
         "SomethingWaits.Players",
         "SomethingWaits.Inventory",
+        "SomethingWaits.Missions",
         "Unity.Netcode.Runtime"
     ],
     "includePlatforms": [

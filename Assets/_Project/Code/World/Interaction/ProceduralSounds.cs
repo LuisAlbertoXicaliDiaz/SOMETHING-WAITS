@@ -18,6 +18,66 @@ namespace SomethingWaits.World
         public static AudioClip GeneratorHum => generatorHum ??= Make("proto_gen_hum", 1f,
             (t, i) => (Mathf.Sin(2f * Mathf.PI * 60f * t) * 0.6f + Mathf.Sin(2f * Mathf.PI * 120f * t) * 0.3f + Noise(i) * 0.05f) * 0.7f);
 
+        // ---------------- Laboratorio ----------------
+        private const float Tau = 2f * Mathf.PI;
+        private static AudioClip doorSwing, doorSlide, consoleBeep, bell, rumble, ambience, clang;
+        private static AudioClip[] steps;
+
+        public static AudioClip DoorSwing => doorSwing ??= Make("door_swing", 0.75f, (t, i) =>
+            Mathf.Sin(Tau * (210f + 60f * Mathf.Sin(t * 9f)) * t) * 0.10f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.6f))
+            + (t > 0.55f ? (Noise(i) * 0.5f + Mathf.Sin(Tau * 75f * t)) * Mathf.Exp(-(t - 0.55f) * 26f) * 0.8f : 0f)
+            + Noise(i) * Mathf.Exp(-t * 60f) * 0.5f);
+
+        public static AudioClip DoorSlide => doorSlide ??= Make("door_slide", 1.1f, Filtered(0.12f, t =>
+            Mathf.Sin(Mathf.PI * Mathf.Clamp01(t)) * 1.6f + (t > 0.95f ? Mathf.Exp(-(t - 0.95f) * 40f) * 3f : 0f)));
+
+        public static AudioClip ConsoleBeep => consoleBeep ??= Make("console", 0.5f, (t, i) =>
+            Mathf.Sin(Tau * (t < 0.14f ? 660f : t < 0.2f ? 0f : 990f) * t) * 0.35f * Mathf.Exp(-Mathf.Repeat(t, 0.2f) * 6f));
+
+        public static AudioClip ElevatorBell => bell ??= Make("elevator_bell", 1.8f, (t, i) =>
+            (Mathf.Sin(Tau * 880f * t) + 0.5f * Mathf.Sin(Tau * 1764f * t) + 0.25f * Mathf.Sin(Tau * 2640f * t)) * 0.3f * Mathf.Exp(-t * 2.6f));
+
+        public static AudioClip ElevatorRumble => rumble ??= Make("elevator_rumble", 6f, (t, i) =>
+            (Mathf.Sin(Tau * 42f * t) * 0.5f + Mathf.Sin(Tau * 63.5f * t) * 0.25f + Noise(i / 24) * 0.15f) * Mathf.Sin(Mathf.PI * t / 6f));
+
+        /// <summary>Bucle de 8 s: ciclos enteros para que no se note el corte.</summary>
+        public static AudioClip Ambience => ambience ??= Make("ambience", 8f, (t, i) =>
+            Mathf.Sin(Tau * 41f * t) * (0.32f + 0.1f * Mathf.Sin(Tau * t / 8f))
+            + Mathf.Sin(Tau * 61.5f * t) * 0.16f
+            + Mathf.Sin(Tau * 123.25f * t) * 0.04f * (1f + Mathf.Sin(Tau * t / 4f)));
+
+        public static AudioClip DistantClang => clang ??= Make("distant_clang", 3f, (t, i) =>
+            (Mathf.Sin(Tau * 173f * t) + Mathf.Sin(Tau * 241f * t) * 0.7f + Mathf.Sin(Tau * 397f * t) * 0.3f)
+            * 0.2f * Mathf.Exp(-t * 1.7f) * Mathf.Min(1f, t * 60f));
+
+        /// <summary>Paso de bota sobre suelo duro, con variaciones.</summary>
+        public static AudioClip Footstep(int index)
+        {
+            if (steps == null)
+            {
+                steps = new AudioClip[6];
+                for (int k = 0; k < steps.Length; k++)
+                {
+                    float pitch = 62f + k * 7f;
+                    steps[k] = Make("step_" + k, 0.2f, Filtered(0.16f + k * 0.02f,
+                        t => Mathf.Exp(-t * 34f) * 2.2f + Mathf.Exp(-Mathf.Abs(t - 0.06f) * 70f) * 0.7f,
+                        t => Mathf.Sin(Tau * pitch * t) * Mathf.Exp(-t * 30f) * 0.7f));
+                }
+            }
+            return steps[((index % steps.Length) + steps.Length) % steps.Length];
+        }
+
+        /// <summary>Ruido con filtro paso bajo y una envolvente, más un tono opcional.</summary>
+        private static System.Func<float, int, float> Filtered(float cutoff, System.Func<float, float> envelope, System.Func<float, float> tone = null)
+        {
+            float state = 0f;
+            return (t, i) =>
+            {
+                state += (Noise(i) - state) * cutoff;
+                return state * envelope(t) + (tone != null ? tone(t) : 0f);
+            };
+        }
+
         private static AudioClip Make(string name, float seconds, System.Func<float, int, float> sample)
         {
             int n = Mathf.CeilToInt(seconds * Rate);

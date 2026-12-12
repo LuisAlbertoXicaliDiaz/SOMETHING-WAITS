@@ -13,29 +13,62 @@ namespace SomethingWaits.World
 
     /// <summary>
     /// Generador: apagado → arrancando (unos segundos) → en marcha. Da energía solo en marcha.
-    /// El arranque lo cronometra el host. El combustible llegará con el inventario/misión.
+    /// El arranque lo cronometra el host. Opcionalmente necesita un fusible (lo instala Inventario con FuseSocket).
     /// </summary>
     public sealed class NetworkGenerator : NetworkInteractable, IPowerSource
     {
         [SerializeField, Min(0f)] private float startupSeconds = 3f;
         [SerializeField] private AudioSource humSource;
+        [Tooltip("Necesita que alguien instale un fusible antes de arrancar (misión del laboratorio).")]
+        [SerializeField] private bool requiresFuse;
+        [Tooltip("Si es falso, una vez en marcha no se puede apagar (evita dejar a alguien encerrado sin energía).")]
+        [SerializeField] private bool canTurnOff = true;
+        [SerializeField] private GameObject fuseVisual;
 
         private readonly NetworkVariable<GeneratorState> state = new(GeneratorState.Off, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<bool> fuseInstalled = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private float runningAt;
+        private bool fuseJustInstalled;
 
         public event Action<bool> PowerChanged;
         public GeneratorState State => state.Value;
         public bool IsPowered => state.Value == GeneratorState.Running;
         public float StartupSeconds => startupSeconds;
+        public bool HasFuse => !requiresFuse || fuseInstalled.Value;
 
         public override void OnNetworkSpawn()
         {
             state.OnValueChanged += OnStateChanged;
+            fuseInstalled.OnValueChanged += OnFuseChanged;
+            ApplyFuse();
             ApplyHum();
             PowerChanged?.Invoke(IsPowered);
         }
 
-        public override void OnNetworkDespawn() => state.OnValueChanged -= OnStateChanged;
+        public override void OnNetworkDespawn()
+        {
+            state.OnValueChanged -= OnStateChanged;
+            fuseInstalled.OnValueChanged -= OnFuseChanged;
+        }
+
+        private void OnFuseChanged(bool previous, bool current)
+        {
+            PlaySound(ProceduralSounds.Thunk);
+            ApplyFuse();
+        }
+
+        private void ApplyFuse()
+        {
+            if (fuseVisual != null) fuseVisual.SetActive(fuseInstalled.Value);
+        }
+
+        /// <summary>Solo host: instala el fusible. La misma interacción no arranca el generador.</summary>
+        public void ServerInstallFuse()
+        {
+            if (!IsServer || fuseInstalled.Value) return;
+            fuseInstalled.Value = true;
+            fuseJustInstalled = true;
+        }
 
         private void OnStateChanged(GeneratorState previous, GeneratorState current)
         {
@@ -65,16 +98,23 @@ namespace SomethingWaits.World
 
         public override string GetPrompt() => state.Value switch
         {
-            GeneratorState.Off => "Arrancar generador",
+            GeneratorState.Off => HasFuse ? "Arrancar generador" : "Colocar fusible",
             GeneratorState.Starting => "Arrancando...",
-            _ => "Apagar generador",
+            _ => canTurnOff ? "Apagar generador" : "Generador en marcha",
         };
 
         protected override InteractionResult ServerCanInteract(ulong clientId) =>
-            state.Value == GeneratorState.Starting ? InteractionResult.Busy : InteractionResult.Ok;
+            !HasFuse ? InteractionResult.MissingFuse
+            : state.Value == GeneratorState.Starting || (state.Value == GeneratorState.Running && !canTurnOff) ? InteractionResult.Busy
+            : InteractionResult.Ok;
 
         protected override void ServerInteract(ulong clientId)
         {
+            if (fuseJustInstalled)
+            {
+                fuseJustInstalled = false;
+                return;
+            }
             if (state.Value == GeneratorState.Off)
             {
                 runningAt = Time.time + startupSeconds;
