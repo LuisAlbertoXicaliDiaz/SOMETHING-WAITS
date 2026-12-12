@@ -76,6 +76,11 @@ namespace SomethingWaits.DebugTools
             if (Time.realtimeSinceStartup - startedAt > 5f) worstFrame = Mathf.Max(worstFrame, Time.unscaledDeltaTime);
             if (done)
             {
+                if (shots != null && Time.realtimeSinceStartup > quitAt - 1.5f)
+                {
+                    ScreenCapture.CaptureScreenshot($"{shots}/j{number}_final.png");
+                    shots = null;
+                }
                 if (Time.realtimeSinceStartup > quitAt) Application.Quit(0);
                 return;
             }
