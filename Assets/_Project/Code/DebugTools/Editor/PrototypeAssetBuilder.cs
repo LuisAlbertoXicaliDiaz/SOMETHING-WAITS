@@ -23,7 +23,7 @@ namespace SomethingWaits.DebugTools.Editor
     /// Batch: -executeMethod SomethingWaits.DebugTools.Editor.PrototypeAssetBuilder.BuildAll
     /// Las escenas generadas pertenecen a Claude Code; no editarlas a mano (se sobrescriben).
     /// </summary>
-    public static class PrototypeAssetBuilder
+    public static partial class PrototypeAssetBuilder
     {
         public const string DataFolder = "Assets/_Project/Data/Players";
         public const string PrefabFolder = "Assets/_Project/Prefabs/Players";
@@ -65,11 +65,14 @@ namespace SomethingWaits.DebugTools.Editor
             EnsureFolder("Assets/_Project/Data/World");
 
             var settings = GetOrCreateMovementSettings();
+            LabMaterials.Build();
             catalog = GetOrCreateCatalog();
+            BuildItemModels();
             var pickup = BuildPickupPrefab();
             RegisterNetworkPrefab(pickup);
             var prefab = BuildPlayerPrefab(settings, pickup);
             BuildNetworkTestScene(prefab, pickup);
+            BuildLabScene(prefab, pickup);
 
             AssetDatabase.SaveAssets();
             Debug.Log("[PrototypeAssetBuilder] Assets del prototipo regenerados.");
@@ -210,26 +213,9 @@ namespace SomethingWaits.DebugTools.Editor
                 nt.SyncScaleZ = false;
                 nt.Interpolate = true;
 
-                // Cuerpo provisional (cápsula) y visor para ver hacia dónde mira cada jugador.
-                var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-                body.name = "Body";
-                Object.DestroyImmediate(body.GetComponent<Collider>());
-                body.transform.SetParent(root.transform, false);
-                body.transform.localScale = new Vector3(0.7f, settings.StandingHeight * 0.5f, 0.7f);
-                body.transform.localPosition = new Vector3(0f, settings.StandingHeight * 0.5f, 0f);
-                var bodyRenderer = body.GetComponent<Renderer>();
-
                 var pivot = new GameObject("CameraPivot");
                 pivot.transform.SetParent(root.transform, false);
                 pivot.transform.localPosition = new Vector3(0f, settings.StandingHeight - settings.EyeOffsetFromTop, 0f);
-
-                var visor = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                visor.name = "Visor";
-                Object.DestroyImmediate(visor.GetComponent<Collider>());
-                visor.transform.SetParent(pivot.transform, false);
-                visor.transform.localPosition = new Vector3(0f, 0f, 0.3f);
-                visor.transform.localScale = new Vector3(0.45f, 0.12f, 0.12f);
-                var visorRenderer = visor.GetComponent<Renderer>();
 
                 var cam = pivot.AddComponent<Camera>();
                 cam.nearClipPlane = 0.05f;
@@ -247,16 +233,16 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(motor, "settings", settings);
                 SetRef(motor, "input", input);
                 SetRef(motor, "cameraPivot", pivot.transform);
-                SetRef(motor, "body", body.transform);
 
+                var character = CharacterFactory.Build(root.transform, out var bones, out var bodyRenderer, out var accentRenderer);
                 var identity = root.AddComponent<PlayerIdentity>();
-                SetArray(identity, "tintedRenderers", new Object[] { bodyRenderer });
+                SetArray(identity, "tintedRenderers", new Object[] { accentRenderer });
 
                 var rig = root.AddComponent<PlayerCameraRig>();
                 SetRef(rig, "playerCamera", cam);
                 SetRef(rig, "audioListener", listener);
                 SetRef(rig, "input", input);
-                SetArray(rig, "hideForOwner", new Object[] { bodyRenderer, visorRenderer });
+                SetArray(rig, "hideForOwner", new Object[] { bodyRenderer, accentRenderer });
 
                 root.AddComponent<ServerMovementGuard>();
 
@@ -267,9 +253,30 @@ namespace SomethingWaits.DebugTools.Editor
 
                 // Linterna (Hito 4): foco en el pivote de cámara para seguir la mirada; lo ven todos.
                 var flashlightSettings = GetOrCreate<FlashlightSettings>(FlashlightSettingsPath);
+                var hand = new GameObject("HandRig").transform;
+                hand.SetParent(pivot.transform, false);
+                hand.localPosition = new Vector3(0.22f, -0.23f, 0.46f);
+                var torch = (GameObject)PrefabUtility.InstantiatePrefab(torchModel);
+                torch.name = "Torch";
+                torch.transform.SetParent(hand, false);
+                foreach (var r in torch.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+                var grip = new GameObject("Grip").transform; // muñeca de la mano que la sujeta
+                grip.SetParent(hand, false);
+                grip.localPosition = new Vector3(0.03f, -0.06f, -0.075f);
+                var arm = CharacterFactory.BuildFirstPersonArm(hand);
+
+                // Luz que rebota sobre el propio guante (solo la ve el propietario).
+                var bounce = new GameObject("Bounce").AddComponent<Light>();
+                bounce.transform.SetParent(arm.transform, false);
+                bounce.transform.localPosition = new Vector3(-0.12f, 0.20f, -0.10f);
+                bounce.type = LightType.Point;
+                bounce.range = 0.8f;
+                bounce.intensity = 0.05f;
+                bounce.color = new Color(1f, 0.93f, 0.82f);
+
                 var beamGo = new GameObject("Flashlight");
-                beamGo.transform.SetParent(pivot.transform, false);
-                beamGo.transform.localPosition = new Vector3(0.22f, -0.18f, 0.15f);
+                beamGo.transform.SetParent(hand, false);
+                beamGo.transform.localPosition = new Vector3(0f, 0f, 0.15f);
                 var beam = beamGo.AddComponent<Light>();
                 beam.type = LightType.Spot;
                 beam.enabled = false;
@@ -280,11 +287,35 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(flashlight, "audioSource", flashlightAudio);
                 BuildFlashlightVisuals(root, beamGo.transform);
 
+                var handRig = root.AddComponent<HandRig>();
+                SetRef(handRig, "pivot", pivot.transform);
+                SetRef(handRig, "rig", hand);
+                SetRef(handRig, "grip", grip);
+                SetRef(handRig, "torch", torch);
+                SetRef(handRig, "firstPersonArm", arm);
+                SetRef(handRig, "bounce", bounce);
+                SetRef(handRig, "flashlight", flashlight);
+
+                var animator = root.AddComponent<CharacterAnimator>();
+                SetRef(animator, "motor", motor);
+                SetRef(animator, "flashlight", flashlight);
+                SetRef(animator, "handRig", handRig);
+                SetRef(animator, "interactor", interactor);
+                SetArray(animator, "bones", bones);
+                var feet = AddAudio(character);
+                feet.maxDistance = 18f;
+                SetRef(animator, "feetAudio", feet);
+
                 var inventory = root.AddComponent<PlayerInventory>();
                 SetRef(inventory, "catalog", catalog);
                 SetRef(inventory, "pickupPrefab", pickupPrefab.GetComponent<NetworkObject>());
                 SetRef(inventory, "dropOrigin", pivot.transform);
                 SetArray(inventory, "startingItems", new Object[] { flashlightItem, batteryItem }); // handoff 003: linterna + 1 batería de repuesto
+
+                // Lo que lleva encima, visible para los demás.
+                var carried = root.AddComponent<CarriedItemVisuals>();
+                SetRef(carried, "objective", Attach(fuseItem.Model, bones[(int)CharacterBone.Hips], new Vector3(-0.20f, -0.06f, 0.06f), Quaternion.Euler(0f, 0f, 8f)));
+                SetRef(carried, "key", Attach(keyItem.Model, bones[(int)CharacterBone.Chest], new Vector3(0.10f, 0.02f, 0.145f), Quaternion.Euler(-90f, 0f, 0f)));
 
                 // Estímulos de pasos (Hito 5): los calcula el host a partir del movimiento observado.
                 root.AddComponent<PlayerNoiseEmitter>();
@@ -300,24 +331,18 @@ namespace SomethingWaits.DebugTools.Editor
         /// <summary>Linterna visible para los demás jugadores: cuerpo, lente, halo y haz.</summary>
         private static void BuildFlashlightVisuals(GameObject root, Transform beam)
         {
-            // Delante de la cápsula (radio 0.35): el foco queda dentro del cuerpo y no se vería.
-            var model = new GameObject("Model");
+            var model = new GameObject("Glow");
             model.transform.SetParent(beam, false);
-            model.transform.localPosition = new Vector3(0.04f, 0f, 0.22f);
 
-            var tube = VisualPart(PrimitiveType.Cylinder, "Tube", model.transform, Vector3.zero, new Vector3(0.09f, 0.11f, 0.09f));
-            tube.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            Tint(tube, new Color(0.22f, 0.24f, 0.28f));
-
-            var lens = VisualPart(PrimitiveType.Sphere, "Lens", model.transform, new Vector3(0f, 0f, 0.11f), new Vector3(0.085f, 0.085f, 0.03f));
+            var lens = VisualPart(PrimitiveType.Sphere, "Lens", model.transform, new Vector3(0f, 0f, -0.012f), new Vector3(0.062f, 0.062f, 0.02f));
             lens.GetComponent<Renderer>().sharedMaterial = GlowMaterial("Flashlight_Lens", "Universal Render Pipeline/Unlit", "_BaseColor", new Color(6f, 5.6f, 4.8f), 0f);
 
-            var halo = VisualPart(PrimitiveType.Quad, "Halo", model.transform, new Vector3(0f, 0f, 0.14f), Vector3.one * 1.8f);
+            var halo = VisualPart(PrimitiveType.Quad, "Halo", model.transform, new Vector3(0f, 0f, 0.02f), Vector3.one * 1.8f);
             halo.GetComponent<Renderer>().sharedMaterial = GlowMaterial("Flashlight_Halo", "SomethingWaits/LightGlow", "_Color", new Color(1f, 0.93f, 0.8f), 0f);
 
             var shaft = new GameObject("Beam", typeof(MeshFilter), typeof(MeshRenderer));
             shaft.transform.SetParent(model.transform, false);
-            shaft.transform.localPosition = new Vector3(0f, 0f, 0.12f);
+            shaft.transform.localPosition = Vector3.zero;
             var shaftRenderer = shaft.GetComponent<Renderer>();
             shaftRenderer.shadowCastingMode = ShadowCastingMode.Off;
             shaftRenderer.receiveShadows = false;
@@ -443,7 +468,7 @@ namespace SomethingWaits.DebugTools.Editor
             EditorSceneManager.SaveScene(scene, NetworkTestScenePath);
             AssignInSceneNetworkIds(scene);
             EditorSceneManager.SaveScene(scene, NetworkTestScenePath);
-            AddSceneToBuildSettings(NetworkTestScenePath, first: true);
+            AddSceneToBuildSettings(NetworkTestScenePath, first: false);
         }
 
         /// <summary>
@@ -822,7 +847,7 @@ namespace SomethingWaits.DebugTools.Editor
             EditorBuildSettings.scenes = scenes.ToArray();
         }
 
-        private static void EnsureFolder(string path)
+        internal static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path)) return;
             string parent = Path.GetDirectoryName(path)?.Replace('\\', '/');

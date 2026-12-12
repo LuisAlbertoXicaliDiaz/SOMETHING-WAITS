@@ -1,0 +1,183 @@
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace SomethingWaits.DebugTools.Editor
+{
+    /// <summary>Materiales del laboratorio a partir de las texturas de Tools/generate-textures.py.</summary>
+    internal static class LabMaterials
+    {
+        public const string TextureFolder = "Assets/_Project/Art/Textures/Lab";
+        private const string Folder = "Assets/_Project/Art/Materials/Lab";
+
+        public static Material FloorTile, FloorConcrete, WallLab, WallConcrete, Ceiling, Grate, Hazard;
+        public static Material MetalDark, MetalGrey, MetalTeal, MetalYellow, MetalRed, MetalWhite, MetalBare;
+        public static Material Rubber, Plastic, Cardboard, Paper, Glass, GlassGreen, Copper, Ceramic;
+        public static Material Suit, SuitDark, Glove, Helmet, Visor, Accent;
+        public static Material TubeOn, TubeOff, GlowRed, GlowGreen, GlowAmber, GlowCyan;
+
+        private static readonly Dictionary<string, Material> Images = new();
+
+        public static void Build()
+        {
+            PrototypeAssetBuilder.EnsureFolder(Folder);
+            ConfigureTextures();
+            Images.Clear();
+
+            FloorTile = Lit("FloorTile", "floor_tile", Color.white, 2f);
+            FloorConcrete = Lit("FloorConcrete", "concrete_floor", Color.white, 3f);
+            WallLab = Lit("WallLab", "wall_lab", Color.white, 3.2f);
+            WallConcrete = Lit("WallConcrete", "concrete_wall", Color.white, 3.2f);
+            Ceiling = Lit("Ceiling", "ceiling", Color.white, 1.2f);
+            Grate = Lit("Grate", "metal_grate", Color.white, 0.6f);
+            Hazard = Lit("Hazard", "hazard", Color.white, 1f);
+
+            MetalDark = Lit("MetalDark", "metal_painted", new Color(0.17f, 0.18f, 0.19f), 1.1f);
+            MetalGrey = Lit("MetalGrey", "metal_painted", new Color(0.46f, 0.48f, 0.48f), 1.1f);
+            MetalTeal = Lit("MetalTeal", "metal_painted", new Color(0.20f, 0.33f, 0.33f), 1.1f);
+            MetalYellow = Lit("MetalYellow", "metal_painted", new Color(0.74f, 0.50f, 0.12f), 1.1f);
+            MetalRed = Lit("MetalRed", "metal_painted", new Color(0.50f, 0.12f, 0.09f), 1.1f);
+            MetalWhite = Lit("MetalWhite", "metal_painted", new Color(0.80f, 0.81f, 0.78f), 1.1f);
+            MetalBare = Lit("MetalBare", "metal_bare", new Color(0.62f, 0.63f, 0.64f), 0.9f);
+
+            Rubber = Plain("Rubber", new Color(0.045f, 0.045f, 0.05f), 0.35f);
+            Plastic = Plain("Plastic", new Color(0.12f, 0.13f, 0.14f), 0.5f);
+            Cardboard = Plain("Cardboard", new Color(0.36f, 0.26f, 0.16f), 0.1f);
+            Paper = Plain("Paper", new Color(0.72f, 0.70f, 0.62f), 0.15f);
+            Copper = Plain("Copper", new Color(0.58f, 0.33f, 0.17f), 0.62f);
+            Ceramic = Plain("Ceramic", new Color(0.70f, 0.72f, 0.70f), 0.75f);
+            Glass = Transparent("Glass", new Color(0.55f, 0.70f, 0.72f, 0.16f));
+            GlassGreen = Transparent("GlassGreen", new Color(0.25f, 0.75f, 0.48f, 0.34f));
+
+            Suit = Lit("Suit", "fabric", new Color(0.56f, 0.47f, 0.28f), 0.5f);
+            SuitDark = Lit("SuitDark", "fabric", new Color(0.13f, 0.14f, 0.15f), 0.4f);
+            Glove = Lit("Glove", "fabric", new Color(0.09f, 0.09f, 0.10f), 0.2f);
+            Helmet = Lit("Helmet", "metal_painted", new Color(0.50f, 0.50f, 0.46f), 0.7f);
+            Visor = Plain("Visor", new Color(0.02f, 0.05f, 0.06f), 0.94f);
+            Accent = Plain("Accent", Color.white, 0.4f);
+
+            TubeOn = Glow("TubeOn", new Color(2.6f, 3.0f, 2.9f));
+            TubeOff = Plain("TubeOff", new Color(0.35f, 0.37f, 0.36f), 0.6f);
+            GlowRed = Glow("GlowRed", new Color(4.5f, 0.35f, 0.2f));
+            GlowGreen = Glow("GlowGreen", new Color(0.3f, 3.2f, 1.1f));
+            GlowAmber = Glow("GlowAmber", new Color(4f, 1.9f, 0.4f));
+            GlowCyan = Glow("GlowCyan", new Color(0.35f, 2.2f, 2.8f));
+        }
+
+        /// <summary>Cartel (recibe luz) o pantalla (emite) con una imagen.</summary>
+        public static Material Image(string texture, float glow = 0f)
+        {
+            if (Images.TryGetValue(texture, out var cached)) return cached;
+            var tex = Texture(texture);
+            var mat = Asset("Image_" + texture, glow > 0f ? "Universal Render Pipeline/Unlit" : "Universal Render Pipeline/Lit");
+            mat.SetTexture("_BaseMap", tex);
+            mat.SetColor("_BaseColor", glow > 0f ? Color.white * glow : Color.white);
+            if (glow <= 0f) mat.SetFloat("_Smoothness", 0.3f);
+            EditorUtility.SetDirty(mat);
+            return Images[texture] = mat;
+        }
+
+        public static Texture2D Texture(string name)
+        {
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TextureFolder}/{name}.png");
+            if (tex == null) Debug.LogError($"[LabMaterials] Falta la textura {name}. Ejecuta: python Tools/generate-textures.py");
+            return tex;
+        }
+
+        private static Material Asset(string name, string shader)
+        {
+            string path = $"{Folder}/{name}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find(shader));
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            return mat;
+        }
+
+        private static Material Lit(string name, string set, Color tint, float meters)
+        {
+            var mat = Asset(name, "Universal Render Pipeline/Lit");
+            var scale = Vector2.one / meters;
+            mat.SetColor("_BaseColor", tint);
+            mat.SetTexture("_BaseMap", Texture(set + "_color"));
+            mat.SetTextureScale("_BaseMap", scale);
+            mat.SetTexture("_BumpMap", Texture(set + "_normal"));
+            mat.SetFloat("_BumpScale", 1f);
+            mat.EnableKeyword("_NORMALMAP");
+            var mask = Texture(set + "_mask");
+            mat.SetTexture("_MetallicGlossMap", mask);
+            mat.SetTexture("_OcclusionMap", mask);
+            mat.SetFloat("_OcclusionStrength", 1f);
+            mat.SetFloat("_Smoothness", 1f);
+            mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+            mat.EnableKeyword("_OCCLUSIONMAP");
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material Plain(string name, Color color, float smoothness)
+        {
+            var mat = Asset(name, "Universal Render Pipeline/Lit");
+            mat.SetColor("_BaseColor", color);
+            mat.SetFloat("_Smoothness", smoothness);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material Glow(string name, Color hdr)
+        {
+            var mat = Asset(name, "Universal Render Pipeline/Unlit");
+            mat.SetColor("_BaseColor", hdr);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material Transparent(string name, Color color)
+        {
+            var mat = Plain(name, color, 0.92f);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            mat.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.SetShaderPassEnabled("ShadowCaster", false);
+            mat.SetShaderPassEnabled("DepthOnly", false);
+            mat.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static void ConfigureTextures()
+        {
+            AssetDatabase.Refresh();
+            foreach (var file in Directory.GetFiles(TextureFolder, "*.png"))
+            {
+                string path = file.Replace('\\', '/');
+                string name = Path.GetFileNameWithoutExtension(path);
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                bool normal = name.EndsWith("_normal"), mask = name.EndsWith("_mask");
+                bool tiled = normal || mask || name.EndsWith("_color");
+                var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                var wrap = tiled ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                if (importer.textureType == type && importer.wrapMode == wrap && importer.sRGBTexture == !(mask || normal) && importer.anisoLevel == 8) continue;
+                importer.textureType = type;
+                importer.sRGBTexture = !(mask || normal);
+                importer.wrapMode = wrap;
+                importer.anisoLevel = 8;
+                importer.mipmapEnabled = true;
+                importer.npotScale = TextureImporterNPOTScale.None;
+                importer.alphaIsTransparency = name.StartsWith("icon_");
+                importer.textureCompression = TextureImporterCompression.CompressedHQ;
+                importer.SaveAndReimport();
+            }
+        }
+    }
+}

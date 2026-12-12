@@ -16,3 +16,5 @@ MonoBehaviour:
   kind: 2
   color: {r: 0.95, g: 0.8, b: 0.22, a: 1}
   size: {x: 0.13, y: 0.26, z: 0.13}
+  model: {fileID: 3078816332988135280, guid: d3db4ec78e524af46806d054d20de7c7, type: 3}
+  icon: {fileID: 2800000, guid: f86ab56d3ead7214091f23e01721cb1c, type: 3}
