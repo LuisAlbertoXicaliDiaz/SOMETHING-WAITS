@@ -47,11 +47,12 @@ Para generar un ejecutable en `Builds/Windows/`: **SOMETHING WAITS → Compilar 
 | Tecla | Acción |
 |---|---|
 | WASD · ratón | Moverse · mirar |
-| Mayús · Ctrl | Correr · agacharse |
+| Mayús · C | Correr · agacharse |
 | E | Interactuar |
 | 1–4 · G | Elegir objeto · soltarlo |
 | F · R | Linterna · cambiar batería |
 | Esc | Liberar el ratón |
+| Clic | Usar el objeto elegido |
 | F2 | Ver los ruidos generados (solo el host) |
 
 ## Requisitos
