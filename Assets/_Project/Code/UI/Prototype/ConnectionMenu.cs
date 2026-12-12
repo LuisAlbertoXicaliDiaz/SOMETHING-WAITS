@@ -1,10 +1,13 @@
+using System.Collections;
 using SomethingWaits.Inventory;
+using SomethingWaits.Missions;
 using SomethingWaits.Net;
 using SomethingWaits.Players;
 using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 namespace SomethingWaits.UI
 {
@@ -19,6 +22,9 @@ namespace SomethingWaits.UI
         private string address = "127.0.0.1";
         private string port = SessionService.DefaultPort.ToString();
         private string status;
+        private static string carriedStatus; // sobrevive a la recarga de la escena
+        private bool played;
+        private float stageChangedAt = float.NegativeInfinity;
         private string rejection;
         private float rejectionUntil;
         private bool showDebug;
@@ -29,6 +35,9 @@ namespace SomethingWaits.UI
             if (session != null) session.SessionEnded += OnSessionEnded;
             NetworkInteractable.LocalInteractionRejected += OnRejected;
             PlayerFeedback.LocalMessage += ShowMessage;
+            LabMission.StageChanged += OnStageChanged;
+            status = carriedStatus;
+            carriedStatus = null;
         }
 
         private void OnDisable()
@@ -36,6 +45,7 @@ namespace SomethingWaits.UI
             if (session != null) session.SessionEnded -= OnSessionEnded;
             NetworkInteractable.LocalInteractionRejected -= OnRejected;
             PlayerFeedback.LocalMessage -= ShowMessage;
+            LabMission.StageChanged -= OnStageChanged;
         }
 
         private void OnRejected(InteractionResult result) => ShowMessage(InteractionText.Describe(result));
@@ -51,13 +61,38 @@ namespace SomethingWaits.UI
         {
             status = string.IsNullOrEmpty(reason) ? "Sesión cerrada." : reason;
             PlayerCameraRig.SetCursorLocked(false);
+            if (played && isActiveAndEnabled) StartCoroutine(ResetScene());
         }
+
+        /// <summary>
+        /// Tras una partida se recarga la escena: objetos recogidos, puertas y generador vuelven a su estado inicial
+        /// y se puede crear o unirse a otra partida sin cerrar el juego.
+        /// </summary>
+        private IEnumerator ResetScene()
+        {
+            played = false;
+            carriedStatus = status;
+            while (session.Network.ShutdownInProgress) yield return null;
+            yield return null;
+            string scene = SceneManager.GetActiveScene().path;
+            Destroy(gameObject); // NetworkManager persiste entre escenas: sin esto habría dos
+            SceneManager.LoadScene(scene);
+        }
+
+        private void OnStageChanged(MissionStage stage)
+        {
+            stageChangedAt = Time.unscaledTime;
+            if (stage == MissionStage.Completed) PlayerCameraRig.SetCursorLocked(false);
+        }
+
+        private static bool MissionCompleted => LabMission.Instance != null && LabMission.Instance.Stage == MissionStage.Completed;
 
         private void Update()
         {
+            if (IsConnected && session.Network.LocalClient?.PlayerObject != null) played = true;
             var kb = Keyboard.current;
             if (kb == null || !IsConnected) return;
-            if (kb.escapeKey.wasPressedThisFrame) PlayerCameraRig.SetCursorLocked(!IsPlaying);
+            if (kb.escapeKey.wasPressedThisFrame && !MissionCompleted) PlayerCameraRig.SetCursorLocked(!IsPlaying);
             if (kb.f1Key.wasPressedThisFrame) showDebug = !showDebug;
         }
 
@@ -75,7 +110,7 @@ namespace SomethingWaits.UI
 
         private void DrawMenu()
         {
-            HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0.02f, 0.025f, 0.03f, 0.92f));
+            HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0.01f, 0.012f, 0.015f, 0.55f));
 
             float w = HudSkin.S(540), h = HudSkin.S(480);
             var panel = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
@@ -120,7 +155,13 @@ namespace SomethingWaits.UI
             var interactor = local != null ? local.GetComponent<PlayerInteractor>() : null;
             var flashlight = local != null ? local.GetComponent<PlayerFlashlight>() : null;
 
+            if (MissionCompleted)
+            {
+                DrawEnding(LabMission.Instance);
+                return;
+            }
             DrawSessionInfo(nm, identity);
+            if (LabMission.Instance != null) DrawObjective(LabMission.Instance);
             if (motor != null) DrawStamina(motor);
             if (inventory != null) DrawInventory(inventory);
             if (flashlight != null && flashlight.IsEquipped) DrawFlashlight(flashlight, inventory);
@@ -136,6 +177,37 @@ namespace SomethingWaits.UI
             if (nm.IsServer) text += $"  ·  {nm.ConnectedClientsIds.Count} jugador{(nm.ConnectedClientsIds.Count == 1 ? "" : "es")}";
             float m = HudSkin.S(20);
             HudSkin.Shadowed(new Rect(m, m, HudSkin.S(600), HudSkin.S(26)), text, HudSkin.Label(15, HudSkin.TextDim));
+        }
+
+        private void DrawObjective(LabMission mission)
+        {
+            float m = HudSkin.S(20), y = HudSkin.S(52);
+            float age = Time.unscaledTime - stageChangedAt;
+            float pulse = Mathf.Clamp01(1f - age / 4f); // resalta al cambiar
+            HudSkin.Rect(new Rect(m, y, HudSkin.S(3), HudSkin.S(44)), Color.Lerp(HudSkin.TextDim, HudSkin.Accent, 0.4f + pulse));
+            HudSkin.Shadowed(new Rect(m + HudSkin.S(14), y, HudSkin.S(700), HudSkin.S(20)), "OBJETIVO", HudSkin.Label(12, HudSkin.TextDim, bold: true));
+            HudSkin.Shadowed(new Rect(m + HudSkin.S(14), y + HudSkin.S(18), HudSkin.S(900), HudSkin.S(28)), mission.Objective,
+                HudSkin.Label(18, Color.Lerp(HudSkin.Text, HudSkin.Accent, pulse)));
+            if (age > 4f) return;
+
+            float a = Mathf.Clamp01(age * 3f) * Mathf.Clamp01((4f - age) / 0.8f);
+            var c = HudSkin.Text;
+            c.a = a;
+            HudSkin.Shadowed(new Rect(0, Screen.height * 0.24f, Screen.width, HudSkin.S(40)), mission.Objective, HudSkin.Label(26, c, TextAnchor.MiddleCenter, bold: true));
+        }
+
+        private void DrawEnding(LabMission mission)
+        {
+            float k = Mathf.Clamp01((Time.unscaledTime - stageChangedAt) / 2.5f);
+            HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.92f * k));
+            if (k < 0.6f) return;
+            float cy = Screen.height * 0.36f;
+            HudSkin.Shadowed(new Rect(0, cy, Screen.width, HudSkin.S(60)), "EXTRACCIÓN COMPLETADA", HudSkin.Label(42, HudSkin.Accent, TextAnchor.MiddleCenter, bold: true));
+            int seconds = Mathf.RoundToInt(mission.ElapsedSeconds), n = mission.PlayersTotal;
+            HudSkin.Shadowed(new Rect(0, cy + HudSkin.S(70), Screen.width, HudSkin.S(30)),
+                $"Tiempo {seconds / 60}:{seconds % 60:00}   ·   {n} superviviente{(n == 1 ? "" : "s")}", HudSkin.Label(20, HudSkin.Text, TextAnchor.MiddleCenter));
+            float w = HudSkin.S(320);
+            if (GUI.Button(new Rect((Screen.width - w) * 0.5f, cy + HudSkin.S(140), w, HudSkin.S(44)), "Volver al menú", HudSkin.Button)) session.Leave();
         }
 
         private void DrawStamina(PlayerMotor motor)
@@ -173,6 +245,15 @@ namespace SomethingWaits.UI
 
                 var item = catalog != null ? catalog.Get(inventory.GetItem(i)) : null;
                 if (item == null) continue;
+                if (item.Icon != null)
+                {
+                    float pad = HudSkin.S(9);
+                    var old = GUI.color;
+                    GUI.color = new Color(1f, 1f, 1f, alpha);
+                    GUI.DrawTexture(new Rect(r.x + pad, r.y + pad, size - pad * 2, size - pad * 2), item.Icon, ScaleMode.ScaleToFit);
+                    GUI.color = old;
+                    continue;
+                }
                 float sw = HudSkin.S(26);
                 var swatch = new Rect(r.center.x - sw * 0.5f, r.center.y - sw * 0.5f + HudSkin.S(3), sw, sw);
                 HudSkin.Rect(swatch, item.Color);
@@ -254,7 +335,7 @@ namespace SomethingWaits.UI
         private void DrawDebug(PlayerMotor motor)
         {
             string text = $"Modo: {motor.Mode}\nVelocidad: {motor.HorizontalSpeed:0.0} m/s\nResistencia: {motor.Stamina01 * 100f:0}%{(motor.IsExhausted ? " (agotado)" : "")}";
-            var r = new Rect(HudSkin.S(20), HudSkin.S(52), HudSkin.S(260), HudSkin.S(80));
+            var r = new Rect(HudSkin.S(20), HudSkin.S(110), HudSkin.S(260), HudSkin.S(80));
             HudSkin.Rect(r, HudSkin.Panel);
             GUI.Label(new Rect(r.x + HudSkin.S(10), r.y + HudSkin.S(8), r.width, r.height), text, HudSkin.Label(14, HudSkin.Text));
         }

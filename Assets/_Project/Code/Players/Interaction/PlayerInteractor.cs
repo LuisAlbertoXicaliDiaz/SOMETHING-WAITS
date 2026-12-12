@@ -23,6 +23,24 @@ namespace SomethingWaits.Players
         public string Prompt => Target != null ? Target.GetPrompt() : null;
         public float Range => range;
 
+        /// <summary>En los equipos de los demás: este jugador acaba de usar algo (gesto de la mano).</summary>
+        public event System.Action RemoteUsed;
+
+        public override void OnNetworkSpawn()
+        {
+            if (IsServer) NetworkInteractable.ServerInteracted += OnServerInteracted;
+        }
+
+        public override void OnNetworkDespawn() => NetworkInteractable.ServerInteracted -= OnServerInteracted;
+
+        private void OnServerInteracted(NetworkInteractable target, ulong clientId)
+        {
+            if (clientId == OwnerClientId) UsedRpc();
+        }
+
+        [Rpc(SendTo.NotOwner)]
+        private void UsedRpc() => RemoteUsed?.Invoke();
+
         private void Update()
         {
             if (!IsSpawned || !IsOwner) return;

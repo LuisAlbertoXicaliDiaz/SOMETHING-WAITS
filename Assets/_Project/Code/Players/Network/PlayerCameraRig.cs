@@ -12,7 +12,7 @@ namespace SomethingWaits.Players
         [SerializeField] private Camera playerCamera;
         [SerializeField] private AudioListener audioListener;
         [SerializeField] private PlayerInputReader input;
-        [Tooltip("Renderers que el jugador local no debe ver de sí mismo (cuerpo provisional).")]
+        [Tooltip("Renderers que el jugador local no debe ver de sí mismo (cuerpo). Tampoco proyectan sombra: taparían su propia linterna.")]
         [SerializeField] private Renderer[] hideForOwner;
 
         public Camera PlayerCamera => playerCamera;
@@ -28,9 +28,7 @@ namespace SomethingWaits.Players
             {
                 foreach (var r in hideForOwner)
                 {
-                    if (r != null) r.shadowCastingMode = local
-                        ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly
-                        : UnityEngine.Rendering.ShadowCastingMode.On;
+                    if (r != null) r.enabled = !local;
                 }
             }
 

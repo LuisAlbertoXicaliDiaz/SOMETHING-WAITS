@@ -28,6 +28,9 @@ namespace SomethingWaits.Players
         /// <summary>Si es false, devuelve entrada vacía (p. ej. con un menú abierto).</summary>
         public bool InputEnabled { get; set; } = true;
 
+        /// <summary>Entrada simulada (partidas automáticas de prueba). Sustituye al teclado y ratón.</summary>
+        public PlayerInputFrame? Simulated { get; set; }
+
         private void Awake()
         {
             var actions = InputSystem.actions;
@@ -51,6 +54,7 @@ namespace SomethingWaits.Players
 
         public PlayerInputFrame Read()
         {
+            if (Simulated.HasValue) return Simulated.Value;
             if (!InputEnabled || move == null) return default;
             // Con el cursor liberado (Esc) no giramos la cámara para poder usar la interfaz.
             bool cursorLocked = Cursor.lockState == CursorLockMode.Locked;

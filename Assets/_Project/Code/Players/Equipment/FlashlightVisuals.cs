@@ -4,7 +4,7 @@ using UnityEngine;
 namespace SomethingWaits.Players
 {
     /// <summary>
-    /// Parte visible de la linterna para los DEMÁS jugadores: cuerpo, lente encendida, halo al mirarla de
+    /// Luz visible de la linterna para los DEMÁS jugadores: lente encendida, halo al mirarla de
     /// frente y haz en el aire. Un foco solo ilumina superficies: sin esto, la linterna ajena no se ve salvo
     /// en las paredes. Solo presentación: lee el estado replicado de <see cref="PlayerFlashlight"/>.
     /// El propietario no la ve (taparía su cámara).
