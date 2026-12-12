@@ -474,8 +474,9 @@ SkinnedMeshRenderer:
   m_Materials:
   - {fileID: 2100000, guid: 82fa84619cc26e2439d79864f09b7bb8, type: 2}
   - {fileID: 2100000, guid: c4be662cc9ed7384d822a6c9d61f71b9, type: 2}
-  - {fileID: 2100000, guid: f88ae2a0fff95ef4484ce4887fc909e0, type: 2}
+  - {fileID: 2100000, guid: bc0e5d66e60bdc0409b34d34dd829c8d, type: 2}
   - {fileID: 2100000, guid: ce3a057a4634c8841be32c3af17e83c9, type: 2}
+  - {fileID: 2100000, guid: f88ae2a0fff95ef4484ce4887fc909e0, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -502,7 +503,7 @@ SkinnedMeshRenderer:
   m_Quality: 4
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 1
-  m_Mesh: {fileID: 8524755857639638994, guid: fec06231d6aa2fa47b503bb915440084, type: 2}
+  m_Mesh: {fileID: 8004338684206822589, guid: fec06231d6aa2fa47b503bb915440084, type: 2}
   m_Bones:
   - {fileID: 8545054788567393415}
   - {fileID: 304068160495215421}
@@ -713,8 +714,8 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 0
-  MinDistance: 4.5
-  MaxDistance: 24
+  MinDistance: 1.2
+  MaxDistance: 9
   Pan2D: 0
   rolloffMode: 1
   BypassEffects: 0
@@ -810,8 +811,8 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 0
-  MinDistance: 4.5
-  MaxDistance: 55
+  MinDistance: 1.2
+  MaxDistance: 13
   Pan2D: 0
   rolloffMode: 1
   BypassEffects: 0
@@ -1218,6 +1219,7 @@ MonoBehaviour:
   loop: {fileID: 4962961863860752570}
   mouth: {fileID: 4507661269635406501}
   feet: {fileID: 5677650541477318957}
+  throughWalls: 0.35
 --- !u!82 &5677650541477318957
 AudioSource:
   m_ObjectHideFlags: 0
@@ -1239,8 +1241,8 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 0
-  MinDistance: 4.5
-  MaxDistance: 32
+  MinDistance: 1.2
+  MaxDistance: 10
   Pan2D: 0
   rolloffMode: 1
   BypassEffects: 0

@@ -19,6 +19,9 @@ namespace SomethingWaits.DebugTools.Editor
         public static Material TubeOn, TubeOff, GlowRed, GlowGreen, GlowAmber, GlowCyan;
 
         public static Material CreatureSkin, CreatureMouth, CreatureClaw, CreatureEye, Water;
+        public static Material CreatureTooth, CorpseSkin, Flesh, Sheet, BodyBag;
+        public static Material GuestSkin, GuestGown, GuestHair, GuestEye, GuestPupil, GuestTooth, GuestLip, GuestBruise, GuestThroat, GuestFace, GuestRobe, GuestHand, GuestNail, GuestStrand;
+        public static Material DecalPool, DecalSmear, DecalSplat, DecalHands, DecalClaws, Dust;
         public static Material Leaf, LeafDry, Soil, GlowViolet;
 
         private static readonly Dictionary<string, Material> Images = new();
@@ -70,14 +73,52 @@ namespace SomethingWaits.DebugTools.Editor
             GlowRed = Glow("GlowRed", new Color(4.5f, 0.35f, 0.2f));
             GlowGreen = Glow("GlowGreen", new Color(0.3f, 3.2f, 1.1f));
             GlowAmber = Glow("GlowAmber", new Color(4f, 1.9f, 0.4f));
-            CreatureSkin = Lit("CreatureSkin", "creature_skin", new Color(0.56f, 0.50f, 0.48f), 0.5f);
+            CreatureSkin = Lit("CreatureSkin", "creature_skin", new Color(0.40f, 0.335f, 0.325f), 0.5f);
             CreatureMouth = Plain("CreatureMouth", new Color(0.26f, 0.045f, 0.04f), 0.88f);
             CreatureClaw = Plain("CreatureClaw", new Color(0.19f, 0.165f, 0.12f), 0.65f);
             CreatureEye = Plain("CreatureEye", new Color(0.05f, 0.03f, 0.02f), 0.97f);
             CreatureEye.shader = Shader.Find("Universal Render Pipeline/Lit");
             CreatureEye.EnableKeyword("_EMISSION");
             CreatureEye.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
-            CreatureEye.SetColor("_EmissionColor", new Color(0.30f, 0.10f, 0.025f));
+            CreatureEye.SetColor("_EmissionColor", new Color(2.6f, 2.1f, 1.3f));
+            CreatureTooth = Plain("CreatureTooth", new Color(0.46f, 0.38f, 0.24f), 0.72f);
+            CorpseSkin = Lit("CorpseSkin", "creature_skin", new Color(0.62f, 0.64f, 0.60f), 0.6f);
+            Flesh = Lit("Flesh", "creature_skin", new Color(0.36f, 0.12f, 0.11f), 0.8f);
+            Sheet = Lit("Sheet", "gown", new Color(0.80f, 0.79f, 0.74f), 1.3f);
+            BodyBag = Plain("BodyBag", new Color(0.028f, 0.030f, 0.034f), 0.62f);
+            GuestSkin = Lit("GuestSkin", "guest_skin", new Color(0.74f, 0.72f, 0.67f), 0.34f);
+            GuestGown = Lit("GuestGown", "gown", new Color(0.66f, 0.66f, 0.65f), 0.5f);
+            GuestHair = Lit("GuestHair", "hair", new Color(0.75f, 0.72f, 0.72f), 0.22f);
+            GuestStrand = Plain("GuestStrand", new Color(0.012f, 0.010f, 0.011f), 0.46f);
+            GuestFace = Lit("GuestFace", "guest_face", new Color(0.90f, 0.90f, 0.90f), 1f);
+            GuestRobe = Lit("GuestRobe", "guest_robe", new Color(0.70f, 0.70f, 0.69f), 1f);
+            GuestHand = Lit("GuestHand", "guest_hand", new Color(0.80f, 0.79f, 0.77f), 1f);
+            GuestNail = Plain("GuestNail", new Color(0.030f, 0.020f, 0.016f), 0.80f);
+            GuestEye = Lit("GuestEye", "guest_eye", new Color(0.82f, 0.80f, 0.76f), 1f);
+            // Apenas: en la oscuridad total se adivinan dos puntos.
+            GuestEye.SetTexture("_EmissionMap", Texture("guest_eye_color"));
+            GuestEye.SetColor("_EmissionColor", new Color(0.030f, 0.028f, 0.022f));
+            GuestEye.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            GuestEye.EnableKeyword("_EMISSION");
+            GuestPupil = Plain("GuestPupil", new Color(0.01f, 0.01f, 0.01f), 0.97f);
+            GuestTooth = Lit("GuestTooth", "guest_tooth", new Color(0.88f, 0.86f, 0.80f), 1f);
+            GuestLip = Plain("GuestLip", new Color(0.135f, 0.018f, 0.016f), 0.84f);
+            GuestBruise = Plain("GuestBruise", new Color(0.030f, 0.016f, 0.017f), 0.35f);
+            GuestThroat = Plain("GuestThroat", new Color(0.045f, 0.010f, 0.010f), 0.75f);
+            DecalPool = Decal("decal_pool", 0.93f);
+            DecalSmear = Decal("decal_smear", 0.70f);
+            DecalSplat = Decal("decal_splat", 0.65f);
+            DecalHands = Decal("decal_hands", 0.50f);
+            DecalClaws = Decal("decal_claws", 0.15f);
+            Dust = Asset("Dust", "Universal Render Pipeline/Particles/Simple Lit");
+            Dust.SetTexture("_BaseMap", Texture("decal_dust"));
+            Dust.SetFloat("_Surface", 1f);
+            Dust.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            Dust.SetFloat("_DstBlend", (float)BlendMode.One);
+            Dust.SetFloat("_ZWrite", 0f);
+            Dust.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            Dust.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(Dust);
             Water = Transparent("Water", new Color(0.10f, 0.20f, 0.18f, 0.55f));
 
             GlowCyan = Glow("GlowCyan", new Color(0.35f, 2.2f, 2.8f));
@@ -172,6 +213,17 @@ namespace SomethingWaits.DebugTools.Editor
             return mat;
         }
 
+        /// <summary>Mancha con transparencia que se pega a un suelo o a una pared.</summary>
+        private static Material Decal(string texture, float smoothness)
+        {
+            var mat = Transparent("Image_" + texture, Color.white);
+            mat.SetTexture("_BaseMap", Texture(texture));
+            mat.SetFloat("_Smoothness", smoothness);
+            mat.SetFloat("_SpecularHighlights", 1f);
+            mat.renderQueue = (int)RenderQueue.Transparent - 50;
+            return mat;
+        }
+
         private static void ConfigureTextures()
         {
             AssetDatabase.Refresh();
@@ -191,7 +243,7 @@ namespace SomethingWaits.DebugTools.Editor
                 importer.anisoLevel = 8;
                 importer.mipmapEnabled = true;
                 importer.npotScale = TextureImporterNPOTScale.None;
-                importer.alphaIsTransparency = name.StartsWith("icon_");
+                importer.alphaIsTransparency = name.StartsWith("icon_") || name.StartsWith("decal_");
                 importer.textureCompression = TextureImporterCompression.CompressedHQ;
                 importer.SaveAndReimport();
             }

@@ -27,6 +27,8 @@ namespace SomethingWaits.DebugTools.Editor
         private const float WallHeight = 3.2f;
         private const float WallThickness = 0.3f;
         private const float DoorHeight = 2.2f;
+        /// <summary>Hasta dónde suben los muros que se construyen ahora mismo (más en los huecos de escalera).</summary>
+        private static float wallTop = WallHeight;
 
         private static Transform labStatic, labDynamic;
         private static Object labMeshes;
@@ -50,7 +52,7 @@ namespace SomethingWaits.DebugTools.Editor
             if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene(LabScenePath);
         }
 
-        private static void BuildLabScene(GameObject playerPrefab, GameObject pickupPrefab, GameObject trackerPrefab)
+        private static void BuildLabScene(GameObject playerPrefab, GameObject pickupPrefab, GameObject trackerPrefab, GameObject guestPrefab)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             labMeshes = MeshContainer("Assets/_Project/Art/Models/Lab.asset");
@@ -76,9 +78,7 @@ namespace SomethingWaits.DebugTools.Editor
             LabDoor("Puerta_B-D", new Vector3(2f, 0f, -6.6f), -90f, 1.2f, 100f);
             LabDoor("Puerta_B-E", new Vector3(2f, 0f, 5.3f), -90f, 1.4f, 100f);
             var shortcut = LabDoor("Puerta_D-E_Llave", new Vector3(8.4f, 0f, -2f), 0f, 1.2f, -100f, locked: true);
-            var keyLock = shortcut.gameObject.AddComponent<KeyLock>();
-            SetRef(keyLock, "catalog", catalog);
-            SetRef(keyLock, "key", keyItem);
+            WithKey(shortcut);
             LabDoor("Puerta_Despacho", new Vector3(-16.1f, 0f, 5f), 0f, 1.2f, -100f);
             SlidingDoor("Puerta_Contencion", new Vector3(-1.2f, 0f, 14f), 0f, 2.4f, 2.5f, generator, remote: false);
             LabDoor("Puerta_F-G", new Vector3(6f, 0f, 19.3f), -90f, 1.4f, 100f);
@@ -93,13 +93,20 @@ namespace SomethingWaits.DebugTools.Editor
             BuildZoneG(generator, extraction);
             var systems = BuildWings(generator);
             BuildHidingSpots();
+            BuildUpperFloor(generator);
+            BuildTraces();
+            var vents = BuildVents();
 
             // ---- Objetos ----
             var pickups = new GameObject("Objetos").transform;
-            Pickup(pickups, pickupPrefab, "Fusible", fuseItem, new Vector3(-18.6f, 0.765f, 10.0f));
-            Pickup(pickups, pickupPrefab, "Llave", keyItem, new Vector3(-6.6f, 0.925f, 3.0f));
-            Pickup(pickups, pickupPrefab, "Bateria_Laboratorio", batteryItem, new Vector3(-13.6f, 0.925f, -5.35f));
-            Pickup(pickups, pickupPrefab, "Bateria_Archivo", batteryItem, new Vector3(27.4f, 0.765f, 2.2f));
+            var items = new[]
+            {
+            Pickup(pickups, pickupPrefab, "Fusible", fuseItem, new Vector3(-18.6f, 0.765f, 10.0f)),
+            Pickup(pickups, pickupPrefab, "Llave", keyItem, new Vector3(-6.6f, 0.925f, 3.0f)),
+            Pickup(pickups, pickupPrefab, "Bateria_Laboratorio", batteryItem, new Vector3(-13.6f, 0.925f, -5.35f)),
+            Pickup(pickups, pickupPrefab, "Bateria_Archivo", batteryItem, new Vector3(27.4f, 0.765f, 2.2f)),
+            Pickup(pickups, pickupPrefab, "Bateria_Recepcion", batteryItem, U(16.9f, 0.765f, -18.4f)),
+            };
 
             // ---- Misión ----
             var missionGo = new GameObject("Mision");
@@ -113,7 +120,15 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(extraction, "requiredPower", mission);
             SetRef(mission, "elevator", elevator);
 
-            BuildLabCreature(trackerPrefab, entry);
+            BuildLabCreature(trackerPrefab, entry, vents);
+            BuildItemScatter(items);
+            BuildLabGuest(guestPrefab,
+                V(0f, 0f, -12.6f), V(0f, 0f, 12.4f), V(-0.6f, 0f, 1.2f), V(-17.4f, 0f, 4.0f), V(-4.2f, 0f, 9.8f), V(-16.2f, 0f, -4.2f), V(3.4f, 0f, -12.2f), V(14.8f, 0f, -9.8f),
+                V(3.6f, 0f, 8.6f), V(14.8f, 0f, 0.4f), V(-18.8f, 0f, -17.6f), V(-7.6f, 0f, -18.6f), V(-18.8f, 0f, -10.0f), V(28.8f, 0f, -5.6f), V(17.2f, 0f, -11.6f), V(24.4f, 0f, 7.4f),
+                V(28.8f, 0f, 14.2f), V(17.4f, 0f, 22.8f), V(-13.4f, 0f, 23.6f), V(-17.0f, 0f, 13.2f),
+                V(11.0f, 0f, -21.8f), V(10.8f, 2f, -15.2f), V(34.6f, 2f, 9.0f), U(10.4f, -21.8f), U(18.6f, -20.8f), U(29.2f, -14.9f), U(22.0f, -21.4f), U(16.6f, -10.8f), U(7.2f, -10.4f),
+                U(20.0f, -12.8f), U(20.6f, 8.0f), U(20f, -0.6f), U(13.2f, -2.6f), U(16.0f, 8.0f), U(7.0f, 4.6f), U(16.9f, -0.2f), U(28.6f, 2.0f), U(23.4f, -8.6f), U(28.4f, -12.8f), U(23.4f, 7.6f), U(34.4f, 1.2f));
+            bakedNavigation.Remove();
             BuildLabSession(playerPrefab);
 
             EditorSceneManager.SaveScene(scene, LabScenePath);
@@ -136,9 +151,13 @@ namespace SomethingWaits.DebugTools.Editor
             Wall(m, false, 4f, -32f, -24f, con, con);
             Wall(m, true, -24f, -6f, 6f, con, lab, new Opening(0f, 2.4f, 2.4f));
             Wall(m, false, -6f, -24f, -14f, lab, lab, new Opening(-22.4f, 1.2f));
-            Wall(m, false, 6f, -24f, -14f, lab, con);
+            wallTop = Upper;
+            Wall(m, false, 6f, -24f, -14f, lab, con, new Opening(-22.7f, 1.2f));
+            wallTop = WallHeight;
             Wall(m, true, -14f, -6f, 6f, lab, lab, new Opening(-4f, 1.4f, 1.25f), new Opening(0f, 1.4f), new Opening(4.2f, 1.2f));
+            wallTop = Upper;
             Wall(m, true, -14f, 6f, 16f, con, con);
+            wallTop = WallHeight;
             m.Build("Muros_Sur", labStatic, labMeshes);
 
             m = new PropMesh();
@@ -167,6 +186,7 @@ namespace SomethingWaits.DebugTools.Editor
             m.Build("Muros_Norte", labStatic, labMeshes);
 
             BuildWingShell();
+            BuildUpperShell();
 
             // Conducto de mantenimiento (agachado): A ↔ C.
             m = new PropMesh();
@@ -211,8 +231,8 @@ namespace SomethingWaits.DebugTools.Editor
             foreach (var o in openings)
             {
                 float a = o.Center - o.Width * 0.5f, b = o.Center + o.Width * 0.5f;
-                Piece(start, a, 0f, WallHeight);
-                Piece(a, b, o.Height, WallHeight);
+                Piece(start, a, 0f, wallTop);
+                Piece(a, b, o.Height, wallTop);
                 if (o.Frame)
                 {
                     const float f = 0.07f;
@@ -222,7 +242,7 @@ namespace SomethingWaits.DebugTools.Editor
                 }
                 start = b;
             }
-            Piece(start, to, 0f, WallHeight);
+            Piece(start, to, 0f, wallTop);
 
             void Piece(float a, float b, float y0, float y1)
             {
@@ -612,13 +632,14 @@ namespace SomethingWaits.DebugTools.Editor
             }
         }
 
-        private static void Pickup(Transform parent, GameObject prefab, string name, ItemDefinition item, Vector3 position)
+        private static NetworkPickup Pickup(Transform parent, GameObject prefab, string name, ItemDefinition item, Vector3 position)
         {
             var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
             go.name = "Objeto_" + name;
             go.transform.SetParent(parent, false);
             go.transform.position = position;
             SetRef(go.GetComponent<NetworkPickup>(), "initialItem", item);
+            return go.GetComponent<NetworkPickup>();
         }
 
         // ---------------- Luces ----------------
@@ -947,46 +968,98 @@ namespace SomethingWaits.DebugTools.Editor
         private static void SetupLabAtmosphere()
         {
             SetupAtmosphere();
-            RenderSettings.ambientSkyColor = new Color(0.050f, 0.056f, 0.068f);
-            RenderSettings.ambientEquatorColor = new Color(0.038f, 0.043f, 0.052f);
-            RenderSettings.ambientGroundColor = new Color(0.022f, 0.024f, 0.030f);
-            RenderSettings.fogColor = new Color(0.018f, 0.022f, 0.026f);
-            RenderSettings.fogDensity = 0.03f;
+            RenderSettings.ambientSkyColor = new Color(0.052f, 0.063f, 0.074f);
+            RenderSettings.ambientEquatorColor = new Color(0.041f, 0.050f, 0.058f);
+            RenderSettings.ambientGroundColor = new Color(0.024f, 0.028f, 0.032f);
+            RenderSettings.fogColor = new Color(0.016f, 0.022f, 0.023f);
+            RenderSettings.fogDensity = 0.034f;
             Object.FindAnyObjectByType<Volume>().sharedProfile = LabPostProcess();
 
             var ambience = new GameObject("Ambiente");
             ambience.AddComponent<AudioSource>().playOnAwake = false;
             ambience.AddComponent<AmbientAudio>();
             new GameObject("Latido").AddComponent<HeartbeatAudio>();
+            new GameObject("Musica").AddComponent<TensionMusic>();
+            BuildAirDust();
         }
 
         private static VolumeProfile LabPostProcess()
         {
             const string path = "Assets/_Project/Data/World/PostProcess_Lab.asset";
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
-            if (profile != null) return profile;
-            profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            AssetDatabase.CreateAsset(profile, path);
-            var tone = profile.Add<Tonemapping>();
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, path);
+            }
+            T Get<T>() where T : VolumeComponent
+            {
+                if (profile.TryGet<T>(out var c)) return c;
+                c = profile.Add<T>();
+                AssetDatabase.AddObjectToAsset(c, profile);
+                return c;
+            }
+            var tone = Get<Tonemapping>();
             tone.mode.Override(TonemappingMode.Neutral);
-            var bloom = profile.Add<Bloom>();
+            var bloom = Get<Bloom>();
             bloom.threshold.Override(1.1f);
-            bloom.intensity.Override(0.45f);
+            bloom.intensity.Override(0.55f);
             bloom.scatter.Override(0.65f);
-            var vignette = profile.Add<Vignette>();
-            vignette.intensity.Override(0.30f);
+            var vignette = Get<Vignette>();
+            vignette.intensity.Override(0.33f);
             vignette.smoothness.Override(0.45f);
-            var grain = profile.Add<FilmGrain>();
+            var grain = Get<FilmGrain>();
             grain.type.Override(FilmGrainLookup.Medium1);
-            grain.intensity.Override(0.22f);
+            grain.intensity.Override(0.30f);
             grain.response.Override(0.75f);
-            var color = profile.Add<ColorAdjustments>();
-            color.contrast.Override(8f);
-            color.saturation.Override(-10f);
-            foreach (var c in profile.components) AssetDatabase.AddObjectToAsset(c, profile);
+            var color = Get<ColorAdjustments>();
+            color.contrast.Override(9f);
+            color.postExposure.Override(0.25f);
+            color.saturation.Override(-24f);
+            // Sombras verdosas y frías, luces enfermizas.
+            var grade = Get<ShadowsMidtonesHighlights>();
+            grade.shadows.Override(new Vector4(0.90f, 1.02f, 1.04f, 0f));
+            grade.highlights.Override(new Vector4(1.03f, 1.02f, 0.93f, 0f));
+            var lens = Get<ChromaticAberration>();
+            lens.intensity.Override(0.07f);
             EditorUtility.SetDirty(profile);
             AssetDatabase.SaveAssets();
             return profile;
+        }
+
+        /// <summary>Polvo en suspensión alrededor de quien mira: se ve al cruzar un haz de luz.</summary>
+        private static void BuildAirDust()
+        {
+            var go = new GameObject("Polvo");
+            var system = go.AddComponent<ParticleSystem>();
+            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = system.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(6f, 12f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.01f, 0.05f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.006f, 0.020f);
+            main.startColor = new Color(0.85f, 0.88f, 0.84f, 0.5f);
+            main.maxParticles = 420;
+            main.prewarm = true;
+            main.loop = true;
+            var emission = system.emission;
+            emission.rateOverTime = 42f;
+            var shape = system.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(9f, 3.2f, 9f);
+            var noise = system.noise;
+            noise.enabled = true;
+            noise.strength = 0.06f;
+            noise.frequency = 0.35f;
+            var fade = system.colorOverLifetime;
+            fade.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f) }, new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.25f), new GradientAlphaKey(1f, 0.75f), new GradientAlphaKey(0f, 1f) });
+            fade.color = gradient;
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = M.Dust;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            go.AddComponent<AirDust>();
         }
 
         private static void BuildLabSession(GameObject playerPrefab)

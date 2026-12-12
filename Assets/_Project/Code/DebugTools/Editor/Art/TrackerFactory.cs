@@ -11,7 +11,7 @@ namespace SomethingWaits.DebugTools.Editor
 {
     /// <summary>
     /// Rastreador: cuadrúpedo demacrado de brazos muy largos, hombros más altos que la cadera, cuello bajo
-    /// y cráneo en cuña con grandes fosas olfativas. Esculpido por código, mirando a +Z con los pies en y = 0.
+    /// y una cara que recuerda demasiado a la de una persona: cuencas vacías, nariz arrancada y la mandíbula descolgada. Esculpido por código, mirando a +Z con los pies en y = 0.
     /// </summary>
     internal static class TrackerFactory
     {
@@ -34,8 +34,8 @@ namespace SomethingWaits.DebugTools.Editor
 
         private static Vector3 End(int bone) => (TrackerBone)bone switch
         {
-            TrackerBone.Head => HeadAt(0f, 1.09f, 1.24f),
-            TrackerBone.Jaw => HeadAt(0f, 1.02f, 1.16f),
+            TrackerBone.Head => HeadAt(0f, 1.13f, 1.10f),
+            TrackerBone.Jaw => HeadAt(0f, 0.985f, 1.06f),
             TrackerBone.LeftHand => new Vector3(-0.24f, 0.03f, 0.56f),
             TrackerBone.RightHand => new Vector3(0.24f, 0.03f, 0.56f),
             TrackerBone.LeftFoot => new Vector3(-0.18f, 0.03f, -0.52f),
@@ -100,8 +100,8 @@ namespace SomethingWaits.DebugTools.Editor
             {
                 float t = i / 14f;
                 Vector3 a = Spine(t);
-                float h = Mathf.Lerp(0.030f, 0.052f, Mathf.Sin(Mathf.Clamp01(t * 1.15f) * Mathf.PI));
-                spine.Add(Limb(a, a + new Vector3(0f, h, -0.020f), 0.019f, 0.008f));
+                float h = Mathf.Lerp(0.040f, 0.125f, Mathf.Sin(Mathf.Clamp01(t * 1.15f) * Mathf.PI));
+                spine.Add(Limb(a, a + new Vector3(0f, h, -0.35f * h - 0.01f), 0.019f, 0.005f));
             }
             torso = Union(0.022f, torso, Union(0f, spine.ToArray()));
 
@@ -112,50 +112,60 @@ namespace SomethingWaits.DebugTools.Editor
             flesh = Cut(flesh, Big(Sockets()), 0.010f);
             skin.Add(LabMaterials.CreatureSkin, flesh, new Bounds(new(0f, 0.64f, 0.26f), new(0.78f, 1.36f, 2.40f)), 0.0115f, all);
 
-            // ---- Mandíbula, encías y dientes ----
-            var jaw = Union(0.02f,
-                Limb(new(-0.052f, 1.072f, 0.90f), new(-0.030f, 1.030f, 1.14f), 0.036f, 0.026f),
-                Limb(new(0.052f, 1.072f, 0.90f), new(0.030f, 1.030f, 1.14f), 0.036f, 0.026f),
-                Ellipsoid(new(0f, 1.030f, 1.135f), new(0.050f, 0.028f, 0.036f)),
-                Ellipsoid(new(0f, 1.048f, 1.00f), new(0.046f, 0.013f, 0.13f)));
-            skin.Add(LabMaterials.CreatureSkin, Big(jaw), Big(new Bounds(new(0f, 1.05f, 1.02f), new(0.24f, 0.16f, 0.40f))), 0.007f, (int)TrackerBone.Jaw);
-            var gums = Ellipsoid(new(0f, 1.080f, 1.05f), new(0.056f, 0.024f, 0.160f));
-            skin.Add(LabMaterials.CreatureMouth, Big(gums), Big(new Bounds(new(0f, 1.08f, 1.04f), new(0.15f, 0.08f, 0.38f))), 0.007f, (int)TrackerBone.Head);
-            var tongue = Limb(new(0f, 1.060f, 0.94f), new(0f, 1.048f, 1.10f), 0.017f, 0.012f);
-            skin.Add(LabMaterials.CreatureMouth, Big(tongue), Big(new Bounds(new(0f, 1.055f, 1.02f), new(0.06f, 0.06f, 0.24f))), 0.006f, (int)TrackerBone.Jaw);
-
+            // ---- Mandíbula descolgada, encías y dientes: demasiados y de longitudes distintas ----
+            var jaw = Union(0.018f,
+                Limb(new(-0.060f, 1.092f, 0.925f), new(-0.052f, 1.020f, 1.000f), 0.020f, 0.019f),
+                Limb(new(0.060f, 1.092f, 0.925f), new(0.052f, 1.020f, 1.000f), 0.020f, 0.019f),
+                Limb(new(-0.052f, 1.020f, 1.000f), new(-0.018f, 0.990f, 1.066f), 0.019f, 0.018f),
+                Limb(new(0.052f, 1.020f, 1.000f), new(0.018f, 0.990f, 1.066f), 0.019f, 0.018f),
+                Ellipsoid(new(0f, 0.988f, 1.068f), new(0.030f, 0.022f, 0.020f)));
+            skin.Add(LabMaterials.CreatureSkin, Big(jaw), Big(new Bounds(new(0f, 1.04f, 0.995f), new(0.20f, 0.20f, 0.25f))), 0.006f, (int)TrackerBone.Jaw);
+            var palate = Ellipsoid(new(0f, 1.098f, 1.005f), new(0.050f, 0.016f, 0.074f));
+            skin.Add(LabMaterials.CreatureMouth, Big(palate), Big(new Bounds(new(0f, 1.098f, 1.005f), new(0.12f, 0.05f, 0.17f))), 0.006f, (int)TrackerBone.Head);
+            var floor = Union(0.01f, Ellipsoid(new(0f, 1.006f, 1.020f), new(0.040f, 0.012f, 0.052f)),
+                Limb(new(0f, 1.040f, 0.95f), new(0.006f, 1.016f, 1.05f), 0.017f, 0.012f), Limb(new(0.006f, 1.016f, 1.05f), new(0.016f, 0.972f, 1.105f), 0.011f, 0.005f));
+            skin.Add(LabMaterials.CreatureMouth, Big(floor), Big(new Bounds(new(0f, 1.01f, 1.02f), new(0.12f, 0.12f, 0.22f))), 0.006f, (int)TrackerBone.Jaw);
             Func<Vector3, float> upper = null, lower = null;
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < 15; i++)
             {
-                float t = i / 7f;
-                foreach (float s in new[] { -1f, 1f })
-                {
-                    float length = 0.034f + 0.022f * ((i * 5 + (s > 0f ? 2 : 0)) % 4) / 3f;
-                    Vector3 u = new(s * Mathf.Lerp(0.046f, 0.020f, t * t), 1.078f, Mathf.Lerp(0.95f, 1.205f, t));
-                    Vector3 l = new(s * Mathf.Lerp(0.044f, 0.016f, t * t), 1.052f, Mathf.Lerp(0.96f, 1.150f, t));
-                    var a = Limb(u, u + new Vector3(0f, -length, 0.004f), 0.0085f, 0.0015f);
-                    var b = Limb(l, l + new Vector3(0f, length * 0.8f, 0.002f), 0.0080f, 0.0015f);
-                    upper = upper == null ? a : Union(0f, upper, a);
-                    lower = lower == null ? b : Union(0f, lower, b);
-                }
+                float a = Mathf.Lerp(-82f, 82f, i / 14f) * Mathf.Deg2Rad;
+                float length = 0.022f + 0.034f * Mathf.Repeat(i * 0.618f, 1f);
+                Vector3 u = new(Mathf.Sin(a) * 0.046f, 1.100f, 1.000f + Mathf.Cos(a) * 0.070f), l = new(Mathf.Sin(a) * 0.040f, Mathf.Lerp(0.998f, 1.018f, Mathf.Abs(Mathf.Sin(a))), 1.000f + Mathf.Cos(a) * 0.064f);
+                var top = Limb(u, u + new Vector3(Mathf.Sin(i * 2.3f) * 0.004f, -length, 0.003f), 0.0062f, 0.0012f);
+                var low = Limb(l, l + new Vector3(Mathf.Sin(i * 1.7f) * 0.004f, length * 0.85f, 0.004f), 0.0058f, 0.0012f);
+                upper = upper == null ? top : Union(0f, upper, top);
+                lower = lower == null ? low : Union(0f, lower, low);
             }
-            skin.Add(LabMaterials.CreatureClaw, Big(upper), Big(new Bounds(new(0f, 1.06f, 1.08f), new(0.13f, 0.08f, 0.31f))), 0.0046f, (int)TrackerBone.Head);
-            skin.Add(LabMaterials.CreatureClaw, Big(lower), Big(new Bounds(new(0f, 1.055f, 1.06f), new(0.13f, 0.08f, 0.27f))), 0.0046f, (int)TrackerBone.Jaw);
+            skin.Add(LabMaterials.CreatureTooth, Big(upper), Big(new Bounds(new(0f, 1.075f, 1.035f), new(0.12f, 0.08f, 0.12f))), 0.0036f, (int)TrackerBone.Head);
+            skin.Add(LabMaterials.CreatureTooth, Big(lower), Big(new Bounds(new(0f, 1.025f, 1.035f), new(0.11f, 0.09f, 0.12f))), 0.0036f, (int)TrackerBone.Jaw);
 
-            // ---- Ojos: cuatro, pequeños y hundidos ----
-            var eyes = Union(0f, Eye(-1, 0), Eye(1, 0), Eye(-1, 1), Eye(1, 1));
-            skin.Add(LabMaterials.CreatureEye, Big(eyes), Big(new Bounds(new(0f, 1.165f, 0.985f), new(0.24f, 0.10f, 0.16f))), 0.0045f, (int)TrackerBone.Head);
-
-            // ---- Filamentos olfativos bajo el hocico ----
-            var feelers = new List<Func<Vector3, float>>();
+            // Jirones de mejilla que se estiran al abrir la boca: pesan sobre el cráneo y la mandíbula a la vez.
+            var strips = new List<Func<Vector3, float>>();
             foreach (float s in new[] { -1f, 1f })
-                for (int i = 0; i < 2; i++)
+                for (int i = 0; i < 3; i++)
                 {
-                    Vector3 a = new(s * (0.036f + i * 0.012f), 1.090f, 1.205f - i * 0.065f);
-                    Vector3 b = a + new Vector3(s * 0.035f, -0.055f, 0.045f), c = b + new Vector3(s * 0.012f, -0.075f, 0.012f);
-                    feelers.Add(Union(0.004f, Limb(a, b, 0.0058f, 0.0036f), Limb(b, c, 0.0036f, 0.0016f)));
+                    Vector3 a = new(s * (0.066f - i * 0.004f), 1.108f, 0.955f + i * 0.026f), b = new(s * (0.058f - i * 0.008f), 1.024f - i * 0.006f, 0.990f + i * 0.020f);
+                    strips.Add(Union(0f, Limb(a, Vector3.Lerp(a, b, 0.5f) + new Vector3(-s * 0.005f, 0f, 0f), 0.0075f, 0.0034f), Limb(Vector3.Lerp(a, b, 0.5f) + new Vector3(-s * 0.005f, 0f, 0f), b, 0.0034f, 0.007f)));
                 }
-            skin.Add(LabMaterials.CreatureSkin, Big(Union(0f, feelers.ToArray())), Big(new Bounds(new(0f, 1.02f, 1.17f), new(0.26f, 0.20f, 0.24f))), 0.0040f, (int)TrackerBone.Head);
+            skin.Add(LabMaterials.CreatureMouth, Big(Union(0f, strips.ToArray())), Big(new Bounds(new(0f, 1.065f, 0.985f), new(0.17f, 0.13f, 0.13f))), 0.0042f, (int)TrackerBone.Head, (int)TrackerBone.Jaw);
+
+            // ---- Ojos: dos puntos que devuelven la luz desde el fondo de las cuencas ----
+            var eyes = Union(0f, Ellipsoid(new(-0.037f, 1.168f, 1.010f), Vector3.one * 0.0088f), Ellipsoid(new(0.037f, 1.168f, 1.010f), Vector3.one * 0.0088f));
+            skin.Add(LabMaterials.CreatureEye, Big(eyes), Big(new Bounds(new(0f, 1.168f, 1.010f), new(0.11f, 0.04f, 0.04f))), 0.0032f, (int)TrackerBone.Head);
+
+            // ---- Dos brazos encogidos bajo el pecho, de otra persona ----
+            foreach (float s in new[] { -1f, 1f })
+            {
+                Vector3 shoulder = new(s * 0.095f, 0.80f, 0.26f), elbow = new(s * 0.135f, 0.645f, 0.17f), wrist = new(s * 0.055f, 0.56f, 0.30f);
+                var arm = new List<Func<Vector3, float>> { Limb(shoulder, elbow, 0.030f, 0.020f), Limb(elbow, wrist, 0.021f, 0.013f), Ellipsoid(wrist + new Vector3(-s * 0.004f, -0.028f, 0.012f), new Vector3(0.022f, 0.030f, 0.012f)) };
+                for (int i = 0; i < 4; i++)
+                {
+                    Vector3 k = wrist + new Vector3(s * (0.016f - i * 0.011f), -0.048f, 0.014f);
+                    arm.Add(Limb(k, k + new Vector3(0f, -0.034f, 0.016f), 0.0062f, 0.0056f));
+                    arm.Add(Limb(k + new Vector3(0f, -0.034f, 0.016f), k + new Vector3(0f, -0.052f, -0.004f), 0.0056f, 0.0035f));
+                }
+                skin.Add(LabMaterials.CreatureSkin, Union(0.010f, arm.ToArray()), new Bounds(new(s * 0.09f, 0.65f, 0.25f), new(0.20f, 0.42f, 0.30f)), 0.0058f, (int)TrackerBone.Chest);
+            }
 
             // ---- Garras ----
             foreach (float s in new[] { -1f, 1f })
@@ -197,25 +207,22 @@ namespace SomethingWaits.DebugTools.Editor
             return d - wave * 0.0075f * ribs - lumps * 0.008f;
         };
 
-        private static Func<Vector3, float> Skull() => Union(0.030f,
-            Ellipsoid(new(0f, 1.155f, 0.90f), new(0.098f, 0.076f, 0.120f)),
-            Limb(new(0f, 1.135f, 0.96f), new(0f, 1.108f, 1.19f), 0.070f, 0.052f),
-            Ellipsoid(new(0f, 1.118f, 1.20f), new(0.058f, 0.044f, 0.048f)),
-            Limb(new(-0.078f, 1.190f, 0.925f), new(-0.048f, 1.168f, 1.06f), 0.026f, 0.017f),
-            Limb(new(0.078f, 1.190f, 0.925f), new(0.048f, 1.168f, 1.06f), 0.026f, 0.017f),
-            // Cresta que prolonga el cráneo hacia atrás.
-            Limb(new(0f, 1.19f, 0.88f), new(0f, 1.235f, 0.74f), 0.036f, 0.012f));
+        private static Func<Vector3, float> Skull() => Union(0.020f,
+            Ellipsoid(new(0f, 1.185f, 0.925f), new(0.086f, 0.090f, 0.118f)),          // cráneo alargado hacia atrás
+            Limb(new(0f, 1.200f, 0.88f), new(0f, 1.225f, 0.76f), 0.066f, 0.030f),
+            Limb(new(-0.052f, 1.200f, 1.018f), new(-0.010f, 1.190f, 1.040f), 0.016f, 0.014f), // arcos de las cejas
+            Limb(new(0.052f, 1.200f, 1.018f), new(0.010f, 1.190f, 1.040f), 0.016f, 0.014f),
+            Limb(new(-0.072f, 1.135f, 0.985f), new(-0.034f, 1.118f, 1.048f), 0.020f, 0.016f), // pómulos
+            Limb(new(0.072f, 1.135f, 0.985f), new(0.034f, 1.118f, 1.048f), 0.020f, 0.016f),
+            Limb(new(0f, 1.180f, 1.030f), new(0f, 1.140f, 1.058f), 0.012f, 0.010f),
+            Ellipsoid(new(0f, 1.112f, 1.020f), new(0.050f, 0.020f, 0.060f)));           // maxilar
 
-        private static Func<Vector3, float> Mouth() => Ellipsoid(new(0f, 1.040f, 1.08f), new(0.075f, 0.040f, 0.21f));
-
-        private static Func<Vector3, float> Nostrils() => Union(0f, Nostril(-1), Nostril(1), Pit(-1, 0), Pit(1, 0), Pit(-1, 1), Pit(1, 1));
-        private static Func<Vector3, float> Nostril(float s) => Limb(new(s * 0.020f, 1.145f, 1.225f), new(s * 0.044f, 1.098f, 1.235f), 0.015f, 0.010f);
-        /// <summary>Fosas laterales: huele con todo el hocico.</summary>
-        private static Func<Vector3, float> Pit(float s, int i) => Limb(new(s * 0.066f, 1.130f, 1.14f - i * 0.045f), new(s * 0.072f, 1.098f, 1.13f - i * 0.045f), 0.010f, 0.007f);
-
-        private static Vector3 EyeAt(float s, int i) => i == 0 ? new(s * 0.074f, 1.158f, 1.005f) : new(s * 0.093f, 1.150f, 0.950f);
-        private static Func<Vector3, float> Sockets() => Union(0f, Ellipsoid(EyeAt(-1, 0), Vector3.one * 0.019f), Ellipsoid(EyeAt(1, 0), Vector3.one * 0.019f), Ellipsoid(EyeAt(-1, 1), Vector3.one * 0.014f), Ellipsoid(EyeAt(1, 1), Vector3.one * 0.014f));
-        private static Func<Vector3, float> Eye(float s, int i) => Ellipsoid(EyeAt(s, i) - new Vector3(s * 0.010f, 0f, 0f), Vector3.one * (i == 0 ? 0.0095f : 0.0065f));
+        private static Func<Vector3, float> Mouth() => Ellipsoid(new(0f, 1.060f, 1.02f), new(0.052f, 0.040f, 0.090f));
+        /// <summary>Donde debería estar la nariz: huele con todo el hueco.</summary>
+        private static Func<Vector3, float> Nostrils() => Union(0.004f,
+            Limb(new(-0.004f, 1.152f, 1.066f), new(-0.013f, 1.128f, 1.062f), 0.005f, 0.0085f), Limb(new(0.004f, 1.152f, 1.066f), new(0.013f, 1.128f, 1.062f), 0.005f, 0.0085f));
+        private static Func<Vector3, float> Sockets() => Union(0f, Socket(-1f), Socket(1f));
+        private static Func<Vector3, float> Socket(float s) => Union(0.008f, Ellipsoid(new(s * 0.037f, 1.168f, 1.030f), new(0.023f, 0.021f, 0.030f)), Ellipsoid(new(s * 0.041f, 1.156f, 1.034f), new(0.016f, 0.017f, 0.022f)));
 
         private static Func<Vector3, float> FrontLeg(float s)
         {

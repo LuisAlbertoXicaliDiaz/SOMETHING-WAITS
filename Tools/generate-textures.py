@@ -389,6 +389,308 @@ def icons():
     icon("fusible", fuse)
 
 
+def guest_skin():
+    """Piel de El Huésped: blanca como cera vieja, cuarteada, con cercos amarillentos y venas que se transparentan."""
+    big, mid, fine = noise(3, 611, 5), noise(14, 612, 4), noise(140, 613, 2)
+    crack = 1 - step(0.0, 0.012, np.abs(noise(11, 614, 4) - 0.5))
+    crack *= step(0.46, 0.66, noise(4, 615, 3))
+    veins = (1 - step(0.0, 0.02, np.abs(noise(5, 616, 4) - 0.5))) * step(0.45, 0.65, noise(3, 617, 3))
+    c = mix(color((0.83, 0.80, 0.73)), color((0.60, 0.55, 0.44)), step(0.42, 0.78, big))
+    c = mix(c, color((0.47, 0.42, 0.45)), 0.40 * veins)
+    c = mix(c, color((0.42, 0.28, 0.23)), 0.35 * step(0.62, 0.82, mid))
+    c = mix(c, color((0.22, 0.17, 0.15)), 0.75 * crack)
+    c *= (0.93 + 0.12 * (fine - 0.5))[..., None]
+    save("guest_skin", c, fine * 0.10 - crack * 0.8 + veins * 0.12 + mid * 0.2, 4, 0, 0.46 + 0.16 * (mid - 0.5) - 0.2 * crack, 1 - 0.5 * crack)
+
+
+def gown():
+    """Algodón viejo: pliegues, agua seca y mugre. Manchas con borde blando, sin dibujo reconocible al repetirse."""
+    weave = 0.5 + 0.25 * np.sin(X * N * 0.8) + 0.25 * np.sin(Y * N * 0.8)
+    big, mid, folds, dirt = noise(3, 621, 6), noise(7, 622, 6), noise(7, 623, 4, stretch=(4, 1)), noise(5, 624, 6)
+    c = mix(color((0.76, 0.75, 0.69)), color((0.52, 0.47, 0.36)), step(0.45, 0.85, big))
+    ring = np.exp(-((mid - 0.60) / 0.012) ** 2)
+    c = mix(c, color((0.40, 0.32, 0.20)), 0.40 * ring + 0.22 * step(0.60, 0.70, mid))
+    c = mix(c, color((0.20, 0.17, 0.13)), 0.45 * step(0.55, 0.80, dirt))
+    c = mix(c, color((0.22, 0.05, 0.035)), 0.75 * step(0.67, 0.78, noise(4, 625, 6)))
+    c *= (0.80 + 0.26 * folds + 0.06 * (weave - 0.5))[..., None]
+    save("gown", c, folds * 1.4 + weave * 0.03, 4, 0, 0.14, 0.75 + 0.25 * folds)
+
+
+def at_size(size):
+    """Cambia la resolución de trabajo: los primeros planos de El Huésped van a 2048."""
+    global N, X, Y, V
+    N = size
+    Y, X = np.mgrid[0:N, 0:N] / N
+    V = 1 - Y
+
+
+def guest_face():
+    """Cara de El Huésped desplegada: ángulo alrededor de la cabeza (±2,1 rad) y altura. Coincide con GuestFactory."""
+    ang, y = (X - 0.5) * 4.2, 1.77 + 0.36 * V
+    a = np.abs(ang)
+    big, mid, fine, pore = noise(4, 801, 6), noise(16, 802, 5), noise(160, 803, 3), noise(420, 804, 2)
+    warp = (noise(7, 805, 5) - 0.5)
+    c = mix(color((0.80, 0.79, 0.75)), color((0.60, 0.58, 0.52)), step(0.38, 0.78, big))
+    c = mix(c, color((0.52, 0.50, 0.55)), 0.35 * step(0.50, 0.78, mid))
+    # Venas: azuladas, ramificadas, más densas en sienes y mandíbula.
+    v1 = 1 - step(0.0, 0.020, np.abs(noise(6, 806, 5) - 0.5))
+    v2 = 1 - step(0.0, 0.022, np.abs(noise(11, 807, 5) - 0.5))
+    where = step(0.30, 0.75, a) * 0.8 + step(2.02, 2.07, y) * 0.6
+    veins = np.clip(v1 * 0.8 + v2 * 0.5, 0, 1) * np.clip(where, 0.12, 1)
+    c = mix(c, color((0.30, 0.27, 0.36)), 0.50 * veins)
+    # Cuencas: negras por dentro, moradas alrededor, y lo que ha resbalado de ellas.
+    dx, dy = (a - 0.352) * 0.098, y - 1.972
+    d = np.hypot(dx, dy * np.where(dy < 0, 0.82, 1.10)) + warp * 0.012
+    c = mix(c, color((0.25, 0.14, 0.17)), 0.90 * np.exp(-(d / 0.041) ** 2))
+    c = mix(c, color((0.030, 0.014, 0.016)), 0.98 * (1 - step(0.021, 0.036, d)))
+    drip = step(0.50, 0.66, noise(64, 808, 3, stretch=(1, 0.05)) + 0.10 * (1 - np.abs(dx) / 0.02))
+    tears = drip * np.exp(-(dx / 0.013) ** 2) * step(1.885, 1.95, y + 0.02 * warp) * (1 - step(1.955, 1.972, y))
+    c = mix(c, color((0.045, 0.018, 0.018)), 0.85 * tears)
+    # Boca: carne viva en el borde, sangre vieja alrededor y barbilla empapada.
+    t = np.clip(np.sin(a) * 0.098 / 0.066, 0, 1.6)
+    center = 1.858 + 0.048 * t ** 2
+    h = 0.021 * np.clip(1 - t ** 2, 0, 1) ** 0.6
+    out = np.abs(y - center) - h + np.clip(t - 1, 0, 1) * 0.05
+    c = mix(c, color((0.34, 0.10, 0.09)), 0.85 * np.exp(-(np.clip(out + warp * 0.008, 0, 1) / 0.011) ** 2))
+    c = mix(c, color((0.13, 0.016, 0.014)), 0.95 * np.exp(-(np.clip(out + warp * 0.010, 0, 1) / 0.0048) ** 2))
+    run = step(0.46, 0.60, noise(70, 809, 3, stretch=(1, 0.06))) * (y < center) * (1 - step(0.80, 1.05, t))
+    c = mix(c, color((0.12, 0.014, 0.012)), 0.88 * run * step(1.775, 1.80, y + warp * 0.03))
+    spat = step(0.70, 0.74, noise(90, 810, 2)) * np.exp(-(np.clip(out, 0, 1) / 0.032) ** 2)
+    c = mix(c, color((0.15, 0.02, 0.016)), 0.8 * spat)
+    # Frente: rajas finas y cuero cabelludo sucio.
+    crack = (1 - step(0.0, 0.010, np.abs(noise(9, 811, 5) - 0.5))) * step(0.48, 0.64, noise(5, 812, 3))
+    c = mix(c, color((0.16, 0.10, 0.09)), 0.80 * crack)
+    c = mix(c, color((0.22, 0.20, 0.19)), 0.70 * step(2.075, 2.115, y + warp * 0.03))
+    c *= (0.90 + 0.16 * (fine - 0.5) + 0.12 * (pore - 0.5))[..., None]
+    # Relieve: poros, arrugas de la frente, patas de gallo y pliegues que tiran hacia la boca.
+    lines = np.sin((y + warp * 0.012) * 620) * np.exp(-((y - 2.035) / 0.022) ** 2) * (1 - step(0.35, 0.6, a))
+    crow = np.sin((np.arctan2(dy, dx) + warp * 0.6) * 22) * np.exp(-((d - 0.034) / 0.012) ** 2)
+    pull = np.sin((ang + warp * 0.10) * 120) * np.exp(-((np.clip(out, 0, 1) - 0.009) / 0.009) ** 2)
+    height = fine * 0.10 + pore * 0.16 + mid * 0.45 + veins * 0.22 - crack * 1.1 + lines * 0.42 + crow * 0.22 + pull * 0.30
+    wet = np.clip(run + np.exp(-(np.clip(out, 0, 1) / 0.010) ** 2) + tears, 0, 1)
+    save("guest_face", c, height, 5, 0, 0.25 + 0.16 * (mid - 0.5) + 0.40 * wet - 0.15 * (1 - step(0.021, 0.040, d)), 1 - 0.6 * crack - 0.5 * (1 - step(0.016, 0.034, d)))
+
+
+def guest_robe():
+    """Bata de El Huésped desplegada: ángulo alrededor del cuerpo y altura (0–1,65 m)."""
+    front, y = np.abs(X - 0.5) * 2 * np.pi, V * 1.65
+    weave = 0.5 + 0.25 * np.sin(X * N * 1.6) + 0.25 * np.sin(Y * N * 1.6)
+    big, mid, fine = noise(4, 821, 6), noise(9, 822, 6), noise(120, 823, 3)
+    warp = noise(6, 824, 6) - 0.5
+    c = mix(color((0.74, 0.73, 0.68)), color((0.50, 0.46, 0.37)), step(0.42, 0.82, big))
+    ring = np.exp(-((mid - 0.58) / 0.010) ** 2)
+    c = mix(c, color((0.38, 0.31, 0.21)), 0.45 * ring + 0.20 * step(0.58, 0.68, mid))
+    # El bajo arrastra: barro, humedad y sangre absorbida.
+    hem = 1 - step(0.02, 0.50, y + warp * 0.35)
+    c = mix(c, color((0.115, 0.090, 0.070)), 0.92 * hem)
+    c = mix(c, color((0.13, 0.025, 0.020)), 0.65 * (1 - step(0.10, 0.34, y + warp * 0.30)) * step(0.45, 0.60, noise(5, 825, 5)))
+    # Lo que le ha caído de la boca: salpica el pecho a rachas y chorrea; nada de bordes limpios.
+    tear, rag = noise(15, 830, 6) - 0.5, noise(34, 831, 5) - 0.5
+    streak = noise(52, 826, 4, stretch=(1, 0.04)) * 0.55 + noise(17, 827, 4, stretch=(1, 0.09)) * 0.45
+    side = front + warp * 2.4 + tear * 1.3
+    reach = step(0.62, 1.50, y + warp * 0.55 + tear * 0.30) * np.exp(-(side / 0.75) ** 2)
+    blood = step(0.66, 0.76, streak * 0.80 + reach * 0.50 + rag * 0.22)
+    soak = step(0.58, 0.95, reach * 0.95 + tear * 0.9 + rag * 0.5 + warp * 0.5)
+    blood = np.clip(blood * step(0.05, 0.25, reach) + soak, 0, 1)
+    c = mix(c, color((0.17, 0.026, 0.020)), 0.93 * blood)
+    c = mix(c, color((0.060, 0.010, 0.010)), 0.60 * soak * step(0.45, 0.65, mid))
+    spat = step(0.715, 0.745, noise(60, 828, 2)) * np.exp(-((front) / 1.1) ** 2) * step(0.3, 0.8, y)
+    c = mix(c, color((0.16, 0.024, 0.018)), 0.85 * spat)
+    c *= (0.90 + 0.14 * (fine - 0.5) + 0.05 * (weave - 0.5))[..., None]
+    save("guest_robe", c, weave * 0.05 + fine * 0.16 + mid * 0.8 + noise(30, 829, 4, stretch=(1, 0.3)) * 0.5, 4, 0, 0.12 + 0.38 * soak + 0.10 * hem, 0.92 + 0.08 * big)
+
+
+def guest_hand():
+    """Manos: v = 0 en la muñeca, v = 1 en la punta. La piel se va muriendo hacia los dedos."""
+    mid, fine, warp = noise(8, 841, 6), noise(150, 842, 3), noise(6, 843, 5) - 0.5
+    veins = 1 - step(0.0, 0.03, np.abs(noise(6, 844, 4, stretch=(1, 0.4)) - 0.5))
+    c = mix(color((0.74, 0.72, 0.68)), color((0.48, 0.43, 0.43)), step(0.35, 0.75, mid))
+    c = mix(c, color((0.28, 0.25, 0.34)), 0.5 * veins)
+    c = mix(c, color((0.20, 0.10, 0.11)), 0.85 * step(0.22, 0.62, V + warp * 0.35))
+    c = mix(c, color((0.040, 0.024, 0.026)), 0.96 * step(0.42, 0.88, V + warp * 0.30))
+    c *= (0.90 + 0.2 * (fine - 0.5))[..., None]
+    save("guest_hand", c, fine * 0.3 + mid * 0.6 + veins * 0.5 + 0.06 * np.sin((V + warp * 0.05) * 210), 5, 0, 0.36 + 0.24 * step(0.45, 0.9, V))
+
+
+def guest_eye():
+    """Ojo visto de frente: esclerótica inyectada en sangre, iris velado y pupila diminuta."""
+    x, y = (X - 0.5) * 2, (V - 0.5) * 2
+    r, t = np.hypot(x, y), np.arctan2(y, x)
+    warp = noise(6, 851, 5) - 0.5
+    c = mix(color((0.80, 0.76, 0.64)), color((0.56, 0.42, 0.32)), step(0.45, 0.95, r + warp * 0.2))
+    branch = 1 - step(0.0, 0.030, np.abs(noise(8, 852, 5) - 0.5))
+    c = mix(c, color((0.50, 0.05, 0.04)), 0.85 * branch * step(0.34, 0.75, r))
+    c = mix(c, color((0.30, 0.03, 0.03)), 0.80 * step(0.70, 0.98, r + warp * 0.2))
+    fibre = 0.5 + 0.5 * np.sin(t * 46 + warp * 9)
+    iris = 1 - step(0.285, 0.315, r)
+    c = mix(c, mix(color((0.62, 0.64, 0.58)), color((0.26, 0.29, 0.27)), fibre * 0.6 + step(0.20, 0.30, r) * 0.5), iris)
+    c = mix(c, color((0.004, 0.004, 0.004)), 1 - step(0.095, 0.115, r))
+    save("guest_eye", c, warp * 0.5 + branch * 0.15, 3, 0, 0.96)
+
+
+def guest_tooth():
+    """Diente: v = 0 en la encía, v = 1 en la punta."""
+    streak, mid = noise(20, 861, 4, stretch=(1, 0.06)), noise(6, 862, 5)
+    c = mix(color((0.16, 0.055, 0.030)), color((0.50, 0.38, 0.20)), step(0.02, 0.22, V + 0.16 * (streak - 0.5)))
+    c = mix(c, color((0.72, 0.66, 0.50)), step(0.25, 0.75, V))
+    c = mix(c, color((0.28, 0.18, 0.08)), 0.65 * step(0.52, 0.72, streak) * (1 - step(0.6, 1.0, V)))
+    c = mix(c, color((0.20, 0.02, 0.015)), 0.75 * step(0.60, 0.70, mid))
+    save("guest_tooth", c, streak * 0.8, 3, 0, 0.80)
+
+
+def hair():
+    """Pelo negro mojado: hebras verticales."""
+    strand = noise(150, 631, 3, stretch=(1, 0.02)) * 0.6 + noise(48, 632, 3, stretch=(1, 0.04)) * 0.4
+    s = step(0.30, 0.70, strand)
+    c = color((0.035, 0.030, 0.030)) * (0.35 + 0.9 * s)[..., None]
+    save("hair", c, s * 1.6, 5, 0, 0.20 + 0.34 * s, 0.45 + 0.55 * s)
+
+
+# ---------------- Manchas con transparencia ----------------
+
+def decal(name, rgb, alpha, dark=0.45, seed=700, size=512):
+    """rgb seco; donde hay más cantidad (alpha alta) se oscurece."""
+    a = np.clip(alpha, 0, 1)
+    edge = np.minimum(np.minimum(X, 1 - X), np.minimum(Y, 1 - Y))
+    a = a * step(0.0, 0.04, edge)
+    c = color(rgb) * (1 - dark * step(0.5, 1.0, a) - 0.25 * (noise(24, seed, 4) - 0.5))[..., None]
+    img = np.dstack([np.clip(c, 0, 1), a])
+    Image.fromarray((img * 255).astype(np.uint8), "RGBA").resize((size, size), Image.LANCZOS).save(f"{ROOT}/decal_{name}.png", optimize=True)
+
+
+def splats(seed, count, spread, radius, center=(0.5, 0.5)):
+    rng = np.random.default_rng(seed)
+    a = np.zeros((N, N))
+    for _ in range(count):
+        ang, r = rng.random() * np.pi * 2, abs(rng.normal()) * spread
+        cx, cy, rad = center[0] + np.cos(ang) * r, center[1] + np.sin(ang) * r, radius * rng.random() ** 2 + 0.002
+        a = np.maximum(a, 1 - step(rad * 0.75, rad, np.hypot(X - cx, Y - cy)))
+    return a
+
+
+def decals():
+    warp = noise(5, 701, 5) - 0.5
+    blood = (0.20, 0.018, 0.012)
+    d = np.hypot(X - 0.5, (Y - 0.5) * 1.15) + warp * 0.34
+    decal("pool", blood, np.maximum(1 - step(0.27, 0.285, d), splats(702, 60, 0.26, 0.018)), 0.5, 703)
+    streak = noise(90, 711, 3, stretch=(0.04, 1)) * 0.6 + noise(22, 712, 3, stretch=(0.08, 1)) * 0.5
+    width = np.abs(Y - 0.5 - 0.06 * np.sin(X * 4)) + warp * 0.08
+    decal("smear", blood, (1 - step(0.10, 0.22, width)) * step(0.36 + 0.34 * X, 0.60 + 0.34 * X, streak + 0.22 * (1 - X)) * step(0.05, 0.1, X), 0.3, 713)
+    drops = np.maximum(splats(721, 230, 0.20, 0.03), splats(722, 12, 0.07, 0.10))
+    rng = np.random.default_rng(723)
+    for _ in range(9):
+        x, y0, l, w = 0.5 + rng.normal() * 0.13, 0.5 + rng.normal() * 0.07, 0.12 + rng.random() * 0.3, 0.003 + rng.random() * 0.004
+        drops = np.maximum(drops, (1 - step(w * 0.6, w, np.abs(X - x - 0.004 * np.sin(Y * 40)))) * step(y0, y0 + 0.01, Y) * (1 - step(y0 + l, y0 + l + 0.01, Y)))
+    decal("splat", blood, drops, 0.4, 724)
+
+    # Manos: palma y cinco dedos, una de ellas resbalando.
+    img = Image.new("L", (N, N), 0)
+    g = ImageDraw.Draw(img)
+    def hand(cx, cy, s, tilt, slide, mirror):
+        t = np.radians(tilt)
+        def at(x, y): return (cx + s * (x * np.cos(t) - y * np.sin(t)) * mirror, cy + s * (x * np.sin(t) + y * np.cos(t)))
+        g.ellipse([*(np.array(at(0, 0)) - s * 0.36), *(np.array(at(0, 0)) + s * 0.36)], fill=205)
+        for i, (bx, by, l) in enumerate([(-0.42, -0.02, 0.5), (-0.25, -0.34, 0.80), (-0.06, -0.40, 0.92), (0.13, -0.37, 0.84), (0.30, -0.27, 0.62)]):
+            ex, ey = bx * (2.0 if i == 0 else 1.5), by - l if i else by - 0.34
+            for k in np.linspace(0, 1, 14):
+                if 0.30 < k < 0.36 or 0.64 < k < 0.69: continue
+                x, y = at(bx + (ex - bx) * k, by + (ey - by) * k)
+                r = s * (0.088 - 0.02 * k)
+                g.ellipse([x - r, y - r, x + r, y + r], fill=235)
+            if slide:
+                x, y = at(ex, ey)
+                g.line([(x, y), (x + s * 0.1, y + s * slide * (1 + 0.2 * i))], fill=120, width=int(s * 0.10))
+    hand(300, 420, 190, -14, 0, 1)
+    hand(690, 360, 190, 10, 2.1, -1)
+    m = np.asarray(img.filter(ImageFilter.GaussianBlur(3))).astype(float) / 255
+    decal("hands", (0.19, 0.02, 0.014), m * step(0.30, 0.52, noise(60, 731, 3) * 0.6 + noise(12, 732, 4) * 0.5), 0.2, 733)
+
+    claw = np.zeros((N, N))
+    for i, (x0, w) in enumerate([(0.24, 0.012), (0.40, 0.017), (0.56, 0.016), (0.71, 0.011)]):
+        line = x0 + 0.16 * (Y - 0.5) + 0.03 * np.sin(Y * 3 + i) + (noise(30, 740 + i, 3) - 0.5) * 0.012
+        taper = step(0.06 + 0.03 * i, 0.24, Y) * (1 - step(0.70 + 0.05 * i, 0.95, Y))
+        claw = np.maximum(claw, (1 - step(0.5, 1.0, np.abs(X - line) / (w * taper + 1e-5))) * step(0.01, 0.1, taper))
+    decal("claws", (0.028, 0.026, 0.024), claw, 0.1, 745)
+
+    r = np.hypot(X - 0.5, Y - 0.5) * 2
+    soft = np.clip(1 - r, 0, 1) ** 2.2
+    Image.fromarray((np.dstack([np.ones((N, N, 3)), soft]) * 255).astype(np.uint8), "RGBA").resize((64, 64), Image.LANCZOS).save(f"{ROOT}/decal_dust.png", optimize=True)
+
+
+# ---------------- Dibujos a cera de los pacientes ----------------
+
+def drawings():
+    """Lo que dibujaban los pacientes: siempre el mismo amigo, cada vez más cerca."""
+    def crayon(d, rng, pts, rgb, w, passes=3):
+        for _ in range(passes):
+            j = [(x + rng.normal() * w * 0.35, y + rng.normal() * w * 0.35) for x, y in pts]
+            d.line(j, fill=rgb, width=max(1, int(w * (0.6 + rng.random() * 0.5))), joint="curve")
+
+    def scribble(d, rng, box, rgb, w, n):
+        x0, y0, x1, y1 = box
+        crayon(d, rng, [(x0 + (x1 - x0) * (i % 2 * 0.9 + rng.random() * 0.1), y0 + (y1 - y0) * i / n) for i in range(n)], rgb, w, 2)
+
+    def person(d, rng, x, y, h, rgb):
+        crayon(d, rng, [(x + np.cos(a) * h * 0.13, y - h * 0.86 + np.sin(a) * h * 0.13) for a in np.linspace(0, 6.6, 24)], rgb, 6)
+        crayon(d, rng, [(x, y - h * 0.72), (x, y - h * 0.32)], rgb, 6)
+        crayon(d, rng, [(x - h * 0.2, y), (x, y - h * 0.32), (x + h * 0.2, y)], rgb, 6)
+        crayon(d, rng, [(x - h * 0.24, y - h * 0.5), (x, y - h * 0.62), (x + h * 0.24, y - h * 0.52)], rgb, 6)
+
+    def friend(d, rng, x, y, h):
+        black = (26, 22, 24)
+        head = h * 0.15
+        top = y - h + head
+        crayon(d, rng, [(x - h * 0.10, y), (x - h * 0.07, top + head), (x + h * 0.07, top + head), (x + h * 0.10, y)], (120, 120, 112), 7)
+        for s in (-1, 1):
+            crayon(d, rng, [(x + s * h * 0.07, top + head * 1.5), (x + s * h * 0.20, y - h * 0.45), (x + s * h * 0.23, y - h * 0.12)], (120, 120, 112), 6)
+            for k in range(4):
+                crayon(d, rng, [(x + s * h * 0.23, y - h * 0.12), (x + s * (h * 0.19 + k * h * 0.025), y - h * 0.03)], (120, 120, 112), 3, 2)
+            scribble(d, rng, (x + s * head * 0.75 - 13, top - head * 0.7, x + s * head * 0.75 + 13, top + h * 0.34), black, 9, 26)
+        scribble(d, rng, (x - head * 0.8, top - head * 1.15, x + head * 0.8, top - head * 0.6), black, 9, 12)
+        for s in (-1, 1):
+            e = [(x + s * head * 0.38 + np.cos(a) * head * 0.24, top - head * 0.1 + np.sin(a) * head * 0.24) for a in np.linspace(0, 12, 34)]
+            crayon(d, rng, e, black, 5)
+        crayon(d, rng, [(x + np.cos(a) * head * 0.68, top + head * 0.25 + np.sin(a) * head * 0.55) for a in np.linspace(0.1, 3.04, 16)], (168, 30, 26), 8)
+        crayon(d, rng, [(x - head * 0.66, top + head * 0.28), (x + head * 0.66, top + head * 0.28)], (168, 30, 26), 5)
+        for k in range(7):
+            tx = x - head * 0.5 + k * head * 0.166
+            crayon(d, rng, [(tx, top + head * 0.28), (tx, top + head * 0.55)], (168, 30, 26), 2, 2)
+
+    def sheet(name, seed, draw_fn, lines):
+        rng = np.random.default_rng(seed)
+        img = Image.new("RGB", (512, 640), (206, 200, 180))
+        d = ImageDraw.Draw(img)
+        draw_fn(d, rng)
+        for i, (text, y, size) in enumerate(lines):
+            x = 40
+            for ch in text:  # letra temblona
+                d.text((x, y + rng.normal() * 5), ch, font=font(int(size * (0.9 + rng.random() * 0.2)), False), fill=(34, 40, 96))
+                x += d.textlength(ch, font=font(size, False)) + 3
+        wear(img, seed, 0.5).save(f"{ROOT}/poster_{name}.png", optimize=True)
+
+    def hands(d, rng):
+        friend(d, rng, 310, 560, 430)
+        person(d, rng, 168, 560, 170, (40, 90, 60))
+        crayon(d, rng, [(20, 566), (490, 560)], (60, 110, 50), 8)
+
+    def door(d, rng):
+        crayon(d, rng, [(150, 600), (150, 150), (360, 150), (360, 600)], (110, 70, 40), 9)
+        scribble(d, rng, (160, 165, 350, 590), (30, 26, 30), 11, 60)
+        for s in (-1, 1):
+            d.ellipse([255 + s * 42 - 24, 270, 255 + s * 42 + 24, 318], fill=(230, 226, 206))
+            d.ellipse([255 + s * 42 - 5, 289, 255 + s * 42 + 5, 299], fill=(16, 14, 16))
+        crayon(d, rng, [(255 + np.cos(a) * 72, 345 + np.sin(a) * 46) for a in np.linspace(0.1, 3.04, 16)], (230, 226, 206), 8)
+
+    def many(d, rng):
+        for x, h in ((90, 230), (215, 300), (380, 380)):
+            friend(d, rng, x, 585, h)
+        person(d, rng, 270, 600, 90, (40, 90, 60))
+
+    sheet("dibujo_amigo", 811, hands, [("MI AMIGO", 40, 54)])
+    sheet("dibujo_puerta", 812, door, [("ESTA NOCHE", 30, 44), ("TE TOCA A TI", 82, 40)])
+    sheet("dibujo_muchos", 813, many, [("SONRÍE O SE", 26, 44), ("ACERCA MÁS", 78, 44)])
+
+
 if __name__ == "__main__":
     os.makedirs(ROOT, exist_ok=True)
     floor_tile()
@@ -402,6 +704,18 @@ if __name__ == "__main__":
     hazard()
     fabric()
     creature_skin()
+    guest_skin()
+    gown()
+    hair()
+    at_size(2048)
+    guest_face()
+    guest_robe()
+    at_size(1024)
+    guest_hand()
+    guest_eye()
+    guest_tooth()
+    decals()
+    drawings()
     A, B, R = (176, 138, 62), (92, 148, 150), (176, 74, 58)
     sign("entrada", "A", "ENTRADA", B)
     sign("pasillo", "B", "PASILLO CENTRAL", B)
@@ -416,6 +730,12 @@ if __name__ == "__main__":
     sign("archivo", "I", "ARCHIVO", A)
     sign("invernadero", "J", "INVERNADERO", B)
     sign("criogenia", "K", "CRIOGENIA", R)
+    sign("quirofano", "L", "QUIRÓFANO", R)
+    sign("morgue", "M", "DEPÓSITO", R)
+    sign("observacion", "N", "OBSERVACIÓN", B)
+    sign("direccion", "O", "DIRECCIÓN", A)
+    sign("planta2", "2", "PLANTA SUPERIOR", B)
+    sign("planta1", "1", "PLANTA BAJA", B)
     warning("ruido", "SILENCIO", ["REDUZCA EL RUIDO", "EN TODO MOMENTO", "PROTOCOLO 7"])
     warning("tension", "PELIGRO", ["ALTA TENSIÓN", "SOLO PERSONAL", "AUTORIZADO"])
     warning("contencion", "ATENCIÓN", ["NO MIRE DIRECTAMENTE", "A LOS SUJETOS", "NIVEL 4"])

@@ -108,12 +108,19 @@ namespace SomethingWaits.DebugTools.Editor
                 if (count == 0) continue;
                 Vector3 p = o + (new Vector3(x, y, z) + sum / count) * cell;
                 vertex[Id(x, y, z)] = positions.Count;
-                positions.Add(p);
                 float e = cell * 0.5f;
-                normals.Add(new Vector3(
-                    f(p + Vector3.right * e) - f(p - Vector3.right * e),
-                    f(p + Vector3.up * e) - f(p - Vector3.up * e),
-                    f(p + Vector3.forward * e) - f(p - Vector3.forward * e)).normalized);
+                Vector3 Gradient(Vector3 q) => new Vector3(
+                    f(q + Vector3.right * e) - f(q - Vector3.right * e),
+                    f(q + Vector3.up * e) - f(q - Vector3.up * e),
+                    f(q + Vector3.forward * e) - f(q - Vector3.forward * e)) / (2f * e);
+                // Se asienta cada vértice sobre la superficie real: sin esto la rejilla deja escalones a la vista.
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    Vector3 g = Gradient(p);
+                    p -= Vector3.ClampMagnitude(g * (f(p) / Mathf.Max(0.25f, g.sqrMagnitude)), cell * 0.35f);
+                }
+                positions.Add(p);
+                normals.Add(Gradient(p).normalized);
             }
 
             for (int z = 1; z < nz - 1; z++)

@@ -189,6 +189,35 @@ namespace SomethingWaits.DebugTools.Editor
             return this;
         }
 
+        /// <summary>Pieza esculpida (SdfSculpt) dentro de la misma malla.</summary>
+        public PropMesh Sculpt(Material mat, System.Func<Vector3, float> shape, Bounds bounds, float cell)
+        {
+            var pos = new List<Vector3>();
+            var nor = new List<Vector3>();
+            var tri = new List<int>();
+            SdfSculpt.Extract(shape, bounds, cell, pos, nor, tri);
+            if (tri.Count == 0) Debug.LogError($"[PropMesh] Pieza vacía: {mat.name}");
+            var p = For(mat);
+            var map = new Dictionary<(int, int), int>();
+            for (int t = 0; t < tri.Count; t += 3)
+            {
+                Vector3 n = nor[tri[t]] + nor[tri[t + 1]] + nor[tri[t + 2]];
+                float ax = Mathf.Abs(n.x), ay = Mathf.Abs(n.y), az = Mathf.Abs(n.z);
+                int axis = ax >= ay && ax >= az ? 0 : ay >= az ? 1 : 2;
+                for (int k = 0; k < 3; k++)
+                {
+                    int src = tri[t + k];
+                    if (!map.TryGetValue((src, axis), out int dst))
+                    {
+                        Vector3 q = pos[src];
+                        map[(src, axis)] = dst = AddRaw(p, Matrix, q, nor[src], axis == 0 ? new Vector2(q.z, q.y) : axis == 1 ? new Vector2(q.x, q.z) : new Vector2(q.x, q.y));
+                    }
+                    p.Triangles.Add(dst);
+                }
+            }
+            return this;
+        }
+
         // ---------------- Salida ----------------
 
         public Mesh ToMesh(string name, out Material[] materials)

@@ -31,7 +31,9 @@ namespace SomethingWaits.DebugTools.Editor
             Wall(m, true, -1f, 16f, 30f, con, con, new Opening(26f, 1.2f));
             Wall(m, true, 10f, 16f, 30f, con, con, new Opening(22f, 1.4f));
             Wall(m, true, 24f, 16f, 30f, con, con);
-            Wall(m, false, 30f, -14f, 24f, con, con);
+            wallTop = Upper;
+            Wall(m, false, 30f, -14f, 24f, con, con, new Opening(1.5f, 1.2f));
+            wallTop = WallHeight;
             Wall(m, false, 16f, 10f, 14f, con, con);
             m.Build("Muros_Ala_Este", labStatic, labMeshes);
 
@@ -334,6 +336,18 @@ namespace SomethingWaits.DebugTools.Editor
             else if (kind == HidingKind.Bin) P.HideBin(m);
             else P.Cot(m, name[name.Length - 1] * 3);
             m.Fill(root, labMeshes);
+            Transform lid = null;
+            if (kind != HidingKind.Bed)
+            {
+                lid = new GameObject("Puerta").transform;
+                lid.SetParent(root.transform, false);
+                lid.localPosition = kind == HidingKind.Locker ? V(-0.40f, 0f, -0.338f) : V(0f, 0.97f, 0.42f);
+                lid.localRotation = kind == HidingKind.Locker ? Quaternion.identity : Quaternion.Euler(12f, 0f, 0f);
+                var leaf = new PropMesh();
+                if (kind == HidingKind.Locker) P.HideLockerDoor(leaf);
+                else P.HideBinLid(leaf);
+                leaf.Fill(lid.gameObject, labMeshes);
+            }
             var view = new GameObject("Vista").transform;
             view.SetParent(root.transform, false);
             view.localPosition = kind == HidingKind.Locker ? V(0f, 1.62f, -0.42f) : kind == HidingKind.Bin ? V(0f, 0.98f, -0.48f) : V(0f, 0.27f, -0.47f);
@@ -346,6 +360,8 @@ namespace SomethingWaits.DebugTools.Editor
             SetProperty(spot, "kind", p => p.enumValueIndex = (int)kind);
             SetRef(spot, "view", view);
             SetRef(spot, "exit", exit);
+            if (lid != null) SetRef(spot, "lid", lid);
+            SetProperty(spot, "lidOpen", p => p.vector3Value = kind == HidingKind.Locker ? V(0f, 112f, 0f) : V(62f, 0f, 0f));
         }
     }
 }

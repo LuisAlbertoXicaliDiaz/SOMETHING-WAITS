@@ -24,7 +24,7 @@ namespace SomethingWaits.DebugTools
     /// </summary>
     public sealed class AutoplayBot : MonoBehaviour
     {
-        private static readonly Rect LabArea = new Rect(-21f, -33f, 52f, 63f);
+        private static readonly Rect LabArea = new Rect(-21f, -33f, 58f, 63f);
 
         private bool host;
         private int expectedPlayers = 2;

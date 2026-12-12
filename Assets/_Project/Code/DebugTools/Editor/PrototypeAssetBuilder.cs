@@ -75,7 +75,7 @@ namespace SomethingWaits.DebugTools.Editor
             RegisterNetworkPrefab(tracker);
             BuildNetworkTestScene(prefab, pickup);
             BuildClimbScene(prefab);
-            BuildLabScene(prefab, pickup, tracker);
+            BuildLabScene(prefab, pickup, tracker, BuildGuestPrefab());
 
             AssetDatabase.SaveAssets();
             Debug.Log("[PrototypeAssetBuilder] Assets del prototipo regenerados.");

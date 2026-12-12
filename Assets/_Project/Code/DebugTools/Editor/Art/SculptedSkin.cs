@@ -25,6 +25,92 @@ namespace SomethingWaits.DebugTools.Editor
             this.end = end;
         }
 
+        private int Sub(Material material)
+        {
+            int sub = Subs.FindIndex(x => x.material == material);
+            if (sub >= 0) return sub;
+            Subs.Add((material, new List<int>()));
+            return Subs.Count - 1;
+        }
+
+        /// <summary>
+        /// Pieza esculpida con su propio desplegado: permite pintar una textura única (ojeras, sangre, suciedad) en su sitio.
+        /// Si u da la vuelta (0–1), el triángulo que cruza la costura duplica vértices.
+        /// </summary>
+        public void AddMapped(Material material, Func<Vector3, float> shape, Bounds bounds, float cell, Func<Vector3, Vector2> uv, bool wraps, params int[] bones)
+        {
+            var pos = new List<Vector3>();
+            var nor = new List<Vector3>();
+            var tri = new List<int>();
+            Extract(shape, bounds, cell, pos, nor, tri);
+            if (tri.Count == 0) Debug.LogError($"[SculptedSkin] Pieza vacía: {material.name}");
+            int sub = Sub(material);
+            var map = new Dictionary<(int, bool), int>();
+            for (int t = 0; t < tri.Count; t += 3)
+            {
+                float a = uv(pos[tri[t]]).x, b = uv(pos[tri[t + 1]]).x, c = uv(pos[tri[t + 2]]).x;
+                bool seam = wraps && Mathf.Max(a, Mathf.Max(b, c)) - Mathf.Min(a, Mathf.Min(b, c)) > 0.5f;
+                for (int k = 0; k < 3; k++)
+                {
+                    int src = tri[t + k];
+                    var q = uv(pos[src]);
+                    bool moved = seam && q.x < 0.5f;
+                    if (moved) q.x += 1f;
+                    if (!map.TryGetValue((src, moved), out int dst))
+                    {
+                        dst = Positions.Count;
+                        map[(src, moved)] = dst;
+                        Positions.Add(pos[src]);
+                        Normals.Add(nor[src]);
+                        Uvs.Add(q);
+                        Weights.Add(Weigh(pos[src], bones));
+                    }
+                    Subs[sub].triangles.Add(dst);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Tubo afilado a lo largo de un camino: pelo, dientes, uñas, hilos. Mucho más fino que lo que permite esculpir.
+        /// v va de 0 (raíz) a 1 (punta). Con dos huesos y <paramref name="stretch"/>, la raíz sigue a uno y la punta al otro.
+        /// </summary>
+        public void Tube(Material material, Vector3[] path, float root, float tip, int sides, float power, bool stretch, params int[] bones)
+        {
+            int sub = Sub(material), first = Positions.Count, n = path.Length;
+            Vector3 axis = (path[1] - path[0]).normalized, side = Vector3.Cross(axis, Mathf.Abs(axis.y) > 0.9f ? Vector3.forward : Vector3.up).normalized;
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 next = (path[Mathf.Min(i + 1, n - 1)] - path[Mathf.Max(i - 1, 0)]).normalized;
+                side = Quaternion.FromToRotation(axis, next) * side;
+                axis = next;
+                Vector3 up = Vector3.Cross(axis, side);
+                float t = i / (n - 1f), r = Mathf.Lerp(root, tip, Mathf.Pow(t, power));
+                for (int k = 0; k <= sides; k++)
+                {
+                    float a = k * Mathf.PI * 2f / sides;
+                    Vector3 o = side * Mathf.Cos(a) + up * Mathf.Sin(a);
+                    Vector3 p = path[i] + o * r;
+                    Positions.Add(p);
+                    Normals.Add((o + axis * ((root - tip) / Mathf.Max(0.001f, Vector3.Distance(path[0], path[n - 1])))).normalized);
+                    Uvs.Add(new Vector2(k / (float)sides, t));
+                    Weights.Add(stretch ? new BoneWeight { boneIndex0 = bones[0], weight0 = 1f - t, boneIndex1 = bones[1], weight1 = t } : Weigh(path[i], bones));
+                }
+            }
+            for (int i = 0; i < n - 1; i++)
+                for (int k = 0; k < sides; k++)
+                {
+                    int a = first + i * (sides + 1) + k, b = a + 1, c = a + sides + 1, d = c + 1;
+                    Face(a, b, d);
+                    Face(a, d, c);
+                }
+
+            void Face(int a, int b, int c)
+            {
+                bool flip = Vector3.Dot(Vector3.Cross(Positions[b] - Positions[a], Positions[c] - Positions[a]), Normals[a] + Normals[b] + Normals[c]) < 0f;
+                Subs[sub].triangles.AddRange(flip ? new[] { a, c, b } : new[] { a, b, c });
+            }
+        }
+
         public void Add(Material material, Func<Vector3, float> shape, Bounds bounds, float cell, params int[] bones)
         {
             var pos = new List<Vector3>();
@@ -33,12 +119,7 @@ namespace SomethingWaits.DebugTools.Editor
             Extract(shape, bounds, cell, pos, nor, tri);
             if (tri.Count == 0) Debug.LogError($"[SculptedSkin] Pieza vacía: {material.name}");
 
-            int sub = Subs.FindIndex(x => x.material == material);
-            if (sub < 0)
-            {
-                sub = Subs.Count;
-                Subs.Add((material, new List<int>()));
-            }
+            int sub = Sub(material);
             // UV por proyección en el eje dominante de cada triángulo; se separan vértices solo donde cambia el eje.
             var map = new Dictionary<(int, int), int>();
             for (int t = 0; t < tri.Count; t += 3)

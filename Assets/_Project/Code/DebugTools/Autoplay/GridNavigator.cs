@@ -18,12 +18,15 @@ namespace SomethingWaits.DebugTools
         private static readonly Collider[] Buffer = new Collider[32];
 
         private readonly Vector2 origin;
+        private readonly float floor;
         private readonly int width, height;
         private readonly Passage[] cells;
 
         /// <param name="doorIsPassable">Qué puertas se consideran franqueables. Por defecto, todas.</param>
-        public GridNavigator(Rect area, System.Func<NetworkDoor, bool> doorIsPassable = null)
+        /// <param name="floor">Altura del suelo que se recorre: una cuadrícula por planta.</param>
+        public GridNavigator(Rect area, System.Func<NetworkDoor, bool> doorIsPassable = null, float floor = 0f)
         {
+            this.floor = floor;
             origin = area.min;
             width = Mathf.CeilToInt(area.width / Cell);
             height = Mathf.CeilToInt(area.height / Cell);
@@ -56,7 +59,7 @@ namespace SomethingWaits.DebugTools
             return true;
         }
 
-        private Vector3 Point(int i) => new Vector3(origin.x + (i % width + 0.5f) * Cell, 0f, origin.y + (i / width + 0.5f) * Cell);
+        private Vector3 Point(int i) => new Vector3(origin.x + (i % width + 0.5f) * Cell, floor, origin.y + (i / width + 0.5f) * Cell);
 
         private int Index(Vector3 p)
         {
