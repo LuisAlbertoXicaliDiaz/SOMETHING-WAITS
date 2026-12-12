@@ -74,6 +74,7 @@ namespace SomethingWaits.DebugTools.Editor
             var tracker = BuildTrackerPrefab();
             RegisterNetworkPrefab(tracker);
             BuildNetworkTestScene(prefab, pickup);
+            BuildClimbScene(prefab);
             BuildLabScene(prefab, pickup, tracker);
 
             AssetDatabase.SaveAssets();
