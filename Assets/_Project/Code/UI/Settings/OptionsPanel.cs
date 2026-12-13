@@ -17,9 +17,10 @@ namespace SomethingWaits.UI
         private static float nextRepeat;
         private static float nextHorizontalRepeat;
         private static int pendingHorizontal;
+        private static int verticalDirection, horizontalDirection;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetInputState() { focusIndex = controlIndex = 0; tabFrame = submitFrame = -1; nextRepeat = nextHorizontalRepeat = 0f; pendingHorizontal = 0; }
+        private static void ResetInputState() { focusIndex = controlIndex = 0; tabFrame = submitFrame = -1; nextRepeat = nextHorizontalRepeat = 0f; pendingHorizontal = verticalDirection = horizontalDirection = 0; }
 
         public static void ResetFocus() { focusIndex = 0; pendingHorizontal = 0; tab = 0; }
 
@@ -33,14 +34,18 @@ namespace SomethingWaits.UI
             controlIndex = 0;
             float now = Time.unscaledTime;
             Vector2 nav = ControlInput.Navigate;
-            if (Mathf.Abs(nav.y) > 0.55f && now >= nextRepeat)
+            int currentVertical = nav.y < -0.55f ? 1 : nav.y > 0.55f ? -1 : 0;
+            if (currentVertical != 0 && (currentVertical != verticalDirection || now >= nextRepeat))
             {
-                focusIndex = Mathf.Max(0, focusIndex + (nav.y < 0f ? 1 : -1));
-                nextRepeat = now + 0.15f;
+                focusIndex = Mathf.Max(0, focusIndex + currentVertical);
+                nextRepeat = now + (currentVertical == verticalDirection ? 0.12f : 0.35f);
                 ControlInput.BlockGameplayThisFrame();
             }
-            pendingHorizontal = Mathf.Abs(nav.x) > 0.55f && now >= nextHorizontalRepeat ? (nav.x > 0f ? 1 : -1) : 0;
-            if (pendingHorizontal != 0) nextHorizontalRepeat = now + 0.15f;
+            verticalDirection = currentVertical;
+            int currentHorizontal = nav.x > 0.55f ? 1 : nav.x < -0.55f ? -1 : 0;
+            pendingHorizontal = currentHorizontal != 0 && (currentHorizontal != horizontalDirection || now >= nextHorizontalRepeat) ? currentHorizontal : 0;
+            if (pendingHorizontal != 0) nextHorizontalRepeat = now + (currentHorizontal == horizontalDirection ? 0.12f : 0.35f);
+            horizontalDirection = currentHorizontal;
             HudSkin.Rect(area, new Color(0.03f, 0.037f, 0.042f, 0.90f));
             HudSkin.Rect(new Rect(area.x, area.y, HudSkin.S(2), area.height), new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.55f));
             float pad = HudSkin.S(34), x = area.x + pad, w = area.width - pad * 2f, y = area.y + HudSkin.S(26);
@@ -77,6 +82,7 @@ namespace SomethingWaits.UI
             GraphicsPreferences.Brightness = row.Slider("Brillo", $"{GraphicsPreferences.Brightness:+0.0;-0.0;0.0}", GraphicsPreferences.Brightness, -1f, 1.5f);
             PlayerPreferences.FieldOfView = Mathf.Round(row.Slider("Campo de visión", $"{PlayerPreferences.FieldOfView:0}°", PlayerPreferences.FieldOfView, 55f, 95f));
             row.Space();
+            row.SuppressHorizontalRepeatForNextStep();
             Display(row);
             GraphicsPreferences.VSync = row.Toggle("Sincronización vertical", GraphicsPreferences.VSync);
             int limit = GraphicsPreferences.FrameLimits[GraphicsPreferences.FrameLimit];
@@ -142,6 +148,7 @@ namespace SomethingWaits.UI
         {
             private readonly float x, w;
             private float y;
+            private bool suppressHorizontalRepeat;
             public Rows(float x, float y, float w) { this.x = x; this.y = y; this.w = w; }
 
             private Rect Next(float height = 38f, bool interactive = false)
@@ -157,6 +164,7 @@ namespace SomethingWaits.UI
             }
 
             public void Space() => y += HudSkin.S(12);
+            public void SuppressHorizontalRepeatForNextStep() => suppressHorizontalRepeat = true;
 
             private static Rect Right(Rect r) => new Rect(r.x + r.width * 0.50f, r.y, r.width * 0.50f, r.height);
             private static void Name(Rect r, string text) => GUI.Label(new Rect(r.x, r.y, r.width * 0.5f, r.height), text, HudSkin.Label(16, HudSkin.Text, TextAnchor.MiddleLeft));
@@ -178,7 +186,13 @@ namespace SomethingWaits.UI
                 var right = new Rect(c.xMax - b, c.y + HudSkin.S(4), b, b);
                 GUI.Label(new Rect(left.xMax, c.y, right.x - left.xMax, c.height), value, HudSkin.Label(15, HudSkin.Text, TextAnchor.MiddleCenter));
                 int id = controlIndex - 1;
-                int step = id == focusIndex ? ConsumeHorizontal() : 0;
+                int step = 0;
+                if (id == focusIndex)
+                {
+                    int horizontal = ConsumeHorizontal();
+                    if (!suppressHorizontalRepeat) step = horizontal;
+                }
+                suppressHorizontalRepeat = false;
                 if (step != 0) index = Mathf.Clamp(index + step, 0, count - 1);
                 if (id == focusIndex && SubmitOnce()) index = (index + 1) % count;
                 if (Arrow(left, "‹", index > 0)) index--;

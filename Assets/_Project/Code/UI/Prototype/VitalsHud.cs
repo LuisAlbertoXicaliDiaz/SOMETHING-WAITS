@@ -76,8 +76,8 @@ namespace SomethingWaits.UI
             }
             Vignette(new Color(0f, 0f, 0f, 0.6f));
             HudSkin.Shadowed(new Rect(0, y, Screen.width, HudSkin.S(28)), $"Observas a {spectator.Watching.GetComponent<PlayerIdentity>().DisplayName}", HudSkin.Label(19, HudSkin.Text, TextAnchor.MiddleCenter));
-            string previous = ControlInput.IsGamepad ? ControlInput.Button("SpectatorPrevious") : "Clic izquierdo";
-            string next = ControlInput.IsGamepad ? ControlInput.Button("SpectatorNext") : "Clic derecho";
+            string previous = ControlInput.Prompt("SpectatorPrevious");
+            string next = ControlInput.Prompt("SpectatorNext");
             HudSkin.Shadowed(new Rect(0, y + HudSkin.S(28), Screen.width, HudSkin.S(22)), $"{previous} / {next}: cambiar de compañero", HudSkin.Label(13, HudSkin.TextDim, TextAnchor.MiddleCenter));
         }
 

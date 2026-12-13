@@ -30,6 +30,7 @@ namespace SomethingWaits.UI
         private bool showDebug;
         private bool pauseForControllerDisconnect;
         private float staminaAlpha;
+        private int sourceMenuFocus;
 
         private void OnEnable()
         {
@@ -50,6 +51,7 @@ namespace SomethingWaits.UI
             NetworkInteractable.LocalInteractionRejected -= OnRejected;
             PlayerFeedback.LocalMessage -= ShowMessage;
             LabMission.StageChanged -= OnStageChanged;
+            ControlInput.SetGameplayMenuOpen(false);
         }
 
         private void OnRejected(InteractionResult result) => ShowMessage(InteractionText.Describe(result));
@@ -86,8 +88,12 @@ namespace SomethingWaits.UI
         private void OnStageChanged(MissionStage stage)
         {
             stageChangedAt = Time.unscaledTime;
-            if (MissionModel.IsOver(stage)) HudSkin.ResetFocus();
-            if (MissionModel.IsOver(stage)) PlayerCameraRig.SetCursorLocked(false);
+            if (MissionModel.IsOver(stage))
+            {
+                HudSkin.ResetFocus();
+                ControlInput.SetGameplayMenuOpen(true);
+                PlayerCameraRig.SetCursorLocked(false);
+            }
         }
 
         private static bool MissionOver => LabMission.Instance != null && MissionModel.IsOver(LabMission.Instance.Stage);
@@ -95,18 +101,19 @@ namespace SomethingWaits.UI
         private void Update()
         {
             ControlInput.Observe();
+            ControlInput.SetGameplayMenuOpen(IsConnected && (!IsPlaying || MissionOver));
             var body = IsConnected ? session.Network.LocalClient?.PlayerObject : null;
             if (body != null && !played)
             {
                 played = true;
                 GraphicsPreferences.ApplyTo(body.GetComponent<PlayerCameraRig>().PlayerCamera);
             }
-            if (ControlInput.CancelPressed && !IsPlaying)
+            if (ControlInput.CancelPressed && !IsPlaying && !MissionOver)
             {
                 ControlInput.BlockGameplayThisFrame();
-                if (pauseOptions) { pauseOptions = false; HudSkin.ResetFocus(); }
+                if (pauseOptions) { pauseOptions = false; pauseForControllerDisconnect = false; HudSkin.ResetFocus(); PlayerCameraRig.SetCursorLocked(true); ControlInput.SetGameplayMenuOpen(false); }
                 else if (page != Page.Main) Go(Page.Main);
-                else if (IsConnected) PlayerCameraRig.SetCursorLocked(true);
+                else if (IsConnected) { pauseForControllerDisconnect = false; PlayerCameraRig.SetCursorLocked(true); ControlInput.SetGameplayMenuOpen(false); }
                 return;
             }
             if (!IsConnected) return;
@@ -115,6 +122,7 @@ namespace SomethingWaits.UI
             {
                 ControlInput.BlockGameplayThisFrame();
                 PlayerCameraRig.SetCursorLocked(!IsPlaying);
+                ControlInput.SetGameplayMenuOpen(!IsPlaying);
                 pauseForControllerDisconnect = false;
                 if (!IsPlaying) HudSkin.ResetFocus();
             }
@@ -123,7 +131,7 @@ namespace SomethingWaits.UI
 
         private void OnInputDeviceChange(InputDevice device, InputDeviceChange change)
         {
-            if (device is Gamepad && (change == InputDeviceChange.Disconnected || change == InputDeviceChange.Removed) && ControlInput.IsGamepad && IsConnected && IsPlaying)
+            if (device is Gamepad && (change == InputDeviceChange.Disconnected || change == InputDeviceChange.Removed) && ControlInput.IsGamepad && ControlInput.IsLastUsedDevice(device) && IsConnected && IsPlaying)
             {
                 pauseForControllerDisconnect = true;
                 PlayerCameraRig.SetCursorLocked(false);
@@ -157,9 +165,10 @@ namespace SomethingWaits.UI
 
         private void Go(Page next)
         {
+            if (page == Page.Main && next != Page.Main) sourceMenuFocus = next == Page.Host ? 0 : next == Page.Join ? 1 : 2;
             page = page == next ? Page.Main : next;
             status = null;
-            HudSkin.ResetFocus();
+            HudSkin.ResetFocus(page == Page.Host || page == Page.Join ? 4 : page == Page.Main ? sourceMenuFocus : 0);
             GUI.FocusControl(null);
         }
 
@@ -331,7 +340,7 @@ namespace SomethingWaits.UI
             HudSkin.Shadowed(new Rect(0, cy + HudSkin.S(70), Screen.width, HudSkin.S(30)),
                 $"Tiempo {seconds / 60}:{seconds % 60:00}   ·   " + (won ? $"{n} superviviente{(n == 1 ? "" : "s")}" : "nadie quedó en pie"), HudSkin.Label(20, HudSkin.Text, TextAnchor.MiddleCenter));
             float w = HudSkin.S(320);
-            if (GUI.Button(new Rect((Screen.width - w) * 0.5f, cy + HudSkin.S(140), w, HudSkin.S(44)), "Volver al menú", HudSkin.Button)) session.Leave();
+            if (HudSkin.MenuItem(new Rect((Screen.width - w) * 0.5f, cy + HudSkin.S(140), w, HudSkin.S(44)), "Volver al menú")) session.Leave();
         }
 
         private void DrawStamina(PlayerMotor motor)
@@ -482,7 +491,12 @@ namespace SomethingWaits.UI
             if (pauseForControllerDisconnect) HudSkin.Shadowed(new Rect(x, y + HudSkin.S(82), w, HudSkin.S(24)), "Mando desconectado. Reconéctalo o usa teclado y ratón.", HudSkin.Label(14, HudSkin.Accent, TextAnchor.MiddleLeft));
             y += HudSkin.S(112);
             float left = x - HudSkin.S(18);
-            if (HudSkin.MenuItem(new Rect(left, y, column, item), "Reanudar")) PlayerCameraRig.SetCursorLocked(true);
+            if (HudSkin.MenuItem(new Rect(left, y, column, item), "Reanudar"))
+            {
+                pauseForControllerDisconnect = false;
+                PlayerCameraRig.SetCursorLocked(true);
+                ControlInput.SetGameplayMenuOpen(false);
+            }
             if (HudSkin.MenuItem(new Rect(left, y + item * 1.08f, column, item), "Opciones", pauseOptions))
             {
                 pauseOptions = !pauseOptions;
