@@ -23,6 +23,9 @@ namespace SomethingWaits.Players
         [Tooltip("Distancia libre que necesita la linterna por delante de los ojos.")]
         [SerializeField] private float clearance = 0.85f;
 
+        /// <summary>Visto desde fuera no se retrae más: con más, la linterna entra en el cuerpo y el brazo se pliega sobre sí mismo.</summary>
+        private const float BodyRetract = 0.24f;
+
         private Vector3 lastPosition;
         private float speed;
         private float bobTime;
@@ -94,7 +97,9 @@ namespace SomethingWaits.Players
             float breath = Mathf.Sin(Time.time * 1.6f) * 0.0035f, running = Mathf.InverseLerp(3.6f, 5f, speed);
 
             float amount = Mathf.Clamp01(speed / 3.2f) * 0.011f;
-            Vector3 offset = new Vector3(Mathf.Sin(bobTime) * amount - lag.x, -Mathf.Abs(Mathf.Cos(bobTime)) * amount + lag.y, -retract);
+            Vector3 offset = new Vector3(Mathf.Sin(bobTime) * amount - lag.x, -Mathf.Abs(Mathf.Cos(bobTime)) * amount + lag.y, -(IsOwner ? retract : Mathf.Min(retract, BodyRetract)));
+            // Sin sitio delante, la mano ajena baja hacia el costado en vez de quedar pegada al hombro.
+            if (!IsOwner) offset += new Vector3(0.07f, -0.20f, 0f) * Mathf.Clamp01(retract / BodyRetract);
             // Mirando hacia abajo, la mano ajena se adelanta: si no, la linterna quedaría dentro del cuerpo.
             if (!IsOwner) offset.y += 0.34f * Mathf.Max(0f, -pivot.forward.y);
             rig.localPosition = holdPosition + offset + kick + new Vector3(0.015f * running, breath - 0.03f * running, -0.03f * running) + new Vector3(-0.08f, -0.06f, -0.06f) * down;

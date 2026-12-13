@@ -20,8 +20,9 @@ namespace SomethingWaits.DebugTools.Editor
         private static readonly Vector3[] Rest =
         {
             new(0f, 0.97f, 0f), new(0f, 1.10f, 0f), new(0f, 1.28f, 0f), new(0f, 1.50f, -0.01f), new(0f, 1.57f, 0f),
-            new(-0.205f, 1.435f, -0.01f), new(-0.308f, 1.18f, -0.01f), new(-0.383f, 0.943f, 0.01f),
-            new(0.205f, 1.435f, -0.01f), new(0.308f, 1.18f, -0.01f), new(0.383f, 0.943f, 0.01f),
+            // Brazos separados del cuerpo: si cuelgan, la manga y el costado se esculpen en una sola pieza.
+            new(-0.205f, 1.435f, -0.01f), new(-0.389f, 1.231f, -0.01f), new(-0.535f, 1.030f, 0.01f),
+            new(0.205f, 1.435f, -0.01f), new(0.389f, 1.231f, -0.01f), new(0.535f, 1.030f, 0.01f),
             new(-0.095f, 0.93f, 0f), new(-0.105f, 0.50f, 0.012f), new(-0.11f, 0.10f, -0.02f),
             new(0.095f, 0.93f, 0f), new(0.105f, 0.50f, 0.012f), new(0.11f, 0.10f, -0.02f),
         };
@@ -38,10 +39,10 @@ namespace SomethingWaits.DebugTools.Editor
             CharacterBone.Head => new Vector3(0f, 1.78f, 0f),
             CharacterBone.LeftUpperArm => Rest[(int)CharacterBone.LeftLowerArm],
             CharacterBone.LeftLowerArm => Rest[(int)CharacterBone.LeftHand],
-            CharacterBone.LeftHand => Rest[bone] + new Vector3(-0.04f, -0.14f, 0.01f),
+            CharacterBone.LeftHand => Rest[bone] + new Vector3(-0.085f, -0.118f, 0.01f),
             CharacterBone.RightUpperArm => Rest[(int)CharacterBone.RightLowerArm],
             CharacterBone.RightLowerArm => Rest[(int)CharacterBone.RightHand],
-            CharacterBone.RightHand => Rest[bone] + new Vector3(0.04f, -0.14f, 0.01f),
+            CharacterBone.RightHand => Rest[bone] + new Vector3(0.085f, -0.118f, 0.01f),
             CharacterBone.LeftUpperLeg => Rest[(int)CharacterBone.LeftLowerLeg],
             CharacterBone.LeftLowerLeg => Rest[(int)CharacterBone.LeftFoot],
             CharacterBone.RightUpperLeg => Rest[(int)CharacterBone.RightLowerLeg],
@@ -94,7 +95,15 @@ namespace SomethingWaits.DebugTools.Editor
                 foreach (int b in new[] { 6, 9, 12, 15, 13, 16, 5, 8, 1 }) w = Mathf.Max(w, 1f - Mathf.Abs(p.y - Rest[b].y) / 0.15f);
                 return Mathf.Clamp01(w);
             });
-            main.Add(LabMaterials.Suit, wrinkled, new Bounds(new(0f, 0.83f, 0f), new(0.98f, 1.50f, 0.42f)), 0.0125f, everything);
+            main.Influence = (p, bone) =>
+            {
+                if (bone >= (int)CharacterBone.LeftUpperLeg || bone == (int)CharacterBone.Head) return 1f;
+                // Cada punto es del brazo o del tronco según de qué superficie esté más cerca; solo se mezclan en el hombro.
+                float arm = Mathf.SmoothStep(0f, 1f, 0.5f + (torso(p) - arms(p)) / 0.09f);
+                return Mathf.Max(0.0001f, bone >= (int)CharacterBone.LeftUpperArm ? arm : 1f - arm);
+            };
+            main.Add(LabMaterials.Suit, wrinkled, new Bounds(new(0f, 0.83f, 0f), new(1.30f, 1.50f, 0.42f)), 0.0125f, everything);
+            main.Influence = null;
 
             // ---- Botas ----
             Func<Vector3, float> Boot(int s) => p => Mathf.Max(Union(0.03f,
@@ -108,8 +117,8 @@ namespace SomethingWaits.DebugTools.Editor
             main.Add(LabMaterials.Rubber, Union(0f, Sole(-1), Sole(1)), new Bounds(new(0f, 0.02f, 0.03f), new(0.42f, 0.08f, 0.34f)), 0.008f, 13, 16);
 
             // ---- Guantes ----
-            main.Add(LabMaterials.Glove, Fist(-1), new Bounds(new(-0.40f, 0.88f, 0.01f), new(0.20f, 0.30f, 0.20f)), 0.007f, 6, 7);
-            main.Add(LabMaterials.Glove, Fist(1), new Bounds(new(0.40f, 0.88f, 0.01f), new(0.20f, 0.30f, 0.20f)), 0.007f, 9, 10);
+            main.Add(LabMaterials.Glove, Fist(-1), new Bounds(new(-0.565f, 0.98f, 0.01f), new(0.30f, 0.32f, 0.22f)), 0.007f, 6, 7);
+            main.Add(LabMaterials.Glove, Fist(1), new Bounds(new(0.565f, 0.98f, 0.01f), new(0.30f, 0.32f, 0.22f)), 0.007f, 9, 10);
 
             // ---- Correajes, rodilleras y coderas ----
             Func<Vector3, float> above = p => 1.02f - p.y; // solo por encima de la cintura
@@ -156,7 +165,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             // ---- Color del jugador: brazaletes, casco y pecho ----
             Func<Vector3, float> Armband(int s) => Band(Arm(s), Vector3.Lerp(Rest[s < 0 ? 5 : 8], Rest[s < 0 ? 6 : 9], 0.45f), Rest[s < 0 ? 6 : 9] - Rest[s < 0 ? 5 : 8], 0.032f, 0.006f);
-            color.Add(LabMaterials.Accent, Union(0f, Armband(-1), Armband(1)), new Bounds(new(0f, 1.31f, -0.01f), new(0.72f, 0.28f, 0.22f)), 0.009f, 5, 8);
+            color.Add(LabMaterials.Accent, Union(0f, Armband(-1), Armband(1)), new Bounds(new(0f, 1.34f, -0.01f), new(0.86f, 0.32f, 0.22f)), 0.009f, 5, 8);
             var crest = Intersect(p => shell(p) - 0.006f, p => Mathf.Max(Mathf.Abs(p.x) - 0.018f, 1.70f - p.y));
             color.Add(LabMaterials.Accent, crest, new Bounds(new(0f, 1.74f, 0f), new(0.08f, 0.16f, 0.34f)), 0.0075f, 4);
             color.Add(LabMaterials.Accent, RoundBox(new(0f, 1.36f, -0.252f), new(0.10f, 0.14f, 0.02f), 0.008f), new Bounds(new(0f, 1.36f, -0.25f), new(0.14f, 0.18f, 0.05f)), 0.007f, 2);

@@ -16,6 +16,9 @@ namespace SomethingWaits.DebugTools.Editor
         public readonly List<BoneWeight> Weights = new();
         public readonly List<(Material material, List<int> triangles)> Subs = new();
 
+        /// <summary>Multiplica el peso de un hueso en un punto: la cercanía sola pega el costado del cuerpo a un brazo que cuelga al lado.</summary>
+        public Func<Vector3, int, float> Influence;
+
         private readonly Vector3[] rest;
         private readonly Func<int, Vector3> end;
 
@@ -153,7 +156,7 @@ namespace SomethingWaits.DebugTools.Editor
                 Vector3 a = rest[b], ab = end(b) - a;
                 float t = Mathf.Clamp01(Vector3.Dot(p - a, ab) / ab.sqrMagnitude);
                 float d = Mathf.Max(0.012f, (p - a - ab * t).magnitude);
-                best.Add((b, Mathf.Pow(d, -5f)));
+                best.Add((b, Mathf.Pow(d, -5f) * (Influence != null ? Influence(p, b) : 1f)));
             }
             best.Sort((x, y) => y.weight.CompareTo(x.weight));
             while (best.Count < 4) best.Add((best[0].bone, 0f));

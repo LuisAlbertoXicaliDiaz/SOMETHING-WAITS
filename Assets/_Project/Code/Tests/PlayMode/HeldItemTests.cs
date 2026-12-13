@@ -33,6 +33,27 @@ namespace SomethingWaits.Tests.PlayMode
             yield return Frames(2);
         }
 
+        [Test]
+        public void RaisingAnArmDoesNotDragTheSideOfTheBody()
+        {
+            var skin = player.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "Body");
+            var weights = skin.sharedMesh.boneWeights;
+            var points = skin.sharedMesh.vertices;
+            int side = 0;
+            for (int i = 0; i < points.Length; i++)
+            {
+                Vector3 p = points[i];
+                if (p.y < 1.02f || p.y > 1.24f || Mathf.Abs(p.x) < 0.12f || Mathf.Abs(p.x) > 0.21f) continue;
+                side++;
+                var w = weights[i];
+                float arm = Arm(w.boneIndex0, w.weight0) + Arm(w.boneIndex1, w.weight1) + Arm(w.boneIndex2, w.weight2) + Arm(w.boneIndex3, w.weight3);
+                Assert.Less(arm, 0.12f, $"El costado en {p} sigue al brazo");
+            }
+            Assert.Greater(side, 100, "Hay costado que comprobar");
+
+            static float Arm(int bone, float weight) => bone >= (int)CharacterBone.LeftUpperArm && bone <= (int)CharacterBone.RightHand ? weight : 0f;
+        }
+
         private static int[] Contents(PlayerInventory b) => Enumerable.Range(0, b.SlotCount()).Select(b.GetItem).ToArray();
 
         [UnityTest]

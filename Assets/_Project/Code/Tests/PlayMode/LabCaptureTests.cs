@@ -132,6 +132,9 @@ namespace SomethingWaits.Tests.PlayMode
             yield return Pose(go, "personaje_reposo_perfil", 90f, 0f, 20);
             light.ServerSetEquipped(true);
             yield return Pose(go, "personaje_linterna", 35f, 0f, 60);
+            yield return Pose(go, "personaje_linterna_frente", 0f, 0f, 20);
+            yield return Pose(go, "personaje_linterna_perfil", 90f, 0f, 20);
+            yield return Pose(go, "personaje_linterna_espalda", 160f, 0f, 20);
             yield return Pose(go, "personaje_andar", 90f, 3.2f, 45);
             yield return Pose(go, "personaje_correr", 90f, 5.2f, 40);
             yield return Pose(go, "personaje_correr_frente", 30f, 5.2f, 44);
@@ -163,6 +166,39 @@ namespace SomethingWaits.Tests.PlayMode
             float top = player.GetComponent<CharacterAnimator>().Bone(CharacterBone.Head).position.y + 0.21f;
             Debug.Log($"[POSE] casco agachado: {top:0.00} m");
             Assert.Less(top, 1.2f, "El casco atravesaría el techo del conducto (1,25 m)");
+        }
+
+        /// <summary>Otro jugador a un paso: la linterna no se le mete en el cuerpo ni el brazo se pliega por detrás.</summary>
+        [UnityTest]
+        public IEnumerator TorchArmStaysOutsideTheBodyWithSomeoneInFront()
+        {
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -27.5f));
+            var go = Object.Instantiate(session.Network.NetworkConfig.PlayerPrefab, new Vector3(0f, 0.02f, -29f), Quaternion.identity);
+            go.GetComponent<NetworkObject>().SpawnWithOwnership(99, destroyWithScene: true);
+            go.GetComponent<Unity.Netcode.Components.NetworkTransform>().enabled = false;
+            go.GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
+            view.GetComponentInParent<HandRig>().enabled = false;
+            foreach (var t in view.GetComponentsInChildren<Renderer>()) t.enabled = false;
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+            var body = go.GetComponent<CharacterAnimator>();
+            foreach (float gap in new[] { 1.5f, 1.0f, 0.8f, 0.65f })
+            {
+                go.transform.SetPositionAndRotation(player.transform.position - Vector3.forward * gap, Quaternion.identity);
+                yield return new WaitForSeconds(0.7f);
+                Vector3 shoulder = go.transform.InverseTransformPoint(body.Bone(CharacterBone.RightUpperArm).position);
+                Vector3 elbow = go.transform.InverseTransformPoint(body.Bone(CharacterBone.RightLowerArm).position);
+                Vector3 hand = go.transform.InverseTransformPoint(body.Bone(CharacterBone.RightHand).position);
+                float fold = Vector3.Angle(shoulder - elbow, hand - elbow);
+                Debug.Log($"[CERCA] a {gap:0.00} m: mano {hand}, codo {elbow}, pliegue {fold:0}°");
+                Assert.Greater(hand.z, 0.12f, $"La mano queda dentro del cuerpo a {gap} m");
+                Assert.Greater(fold, 55f, $"El brazo se pliega sobre sí mismo a {gap} m");
+                view.fieldOfView = 70f;
+                view.transform.SetPositionAndRotation(player.transform.position + new Vector3(0f, 1.6f, 0f), Quaternion.Euler(16f, 180f, 0f));
+                Save($"cerca_{gap * 100f:000}_ojos");
+                view.transform.SetPositionAndRotation(go.transform.position + new Vector3(1.5f, 1.4f, 0.9f), Quaternion.Euler(6f, 238f, 0f));
+                Save($"cerca_{gap * 100f:000}_lado");
+            }
+            go.GetComponent<NetworkObject>().Despawn();
         }
 
         /// <summary>Mueve al personaje hacia donde mira y lo captura cuando pasa por el centro.</summary>
