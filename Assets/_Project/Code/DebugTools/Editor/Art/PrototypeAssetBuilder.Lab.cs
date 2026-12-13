@@ -614,7 +614,10 @@ namespace SomethingWaits.DebugTools.Editor
                 Bar(c, 3.12f, w, 0.16f, 0.14f, M.MetalDark, false);
                 int n = Mathf.Max(1, Mathf.RoundToInt(w / 1.75f));
                 for (int i = 0; i <= n; i++) Bar(a + w * i / n, 2.06f, 0.06f, 2.0f, 0.10f, M.MetalDark, false);
-                m.Collider(alongX ? new Vector3(c, 1.6f, at) : new Vector3(at, 1.6f, c), alongX ? new Vector3(w, WallHeight, 0.12f) : new Vector3(0.12f, WallHeight, w));
+                // Antepecho opaco y cristal por separado: la vista pasa solo por el cristal.
+                m.Collider(alongX ? new Vector3(c, 0.5f, at) : new Vector3(at, 0.5f, c), alongX ? new Vector3(w, 1.0f, 0.12f) : new Vector3(0.12f, 1.0f, w));
+                float top = WallHeight - 1.0f;
+                m.GlassCollider(alongX ? new Vector3(c, 1.0f + top * 0.5f, at) : new Vector3(at, 1.0f + top * 0.5f, c), alongX ? new Vector3(w, top, 0.12f) : new Vector3(0.12f, top, w));
             }
 
             void Bar(float c, float y, float w, float h, float d, Material mat, bool solid)

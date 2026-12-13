@@ -78,6 +78,47 @@ namespace SomethingWaits.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator LampsBehindWallsDoNotTakeTheBudget()
+        {
+            yield return WaitGrounded();
+            yield return PowerOn();
+            var shadows = Object.FindAnyObjectByType<SomethingWaits.World.LampShadows>();
+            var log = new StringBuilder("sitio y giro            antes: con sombra / tapadas    ahora: con sombra / tapadas / descartadas\n");
+            int before = 0, after = 0;
+            foreach (var (name, at, _) in Spots)
+                for (int yaw = 0; yaw < 360; yaw += 90)
+                {
+                    yield return TeleportLocal(at);
+                    player.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                    shadows.ChecksWalls = false;
+                    yield return new WaitForSeconds(1.2f);
+                    int cast = shadows.Casting, wasted = shadows.CastingOccluded;
+                    shadows.ChecksWalls = true;
+                    yield return new WaitForSeconds(1.2f);
+                    log.AppendLine($"{name,-13}{yaw,4}°      {cast} / {wasted}      {shadows.Casting} / {shadows.CastingOccluded} / {shadows.Hidden}");
+                    before += wasted;
+                    after += shadows.CastingOccluded;
+                    Assert.LessOrEqual(shadows.Casting, shadows.Budget);
+                }
+            log.AppendLine($"total de sombras gastadas en lámparas tapadas: {before} -> {after}");
+            File.WriteAllText("BuildLogs/lamparas.txt", log.ToString());
+            Debug.Log(log);
+            Assert.LessOrEqual(after, before);
+        }
+
+        private IEnumerator PowerOn()
+        {
+            var generator = LabMission.Instance.Generator;
+            generator.ServerInstallFuse();
+            yield return TeleportLocal(new Vector3(10.5f, 0.05f, 6.6f));
+            generator.ServerTryInteract(LocalClientId); // solo coloca
+            yield return new WaitForSeconds(0.5f);
+            generator.ServerTryInteract(LocalClientId);
+            yield return new WaitForSeconds(generator.StartupSeconds + 2.5f);
+            Assert.IsTrue(generator.IsPowered);
+        }
+
         [UnityTest, Timeout(300000)]
         public IEnumerator PowerDoesNotSinkTheFrameRate()
         {
@@ -100,6 +141,10 @@ namespace SomethingWaits.Tests.PlayMode
             yield return new WaitForSeconds(generator.StartupSeconds + 2.5f);
             Assert.IsTrue(generator.IsPowered);
             yield return Measure("con energía");
+            var shadows = Object.FindAnyObjectByType<SomethingWaits.World.LampShadows>();
+            shadows.ChecksWalls = false;
+            yield return Measure("energía, reparto previo");
+            shadows.ChecksWalls = true;
             cam.targetTexture = null;
             target.Release();
             report.Insert(0, $"{SystemInfo.graphicsDeviceName} · {SystemInfo.processorType}\n");

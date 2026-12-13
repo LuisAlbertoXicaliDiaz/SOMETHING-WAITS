@@ -21,6 +21,7 @@ namespace SomethingWaits.DebugTools.Editor
         private readonly Dictionary<Material, Part> parts = new();
         private readonly List<Material> order = new();
         private readonly List<(Vector3 center, Vector3 size, Quaternion rotation)> colliders = new();
+        private readonly List<(Vector3 center, Vector3 size, Quaternion rotation)> panes = new();
 
         /// <summary>Transformación aplicada a lo que se añada a continuación.</summary>
         public Matrix4x4 Matrix = Matrix4x4.identity;
@@ -94,6 +95,13 @@ namespace SomethingWaits.DebugTools.Editor
         public PropMesh Collider(Vector3 center, Vector3 size, Quaternion? rotation = null)
         {
             colliders.Add((Matrix.MultiplyPoint3x4(center), size, Matrix.rotation * (rotation ?? Quaternion.identity)));
+            return this;
+        }
+
+        /// <summary>Colisión de un cristal: para el cuerpo, pero se ve a través (capa TransparentFX).</summary>
+        public PropMesh GlassCollider(Vector3 center, Vector3 size)
+        {
+            panes.Add((Matrix.MultiplyPoint3x4(center), size, Matrix.rotation));
             return this;
         }
 
@@ -268,6 +276,14 @@ namespace SomethingWaits.DebugTools.Editor
                 AssetDatabase.AddObjectToAsset(mesh, container);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 go.AddComponent<MeshRenderer>().sharedMaterials = materials;
+            }
+            foreach (var (center, size, rotation) in panes)
+            {
+                var pane = new GameObject("Cristal") { layer = 1 };
+                pane.transform.SetParent(go.transform, false);
+                pane.transform.localPosition = center;
+                pane.transform.localRotation = rotation;
+                pane.AddComponent<BoxCollider>().size = size;
             }
             foreach (var (center, size, rotation) in colliders)
             {
