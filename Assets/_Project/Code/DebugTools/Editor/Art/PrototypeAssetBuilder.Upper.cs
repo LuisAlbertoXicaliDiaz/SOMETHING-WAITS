@@ -521,7 +521,7 @@ namespace SomethingWaits.DebugTools.Editor
         {
             var kept = m.Matrix;
             m.Matrix = Matrix4x4.TRS(position, Quaternion.AngleAxis(tilt, normal), Vector3.one);
-            m.Panel(M.Image(id), normal * 0.004f, normal, new Vector2(0.34f, 0.44f));
+            m.Panel(M.Image("poster_" + id), normal * 0.004f, normal, new Vector2(0.34f, 0.44f));
             m.Matrix = kept;
         }
 

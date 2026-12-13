@@ -8,6 +8,15 @@ namespace SomethingWaits.Tests.PlayMode
     public sealed class LateProbe : MonoBehaviour
     {
         public Vector3 CameraAt { get; private set; }
-        private void LateUpdate() => CameraAt = GetComponent<PlayerCameraRig>().PlayerCamera.transform.position;
+        public Quaternion CameraTurn { get; private set; } = Quaternion.identity;
+        /// <summary>Lo máximo que ha girado la imagen de un fotograma a otro, en grados.</summary>
+        public float WorstTurn { get; set; }
+        private void LateUpdate()
+        {
+            var view = GetComponent<PlayerCameraRig>().PlayerCamera.transform;
+            WorstTurn = Mathf.Max(WorstTurn, Quaternion.Angle(CameraTurn, view.rotation));
+            CameraAt = view.position;
+            CameraTurn = view.rotation;
+        }
     }
 }

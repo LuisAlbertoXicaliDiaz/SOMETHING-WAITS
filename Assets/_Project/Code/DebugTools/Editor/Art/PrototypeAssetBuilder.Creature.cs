@@ -75,7 +75,7 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(voice, "agent", agent);
                 SetRef(voice, "animator", animator);
                 SetRef(voice, "loop", CreatureAudio(bones[(int)TrackerBone.Head].gameObject, 9f));
-                SetRef(voice, "mouth", CreatureAudio(bones[(int)TrackerBone.Head].gameObject, 13f));
+                SetRef(voice, "mouth", CreatureAudio(bones[(int)TrackerBone.Head].gameObject, 26f));
                 SetRef(voice, "feet", CreatureAudio(root, 10f));
 
                 var scare = root.AddComponent<TrackerJumpscare>();

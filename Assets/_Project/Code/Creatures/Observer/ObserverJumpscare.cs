@@ -19,7 +19,7 @@ namespace SomethingWaits.Creatures.Observer
             Quaternion facing = Quaternion.LookRotation(-eye.forward, eye.up) * Quaternion.Euler(2f + jitter.y * 90f, jitter.x * 90f, -10f + 5f * Mathf.Sin(t * 13f));
             hips.rotation = facing * Quaternion.Inverse(head.rotation) * hips.rotation;
             Vector3 face = head.position + head.rotation * new Vector3(0f, 0.12f, 0.06f);
-            float away = Mathf.Lerp(Mathf.Lerp(1.5f, 0.46f, rush), 0.34f, press);
+            float away = Mathf.Lerp(Mathf.Lerp(1.4f, 0.36f, rush), 0.25f, press);
             hips.position += eye.position + eye.forward * away + eye.rotation * jitter - face;
             animator.OpenFace(Mathf.Clamp01((t - 0.26f) / 0.20f) * 0.92f + 0.05f * Mathf.Sin(t * 46f));
         }

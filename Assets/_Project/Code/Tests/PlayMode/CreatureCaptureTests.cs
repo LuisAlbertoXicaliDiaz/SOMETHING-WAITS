@@ -148,10 +148,10 @@ namespace SomethingWaits.Tests.PlayMode
             var scare = agent.GetComponent<TrackerJumpscare>();
             Time.captureDeltaTime = 1f / 60f;
             scare.Play(cam);
-            for (int i = 0; i < 105 && scare.IsPlaying; i++)
+            for (int i = 0; i < 170 && scare.IsPlaying; i++)
             {
                 yield return null;
-                if (i is 2 or 9 or 30 or 34 or 44 or 60 or 78 or 90) Save($"susto_{i:00}");
+                if (i is 2 or 8 or 44 or 50 or 60 or 76 or 100 or 130) Save($"susto_{i:00}");
             }
             cam.targetTexture = null;
         }

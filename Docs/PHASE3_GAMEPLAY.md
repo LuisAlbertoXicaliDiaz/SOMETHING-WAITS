@@ -43,8 +43,8 @@
 | 5 | Objetivos variables | Pendiente |
 | 6 | Playtest de dos personas (ejecutable y guía) | Pendiente |
 | 7 | Rediseño y animación del Rastreador | Pendiente |
-| 8 | Sonido y sustos (la secuencia común entra en el hito 3) | Pendiente |
-| 9 | Iluminación y rendimiento | Pendiente |
+| 8 | Sonido y sustos | **Implementado** con audio aportado por el usuario; falta escucharlo y aclarar licencias |
+| 9 | Iluminación y rendimiento | **Caída de FPS al volver la luz, corregida y medida.** Falta confirmar el parpadeo al moverse |
 | 10 | Voz: comparación y recomendación | Pendiente |
 | 11 | Steam: arquitectura y recomendación | Pendiente |
 | 12 | Jugador, manos y objetos | Pendiente (la linterna, adelantada) |
@@ -101,3 +101,30 @@ Solo F la enciende y la apaga. Batería: 13 minutos seguidos.
 - [ ] Sustos: ¿se ven bien de cerca y duran lo justo?
 - [ ] Dos jugadores: los dos ven la misma criatura; reanimar, interrumpir, tercer derribo, espectador y final con un muerto.
 - [ ] La linterna solo responde a F.
+
+## 6. Primera prueba del usuario (2026-12-12)
+
+| Lo que vio | Causa | Arreglo |
+|---|---|---|
+| El aviso «la linterna se enciende con F» salía en cada clic | Se mostraba a propósito | Quitado: el clic no hace ni dice nada |
+| Caída de FPS al encender la luz | 40 lámparas calculaban sombras a la vez, también las que no se ven | `LampShadows`: solo las 7 más cercanas que se están viendo |
+| Susto flojo, sin gritos | El grito se generaba por código con los agudos recortados | Gritos grabados, distintos por criatura; medio segundo de silencio antes; la sala desaparece y la cara llena la pantalla |
+| La cámara del espectador temblaba | Partía en cada fotograma de la orientación del cuerpo muerto | Cámara propia, fija detrás del compañero y mirándolo |
+| (visto de paso) Dibujos infantiles en blanco | Nombre de imagen equivocado | Corregido |
+
+### Rendimiento medido (1920×1080, RTX 3060, i5-10400F, dentro del editor)
+
+| Lugar | Sin energía | Con energía, antes | Con energía, ahora |
+|---|---|---|---|
+| Pasillo | 120 FPS | 63 | 108 |
+| Laboratorio | 133 | 67 | 115 |
+| Generador | 142 | 73 | 119 |
+| Planta alta | 135 | 84 | 123 |
+
+Se repite con `BuildLogs/win.sh PerformanceTests`. Es un equipo, un jugador y sin criatura en escena.
+
+El reparto de sombras también quita una causa posible del parpadeo al moverse (el espacio de sombras no daba para 40 lámparas), pero **no se ha comprobado jugando**.
+
+Los sonidos se han revisado por volumen y espectrograma, **no de oído**. Procedencia: `AUDIO_SOURCES.md`.
+
+Pruebas tras estos cambios: EditMode 141 de 141; PlayMode con gráficos 101 de 103, y las 2 omitidas pasan aparte con ventana.

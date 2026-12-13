@@ -196,7 +196,6 @@ namespace SomethingWaits.Inventory
             ItemUseResult.Recharging => EquipmentText.Describe(EquipmentUseResult.Busy),
             ItemUseResult.FlashlightEmpty => EquipmentText.Describe(EquipmentUseResult.Empty),
             ItemUseResult.UseKeyOnDoor => "Usa la llave en su puerta (E)",
-            ItemUseResult.UseTorchKey => "La linterna se enciende con F",
             ItemUseResult.UseOnTarget => "Llévalo a su sitio y pulsa E",
             _ => null,
         };
@@ -210,7 +209,7 @@ namespace SomethingWaits.Inventory
             switch (item.Kind)
             {
                 case ItemKind.Flashlight:
-                    return ItemUseResult.UseTorchKey; // el clic nunca la enciende ni la apaga
+                    return ItemUseResult.Nothing; // solo va con F: el clic ni la toca ni dice nada
                 case ItemKind.Battery: return ServerUseBattery();
                 case ItemKind.Key: return ItemUseResult.UseKeyOnDoor;
                 case ItemKind.Objective: return ItemUseResult.UseOnTarget;
@@ -354,6 +353,5 @@ namespace SomethingWaits.Inventory
         FlashlightEmpty = 6,
         UseKeyOnDoor = 7,
         UseOnTarget = 8,
-        UseTorchKey = 20,
     }
 }

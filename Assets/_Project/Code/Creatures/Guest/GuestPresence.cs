@@ -18,7 +18,7 @@ namespace SomethingWaits.Creatures.Guest
 
         private CreatureEar ear;
         private CreatureState shown;
-        private float since, grabbedAt = -10f;
+        private float since, grabbedAt = -10f, nextShriek;
 
         private void Awake()
         {
@@ -44,10 +44,16 @@ namespace SomethingWaits.Creatures.Guest
             {
                 if (state == CreatureState.Listen && shown == CreatureState.Roam) mouth.PlayOneShot(GuestSounds.Noticed, 0.35f);
                 if (state == CreatureState.Retreat) mouth.PlayOneShot(GuestSounds.Gone, 0.5f);
+                if (state == CreatureState.Chase) nextShriek = Time.time + Random.Range(2.5f, 4f); // primero la risa
                 shown = state;
                 since = 0f;
             }
             since += dt;
+            if (state == CreatureState.Chase && Time.time >= nextShriek)
+            {
+                nextShriek = Time.time + Random.Range(4.5f, 8f);
+                mouth.PlayOneShot(GuestSounds.Shriek, 0.85f);
+            }
             ShowPose(state);
             mouth.volume = feet.volume = ear.Update(voice.transform.position, dt);
 
@@ -115,11 +121,11 @@ namespace SomethingWaits.Creatures.Guest
         {
             switch (action)
             {
-                case CreatureAction.Screech: mouth.PlayOneShot(GuestSounds.Calling, 0.75f); break;
+                case CreatureAction.Screech: mouth.PlayOneShot(GuestSounds.Calling, 1f); break;
                 case CreatureAction.WindUp: mouth.PlayOneShot(GuestSounds.Grab, 0.6f); break;
                 case CreatureAction.Strike:
                     grabbedAt = Time.time;
-                    feet.PlayOneShot(GuestSounds.Roar, 0.4f);
+                    mouth.PlayOneShot(GuestSounds.Roar, 0.8f);
                     break;
             }
         }

@@ -5,14 +5,15 @@ using UnityEngine;
 namespace SomethingWaits.Creatures.Core
 {
     /// <summary>
-    /// Captura del jugador local, solo en su pantalla: sacudida y rugido → negro → la cara encima → negro → derribado.
+    /// Captura del jugador local, solo en su pantalla: golpe → negro y silencio → la cara encima, gritando → negro → derribado.
+    /// El silencio va antes a propósito: hace que el grito parezca el doble de fuerte.
     /// Es presentación: el derribo ya lo ha decidido el host y para los demás la criatura no se mueve de su sitio.
     /// Cada criatura pone su cara, su rugido y su grito.
     /// </summary>
     [DefaultExecutionOrder(110)] // después de los animadores
     public abstract class CreatureJumpscare : MonoBehaviour
     {
-        public const float JoltSeconds = 0.20f, BlackSeconds = 0.26f, FaceSeconds = 1.15f, FadeSeconds = 0.35f;
+        public const float JoltSeconds = 0.16f, BlackSeconds = 0.52f, FaceSeconds = 1.75f, FadeSeconds = 0.35f;
         /// <summary>Desde que golpea hasta que se va la cara.</summary>
         public const float Seconds = JoltSeconds + BlackSeconds + FaceSeconds;
 
@@ -23,7 +24,10 @@ namespace SomethingWaits.Creatures.Core
         private Light glare;
         private Camera view;
         private Light[] lights;
-        private float clock = -1f, baseFov, struckAt = -10f, fellAt = -10f;
+        private Renderer[] own = System.Array.Empty<Renderer>();
+        private Color baseBackground;
+        private CameraClearFlags baseClear;
+        private float clock = -1f, baseFar, baseFov, struckAt = -10f, fellAt = -10f;
         private bool wasDowned, faced;
         private float fadeFrom = -10f;
 
@@ -83,12 +87,15 @@ namespace SomethingWaits.Creatures.Core
             if (camera == null || IsPlaying) return;
             view = camera;
             baseFov = camera.fieldOfView;
+            baseFar = camera.farClipPlane;
+            baseClear = camera.clearFlags;
+            baseBackground = camera.backgroundColor;
             clock = 0f;
             faced = false;
             ThreatSense.IsScaring = true;
             lights = camera.GetComponentsInChildren<Light>();
             body.updateWhenOffscreen = true;
-            scream.PlayOneShot(Roar, 0.7f);
+            scream.PlayOneShot(Roar, 1f);
         }
 
         private void Stop()
@@ -97,7 +104,15 @@ namespace SomethingWaits.Creatures.Core
             clock = -1f;
             fadeFrom = Time.time;
             ThreatSense.IsScaring = false;
-            if (view != null) view.fieldOfView = baseFov;
+            if (view != null)
+            {
+                view.fieldOfView = baseFov;
+                view.farClipPlane = baseFar;
+                view.clearFlags = baseClear;
+                view.backgroundColor = baseBackground;
+            }
+            foreach (var r in own) if (r != null) r.forceRenderingOff = false;
+            own = System.Array.Empty<Renderer>();
             if (body != null) body.updateWhenOffscreen = false;
             if (glare != null) Destroy(glare.gameObject);
         }
@@ -129,12 +144,18 @@ namespace SomethingWaits.Creatures.Core
             if (!faced)
             {
                 faced = true;
-                scream.PlayOneShot(Scream, 0.75f);
+                scream.PlayOneShot(Scream, 1f);
                 glare = new GameObject("Destello").AddComponent<Light>();
                 glare.type = LightType.Point;
                 glare.range = 2.4f;
                 glare.color = Glare;
                 glare.shadows = LightShadows.None;
+                // La sala desaparece: solo quedan la cara y la oscuridad. Tampoco estorban las manos.
+                view.farClipPlane = 0.95f;
+                view.clearFlags = CameraClearFlags.SolidColor;
+                view.backgroundColor = Color.black;
+                own = view.GetComponentsInChildren<Renderer>();
+                foreach (var r in own) r.forceRenderingOff = true;
             }
             ThreatSense.Blackout = 0f;
             var eye = view.transform;
@@ -142,15 +163,20 @@ namespace SomethingWaits.Creatures.Core
             foreach (var l in lights) if (l != null) l.intensity *= 0.05f;
             float rush = 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 0.13f), 3f), press = Mathf.Clamp01((t - 0.13f) / (FaceSeconds - 0.13f));
             ShowFace(eye, rush, press, t);
+            // Dos embestidas más mientras grita, y la vista que no para quieta.
+            float lunge = Lunge(t - 0.55f) + Lunge(t - 1.10f), hard = Mathf.Lerp(1f, 0.45f, press) + lunge;
+            eye.localRotation *= Quaternion.Euler((Mathf.PerlinNoise(t * 24f, 1f) - 0.5f) * 5.5f * hard, (Mathf.PerlinNoise(t * 24f, 5f) - 0.5f) * 5.5f * hard, (Mathf.PerlinNoise(t * 17f, 9f) - 0.5f) * 12f * hard);
             glare.transform.position = eye.position + eye.up * -0.30f + eye.right * 0.16f + eye.forward * 0.12f;
-            glare.intensity = 0.75f * (Mathf.PerlinNoise(t * 26f, 3f) > 0.34f ? 1f : 0.15f);
-            view.fieldOfView = baseFov - 9f * rush + 4f * press;
+            glare.intensity = (1.05f + 0.5f * lunge) * (Mathf.PerlinNoise(t * 26f, 3f) > 0.34f ? 1f : 0.15f);
+            view.fieldOfView = baseFov - 14f * rush - 12f * lunge;
         }
+
+        private static float Lunge(float t) => t <= 0f ? 0f : Mathf.Clamp01(t / 0.05f) * Mathf.Exp(-t * 7f);
 
         /// <summary>Temblor común: pequeño, rápido y decreciente.</summary>
         protected static Vector3 Jitter(float t, float press)
         {
-            float w = t * 47f, shake = Mathf.Lerp(0.030f, 0.012f, press);
+            float w = t * 47f, shake = Mathf.Lerp(0.040f, 0.018f, press);
             return new Vector3(Mathf.Sin(w * 1.7f), Mathf.Sin(w * 2.3f + 1f), Mathf.Sin(w * 1.3f + 2f)) * shake;
         }
     }

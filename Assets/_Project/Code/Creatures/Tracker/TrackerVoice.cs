@@ -75,7 +75,7 @@ namespace SomethingWaits.Creatures.Tracker
             if (Time.time < nextRattle || agent.IsInDuct || state == CreatureState.Stalk) return;
             if (state == CreatureState.Chase)
             {
-                Say(TrackerSounds.Growl, 0.40f, Random.Range(0.9f, 1.1f));
+                Say(TrackerSounds.Growl, 0.85f, Random.Range(0.9f, 1.1f));
                 nextRattle = Time.time + Random.Range(2.6f, 4.5f);
             }
             else
@@ -97,10 +97,10 @@ namespace SomethingWaits.Creatures.Tracker
         {
             switch (action)
             {
-                case CreatureAction.Screech: Say(TrackerSounds.Screech, 0.75f, Random.Range(0.94f, 1.04f)); break;
+                case CreatureAction.Screech: Say(TrackerSounds.Screech, 1f, Random.Range(0.94f, 1.04f)); break;
                 case CreatureAction.WindUp: Say(TrackerSounds.Hiss, 0.45f, 0.9f); break;
                 case CreatureAction.Coil: Say(TrackerSounds.Hiss, 0.50f, 0.7f); break;
-                case CreatureAction.Leap: Say(TrackerSounds.Growl, 0.65f, 1.25f); break;
+                case CreatureAction.Leap: Say(TrackerSounds.Growl, 1f, 1.25f); break;
                 case CreatureAction.Strike: Say(TrackerSounds.Hit, 0.7f, 1f); break;
                 case CreatureAction.Smother: Say(TrackerSounds.Surge, 0.5f, 1f); break;
                 case CreatureAction.EnterDuct:

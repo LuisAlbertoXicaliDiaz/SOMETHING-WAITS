@@ -3,11 +3,11 @@ using UnityEngine;
 
 namespace SomethingWaits.Creatures.Guest
 {
-    /// <summary>Sonidos originales de El Huésped: una nana tarareada con la boca cerrada y poco más. Muy bajos. No imitan voces (C-03).</summary>
+    /// <summary>Sonidos de El Huésped: una nana tarareada, muy baja, hasta que te encuentra; entonces ríe y grita. No imitan a los jugadores (C-03).</summary>
     public static class GuestSounds
     {
         private const float Tau = 2f * Mathf.PI;
-        private static AudioClip lullaby, noticed, gone, murmur, wheeze, calling, grab, step, cloth, nails, roar, scream;
+        private static AudioClip lullaby, noticed, gone, murmur, wheeze, grab, step, cloth, nails;
         // Melodía propia, en menor, con una nota que siempre cae donde no debe.
         private static readonly float[] Notes = { 220f, 261.6f, 246.9f, 220f, 174.6f, 207.7f, 220f, 0f };
 
@@ -40,13 +40,11 @@ namespace SomethingWaits.Creatures.Guest
             t => Swell(t, 0.62f) * 1.2f + Swell(t - 0.75f, 0.70f) * 0.9f,
             t => (Mathf.Sin(Tau * (312f + 30f * Mathf.Sin(t * 6f)) * t) * 0.12f + Mathf.Sin(Tau * 331f * t) * 0.10f) * Swell(t, 0.62f)), 0.02f);
 
-        /// <summary>Te ha elegido: la nana en un solo acorde que sube y se desafina. No grita todavía.</summary>
-        public static AudioClip Calling => calling ??= ProceduralSounds.Soft("guest_calling", 2.0f, 0.75f, 1100f, (t, i) =>
-        {
-            float u = t / 2f, bend = 1f + 0.16f * u * u, body = Mathf.Clamp01(t * 3f) * Mathf.Pow(1f - u, 0.6f), a = 0f;
-            foreach (float f in new[] { 110f, 130.8f, 155.6f, 233f }) a += Mathf.Sin(Tau * f * bend * t + 2f * Mathf.Sin(Tau * 5.5f * t)) * 0.25f;
-            return (a + ProceduralSounds.Noise(i) * 0.10f * u) * body;
-        }, 0.05f);
+        /// <summary>Te ha elegido: una risa que no acaba.</summary>
+        public static AudioClip Calling => SoundFiles.Get("huesped_llamada");
+
+        /// <summary>Persiguiendo, de vez en cuando.</summary>
+        public static AudioClip Shriek => SoundFiles.Get("huesped_alarido");
 
         /// <summary>Levanta los brazos: tela y aire de golpe.</summary>
         public static AudioClip Grab => grab ??= ProceduralSounds.Soft("guest_grab", 0.7f, 0.6f, 1300f, ProceduralSounds.Filtered(0.25f, t => Swell(t, 0.7f) * (0.6f + t)), 0.01f);
@@ -62,32 +60,12 @@ namespace SomethingWaits.Creatures.Guest
             (ProceduralSounds.Noise(i) * 0.35f * (Mathf.Sin(Tau * 47f * t) > 0.1f ? 1f : 0.25f) + Mathf.Sin(Tau * (820f - 260f * t) * t) * 0.10f) * Swell(t, 0.8f), 0.01f);
 
         /// <summary>Al agarrarte, justo antes del negro.</summary>
-        public static AudioClip Roar => roar ??= ProceduralSounds.Soft("guest_roar", 0.8f, 0.85f, 900f, (t, i) =>
-            (Mathf.Sin(Tau * (70f - 25f * t) * t) * 1.2f + ProceduralSounds.Noise(i) * 0.6f) * Mathf.Exp(-t * 5f), 0.002f);
+        public static AudioClip Roar => SoundFiles.Get("huesped_golpe");
 
-        /// <summary>La cara: muchas gargantas a la vez que no encuentran la misma nota.</summary>
-        public static AudioClip Scream
-        {
-            get
-            {
-                if (scream != null) return scream;
-                var phase = new float[7];
-                float[] ratio = { 0.5f, 1f, 1.06f, 1.189f, 1.335f, 1.498f, 2.12f };
-                return scream = ProceduralSounds.Soft("guest_scream", 1.5f, 0.92f, 2300f, (t, i) =>
-                {
-                    float u = t / 1.5f, f = Mathf.Lerp(190f, 360f, Mathf.SmoothStep(0f, 1f, u * 7f)) * (1f - 0.30f * u), a = 0f;
-                    for (int k = 0; k < phase.Length; k++)
-                    {
-                        phase[k] += f * ratio[k] * (1f + 0.035f * Mathf.Sin(Tau * (19f + 3f * k) * t)) / 44100f;
-                        a += (2f * (phase[k] - Mathf.Floor(phase[k])) - 1f) * 0.15f;
-                    }
-                    float slam = Mathf.Exp(-t * 8f) * (Mathf.Sin(Tau * 64f * t) * 1.5f + ProceduralSounds.Noise(i) * 0.4f);
-                    return (a + ProceduralSounds.Noise(i) * 0.22f * (0.5f + 0.5f * Mathf.Sin(Tau * 33f * t))) * Mathf.Pow(1f - u, 0.7f) + slam;
-                }, 0.002f);
-            }
-        }
+        /// <summary>La cara: un grito de muchas gargantas.</summary>
+        public static AudioClip Scream => SoundFiles.Get("huesped_grito");
 
-        public static void Prewarm() => _ = (Lullaby, Noticed, Gone, Murmur, Wheeze, Calling, Grab, Step, Cloth, Nails, Roar, Scream);
+        public static void Prewarm() => _ = (Lullaby, Noticed, Gone, Murmur, Wheeze, Calling, Shriek, Grab, Step, Cloth, Nails, Roar, Scream);
 
         private static float Swell(float t, float length) => t <= 0f || t >= length ? 0f : Mathf.Pow(Mathf.Sin(t / length * Mathf.PI), 2f);
 

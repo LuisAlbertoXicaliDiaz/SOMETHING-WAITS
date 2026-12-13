@@ -192,7 +192,14 @@ namespace SomethingWaits.Tests.PlayMode
             yield return new WaitForSeconds(0.5f);
             var seen = player.gameObject.AddComponent<LateProbe>();
             yield return Frames(3);
-            Assert.Less(Vector3.Distance(seen.CameraAt, other.Eyes), 2.4f);
+            Assert.Less(Vector3.Distance(seen.CameraAt, other.Eyes), 2.9f);
+            // Fija: el compañero no se mueve, así que la imagen tampoco, aunque el cuerpo muerto mirase a otro lado.
+            Vector3 still = seen.CameraAt;
+            seen.WorstTurn = 0f;
+            yield return new WaitForSeconds(1f);
+            Assert.Less(seen.WorstTurn, 0.05f, "La cámara no tiembla");
+            Assert.Less(Vector3.Distance(still, seen.CameraAt), 0.02f);
+            Assert.Less(Vector3.Angle(seen.CameraTurn * Vector3.forward, other.Eyes - seen.CameraAt), 25f, "Y lo mira a él");
             Vector3 body = player.transform.position;
             player.GetComponent<PlayerInputReader>().Simulated = new PlayerInputFrame { Move = Vector2.up };
             yield return new WaitForSeconds(0.5f);
@@ -211,7 +218,9 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.IsTrue(torch.IsEquipped);
             int slot = 0;
             while (bag.GetItem(slot) == InventoryModel.Empty) slot++;
-            Assert.AreEqual(ItemUseResult.UseTorchKey, bag.ServerUseSlot(slot));
+            var used = bag.ServerUseSlot(slot);
+            Assert.AreEqual(ItemUseResult.Nothing, used);
+            Assert.IsNull(PlayerInventory.Describe(used), "Ni un aviso en pantalla");
             Assert.IsFalse(torch.IsOn);
             torch.RequestToggle();
             yield return Frames(3);

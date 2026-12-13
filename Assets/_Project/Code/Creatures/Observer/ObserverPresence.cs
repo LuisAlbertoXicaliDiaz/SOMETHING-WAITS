@@ -55,7 +55,7 @@ namespace SomethingWaits.Creatures.Observer
                 if (state == CreatureState.Frozen && Time.time >= nextStare)
                 {
                     nextStare = Time.time + 12f;
-                    mouth.PlayOneShot(ObserverSounds.Stare, 0.45f);
+                    mouth.PlayOneShot(ObserverSounds.Stare, 0.7f);
                 }
                 shown = state;
             }
@@ -93,9 +93,9 @@ namespace SomethingWaits.Creatures.Observer
         {
             switch (action)
             {
-                case CreatureAction.Screech: mouth.PlayOneShot(ObserverSounds.Flee, 0.75f); break;
-                case CreatureAction.WindUp: mouth.PlayOneShot(ObserverSounds.Rip, 0.7f); break;
-                case CreatureAction.Strike: mouth.PlayOneShot(ObserverSounds.Roar, 0.4f); break;
+                case CreatureAction.Screech: mouth.PlayOneShot(ObserverSounds.Flee, 1f); break;
+                case CreatureAction.WindUp: mouth.PlayOneShot(ObserverSounds.Rip, 1f); break;
+                case CreatureAction.Strike: mouth.PlayOneShot(ObserverSounds.Roar, 0.8f); break;
                 case CreatureAction.Smother: mouth.PlayOneShot(ObserverSounds.Surge, 0.6f); break;
             }
         }

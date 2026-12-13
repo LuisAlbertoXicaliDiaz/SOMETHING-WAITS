@@ -68,7 +68,7 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(presence, "agent", agent);
                 SetRef(presence, "animator", animator);
                 SetRef(presence, "voice", CreatureAudio(head, 15f));
-                SetRef(presence, "mouth", CreatureAudio(head, 16f));
+                SetRef(presence, "mouth", CreatureAudio(head, 26f));
                 SetRef(presence, "feet", CreatureAudio(root, 9f));
                 var scare = root.AddComponent<GuestJumpscare>();
                 SetRef(scare, "agent", agent);
@@ -99,7 +99,7 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(presence, "animator", animator);
                 SetRef(presence, "joints", CreatureAudio(root, 12f));
                 SetRef(presence, "skin", CreatureAudio(head, 12f));
-                SetRef(presence, "mouth", CreatureAudio(head, 15f));
+                SetRef(presence, "mouth", CreatureAudio(head, 24f));
                 var scare = root.AddComponent<ObserverJumpscare>();
                 SetRef(scare, "agent", agent);
                 SetRef(scare, "animator", animator);

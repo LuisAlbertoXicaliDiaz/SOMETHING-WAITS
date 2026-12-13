@@ -151,10 +151,10 @@ namespace SomethingWaits.Tests.PlayMode
             cam = own;
             Time.captureDeltaTime = 1f / 60f;
             scare.Play(own);
-            for (int i = 0; i < 110 && scare.IsPlaying; i++)
+            for (int i = 0; i < 170 && scare.IsPlaying; i++)
             {
                 yield return null;
-                if (i is 31 or 38 or 46 or 54 or 66 or 86) Shoot($"{name}_susto_{i:00}");
+                if (i is 44 or 50 or 60 or 76 or 100 or 130) Shoot($"{name}_susto_{i:00}");
             }
             Time.captureDeltaTime = 0f;
             own.targetTexture = null;

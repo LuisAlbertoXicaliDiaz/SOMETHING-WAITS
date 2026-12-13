@@ -21,7 +21,10 @@ namespace SomethingWaits.World
         private static AudioClip drone, strings, pulse, swell;
         private static AudioClip[] notes;
 
-        private AudioSource droneSource, stringsSource, pulseSource, accents;
+        [Tooltip("Capa grabada que entra cuando el peligro se acerca.")]
+        [SerializeField, Range(0f, 1f)] private float dreadVolume = 0.55f;
+        private AudioClip alarm;
+        private AudioSource dreadSource, droneSource, stringsSource, pulseSource, accents;
         private float threat, nextNote, nextSilence, silentUntil;
         private bool alarmed;
 
@@ -48,6 +51,8 @@ namespace SomethingWaits.World
             stringsSource = Layer(strings);
             pulseSource = Layer(pulse);
             accents = Layer(null);
+            dreadSource = Layer(SoundFiles.Get("ambiente_tension"));
+            alarm = SoundFiles.Get("golpe_caza");
             nextNote = Time.time + Random.Range(noteEverySeconds.x, noteEverySeconds.y) * 0.5f;
             nextSilence = Time.time + Random.Range(silenceEverySeconds.x, silenceEverySeconds.y);
             IsReady = true;
@@ -91,7 +96,13 @@ namespace SomethingWaits.World
             Fade(stringsSource, stringsVolume * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.10f, 0.60f, threat)) * mix, dt * 0.16f);
             Fade(pulseSource, pulseVolume * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.85f, threat)) * mix, dt * 0.5f);
 
-            if (threat > 0.5f && !alarmed) accents.PlayOneShot(swell, 0.42f * mix);
+            Fade(dreadSource, dreadVolume * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.75f, threat)) * mix, dt * 0.25f);
+
+            if (threat > 0.5f && !alarmed)
+            {
+                accents.PlayOneShot(swell, 0.42f * mix);
+                accents.PlayOneShot(alarm, 0.9f * mix);
+            }
             if (threat > 0.5f) alarmed = true;
             else if (threat < 0.15f) alarmed = false;
 

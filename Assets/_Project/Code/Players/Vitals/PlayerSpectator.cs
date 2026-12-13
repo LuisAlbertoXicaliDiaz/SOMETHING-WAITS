@@ -17,10 +17,12 @@ namespace SomethingWaits.Players
         [SerializeField] private PlayerCameraRig rig;
         [Tooltip("Segundos mirando tu propio final antes de pasar a un compañero (prototipo).")]
         [SerializeField, Min(0f)] private float delaySeconds = 3f;
-        [SerializeField] private Vector3 offset = new(0.35f, 0.30f, -1.9f);
+        [Tooltip("Desde los pies de quien observa: lado, altura y distancia.")]
+        [SerializeField] private Vector3 offset = new(0.45f, 2.05f, -2.3f);
 
         private float diedAt = -1f;
-        private Vector3 smooth;
+        private Vector3 feet, feetVelocity;
+        private float yaw, yawVelocity, room;
         private Vector3 home;
 
         /// <summary>A quién sigue, o null si todavía no observa o no queda nadie en pie.</summary>
@@ -60,17 +62,19 @@ namespace SomethingWaits.Players
             foreach (var body in PreyRegistry.All) if (body is PlayerVitals v && v != vitals && v.IsSpawned && !v.IsDead) alive.Add(v);
             var before = Watching;
             Watching = alive.Count == 0 ? null : alive[(Mathf.Max(0, alive.IndexOf(Watching)) + (Watching == null ? 0 : step) + alive.Count) % alive.Count];
-            if (Watching != before && Watching != null) smooth = Wanted();
+            if (Watching == before || Watching == null) return;
+            // Al cambiar de persona, corte limpio: sin barrer el mapa.
+            feet = Watching.transform.position;
+            yaw = Watching.transform.eulerAngles.y;
+            feetVelocity = Vector3.zero;
+            yawVelocity = 0f;
+            room = 1f;
         }
 
-        private Vector3 Wanted()
-        {
-            // Por detrás del hombro; si hay pared, más cerca.
-            Vector3 eyes = Watching.Eyes, to = Quaternion.LookRotation(Watching.Gaze) * offset;
-            float room = Physics.SphereCast(eyes, 0.15f, to.normalized, out var hit, to.magnitude, ~0, QueryTriggerInteraction.Ignore) && !hit.transform.IsChildOf(Watching.transform) ? hit.distance : to.magnitude;
-            return eyes + to.normalized * room;
-        }
-
+        /// <summary>
+        /// Cámara fija detrás del hombro, mirando a quien se observa. Solo depende del cuerpo, no de su mirada ni del vaivén
+        /// de sus pasos, y guarda su propia orientación: la del cuerpo muerto se reescribe en cada fotograma.
+        /// </summary>
         private void Follow()
         {
             var view = rig.PlayerCamera.transform;
@@ -79,9 +83,21 @@ namespace SomethingWaits.Players
                 view.localPosition = home;
                 return;
             }
-            float k = 1f - Mathf.Exp(-14f * Time.deltaTime);
-            smooth = Vector3.Lerp(smooth, Wanted(), k);
-            view.SetPositionAndRotation(smooth, Quaternion.Slerp(view.rotation, Quaternion.LookRotation(Watching.Gaze), k));
+            float dt = Time.deltaTime;
+            feet = Vector3.SmoothDamp(feet, Watching.transform.position, ref feetVelocity, 0.14f);
+            yaw = Mathf.SmoothDampAngle(yaw, Watching.transform.eulerAngles.y, ref yawVelocity, 0.30f);
+            Vector3 chest = feet + Vector3.up * (Watching.IsDowned ? 0.5f : 1.35f);
+            Vector3 to = feet + Quaternion.Euler(0f, yaw, 0f) * offset - chest;
+            // Con una pared detrás se acerca enseguida y se aleja despacio: sin saltos al pasar junto a un marco.
+            float free = 1f;
+            foreach (var hit in Physics.SphereCastAll(chest, 0.18f, to.normalized, to.magnitude, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.distance <= 0f || hit.collider is CharacterController || hit.transform.IsChildOf(Watching.transform) || hit.transform.IsChildOf(transform)) continue;
+                free = Mathf.Min(free, hit.distance / to.magnitude);
+            }
+            room = free < room ? Mathf.Lerp(room, free, 1f - Mathf.Exp(-18f * dt)) : Mathf.MoveTowards(room, free, dt * 0.7f);
+            Vector3 place = chest + to * Mathf.Max(0.18f, room);
+            view.SetPositionAndRotation(place, Quaternion.LookRotation(chest + Vector3.up * 0.15f - place));
         }
     }
 }

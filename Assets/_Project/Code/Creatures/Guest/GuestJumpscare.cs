@@ -23,7 +23,7 @@ namespace SomethingWaits.Creatures.Guest
             hips.SetPositionAndRotation(hips.position, turn * hips.rotation);
             // El centro de la cara queda en el eje de la vista.
             Vector3 face = head.position + head.rotation * new Vector3(0f, 0.13f, 0.10f);
-            Vector3 place = eye.position + eye.forward * Mathf.Lerp(Mathf.Lerp(1.6f, 0.40f, rush), 0.31f, press) + eye.rotation * jitter;
+            Vector3 place = eye.position + eye.forward * Mathf.Lerp(Mathf.Lerp(1.4f, 0.33f, rush), 0.24f, press) + eye.rotation * jitter;
             hips.position += place - face;
             jaw.rotation = head.rotation * Quaternion.Euler(Mathf.Lerp(12f, 52f, Mathf.Clamp01((t - 0.18f) / 0.16f)) + 5f * Mathf.Sin(t * 70f), 0f, 0f);
         }

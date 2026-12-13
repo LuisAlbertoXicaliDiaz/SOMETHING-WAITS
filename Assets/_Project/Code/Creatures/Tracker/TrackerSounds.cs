@@ -4,13 +4,13 @@ using UnityEngine;
 namespace SomethingWaits.Creatures.Tracker
 {
     /// <summary>
-    /// Sonidos originales del Rastreador, generados por código: aliento, chasquidos de garganta y estertor.
-    /// Graves y suaves; asustan por lo cerca que suenan, no por lo fuerte. No imitan voces (C-03).
+    /// Sonidos del Rastreador: aliento, chasquidos de garganta y estertor, generados por código; rugidos y gritos, grabados.
+    /// Mientras busca es bajo y grave; cuando ataca, no. No imitan a los jugadores (C-03).
     /// </summary>
     public static class TrackerSounds
     {
         private const float Tau = 2f * Mathf.PI;
-        private static AudioClip sniff, breath, rattle, growl, screech, hiss, hit, bang, step, claws, scare, duct, surge;
+        private static AudioClip sniff, breath, rattle, hiss, hit, bang, step, claws, duct, surge;
 
         /// <summary>Olfateo: aire corto y húmedo, muy bajo. Bucle.</summary>
         public static AudioClip Sniff => sniff ??= ProceduralSounds.Soft("tracker_sniff", 3.0f, 0.5f, 1100f, ProceduralSounds.Filtered(0.16f, t =>
@@ -30,21 +30,11 @@ namespace SomethingWaits.Creatures.Tracker
             t => Burst(t, 2.6f) * 0.7f,
             t => Croak(t, Mathf.Lerp(15f, 7f, t / 2.6f)) * Mathf.Min(1f, t * 3f) * (1f - t / 2.6f)));
 
-        /// <summary>Ronquido muy grave.</summary>
-        public static AudioClip Growl => growl ??= ProceduralSounds.Soft("tracker_growl", 2.0f, 0.7f, 420f, ProceduralSounds.Filtered(0.05f,
-            t => Burst(t, 2.0f) * 0.9f,
-            t => (Mathf.Sin(Tau * (48f - 5f * t) * t) * 0.6f + Saw(t * 43f) * 0.18f) * Burst(t, 2.0f) * (0.65f + 0.35f * Mathf.Sin(Tau * 17f * t))));
+        /// <summary>Rugido de garganta, persiguiendo.</summary>
+        public static AudioClip Growl => SoundFiles.Get("rastreador_rugido");
 
-        /// <summary>Aviso antes de lanzarse: coge aire, el estertor se acelera y cae en un gemido grave. Sin chillido.</summary>
-        public static AudioClip Screech => screech ??= ProceduralSounds.Soft("tracker_warning", 1.7f, 0.85f, 900f, ProceduralSounds.Filtered(0.12f,
-            t => Burst(t, 0.75f) * 1.2f + Burst(t - 0.55f, 1.15f) * 0.9f,
-            t =>
-            {
-                float u = Mathf.Clamp01((t - 0.45f) / 1.25f), body = Burst(t - 0.45f, 1.25f);
-                float f = 128f - 46f * u;
-                return Croak(t, 10f + 22f * t) * 0.30f * Mathf.Clamp01(t * 3f) * (1f - u)
-                    + (Saw(t * f) * 0.30f + Saw(t * f * 1.06f) * 0.22f + Mathf.Sin(Tau * f * 0.5f * t) * 0.5f) * body * (0.75f + 0.25f * Mathf.Sin(Tau * 23f * t));
-            }));
+        /// <summary>Aviso antes de lanzarse: un rugido largo. Se oye desde lejos.</summary>
+        public static AudioClip Screech => SoundFiles.Get("rastreador_aviso");
 
         public static AudioClip Hiss => hiss ??= ProceduralSounds.Soft("tracker_hiss", 0.6f, 0.5f, 1500f, ProceduralSounds.Filtered(0.25f, t => Burst(t, 0.6f)));
 
@@ -76,34 +66,13 @@ namespace SomethingWaits.Creatures.Tracker
         public static AudioClip Surge => surge ??= ProceduralSounds.Soft("tracker_surge", 1.6f, 0.55f, 800f, (t, i) =>
             (Saw(t * (100f - 26f * t)) * 0.4f + ProceduralSounds.Noise(i) * 0.25f * (Mathf.Sin(Tau * 31f * t) > 0.4f ? 1f : 0.1f)) * Mathf.Min(1f, t * 8f) * Mathf.Pow(1f - t / 1.6f, 1.5f), 0.03f);
 
-        /// <summary>El susto: un golpe grave y un rugido ronco encima. Asusta por lo repentino, no por agudo.</summary>
-        public static AudioClip Scare
-        {
-            get
-            {
-                if (scare != null) return scare;
-                const float dt = 1f / 44100f;
-                var phase = new float[5];
-                float[] ratio = { 1f, 1.059f, 1.414f, 1.53f, 2.02f };
-                return scare = ProceduralSounds.Soft("tracker_scare", 1.6f, 0.92f, 1900f, (t, i) =>
-                {
-                    float u = t / 1.6f;
-                    float f = Mathf.Lerp(150f, 285f, Mathf.SmoothStep(0f, 1f, u * 9f)) * (1f - 0.42f * Mathf.SmoothStep(0f, 1f, (u - 0.35f) * 1.6f));
-                    f *= 1f + 0.06f * Mathf.Sin(Tau * 27f * t);
-                    float throat = 0f;
-                    for (int k = 0; k < phase.Length; k++)
-                    {
-                        phase[k] += f * ratio[k] * dt;
-                        throat += Saw(phase[k]) * 0.20f;
-                    }
-                    float rough = 0.65f + 0.35f * Mathf.Sin(Tau * 41f * t);
-                    float slam = Mathf.Exp(-t * 7f) * (Mathf.Sin(Tau * (88f - 40f * Mathf.Min(t, 0.5f)) * t) * 1.5f + ProceduralSounds.Noise(i) * 0.5f);
-                    return (throat * rough + ProceduralSounds.Noise(i) * 0.35f) * Mathf.Pow(1f - u, 0.8f) + slam;
-                }, 0.002f);
-            }
-        }
+        /// <summary>Al alcanzarte, justo antes del negro.</summary>
+        public static AudioClip Roar => SoundFiles.Get("rastreador_golpe");
 
-        public static void Prewarm() => _ = (Sniff, Breath, Rattle, Growl, Screech, Hiss, Hit, Bang, Step, Claws, Scare, Duct, Surge);
+        /// <summary>La cara: rugido y grito a la vez, con un golpe grave debajo.</summary>
+        public static AudioClip Scare => SoundFiles.Get("rastreador_grito");
+
+        public static void Prewarm() => _ = (Sniff, Breath, Rattle, Growl, Screech, Hiss, Hit, Bang, Step, Claws, Roar, Scare, Duct, Surge);
 
         private static float Burst(float t, float length) => t <= 0f || t >= length ? 0f : Mathf.Sin(t / length * Mathf.PI) * Mathf.Sin(t / length * Mathf.PI);
         /// <summary>Chasquido de garganta que se repite con cierta irregularidad, con la resonancia de un pecho grande.</summary>

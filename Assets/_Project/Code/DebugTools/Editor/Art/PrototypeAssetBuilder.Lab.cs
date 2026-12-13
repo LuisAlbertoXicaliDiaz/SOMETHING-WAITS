@@ -974,6 +974,7 @@ namespace SomethingWaits.DebugTools.Editor
             ambience.AddComponent<AmbientAudio>();
             new GameObject("Latido").AddComponent<HeartbeatAudio>();
             new GameObject("Musica").AddComponent<TensionMusic>();
+            new GameObject("Sombras").AddComponent<LampShadows>();
             BuildAirDust();
         }
 
