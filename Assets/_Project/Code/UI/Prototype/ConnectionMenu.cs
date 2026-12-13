@@ -28,10 +28,13 @@ namespace SomethingWaits.UI
         private string rejection;
         private float rejectionUntil;
         private bool showDebug;
+        private bool pauseForControllerDisconnect;
         private float staminaAlpha;
 
         private void OnEnable()
         {
+            InputSystem.onDeviceChange += OnInputDeviceChange;
+            InputSystem.actions?.FindActionMap("UI")?.Enable();
             if (session != null) session.SessionEnded += OnSessionEnded;
             NetworkInteractable.LocalInteractionRejected += OnRejected;
             PlayerFeedback.LocalMessage += ShowMessage;
@@ -42,6 +45,7 @@ namespace SomethingWaits.UI
 
         private void OnDisable()
         {
+            InputSystem.onDeviceChange -= OnInputDeviceChange;
             if (session != null) session.SessionEnded -= OnSessionEnded;
             NetworkInteractable.LocalInteractionRejected -= OnRejected;
             PlayerFeedback.LocalMessage -= ShowMessage;
@@ -82,6 +86,7 @@ namespace SomethingWaits.UI
         private void OnStageChanged(MissionStage stage)
         {
             stageChangedAt = Time.unscaledTime;
+            if (MissionModel.IsOver(stage)) HudSkin.ResetFocus();
             if (MissionModel.IsOver(stage)) PlayerCameraRig.SetCursorLocked(false);
         }
 
@@ -89,16 +94,41 @@ namespace SomethingWaits.UI
 
         private void Update()
         {
+            ControlInput.Observe();
             var body = IsConnected ? session.Network.LocalClient?.PlayerObject : null;
             if (body != null && !played)
             {
                 played = true;
                 GraphicsPreferences.ApplyTo(body.GetComponent<PlayerCameraRig>().PlayerCamera);
             }
-            var kb = Keyboard.current;
-            if (kb == null || !IsConnected) return;
-            if (kb.escapeKey.wasPressedThisFrame && !MissionOver) PlayerCameraRig.SetCursorLocked(!IsPlaying);
-            if (kb.f1Key.wasPressedThisFrame) showDebug = !showDebug;
+            if (ControlInput.CancelPressed && !IsPlaying)
+            {
+                ControlInput.BlockGameplayThisFrame();
+                if (pauseOptions) { pauseOptions = false; HudSkin.ResetFocus(); }
+                else if (page != Page.Main) Go(Page.Main);
+                else if (IsConnected) PlayerCameraRig.SetCursorLocked(true);
+                return;
+            }
+            if (!IsConnected) return;
+            if (!IsPlaying || MissionOver) ControlInput.BlockGameplayThisFrame();
+            if (ControlInput.Pressed("Pause") && !MissionOver)
+            {
+                ControlInput.BlockGameplayThisFrame();
+                PlayerCameraRig.SetCursorLocked(!IsPlaying);
+                pauseForControllerDisconnect = false;
+                if (!IsPlaying) HudSkin.ResetFocus();
+            }
+            if (Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame) showDebug = !showDebug;
+        }
+
+        private void OnInputDeviceChange(InputDevice device, InputDeviceChange change)
+        {
+            if (device is Gamepad && (change == InputDeviceChange.Disconnected || change == InputDeviceChange.Removed) && ControlInput.IsGamepad && IsConnected && IsPlaying)
+            {
+                pauseForControllerDisconnect = true;
+                PlayerCameraRig.SetCursorLocked(false);
+                ControlInput.BlockGameplayThisFrame();
+            }
         }
 
         private bool IsConnected => session != null && session.Network != null && session.Network.IsListening;
@@ -129,11 +159,13 @@ namespace SomethingWaits.UI
         {
             page = page == next ? Page.Main : next;
             status = null;
+            HudSkin.ResetFocus();
             GUI.FocusControl(null);
         }
 
         private void DrawMenu()
         {
+            HudSkin.BeginMenu(page == Page.Options ? 0 : page == Page.Host || page == Page.Join ? 5 : 4);
             float w = Screen.width, h = Screen.height;
             HudSkin.Rect(new Rect(0, 0, w, h), new Color(0.004f, 0.006f, 0.008f, 0.22f));
             HudSkin.FadeRect(new Rect(0, 0, w * 0.72f, h), new Color(0.004f, 0.006f, 0.008f, 0.94f));
@@ -160,6 +192,7 @@ namespace SomethingWaits.UI
             if (!string.IsNullOrEmpty(status))
                 HudSkin.Shadowed(new Rect(x, y + HudSkin.S(14), w * 0.4f, HudSkin.S(26)), status, HudSkin.Label(16, HudSkin.Accent, TextAnchor.MiddleLeft));
             HudSkin.Shadowed(new Rect(x, h - HudSkin.S(58), w, HudSkin.S(22)), "Prototipo · Fase 2 · de 1 a 6 jugadores", HudSkin.Label(13, HudSkin.TextDim, TextAnchor.MiddleLeft));
+            HudSkin.Shadowed(new Rect(x, h - HudSkin.S(34), w, HudSkin.S(20)), ControlInput.IsGamepad ? $"{ControlInput.Button("Interact")} aceptar · {ControlInput.Button("Crouch")} volver" : "Enter aceptar · Esc volver", HudSkin.Label(12, HudSkin.TextDim, TextAnchor.MiddleLeft));
 
             float px = left + column + HudSkin.S(56), pw = Mathf.Min(HudSkin.S(720), w - px - HudSkin.S(48));
             if (page == Page.Options)
@@ -178,6 +211,7 @@ namespace SomethingWaits.UI
             float pad = HudSkin.S(30);
             GUILayout.BeginArea(new Rect(area.x + pad, area.y + HudSkin.S(24), area.width - pad * 2f, area.height - HudSkin.S(40)));
             GUILayout.Label(host ? "Los demás se unen con tu dirección IP y este puerto." : "Pide a quien crea la partida su dirección y su puerto.", HudSkin.Label(14, HudSkin.TextDim));
+            if (ControlInput.IsGamepad) GUILayout.Label("Para escribir la dirección IP o el puerto, conecta un teclado físico.", HudSkin.Label(13, HudSkin.Accent));
             GUILayout.Space(HudSkin.S(16));
             if (!host)
             {
@@ -188,14 +222,16 @@ namespace SomethingWaits.UI
             GUILayout.Label("Puerto", HudSkin.Label(14, HudSkin.Text));
             port = GUILayout.TextField(port, HudSkin.Field);
             GUILayout.Space(HudSkin.S(20));
-            if (GUILayout.Button(host ? "Entrar al laboratorio" : "Unirse", HudSkin.Button))
+            GUILayout.EndArea();
+            float bw = area.width - pad * 2f;
+            var connect = new Rect(area.x + pad, area.y + area.height - HudSkin.S(58), bw, HudSkin.S(40));
+            if (HudSkin.MenuItem(connect, host ? "Entrar al laboratorio" : "Unirse"))
             {
                 bool ok = ushort.TryParse(port, out ushort p) && p > 0;
                 if (!ok) status = "El puerto debe ser un número entre 1 y 65535.";
                 else if (host) status = session.StartHost(p) ? null : "No se pudo crear la partida: ¿el puerto está en uso?";
                 else status = session.StartClient(address.Trim(), p) ? "Conectando..." : "No se pudo conectar.";
             }
-            GUILayout.EndArea();
         }
 
         private static void Quit()
@@ -284,6 +320,7 @@ namespace SomethingWaits.UI
 
         private void DrawEnding(LabMission mission)
         {
+            HudSkin.BeginMenu(1);
             bool won = mission.Stage == MissionStage.Completed;
             float k = Mathf.Clamp01((Time.unscaledTime - stageChangedAt) / 2.5f);
             HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.92f * k));
@@ -348,7 +385,8 @@ namespace SomethingWaits.UI
             }
 
             var selectedItem = catalog != null ? catalog.Get(inventory.GetItem(inventory.SelectedSlot)) : null;
-            string caption = selectedItem != null ? $"{selectedItem.DisplayName}    clic usar · G soltar" : "1-4 / rueda: elegir hueco";
+            string slots = ControlInput.IsGamepad ? $"{ControlInput.Button("Previous")} / {ControlInput.Button("Next")} hueco" : "1-4 / rueda: hueco";
+            string caption = selectedItem != null ? $"{selectedItem.DisplayName}    {ControlInput.Prompt("UseSelected")} usar · {ControlInput.Prompt("Drop")} soltar · {slots}" : $"{slots} elegir";
             HudSkin.Shadowed(new Rect(0, y + size + HudSkin.S(8), Screen.width, HudSkin.S(24)), caption,
                 HudSkin.Label(selectedItem != null ? 16 : 13, selectedItem != null ? HudSkin.Text : HudSkin.TextDim, TextAnchor.MiddleCenter));
         }
@@ -380,7 +418,7 @@ namespace SomethingWaits.UI
             }
 
             int batteries = inventory != null ? inventory.CountOfKind(ItemKind.Battery) : 0;
-            string hint = batteries > 0 ? $"F encender · R cambiar batería ({batteries})" : "F encender · sin baterías de repuesto";
+            string hint = batteries > 0 ? $"{ControlInput.Prompt("Flashlight")} encender · {ControlInput.Prompt("Battery")} cambiar batería ({batteries})" : $"{ControlInput.Prompt("Flashlight")} encender · sin baterías de repuesto";
             HudSkin.Shadowed(new Rect(x - HudSkin.S(220), by + HudSkin.S(14), HudSkin.S(220) + barW, HudSkin.S(20)), hint,
                 HudSkin.Label(12, HudSkin.TextDim, TextAnchor.MiddleRight));
         }
@@ -406,7 +444,7 @@ namespace SomethingWaits.UI
                 var badge = new Rect(x, y, key, key);
                 HudSkin.Rect(badge, HudSkin.PanelLight);
                 HudSkin.Border(badge, HudSkin.S(1.5f), HudSkin.Accent);
-                GUI.Label(badge, "E", HudSkin.Label(15, HudSkin.Accent, TextAnchor.MiddleCenter, bold: true));
+                GUI.Label(badge, ControlInput.Prompt("Interact"), HudSkin.Label(15, HudSkin.Accent, TextAnchor.MiddleCenter, bold: true));
                 HudSkin.Shadowed(new Rect(x + key + spacing, y, textW + 4, key), action, new GUIStyle(style) { alignment = TextAnchor.MiddleLeft });
             }
 
@@ -431,16 +469,26 @@ namespace SomethingWaits.UI
 
         private void DrawPause()
         {
+            HudSkin.BeginMenu(pauseOptions ? 0 : 3);
             float w = Screen.width, h = Screen.height;
             HudSkin.Rect(new Rect(0, 0, w, h), HudSkin.Overlay);
             HudSkin.FadeRect(new Rect(0, 0, w * 0.7f, h), new Color(0.004f, 0.006f, 0.008f, 0.92f));
             float x = HudSkin.S(96), column = HudSkin.S(430), y = h * 0.30f, item = HudSkin.S(52);
             HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(56)), "PAUSA", HudSkin.Label(44, HudSkin.Text, TextAnchor.MiddleLeft, bold: true));
-            HudSkin.Shadowed(new Rect(x, y + HudSkin.S(56), w, HudSkin.S(24)), "La partida sigue en marcha", HudSkin.Label(15, HudSkin.TextDim, TextAnchor.MiddleLeft));
+            string pauseHint = ControlInput.IsGamepad
+                ? $"{ControlInput.Button("Interact")} aceptar · {ControlInput.Button("Crouch")} volver"
+                : "Enter aceptar · Esc volver";
+            HudSkin.Shadowed(new Rect(x, y + HudSkin.S(56), w, HudSkin.S(24)), $"La partida sigue en marcha · {pauseHint}", HudSkin.Label(15, HudSkin.TextDim, TextAnchor.MiddleLeft));
+            if (pauseForControllerDisconnect) HudSkin.Shadowed(new Rect(x, y + HudSkin.S(82), w, HudSkin.S(24)), "Mando desconectado. Reconéctalo o usa teclado y ratón.", HudSkin.Label(14, HudSkin.Accent, TextAnchor.MiddleLeft));
             y += HudSkin.S(112);
             float left = x - HudSkin.S(18);
             if (HudSkin.MenuItem(new Rect(left, y, column, item), "Reanudar")) PlayerCameraRig.SetCursorLocked(true);
-            if (HudSkin.MenuItem(new Rect(left, y + item * 1.08f, column, item), "Opciones", pauseOptions)) pauseOptions = !pauseOptions;
+            if (HudSkin.MenuItem(new Rect(left, y + item * 1.08f, column, item), "Opciones", pauseOptions))
+            {
+                pauseOptions = !pauseOptions;
+                if (pauseOptions) OptionsPanel.ResetFocus();
+                else HudSkin.ResetFocus();
+            }
             if (HudSkin.MenuItem(new Rect(left, y + item * 2.16f, column, item), session.Network.IsHost ? "Cerrar la partida" : "Salir de la partida")) session.Leave();
             if (session.Network.IsHost && session.Network.ConnectedClientsIds.Count > 1)
                 HudSkin.Shadowed(new Rect(x, y + item * 3.2f, w, HudSkin.S(24)), "Eres el host: si la cierras, termina para todos", HudSkin.Label(14, HudSkin.TextDim, TextAnchor.MiddleLeft));

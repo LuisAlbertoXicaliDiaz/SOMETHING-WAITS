@@ -1,4 +1,5 @@
 using UnityEngine;
+using SomethingWaits.World;
 
 namespace SomethingWaits.UI
 {
@@ -8,6 +9,33 @@ namespace SomethingWaits.UI
     /// </summary>
     internal static class HudSkin
     {
+        private static int menuFocus, menuIndex, menuCount, submitFrame = -1;
+        private static float nextRepeat;
+        private static int lastDirection;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetNavigation() { menuFocus = menuIndex = menuCount = 0; submitFrame = -1; nextRepeat = 0f; lastDirection = 0; }
+
+        public static void BeginMenu(int itemCount)
+        {
+            menuIndex = 0;
+            menuCount = itemCount;
+            if (menuCount <= 0) return;
+            menuFocus = Mathf.Clamp(menuFocus, 0, menuCount - 1);
+            int direction = 0;
+            float y = ControlInput.Navigate.y;
+            int axisDirection = y > 0.55f ? -1 : y < -0.55f ? 1 : 0;
+            float now = Time.unscaledTime;
+            if (axisDirection != 0 && (axisDirection != lastDirection || now >= nextRepeat))
+            {
+                direction = axisDirection;
+                nextRepeat = now + (axisDirection == lastDirection ? 0.12f : 0.35f);
+            }
+            lastDirection = axisDirection;
+            if (direction != 0) menuFocus = (menuFocus + direction + menuCount) % menuCount;
+        }
+
+        public static void ResetFocus() { menuFocus = 0; lastDirection = 0; nextRepeat = 0f; }
         public static readonly Color Text = new Color(0.92f, 0.92f, 0.88f);
         public static readonly Color TextDim = new Color(0.62f, 0.64f, 0.62f);
         public static readonly Color Accent = new Color(0.86f, 0.72f, 0.45f);    // ámbar apagado
@@ -132,16 +160,29 @@ namespace SomethingWaits.UI
         /// <summary>Entrada de menú: solo texto, con una marca ámbar al pasar por encima.</summary>
         public static bool MenuItem(Rect r, string text, bool selected = false, bool enabled = true)
         {
+            int index = menuIndex++;
+            bool focused = menuCount > 0 && index == menuFocus;
             bool over = enabled && r.Contains(Event.current.mousePosition);
-            if (over || selected)
+            if (over && Event.current.type == EventType.MouseDown) { menuFocus = index; focused = true; }
+            if (over || selected || focused)
             {
-                FadeRect(r, new Color(Accent.r, Accent.g, Accent.b, over ? 0.20f : 0.11f));
-                Rect(new Rect(r.x, r.y, S(3), r.height), Accent);
+                FadeRect(r, new Color(Accent.r, Accent.g, Accent.b, over ? 0.20f : focused ? 0.18f : 0.11f));
+                Rect(new Rect(r.x, r.y, S(focused ? 4 : 3), r.height), Accent);
             }
-            var c = over || selected ? Accent : Text;
+            var c = over || selected || focused ? Accent : Text;
             c.a = enabled ? 1f : 0.35f;
-            Shadowed(new Rect(r.x + S(over ? 24 : 18), r.y, r.width, r.height), text, Label(24, c, TextAnchor.MiddleLeft));
-            return enabled && GUI.Button(r, GUIContent.none, GUIStyle.none);
+            Shadowed(new Rect(r.x + S(over || focused ? 24 : 18), r.y, r.width, r.height), text, Label(24, c, TextAnchor.MiddleLeft));
+            bool clicked = enabled && GUI.Button(r, GUIContent.none, GUIStyle.none);
+            bool submit = (ControlInput.SubmitPressed || (Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter))) && submitFrame != Time.frameCount;
+            if (submit && focused && enabled)
+            {
+                submitFrame = Time.frameCount;
+                ControlInput.BlockGameplayThisFrame();
+                if (Event.current.type == EventType.KeyDown) Event.current.Use();
+                return true;
+            }
+            if (clicked) { menuFocus = index; ControlInput.BlockGameplayThisFrame(); }
+            return clicked;
         }
 
         /// <summary>Texto con sombra para que se lea sobre cualquier fondo.</summary>
