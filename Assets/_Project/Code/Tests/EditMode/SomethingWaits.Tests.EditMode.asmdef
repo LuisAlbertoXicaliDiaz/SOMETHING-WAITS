@@ -10,6 +10,7 @@
         "SomethingWaits.Players",
         "SomethingWaits.Inventory",
         "SomethingWaits.Missions",
+        "SomethingWaits.UI",
         "Unity.Netcode.Runtime",
         "Unity.InputSystem",
         "Unity.InputSystem.TestFramework",

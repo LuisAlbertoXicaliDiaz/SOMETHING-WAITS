@@ -24,9 +24,11 @@ namespace SomethingWaits.World
 
     public static class EquipmentText
     {
-        public static string Describe(EquipmentUseResult result) => result switch
+        public static string Describe(EquipmentUseResult result) => Describe(result, ControlInput.LastDevice);
+
+        public static string Describe(EquipmentUseResult result, ControlInput.DeviceKind device) => result switch
         {
-            EquipmentUseResult.Empty => "Sin batería: pulsa R para cambiarla",
+            EquipmentUseResult.Empty => $"Sin batería: pulsa {ControlInput.PromptFor("Battery", device)} para cambiarla",
             EquipmentUseResult.NotEquipped => "No llevas la linterna",
             EquipmentUseResult.Busy => "Cambiando la batería...",
             _ => null,

@@ -12,6 +12,7 @@ namespace SomethingWaits.UI
         private static int menuFocus, menuIndex, menuCount, submitFrame = -1;
         private static float nextRepeat;
         private static int lastDirection;
+        internal static int FocusIndex => menuFocus;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetNavigation() { menuFocus = menuIndex = menuCount = 0; submitFrame = -1; nextRepeat = 0f; lastDirection = 0; }
@@ -35,7 +36,7 @@ namespace SomethingWaits.UI
             if (direction != 0) menuFocus = (menuFocus + direction + menuCount) % menuCount;
         }
 
-        public static void ResetFocus() { menuFocus = 0; lastDirection = 0; nextRepeat = 0f; }
+        public static void ResetFocus(int index = 0) { menuFocus = Mathf.Max(0, index); lastDirection = 0; nextRepeat = 0f; }
         public static readonly Color Text = new Color(0.92f, 0.92f, 0.88f);
         public static readonly Color TextDim = new Color(0.62f, 0.64f, 0.62f);
         public static readonly Color Accent = new Color(0.86f, 0.72f, 0.45f);    // ámbar apagado

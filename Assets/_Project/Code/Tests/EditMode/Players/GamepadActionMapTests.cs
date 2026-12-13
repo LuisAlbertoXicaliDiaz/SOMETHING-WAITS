@@ -1,9 +1,11 @@
 using NUnit.Framework;
+using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 using SomethingWaits.Players;
+using SomethingWaits.UI;
 using SomethingWaits.World;
 
 namespace SomethingWaits.Tests.EditMode
@@ -125,6 +127,151 @@ namespace SomethingWaits.Tests.EditMode
             Assert.That(ControlInput.ButtonFor("Interact", ControlInput.DeviceKind.PlayStation), Is.EqualTo("X"));
             Assert.That(ControlInput.ButtonFor("Flashlight", ControlInput.DeviceKind.PlayStation), Is.EqualTo("△"));
             Assert.That(ControlInput.ButtonFor("Battery", ControlInput.DeviceKind.PlayStation), Is.EqualTo("□"));
+        }
+
+        [Test]
+        public void EquipmentBatteryPromptUsesCurrentDeviceButton()
+        {
+            Assert.That(SomethingWaits.World.EquipmentText.Describe(SomethingWaits.World.EquipmentUseResult.Empty, ControlInput.DeviceKind.Xbox), Does.Contain("X"));
+            Assert.That(SomethingWaits.World.EquipmentText.Describe(SomethingWaits.World.EquipmentUseResult.Empty, ControlInput.DeviceKind.PlayStation), Does.Contain("□"));
+        }
+
+        [Test]
+        public void GameplayReleaseGateBlocksHeldMenuActionUntilRelease()
+        {
+            var action = new InputAction("Crouch", binding: "<Gamepad>/buttonEast");
+            action.Enable();
+            var pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                Press(pad.buttonEast);
+                var gate = new GameplayInputReleaseGate();
+                gate.SuppressCurrentlyPressed(new[] { action });
+                Assert.That(gate.IsAllowed(action), Is.False);
+                Release(pad.buttonEast);
+                Assert.That(gate.IsAllowed(action), Is.True);
+                Press(pad.buttonEast);
+                Assert.That(gate.IsAllowed(action), Is.True);
+            }
+            finally { action.Disable(); action.Dispose(); }
+        }
+
+        [Test]
+        public void MenuFocusCanStartOnConnectAndRestoreSourceItem()
+        {
+            HudSkin.ResetFocus(4);
+            HudSkin.BeginMenu(5);
+            Assert.That(HudSkin.FocusIndex, Is.EqualTo(4), "La acción de conexión recibe el foco inicial");
+            HudSkin.ResetFocus(1);
+            HudSkin.BeginMenu(4);
+            Assert.That(HudSkin.FocusIndex, Is.EqualTo(1), "Al volver, el foco se restaura al botón Unirse");
+        }
+
+        [Test]
+        public void GameplayReaderReturnsEmptyWhileMenuIsOpen()
+        {
+            var playerObject = new GameObject("Menu input gate test");
+            var reader = playerObject.AddComponent<PlayerInputReader>();
+            Bind(reader, "move", player.FindAction("Move", true));
+            Bind(reader, "look", player.FindAction("Look", true));
+            Bind(reader, "sprint", player.FindAction("Sprint", true));
+            Bind(reader, "crouch", player.FindAction("Crouch", true));
+            Bind(reader, "interact", player.FindAction("Interact", true));
+            Bind(reader, "sprintToggle", player.FindAction("SprintToggle", true));
+            var pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                Set(pad.leftStick, Vector2.up);
+                Set(pad.rightStick, Vector2.right);
+                Press(pad.buttonEast);
+                ControlInput.SetGameplayMenuOpen(true);
+                var frame = reader.Read();
+                Assert.That(frame.Move, Is.EqualTo(Vector2.zero));
+                Assert.That(frame.Look, Is.EqualTo(Vector2.zero));
+                Assert.That(frame.CrouchHeld, Is.False);
+                Assert.That(frame.SprintHeld, Is.False);
+                Assert.That(frame.InteractPressed, Is.False);
+            }
+            finally
+            {
+                ControlInput.SetGameplayMenuOpen(false);
+                Release(pad.buttonEast);
+                Object.DestroyImmediate(playerObject);
+            }
+        }
+
+        [Test]
+        public void DisconnectMatchingUsesTheLastActivePhysicalDevice()
+        {
+            var active = InputSystem.AddDevice<Gamepad>();
+            var other = InputSystem.AddDevice<Gamepad>();
+            ControlInput.RecordLastUsedDevice(active);
+            Assert.That(ControlInput.IsLastUsedDevice(active), Is.True);
+            Assert.That(ControlInput.IsLastUsedDevice(other), Is.False);
+        }
+
+        [Test]
+        public void SavedMasterVolumeLoadsBeforeSceneAndSpectatorKeyboardPromptsMatchActions()
+        {
+            var load = typeof(PlayerPreferences).GetMethod("LoadVolume", BindingFlags.Static | BindingFlags.NonPublic);
+            var initialization = load.GetCustomAttribute<RuntimeInitializeOnLoadMethodAttribute>();
+            Assert.That(initialization.loadType, Is.EqualTo(RuntimeInitializeLoadType.BeforeSceneLoad));
+            Assert.That(ControlInput.PromptFor("SpectatorNext", ControlInput.DeviceKind.KeyboardMouse), Is.EqualTo("clic izquierdo"));
+            Assert.That(ControlInput.PromptFor("SpectatorPrevious", ControlInput.DeviceKind.KeyboardMouse), Is.EqualTo("clic derecho"));
+            float previous = AudioMix.Master;
+            bool hadSaved = PlayerPrefs.HasKey("sw.volume");
+            float saved = PlayerPrefs.GetFloat("sw.volume", 1f);
+            try
+            {
+                PlayerPrefs.SetFloat("sw.volume", 0.37f);
+                load.Invoke(null, null);
+                Assert.That(AudioMix.Master, Is.EqualTo(0.37f).Within(0.001f));
+                Assert.That(AudioListener.volume, Is.EqualTo(0.37f).Within(0.001f));
+            }
+            finally
+            {
+                if (hadSaved) PlayerPrefs.SetFloat("sw.volume", saved);
+                else PlayerPrefs.DeleteKey("sw.volume");
+                AudioMix.Master = previous;
+            }
+        }
+
+        [Test]
+        public void SprintToggleIsStableWhenTwoConsumersReadInOneFrame()
+        {
+            var playerObject = new GameObject("InputReader test");
+            var reader = playerObject.AddComponent<PlayerInputReader>();
+            Bind(reader, "move", player.FindAction("Move", true));
+            Bind(reader, "look", player.FindAction("Look", true));
+            Bind(reader, "sprint", player.FindAction("Sprint", true));
+            Bind(reader, "crouch", player.FindAction("Crouch", true));
+            Bind(reader, "interact", player.FindAction("Interact", true));
+            Bind(reader, "sprintToggle", player.FindAction("SprintToggle", true));
+            Cursor.lockState = CursorLockMode.Locked;
+            try
+            {
+                var pad = InputSystem.AddDevice<Gamepad>();
+                Set(pad.leftStick, Vector2.up);
+                Press(pad.leftStickButton);
+                Assert.That(ControlInput.GameplayBlocked, Is.False, "No debe haber un bloqueo de menú previo al caso");
+                Assert.That(player.FindAction("SprintToggle", true).WasPressedThisFrame(), Is.True, "El flanco de L3 debe estar presente antes de leer");
+                Assert.That(reader.InputEnabled, Is.True);
+                Assert.That(ControlInput.PausePressed, Is.False, "L3 no debe leerse como pausa");
+                var motorInput = reader.Read();
+                var interactorInput = reader.Read();
+                Assert.That(motorInput.SprintHeld, Is.True);
+                Assert.That(interactorInput.SprintHeld, Is.True);
+            }
+            finally
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Object.DestroyImmediate(playerObject);
+            }
+        }
+
+        private static void Bind(PlayerInputReader reader, string field, InputAction action)
+        {
+            typeof(PlayerInputReader).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(reader, action);
         }
     }
 }

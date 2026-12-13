@@ -63,10 +63,15 @@ namespace SomethingWaits.Players
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Load()
+        private static void ResetCachedValues()
         {
             look = fov = stickLook = stickDeadzone = stickCurve = null;
             invertY = null;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void LoadVolume()
+        {
             AudioMix.Master = PlayerPrefs.GetFloat(VolumeKey, 1f);
         }
     }
