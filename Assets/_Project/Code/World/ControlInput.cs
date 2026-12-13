@@ -1,0 +1,150 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.DualShock;
+using System.Collections.Generic;
+
+namespace SomethingWaits.World
+{
+    /// <summary>Shared action reads and last-device prompts for gameplay modules and IMGUI.</summary>
+    public static class ControlInput
+    {
+        public enum DeviceKind { KeyboardMouse, Xbox, PlayStation }
+        private static DeviceKind lastDevice;
+        private static int lastDeviceId = -1;
+        private static int gameplayBlockedThroughFrame = -1;
+        private static bool gameplayMenuOpen;
+        private static readonly GameplayInputReleaseGate releaseGate = new();
+        private static InputAction Action(string name) => InputSystem.actions?.FindAction("Player/" + name, false);
+        public static bool Pressed(string name)
+        {
+            var action = Action(name);
+            return action != null && (name == "Pause" || IsGameplayActionAllowed(action)) && action.WasPressedThisFrame();
+        }
+        public static bool Held(string name)
+        {
+            var action = Action(name);
+            return action != null && IsGameplayActionAllowed(action) && action.IsPressed();
+        }
+        public static Vector2 ReadVector(string name)
+        {
+            var action = Action(name);
+            return action != null && IsGameplayActionAllowed(action) ? action.ReadValue<Vector2>() : Vector2.zero;
+        }
+        public static float ReadFloat(string name)
+        {
+            var action = Action(name);
+            return action != null && IsGameplayActionAllowed(action) ? action.ReadValue<float>() : 0f;
+        }
+        public static DeviceKind LastDevice => lastDevice;
+        public static int LastDeviceId => lastDeviceId;
+        public static bool IsGamepad => lastDevice != DeviceKind.KeyboardMouse;
+        public static bool GameplayMenuOpen => gameplayMenuOpen;
+        public static bool IsLastUsedDevice(InputDevice device) => device != null && device.deviceId == lastDeviceId;
+        public static DeviceKind Classify(InputDevice device) => device is DualShockGamepad ? DeviceKind.PlayStation : device is Gamepad || device is Joystick ? DeviceKind.Xbox : DeviceKind.KeyboardMouse;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Reset() { lastDevice = DeviceKind.KeyboardMouse; lastDeviceId = -1; gameplayBlockedThroughFrame = -1; gameplayMenuOpen = false; releaseGate.Reset(); }
+        public static void BlockGameplayThisFrame()
+        {
+            gameplayBlockedThroughFrame = Time.frameCount;
+            SuppressGameplayInputsUntilReleased();
+        }
+        public static bool GameplayBlocked => Time.frameCount <= gameplayBlockedThroughFrame || gameplayMenuOpen;
+        public static void SetGameplayMenuOpen(bool open) => gameplayMenuOpen = open;
+        public static void SuppressGameplayInputsUntilReleased()
+        {
+            var map = InputSystem.actions?.FindActionMap("Player", false);
+            if (map != null) releaseGate.SuppressCurrentlyPressed(map.actions);
+        }
+        public static bool IsGameplayActionAllowed(InputAction action) => action != null && !gameplayMenuOpen && releaseGate.IsAllowed(action);
+        public static void RecordLastUsedDevice(InputDevice device)
+        {
+            if (device == null) return;
+            lastDevice = Classify(device);
+            lastDeviceId = device.deviceId;
+        }
+        public static Vector2 Navigate => InputSystem.actions?.FindAction("UI/Navigate", false)?.ReadValue<Vector2>() ?? Vector2.zero;
+        public static bool SubmitPressed => InputSystem.actions?.FindAction("UI/Submit", false)?.WasPressedThisFrame() ?? false;
+        public static bool CancelPressed => InputSystem.actions?.FindAction("UI/Cancel", false)?.WasPressedThisFrame() ?? false;
+        public static bool PausePressed => Pressed("Pause");
+
+        public static void Observe()
+        {
+            var mouse = Mouse.current;
+            if (mouse != null && (mouse.delta.ReadValue().sqrMagnitude >= 4f || mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame || Mathf.Abs(mouse.scroll.ReadValue().y) > 0.1f)) RecordLastAsKeyboardMouse(mouse);
+            var keyboard = Keyboard.current;
+            if (keyboard != null && keyboard.anyKey.wasPressedThisFrame) RecordLastAsKeyboardMouse(keyboard);
+            var gamepad = Gamepad.current;
+            if (gamepad == null)
+            {
+                var joystick = Joystick.current;
+                if (joystick != null && joystick.stick.ReadValue().sqrMagnitude > 0.09f) RecordLastUsedDevice(joystick);
+                return;
+            }
+            if (gamepad.leftStick.ReadValue().sqrMagnitude > 0.09f || gamepad.rightStick.ReadValue().sqrMagnitude > 0.09f ||
+                gamepad.dpad.ReadValue().sqrMagnitude > 0.09f || gamepad.buttonSouth.wasPressedThisFrame ||
+                gamepad.buttonEast.wasPressedThisFrame || gamepad.buttonWest.wasPressedThisFrame ||
+                gamepad.buttonNorth.wasPressedThisFrame || gamepad.startButton.wasPressedThisFrame ||
+                gamepad.leftShoulder.wasPressedThisFrame || gamepad.rightShoulder.wasPressedThisFrame ||
+                gamepad.leftTrigger.wasPressedThisFrame || gamepad.rightTrigger.wasPressedThisFrame ||
+                gamepad.leftStickButton.wasPressedThisFrame || gamepad.rightStickButton.wasPressedThisFrame)
+                RecordLastUsedDevice(gamepad);
+        }
+
+        private static void RecordLastAsKeyboardMouse(InputDevice device)
+        {
+            lastDevice = DeviceKind.KeyboardMouse;
+            lastDeviceId = device.deviceId;
+        }
+
+        public static string Button(string action)
+        {
+            return ButtonFor(action, lastDevice);
+        }
+
+        public static string ButtonFor(string action, DeviceKind device)
+        {
+            bool ps = device == DeviceKind.PlayStation;
+            return action switch
+            {
+                "Interact" => ps ? "X" : "A", "Crouch" => ps ? "○" : "B",
+                "UseSelected" => ps ? "R2" : "RT", "Flashlight" => ps ? "△" : "Y",
+                "Battery" => ps ? "□" : "X", "Drop" => "↓", "Previous" => ps ? "L1" : "LB",
+                "Next" => ps ? "R1" : "RB", "Pause" => ps ? "Options" : "Menu",
+                "SpectatorPrevious" => ps ? "L1" : "LB", "SpectatorNext" => ps ? "R1" : "RB",
+                _ => action,
+            };
+        }
+
+        public static string Prompt(string action) => PromptFor(action, lastDevice);
+
+        public static string PromptFor(string action, DeviceKind device) => device != DeviceKind.KeyboardMouse ? ButtonFor(action, device) : action switch
+        {
+            "Interact" => "E", "Crouch" => "C", "UseSelected" => "Clic", "Flashlight" => "F",
+            "Battery" => "R", "Drop" => "G", "Previous" => "rueda ↑", "Next" => "rueda ↓", "Pause" => "Esc",
+            "SpectatorPrevious" => "clic derecho", "SpectatorNext" => "clic izquierdo", _ => action,
+        };
+    }
+
+    /// <summary>Blocks a gameplay action that was held when an IMGUI menu closed until it is released.</summary>
+    public sealed class GameplayInputReleaseGate
+    {
+        private readonly HashSet<InputAction> suppressed = new();
+
+        public void SuppressCurrentlyPressed(IEnumerable<InputAction> actions)
+        {
+            if (actions == null) return;
+            foreach (var action in actions) if (action != null && action.IsPressed()) suppressed.Add(action);
+        }
+
+        public bool IsAllowed(InputAction action)
+        {
+            if (action == null || !suppressed.Contains(action)) return action != null;
+            if (action.IsPressed()) return false;
+            suppressed.Remove(action);
+            return true;
+        }
+
+        public void Reset() => suppressed.Clear();
+    }
+}

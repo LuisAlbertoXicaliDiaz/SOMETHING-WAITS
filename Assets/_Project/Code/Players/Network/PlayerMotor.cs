@@ -119,7 +119,7 @@ namespace SomethingWaits.Players
                 Glide(deltaTime);
                 return;
             }
-            ApplyLook(frame.Look);
+            ApplyLook(frame.LookFromStick ? PlayerPreferences.ProcessStickLook(frame.Look, deltaTime) : frame.Look, frame.LookFromStick);
             if (inside != null)
             {
                 // Escondido: solo puede mirar por la rendija.
@@ -268,10 +268,10 @@ namespace SomethingWaits.Players
         /// <summary>Grados por unidad de ratón, con la preferencia de esta persona.</summary>
         public float LookSensitivity => settings.LookSensitivity * PlayerPreferences.LookMultiplier;
 
-        private void ApplyLook(Vector2 look)
+        private void ApplyLook(Vector2 look, bool alreadyDegrees = false)
         {
             if (look == Vector2.zero) return;
-            float sens = LookSensitivity;
+            float sens = alreadyDegrees ? 1f : LookSensitivity;
             transform.Rotate(0f, look.x * sens, 0f, Space.Self);
             float limit = inside != null ? HiddenPitch : settings.MaxPitch;
             pitch = Mathf.Clamp(pitch - look.y * sens, -limit, limit);

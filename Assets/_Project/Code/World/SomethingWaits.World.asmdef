@@ -4,7 +4,8 @@
     "references": [
         "SomethingWaits.Core",
         "SomethingWaits.Net",
-        "Unity.Netcode.Runtime"
+        "Unity.Netcode.Runtime",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

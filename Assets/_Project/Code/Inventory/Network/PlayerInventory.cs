@@ -124,24 +124,20 @@ namespace SomethingWaits.Inventory
         private void Update()
         {
             if (!IsSpawned || !IsOwner || Cursor.lockState != CursorLockMode.Locked) return;
-            var kb = Keyboard.current;
-            if (kb != null)
-            {
-                if (kb.digit1Key.wasPressedThisFrame) Select(0);
-                if (kb.digit2Key.wasPressedThisFrame) Select(1);
-                if (kb.digit3Key.wasPressedThisFrame) Select(2);
-                if (kb.digit4Key.wasPressedThisFrame) Select(3);
-                if (kb.gKey.wasPressedThisFrame) RequestDrop(selectedSlot);
-                if (kb.rKey.wasPressedThisFrame) RequestUseBattery();
-            }
-            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) RequestUseSelected();
-            var mouse = Mouse.current;
-            if (mouse != null)
-            {
-                float wheel = mouse.scroll.ReadValue().y;
-                if (wheel > 0.1f) Select((selectedSlot + Capacity - 1) % Capacity);
-                else if (wheel < -0.1f) Select((selectedSlot + 1) % Capacity);
-            }
+            if (TryGetComponent(out IVitals vitals) && vitals.IsDead) return;
+            if (ControlInput.GameplayBlocked) return;
+            if (ControlInput.Pressed("Select1")) Select(0);
+            if (ControlInput.Pressed("Select2")) Select(1);
+            if (ControlInput.Pressed("Select3")) Select(2);
+            if (ControlInput.Pressed("Select4")) Select(3);
+            if (ControlInput.Pressed("Previous")) Select((selectedSlot + Capacity - 1) % Capacity);
+            if (ControlInput.Pressed("Next")) Select((selectedSlot + 1) % Capacity);
+            if (ControlInput.Pressed("Drop")) RequestDrop(selectedSlot);
+            if (ControlInput.Pressed("Battery")) RequestUseBattery();
+            if (ControlInput.Pressed("UseSelected")) RequestUseSelected();
+            float wheel = ControlInput.ReadFloat("InventoryWheel");
+            if (wheel > 0.1f) Select((selectedSlot + Capacity - 1) % Capacity);
+            else if (wheel < -0.1f) Select((selectedSlot + 1) % Capacity);
         }
 
         public void Select(int slot)
@@ -221,8 +217,8 @@ namespace SomethingWaits.Inventory
             ItemUseResult.NotEquipped => EquipmentText.Describe(EquipmentUseResult.NotEquipped),
             ItemUseResult.Recharging => EquipmentText.Describe(EquipmentUseResult.Busy),
             ItemUseResult.FlashlightEmpty => EquipmentText.Describe(EquipmentUseResult.Empty),
-            ItemUseResult.UseKeyOnDoor => "Usa la llave en su puerta (E)",
-            ItemUseResult.UseOnTarget => "Llévalo a su sitio y pulsa E",
+            ItemUseResult.UseKeyOnDoor => $"Usa la llave en su puerta ({ControlInput.Prompt("Interact")})",
+            ItemUseResult.UseOnTarget => $"Llévalo a su sitio y pulsa {ControlInput.Prompt("Interact")}",
             _ => null,
         };
 
