@@ -24,6 +24,8 @@ namespace SomethingWaits.Creatures.Core
 
         private readonly NetworkVariable<bool> inDuct = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        private readonly NetworkVariable<Vector4> lair = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         private static readonly List<CreatureAgent> Active = new();
 
         private NavMeshAgent nav;
@@ -60,6 +62,9 @@ namespace SomethingWaits.Creatures.Core
         public event Action<Vector3> DuctNoise;
         /// <summary>Viaja por los conductos: no se la ve ni se la puede tocar. Igual en todos los equipos.</summary>
         public bool IsInDuct => inDuct.Value;
+
+        /// <summary>Zona que ocupa: centro y radio (w). Igual en todos los equipos, para dibujar lo que crece en ella.</summary>
+        public Vector4 Lair => lair.Value;
 
         private void Awake()
         {
@@ -123,6 +128,8 @@ namespace SomethingWaits.Creatures.Core
                 senseTimer = 0f;
                 Perform(Brain.TakeAction());
                 if (state.Value != Brain.State) state.Value = Brain.State;
+                var zone = Brain.Lair;
+                if ((Vector3)zone != (Vector3)lair.Value || Mathf.Abs(zone.w - lair.Value.w) > 0.5f) lair.Value = zone;
             }
             if (!inDuct.Value) Move(dt);
         }

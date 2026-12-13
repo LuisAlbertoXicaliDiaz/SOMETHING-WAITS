@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 93e72a64b317ab2459336e384b6a83e6, type: 3}
+  m_Name: Resident
+  m_EditorClassIdentifier: SomethingWaits.Creatures.Resident::SomethingWaits.Creatures.Resident.ResidentDefinition
+  ViewDistance: 11
+  ViewHalfAngle: 50
+  PeripheralHalfAngle: 85
+  TouchDistance: 1.8
+  CertaintySeconds: {x: 0.4, y: 2.2}
+  AttentionDecay: 0.4
+  WitnessSeconds: 0.8
+  HideoutMemorySeconds: 0
+  HearingThreshold: 1
+  WallTransmission: 0.92
+  SmellRadius: 0
+  BloodRadius: 0
+  BloodSeconds: 90
+  AttackDistance: 1.95
+  StrikeReach: 2.35
+  LungeSpeed: 2.2
+  LungeFraction: 0.6
+  MaxLatencyGrace: 0.15
+  DoorSecondsCalm: 1.4
+  DoorSecondsChasing: 1.1
+  DoorSecondsRetreating: 0.5
+  SealRadius: 9
+  LeakedLightDistance: 6
+  LitDistance: 14
+  SmotherRadius: 12
+  SmotherSeconds: 4
+  ObservedDistance: 0
+  ObservedInDarkDistance: 4.5
+  ObserverHalfAngle: 48
+  StartRadius: 10
+  GrownRadius: 20
+  GrowSeconds: 420
+  PoweredShare: 0.6
+  Leash: 5
+  MoveHouseSeconds: 110
+  RoamSpeed: 1.15
+  InvestigateSpeed: 2.4
+  ChaseSpeed: 4.25
+  OutsideSpeed: 3.3
+  PoweredSpeed: 0.82
+  WindUpSeconds: 0.95
+  HitRecoverSeconds: 1.1
+  MissRecoverSeconds: 2.4
+  AlertSeconds: 1.25
+  DormantSeconds: {x: 9, y: 18}
+  LoseSightSeconds: 3.5
+  SearchSeconds: 7
+  SealCooldown: 16

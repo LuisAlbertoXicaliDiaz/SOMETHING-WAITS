@@ -154,16 +154,17 @@ namespace SomethingWaits.Tests.PlayMode
             for (int i = 0; i < 170 && scare.IsPlaying; i++)
             {
                 yield return null;
-                if (i is 32 or 38 or 48 or 64 or 88 or 118) Shoot($"{name}_susto_{i:00}");
+                if (i is 32 or 38 or 48 or 64 or 88 or 118) Shoot($"{name}_susto_{i:00}", false);
             }
             Time.captureDeltaTime = 0f;
             own.targetTexture = null;
             cam = mine;
         }
 
-        public void Shoot(string name)
+        /// <param name="render">false: guarda lo que la cámara ya ha dibujado. Al repetirlo a mitad de fotograma, la linterna vuelve a estar encendida.</param>
+        public void Shoot(string name, bool render = true)
         {
-            cam.Render();
+            if (render) cam.Render();
             RenderTexture.active = target;
             var tex = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
             tex.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);

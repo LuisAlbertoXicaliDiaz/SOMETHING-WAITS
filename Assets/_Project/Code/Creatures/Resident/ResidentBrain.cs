@@ -1,0 +1,268 @@
+using SomethingWaits.Creatures.Core;
+using UnityEngine;
+
+namespace SomethingWaits.Creatures.Resident
+{
+    /// <summary>
+    /// Residente: ocupa una zona que crece mientras no haya energía. Dentro oye hasta los pasos, cierra las puertas y golpea con el
+    /// brazo grande, lento y anunciado. Fuera de ella no persigue: salir de su zona es la forma de librarse.
+    /// </summary>
+    public sealed class ResidentBrain : CreatureBrain
+    {
+        private readonly ResidentDefinition d;
+        private readonly CreatureHabitat habitat;
+        private readonly System.Random random;
+
+        private float clock, grown, pause, unseenFor, nextSeal, quietFor;
+        private Vector3 home, lastSeenAt;
+        private bool settled, powered, hit, sealPending;
+
+        public ResidentBrain(ResidentDefinition definition, CreatureHabitat habitat, int seed)
+        {
+            d = definition;
+            this.habitat = habitat;
+            random = new System.Random(seed);
+            Acceleration = 9f;
+            Braking = 12f;
+        }
+
+        public Vector3 Home => home;
+        public float Radius => Mathf.Lerp(d.StartRadius, d.GrownRadius, grown / d.GrowSeconds) * (powered ? d.PoweredShare : 1f);
+
+        private bool IsMine(Vector3 point, float margin = 0f)
+        {
+            Vector3 to = point - home;
+            return Mathf.Abs(to.y) < 2.5f && new Vector2(to.x, to.z).magnitude <= Radius + margin;
+        }
+
+        protected override void Think(float dt, in Percepts p)
+        {
+            clock += dt;
+            powered = p.Powered;
+            if (!powered) grown = Mathf.Min(d.GrowSeconds, grown + dt);
+            if (!settled)
+            {
+                settled = true;
+                home = Closest(p.Self);
+                Dormant(p, "hace suyo este sitio");
+            }
+            Lair = new Vector4(home.x, home.y, home.z, Radius);
+            quietFor = p.Heard || p.SeesPrey ? 0f : quietFor + dt;
+
+            switch (State)
+            {
+                case CreatureState.Listen:
+                    if (Notices(p)) break;
+                    pause -= dt;
+                    if (pause > 0f) break;
+                    if (quietFor >= d.MoveHouseSeconds) MoveHouse(p);
+                    else Patrol("recorre su zona");
+                    break;
+                case CreatureState.Roam:
+                    if (!Notices(p) && p.Arrived) Dormant(p, "se funde con la pared");
+                    break;
+                case CreatureState.Investigate:
+                    if (p.Certain && IsMine(p.PreyPosition, d.Leash)) Alert(p, "hay alguien en su casa");
+                    else if (p.Heard && IsMine(p.NoisePosition)) Goal = p.NoisePosition;
+                    else if (p.SeesPrey && IsMine(p.PreyPosition, d.Leash)) Goal = p.PreyPosition;
+                    else if (p.Arrived) Search(p.Self, "aquí había algo");
+                    break;
+                case CreatureState.Alert:
+                    Speed = 0f;
+                    if (p.SeesPrey) { lastSeenAt = p.PreyPosition; TargetId = p.PreyId; }
+                    Facing = lastSeenAt;
+                    if (SecondsInState >= d.AlertSeconds) Chase("a por quien ha entrado");
+                    break;
+                case CreatureState.Chase: ThinkChase(dt, p); break;
+                case CreatureState.Attack: ThinkAttack(p); break;
+                case CreatureState.Recover:
+                    Speed = 0f;
+                    if (SecondsInState < (hit ? d.HitRecoverSeconds : d.MissRecoverSeconds)) break;
+                    if (hit) GoHome("ya tiene lo suyo"); // D-08: no remata
+                    else if (p.SeesPrey) Chase("otra vez");
+                    else Search(lastSeenAt, "desencaja el puño y busca");
+                    break;
+                case CreatureState.Search:
+                    if (Notices(p)) break;
+                    if (SecondsInState >= d.SearchSeconds) GoHome("no encuentra a nadie");
+                    else if (p.Arrived) Goal = lastSeenAt + Around(3.5f);
+                    break;
+                case CreatureState.Retreat:
+                    if (SecondsInState > 4f && Notices(p)) break;
+                    if (p.Arrived) Dormant(p, "vuelve a su sitio");
+                    break;
+            }
+        }
+
+        private void ThinkChase(float dt, in Percepts p)
+        {
+            if (sealPending)
+            {
+                sealPending = false;
+                if (clock >= nextSeal)
+                {
+                    nextSeal = clock + d.SealCooldown;
+                    Do(CreatureAction.SealDoors);
+                }
+            }
+            if (p.SeesPrey)
+            {
+                unseenFor = 0f;
+                TargetId = p.PreyId;
+                lastSeenAt = p.PreyPosition;
+            }
+            else
+            {
+                unseenFor += dt;
+                if (p.Heard && IsMine(p.NoisePosition)) lastSeenAt = p.NoisePosition;
+            }
+            if (!IsMine(lastSeenAt, d.Leash))
+            {
+                GoHome("se ha ido de su zona");
+                return;
+            }
+            Goal = lastSeenAt;
+            Speed = (IsMine(p.Self) ? d.ChaseSpeed : d.OutsideSpeed) * (powered ? d.PoweredSpeed : 1f);
+            if (p.SeesPrey && p.PreyDistance <= d.AttackDistance)
+            {
+                Enter(CreatureState.Attack, "levanta el brazo");
+                Speed = 0f;
+                Facing = p.PreyPosition;
+                Do(CreatureAction.WindUp);
+            }
+            else if (unseenFor >= d.LoseSightSeconds || (unseenFor > 0.5f && p.Arrived)) Search(lastSeenAt, "la pierde de vista");
+        }
+
+        private void ThinkAttack(in Percepts p)
+        {
+            // Apunta mientras levanta el brazo; después ya no corrige.
+            if (p.SeesPrey && p.PreyId == TargetId) lastSeenAt = p.PreyPosition;
+            if (!PrepareStrike(p, d, d.WindUpSeconds)) return;
+            Speed = 0f;
+            hit = false;
+            Enter(CreatureState.Recover, "golpea");
+            Do(CreatureAction.Strike);
+        }
+
+        public override void OnStrikeResolved(bool landed) => hit = landed;
+
+        // ---------------- Transiciones ----------------
+
+        /// <summary>Solo le importa lo que pasa en su zona. Lo que percibe fuera no le hace moverse.</summary>
+        private bool Notices(in Percepts p)
+        {
+            if (p.Certain && p.SeesPrey && IsMine(p.PreyPosition, d.Leash)) Alert(p, "ha visto a alguien en su casa");
+            else if (p.Heard && IsMine(p.NoisePosition)) Investigate(p.NoisePosition, $"nota pasos en las paredes ({p.NoiseLoudness:0.0})");
+            else if (p.SeesPrey && IsMine(p.PreyPosition, d.Leash)) Investigate(p.PreyPosition, "algo se mueve en su casa");
+            else return false;
+            return true;
+        }
+
+        private void Investigate(Vector3 at, string reason)
+        {
+            Enter(CreatureState.Investigate, reason);
+            Facing = null;
+            Goal = at;
+            Speed = d.InvestigateSpeed * (powered ? d.PoweredSpeed : 1f);
+        }
+
+        private void Alert(in Percepts p, string reason)
+        {
+            Enter(CreatureState.Alert, reason);
+            TargetId = p.PreyId;
+            lastSeenAt = p.PreyPosition;
+            Facing = p.PreyPosition;
+            Speed = 0f;
+            sealPending = true;
+            Do(CreatureAction.Screech);
+        }
+
+        private void Chase(string reason)
+        {
+            Enter(CreatureState.Chase, reason);
+            Facing = null;
+            unseenFor = 0f;
+            Goal = lastSeenAt;
+            Speed = d.ChaseSpeed;
+        }
+
+        private void Search(Vector3 at, string reason)
+        {
+            Enter(CreatureState.Search, reason);
+            Facing = null;
+            lastSeenAt = at;
+            Goal = at;
+            Speed = d.InvestigateSpeed;
+        }
+
+        private void GoHome(string reason)
+        {
+            Enter(CreatureState.Retreat, reason);
+            Facing = null;
+            Goal = home;
+            Speed = d.InvestigateSpeed;
+        }
+
+        private void Dormant(in Percepts p, string reason)
+        {
+            Enter(CreatureState.Listen, reason);
+            Facing = null;
+            Goal = p.Self;
+            Speed = 0f;
+            pause = Mathf.Lerp(d.DormantSeconds.x, d.DormantSeconds.y, (float)random.NextDouble());
+        }
+
+        private void Patrol(string reason)
+        {
+            Enter(CreatureState.Roam, reason);
+            Facing = null;
+            Speed = d.RoamSpeed;
+            Goal = home + Around(Radius * 0.75f);
+            float best = float.PositiveInfinity;
+            foreach (var r in habitat.Rounds)
+            {
+                float score = (float)random.NextDouble();
+                if (!IsMine(r) || score >= best) continue;
+                best = score;
+                Goal = r;
+            }
+        }
+
+        /// <summary>Nadie pasa por aquí: se lleva su zona a otra parte, y empieza pequeña.</summary>
+        private void MoveHouse(in Percepts p)
+        {
+            quietFor = 0f;
+            Vector3 old = home;
+            float best = float.NegativeInfinity;
+            foreach (var r in habitat.Rounds)
+            {
+                float away = Vector3.Distance(r, old), score = (float)random.NextDouble() * 20f - Mathf.Abs(away - 25f);
+                if (away < 12f || score <= best) continue;
+                best = score;
+                home = r;
+            }
+            grown *= 0.5f;
+            GoHome("se muda a otra parte del edificio");
+        }
+
+        private Vector3 Closest(Vector3 from)
+        {
+            Vector3 best = from;
+            float near = float.PositiveInfinity;
+            foreach (var r in habitat.Rounds)
+            {
+                float away = Vector3.Distance(r, from);
+                if (away >= near) continue;
+                near = away;
+                best = r;
+            }
+            return best;
+        }
+
+        private Vector3 Around(float reach)
+        {
+            float a = (float)random.NextDouble() * Mathf.PI * 2f, r = reach * Mathf.Sqrt((float)random.NextDouble());
+            return new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+        }
+    }
+}

@@ -98,7 +98,7 @@ namespace SomethingWaits.DebugTools.Editor
         {
             var hide = Picture.Load("resident_skin").Around(p, n, 0.62f);
             var bark = Picture.Load("resident_bark").Around(p, n, 0.50f);
-            var s = new Surface(hide * new Color(0.96f, 0.89f, 0.88f), hide.grayscale * 0.0060f + Lumps(p, 70f) * 0.0008f, 0.34f + 0.16f * hide.grayscale);
+            var s = new Surface(hide * new Color(0.96f, 0.89f, 0.88f), hide.grayscale * 0.0060f + Lumps(p, 70f) * 0.0008f, 0.17f + 0.16f * hide.grayscale);
             s = Surface.Lerp(s, new Surface(bark * 1.05f, bark.grayscale * 0.0150f, 0.16f + 0.2f * (1f - bark.grayscale)), Bark(p) * 0.92f);
             float wound = Wound(p);
             var raw = new Surface(hide * new Color(0.74f, 0.34f, 0.30f), hide.grayscale * 0.0050f + Lumps(p, 110f) * 0.0022f, 0.56f);
@@ -142,7 +142,7 @@ namespace SomethingWaits.DebugTools.Editor
             s = Surface.Lerp(s, new Surface(bark, bark.grayscale * 0.013f, 0.2f), crust * 0.7f);
             return s.Tinted(new Color(0.34f, 0.20f, 0.18f), Smooth(0.70f, 0.2f, ao) * 0.9f);
 
-            void Draw(Color c, float w) => s = Surface.Lerp(s, new Surface(Color.Lerp(c, new Color(c.grayscale, c.grayscale, c.grayscale) * new Color(0.98f, 0.95f, 0.90f), 0.30f), c.grayscale * 0.0075f, 0.38f), w * 0.97f);
+            void Draw(Color c, float w) => s = Surface.Lerp(s, new Surface(Color.Lerp(c, new Color(c.grayscale, c.grayscale, c.grayscale) * new Color(0.98f, 0.95f, 0.90f), 0.30f), c.grayscale * 0.0075f, 0.27f), w * 0.97f);
         }
 
         private static Surface Eye(Vector3 p, Vector3 n, float ao)
@@ -208,6 +208,9 @@ namespace SomethingWaits.DebugTools.Editor
                 float dy = q.y - Line(q.x), back = q.z - 0.048f, corner = Mathf.Max(0f, Mathf.Abs(q.x) - 0.027f);
                 float a = Mathf.Atan2(dy, back - corner * 1.6f) / Mathf.PI; // -1…1: 0 justo en los labios
                 float w = a < 0f ? 1f - 0.5f * Smooth(0f, 1f, -a) : 0.5f * Smooth(0f, 1f, a);
+                // Hacia las comisuras los dos labios se juntan: si no, la boca se abre como un cajón.
+                float lip = Mathf.Sqrt(Mathf.Clamp01(1f - q.x * q.x / (0.0285f * 0.0285f)));
+                w = Mathf.Lerp(0.45f, w, Mathf.Max(lip, Smooth(0.004f, 0.034f, Mathf.Abs(dy))));
                 return w * Smooth(-0.030f, 0.028f, q.z) * Smooth(0.205f, 0.150f, q.y);
             };
             skin.AddPainted(atlas, (p, n, ao) =>
@@ -403,7 +406,8 @@ namespace SomethingWaits.DebugTools.Editor
             skin.Influence = (p, b) =>
             {
                 if (b < left) return 1f;
-                return b >= right ? Smooth(0.22f, 0.40f, p.x - Smooth(1.0f, 1.5f, p.y) * 0.04f + (p.y < 1.25f ? 0.10f : 0f)) : Smooth(0.24f, 0.36f, -p.x);
+                // Manda la pieza en la que está el punto: el costado no se va con el brazo.
+                return Smooth(-0.020f, 0.060f, torso(p) - (b >= right ? arm(p) : frail(p)));
             };
             skin.AddPainted(atlas, (p, n, ao) => Surface.Lerp(Skin(p, n, ao), Flesh(p, n, ao), Smooth(0.014f, 0.004f, Mathf.Abs(gashes(p)))), Naked, Box(V(-0.93f, 0.02f, -0.37f), V(0.76f, 2.03f, 0.57f)), 0.0098f,
                 hips, spine, chest, neck, head, left, left + 1, left + 2, right, right + 1, right + 2);

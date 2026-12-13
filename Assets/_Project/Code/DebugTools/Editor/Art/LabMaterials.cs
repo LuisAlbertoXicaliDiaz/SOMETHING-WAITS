@@ -22,7 +22,7 @@ namespace SomethingWaits.DebugTools.Editor
         public static Material CreatureTooth, CorpseSkin, Flesh, Sheet, BodyBag;
         public static Material ObserverSkin, ObserverFlesh, ObserverEye, ObserverTooth, ObserverNail;
         public static Material GuestSkin, GuestGown, GuestHair, GuestEye, GuestPupil, GuestTooth, GuestLip, GuestBruise, GuestThroat, GuestFace, GuestRobe, GuestHand, GuestNail, GuestStrand;
-        public static Material ClimberEye, ClimberTooth, ClimberClaw, ClimberDrool, ResidentIron, ResidentCopper;
+        public static Material ClimberEye, ClimberTooth, ClimberClaw, ClimberDrool, ResidentIron, ResidentCopper, GoatFur, GoatMane, GoatBlood;
         public static Material DecalPool, DecalSmear, DecalSplat, DecalHands, DecalClaws, Dust;
         public static Material Leaf, LeafDry, Soil, GlowViolet;
 
@@ -123,6 +123,9 @@ namespace SomethingWaits.DebugTools.Editor
             ClimberDrool = Transparent("ClimberDrool", new Color(0.80f, 0.78f, 0.72f, 0.45f));
             ResidentIron = Plain("ResidentIron", new Color(0.20f, 0.135f, 0.10f), 0.38f);
             ResidentCopper = Plain("ResidentCopper", new Color(0.27f, 0.175f, 0.115f), 0.58f);
+            GoatFur = Plain("GoatFur", new Color(0.16f, 0.14f, 0.115f), 0.12f);
+            GoatMane = Plain("GoatMane", new Color(0.46f, 0.43f, 0.38f), 0.12f);
+            GoatBlood = Plain("GoatBlood", new Color(0.115f, 0.018f, 0.014f), 0.55f);
             DecalPool = Decal("decal_pool", 0.93f);
             DecalSmear = Decal("decal_smear", 0.70f);
             DecalSplat = Decal("decal_splat", 0.65f);

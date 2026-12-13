@@ -72,7 +72,7 @@ namespace SomethingWaits.DebugTools.Editor
             RegisterNetworkPrefab(pickup);
             var prefab = BuildPlayerPrefab(settings, pickup);
             var tracker = BuildTrackerPrefab();
-            BuildRoster(("rastreador", tracker), ("huesped", BuildGuestPrefab()), ("observador", BuildObserverPrefab()), ("trepador", BuildClimberPrefab()));
+            BuildRoster(("rastreador", tracker), ("huesped", BuildGuestPrefab()), ("observador", BuildObserverPrefab()), ("trepador", BuildClimberPrefab()), ("residente", BuildResidentPrefab()), ("cabrio", BuildGoatPrefab()));
             BuildNetworkTestScene(prefab, pickup);
             BuildClimbScene(prefab);
             BuildLabScene(prefab, pickup);

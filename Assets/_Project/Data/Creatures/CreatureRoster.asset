@@ -25,3 +25,9 @@ MonoBehaviour:
   - Id: trepador
     Prefab: {fileID: 2505921653140376819, guid: b2815301e95d5a1499a24225a87c9e19, type: 3}
     Weight: 1
+  - Id: residente
+    Prefab: {fileID: 7483962933491397077, guid: 0aa8473887a37f041ad454e67ffc9c23, type: 3}
+    Weight: 1
+  - Id: cabrio
+    Prefab: {fileID: 2848095894284705596, guid: 49ff3a5ef40df6040a01c45a04538d45, type: 3}
+    Weight: 1

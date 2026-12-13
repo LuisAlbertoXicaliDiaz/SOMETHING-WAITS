@@ -27,6 +27,7 @@ namespace SomethingWaits.Creatures.Core
         private Light glare;
         private Camera view;
         private Light[] lights;
+        private float[] powers;
         private Renderer[] own = System.Array.Empty<Renderer>();
         private Color baseBackground;
         private CameraClearFlags baseClear;
@@ -42,6 +43,11 @@ namespace SomethingWaits.Creatures.Core
         protected abstract AudioClip Scream { get; }
         /// <summary>Color de la luz que le da en la cara.</summary>
         protected virtual Color Glare => new Color(1f, 0.80f, 0.68f);
+
+        /// <summary>Más allá de esto, negro (m).</summary>
+        protected virtual float Depth => 0.95f;
+        /// <summary>Dónde está esa luz respecto a los ojos. Si toca el cuerpo, lo quema.</summary>
+        protected virtual Vector3 GlareAt => new(0.16f, -0.30f, 0.12f);
 
         /// <summary>
         /// Coloca la cara delante de los ojos. rush 0→1 al llegar de golpe; press 0→1 mientras aguanta; t, segundos con la cara encima.
@@ -107,7 +113,8 @@ namespace SomethingWaits.Creatures.Core
             clock = 0f;
             faced = false;
             ThreatSense.IsScaring = true;
-            lights = camera.GetComponentsInChildren<Light>();
+            lights = camera.GetComponentsInChildren<Light>(true);
+            powers = System.Array.ConvertAll(lights, l => l.intensity);
             body.updateWhenOffscreen = true;
             ducked = true;
             AudioMix.Duck = DuckLevel;
@@ -128,6 +135,7 @@ namespace SomethingWaits.Creatures.Core
                 view.clearFlags = baseClear;
                 view.backgroundColor = baseBackground;
             }
+            for (int i = 0; i < lights.Length; i++) if (lights[i] != null) lights[i].intensity = powers[i];
             foreach (var r in own) if (r != null) r.forceRenderingOff = false;
             own = System.Array.Empty<Renderer>();
             if (body != null) body.updateWhenOffscreen = false;
@@ -168,7 +176,7 @@ namespace SomethingWaits.Creatures.Core
                 glare.color = Glare;
                 glare.shadows = LightShadows.None;
                 // La sala desaparece: solo quedan la cara y la oscuridad. Tampoco estorban las manos.
-                view.farClipPlane = 0.95f;
+                view.farClipPlane = Depth;
                 view.clearFlags = CameraClearFlags.SolidColor;
                 view.backgroundColor = Color.black;
                 own = view.GetComponentsInChildren<Renderer>();
@@ -176,14 +184,14 @@ namespace SomethingWaits.Creatures.Core
             }
             ThreatSense.Blackout = 0f;
             var eye = view.transform;
-            // A esta distancia su propia linterna lo quemaría todo: se atenúa, solo aquí y ahora.
-            foreach (var l in lights) if (l != null) l.intensity *= 0.05f;
+            // La linterna va más de medio metro por delante de los ojos: ahora mismo toca a la criatura y la quemaría. Solo aquí y ahora.
+            foreach (var l in lights) if (l != null) l.intensity = 0f;
             float rush = 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 0.13f), 3f), press = Mathf.Clamp01((t - 0.13f) / (FaceSeconds - 0.13f));
             ShowFace(eye, rush, press, t);
             // Dos embestidas más mientras grita, y la vista que no para quieta.
             float lunge = Lunge(t - 0.55f) + Lunge(t - 1.10f), hard = Mathf.Lerp(1f, 0.45f, press) + lunge;
             eye.localRotation *= Quaternion.Euler((Mathf.PerlinNoise(t * 24f, 1f) - 0.5f) * 5.5f * hard, (Mathf.PerlinNoise(t * 24f, 5f) - 0.5f) * 5.5f * hard, (Mathf.PerlinNoise(t * 17f, 9f) - 0.5f) * 12f * hard);
-            glare.transform.position = eye.position + eye.up * -0.30f + eye.right * 0.16f + eye.forward * 0.12f;
+            glare.transform.position = eye.TransformPoint(GlareAt);
             glare.intensity = (1.05f + 0.5f * lunge) * (Mathf.PerlinNoise(t * 26f, 3f) > 0.34f ? 1f : 0.15f);
             view.fieldOfView = baseFov - 14f * rush - 12f * lunge;
         }

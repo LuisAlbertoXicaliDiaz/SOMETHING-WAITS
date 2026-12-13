@@ -19,7 +19,8 @@
         "SomethingWaits.Creatures.Guest",
         "SomethingWaits.Creatures.Observer",
         "SomethingWaits.Creatures.Climber",
-        "SomethingWaits.Creatures.Resident"
+        "SomethingWaits.Creatures.Resident",
+        "SomethingWaits.Creatures.Goat"
     ],
     "includePlatforms": [
         "Editor"

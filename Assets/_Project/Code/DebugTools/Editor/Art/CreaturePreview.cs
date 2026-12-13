@@ -12,6 +12,8 @@ namespace SomethingWaits.DebugTools.Editor
 
         public static void Resident() => Shoot("residente", r => ResidentFactory.Build(r, out _, out _), new Vector3(0f, 1.05f, 0f), 5.4f, new Vector3(0f, 1.70f, 0.40f), 1.15f, 26f);
 
+        public static void Goat() => Shoot("cabrio", r => GoatFactory.Build(r, out _, out _), new Vector3(0f, 1.15f, 0f), 5.8f, new Vector3(0f, 2.0f, 0.45f), 1.6f, 26f);
+
         private static void Shoot(string name, Func<Transform, GameObject> build, Vector3 middle, float away, Vector3 face, float near, float fov)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

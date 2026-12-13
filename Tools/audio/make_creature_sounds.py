@@ -185,3 +185,31 @@ both("trepador", 49, mix(2.3, (HIT_BRIGHT, 0.9, 0), (HIT_PULSE, 0.9, 0), (boom(1
     (sat(pitch(SHRILL, 0.92, 0.16), 3), 1.1, 0.0), (sat(pitch(HOARSE[::-1], 1.18, -0.1), 3), 0.8, 0.02), (growl(sat(pitch(SCREAM2, 0.63), 3), 52, 0.9), 1.0, 0.0),
     (clicks(2.2, 46, 24), 0.9, 0.05), (sat(pitch(SHRILL, 1.28, -0.22), 2), 0.6, 0.75), (ring(sat(pitch(LONG, 1.2), 2), 139, 0.5), 0.6, 0.3)), (HIT_BRIGHT, SHRILL))
 save("trepador_huida", edge(loud(reverb(eq(mix(1.6, (sat(pitch(SHRILL, 1.25, -0.28), 3), 1.0, 0.0), (growl(sat(pitch(HOARSE, 1.35, -0.2), 3), 61, 0.85), 0.8, 0.0), (clicks(1.4, 60, 18, 1500), 0.8, 0.1)), (80, -6), (500, 0), (2500, 3), (7000, -6)), 0.7, 0.22), -12), 0.003, 0.5))
+
+# ---- Residente: enorme, grave, con metal y tuberia. Brama ----
+def duct(x, hz=88):
+    """Como si sonara dentro de una tuberia: resonancias estrechas."""
+    f = np.fft.rfftfreq(len(x), 1 / SR); g = sum(1 / (1 + ((f - hz * k) / (6 + 2.5 * k)) ** 2) for k in (1, 2, 3, 5, 7, 11))
+    y = np.fft.irfft(np.fft.rfft(x) * g, len(x)); return y / (np.abs(y).max() + 1e-9)
+
+both("residente", 24, mix(2.3, (HIT_METAL, 1.0, 0), (HIT_DARK, 1.0, 0), (boom(1.8, 72, 27, 2.4), 1.0, 0),
+    (monster(ROAR, 0.44, 17), 1.2, 0.0), (monster(HOWL, 0.40, 21), 1.0, 0.02), (monster(BEAST2, 0.50, 15), 0.9, 0.0), (duct(monster(LONG, 0.36, 28), 96), 0.9, 0.05), (sat(pitch(BLARE, 0.46), 3), 0.7, 0.9)), (HIT_METAL, ROAR))
+bellow = mix(2.2, (monster(ROAR, 0.42, 16), 1.0, 0.0), (monster(HOWL2, 0.38, 19), 0.8, 0.05), (duct(monster(BEAST, 0.45, 14)), 0.9, 0.0), (boom(1.4, 60, 30, 2.5), 0.6, 0.0))
+save("residente_aviso", edge(loud(reverb(eq(bellow, (50, 1), (180, 3), (900, 0), (3000, -6), (8000, -22)), 1.1, 0.30, 1400), -11), 0.05, 0.8))
+
+# ---- Cabrio: balido sintetico, sin grabaciones. Timbre nasal y vibrato rapido de cabra, nunca de persona ----
+def bleat(seconds, f0, trem=10.5, depth=0.75, fall=0.12, open_at=0.10):
+    n = int(seconds * SR); t = np.arange(n) / SR; u = t / seconds
+    rate = trem * (1 + 0.12 * np.sin(2 * np.pi * 0.9 * t)); ph = np.cumsum(rate) / SR
+    quake = 0.5 + 0.5 * np.sin(2 * np.pi * ph); f = f0 * (1 + 0.10 * np.minimum(t / 0.12, 1) - fall * u + 0.045 * (quake - 0.5) + 0.006 * np.interp(t, np.arange(0, seconds + 0.02, 0.01), rng.uniform(-1, 1, len(np.arange(0, seconds + 0.02, 0.01)))))
+    p = np.cumsum(f) / SR; saw = 2 * (p % 1) - 1; src = np.sign(saw) * np.abs(saw) ** 0.6 + 0.25 * rng.uniform(-1, 1, n)
+    spec = np.fft.rfft(src); fr = np.fft.rfftfreq(n, 1 / SR)
+    body = sum(g / (1 + ((fr - c) / w) ** 2) for c, w, g in ((780, 130, 1.0), (1650, 190, 0.9), (2900, 260, 0.6), (4100, 400, 0.25))) + 0.02
+    y = np.fft.irfft(spec * body, n); y /= np.abs(y).max() + 1e-9
+    return edge(y * (1 - depth + depth * quake ** 1.4), open_at, seconds * 0.25)
+
+save("cabrio_balido", edge(loud(reverb(eq(mix(1.7, (bleat(1.15, 215, 9.5), 1.0, 0.0), (pitch(bleat(0.9, 215, 9), 0.5), 0.5, 0.0)), (80, -8), (300, 0), (2500, 1), (7000, -10)), 1.2, 0.30), -14), 0.02, 0.6))
+goat = mix(2.2, (sat(bleat(1.5, 262, 11.5, 0.8), 2.5), 1.0, 0.0), (sat(pitch(bleat(1.1, 250, 13), 0.55), 3), 0.9, 0.0), (growl(sat(pitch(bleat(0.9, 240, 9), 0.33), 3), 27), 0.8, 0.02))
+save("cabrio_aviso", edge(loud(reverb(eq(goat, (60, 1), (250, 2), (1500, 2), (3500, 0), (8000, -10)), 1.0, 0.24), -11), 0.006, 0.6))
+both("cabrio", 33, mix(2.3, (HIT_DARK, 0.9, 0), (HIT_BRIGHT, 0.9, 0), (boom(1.2, 88, 34, 3), 1.0, 0),
+    (sat(bleat(1.9, 300, 14, 0.7, 0.05, 0.004), 4), 1.2, 0.0), (sat(bleat(1.7, 222, 12, 0.6, -0.15, 0.004), 4), 0.9, 0.03), (sat(pitch(bleat(1.0, 260, 16, 0.6, 0.1, 0.004), 0.5), 4), 1.1, 0.0), (monster(BEAST2, 0.58, 23), 0.8, 0.0), (sat(bleat(1.0, 410, 17, 0.8, 0.3, 0.004), 3), 0.6, 0.95)), (HIT_DARK, bleat(0.8, 240, 12)))

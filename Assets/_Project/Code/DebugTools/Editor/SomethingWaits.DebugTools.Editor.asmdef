@@ -19,6 +19,7 @@
         "SomethingWaits.Creatures.Observer",
         "SomethingWaits.Creatures.Climber",
         "SomethingWaits.Creatures.Resident",
+        "SomethingWaits.Creatures.Goat",
         "Unity.AI.Navigation"
     ],
     "includePlatforms": [

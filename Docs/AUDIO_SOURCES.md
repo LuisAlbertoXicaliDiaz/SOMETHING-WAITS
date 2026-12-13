@@ -20,3 +20,9 @@ Sustituto seguro: grabaciones propias (gritos, gruñidos, risas y golpes con el 
 `<criatura>_captura_golpe.wav` y `<criatura>_captura_grito.wav` salen de `_golpe` y `_grito` con más distorsión y volumen. Tienen **el mismo origen y los mismos permisos pendientes**. Se regeneran solos con el tercer argumento del script: `captura`.
 
 Los `_golpe` y `_grito` anteriores ya no suenan en el juego, pero siguen en el repositorio: son la entrada del script y no se borran sin acordarlo.
+
+## Trepador, Residente y Cabrío (2026-12-13)
+
+- `trepador_*` y `residente_*` mezclan las mismas fuentes: **mismos permisos pendientes**.
+- `cabrio_balido` y `cabrio_aviso` son sintéticos, sin grabaciones: no tienen permisos de terceros.
+- `cabrio_captura_golpe` usa síntesis y 99Sounds. `cabrio_captura_grito` añade una capa de sonidosKMD: **sin confirmar**.

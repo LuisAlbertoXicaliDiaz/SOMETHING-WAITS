@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbe9c1d08f52ff14280c8b33bd6fcf23, type: 3}
+  m_Name: Goat
+  m_EditorClassIdentifier: SomethingWaits.Creatures.Goat::SomethingWaits.Creatures.Goat.GoatDefinition
+  ViewDistance: 15
+  ViewHalfAngle: 60
+  PeripheralHalfAngle: 140
+  TouchDistance: 1.8
+  CertaintySeconds: {x: 0.35, y: 2.4}
+  AttentionDecay: 0.4
+  WitnessSeconds: 0.8
+  HideoutMemorySeconds: 0
+  HearingThreshold: 2
+  WallTransmission: 0.6
+  SmellRadius: 0
+  BloodRadius: 45
+  BloodSeconds: 150
+  AttackDistance: 1.5
+  StrikeReach: 1.95
+  LungeSpeed: 5
+  LungeFraction: 0.6
+  MaxLatencyGrace: 0.15
+  DoorSecondsCalm: 2.2
+  DoorSecondsChasing: 1.2
+  DoorSecondsRetreating: 0.6
+  SealRadius: 0
+  LeakedLightDistance: 9
+  LitDistance: 14
+  SmotherRadius: 13
+  SmotherSeconds: 7
+  ObservedDistance: 0
+  ObservedInDarkDistance: 4.5
+  ObserverHalfAngle: 48
+  FeedSeconds: {x: 11, y: 20}
+  FeedHearing: 9
+  FeedNotice: 6
+  BloodDelay: 25
+  RoamSpeed: 1.5
+  InvestigateSpeed: 2.3
+  ChaseSpeed: 3.7
+  ChargeSpeed: 8.5
+  AlertSeconds: 1.3
+  CoilSeconds: 0.8
+  AimFraction: 0.7
+  ChargeRange: 12
+  ChargeDistance: 15
+  ChargeHalfWidth: 0.8
+  SkidSeconds: 1.2
+  StunSeconds: 3.5
+  HitRecoverSeconds: 1.2
+  MaxCharges: 3
+  LoseSightSeconds: 4
+  SearchSeconds: 8
+  RestSeconds: 9

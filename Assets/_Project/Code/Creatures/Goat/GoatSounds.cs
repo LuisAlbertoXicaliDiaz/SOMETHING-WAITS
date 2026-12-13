@@ -1,0 +1,55 @@
+using SomethingWaits.World;
+using UnityEngine;
+
+namespace SomethingWaits.Creatures.Goat
+{
+    /// <summary>
+    /// Sonidos del Cabrío: pezuñas que se oyen venir, masticar, rascar y un balido. El balido es sintético y de cabra:
+    /// no imita a una persona ni pide ayuda (C-03).
+    /// </summary>
+    public static class GoatSounds
+    {
+        private const float Tau = 2f * Mathf.PI;
+        private static AudioClip hoof, scrape, chew, snort, crash;
+
+        public static AudioClip Hoof => hoof ??= ProceduralSounds.Soft("goat_hoof", 0.22f, 0.85f, 3600f, (t, i) =>
+        {
+            // Dos dedos: dos golpes casi juntos.
+            float u = Mathf.Max(0f, t - 0.016f), b = t > 0.016f ? 0.7f : 0f;
+            return (Mathf.Sin(Tau * 610f * t) * 0.7f + Mathf.Sin(Tau * 1130f * t) * 0.4f + ProceduralSounds.Noise(i) * 0.5f) * Mathf.Exp(-t * 75f) + b * (Mathf.Sin(Tau * 720f * u) + 0.4f * Mathf.Sin(Tau * 1390f * u)) * Mathf.Exp(-u * 70f) + 0.5f * Mathf.Sin(Tau * 95f * t) * Mathf.Exp(-t * 30f);
+        }, 0.001f);
+
+        /// <summary>Rasca el suelo: el aviso de que va a embestir.</summary>
+        public static AudioClip Scrape => scrape ??= ProceduralSounds.Soft("goat_scrape", 0.38f, 0.85f, 4200f, (t, i) =>
+            ProceduralSounds.Noise(i) * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.36f)) * (0.55f + 0.45f * Mathf.Sin(Tau * 64f * t)) + Mathf.Sin(Tau * (900f - 1100f * t) * t) * 0.22f * Mathf.Exp(-t * 9f), 0.006f);
+
+        public static AudioClip Chew => chew ??= ProceduralSounds.Soft("goat_chew", 2.6f, 0.6f, 1900f, (t, i) =>
+        {
+            float a = 0f;
+            for (int k = 0; k < 5; k++)
+            {
+                float u = t - 0.08f - k * 0.49f - 0.05f * ProceduralSounds.Noise(k * 977 + 5);
+                if (u < 0f || u > 0.3f) continue;
+                float crack = ProceduralSounds.Noise(i / 240 + k * 31) > 0.55f ? 1f : 0.12f;
+                a += ProceduralSounds.Noise(i) * crack * Mathf.Exp(-u * 13f) + 0.5f * Mathf.Sin(Tau * (170f - 190f * u) * u) * Mathf.Exp(-u * 20f);
+            }
+            return a;
+        }, 0.02f);
+
+        public static AudioClip Snort => snort ??= ProceduralSounds.Soft("goat_snort", 0.7f, 0.7f, 1700f, (t, i) =>
+            ProceduralSounds.Noise(i) * Mathf.Exp(-Mathf.Pow((t - 0.12f) * 7f, 2f)) * (0.5f + 0.5f * Mathf.Abs(Mathf.Sin(Tau * 21f * t))), 0.01f);
+
+        /// <summary>Los cuernos contra la pared.</summary>
+        public static AudioClip Crash => crash ??= ProceduralSounds.Soft("goat_crash", 1.3f, 0.97f, 3200f, (t, i) =>
+            1.1f * Mathf.Sin(Tau * (46f + 60f * Mathf.Exp(-t * 22f)) * t) * Mathf.Exp(-t * 6f) + ProceduralSounds.Noise(i) * Mathf.Exp(-t * 26f) + 0.5f * Mathf.Sin(Tau * 430f * t) * Mathf.Exp(-t * 24f)
+            + ProceduralSounds.Noise(i) * (ProceduralSounds.Noise(i / 170) > 0.5f ? 0.45f : 0.03f) * Mathf.Exp(-t * 4f), 0.001f);
+
+        public static AudioClip Bleat => SoundFiles.Get("cabrio_balido");
+        /// <summary>Bala antes de ir a por alguien.</summary>
+        public static AudioClip Warning => SoundFiles.Get("cabrio_aviso");
+        public static AudioClip Roar => SoundFiles.Get("cabrio_captura_golpe");
+        public static AudioClip Scream => SoundFiles.Get("cabrio_captura_grito");
+
+        public static void Prewarm() => _ = (Hoof, Scrape, Chew, Snort, Crash, Bleat, Warning, Roar, Scream);
+    }
+}
