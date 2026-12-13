@@ -168,6 +168,7 @@ namespace SomethingWaits.UI
         {
             if (page == Page.Main && next != Page.Main) sourceMenuFocus = next == Page.Host ? 0 : next == Page.Join ? 1 : 2;
             page = page == next ? Page.Main : next;
+            if (page == Page.Options) OptionsPanel.ResetFocus(); // como desde la pausa: primera pestaña y primera fila
             status = null;
             HudSkin.ResetFocus(page == Page.Host || page == Page.Join ? 4 : page == Page.Main ? sourceMenuFocus : 0);
             GUI.FocusControl(null);

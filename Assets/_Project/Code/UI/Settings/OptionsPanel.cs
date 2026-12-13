@@ -12,48 +12,40 @@ namespace SomethingWaits.UI
         private static int tab;
         private static int resolution = -1;
         private static int window = -1;
-        private static int focusIndex, controlIndex, tabFrame = -1;
+        private static int focusIndex, controlIndex, navFrame = -1;
         private static int submitFrame = -1;
-        private static float nextRepeat;
-        private static float nextHorizontalRepeat;
         private static int pendingHorizontal;
-        private static int verticalDirection, horizontalDirection;
+        private static bool pendingRepeat, inputPass;
+        private static HeldDirection vertical, horizontal;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetInputState() { focusIndex = controlIndex = 0; tabFrame = submitFrame = -1; nextRepeat = nextHorizontalRepeat = 0f; pendingHorizontal = verticalDirection = horizontalDirection = 0; }
+        private static void ResetInputState() { focusIndex = controlIndex = 0; navFrame = submitFrame = -1; pendingHorizontal = 0; pendingRepeat = inputPass = false; vertical.Reset(); horizontal.Reset(); }
 
-        public static void ResetFocus() { focusIndex = 0; pendingHorizontal = 0; tab = 0; }
+        /// <summary>Primera pestaña y primera fila. La pulsación que abrió el panel no cuenta como aceptar dentro de él.</summary>
+        public static void ResetFocus() { focusIndex = 0; pendingHorizontal = 0; tab = 0; submitFrame = Time.frameCount; }
 
         public static void Draw(Rect area)
         {
-            if (tabFrame != Time.frameCount)
-            {
-                if (ControlInput.MenuPressed("Previous")) { tab = (tab + Tabs.Length - 1) % Tabs.Length; tabFrame = Time.frameCount; ControlInput.BlockGameplayThisFrame(); }
-                else if (ControlInput.MenuPressed("Next")) { tab = (tab + 1) % Tabs.Length; tabFrame = Time.frameCount; ControlInput.BlockGameplayThisFrame(); }
-            }
+            // Mando y teclado se leen una vez por fotograma y solo al pintar: nunca durante Layout,
+            // así que tampoco se cambia la resolución en mitad del cálculo del diseño.
+            inputPass = Event.current.type == EventType.Repaint && navFrame != Time.frameCount;
+            if (inputPass) ReadNavigation();
             controlIndex = 0;
-            float now = Time.unscaledTime;
-            Vector2 nav = ControlInput.Navigate;
-            int currentVertical = nav.y < -0.55f ? 1 : nav.y > 0.55f ? -1 : 0;
-            if (currentVertical != 0 && (currentVertical != verticalDirection || now >= nextRepeat))
-            {
-                focusIndex = Mathf.Max(0, focusIndex + currentVertical);
-                nextRepeat = now + (currentVertical == verticalDirection ? 0.12f : 0.35f);
-                ControlInput.BlockGameplayThisFrame();
-            }
-            verticalDirection = currentVertical;
-            int currentHorizontal = nav.x > 0.55f ? 1 : nav.x < -0.55f ? -1 : 0;
-            pendingHorizontal = currentHorizontal != 0 && (currentHorizontal != horizontalDirection || now >= nextHorizontalRepeat) ? currentHorizontal : 0;
-            if (pendingHorizontal != 0) nextHorizontalRepeat = now + (currentHorizontal == horizontalDirection ? 0.12f : 0.35f);
-            horizontalDirection = currentHorizontal;
             HudSkin.Rect(area, new Color(0.03f, 0.037f, 0.042f, 0.90f));
             HudSkin.Rect(new Rect(area.x, area.y, HudSkin.S(2), area.height), new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.55f));
             float pad = HudSkin.S(34), x = area.x + pad, w = area.width - pad * 2f, y = area.y + HudSkin.S(26);
 
-            float tw = w / Tabs.Length;
+            // Con mando, a los lados de las pestañas, los botones que las cambian.
+            float hint = ControlInput.IsGamepad ? HudSkin.S(46) : 0f;
+            if (hint > 0f)
+            {
+                GUI.Label(new Rect(x, y, hint, HudSkin.S(40)), ControlInput.Button("Previous"), HudSkin.Label(14, HudSkin.TextDim, TextAnchor.MiddleLeft, bold: true));
+                GUI.Label(new Rect(x + w - hint, y, hint, HudSkin.S(40)), ControlInput.Button("Next"), HudSkin.Label(14, HudSkin.TextDim, TextAnchor.MiddleRight, bold: true));
+            }
+            float tw = (w - hint * 2f) / Tabs.Length;
             for (int i = 0; i < Tabs.Length; i++)
             {
-                var r = new Rect(x + i * tw, y, tw, HudSkin.S(40));
+                var r = new Rect(x + hint + i * tw, y, tw, HudSkin.S(40));
                 bool on = i == tab, over = r.Contains(Event.current.mousePosition);
                 GUI.Label(r, Tabs[i], HudSkin.Label(19, on ? HudSkin.Accent : over ? HudSkin.Text : HudSkin.TextDim, TextAnchor.MiddleLeft, bold: on));
                 HudSkin.Rect(new Rect(r.x, r.yMax, tw, HudSkin.S(on ? 2 : 1)), on ? HudSkin.Accent : new Color(1f, 1f, 1f, 0.10f));
@@ -65,6 +57,23 @@ namespace SomethingWaits.UI
             else if (tab == 1) Sound(row);
             else Controls(row);
             if (controlIndex > 0) focusIndex = Mathf.Clamp(focusIndex, 0, controlIndex - 1);
+            pendingHorizontal = 0; // si ninguna fila lo ha usado, no pasa al fotograma siguiente
+        }
+
+        private static void ReadNavigation()
+        {
+            navFrame = Time.frameCount;
+            if (ControlInput.MenuPressed("Previous")) { tab = (tab + Tabs.Length - 1) % Tabs.Length; ControlInput.BlockGameplayThisFrame(); }
+            else if (ControlInput.MenuPressed("Next")) { tab = (tab + 1) % Tabs.Length; ControlInput.BlockGameplayThisFrame(); }
+            float now = Time.unscaledTime;
+            Vector2 nav = ControlInput.Navigate;
+            int step = vertical.Update(nav.y < -0.55f ? 1 : nav.y > 0.55f ? -1 : 0, now, out _);
+            if (step != 0)
+            {
+                focusIndex = Mathf.Max(0, focusIndex + step);
+                ControlInput.BlockGameplayThisFrame();
+            }
+            pendingHorizontal = horizontal.Update(nav.x > 0.55f ? 1 : nav.x < -0.55f ? -1 : 0, now, out pendingRepeat);
         }
 
         private static void Graphics(Rows row)
@@ -82,7 +91,6 @@ namespace SomethingWaits.UI
             GraphicsPreferences.Brightness = row.Slider("Brillo", $"{GraphicsPreferences.Brightness:+0.0;-0.0;0.0}", GraphicsPreferences.Brightness, -1f, 1.5f);
             PlayerPreferences.FieldOfView = Mathf.Round(row.Slider("Campo de visión", $"{PlayerPreferences.FieldOfView:0}°", PlayerPreferences.FieldOfView, 55f, 95f));
             row.Space();
-            row.SuppressHorizontalRepeatForNextStep();
             Display(row);
             GraphicsPreferences.VSync = row.Toggle("Sincronización vertical", GraphicsPreferences.VSync);
             int limit = GraphicsPreferences.FrameLimits[GraphicsPreferences.FrameLimit];
@@ -112,7 +120,8 @@ namespace SomethingWaits.UI
                 if (resolution < 0) resolution = sizes.Length - 1;
             }
             if (window < 0) window = Screen.fullScreenMode == FullScreenMode.Windowed ? 2 : Screen.fullScreenMode == FullScreenMode.ExclusiveFullScreen ? 1 : 0;
-            int r = row.Step("Resolución", $"{sizes[resolution].x} × {sizes[resolution].y}", resolution, sizes.Length);
+            // Un paso por pulsación: mantener la dirección no recorre la lista ni encadena cambios de resolución.
+            int r = row.Step("Resolución", $"{sizes[resolution].x} × {sizes[resolution].y}", resolution, sizes.Length, repeats: false);
             int m = row.Step("Pantalla", new[] { "Completa sin bordes", "Completa", "Ventana" }[window], window, 3);
             if (r == resolution && m == window) return;
             resolution = r;
@@ -149,7 +158,6 @@ namespace SomethingWaits.UI
         {
             private readonly float x, w;
             private float y;
-            private bool suppressHorizontalRepeat;
             public Rows(float x, float y, float w) { this.x = x; this.y = y; this.w = w; }
 
             private Rect Next(float height = 38f, bool interactive = false)
@@ -165,7 +173,6 @@ namespace SomethingWaits.UI
             }
 
             public void Space() => y += HudSkin.S(12);
-            public void SuppressHorizontalRepeatForNextStep() => suppressHorizontalRepeat = true;
 
             private static Rect Right(Rect r) => new Rect(r.x + r.width * 0.50f, r.y, r.width * 0.50f, r.height);
             private static void Name(Rect r, string text) => GUI.Label(new Rect(r.x, r.y, r.width * 0.5f, r.height), text, HudSkin.Label(16, HudSkin.Text, TextAnchor.MiddleLeft));
@@ -177,7 +184,8 @@ namespace SomethingWaits.UI
                 GUI.Label(Right(r), value, HudSkin.Label(15, HudSkin.TextDim, TextAnchor.MiddleRight));
             }
 
-            public int Step(string label, string value, int index, int count)
+            /// <param name="repeats">Falso: mantener la dirección no repite; solo cuenta cada pulsación.</param>
+            public int Step(string label, string value, int index, int count, bool repeats = true)
             {
                 var r = Next(interactive: true);
                 Name(r, label);
@@ -190,10 +198,9 @@ namespace SomethingWaits.UI
                 int step = 0;
                 if (id == focusIndex)
                 {
-                    int horizontal = ConsumeHorizontal();
-                    if (!suppressHorizontalRepeat) step = horizontal;
+                    int horizontal = ConsumeHorizontal(out bool repeat);
+                    if (repeats || !repeat) step = horizontal;
                 }
-                suppressHorizontalRepeat = false;
                 if (step != 0) index = Mathf.Clamp(index + step, 0, count - 1);
                 if (id == focusIndex && SubmitOnce()) index = (index + 1) % count;
                 if (Arrow(left, "‹", index > 0)) index--;
@@ -227,7 +234,7 @@ namespace SomethingWaits.UI
                 HudSkin.Rect(new Rect(track.x + (track.width - knob * 0.5f) * k, track.center.y - knob * 0.5f, knob * 0.5f, knob), HudSkin.Text);
                 if (controlIndex - 1 == focusIndex)
                 {
-                    int step = ConsumeHorizontal();
+                    int step = ConsumeHorizontal(out _);
                     if (step != 0) value = Mathf.Clamp(value + step * (max - min) * 0.02f, min, max);
                 }
                 return GUI.HorizontalSlider(track, value, min, max, HudSkin.InvisibleTrack(track.height), HudSkin.InvisibleTrack(track.height));
@@ -242,20 +249,51 @@ namespace SomethingWaits.UI
                 return (focused && SubmitOnce()) || GUI.Button(hit, GUIContent.none, GUIStyle.none);
             }
 
-            private static int ConsumeHorizontal()
+            private static int ConsumeHorizontal(out bool repeat)
             {
                 int value = pendingHorizontal;
+                repeat = pendingRepeat;
                 pendingHorizontal = 0;
                 return value;
             }
 
             private static bool SubmitOnce()
             {
-                if (!ControlInput.SubmitPressed || submitFrame == Time.frameCount) return false;
+                if (!inputPass || !ControlInput.SubmitPressed || submitFrame == Time.frameCount) return false;
                 submitFrame = Time.frameCount;
                 ControlInput.BlockGameplayThisFrame();
                 return true;
             }
+        }
+    }
+
+    /// <summary>
+    /// Una dirección del mando o de las flechas: un paso al pulsarla y, si se mantiene, pasos repetidos tras una pausa.
+    /// Lógica pura, sin Unity: se prueba en EditMode.
+    /// </summary>
+    internal struct HeldDirection
+    {
+        public const float FirstDelay = 0.35f, RepeatDelay = 0.12f;
+
+        private int direction;
+        private float nextAt;
+
+        /// <param name="current">-1, 0 o 1 en este fotograma.</param>
+        /// <param name="repeat">El paso viene de mantener la dirección, no de una pulsación nueva.</param>
+        /// <returns>Paso de este fotograma: -1, 0 o 1.</returns>
+        public int Update(int current, float now, out bool repeat)
+        {
+            bool fresh = current != 0 && current != direction;
+            repeat = current != 0 && !fresh && now >= nextAt;
+            if (fresh || repeat) nextAt = now + (fresh ? FirstDelay : RepeatDelay);
+            direction = current;
+            return fresh || repeat ? current : 0;
+        }
+
+        public void Reset()
+        {
+            direction = 0;
+            nextAt = 0f;
         }
     }
 }
