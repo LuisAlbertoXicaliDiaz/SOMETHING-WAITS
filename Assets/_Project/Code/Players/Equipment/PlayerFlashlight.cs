@@ -1,7 +1,6 @@
 using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace SomethingWaits.Players
 {
@@ -85,11 +84,7 @@ namespace SomethingWaits.Players
         {
             if (!IsSpawned) return;
 
-            if (IsOwner && Cursor.lockState == CursorLockMode.Locked)
-            {
-                var kb = Keyboard.current;
-                if (kb != null && kb.fKey.wasPressedThisFrame) RequestToggle();
-            }
+            if (IsOwner && Cursor.lockState == CursorLockMode.Locked && !ControlInput.GameplayBlocked && ControlInput.Pressed("Flashlight")) RequestToggle();
 
             if (IsServer) ServerTick(Time.deltaTime);
             ApplyLight();

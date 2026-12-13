@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace SomethingWaits.Players
 {
@@ -47,10 +46,10 @@ namespace SomethingWaits.Players
             if (Time.time - diedAt < delaySeconds || ThreatSense.IsScaring) return;
 
             if (Watching == null || Watching.IsDead || !Watching.IsSpawned) Switch(1);
-            else if (Cursor.lockState == CursorLockMode.Locked && Mouse.current != null)
+            else if (Cursor.lockState == CursorLockMode.Locked && !ControlInput.GameplayBlocked)
             {
-                if (Mouse.current.leftButton.wasPressedThisFrame) Switch(1);
-                else if (Mouse.current.rightButton.wasPressedThisFrame) Switch(-1);
+                if (ControlInput.Pressed("SpectatorNext")) Switch(1);
+                else if (ControlInput.Pressed("SpectatorPrevious")) Switch(-1);
             }
             Follow();
         }

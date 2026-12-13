@@ -1,3 +1,4 @@
+using SomethingWaits.World;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -11,6 +12,7 @@ namespace SomethingWaits.Players
         public bool SprintHeld;
         public bool CrouchHeld;
         public bool InteractPressed;
+        public bool LookFromStick;
     }
 
     /// <summary>
@@ -24,6 +26,9 @@ namespace SomethingWaits.Players
         private InputAction sprint;
         private InputAction crouch;
         private InputAction interact;
+        private InputAction sprintToggle;
+        private bool sprintLatched;
+        private bool sprintMovementSeen;
 
         /// <summary>Si es false, devuelve entrada vacía (p. ej. con un menú abierto).</summary>
         public bool InputEnabled { get; set; } = true;
@@ -45,6 +50,7 @@ namespace SomethingWaits.Players
             sprint = actions.FindAction("Player/Sprint");
             crouch = actions.FindAction("Player/Crouch");
             interact = actions.FindAction("Player/Interact");
+            sprintToggle = actions.FindAction("Player/SprintToggle", false);
         }
 
         private void OnEnable()
@@ -55,14 +61,27 @@ namespace SomethingWaits.Players
         public PlayerInputFrame Read()
         {
             if (Simulated.HasValue) return Simulated.Value;
-            if (!InputEnabled || move == null) return default;
+            if (!InputEnabled || ControlInput.GameplayBlocked || move == null) return default;
             // Con el cursor liberado (Esc) no giramos la cámara para poder usar la interfaz.
             bool cursorLocked = Cursor.lockState == CursorLockMode.Locked;
+            Vector2 movement = move.ReadValue<Vector2>();
+            if (sprintToggle != null && sprintToggle.WasPressedThisFrame())
+            {
+                sprintLatched = !sprintLatched;
+                sprintMovementSeen = false;
+            }
+            if (sprintLatched && movement.sqrMagnitude >= 0.04f) sprintMovementSeen = true;
+            if (sprintLatched && sprintMovementSeen && movement.sqrMagnitude < 0.04f)
+            {
+                sprintLatched = false;
+                sprintMovementSeen = false;
+            }
             return new PlayerInputFrame
             {
-                Move = move.ReadValue<Vector2>(),
+                Move = movement,
                 Look = cursorLocked && look != null ? look.ReadValue<Vector2>() : Vector2.zero,
-                SprintHeld = sprint != null && sprint.IsPressed(),
+                LookFromStick = look != null && look.activeControl != null && look.activeControl.device is Gamepad,
+                SprintHeld = (sprint != null && sprint.IsPressed()) || sprintLatched,
                 CrouchHeld = crouch != null && crouch.IsPressed(),
                 InteractPressed = interact != null && interact.WasPressedThisFrame(),
             };
