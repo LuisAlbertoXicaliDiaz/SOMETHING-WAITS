@@ -43,10 +43,10 @@ namespace SomethingWaits.Creatures.Observer
         /// <summary>La cara se abre.</summary>
         public static AudioClip Rip => SoundFiles.Get("observador_abre");
 
-        public static AudioClip Roar => SoundFiles.Get("observador_golpe");
+        public static AudioClip Roar => SoundFiles.Get("observador_captura_golpe");
 
         /// <summary>La cara: metal y garganta cerrándose sobre ti.</summary>
-        public static AudioClip Scream => SoundFiles.Get("observador_grito");
+        public static AudioClip Scream => SoundFiles.Get("observador_captura_grito");
 
         /// <summary>Se lleva la luz.</summary>
         public static AudioClip Surge => surge ??= ProceduralSounds.Soft("observer_surge", 2.2f, 0.5f, 600f, (t, i) =>

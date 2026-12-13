@@ -67,10 +67,10 @@ namespace SomethingWaits.Creatures.Tracker
             (Saw(t * (100f - 26f * t)) * 0.4f + ProceduralSounds.Noise(i) * 0.25f * (Mathf.Sin(Tau * 31f * t) > 0.4f ? 1f : 0.1f)) * Mathf.Min(1f, t * 8f) * Mathf.Pow(1f - t / 1.6f, 1.5f), 0.03f);
 
         /// <summary>Al alcanzarte, justo antes del negro.</summary>
-        public static AudioClip Roar => SoundFiles.Get("rastreador_golpe");
+        public static AudioClip Roar => SoundFiles.Get("rastreador_captura_golpe");
 
         /// <summary>La cara: rugido y grito a la vez, con un golpe grave debajo.</summary>
-        public static AudioClip Scare => SoundFiles.Get("rastreador_grito");
+        public static AudioClip Scare => SoundFiles.Get("rastreador_captura_grito");
 
         public static void Prewarm() => _ = (Sniff, Breath, Rattle, Growl, Screech, Hiss, Hit, Bang, Step, Claws, Roar, Scare, Duct, Surge);
 

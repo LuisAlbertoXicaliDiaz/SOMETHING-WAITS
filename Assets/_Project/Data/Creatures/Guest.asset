@@ -24,7 +24,7 @@ MonoBehaviour:
   WallTransmission: 0.8
   SmellRadius: 0
   AttackDistance: 1.35
-  StrikeReach: 1.75
+  StrikeReach: 1.9
   DoorSecondsCalm: 2.2
   DoorSecondsChasing: 1.4
   DoorSecondsRetreating: 0.6
@@ -53,7 +53,7 @@ MonoBehaviour:
   LookAroundSeconds: {x: 1.2, y: 2.4}
   InspectSeconds: 2.8
   CutOffDistance: 8
-  WindUpSeconds: 0.65
+  WindUpSeconds: 0.45
   RecoverSeconds: 1.8
   LeaveSeconds: 14
   RoamPause: {x: 1.5, y: 4}

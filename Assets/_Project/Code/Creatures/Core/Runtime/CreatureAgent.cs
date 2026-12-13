@@ -14,7 +14,7 @@ namespace SomethingWaits.Creatures.Core
     [RequireComponent(typeof(NavMeshAgent))]
     public sealed class CreatureAgent : NetworkBehaviour, IBlocksDoors
     {
-        private const float SenseInterval = 0.1f;
+        private const float SenseInterval = 0.1f, StrikeInterval = 0.02f; // al atacar cuenta cada centésima
 
         [SerializeField] private CreatureDefinition definition;
         [Tooltip("Punto desde el que ve y oye.")]
@@ -107,7 +107,9 @@ namespace SomethingWaits.Creatures.Core
             senseTimer += dt;
             // Que la miren se comprueba en cada fotograma: reacciona al instante, no en el siguiente turno de pensar.
             bool observed = senses.IsObserved(Brain.IsVeiled, out float observer);
-            if (senseTimer >= SenseInterval || observed != percepts.Observed)
+            bool striking = Brain.State is CreatureState.Attack or CreatureState.Pounce;
+            if (striking) Brain.LatencyGrace = Mathf.Min(definition.MaxLatencyGrace, RoundTrip(Brain.TargetId));
+            if (senseTimer >= (striking ? StrikeInterval : SenseInterval) || observed != percepts.Observed)
             {
                 percepts = inDuct.Value ? senses.Blind() : senses.Sense(senseTimer, Brain, HasArrived(senseTimer));
                 percepts.Observed = observed;
@@ -236,6 +238,13 @@ namespace SomethingWaits.Creatures.Core
             }
             if (action == CreatureAction.Strike) Brain.OnStrikeResolved(ResolveStrike());
             ActedRpc(action);
+        }
+
+        /// <summary>Ida y vuelta hasta esa persona, en segundos. El propio host no tiene.</summary>
+        private float RoundTrip(ulong client)
+        {
+            if (client == NetworkManager.ServerClientId || !NetworkManager.ConnectedClients.ContainsKey(client)) return 0f;
+            return NetworkManager.NetworkConfig.NetworkTransport.GetCurrentRtt(client) / 1000f;
         }
 
         private bool ResolveStrike()

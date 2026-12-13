@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using SomethingWaits.Creatures.Guest;
 using SomethingWaits.Creatures.Observer;
@@ -10,8 +11,10 @@ using UnityEngine.TestTools;
 namespace SomethingWaits.Tests.PlayMode
 {
     /// <summary>Los gritos existen, son distintos y suenan fuerte. Si dan miedo, lo dice una persona.</summary>
-    public class SoundTests
+    public class SoundTests : HostSceneFixture
     {
+        protected override string SceneToLoad => LabCaptureTests.LabScene;
+
         private static float Loudness(AudioClip clip, float seconds)
         {
             var data = new float[Mathf.Min(clip.samples, (int)(seconds * clip.frequency)) * clip.channels];
@@ -30,9 +33,37 @@ namespace SomethingWaits.Tests.PlayMode
             foreach (var s in screams)
             {
                 Assert.Greater(s.length, 1.75f, s.name + " dura lo que la cara");
-                Assert.Greater(Loudness(s, 0.25f), -12f, s.name + " entra de golpe");
-                Assert.Greater(Loudness(s, 1f), -8.5f, s.name);
+                Assert.Greater(Loudness(s, 0.25f), -8f, s.name + " entra de golpe");
+                Assert.Greater(Loudness(s, 1f), -5.5f, s.name);
             }
+            foreach (var s in screams.Concat(new[] { TrackerSounds.Roar, GuestSounds.Roar, ObserverSounds.Roar }))
+            {
+                var data = new float[s.samples * s.channels];
+                s.GetData(data, 0);
+                Assert.Less(data.Max(Mathf.Abs), 0.95f, s.name + " no recorta");
+            }
+            // Aviso, rugido y captura son sonidos distintos, y la captura es la más fuerte.
+            CollectionAssert.AllItemsAreUnique(new[] { TrackerSounds.Screech, TrackerSounds.Growl, TrackerSounds.Hiss, TrackerSounds.Roar, TrackerSounds.Scare });
+            Assert.Greater(Loudness(TrackerSounds.Scare, 1f), Loudness(TrackerSounds.Screech, 1f) + 4f);
+            Assert.Greater(Loudness(GuestSounds.Scream, 1f), Loudness(GuestSounds.Shriek, 1f) + 4f);
+            Assert.Greater(Loudness(ObserverSounds.Scream, 1f), Loudness(ObserverSounds.Flee, 1f) + 4f);
+        }
+
+        [UnityTest]
+        public IEnumerator EverythingElseStepsAsideDuringTheCapture()
+        {
+            yield return WaitGrounded();
+            var spawner = Object.FindAnyObjectByType<SomethingWaits.Creatures.Core.CreatureSpawner>();
+            float normal = AudioListener.volume;
+            yield return TeleportLocal(new Vector3(0f, 0.05f, 2f));
+            var agent = spawner.ServerSpawn(new Vector3(0f, 0f, -20f), 11);
+            yield return Frames(3);
+            agent.GetComponent<SomethingWaits.Creatures.Core.CreatureJumpscare>().Play(player.GetComponent<SomethingWaits.Players.PlayerCameraRig>().PlayerCamera);
+            yield return Frames(2);
+            Assert.Less(AudioListener.volume, normal * 0.1f, "Solo se oye la captura: no se suma nada que sature");
+            Assert.AreEqual(normal, SomethingWaits.Players.PlayerPreferences.Volume, 0.001f, "El ajuste de la persona no cambia");
+            yield return new WaitForSeconds(SomethingWaits.Creatures.Core.CreatureJumpscare.Seconds + 1.5f);
+            Assert.AreEqual(normal, AudioListener.volume, 0.001f, "Vuelve");
         }
 
         [Test]

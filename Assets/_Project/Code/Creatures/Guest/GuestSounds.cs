@@ -60,10 +60,10 @@ namespace SomethingWaits.Creatures.Guest
             (ProceduralSounds.Noise(i) * 0.35f * (Mathf.Sin(Tau * 47f * t) > 0.1f ? 1f : 0.25f) + Mathf.Sin(Tau * (820f - 260f * t) * t) * 0.10f) * Swell(t, 0.8f), 0.01f);
 
         /// <summary>Al agarrarte, justo antes del negro.</summary>
-        public static AudioClip Roar => SoundFiles.Get("huesped_golpe");
+        public static AudioClip Roar => SoundFiles.Get("huesped_captura_golpe");
 
         /// <summary>La cara: un grito de muchas gargantas.</summary>
-        public static AudioClip Scream => SoundFiles.Get("huesped_grito");
+        public static AudioClip Scream => SoundFiles.Get("huesped_captura_grito");
 
         public static void Prewarm() => _ = (Lullaby, Noticed, Gone, Murmur, Wheeze, Calling, Shriek, Grab, Step, Cloth, Nails, Roar, Scream);
 

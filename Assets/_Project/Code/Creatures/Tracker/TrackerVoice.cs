@@ -98,7 +98,7 @@ namespace SomethingWaits.Creatures.Tracker
             switch (action)
             {
                 case CreatureAction.Screech: Say(TrackerSounds.Screech, 1f, Random.Range(0.94f, 1.04f)); break;
-                case CreatureAction.WindUp: Say(TrackerSounds.Hiss, 0.45f, 0.9f); break;
+                case CreatureAction.WindUp: Say(TrackerSounds.Hiss, 0.9f, 0.9f); break;
                 case CreatureAction.Coil: Say(TrackerSounds.Hiss, 0.50f, 0.7f); break;
                 case CreatureAction.Leap: Say(TrackerSounds.Growl, 1f, 1.25f); break;
                 case CreatureAction.Strike: Say(TrackerSounds.Hit, 0.7f, 1f); break;

@@ -13,9 +13,12 @@ namespace SomethingWaits.Creatures.Core
     [DefaultExecutionOrder(110)] // después de los animadores
     public abstract class CreatureJumpscare : MonoBehaviour
     {
-        public const float JoltSeconds = 0.16f, BlackSeconds = 0.52f, FaceSeconds = 1.75f, FadeSeconds = 0.35f;
+        public const float JoltSeconds = 0.12f, BlackSeconds = 0.34f, FaceSeconds = 1.75f, FadeSeconds = 0.35f;
         /// <summary>Desde que golpea hasta que se va la cara.</summary>
         public const float Seconds = JoltSeconds + BlackSeconds + FaceSeconds;
+
+        /// <summary>Lo que queda del resto del sonido durante la captura, y cuánto tarda en volver.</summary>
+        private const float DuckLevel = 0.05f, DuckReturnSeconds = 1.2f;
 
         [SerializeField] private CreatureAgent agent;
         [SerializeField] private SkinnedMeshRenderer body;
@@ -28,7 +31,7 @@ namespace SomethingWaits.Creatures.Core
         private Color baseBackground;
         private CameraClearFlags baseClear;
         private float clock = -1f, baseFar, baseFov, struckAt = -10f, fellAt = -10f;
-        private bool wasDowned, faced;
+        private bool wasDowned, faced, ducked;
         private float fadeFrom = -10f;
 
         public bool IsPlaying => clock >= 0f;
@@ -51,6 +54,7 @@ namespace SomethingWaits.Creatures.Core
             scream.playOnAwake = false;
             scream.spatialBlend = 0f;
             scream.priority = 0;
+            scream.ignoreListenerVolume = true; // el volumen general se le aplica aparte
             if (agent != null) agent.Acted += OnActed;
         }
 
@@ -58,6 +62,7 @@ namespace SomethingWaits.Creatures.Core
         {
             if (agent != null) agent.Acted -= OnActed;
             Stop();
+            if (ducked) AudioMix.Duck = 1f;
             ThreatSense.Blackout = 0f;
         }
 
@@ -68,7 +73,16 @@ namespace SomethingWaits.Creatures.Core
 
         private void Update()
         {
-            if (!IsPlaying) ThreatSense.Blackout = Mathf.Clamp01(1f - (Time.time - fadeFrom) / FadeSeconds);
+            if (!IsPlaying)
+            {
+                ThreatSense.Blackout = Mathf.Clamp01(1f - (Time.time - fadeFrom) / FadeSeconds);
+                if (ducked)
+                {
+                    float back = Mathf.Clamp01((Time.time - fadeFrom) / DuckReturnSeconds);
+                    AudioMix.Duck = Mathf.Lerp(DuckLevel, 1f, back);
+                    ducked = back < 1f;
+                }
+            }
             var nm = NetworkManager.Singleton;
             var local = nm != null ? nm.LocalClient?.PlayerObject : null;
             if (local == null || !local.TryGetComponent(out IVitals vitals)) return;
@@ -95,6 +109,9 @@ namespace SomethingWaits.Creatures.Core
             ThreatSense.IsScaring = true;
             lights = camera.GetComponentsInChildren<Light>();
             body.updateWhenOffscreen = true;
+            ducked = true;
+            AudioMix.Duck = DuckLevel;
+            scream.volume = AudioMix.Master;
             scream.PlayOneShot(Roar, 1f);
         }
 

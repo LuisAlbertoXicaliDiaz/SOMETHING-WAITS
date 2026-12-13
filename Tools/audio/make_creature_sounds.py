@@ -1,6 +1,7 @@
 """Crea los sonidos de terror del juego mezclando y transformando los audios de origen.
 
-Uso: python make_creature_sounds.py <carpeta con s1.f32...s7.f32> <carpeta de salida>
+Uso: python make_creature_sounds.py <carpeta con s1.f32...s7.f32> <carpeta de salida> [texto]
+Con [texto] solo escribe los sonidos cuyo nombre lo contiene; los demás no se tocan.
 Los .f32 son los audios de origen decodificados (cabecera: frecuencia y canales en int32; después, muestras float32).
 Los originales no están en el repositorio. Procedencia: Docs/AUDIO_SOURCES.md.
 """
@@ -8,6 +9,7 @@ import os, struct, sys, wave
 import numpy as np
 
 SRC, OUT = sys.argv[1], sys.argv[2]
+ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
 SR = 48000
 rng = np.random.default_rng(7)
 cache = {}
@@ -77,6 +79,7 @@ def loop(x, cross):
     n = int(cross * SR); k = np.linspace(0, np.pi / 2, n); y = x[n:].copy(); y[-n:] = x[-n:] * np.cos(k) + x[:n] * np.sin(k); return y
 
 def save(name, x, peak=None):
+    if ONLY not in name: return
     if peak: x = x / (np.abs(x).max() + 1e-9) * peak
     os.makedirs(OUT, exist_ok=True)
     with wave.open(f"{OUT}/{name}.wav", "wb") as w:
@@ -123,3 +126,37 @@ save("golpe_mirada", edge(loud(eq(mix(5.0, (hit(42.12, 5), 1.0, 0.0), (hit(67.22
 far = lambda x, r, cut: edge(reverb(eq(pitch(x, r), (70, -12), (200, 0), (cut, 0), (cut * 2.5, -24)), 3.5, 0.75, cut), 0.15, 1.5)
 for i, (x, r, cut) in enumerate(((HOWL, 0.62, 900), (HOWL2, 0.5, 800), (LONG, 0.55, 750), (BEAST2, 0.6, 600), (SCREAM2, 0.8, 800), (CACKLE, 0.7, 1000), (seg(2, 301.0, 309.0), 0.8, 1600), (seg(2, 329.8, 332.0), 0.55, 800))):
     save(f"lejos_{i+1}", far(x, r, cut), 0.7)
+
+# ---- La captura: más volumen percibido y distorsión marcada, a partir de los gritos y golpes de arriba ----
+def kweighted(x, seconds=1.0):
+    """Volumen percibido aproximado (ponderación K de ITU-R BS.1770), en LUFS del primer tramo."""
+    x = x[:int(seconds * SR)]; f = np.maximum(np.fft.rfftfreq(len(x), 1 / SR), 1e-3)
+    shelf = 4.0 / (1 + (1500 / f) ** 4) ** 0.5; high = -10 * np.log10(1 + (38 / f) ** 4)
+    y = np.fft.irfft(np.fft.rfft(x) * 10 ** ((shelf + high) / 20), len(x))
+    return -0.691 + 10 * np.log10((y ** 2).mean() + 1e-12)
+
+def true_peak(x):
+    """Pico entre muestras (sobremuestreo x4): es el que satura al convertir a analógico."""
+    n = len(x); return np.abs(np.fft.irfft(np.fft.rfft(x), n * 4) * 4).max()
+
+def tear(x, drive, crush=0.35):
+    """Distorsión rota: satura de forma asimétrica, pliega la onda y la escalona un poco."""
+    y = np.tanh(x * drive + 0.25) - np.tanh(0.25)
+    fold = np.sin(np.clip(x * drive * 0.9, -3.0, 3.0) * 1.35)
+    steps = np.round(np.repeat(x[::6], 6)[:len(x)] * 14) / 14
+    return 0.62 * y + 0.30 * fold + crush * 0.35 * np.tanh(steps * drive)
+
+def load(name):
+    with wave.open(f"{OUT}/{name}.wav") as w: return np.frombuffer(w.readframes(w.getnframes()), "<i2") / 32768.0
+
+for who, hz in (("rastreador", 31), ("huesped", 44), ("observador", 58)):
+    for kind, level, tail in (("grito", -4.0, 0.45), ("golpe", -4.6, 0.10)):
+        x = load(f"{who}_{kind}"); n = len(x)
+        low = eq(x, (90, 0), (220, 0), (420, -24), (900, -60)); high = x - low  # el grave se limpia aparte: si no, el corte lo ensucia todo
+        body = tear(eq(high, (200, 0), (1800, 4), (3500, 6), (6500, 0), (12000, -10)), 5.5)
+        y = 0.75 * low / np.abs(low).max() + body / np.abs(body).max() + 0.35 * growl(tear(pitch(high, 0.5)[:n] if len(pitch(high, 0.5)) >= n else high, 7), hz, 0.85)
+        y = loud(eq(y, (30, -12), (60, 0), (2500, 2), (4500, 1), (9000, -8), (14000, -20)), level)
+        y = edge(y, 0.0005, tail); y *= 10 ** (-1.0 / 20) / true_peak(y)  # -1 dBTP: nunca recorta
+        save(f"{who}_captura_{kind}", y)
+        if ONLY in f"{who}_captura_{kind}":
+            s = min(1.0, n / SR); print(f"    percibido {kweighted(x, s):6.1f} -> {kweighted(y, s):6.1f} LUFS   pico real {20*np.log10(true_peak(x)):5.2f} -> {20*np.log10(true_peak(y)):5.2f} dBTP")

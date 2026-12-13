@@ -35,6 +35,6 @@ MonoBehaviour:
   LoseSightSeconds: 1.5
   SearchSeconds: 7
   TrackGiveUpSeconds: 3
-  WindUpSeconds: 0.5
+  WindUpSeconds: 0.45
   RecoverSeconds: 1.3
   RetreatSeconds: 16

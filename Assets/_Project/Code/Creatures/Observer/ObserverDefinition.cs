@@ -54,7 +54,7 @@ namespace SomethingWaits.Creatures.Observer
         [Min(0f)] public float BurnResistance = 0.3f;
 
         [Header("Golpe y pausa")]
-        [Min(0f)] public float WindUpSeconds = 0.6f;
+        [Min(0f)] public float WindUpSeconds = 0.45f;
         [Min(0f)] public float RecoverSeconds = 1.6f;
         [Min(0f)] public float FleeSeconds = 18f;
         [Min(0f)] public float SearchSeconds = 12f;

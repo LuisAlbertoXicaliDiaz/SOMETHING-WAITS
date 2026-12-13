@@ -37,6 +37,12 @@ namespace SomethingWaits.Creatures.Core
         [Min(0f)] public float AttackDistance = 2.3f;
         [Tooltip("Alcance real en el momento del golpe: apartarse a tiempo lo evita.")]
         [Min(0f)] public float StrikeReach = 2.6f;
+        [Tooltip("Avanza a esta velocidad durante la primera parte del aviso. Andar no basta para librarse; correr al oírlo, sí.")]
+        [Min(0f)] public float LungeSpeed = 5f;
+        [Tooltip("Parte del aviso en la que aún avanza y corrige. Después se queda vendida: es el margen para esquivar.")]
+        [Range(0f, 1f)] public float LungeFraction = 0.6f;
+        [Tooltip("Máximo que se alarga el aviso para compensar la latencia de la presa (s).")]
+        [Min(0f)] public float MaxLatencyGrace = 0.15f;
 
         [Header("Puertas")]
         [Min(0f)] public float DoorSecondsCalm = 2.6f;

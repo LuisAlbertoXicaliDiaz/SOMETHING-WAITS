@@ -197,8 +197,7 @@ namespace SomethingWaits.Creatures.Tracker
 
         private void ThinkAttack(in Percepts p)
         {
-            if (p.SeesPrey && p.PreyId == TargetId && SecondsInState < d.WindUpSeconds * 0.6f) Facing = p.PreyPosition;
-            if (SecondsInState < d.WindUpSeconds) return;
+            if (!PrepareStrike(p, d, d.WindUpSeconds)) return;
             Enter(CreatureState.Recover, "golpea");
             Facing = null;
             Do(CreatureAction.Strike);

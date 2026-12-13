@@ -25,7 +25,7 @@ namespace SomethingWaits.Creatures.Tracker
         [Min(0f)] public float LoseSightSeconds = 1.5f;
         [Min(0f)] public float SearchSeconds = 7f;
         [Min(0f)] public float TrackGiveUpSeconds = 3f;
-        [Min(0f)] public float WindUpSeconds = 0.5f;
+        [Min(0f)] public float WindUpSeconds = 0.45f;
         [Min(0f)] public float RecoverSeconds = 1.3f;
         [Tooltip("Tras derribar se aleja: deja tiempo para reanimar.")]
         [Min(0f)] public float RetreatSeconds = 16f;

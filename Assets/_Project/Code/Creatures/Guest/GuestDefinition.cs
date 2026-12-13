@@ -20,7 +20,7 @@ namespace SomethingWaits.Creatures.Guest
             WallTransmission = 0.8f;
             SmellRadius = 0f; // no huele: lo suyo es el oído
             AttackDistance = 1.35f;
-            StrikeReach = 1.75f;
+            StrikeReach = 1.9f;
             DoorSecondsCalm = 2.2f;
             DoorSecondsChasing = 1.4f;
             SmotherRadius = 0f;
@@ -60,7 +60,7 @@ namespace SomethingWaits.Creatures.Guest
         [Min(0f)] public float CutOffDistance = 8f;
 
         [Header("Golpe y pausa")]
-        [Min(0f)] public float WindUpSeconds = 0.65f;
+        [Min(0f)] public float WindUpSeconds = 0.45f;
         [Min(0f)] public float RecoverSeconds = 1.8f;
         [Min(0f)] public float LeaveSeconds = 14f;
 

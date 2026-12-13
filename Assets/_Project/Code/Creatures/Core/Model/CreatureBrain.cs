@@ -9,6 +9,7 @@ namespace SomethingWaits.Creatures.Core
     public abstract class CreatureBrain
     {
         private CreatureAction pending;
+        private (float acceleration, float braking)? beforeLunge;
 
         public CreatureState State { get; private set; }
         /// <summary>Por qué está en este estado (depuración).</summary>
@@ -35,6 +36,24 @@ namespace SomethingWaits.Creatures.Core
         public double TrailCursor { get; protected set; } = double.NegativeInfinity;
         public ulong? TrailScent { get; protected set; }
 
+        /// <summary>Segundos que se alarga el aviso: lo que tarda la red en enseñárselo a la presa y en traer su respuesta. Lo fija el host.</summary>
+        public float LatencyGrace { get; set; }
+
+        /// <summary>
+        /// Preparando el golpe: avanza y corrige al principio, y se para en seco antes de soltarlo.
+        /// Devuelve true cuando toca golpear.
+        /// </summary>
+        protected bool PrepareStrike(in Percepts p, CreatureDefinition d, float seconds)
+        {
+            beforeLunge ??= (Acceleration, Braking);
+            Acceleration = Mathf.Max(Acceleration, 60f);
+            Braking = Mathf.Max(Braking, 60f);
+            bool tracking = p.SeesPrey && p.PreyId == TargetId && SecondsInState < seconds * d.LungeFraction;
+            if (tracking) Facing = Goal = p.PreyPosition;
+            Speed = tracking && p.PreyDistance > d.AttackDistance * 0.85f ? d.LungeSpeed : 0f;
+            return SecondsInState >= seconds + LatencyGrace;
+        }
+
         public void Tick(float dt, in Percepts percepts)
         {
             SecondsInState += dt;
@@ -49,6 +68,12 @@ namespace SomethingWaits.Creatures.Core
         protected void Enter(CreatureState state, string reason)
         {
             State = state;
+            if (beforeLunge.HasValue && state != CreatureState.Attack)
+            {
+                (Acceleration, Braking) = beforeLunge.Value;
+                beforeLunge = null;
+                Speed = 0f;
+            }
             Reason = reason;
             SecondsInState = 0f;
         }

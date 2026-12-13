@@ -13,7 +13,8 @@ namespace SomethingWaits.DebugTools.Editor
             bool large = assetPath.Contains("/ambiente_") || assetPath.Contains("/lejos_");
             var s = importer.defaultSampleSettings;
             s.loadType = large ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad;
-            s.compressionFormat = AudioCompressionFormat.Vorbis;
+            // La captura va sin comprimir: el códec añadiría picos por encima del límite.
+            s.compressionFormat = assetPath.Contains("_captura_") ? AudioCompressionFormat.PCM : AudioCompressionFormat.Vorbis;
             s.quality = large ? 0.6f : 0.9f;
             s.preloadAudioData = true;
             importer.defaultSampleSettings = s;

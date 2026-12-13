@@ -151,7 +151,7 @@ namespace SomethingWaits.Tests.PlayMode
             for (int i = 0; i < 170 && scare.IsPlaying; i++)
             {
                 yield return null;
-                if (i is 2 or 8 or 44 or 50 or 60 or 76 or 100 or 130) Save($"susto_{i:00}");
+                if (i is 2 or 6 or 32 or 38 or 48 or 64 or 88 or 118) Save($"susto_{i:00}");
             }
             cam.targetTexture = null;
         }

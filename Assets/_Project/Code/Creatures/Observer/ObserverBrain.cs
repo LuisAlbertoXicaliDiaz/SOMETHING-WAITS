@@ -72,8 +72,7 @@ namespace SomethingWaits.Creatures.Observer
                 case CreatureState.Stalk: ThinkApproach(p); break;
                 case CreatureState.Search: ThinkSearch(dt, p); break;
                 case CreatureState.Attack:
-                    if (p.SeesPrey && p.PreyId == TargetId) Facing = p.PreyPosition;
-                    if (SecondsInState < d.WindUpSeconds) break;
+                    if (!PrepareStrike(p, d, d.WindUpSeconds)) break;
                     Enter(CreatureState.Recover, "golpea");
                     Do(CreatureAction.Strike);
                     break;

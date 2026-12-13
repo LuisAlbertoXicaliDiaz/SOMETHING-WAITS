@@ -1,3 +1,4 @@
+using SomethingWaits.World;
 using UnityEngine;
 
 namespace SomethingWaits.Players
@@ -35,12 +36,12 @@ namespace SomethingWaits.Players
 
         public static float Volume
         {
-            get => AudioListener.volume;
+            get => AudioMix.Master;
             set
             {
                 if (Mathf.Approximately(value, Volume)) return;
-                AudioListener.volume = Mathf.Clamp01(value);
-                PlayerPrefs.SetFloat(VolumeKey, AudioListener.volume);
+                AudioMix.Master = value;
+                PlayerPrefs.SetFloat(VolumeKey, AudioMix.Master);
             }
         }
 
@@ -48,7 +49,7 @@ namespace SomethingWaits.Players
         private static void Load()
         {
             look = fov = null;
-            AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat(VolumeKey, 1f));
+            AudioMix.Master = PlayerPrefs.GetFloat(VolumeKey, 1f);
         }
     }
 }

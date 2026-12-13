@@ -132,6 +132,29 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         }
 
         [Test]
+        public void LungesWhileWarningThenStopsAndWaitsForTheNetwork()
+        {
+            Chase();
+            brain.Tick(Dt, Seen(2.2f));
+            Assert.AreEqual(CreatureState.Attack, brain.State);
+            brain.TakeAction();
+            brain.LatencyGrace = 0.15f;
+            float braking = 0f;
+            brain.Tick(0.02f, Seen(2.2f));
+            Assert.AreEqual(d.LungeSpeed, brain.Speed, "Andar no basta para librarse");
+            braking = brain.Braking;
+            Assert.Greater(braking, 14f, "y frena en seco");
+            for (float t = 0.02f; t < d.WindUpSeconds * d.LungeFraction + 0.03f; t += 0.02f) brain.Tick(0.02f, Seen(2.2f));
+            Assert.Zero(brain.Speed, "Al final se compromete: es el margen para esquivar");
+            while (brain.SecondsInState < d.WindUpSeconds + 0.1f) brain.Tick(0.02f, Seen(2.2f));
+            Assert.AreEqual(CreatureState.Attack, brain.State, "Con latencia, la presa recibe el mismo aviso");
+            for (int i = 0; i < 4; i++) brain.Tick(0.02f, Seen(2.2f));
+            Assert.AreEqual(CreatureAction.Strike, brain.TakeAction());
+            Assert.Zero(brain.Speed);
+            Assert.Less(brain.Braking, braking, "Recupera su forma normal de moverse");
+        }
+
+        [Test]
         public void AMissLetsThePreyGetAwayForAMoment()
         {
             Chase();

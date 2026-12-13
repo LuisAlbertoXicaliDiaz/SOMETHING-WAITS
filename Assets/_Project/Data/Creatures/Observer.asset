@@ -48,7 +48,7 @@ MonoBehaviour:
   BurnDistance: 9
   BurnSeconds: 4.5
   BurnResistance: 0.3
-  WindUpSeconds: 0.6
+  WindUpSeconds: 0.45
   RecoverSeconds: 1.6
   FleeSeconds: 18
   SearchSeconds: 12

@@ -122,7 +122,7 @@ namespace SomethingWaits.Creatures.Guest
             switch (action)
             {
                 case CreatureAction.Screech: mouth.PlayOneShot(GuestSounds.Calling, 1f); break;
-                case CreatureAction.WindUp: mouth.PlayOneShot(GuestSounds.Grab, 0.6f); break;
+                case CreatureAction.WindUp: mouth.PlayOneShot(GuestSounds.Grab, 1f); break;
                 case CreatureAction.Strike:
                     grabbedAt = Time.time;
                     mouth.PlayOneShot(GuestSounds.Roar, 0.8f);
