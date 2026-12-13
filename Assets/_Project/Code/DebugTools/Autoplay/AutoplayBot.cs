@@ -28,6 +28,7 @@ namespace SomethingWaits.DebugTools
     public sealed class AutoplayBot : MonoBehaviour
     {
         private static readonly Rect LabArea = new Rect(-21f, -33f, 58f, 63f);
+        private static readonly Vector3 StairFoot = new Vector3(7.5f, 0f, -22.4f);
 
         private bool host;
         private int expectedPlayers = 2;
@@ -409,8 +410,12 @@ namespace SomethingWaits.DebugTools
                 nextPath = Time.time + 2.5f;
                 destination = target;
                 // La cuadrícula es de una sola planta; entre plantas, por las escaleras.
-                path = Mathf.Abs(at.y - target.y) < 1.5f ? new GridNavigator(LabArea, d => !d.IsLocked, at.y > 2f ? 4f : 0f).FindPath(at, target, 2.5f) : null;
+                bool sameFloor = Mathf.Abs(at.y - target.y) < 1.5f;
+                GridNavigator Grid() => new GridNavigator(LabArea, d => !d.IsLocked && d.HasPower, at.y > 2f ? 4f : 0f);
+                path = sameFloor ? Grid().FindPath(at, target, 2.5f) : null;
                 path ??= WalkablePath(at, target);
+                // La esclusa no tiene malla de navegación: primero, al pie de la escalera.
+                if (path == null && !sameFloor && at.y < 2f) path = Grid().FindPath(at, StairFoot, 1f);
                 if (path == null && Time.time > nextLog)
                 {
                     nextLog = Time.time + 5f;
@@ -425,7 +430,7 @@ namespace SomethingWaits.DebugTools
             // Puerta cerrada en el camino: mirar y abrir, como haría un jugador.
             foreach (var door in FindObjectsByType<NetworkDoor>())
             {
-                if (door.IsOpen || door.IsLocked || Flat(door.DoorwayCenter - at) > 1.7f) continue;
+                if (door.IsOpen || door.IsLocked || Mathf.Abs(door.transform.position.y - at.y) > 1.5f || Flat(door.DoorwayCenter - at) > 1.7f) continue;
                 if (!path.Take(12).Any(p => Flat(p.point - door.DoorwayCenter) < 0.7f)) continue;
                 LookAt(door.DoorwayCenter, 0f, false);
                 if (interactor.Target == door && Time.time > nextUse)

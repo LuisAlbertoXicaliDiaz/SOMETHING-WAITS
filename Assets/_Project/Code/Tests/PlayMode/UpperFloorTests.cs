@@ -92,6 +92,30 @@ namespace SomethingWaits.Tests.PlayMode
             foreach (var i in scatter.Items) Assert.IsTrue(i.IsSpawned);
         }
 
+        /// <summary>El fusible es lo que trae la energía y la llave abre lo cerrado: ningún sitio sin llave puede exigir ninguna de las dos.</summary>
+        [UnityTest]
+        public IEnumerator EveryUnlockedSpotIsReachableWithoutPowerOrKey()
+        {
+            yield return WaitGrounded();
+            yield return new WaitForSeconds(0.5f); // las puertas cerradas con llave o sin energía recortan la navegación
+            Vector3 hall = new Vector3(0f, 0f, 4f);
+            Assert.IsTrue(UnityEngine.AI.NavMesh.SamplePosition(hall, out var from, 1f, UnityEngine.AI.NavMesh.AllAreas));
+            Assert.IsFalse(Reaches(new Vector3(0f, 0f, 20f)), "Contención exige energía");
+            Assert.IsFalse(Reaches(new Vector3(25f, 4f, 5.4f)), "Dirección exige la llave");
+            var bad = new List<string>();
+            // Desde ese mismo sitio de pie, la prueba siguiente comprueba que el objeto se coge.
+            foreach (var spot in Object.FindAnyObjectByType<ItemScatter>().Spots.Where(s => !s.Locked))
+                if (!Reaches(new Vector3(spot.Position.x, spot.Position.y > 3.5f ? 4f : 0f, spot.Position.z))) bad.Add($"{spot.Zone} {spot.Position}");
+
+            bool Reaches(Vector3 to)
+            {
+                var path = new UnityEngine.AI.NavMeshPath();
+                return UnityEngine.AI.NavMesh.SamplePosition(to, out var stand, 1.2f, UnityEngine.AI.NavMesh.AllAreas)
+                    && UnityEngine.AI.NavMesh.CalculatePath(from.position, stand.position, UnityEngine.AI.NavMesh.AllAreas, path) && path.status == UnityEngine.AI.NavMeshPathStatus.PathComplete;
+            }
+            Assert.IsEmpty(bad, string.Join("; ", bad));
+        }
+
         [UnityTest]
         public IEnumerator EverySpotIsSolidAndCanBePickedUpStandingNextToIt()
         {
