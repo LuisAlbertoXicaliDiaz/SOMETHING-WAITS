@@ -10,6 +10,7 @@ using SomethingWaits.Players;
 using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 
 namespace SomethingWaits.DebugTools
@@ -20,6 +21,8 @@ namespace SomethingWaits.DebugTools
     ///   SomethingWaits.exe -autoplay host|client -players N [-port 7777] [-shots carpeta] [-nocreature | -creaturedelay s] [-climb]
     /// Se mueve, abre puertas e interactúa con las mismas solicitudes que un jugador humano: no toca el estado.
     /// Termina con código 0 si la misión se completa, 3 si todo el equipo es derribado y 1 si se agota el tiempo.
+    /// Con -hands, antes de empezar todos recorren sus huecos y cada equipo anota qué ve en las manos de los demás.
+    /// Con -bait nadie busca el fusible ni reanima: van hacia la criatura; perseguidos, el host se queda quieto y los demás huyen.
     /// Con -climb abre la prueba de escalada y anota dónde ve cada equipo el maniquí, para comparar.
     /// </summary>
     public sealed class AutoplayBot : MonoBehaviour
@@ -48,7 +51,12 @@ namespace SomethingWaits.DebugTools
         private readonly Dictionary<ulong, float> othersMoved = new();
         private readonly Dictionary<ulong, Vector3> othersAt = new();
         private readonly HashSet<string> seenLights = new();
-        private bool done, climb, connected;
+        private bool done, climb, connected, hands, bait, baitFar;
+        private float handsFrom, burstUntil, nextBurst;
+        private int lastStep = -1;
+        private float nextCreatureLog;
+        private readonly Dictionary<ulong, string> handSeen = new();
+        private CreatureAgent watched;
         private int exitCode, downs, revives;
         private float climbUntil, nextClimbLog;
         private CreatureState lastCreature = (CreatureState)255;
@@ -70,6 +78,8 @@ namespace SomethingWaits.DebugTools
             if (ushort.TryParse(Value("-port"), out ushort p)) bot.port = p;
             bot.shots = Value("-shots");
             bot.climb = args.Contains("-climb");
+            bot.hands = args.Contains("-hands");
+            bot.bait = args.Contains("-bait");
             if (float.TryParse(Value("-creaturedelay"), out float delay)) CreatureSpawner.DelayOverride = delay;
             CreatureSpawner.ForcedId = Value("-creature");
             CreatureSpawner.Enabled = !args.Contains("-nocreature");
@@ -96,7 +106,7 @@ namespace SomethingWaits.DebugTools
         {
             if (down) downs++;
             else revives++;
-            Log($"veo a {who.GetComponent<PlayerIdentity>().DisplayName} {(down ? "caer" : "levantarse")} a los {Time.realtimeSinceStartup - startedAt:0.0} s");
+            Log($"veo a {who.GetComponent<PlayerIdentity>().DisplayName} {(down ? "caer" : "levantarse")} t={Clock} a los {Time.realtimeSinceStartup - startedAt:0.0} s");
             nextShot = Mathf.Min(nextShot, Time.realtimeSinceStartup + 1f);
         }
 
@@ -139,6 +149,9 @@ namespace SomethingWaits.DebugTools
             connected = true;
             if (climb) { Idle(); return; }
             Observe();
+            ObserveHands();
+            Burst();
+            if (hands && ShowHands()) return;
             Play();
         }
 
@@ -167,6 +180,69 @@ namespace SomethingWaits.DebugTools
             return true;
         }
 
+        /// <summary>Tiempo común a todos los procesos, para comparar registros.</summary>
+        private string Clock => FormattableString.Invariant($"{session.Network.ServerTime.Time:0.000}");
+
+        /// <summary>Lo que se ve en las manos de cada jugador en este equipo, y cuándo avisa y golpea la criatura.</summary>
+        private void ObserveHands()
+        {
+            foreach (var p in Players())
+            {
+                var bag = p.GetComponent<PlayerInventory>();
+                var held = p.GetComponent<HeldItemVisuals>();
+                string contents = string.Join(",", Enumerable.Range(0, bag.SlotCount()).Select(i => bag.GetItem(i)));
+                string now = $"hueco {bag.SelectedSlot} izquierda {held.ShownId} modelos {held.ActiveModels} linterna {(p.GetComponent<HandRig>().ShowsTorch ? 1 : 0)} lleva [{contents}]";
+                if (handSeen.TryGetValue(p.OwnerClientId, out string last) && last == now) continue;
+                handSeen[p.OwnerClientId] = now;
+                Log($"MANO t={Clock} j{p.PlayerNumber} {(p.IsOwner ? "propia" : "ajena")} {now}");
+            }
+            var agent = CreatureAgent.All.Count > 0 ? CreatureAgent.All[0] : null;
+            if (agent == watched) return;
+            watched = agent;
+            if (agent != null) agent.Acted += a =>
+            {
+                if (a is CreatureAction.WindUp or CreatureAction.Strike or CreatureAction.Coil or CreatureAction.Leap) {
+                    Log($"GOLPE t={Clock} {a} a {Vector3.Distance(agent.transform.position, body.transform.position):0.00} m");
+                    burstUntil = Time.realtimeSinceStartup + 2.5f;
+                }
+            };
+        }
+
+        /// <summary>Cara a cara, cada uno pasa por sus cuatro huecos dos veces. Devuelve true mientras dura.</summary>
+        private bool ShowHands()
+        {
+            if (Players().Count() < expectedPlayers) { Idle(); return true; }
+            if (handsFrom == 0f) handsFrom = Time.realtimeSinceStartup + 2f;
+            float t = Time.realtimeSinceStartup - handsFrom;
+            var other = Players().FirstOrDefault(p => !p.IsOwner);
+            if (other != null) LookAt(other.transform.position + Vector3.up * 1.2f, 0f, false);
+            if (t < 0f) return true;
+            int step = (int)(t / 1.1f);
+            if (step >= 8)
+            {
+                hands = false;
+                inventory.Select(0);
+                return false;
+            }
+            inventory.Select((step + number) % inventory.Capacity);
+            // A mitad de cada paso, con la mano ya quieta.
+            if (shots != null && step != lastStep && t - step * 1.1f > 0.6f)
+            {
+                lastStep = step;
+                System.IO.Directory.CreateDirectory(shots);
+                ScreenCapture.CaptureScreenshot($"{shots}/j{number}_manos_{step}.png");
+            }
+            return true;
+        }
+
+        /// <summary>Fotos seguidas desde que la criatura avisa: se ve el golpe en los dos equipos.</summary>
+        private void Burst()
+        {
+            if (shots == null || Time.realtimeSinceStartup > burstUntil || Time.realtimeSinceStartup < nextBurst) return;
+            nextBurst = Time.realtimeSinceStartup + 0.2f;
+            ScreenCapture.CaptureScreenshot($"{shots}/j{number}_golpe_{Clock}.png");
+        }
+
         private static IEnumerable<PlayerIdentity> Players() => FindObjectsByType<PlayerIdentity>().Where(p => p.IsSpawned);
 
         /// <summary>Anota lo que este equipo ve de los demás: es la prueba de que la sincronización funciona.</summary>
@@ -186,6 +262,13 @@ namespace SomethingWaits.DebugTools
                 lastCreature = CreatureAgent.All[0].State;
                 Log($"criatura: {lastCreature} a {Vector3.Distance(CreatureAgent.All[0].transform.position, body.transform.position):0} m, a los {Time.realtimeSinceStartup - startedAt:0.0} s");
                 if (lastCreature is CreatureState.Chase or CreatureState.Alert) nextShot = Mathf.Min(nextShot, Time.realtimeSinceStartup + 0.4f);
+            }
+            if (host && CreatureAgent.All.Count > 0 && Time.realtimeSinceStartup > nextCreatureLog)
+            {
+                nextCreatureLog = Time.realtimeSinceStartup + 4f;
+                var c = CreatureAgent.All[0];
+                var nav = c.GetComponent<NavMeshAgent>();
+                Log($"ronda: en {c.transform.position} hacia {c.Brain.Goal}, velocidad {nav.velocity.magnitude:0.0}/{c.Brain.Speed:0.0}, en suelo {nav.isOnNavMesh}, camino {nav.pathStatus}, {c.Brain.Reason}; yo en {body.transform.position}");
             }
             var mission = LabMission.Instance;
             if (mission != null && mission.Stage != lastStage)
@@ -220,7 +303,7 @@ namespace SomethingWaits.DebugTools
             if (mission == null) { Idle(); return; }
             int connected = Players().Count();
             if (body.GetComponent<PlayerVitals>().IsDowned) { Idle(); return; }
-            if (Help()) return;
+            if (!bait && Help()) return;
             var light = body.GetComponent<PlayerFlashlight>();
             if (!light.IsOn && Time.time > nextUse) { light.RequestToggle(); nextUse = Time.time + 1f; }
 
@@ -234,6 +317,13 @@ namespace SomethingWaits.DebugTools
                     if (leader && connected >= expectedPlayers) UseTarget(mission.EntryConsole, new Vector3(2.5f, 0f, -25.7f));
                     else Idle();
                     break;
+                case MissionStage.FindFuse when bait:
+                    var hunter = CreatureAgent.All.Count > 0 ? CreatureAgent.All[0] : null;
+                    bool hunted = hunter != null && (hunter.State is CreatureState.Alert or CreatureState.Chase or CreatureState.Attack);
+                    if (hunted && leader) Idle();
+                    else if (hunter != null && !hunted) MoveTo(hunter.transform.position);
+                    else if (MoveTo(new Vector3(0f, 0f, baitFar ? 3f : -9f) + wait)) baitFar = !baitFar;
+                    break;
                 case MissionStage.FindFuse:
                     if (fetcher)
                     {
@@ -243,6 +333,7 @@ namespace SomethingWaits.DebugTools
                     else MoveTo(new Vector3(0f, 0f, 3f) + wait);
                     break;
                 case MissionStage.DeliverFuse:
+                    if (inventory.CarriesObjective) for (int i = 0; i < inventory.Capacity; i++) if (inventory.Catalog.Get(inventory.GetItem(i))?.Kind == ItemKind.Objective) inventory.Select(i); // como haría una persona: lo lleva en la mano
                     if (inventory.CarriesObjective) UseTarget(mission.Generator, new Vector3(10.4f, 0f, 6.6f));
                     else MoveTo(new Vector3(9.5f, 0f, 4.6f) + wait);
                     break;
@@ -317,7 +408,9 @@ namespace SomethingWaits.DebugTools
             {
                 nextPath = Time.time + 2.5f;
                 destination = target;
-                path = new GridNavigator(LabArea, d => !d.IsLocked).FindPath(at, target, 2.5f);
+                // La cuadrícula es de una sola planta; entre plantas, por las escaleras.
+                path = Mathf.Abs(at.y - target.y) < 1.5f ? new GridNavigator(LabArea, d => !d.IsLocked, at.y > 2f ? 4f : 0f).FindPath(at, target, 2.5f) : null;
+                path ??= WalkablePath(at, target);
                 if (path == null && Time.time > nextLog)
                 {
                     nextLog = Time.time + 5f;
@@ -351,6 +444,21 @@ namespace SomethingWaits.DebugTools
             bool crouch = path.Take(4).Any(p => p.crouch);
             LookAt(next.point + Vector3.up * (crouch ? 0.9f : 1.5f), stuck ? -0.6f : 1f, !crouch && path.Count > 12, crouch, stuck ? 0.8f : 0f);
             return false;
+        }
+
+        private static List<(Vector3 point, bool crouch)> WalkablePath(Vector3 from, Vector3 to)
+        {
+            if (!NavMesh.SamplePosition(from, out var a, 1.5f, NavMesh.AllAreas) || !NavMesh.SamplePosition(to, out var b, 2.5f, NavMesh.AllAreas)) return null;
+            var found = new NavMeshPath();
+            if (!NavMesh.CalculatePath(a.position, b.position, NavMesh.AllAreas, found) || found.status != NavMeshPathStatus.PathComplete) return null;
+            var points = new List<(Vector3, bool)>();
+            for (int i = 1; i < found.corners.Length; i++)
+            {
+                Vector3 s = found.corners[i - 1], e = found.corners[i];
+                int steps = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(s, e) / 0.5f));
+                for (int k = 1; k <= steps; k++) points.Add((Vector3.Lerp(s, e, k / (float)steps), false));
+            }
+            return points.Count > 0 ? points : null;
         }
 
         private static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
