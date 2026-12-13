@@ -11,6 +11,8 @@
         "SomethingWaits.Inventory",
         "SomethingWaits.Missions",
         "Unity.Netcode.Runtime",
+        "Unity.InputSystem",
+        "Unity.InputSystem.TestFramework",
         "SomethingWaits.Creatures.Core",
         "SomethingWaits.Creatures.Tracker",
         "SomethingWaits.Creatures.Guest",
