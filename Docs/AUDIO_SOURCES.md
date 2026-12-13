@@ -4,11 +4,19 @@ Los sonidos de `Assets/_Project/Resources/Audio/` se crean con `Tools/audio/make
 
 | Origen | Se usa en | Permiso conocido |
 |---|---|---|
-| *Jumpscare Sound Effects (Free Download)* — 99Sounds | Golpes de los tres gritos, de las capturas y de la música | El título dice «Free Download». **Falta leer y guardar su licencia** |
-| *Sonido Ambiente Terror … SIN COPYRIGHT* — FreeSoundEffects | `ambiente_fondo` | El título dice «sin copyright». **Sin comprobar** |
-| *Sonido Aterrador … SIN COPYRIGHT* — FreeSoundEffects | `ambiente_tension` | Igual. **Sin comprobar** |
-| *SONIDOS DE TERROR 8D* (cuatro recopilaciones) — sonidosKMD | Gritos, rugidos, risas y sonidos lejanos | **No se conoce ninguno.** Parecen recopilaciones de terceros |
+| *Jumpscare Sound Effects (Free Download)* — 99Sounds | Golpes de los tres gritos, de las capturas y de la música | **Licencia leída el 2026-12-12** (<https://99sounds.org/license/>): uso personal y comercial, también en juegos, con modificaciones y sin citar. **Prohíbe** vender o repartir los archivos sueltos. Falta: el archivo es un MP3 que no parece la descarga oficial; conviene bajar el paquete de su web y guardar la prueba |
+| *Sonido Ambiente Terror … SIN COPYRIGHT* — FreeSoundEffects | `ambiente_fondo` | El título dice «sin copyright». **Sin confirmar:** no se ha encontrado una licencia escrita (buscado el 2026-12-12) |
+| *Sonido Aterrador … SIN COPYRIGHT* — FreeSoundEffects | `ambiente_tension` | Igual. **Sin confirmar** |
+| *SONIDOS DE TERROR 8D* (cuatro recopilaciones) — sonidosKMD | Gritos, rugidos, risas y sonidos lejanos | **Sin confirmar:** no se conoce ninguno ni se ha encontrado. Parecen recopilaciones de terceros |
+
+**Estado: NO listo para distribuir.** Casi todos los sonidos finales mezclan varias fuentes, así que basta una sin confirmar para bloquearlos.
 
 **Antes de publicar el juego, o de hacer público el repositorio con estos archivos,** hay que confirmar los permisos o sustituir las capas. Transformar un sonido no quita los derechos del original. Para sustituirlas basta con cambiar los cortes del principio del script y volver a ejecutarlo: los nombres no cambian.
 
 Sustituto seguro: grabaciones propias (gritos, gruñidos, risas y golpes con el móvil, en una habitación con ropa o mantas, a un palmo y sin saturar) o bibliotecas con licencia explícita para juegos.
+
+## Archivos de captura (2026-12-12)
+
+`<criatura>_captura_golpe.wav` y `<criatura>_captura_grito.wav` salen de `_golpe` y `_grito` con más distorsión y volumen. Tienen **el mismo origen y los mismos permisos pendientes**. Se regeneran solos con el tercer argumento del script: `captura`.
+
+Los `_golpe` y `_grito` anteriores ya no suenan en el juego, pero siguen en el repositorio: son la entrada del script y no se borran sin acordarlo.
