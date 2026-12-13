@@ -40,6 +40,9 @@ namespace SomethingWaits.World
         /// <summary>Una criatura puede cruzarla, abierta o forzándola. Con llave, sin energía o remota y cerrada, no.</summary>
         public bool CreatureCanPass => isOpen.Value || (!IsLocked && HasPower && !remoteControlled);
 
+        /// <summary>Una criatura puede cerrarla: es de las que abren los jugadores, así que nadie se queda encerrado.</summary>
+        public bool CreatureCanClose => !remoteControlled && HasPower && !IsLocked;
+
         public bool IsOpen => isOpen.Value;
         /// <summary>El último movimiento fue cuidadoso (agachado): giro lento y estímulo "puerta lenta".</summary>
         public bool MovedSlowly => movedSlowly.Value;

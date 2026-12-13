@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a9c0f837012f1408a2d9acddfc48b5, type: 3}
+  m_Name: Climber
+  m_EditorClassIdentifier: SomethingWaits.Creatures.Climber::SomethingWaits.Creatures.Climber.ClimberDefinition
+  ViewDistance: 9
+  ViewHalfAngle: 120
+  PeripheralHalfAngle: 180
+  TouchDistance: 1.8
+  CertaintySeconds: {x: 0.3, y: 1.8}
+  AttentionDecay: 0.4
+  WitnessSeconds: 0.8
+  HideoutMemorySeconds: 0
+  HearingThreshold: 1.4
+  WallTransmission: 0.85
+  SmellRadius: 0
+  BloodRadius: 0
+  BloodSeconds: 90
+  AttackDistance: 2.3
+  StrikeReach: 1.25
+  LungeSpeed: 5
+  LungeFraction: 0.6
+  MaxLatencyGrace: 0.25
+  DoorSecondsCalm: 2.4
+  DoorSecondsChasing: 1.8
+  DoorSecondsRetreating: 0.6
+  SealRadius: 0
+  LeakedLightDistance: 0
+  LitDistance: 12
+  SmotherRadius: 0
+  SmotherSeconds: 7
+  ObservedDistance: 0
+  ObservedInDarkDistance: 4.5
+  ObserverHalfAngle: 48
+  RoamSpeed: 1.7
+  InvestigateSpeed: 3
+  StalkSpeed: 3.8
+  RetreatSpeed: 4.4
+  OverheadDistance: 1.1
+  WarnSeconds: 1.25
+  AimFraction: 0.6
+  FallSeconds: 0.36
+  MaxLead: 1.9
+  GroundedSeconds: 3
+  AmbushCooldown: 9
+  SpareSeconds: 45
+  SpareDistance: 3.5
+  LightSeconds: 1.5
+  LightSecondsCoiled: 0.55
+  PerchSeconds: {x: 7, y: 14}
+  LoseSightSeconds: 2.5
+  RetreatSeconds: 9
+  RumorSeconds: 70
+  DuctCooldown: 55
+  DuctWarningSeconds: 2.2
+  DuctSpeed: 4

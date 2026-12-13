@@ -26,6 +26,63 @@ namespace SomethingWaits.DebugTools.Editor
             return (p - a - ab * t).magnitude - Mathf.Lerp(ra, rb, t);
         };
 
+        /// <summary>Músculo: cápsula más gruesa hacia el centro (bulge) que en los extremos.</summary>
+        public static Func<Vector3, float> Muscle(Vector3 a, Vector3 b, float ra, float rb, float bulge) => p =>
+        {
+            Vector3 ab = b - a;
+            float t = Mathf.Clamp01(Vector3.Dot(p - a, ab) / ab.sqrMagnitude);
+            return (p - a - ab * t).magnitude - Mathf.Lerp(ra, rb, t) - bulge * Mathf.Sin(t * Mathf.PI);
+        };
+
+        /// <summary>Tira de cápsulas por varios puntos, de un grosor a otro (tendones, costillas, cables).</summary>
+        public static Func<Vector3, float> Cord(float ra, float rb, params Vector3[] path)
+        {
+            var parts = new Func<Vector3, float>[path.Length - 1];
+            for (int i = 0; i < parts.Length; i++) parts[i] = Limb(path[i], path[i + 1], Mathf.Lerp(ra, rb, i / (float)parts.Length), Mathf.Lerp(ra, rb, (i + 1f) / parts.Length));
+            return parts.Length == 1 ? parts[0] : Union(0f, parts);
+        }
+
+        /// <summary>Elipsoide girado.</summary>
+        public static Func<Vector3, float> Turned(Vector3 center, Vector3 radii, Quaternion rotation)
+        {
+            var inverse = Quaternion.Inverse(rotation);
+            var shape = Ellipsoid(Vector3.zero, radii);
+            return p => shape(inverse * (p - center));
+        }
+
+        /// <summary>Solo calcula la forma cerca de su caja; lejos basta con saber que está lejos. Imprescindible para cuerpos con muchas piezas.</summary>
+        public static Func<Vector3, float> Near(Vector3 min, Vector3 max, Func<Vector3, float> shape) => p =>
+        {
+            Vector3 q = Vector3.Max(Vector3.zero, Vector3.Max(min - p, p - max));
+            float away = q.magnitude;
+            return away > 0.05f ? away : shape(p);
+        };
+
+        /// <summary>Primer punto de la forma viniendo desde fuera en una dirección. Sirve para apoyar dientes y pelo sobre la piel.</summary>
+        public static Vector3 Hit(Func<Vector3, float> shape, Vector3 from, Vector3 direction, float reach = 0.6f)
+        {
+            direction.Normalize();
+            for (float t = 0f; t < reach; t += 0.001f) if (shape(from + direction * t) < 0f) return from + direction * t;
+            return from + direction * reach;
+        }
+
+        public static Bounds Box(Vector3 min, Vector3 max)
+        {
+            var b = new Bounds();
+            b.SetMinMax(Vector3.Min(min, max), Vector3.Max(min, max));
+            return b;
+        }
+
+        /// <summary>Bultos irregulares, entre -1 y 1.</summary>
+        public static float Lumps(Vector3 p, float scale) =>
+            Mathf.PerlinNoise(p.x * scale + 31f, p.y * scale + p.z * scale * 0.7f + 17f) + Mathf.PerlinNoise(p.z * scale + 71f, p.y * scale * 1.3f + 53f) - 1f;
+
+        public static float Smooth(float a, float b, float x)
+        {
+            float t = Mathf.Clamp01((x - a) / (b - a));
+            return t * t * (3f - 2f * t);
+        }
+
         public static Func<Vector3, float> RoundBox(Vector3 center, Vector3 size, float radius) => p =>
         {
             Vector3 q = p - center, h = size * 0.5f - Vector3.one * radius;

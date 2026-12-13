@@ -13,11 +13,13 @@ namespace SomethingWaits.DebugTools.Editor
         [MenuItem(Root + "Rastreador")] private static void Tracker() => Set("rastreador");
         [MenuItem(Root + "El Huésped")] private static void Guest() => Set("huesped");
         [MenuItem(Root + "Observador")] private static void Observer() => Set("observador");
+        [MenuItem(Root + "El Trepador")] private static void Climber() => Set("trepador");
 
         [MenuItem(Root + "Al azar", true)] private static bool AnyOn() => Check("Al azar", string.Empty);
         [MenuItem(Root + "Rastreador", true)] private static bool TrackerOn() => Check("Rastreador", "rastreador");
         [MenuItem(Root + "El Huésped", true)] private static bool GuestOn() => Check("El Huésped", "huesped");
         [MenuItem(Root + "Observador", true)] private static bool ObserverOn() => Check("Observador", "observador");
+        [MenuItem(Root + "El Trepador", true)] private static bool ClimberOn() => Check("El Trepador", "trepador");
 
         private static void Set(string id) => EditorPrefs.SetString(Key, id);
 

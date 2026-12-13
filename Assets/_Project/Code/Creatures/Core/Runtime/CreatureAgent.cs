@@ -38,6 +38,8 @@ namespace SomethingWaits.Creatures.Core
         private float forceLeft;
         private Renderer[] skin;
         private Collider[] bodies;
+        private NetworkGenerator power;
+        private bool blocked;
 
         public static IReadOnlyList<CreatureAgent> All => Active;
 
@@ -83,6 +85,7 @@ namespace SomethingWaits.Creatures.Core
             nav.enabled = true;
             Brain = definition.CreateBrain(habitat, seed);
             senses = new CreatureSenses(definition, transform, senseOrigin);
+            power = FindAnyObjectByType<NetworkGenerator>();
             StimulusService.Emitted += OnStimulus;
         }
 
@@ -114,6 +117,8 @@ namespace SomethingWaits.Creatures.Core
                 percepts = inDuct.Value ? senses.Blind() : senses.Sense(senseTimer, Brain, HasArrived(senseTimer));
                 percepts.Observed = observed;
                 percepts.ObserverDistance = observer;
+                percepts.Blocked = blocked;
+                percepts.Powered = power != null && power.IsPowered;
                 Brain.Tick(senseTimer, percepts);
                 senseTimer = 0f;
                 Perform(Brain.TakeAction());
@@ -146,6 +151,12 @@ namespace SomethingWaits.Creatures.Core
 
         private void Move(float dt)
         {
+            if (Brain.Rush.HasValue)
+            {
+                RunStraight(Brain.Rush.Value, dt);
+                return;
+            }
+            blocked = false;
             if (UpdateDoor(dt))
             {
                 nav.isStopped = true;
@@ -168,6 +179,45 @@ namespace SomethingWaits.Creatures.Core
                 Vector3 to = Brain.Facing.Value - transform.position;
                 to.y = 0f;
                 if (to.sqrMagnitude > 0.01f) transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(to), 320f * dt);
+            }
+        }
+
+        /// <summary>Embestida: no rodea nada. Contra una puerta cerrada la abre de golpe, pero se queda ahí.</summary>
+        private void RunStraight(Vector3 direction, float dt)
+        {
+            direction.y = 0f;
+            direction.Normalize();
+            forcing = null;
+            nav.isStopped = true;
+            nav.velocity = Vector3.zero;
+            requestedGoal = Vector3.positiveInfinity;
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), 500f * dt);
+            if (blocked) return; // ya ha chocado: falta que el cerebro se entere
+            Vector3 from = transform.position, ahead = from + direction * (0.35f + Brain.Speed * dt);
+            blocked = NavMesh.Raycast(from, ahead, out _, NavMesh.AllAreas);
+            foreach (var door in NetworkDoor.All)
+            {
+                if (door.IsOpen) continue;
+                Vector3 to = door.DoorwayCenter - from;
+                if (to.y is < -0.5f or > 2.5f) continue;
+                to.y = 0f;
+                float along = Vector3.Dot(to, direction);
+                if (along < -0.1f || along > 0.75f || (to - direction * along).magnitude > door.DoorSize.x * 0.5f + 0.15f) continue;
+                blocked = true;
+                DoorHitRpc();
+                if (door.CreatureCanPass) door.ServerSetOpen(true);
+            }
+            if (!blocked) nav.Move(direction * (Brain.Speed * dt));
+        }
+
+        /// <summary>Cierra de golpe las puertas cercanas. Nunca sobre alguien: se pueden volver a abrir con normalidad.</summary>
+        private void SealDoors()
+        {
+            foreach (var door in NetworkDoor.All)
+            {
+                Vector3 to = door.DoorwayCenter - transform.position;
+                if (!door.IsOpen || !door.CreatureCanClose || Mathf.Abs(to.y) > 2.5f || new Vector2(to.x, to.z).magnitude > definition.SealRadius || door.IsDoorwayOccupied()) continue;
+                door.ServerSetOpen(false);
             }
         }
 
@@ -236,6 +286,7 @@ namespace SomethingWaits.Creatures.Core
                 DuctNoiseRpc(Brain.DuctExit);
                 return;
             }
+            if (action == CreatureAction.SealDoors) SealDoors();
             if (action == CreatureAction.Strike) Brain.OnStrikeResolved(ResolveStrike());
             ActedRpc(action);
         }

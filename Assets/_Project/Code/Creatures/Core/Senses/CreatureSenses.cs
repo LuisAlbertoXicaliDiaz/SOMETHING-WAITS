@@ -19,6 +19,8 @@ namespace SomethingWaits.Creatures.Core
         private readonly Dictionary<ulong, float> lastSeen = new();
         private readonly Dictionary<ulong, float> hideouts = new(); // hasta cuándo recuerda dónde se metió
         private readonly HashSet<ulong> hiddenBefore = new();
+        private readonly List<(Vector3 at, float time)> blood = new();
+        private readonly HashSet<ulong> bleeding = new();
         private float clock;
 
         private bool heard;
@@ -60,6 +62,7 @@ namespace SomethingWaits.Creatures.Core
             Look(dt, ref p);
             FeelLight(ref p);
             SniffHideout(ref p);
+            SniffBlood(ref p);
             if (heard)
             {
                 p.Heard = true;
@@ -177,8 +180,30 @@ namespace SomethingWaits.Creatures.Core
         private bool IsLitBy(IPrey prey)
         {
             if (!prey.TryGetBeam(out var origin, out var direction, out float halfAngle)) return false;
-            Vector3 body = root.position + Vector3.up * 0.9f, to = body - origin;
+            Vector3 body = definition.BodyFollowsHead ? head.position : root.position + Vector3.up * 0.9f, to = body - origin;
             return to.magnitude <= definition.LitDistance && Vector3.Angle(direction, to) <= halfAngle * 0.7f && Obstacles(origin, body, prey.Root) == 0;
+        }
+
+        /// <summary>Recuerda dónde ha caído alguien (olor), no quién ni si sigue allí.</summary>
+        private void SniffBlood(ref Percepts p)
+        {
+            if (definition.BloodRadius <= 0f) return;
+            blood.RemoveAll(b => clock - b.time > definition.BloodSeconds);
+            foreach (var prey in PreyRegistry.All)
+            {
+                if (!prey.Root.TryGetComponent(out IVitals vitals)) continue;
+                if (!vitals.IsDowned) bleeding.Remove(prey.PreyId);
+                else if (bleeding.Add(prey.PreyId)) blood.Add((prey.Feet, clock));
+            }
+            float best = definition.BloodRadius;
+            foreach (var b in blood)
+            {
+                float away = Vector3.Distance(b.at, root.position);
+                if (away >= best) continue;
+                best = away;
+                p.SmellsBlood = true;
+                p.BloodPosition = b.at;
+            }
         }
 
         private void SniffHideout(ref Percepts p)

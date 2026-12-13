@@ -19,6 +19,9 @@ namespace SomethingWaits.DebugTools.Editor
         /// <summary>Multiplica el peso de un hueso en un punto: la cercanía sola pega el costado del cuerpo a un brazo que cuelga al lado.</summary>
         public Func<Vector3, int, float> Influence;
 
+        /// <summary>Con dos huesos: cuánto sigue cada punto al segundo (0–1), en vez de repartirse por cercanía. Para bocas que se abren.</summary>
+        public Func<Vector3, float> Blend;
+
         private readonly Vector3[] rest;
         private readonly Func<int, Vector3> end;
 
@@ -114,6 +117,33 @@ namespace SomethingWaits.DebugTools.Editor
             }
         }
 
+        internal int SubOf(Material material) => Sub(material);
+
+        /// <summary>Pieza cuya piel se pinta punto a punto en el atlas. Hay que llamar a <see cref="SkinAtlas.Bake"/> al terminar.</summary>
+        public void AddPainted(SkinAtlas atlas, Painter painter, Func<Vector3, float> shape, Bounds bounds, float cell, params int[] bones)
+        {
+            var pos = new List<Vector3>();
+            var nor = new List<Vector3>();
+            var tri = new List<int>();
+            Extract(shape, bounds, cell, pos, nor, tri);
+            if (tri.Count == 0) Debug.LogError("[SculptedSkin] Pieza pintada vacía");
+            var open = new float[pos.Count];
+            var weights = new BoneWeight[pos.Count];
+            System.Threading.Tasks.Parallel.For(0, pos.Count, i =>
+            {
+                // Oclusión: cuánto se acerca la propia forma al alejarse de la superficie.
+                float closed = 0f, share = 0.5f;
+                foreach (float h in new[] { 0.008f, 0.020f, 0.045f, 0.090f })
+                {
+                    closed += share * Mathf.Clamp01((h - shape(pos[i] + nor[i] * h)) / h);
+                    share *= 0.75f;
+                }
+                open[i] = 1f - Mathf.Clamp01(closed * 1.1f);
+                weights[i] = Weigh(pos[i], bones);
+            });
+            atlas.Add(painter, pos, nor, new List<float>(open), new List<BoneWeight>(weights), tri);
+        }
+
         public void Add(Material material, Func<Vector3, float> shape, Bounds bounds, float cell, params int[] bones)
         {
             var pos = new List<Vector3>();
@@ -150,6 +180,11 @@ namespace SomethingWaits.DebugTools.Editor
 
         private BoneWeight Weigh(Vector3 p, int[] candidates)
         {
+            if (Blend != null && candidates.Length == 2)
+            {
+                float w = Mathf.Clamp01(Blend(p));
+                return new BoneWeight { boneIndex0 = candidates[0], weight0 = 1f - w, boneIndex1 = candidates[1], weight1 = w };
+            }
             var best = new List<(int bone, float weight)>();
             foreach (int b in candidates)
             {

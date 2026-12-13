@@ -28,6 +28,17 @@ namespace SomethingWaits.World
             until = Time.time + seconds;
         }
 
+        private static Vector3 cover;
+        private static float coverAt = -10f;
+        private const float CoverRadius = 2.0f;
+
+        /// <summary>Algo está agarrado al techo justo aquí: la lámpara de al lado se queda sin luz. Es la pista para mirar arriba.</summary>
+        public static void Cover(Vector3 position)
+        {
+            cover = position;
+            coverAt = Time.time;
+        }
+
         public static bool IsSmothering => Time.time < until;
 
         /// <summary>Lo cerca que está de este punto, 0–1.</summary>
@@ -44,6 +55,7 @@ namespace SomethingWaits.World
         {
             float factor = 1f, near = Near(position);
             if (near > 0f && Mathf.PerlinNoise(Time.time * 13f, seed) < 0.22f + near * 0.30f) factor = 0.22f;
+            if (Time.time - coverAt < 0.3f) factor *= Mathf.Lerp(0.05f, 1f, Mathf.SmoothStep(0f, 1f, Vector3.Distance(position, cover) / CoverRadius - 0.35f));
             if (!IsSmothering) return factor;
             Vector3 d = position - center;
             d.y *= 2.2f;
@@ -63,6 +75,6 @@ namespace SomethingWaits.World
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset() => sourceAt = from = until = -10f;
+        private static void Reset() => sourceAt = coverAt = from = until = -10f;
     }
 }

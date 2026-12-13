@@ -1,0 +1,19 @@
+{
+    "name": "SomethingWaits.Creatures.Resident",
+    "rootNamespace": "SomethingWaits.Creatures.Resident",
+    "references": [
+        "SomethingWaits.Core",
+        "SomethingWaits.World",
+        "SomethingWaits.Creatures.Core",
+        "Unity.Netcode.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

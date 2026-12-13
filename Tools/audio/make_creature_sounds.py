@@ -149,14 +149,39 @@ def tear(x, drive, crush=0.35):
 def load(name):
     with wave.open(f"{OUT}/{name}.wav") as w: return np.frombuffer(w.readframes(w.getnframes()), "<i2") / 32768.0
 
+def capture(who, hz, kind, level, tail, x):
+    n = len(x)
+    low = eq(x, (90, 0), (220, 0), (420, -24), (900, -60)); high = x - low  # el grave se limpia aparte: si no, el corte lo ensucia todo
+    body = tear(eq(high, (200, 0), (1800, 4), (3500, 6), (6500, 0), (12000, -10)), 5.5)
+    y = 0.75 * low / np.abs(low).max() + body / np.abs(body).max() + 0.35 * growl(tear(pitch(high, 0.5)[:n] if len(pitch(high, 0.5)) >= n else high, 7), hz, 0.85)
+    y = loud(eq(y, (30, -12), (60, 0), (2500, 2), (4500, 1), (9000, -8), (14000, -20)), level)
+    y = edge(y, 0.0005, tail); y *= 10 ** (-1.0 / 20) / true_peak(y)  # -1 dBTP: nunca recorta
+    save(f"{who}_captura_{kind}", y)
+    if ONLY in f"{who}_captura_{kind}":
+        s = min(1.0, n / SR); print(f"    percibido {kweighted(x, s):6.1f} -> {kweighted(y, s):6.1f} LUFS   pico real {20*np.log10(true_peak(x)):5.2f} -> {20*np.log10(true_peak(y)):5.2f} dBTP")
+
 for who, hz in (("rastreador", 31), ("huesped", 44), ("observador", 58)):
     for kind, level, tail in (("grito", -4.0, 0.45), ("golpe", -4.6, 0.10)):
-        x = load(f"{who}_{kind}"); n = len(x)
-        low = eq(x, (90, 0), (220, 0), (420, -24), (900, -60)); high = x - low  # el grave se limpia aparte: si no, el corte lo ensucia todo
-        body = tear(eq(high, (200, 0), (1800, 4), (3500, 6), (6500, 0), (12000, -10)), 5.5)
-        y = 0.75 * low / np.abs(low).max() + body / np.abs(body).max() + 0.35 * growl(tear(pitch(high, 0.5)[:n] if len(pitch(high, 0.5)) >= n else high, 7), hz, 0.85)
-        y = loud(eq(y, (30, -12), (60, 0), (2500, 2), (4500, 1), (9000, -8), (14000, -20)), level)
-        y = edge(y, 0.0005, tail); y *= 10 ** (-1.0 / 20) / true_peak(y)  # -1 dBTP: nunca recorta
-        save(f"{who}_captura_{kind}", y)
-        if ONLY in f"{who}_captura_{kind}":
-            s = min(1.0, n / SR); print(f"    percibido {kweighted(x, s):6.1f} -> {kweighted(y, s):6.1f} LUFS   pico real {20*np.log10(true_peak(x)):5.2f} -> {20*np.log10(true_peak(y)):5.2f} dBTP")
+        capture(who, hz, kind, level, tail, load(f"{who}_{kind}"))
+
+# ================= Segunda tanda: Trepador, Residente y Cabrio =================
+# Al final a proposito: asi los de arriba salen identicos (comparten el azar).
+def both(who, hz, scream, blow):
+    """Captura completa: el grito y el golpe, con la misma cadena que las demas."""
+    capture(who, hz, "grito", -4.0, 0.45, edge(loud(eq(scream, *BITE), -6.5), 0.0005, 0.45))
+    capture(who, hz, "golpe", -4.6, 0.10, edge(loud(eq(mix(0.42, (blow[0], 1.0, 0), (boom(0.42), 0.9, 0), (sat(growl(pitch(blow[1], 0.6), 30), 3), 0.7, 0)), *BITE), -8), 0.001, 0.10))
+
+def clicks(seconds, start, end, f=1150):
+    """Chasquidos de garganta que se aceleran."""
+    out = np.zeros(int(seconds * SR)); at = 0.0; n = int(0.022 * SR); t = np.arange(n) / SR
+    while at < seconds - 0.03:
+        k = f * rng.uniform(0.75, 1.3); a = int(at * SR)
+        out[a:a + n] += (np.sin(2 * np.pi * k * t) + 0.6 * np.sin(2 * np.pi * k * 2.37 * t)) * np.exp(-t * 260) * rng.uniform(0.6, 1)
+        at += 1 / np.interp(at / seconds, [0, 1], [start, end])
+    return out
+
+# ---- Trepador: agudo, humedo, con chasquidos. Inhala gritando ----
+both("trepador", 49, mix(2.3, (HIT_BRIGHT, 0.9, 0), (HIT_PULSE, 0.9, 0), (boom(1.0, 110, 40), 0.9, 0),
+    (sat(pitch(SHRILL, 0.92, 0.16), 3), 1.1, 0.0), (sat(pitch(HOARSE[::-1], 1.18, -0.1), 3), 0.8, 0.02), (growl(sat(pitch(SCREAM2, 0.63), 3), 52, 0.9), 1.0, 0.0),
+    (clicks(2.2, 46, 24), 0.9, 0.05), (sat(pitch(SHRILL, 1.28, -0.22), 2), 0.6, 0.75), (ring(sat(pitch(LONG, 1.2), 2), 139, 0.5), 0.6, 0.3)), (HIT_BRIGHT, SHRILL))
+save("trepador_huida", edge(loud(reverb(eq(mix(1.6, (sat(pitch(SHRILL, 1.25, -0.28), 3), 1.0, 0.0), (growl(sat(pitch(HOARSE, 1.35, -0.2), 3), 61, 0.85), 0.8, 0.0), (clicks(1.4, 60, 18, 1500), 0.8, 0.1)), (80, -6), (500, 0), (2500, 3), (7000, -6)), 0.7, 0.22), -12), 0.003, 0.5))

@@ -11,6 +11,11 @@ namespace SomethingWaits.Creatures.Core
         public Vector3 Self;
         public bool Arrived;
 
+        /// <summary>Corre en línea recta y tiene una pared o un hueco justo delante.</summary>
+        public bool Blocked;
+        /// <summary>Hay corriente en el edificio: la nota en las paredes.</summary>
+        public bool Powered;
+
         // Vista: solo si ahora mismo hay línea de visión.
         public bool SeesPrey;
         /// <summary>Ha reunido atención suficiente para estar segura.</summary>
@@ -34,6 +39,10 @@ namespace SomethingWaits.Creatures.Core
         public Vector3 TrailPosition;
         public double TrailTime;
         public ulong TrailScent;
+
+        /// <summary>Sangre fresca: dónde ha caído alguien hace poco. No dice si sigue ahí.</summary>
+        public bool SmellsBlood;
+        public Vector3 BloodPosition;
 
         // Escondites: solo lo que nota plantada justo delante.
         /// <summary>Hay alguien dentro del escondite que tiene delante (olor cercano).</summary>

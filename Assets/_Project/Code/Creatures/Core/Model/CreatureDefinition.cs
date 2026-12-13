@@ -32,6 +32,11 @@ namespace SomethingWaits.Creatures.Core
         [Header("Olfato")]
         [Min(0f)] public float SmellRadius = 3.2f;
 
+        [Tooltip("Huele la sangre de quien ha caído hasta esta distancia. 0 = no la huele.")]
+        [Min(0f)] public float BloodRadius = 0f;
+        [Tooltip("Cuánto dura ese olor.")]
+        [Min(0f)] public float BloodSeconds = 90f;
+
         [Header("Golpe")]
         [Tooltip("Entre centros: la cabeza sobresale ~1.4 m, así que más cerca atravesaría al jugador.")]
         [Min(0f)] public float AttackDistance = 2.3f;
@@ -48,6 +53,8 @@ namespace SomethingWaits.Creatures.Core
         [Min(0f)] public float DoorSecondsCalm = 2.6f;
         [Min(0f)] public float DoorSecondsChasing = 1.7f;
         [Min(0f)] public float DoorSecondsRetreating = 0.6f;
+        [Tooltip("Hasta dónde cierra puertas de golpe. 0 = no sabe hacerlo.")]
+        [Min(0f)] public float SealRadius = 0f;
 
         [Header("Luz")]
         [Tooltip("Ve la luz que se escapa de un escondite hasta esta distancia.")]
@@ -64,6 +71,9 @@ namespace SomethingWaits.Creatures.Core
         [Min(0f)] public float ObservedInDarkDistance = 4.5f;
         [Tooltip("Medio ángulo de la vista de una persona.")]
         [Range(0f, 90f)] public float ObserverHalfAngle = 48f;
+
+        /// <summary>Su cuerpo está donde su cabeza y no sobre el suelo que pisa: así se comprueba si una luz le da (las que van por el techo).</summary>
+        public virtual bool BodyFollowsHead => false;
 
         public abstract CreatureBrain CreateBrain(CreatureHabitat habitat, int seed);
     }

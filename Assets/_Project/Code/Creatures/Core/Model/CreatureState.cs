@@ -24,6 +24,8 @@ namespace SomethingWaits.Creatures.Core
         Frozen = 13,
         /// <summary>Quieta, escuchando.</summary>
         Listen = 14,
+        /// <summary>Agachada, comiendo: nota menos lo que pasa alrededor.</summary>
+        Feed = 15,
     }
 
     public enum CreatureAction : byte
@@ -44,5 +46,9 @@ namespace SomethingWaits.Creatures.Core
         Leap = 8,
         /// <summary>Ruido en la rejilla por la que va a salir.</summary>
         DuctNoise = 9,
+        /// <summary>Cierra de golpe las puertas de alrededor.</summary>
+        SealDoors = 10,
+        /// <summary>Se estrella contra algo y queda aturdida.</summary>
+        Crash = 11,
     }
 }

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Linq;
 using NUnit.Framework;
+using SomethingWaits.Creatures.Climber;
 using SomethingWaits.Creatures.Guest;
 using SomethingWaits.Creatures.Observer;
 using SomethingWaits.Creatures.Tracker;
@@ -28,7 +29,7 @@ namespace SomethingWaits.Tests.PlayMode
         public IEnumerator ScreamsAreLoudFromTheFirstMoment()
         {
             yield return null;
-            var screams = new[] { TrackerSounds.Scare, GuestSounds.Scream, ObserverSounds.Scream };
+            var screams = new[] { TrackerSounds.Scare, GuestSounds.Scream, ObserverSounds.Scream, ClimberSounds.Scream };
             CollectionAssert.AllItemsAreUnique(screams);
             foreach (var s in screams)
             {
@@ -36,7 +37,7 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.Greater(Loudness(s, 0.25f), -8f, s.name + " entra de golpe");
                 Assert.Greater(Loudness(s, 1f), -5.5f, s.name);
             }
-            foreach (var s in screams.Concat(new[] { TrackerSounds.Roar, GuestSounds.Roar, ObserverSounds.Roar }))
+            foreach (var s in screams.Concat(new[] { TrackerSounds.Roar, GuestSounds.Roar, ObserverSounds.Roar, ClimberSounds.Roar }))
             {
                 var data = new float[s.samples * s.channels];
                 s.GetData(data, 0);
@@ -69,7 +70,7 @@ namespace SomethingWaits.Tests.PlayMode
         [Test]
         public void EveryRecordedSoundIsThere()
         {
-            foreach (string n in new[] { "ambiente_fondo", "ambiente_tension", "golpe_caza", "golpe_mirada", "huesped_llamada", "huesped_alarido", "rastreador_aviso", "rastreador_rugido", "observador_huida", "observador_abre" })
+            foreach (string n in new[] { "ambiente_fondo", "ambiente_tension", "golpe_caza", "golpe_mirada", "huesped_llamada", "huesped_alarido", "rastreador_aviso", "rastreador_rugido", "observador_huida", "observador_abre", "trepador_huida" })
                 Assert.IsNotNull(SoundFiles.Get(n), n);
             for (int i = 1; i <= 8; i++) Assert.IsNotNull(SoundFiles.Get("lejos_" + i));
         }

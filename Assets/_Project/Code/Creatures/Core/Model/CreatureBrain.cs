@@ -31,6 +31,8 @@ namespace SomethingWaits.Creatures.Core
         public float Braking { get; protected set; } = 14f;
         /// <summary>Con las luces ahogadas solo se la distingue de muy cerca o alumbrándola.</summary>
         public virtual bool IsVeiled => false;
+        /// <summary>Carrera en línea recta, sin rodear nada (null = anda por donde puede). La velocidad es <see cref="Speed"/>.</summary>
+        public Vector3? Rush { get; protected set; }
 
         /// <summary>Marca del rastro a partir de la cual buscar la siguiente.</summary>
         public double TrailCursor { get; protected set; } = double.NegativeInfinity;

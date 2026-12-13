@@ -680,7 +680,7 @@ namespace SomethingWaits.DebugTools.Editor
                 SetColor(powered, "onColor", tubeColor);
                 SetColor(powered, "offColor", new Color(0.10f, 0.105f, 0.10f));
             }
-            if (flicker > 0f)
+            if (flicker > 0f || source == null) // las que no dependen de la energía también ceden ante lo que haya cerca
             {
                 var f = root.AddComponent<FlickerLight>();
                 SetRef(f, "target", light);

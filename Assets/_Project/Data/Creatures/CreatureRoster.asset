@@ -22,3 +22,6 @@ MonoBehaviour:
   - Id: observador
     Prefab: {fileID: 732244858009401240, guid: 86017992f7616f241a2587a1feec8210, type: 3}
     Weight: 1
+  - Id: trepador
+    Prefab: {fileID: 2505921653140376819, guid: b2815301e95d5a1499a24225a87c9e19, type: 3}
+    Weight: 1

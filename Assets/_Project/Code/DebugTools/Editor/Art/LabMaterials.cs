@@ -22,6 +22,7 @@ namespace SomethingWaits.DebugTools.Editor
         public static Material CreatureTooth, CorpseSkin, Flesh, Sheet, BodyBag;
         public static Material ObserverSkin, ObserverFlesh, ObserverEye, ObserverTooth, ObserverNail;
         public static Material GuestSkin, GuestGown, GuestHair, GuestEye, GuestPupil, GuestTooth, GuestLip, GuestBruise, GuestThroat, GuestFace, GuestRobe, GuestHand, GuestNail, GuestStrand;
+        public static Material ClimberEye, ClimberTooth, ClimberClaw, ClimberDrool, ResidentIron, ResidentCopper;
         public static Material DecalPool, DecalSmear, DecalSplat, DecalHands, DecalClaws, Dust;
         public static Material Leaf, LeafDry, Soil, GlowViolet;
 
@@ -116,6 +117,12 @@ namespace SomethingWaits.DebugTools.Editor
             GuestLip = Plain("GuestLip", new Color(0.135f, 0.018f, 0.016f), 0.84f);
             GuestBruise = Plain("GuestBruise", new Color(0.030f, 0.016f, 0.017f), 0.35f);
             GuestThroat = Plain("GuestThroat", new Color(0.045f, 0.010f, 0.010f), 0.75f);
+            ClimberEye = Plain("ClimberEye", new Color(0.008f, 0.008f, 0.010f), 0.97f);
+            ClimberTooth = Plain("ClimberTooth", new Color(0.56f, 0.49f, 0.36f), 0.80f);
+            ClimberClaw = Plain("ClimberClaw", new Color(0.055f, 0.045f, 0.038f), 0.70f);
+            ClimberDrool = Transparent("ClimberDrool", new Color(0.80f, 0.78f, 0.72f, 0.45f));
+            ResidentIron = Plain("ResidentIron", new Color(0.20f, 0.135f, 0.10f), 0.38f);
+            ResidentCopper = Plain("ResidentCopper", new Color(0.27f, 0.175f, 0.115f), 0.58f);
             DecalPool = Decal("decal_pool", 0.93f);
             DecalSmear = Decal("decal_smear", 0.70f);
             DecalSplat = Decal("decal_splat", 0.65f);
