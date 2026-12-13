@@ -1,0 +1,208 @@
+using System.Collections.Generic;
+using SomethingWaits.World;
+using UnityEngine;
+
+namespace SomethingWaits.UI
+{
+    /// <summary>
+    /// Iconos de mando (Xbox, PlayStation) y teclado/ratón cargados desde Resources/UI/Prompts (Kenney Input Prompts, CC0).
+    /// Usa <see cref="ControlInput"/> como única fuente de asignación de botones para no duplicar mapeos.
+    /// </summary>
+    internal static class InputPromptIcons
+    {
+        public const string ResourcesPrefix = "UI/Prompts/";
+
+        private static readonly Dictionary<string, Texture2D> Cache = new();
+
+        /// <summary>Solo para capturas automáticas: fuerza el conjunto de iconos sin necesitar mando físico.</summary>
+        internal static ControlInput.DeviceKind? PreviewDevice { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetCache() { Cache.Clear(); PreviewDevice = null; }
+
+        /// <summary>
+        /// Nombre del recurso PNG (sin extensión) para una acción y un dispositivo concretos.
+        /// Deriva los botones de acción desde <see cref="ControlInput.PromptFor"/> para conservar una única fuente.
+        /// </summary>
+        public static string ResourceNameFor(string action, ControlInput.DeviceKind device)
+        {
+            if (string.IsNullOrEmpty(action)) return null;
+
+            // Acciones de menú o movimiento que no están en la tabla de prompts de juego:
+            switch (action)
+            {
+                case "Submit":
+                    return device == ControlInput.DeviceKind.KeyboardMouse
+                        ? "keyboard_enter_outline"
+                        : FromGamepadButton(ControlInput.ButtonFor("Interact", device), device);
+                case "Cancel":
+                    return device == ControlInput.DeviceKind.KeyboardMouse
+                        ? "keyboard_escape_outline"
+                        : FromGamepadButton(ControlInput.ButtonFor("Crouch", device), device);
+                case "Move":
+                    return device switch
+                    {
+                        ControlInput.DeviceKind.Xbox => "xbox_stick_l",
+                        ControlInput.DeviceKind.PlayStation => "playstation_stick_l",
+                        _ => "keyboard_w_outline",
+                    };
+                case "Look":
+                    return device switch
+                    {
+                        ControlInput.DeviceKind.Xbox => "xbox_stick_r",
+                        ControlInput.DeviceKind.PlayStation => "playstation_stick_r",
+                        _ => "mouse_move",
+                    };
+                case "Sprint":
+                    return device switch
+                    {
+                        ControlInput.DeviceKind.Xbox => "xbox_stick_l_press",
+                        ControlInput.DeviceKind.PlayStation => "playstation_button_l3_outline",
+                        _ => "keyboard_shift_outline",
+                    };
+                case "Navigate":
+                    return device switch
+                    {
+                        ControlInput.DeviceKind.Xbox => "xbox_dpad",
+                        ControlInput.DeviceKind.PlayStation => "playstation_dpad",
+                        _ => "keyboard_w_outline",
+                    };
+                case "InventoryWheel":
+                    return device == ControlInput.DeviceKind.KeyboardMouse
+                        ? "mouse_scroll_vertical_outline"
+                        : FromGamepadButton(ControlInput.ButtonFor("Next", device), device);
+                case "Select1": return "keyboard_1_outline";
+                case "Select2": return "keyboard_2_outline";
+                case "Select3": return "keyboard_3_outline";
+                case "Select4": return "keyboard_4_outline";
+            }
+
+            string prompt = ControlInput.PromptFor(action, device);
+            return device == ControlInput.DeviceKind.KeyboardMouse
+                ? FromKeyboardPrompt(prompt)
+                : FromGamepadButton(prompt, device);
+        }
+
+        private static string FromGamepadButton(string label, ControlInput.DeviceKind device)
+        {
+            if (device == ControlInput.DeviceKind.PlayStation)
+            {
+                return label switch
+                {
+                    "X" => "playstation_button_cross_outline",
+                    "○" => "playstation_button_circle_outline",
+                    "□" => "playstation_button_square_outline",
+                    "△" => "playstation_button_triangle_outline",
+                    "L1" => "playstation_trigger_l1_outline",
+                    "R1" => "playstation_trigger_r1_outline",
+                    "L2" => "playstation_trigger_l2_outline",
+                    "R2" => "playstation_trigger_r2_outline",
+                    "L3" => "playstation_button_l3_outline",
+                    "↓" => "playstation_dpad_down_outline",
+                    "Options" => "playstation5_button_options_outline",
+                    _ => null,
+                };
+            }
+
+            return label switch
+            {
+                "A" => "xbox_button_a_outline",
+                "B" => "xbox_button_b_outline",
+                "X" => "xbox_button_x_outline",
+                "Y" => "xbox_button_y_outline",
+                "LB" => "xbox_lb_outline",
+                "RB" => "xbox_rb_outline",
+                "LT" => "xbox_lt_outline",
+                "RT" => "xbox_rt_outline",
+                "L3" => "xbox_stick_l_press",
+                "↓" => "xbox_dpad_down_outline",
+                "Menu" => "xbox_button_menu_outline",
+                _ => null,
+            };
+        }
+
+        private static string FromKeyboardPrompt(string label) => label switch
+        {
+            "E" => "keyboard_e_outline",
+            "C" => "keyboard_c_outline",
+            "F" => "keyboard_f_outline",
+            "R" => "keyboard_r_outline",
+            "G" => "keyboard_g_outline",
+            "Esc" => "keyboard_escape_outline",
+            "Enter" => "keyboard_enter_outline",
+            "Clic" or "clic izquierdo" => "mouse_left_outline",
+            "clic derecho" => "mouse_right_outline",
+            "rueda ↑" => "mouse_scroll_up_outline",
+            "rueda ↓" => "mouse_scroll_down_outline",
+            _ => null,
+        };
+
+        public static Texture2D Get(string action, ControlInput.DeviceKind device)
+        {
+            string name = ResourceNameFor(action, device);
+            return GetByName(name);
+        }
+
+        public static Texture2D Get(string action) => Get(action, PreviewDevice ?? ControlInput.LastDevice);
+
+        public static Texture2D GetByName(string resourceName)
+        {
+            if (string.IsNullOrEmpty(resourceName)) return null;
+            if (Cache.TryGetValue(resourceName, out var cached)) return cached;
+            var tex = Resources.Load<Texture2D>(ResourcesPrefix + resourceName);
+            Cache[resourceName] = tex;
+            return tex;
+        }
+
+        /// <summary>Dibuja el icono del botón para la acción actual, con sombra discreta para leerse sobre el escenario.</summary>
+        public static void Draw(Rect rect, string action, Color tint)
+        {
+            var tex = Get(action);
+            if (tex != null)
+            {
+                DrawTexture(rect, tex, tint);
+                return;
+            }
+            // Respaldo legible si la textura no estuviese disponible.
+            string fallback = action == "Submit" ? (ControlInput.IsGamepad ? ControlInput.Button("Interact") : "Enter")
+                : action == "Cancel" ? (ControlInput.IsGamepad ? ControlInput.Button("Crouch") : "Esc")
+                : ControlInput.Prompt(action);
+            HudSkin.Rect(rect, new Color(0.04f, 0.05f, 0.06f, 0.85f * tint.a));
+            HudSkin.Border(rect, Mathf.Max(1f, HudSkin.S(1f)), tint);
+            HudSkin.Shadowed(rect, fallback, HudSkin.Label(13, tint, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
+        }
+
+        public static void DrawTexture(Rect rect, Texture2D tex, Color tint)
+        {
+            if (tex == null) return;
+            var crisp = new Rect(Mathf.Round(rect.x), Mathf.Round(rect.y), Mathf.Round(rect.width), Mathf.Round(rect.height));
+            var old = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.72f * tint.a);
+            GUI.DrawTexture(new Rect(crisp.x + 1f, crisp.y + 1f, crisp.width, crisp.height), tex, ScaleMode.ScaleToFit);
+            GUI.color = tint;
+            GUI.DrawTexture(crisp, tex, ScaleMode.ScaleToFit);
+            GUI.color = old;
+        }
+
+        /// <summary>
+        /// Dibuja una pista inline: [icono] etiqueta, y devuelve el ancho total ocupado.
+        /// </summary>
+        public static float DrawHint(float x, float centerY, float iconSize, string action, string label, Color iconColor, Color textColor, float fontSize = 14f)
+        {
+            float gap = HudSkin.S(6f);
+            Draw(new Rect(x, centerY - iconSize * 0.5f, iconSize, iconSize), action, iconColor);
+            var style = HudSkin.Label(fontSize, textColor, TextAnchor.MiddleLeft, HudSkin.Weight.Medium);
+            float textW = HudSkin.MeasureWidth(label, style);
+            HudSkin.Shadowed(new Rect(x + iconSize + gap, centerY - iconSize * 0.65f, textW + 4f, iconSize * 1.3f), label, style);
+            return iconSize + gap + textW;
+        }
+
+        /// <summary>Mide el ancho de una pista inline sin dibujarla, para alinear bloques centrados o a la derecha.</summary>
+        public static float MeasureHint(float iconSize, string label, float fontSize = 14f)
+        {
+            float gap = HudSkin.S(6f);
+            var style = HudSkin.Label(fontSize, HudSkin.Text, TextAnchor.MiddleLeft, HudSkin.Weight.Medium);
+            return iconSize + gap + HudSkin.MeasureWidth(label, style);
+        }
+    }
+}

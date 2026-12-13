@@ -1,21 +1,83 @@
-using UnityEngine;
+using System;
+using System.Collections.Generic;
 using SomethingWaits.World;
+using UnityEngine;
 
 namespace SomethingWaits.UI
 {
     /// <summary>
-    /// Estilo visual del HUD provisional (IMGUI): colores, texturas planas y tipografía escalada
-    /// a la resolución. Se sustituirá con la UI definitiva; no es arte final.
+    /// Estilo visual común de la interfaz (IMGUI): atmósfera de terror sobrio sin cajas rígidas,
+    /// tipografía Special Elite para título/menús e IBM Plex Mono para el HUD industrial,
+    /// y caché completa de estilos y texturas sin asignaciones por fotograma.
     /// </summary>
     internal static class HudSkin
     {
+        public enum Weight : byte { Regular = 0, Medium = 1, SemiBold = 2, Display = 3 }
+
+        private readonly struct StyleKey : IEquatable<StyleKey>
+        {
+            public readonly int Size;
+            public readonly TextAnchor Anchor;
+            public readonly Weight Weight;
+            public readonly bool Wrap;
+
+            public StyleKey(int size, TextAnchor anchor, Weight weight, bool wrap)
+            {
+                Size = size;
+                Anchor = anchor;
+                Weight = weight;
+                Wrap = wrap;
+            }
+
+            public bool Equals(StyleKey other) => Size == other.Size && Anchor == other.Anchor && Weight == other.Weight && Wrap == other.Wrap;
+            public override bool Equals(object obj) => obj is StyleKey other && Equals(other);
+            public override int GetHashCode() => (Size * 397) ^ ((int)Anchor * 31) ^ ((int)Weight * 7) ^ (Wrap ? 1 : 0);
+        }
+
+        // ---------------- Paleta única ----------------
+        public static readonly Color BgDeep = new Color(0.012f, 0.015f, 0.017f, 0.90f);
+        public static readonly Color Panel = new Color(0.022f, 0.027f, 0.030f, 0.78f);
+        public static readonly Color PanelLight = new Color(0.068f, 0.076f, 0.080f, 0.84f);
+        public static readonly Color PanelPressed = new Color(0.140f, 0.115f, 0.078f, 0.90f);
+        public static readonly Color Hairline = new Color(0.72f, 0.74f, 0.70f, 0.15f);
+        public static readonly Color Text = new Color(0.90f, 0.89f, 0.85f, 1f);         // blanco hueso cálido
+        public static readonly Color TextDim = new Color(0.60f, 0.62f, 0.59f, 1f);
+        public static readonly Color TextMuted = new Color(0.41f, 0.43f, 0.42f, 1f);
+        public static readonly Color Accent = new Color(0.89f, 0.66f, 0.32f, 1f);       // ámbar tungsteno
+        public static readonly Color Danger = new Color(0.86f, 0.23f, 0.20f, 1f);       // rojo solo para peligro/daño
+        public static readonly Color Overlay = new Color(0.008f, 0.010f, 0.012f, 0.68f);
+
+        // ---------------- Navegación de menú ----------------
         private static int menuFocus, menuIndex, menuCount, submitFrame = -1;
         private static float nextRepeat;
         private static int lastDirection;
+        private static readonly float[] ItemBlend = new float[16];
         internal static int FocusIndex => menuFocus;
 
+        // ---------------- Caché de recursos ----------------
+        private static Texture2D white, fade, fadeRight, fadeBottom, fadeCenter, fadeVertical, glow, fogTex, moteTex, menuBackdrop;
+        private static Font fontDisplay, fontRegular, fontMedium, fontSemiBold;
+        private static bool fontsLoaded, backdropLoaded;
+        private static GUIStyle baseLabel, title, button, field, invisibleTrack;
+        private static readonly Dictionary<StyleKey, GUIStyle> LabelCache = new();
+        private static readonly GUIContent TempContent = new();
+        private static int builtForHeight;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetNavigation() { menuFocus = menuIndex = menuCount = 0; submitFrame = -1; nextRepeat = 0f; lastDirection = 0; }
+        private static void ResetNavigation()
+        {
+            menuFocus = menuIndex = menuCount = 0;
+            submitFrame = -1;
+            nextRepeat = 0f;
+            lastDirection = 0;
+            Array.Clear(ItemBlend, 0, ItemBlend.Length);
+            LabelCache.Clear();
+            baseLabel = title = button = field = invisibleTrack = null;
+            builtForHeight = 0;
+            fontsLoaded = backdropLoaded = false;
+            fontDisplay = fontRegular = fontMedium = fontSemiBold = null;
+            white = fade = fadeRight = fadeBottom = fadeCenter = fadeVertical = glow = fogTex = moteTex = menuBackdrop = null;
+        }
 
         public static void BeginMenu(int itemCount)
         {
@@ -36,21 +98,50 @@ namespace SomethingWaits.UI
             if (direction != 0) menuFocus = (menuFocus + direction + menuCount) % menuCount;
         }
 
-        public static void ResetFocus(int index = 0) { menuFocus = Mathf.Max(0, index); lastDirection = 0; nextRepeat = 0f; }
-        public static readonly Color Text = new Color(0.92f, 0.92f, 0.88f);
-        public static readonly Color TextDim = new Color(0.62f, 0.64f, 0.62f);
-        public static readonly Color Accent = new Color(0.86f, 0.72f, 0.45f);    // ámbar apagado
-        public static readonly Color Danger = new Color(0.90f, 0.42f, 0.36f);
-        public static readonly Color Panel = new Color(0.05f, 0.06f, 0.07f, 0.78f);
-        public static readonly Color PanelLight = new Color(0.14f, 0.15f, 0.16f, 0.85f);
-        public static readonly Color Overlay = new Color(0f, 0f, 0f, 0.55f);
+        public static void ResetFocus(int index = 0)
+        {
+            menuFocus = Mathf.Max(0, index);
+            lastDirection = 0;
+            nextRepeat = 0f;
+        }
 
-        private static Texture2D white;
-        private static GUIStyle label, title, button, field;
-        private static int builtForHeight;
-
-        public static float Scale => Mathf.Clamp(Screen.height / 1080f, 0.75f, 2f);
+        public static float Scale => Mathf.Clamp(Screen.height / 1080f, 0.70f, 2f);
         public static float S(float px) => px * Scale;
+
+        public static Font FontFor(Weight weight)
+        {
+            EnsureFonts();
+            return weight switch
+            {
+                Weight.Display => fontDisplay != null ? fontDisplay : fontRegular,
+                Weight.SemiBold => fontSemiBold != null ? fontSemiBold : fontMedium != null ? fontMedium : fontRegular,
+                Weight.Medium => fontMedium != null ? fontMedium : fontRegular,
+                _ => fontRegular,
+            };
+        }
+
+        private static void EnsureFonts()
+        {
+            if (fontsLoaded) return;
+            fontsLoaded = true;
+            fontDisplay = Resources.Load<Font>("UI/Fonts/SpecialElite-Regular");
+            fontRegular = Resources.Load<Font>("UI/Fonts/IBMPlexMono-Regular");
+            fontMedium = Resources.Load<Font>("UI/Fonts/IBMPlexMono-Medium");
+            fontSemiBold = Resources.Load<Font>("UI/Fonts/IBMPlexMono-SemiBold");
+        }
+
+        public static Texture2D MenuBackdrop
+        {
+            get
+            {
+                if (!backdropLoaded)
+                {
+                    backdropLoaded = true;
+                    menuBackdrop = Resources.Load<Texture2D>("UI/Backdrop/menu_backdrop");
+                }
+                return menuBackdrop;
+            }
+        }
 
         public static Texture2D White
         {
@@ -58,67 +149,271 @@ namespace SomethingWaits.UI
             {
                 if (white == null)
                 {
-                    white = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
+                    white = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
                     white.SetPixel(0, 0, Color.white);
-                    white.Apply();
+                    white.Apply(false);
                 }
                 return white;
             }
         }
 
+        /// <summary>Degradado horizontal: opaco a la izquierda, transparente a la derecha.</summary>
+        public static Texture2D Fade
+        {
+            get
+            {
+                if (fade != null) return fade;
+                fade = new Texture2D(256, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+                for (int x = 0; x < 256; x++)
+                    fade.SetPixel(x, 0, new Color(1f, 1f, 1f, 1f - Mathf.SmoothStep(0f, 1f, x / 255f)));
+                fade.Apply(false);
+                return fade;
+            }
+        }
+
+        /// <summary>Degradado horizontal inverso: transparente a la izquierda, opaco a la derecha.</summary>
+        public static Texture2D FadeRight
+        {
+            get
+            {
+                if (fadeRight != null) return fadeRight;
+                fadeRight = new Texture2D(256, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+                for (int x = 0; x < 256; x++)
+                    fadeRight.SetPixel(x, 0, new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, x / 255f)));
+                fadeRight.Apply(false);
+                return fadeRight;
+            }
+        }
+
+        /// <summary>Degradado horizontal simétrico: transparente en ambos lados, sólido en el centro (sin bordes duros).</summary>
+        public static Texture2D FadeCenter
+        {
+            get
+            {
+                if (fadeCenter != null) return fadeCenter;
+                fadeCenter = new Texture2D(256, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+                for (int x = 0; x < 256; x++)
+                {
+                    float t = x / 255f;
+                    float edge = Mathf.SmoothStep(0f, 1f, Mathf.Min(t, 1f - t) / 0.22f);
+                    fadeCenter.SetPixel(x, 0, new Color(1f, 1f, 1f, edge));
+                }
+                fadeCenter.Apply(false);
+                return fadeCenter;
+            }
+        }
+
+        /// <summary>Degradado vertical: transparente arriba, opaco abajo.</summary>
+        public static Texture2D FadeBottom
+        {
+            get
+            {
+                if (fadeBottom != null) return fadeBottom;
+                fadeBottom = new Texture2D(1, 128, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < 128; y++)
+                    fadeBottom.SetPixel(0, y, new Color(1f, 1f, 1f, 1f - Mathf.SmoothStep(0f, 1f, y / 127f)));
+                fadeBottom.Apply(false);
+                return fadeBottom;
+            }
+        }
+
+        /// <summary>Degradado vertical simétrico: transparente arriba y abajo, opaco en el centro.</summary>
+        public static Texture2D FadeVertical
+        {
+            get
+            {
+                if (fadeVertical != null) return fadeVertical;
+                fadeVertical = new Texture2D(1, 256, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < 256; y++)
+                {
+                    float t = y / 255f;
+                    float edge = Mathf.SmoothStep(0f, 1f, Mathf.Min(t, 1f - t) / 0.24f);
+                    fadeVertical.SetPixel(0, y, new Color(1f, 1f, 1f, edge));
+                }
+                fadeVertical.Apply(false);
+                return fadeVertical;
+            }
+        }
+
+        /// <summary>Halo radial difuso (brillo cálido del título, bombilla, texto elegido o alertas suaves).</summary>
+        public static Texture2D Glow
+        {
+            get
+            {
+                if (glow != null) return glow;
+                const int n = 128;
+                glow = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float d = new Vector2((x + 0.5f) / n * 2f - 1f, (y + 0.5f) / n * 2f - 1f).magnitude;
+                        float a = Mathf.Pow(Mathf.Clamp01(1f - d), 2.2f);
+                        glow.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                    }
+                glow.Apply(false);
+                return glow;
+            }
+        }
+
+        /// <summary>Niebla orgánica envolvente en horizontal para la atmósfera del menú principal.</summary>
+        public static Texture2D FogTex
+        {
+            get
+            {
+                if (fogTex != null) return fogTex;
+                const int w = 256, h = 128;
+                fogTex = new Texture2D(w, h, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Repeat };
+                for (int y = 0; y < h; y++)
+                {
+                    float vy = y / (float)(h - 1);
+                    float vFade = Mathf.Sin(vy * Mathf.PI);
+                    for (int x = 0; x < w; x++)
+                    {
+                        float ang = x / (float)w * Mathf.PI * 2f;
+                        float nx = Mathf.Cos(ang) * 1.4f + 4.1f;
+                        float nz = Mathf.Sin(ang) * 1.4f + 7.3f;
+                        float n1 = Mathf.PerlinNoise(nx + vy * 0.9f, nz + vy * 2.2f);
+                        float n2 = Mathf.PerlinNoise(nx * 2.1f + 12f, nz * 2.1f + vy * 3.8f);
+                        float a = Mathf.SmoothStep(0.32f, 0.88f, n1 * 0.65f + n2 * 0.35f) * vFade;
+                        fogTex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                    }
+                }
+                fogTex.Apply(false);
+                return fogTex;
+            }
+        }
+
+        public static Texture2D MoteTex
+        {
+            get
+            {
+                if (moteTex != null) return moteTex;
+                const int n = 32;
+                moteTex = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float d = new Vector2((x + 0.5f) / n * 2f - 1f, (y + 0.5f) / n * 2f - 1f).magnitude;
+                        float a = Mathf.Pow(Mathf.Clamp01(1f - d), 1.8f);
+                        moteTex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                    }
+                moteTex.Apply(false);
+                return moteTex;
+            }
+        }
+
         private static void EnsureStyles()
         {
-            if (label != null && builtForHeight == Screen.height) return;
+            EnsureFonts();
+            if (baseLabel != null && builtForHeight == Screen.height) return;
             builtForHeight = Screen.height;
+            LabelCache.Clear();
 
-            label = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(S(17)), wordWrap = false, richText = false };
-            label.normal.textColor = Text;
+            var regular = FontFor(Weight.Regular);
+            var display = FontFor(Weight.Display);
 
-            title = new GUIStyle(label) { fontSize = Mathf.RoundToInt(S(40)), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            baseLabel = new GUIStyle(GUI.skin.label)
+            {
+                font = regular,
+                fontSize = Mathf.RoundToInt(S(16)),
+                wordWrap = false,
+                richText = false,
+                padding = new RectOffset(0, 0, 0, 0),
+                margin = new RectOffset(0, 0, 0, 0),
+            };
+            baseLabel.normal.textColor = Text;
 
-            button = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(S(18)), fixedHeight = S(44) };
-            button.normal.background = Solid(new Color(0.18f, 0.19f, 0.20f, 0.95f));
-            button.hover.background = Solid(new Color(0.28f, 0.26f, 0.22f, 1f));
-            button.active.background = Solid(new Color(0.40f, 0.34f, 0.24f, 1f));
+            title = new GUIStyle(baseLabel)
+            {
+                font = display,
+                fontSize = Mathf.RoundToInt(S(42)),
+                alignment = TextAnchor.MiddleCenter,
+            };
+
+            button = new GUIStyle(GUI.skin.button)
+            {
+                font = FontFor(Weight.Medium),
+                fontSize = Mathf.RoundToInt(S(16)),
+                fixedHeight = S(42),
+            };
+            button.normal.background = Solid(Panel);
+            button.hover.background = Solid(PanelLight);
+            button.active.background = Solid(PanelPressed);
             button.normal.textColor = button.hover.textColor = button.active.textColor = Text;
 
-            field = new GUIStyle(GUI.skin.textField) { fontSize = Mathf.RoundToInt(S(18)), fixedHeight = S(36), padding = new RectOffset(10, 10, 6, 6) };
-            field.normal.background = field.focused.background = field.hover.background = Solid(new Color(0.10f, 0.11f, 0.12f, 1f));
-            field.normal.textColor = field.focused.textColor = field.hover.textColor = Text;
+            field = new GUIStyle(GUI.skin.textField)
+            {
+                font = regular,
+                fontSize = Mathf.RoundToInt(S(18)),
+                fixedHeight = S(38),
+                padding = new RectOffset(4, 8, 7, 7),
+            };
+            var fieldBg = Solid(new Color(0.012f, 0.016f, 0.018f, 0.20f));
+            var fieldFocus = Solid(new Color(0.045f, 0.038f, 0.026f, 0.36f));
+            field.normal.background = field.hover.background = fieldBg;
+            field.focused.background = fieldFocus;
+            field.normal.textColor = field.hover.textColor = Text;
+            field.focused.textColor = new Color(1f, 0.91f, 0.72f, 1f);
+
+            invisibleTrack = new GUIStyle { fixedWidth = 0f };
         }
 
         private static Texture2D Solid(Color c)
         {
-            var t = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
+            var t = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
             t.SetPixel(0, 0, c);
-            t.Apply();
+            t.Apply(false);
             return t;
         }
 
-        public static GUIStyle Label(float size, Color color, TextAnchor anchor = TextAnchor.UpperLeft, bool bold = false)
+        public static GUIStyle Label(float size, Color color, TextAnchor anchor = TextAnchor.UpperLeft, bool bold = false) =>
+            Label(size, color, anchor, bold ? Weight.SemiBold : Weight.Regular, wrap: false);
+
+        /// <summary>Devuelve un GUIStyle en caché (sin asignaciones por fotograma) configurado con el color pedido.</summary>
+        public static GUIStyle Label(float size, Color color, TextAnchor anchor, Weight weight, bool wrap = false)
         {
             EnsureStyles();
-            var s = new GUIStyle(label) { fontSize = Mathf.RoundToInt(S(size)), alignment = anchor, fontStyle = bold ? FontStyle.Bold : FontStyle.Normal };
+            int px = Mathf.Max(10, Mathf.RoundToInt(S(size)));
+            var key = new StyleKey(px, anchor, weight, wrap);
+            if (!LabelCache.TryGetValue(key, out var s))
+            {
+                var f = FontFor(weight);
+                s = new GUIStyle(baseLabel)
+                {
+                    font = f,
+                    fontSize = px,
+                    alignment = anchor,
+                    wordWrap = wrap,
+                    fontStyle = f == null && weight == Weight.SemiBold ? FontStyle.Bold : FontStyle.Normal,
+                };
+                LabelCache[key] = s;
+            }
             s.normal.textColor = color;
             return s;
         }
 
-        public static GUIStyle Title { get { EnsureStyles(); return title; } }
-
-        /// <summary>Estilo de título que reduce la letra hasta que el texto cabe en el ancho dado.</summary>
-        public static GUIStyle TitleFitting(string text, float width)
+        public static float MeasureWidth(string text, GUIStyle style)
         {
-            EnsureStyles();
-            var s = new GUIStyle(title);
-            var content = new GUIContent(text);
-            while (s.fontSize > 12 && s.CalcSize(content).x > width) s.fontSize -= 1;
-            return s;
+            TempContent.text = text ?? string.Empty;
+            return style.CalcSize(TempContent).x;
         }
+
+        public static GUIStyle Title { get { EnsureStyles(); return title; } }
         public static GUIStyle Button { get { EnsureStyles(); return button; } }
         public static GUIStyle Field { get { EnsureStyles(); return field; } }
 
+        public static GUIStyle InvisibleTrack(float height)
+        {
+            EnsureStyles();
+            invisibleTrack.fixedHeight = height;
+            return invisibleTrack;
+        }
+
+        // ---------------- Primitivas suaves (sin cajas rígidas) ----------------
+
         public static void Rect(Rect r, Color c)
         {
+            if (c.a <= 0.001f) return;
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, White);
@@ -127,52 +422,139 @@ namespace SomethingWaits.UI
 
         public static void Border(Rect r, float thickness, Color c)
         {
+            if (c.a <= 0.001f) return;
             Rect(new Rect(r.x, r.y, r.width, thickness), c);
             Rect(new Rect(r.x, r.yMax - thickness, r.width, thickness), c);
             Rect(new Rect(r.x, r.y, thickness, r.height), c);
             Rect(new Rect(r.xMax - thickness, r.y, thickness, r.height), c);
         }
 
-        /// <summary>Zona de arrastre sin dibujo: la barra se pinta aparte.</summary>
-        public static GUIStyle InvisibleTrack(float height) => new GUIStyle { fixedHeight = height, fixedWidth = 0f };
-
-        private static Texture2D fade;
-        /// <summary>Degradado horizontal: opaco a la izquierda, transparente a la derecha.</summary>
-        public static Texture2D Fade
-        {
-            get
-            {
-                if (fade != null) return fade;
-                fade = new Texture2D(256, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
-                for (int x = 0; x < 256; x++) fade.SetPixel(x, 0, new Color(1f, 1f, 1f, 1f - Mathf.SmoothStep(0f, 1f, x / 255f)));
-                fade.Apply();
-                return fade;
-            }
-        }
-
         public static void FadeRect(Rect r, Color c)
         {
+            if (c.a <= 0.001f) return;
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, Fade);
             GUI.color = old;
         }
 
-        /// <summary>Entrada de menú: solo texto, con una marca ámbar al pasar por encima.</summary>
+        public static void FadeRightRect(Rect r, Color c)
+        {
+            if (c.a <= 0.001f) return;
+            var old = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(r, FadeRight);
+            GUI.color = old;
+        }
+
+        public static void FadeCenterRect(Rect r, Color c)
+        {
+            if (c.a <= 0.001f) return;
+            var old = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(r, FadeCenter);
+            GUI.color = old;
+        }
+
+        public static void FadeBottomRect(Rect r, Color c)
+        {
+            if (c.a <= 0.001f) return;
+            var old = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(r, FadeBottom);
+            GUI.color = old;
+        }
+
+        public static void FadeVerticalRect(Rect r, Color c)
+        {
+            if (c.a <= 0.001f) return;
+            var old = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(r, FadeVertical);
+            GUI.color = old;
+        }
+
+        /// <summary>Cortina vertical atmosférica de arriba a abajo con bordes suavemente fundidos (cero cajas).</summary>
+        public static void VerticalCurtain(float x, float width, float alpha)
+        {
+            if (alpha <= 0.005f) return;
+            float bleed = S(120f);
+            FadeCenterRect(new Rect(x - bleed, 0f, width + bleed * 2f, Screen.height), new Color(0.006f, 0.009f, 0.011f, 0.80f * alpha));
+        }
+
+        public static void GlowRect(Rect r, Color c)
+        {
+            if (c.a <= 0.001f) return;
+            var old = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(r, Glow);
+            GUI.color = old;
+        }
+
+        /// <summary>Franja oscura difuminada por los lados (sin bordes de ventana), con línea inferior opcional muy fina.</summary>
+        public static void SoftStrip(Rect r, float alpha = 1f, bool danger = false, bool underline = true)
+        {
+            if (alpha <= 0.01f) return;
+            var bg = danger ? new Color(0.11f, 0.018f, 0.016f, 0.84f * alpha) : new Color(0.012f, 0.015f, 0.017f, 0.76f * alpha);
+            FadeCenterRect(r, bg);
+            if (!underline) return;
+            var line = danger ? new Color(Danger.r, Danger.g, Danger.b, 0.55f * alpha) : new Color(TextDim.r, TextDim.g, TextDim.b, 0.22f * alpha);
+            FadeCenterRect(new Rect(r.x, r.yMax - 1f, r.width, 1f), line);
+        }
+
+        /// <summary>Panel sutil para subpaneles secundarios (sin escuadras ni marcos gruesos).</summary>
+        public static void IndustrialPanel(Rect r, float alpha = 1f, bool accentLeft = false, bool danger = false)
+        {
+            if (alpha <= 0.01f) return;
+            var bg = Panel;
+            bg.a *= alpha;
+            Rect(r, bg);
+            if (accentLeft)
+            {
+                var bar = danger ? Danger : Accent;
+                bar.a = 0.65f * alpha;
+                Rect(new Rect(r.x, r.y, Mathf.Max(2f, S(2f)), r.height), bar);
+            }
+        }
+
+        /// <summary>
+        /// Entrada de menú de terror sin cajas ni recuadros: solo tipografía Special Elite sobre la oscuridad,
+        /// con resplandor cálido suave al seleccionar o pasar el ratón.
+        /// </summary>
         public static bool MenuItem(Rect r, string text, bool selected = false, bool enabled = true)
         {
             int index = menuIndex++;
             bool focused = menuCount > 0 && index == menuFocus;
             bool over = enabled && r.Contains(Event.current.mousePosition);
-            if (over && Event.current.type == EventType.MouseDown) { menuFocus = index; focused = true; }
-            if (over || selected || focused)
+            bool pressed = over && Event.current.type == EventType.MouseDown;
+            if (pressed) { menuFocus = index; focused = true; }
+
+            float target = !enabled ? 0f : (over || focused) ? 1f : selected ? 0.55f : 0f;
+            float blend = target;
+            if (index >= 0 && index < ItemBlend.Length)
             {
-                FadeRect(r, new Color(Accent.r, Accent.g, Accent.b, over ? 0.20f : focused ? 0.18f : 0.11f));
-                Rect(new Rect(r.x, r.y, S(focused ? 4 : 3), r.height), Accent);
+                if (Event.current.type == EventType.Repaint)
+                    ItemBlend[index] = Mathf.MoveTowards(ItemBlend[index], target, Time.unscaledDeltaTime * 7f);
+                blend = ItemBlend[index];
             }
-            var c = over || selected || focused ? Accent : Text;
-            c.a = enabled ? 1f : 0.35f;
-            Shadowed(new Rect(r.x + S(over || focused ? 24 : 18), r.y, r.width, r.height), text, Label(24, c, TextAnchor.MiddleLeft));
+
+            if (blend > 0.01f)
+            {
+                // Resplandor cálido muy orgánico detrás del texto (nada de cajas rectangulares).
+                var halo = pressed
+                    ? new Color(Accent.r, Accent.g, Accent.b, 0.26f)
+                    : new Color(Accent.r, Accent.g, Accent.b, 0.16f * blend);
+                GlowRect(new Rect(r.x - S(30f), r.y - S(14f), r.width * 0.92f, r.height + S(28f)), halo);
+                // Trazo sutil de subrayado difuminado bajo la palabra elegida.
+                FadeRect(new Rect(r.x + S(8f), r.yMax - S(8f), r.width * 0.58f * blend, 1.5f), new Color(Accent.r, Accent.g, Accent.b, 0.60f * blend));
+            }
+
+            Color c = !enabled
+                ? TextMuted
+                : Color.Lerp(new Color(Text.r, Text.g, Text.b, 0.76f), new Color(1f, 0.87f, 0.62f, 1f), blend);
+            float indent = S(8f + 10f * blend);
+            Shadowed(new Rect(r.x + indent, r.y, r.width - indent, r.height), text, Label(27f, c, TextAnchor.MiddleLeft, Weight.Display));
+
             bool clicked = enabled && GUI.Button(r, GUIContent.none, GUIStyle.none);
             bool submit = (ControlInput.SubmitPressed || (Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter))) && submitFrame != Time.frameCount;
             if (submit && focused && enabled)
@@ -186,14 +568,16 @@ namespace SomethingWaits.UI
             return clicked;
         }
 
-        /// <summary>Texto con sombra para que se lea sobre cualquier fondo.</summary>
+        /// <summary>Texto con sombra limpia de 1 px en coordenadas enteras (evita borrosidad subpíxel y doble contorno).</summary>
         public static void Shadowed(Rect r, string text, GUIStyle style)
         {
-            var shadow = new GUIStyle(style);
-            shadow.normal.textColor = new Color(0f, 0f, 0f, 0.8f * style.normal.textColor.a);
-            float o = Mathf.Max(1f, S(1.5f));
-            GUI.Label(new Rect(r.x + o, r.y + o, r.width, r.height), text, shadow);
-            GUI.Label(r, text, style);
+            var fg = style.normal.textColor;
+            if (fg.a <= 0.004f) return;
+            var crisp = new Rect(Mathf.Round(r.x), Mathf.Round(r.y), Mathf.Round(r.width), Mathf.Round(r.height));
+            style.normal.textColor = new Color(0f, 0f, 0f, 0.72f * fg.a);
+            GUI.Label(new Rect(crisp.x + 1f, crisp.y + 1f, crisp.width, crisp.height), text, style);
+            style.normal.textColor = fg;
+            GUI.Label(crisp, text, style);
         }
     }
 }

@@ -12,8 +12,10 @@ using UnityEngine.SceneManagement;
 namespace SomethingWaits.UI
 {
     /// <summary>
-    /// Menú de inicio, pausa y HUD PROVISIONALES del prototipo (IMGUI). Se sustituirán por la UI definitiva.
-    /// Esc: pausa (libera el cursor). F1: datos de depuración.
+    /// Menú principal, pausa y HUD del prototipo (IMGUI).
+    /// Menú principal: fondo tétrico con niebla y polvo animados, tipografía Special Elite sin cajas.
+    /// HUD: estilo limpio y atmosférico en IBM Plex Mono, con atenuación automática en calma;
+    /// los avisos de peligro nunca se ocultan. Esc: pausa. F1: datos de depuración.
     /// </summary>
     public sealed class ConnectionMenu : MonoBehaviour
     {
@@ -29,8 +31,59 @@ namespace SomethingWaits.UI
         private float rejectionUntil;
         private bool showDebug;
         private bool pauseForControllerDisconnect;
-        private float staminaAlpha;
         private int sourceMenuFocus;
+        private float connectBlend, pauseBlend;
+
+        // Atenuación automática del HUD (Alien: Isolation / GTFO).
+        private HudAutoFade staminaFade;
+        private HudAutoFade inventoryFade;
+        private HudAutoFade flashlightFade;
+        private int lastSelectedSlot = -1;
+        private int lastInventoryHash = int.MinValue;
+        private bool lastFlashlightOn;
+        private int lastBatteryCount = -1;
+        private float lastFlashlightCharge = -1f;
+        private float lastStamina = 1f;
+
+        // Caché simple para no regenerar textos en cada fotograma.
+        private MissionStage cachedObjectiveStage = (MissionStage)255;
+        private int cachedObjectiveInside = -1, cachedObjectiveTotal = -1, cachedSystemsMask = -1;
+        private string cachedObjectiveText = string.Empty;
+
+        // Motas de polvo deterministas para la atmósfera del menú principal (0 asignaciones).
+        private readonly struct DustMote
+        {
+            public readonly float X, Y, SpeedY, Drift, Size, Phase, Alpha;
+            public DustMote(float x, float y, float sy, float drift, float size, float phase, float alpha)
+            {
+                X = x; Y = y; SpeedY = sy; Drift = drift; Size = size; Phase = phase; Alpha = alpha;
+            }
+        }
+
+        private static readonly DustMote[] MenuDust = BuildMenuDust();
+
+        private static DustMote[] BuildMenuDust()
+        {
+            var list = new DustMote[30];
+            uint s = 2463534242u;
+            float Next()
+            {
+                s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+                return (s & 0xFFFFu) / 65535f;
+            }
+            for (int i = 0; i < list.Length; i++)
+            {
+                list[i] = new DustMote(
+                    x: 0.10f + Next() * 0.86f,
+                    y: Next(),
+                    sy: 0.008f + Next() * 0.016f,
+                    drift: 0.006f + Next() * 0.014f,
+                    size: 4f + Next() * 9f,
+                    phase: Next() * Mathf.PI * 2f,
+                    alpha: 0.18f + Next() * 0.42f);
+            }
+            return list;
+        }
 
         private void OnEnable()
         {
@@ -42,6 +95,17 @@ namespace SomethingWaits.UI
             LabMission.StageChanged += OnStageChanged;
             status = carriedStatus;
             carriedStatus = null;
+
+            staminaFade.Reset(0f);
+            inventoryFade.Reset(1f);
+            flashlightFade.Reset(1f);
+            inventoryFade.Wake(Time.unscaledTime, 4.5f);
+            flashlightFade.Wake(Time.unscaledTime, 4.5f);
+            lastSelectedSlot = -1;
+            lastInventoryHash = int.MinValue;
+            lastBatteryCount = -1;
+            lastFlashlightCharge = -1f;
+            lastStamina = 1f;
         }
 
         private void OnDisable()
@@ -60,7 +124,7 @@ namespace SomethingWaits.UI
         {
             if (string.IsNullOrEmpty(message)) return;
             rejection = message;
-            rejectionUntil = Time.unscaledTime + 2f;
+            rejectionUntil = Time.unscaledTime + 2.4f;
         }
 
         private void OnSessionEnded(string reason)
@@ -70,10 +134,6 @@ namespace SomethingWaits.UI
             if (played && isActiveAndEnabled) StartCoroutine(ResetScene());
         }
 
-        /// <summary>
-        /// Tras una partida se recarga la escena: objetos recogidos, puertas y generador vuelven a su estado inicial
-        /// y se puede crear o unirse a otra partida sin cerrar el juego.
-        /// </summary>
         private IEnumerator ResetScene()
         {
             played = false;
@@ -81,13 +141,14 @@ namespace SomethingWaits.UI
             while (session.Network.ShutdownInProgress) yield return null;
             yield return null;
             string scene = SceneManager.GetActiveScene().path;
-            Destroy(gameObject); // NetworkManager persiste entre escenas: sin esto habría dos
+            Destroy(gameObject);
             SceneManager.LoadScene(scene);
         }
 
         private void OnStageChanged(MissionStage stage)
         {
             stageChangedAt = Time.unscaledTime;
+            cachedObjectiveStage = (MissionStage)255;
             if (MissionModel.IsOver(stage))
             {
                 HudSkin.ResetFocus();
@@ -111,7 +172,8 @@ namespace SomethingWaits.UI
             if (ControlInput.CancelPressed && !IsPlaying && !MissionOver)
             {
                 ControlInput.BlockGameplayThisFrame();
-                if (pauseOptions) { pauseOptions = false; HudSkin.ResetFocus(1); } // vuelve a la pausa, no al juego
+                if (OptionsPanel.TryCancelDisplayConfirm()) return;
+                if (pauseOptions) { pauseOptions = false; HudSkin.ResetFocus(1); }
                 else if (page != Page.Main) Go(Page.Main);
                 else if (IsConnected) { pauseForControllerDisconnect = false; PlayerCameraRig.SetCursorLocked(true); ControlInput.SetGameplayMenuOpen(false); }
                 return;
@@ -121,10 +183,11 @@ namespace SomethingWaits.UI
             if (ControlInput.Pressed("Pause") && !MissionOver)
             {
                 ControlInput.BlockGameplayThisFrame();
+                bool opening = IsPlaying;
                 PlayerCameraRig.SetCursorLocked(!IsPlaying);
                 ControlInput.SetGameplayMenuOpen(!IsPlaying);
                 pauseForControllerDisconnect = pauseOptions = false;
-                if (!IsPlaying) HudSkin.ResetFocus();
+                if (opening) { pauseBlend = 0f; HudSkin.ResetFocus(); }
             }
             if (Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame) showDebug = !showDebug;
         }
@@ -151,44 +214,143 @@ namespace SomethingWaits.UI
             DrawFps();
         }
 
-        // ---------------- Menú principal ----------------
+        // ---------------- Menú principal tétrico (sin cajas rígidas) ----------------
 
         private enum Page { Main, Host, Join, Options }
 
         private Page page;
 
-        /// <summary>Solo para las capturas automáticas: abre una página sin ratón.</summary>
+        /// <summary>Solo para las capturas automáticas: abre una página o pestaña concreta sin ratón.</summary>
         public void ShowForCapture(string name)
         {
-            if (System.Enum.TryParse(name, out Page p)) page = p;
-            else pauseOptions = true;
+            connectBlend = pauseBlend = 1f;
+            switch (name)
+            {
+                case "Pause": pauseOptions = false; return;
+                case "OptionsGraphics": page = Page.Options; OptionsPanel.ShowTabForCapture(0); return;
+                case "OptionsSound": page = Page.Options; OptionsPanel.ShowTabForCapture(1); return;
+                case "OptionsControls": page = Page.Options; OptionsPanel.ShowTabForCapture(2); return;
+                case "OptionsConfirm": page = Page.Options; OptionsPanel.ShowDisplayConfirmForCapture(); return;
+                case "pauseOptions": pauseOptions = true; OptionsPanel.ShowTabForCapture(0); return;
+            }
+            if (System.Enum.TryParse(name, out Page p))
+            {
+                page = p;
+                if (p == Page.Options) OptionsPanel.ShowTabForCapture(0);
+                else if (p == Page.Host || p == Page.Join) HudSkin.ResetFocus(4);
+                else if (p == Page.Main) HudSkin.ResetFocus(0);
+            }
+            else
+            {
+                pauseOptions = true;
+            }
         }
+
+        /// <summary>Solo para las capturas automáticas: despierta los bloques del HUD para verlos nítidos.</summary>
+        public void WakeHudForCapture()
+        {
+            float now = Time.unscaledTime;
+            inventoryFade.Wake(now, 8f);
+            flashlightFade.Wake(now, 8f);
+        }
+
+        /// <summary>Solo para las capturas automáticas: fuerza iconos de Teclado, Xbox o PlayStation (null = automático).</summary>
+        public static void SetPreviewDeviceForCapture(ControlInput.DeviceKind? device) => InputPromptIcons.PreviewDevice = device;
 
         private void Go(Page next)
         {
             if (page == Page.Main && next != Page.Main) sourceMenuFocus = next == Page.Host ? 0 : next == Page.Join ? 1 : 2;
             page = page == next ? Page.Main : next;
-            if (page == Page.Options) OptionsPanel.ResetFocus(); // como desde la pausa: primera pestaña y primera fila
+            if (page == Page.Options) OptionsPanel.ResetFocus();
+            else if (page is Page.Host or Page.Join) connectBlend = 0f;
             status = null;
             HudSkin.ResetFocus(page == Page.Host || page == Page.Join ? 4 : page == Page.Main ? sourceMenuFocus : 0);
             GUI.FocusControl(null);
+        }
+
+        private void DrawMenuBackdrop(float w, float h)
+        {
+            float t = Time.unscaledTime;
+            var bg = HudSkin.MenuBackdrop;
+            if (bg != null)
+            {
+                // Respiración lentísima y orgánica de la imagen del pasillo subterráneo (cubre siempre 16:9 y otros ratios).
+                float scale = 1.035f + Mathf.Sin(t * 0.22f) * 0.012f;
+                float aspect = bg.width / (float)Mathf.Max(1, bg.height);
+                float drawW = w * scale, drawH = drawW / aspect;
+                if (drawH < h * scale) { drawH = h * scale; drawW = drawH * aspect; }
+                float panX = Mathf.Sin(t * 0.14f) * HudSkin.S(10f);
+                float panY = Mathf.Cos(t * 0.11f) * HudSkin.S(6f);
+                var rect = new Rect((w - drawW) * 0.5f + panX, (h - drawH) * 0.5f + panY, drawW, drawH);
+
+                // Oscilación cálida sutil simulando tensión inestable en la bombilla.
+                float flicker = 0.94f + 0.06f * Mathf.PerlinNoise(t * 4.5f, 1.3f);
+                var old = GUI.color;
+                GUI.color = new Color(flicker, flicker * 0.98f, flicker * 0.95f, 1f);
+                GUI.DrawTexture(rect, bg, ScaleMode.StretchToFill);
+
+                // Halo cálido ámbar respirando alrededor de la bombilla colgante del pasillo.
+                float bulbX = rect.x + rect.width * 0.724f;
+                float bulbY = rect.y + rect.height * 0.258f;
+                float bulbR = HudSkin.S(250f + 22f * Mathf.Sin(t * 1.9f));
+                HudSkin.GlowRect(new Rect(bulbX - bulbR, bulbY - bulbR, bulbR * 2f, bulbR * 2f),
+                    new Color(1f, 0.66f, 0.26f, 0.20f + 0.08f * Mathf.PerlinNoise(t * 6f, 4.7f)));
+
+                // Niebla fría desplazándose suavemente por todo el ancho bajo del pasillo (sin borde vertical).
+                float fogScroll = (t * 0.014f) % 1f;
+                GUI.color = new Color(0.55f, 0.62f, 0.58f, 0.13f);
+                GUI.DrawTextureWithTexCoords(new Rect(0f, h * 0.44f, w, h * 0.56f), HudSkin.FogTex, new Rect(fogScroll, 0f, 1.35f, 1f));
+                GUI.color = old;
+            }
+            else
+            {
+                HudSkin.Rect(new Rect(0, 0, w, h), new Color(0.004f, 0.006f, 0.008f, 0.28f));
+            }
+
+            // Motas de polvo cálidas flotando lentamente en la penumbra (estilo terror cinematográfico).
+            var prev = GUI.color;
+            var moteTex = HudSkin.MoteTex;
+            for (int i = 0; i < MenuDust.Length; i++)
+            {
+                var m = MenuDust[i];
+                float my = (m.Y - t * m.SpeedY) % 1f;
+                if (my < 0f) my += 1f;
+                float mx = m.X + Mathf.Sin(t * 0.45f + m.Phase) * m.Drift;
+                float twinkle = 0.55f + 0.45f * Mathf.Sin(t * 1.4f + m.Phase * 2f);
+                float sz = HudSkin.S(m.Size);
+                GUI.color = new Color(0.98f, 0.80f, 0.50f, m.Alpha * twinkle);
+                GUI.DrawTexture(new Rect(mx * w, my * h, sz, sz), moteTex);
+            }
+            GUI.color = prev;
+
+            // Oscurecimiento orgánico en la columna izquierda y borde inferior para lectura sin cajas.
+            HudSkin.FadeRect(new Rect(0, 0, w * 0.50f, h), new Color(0.005f, 0.007f, 0.008f, 0.84f));
+            HudSkin.FadeBottomRect(new Rect(0, h * 0.78f, w, h * 0.22f), new Color(0.004f, 0.006f, 0.007f, 0.72f));
         }
 
         private void DrawMenu()
         {
             HudSkin.BeginMenu(page == Page.Options ? 0 : page == Page.Host || page == Page.Join ? 5 : 4);
             float w = Screen.width, h = Screen.height;
-            HudSkin.Rect(new Rect(0, 0, w, h), new Color(0.004f, 0.006f, 0.008f, 0.22f));
-            HudSkin.FadeRect(new Rect(0, 0, w * 0.72f, h), new Color(0.004f, 0.006f, 0.008f, 0.94f));
+            DrawMenuBackdrop(w, h);
 
-            float x = HudSkin.S(96), column = HudSkin.S(430), y = h * 0.17f;
-            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(76)), "SOMETHING", HudSkin.Label(62, HudSkin.Text, TextAnchor.MiddleLeft, bold: true));
-            HudSkin.Shadowed(new Rect(x, y + HudSkin.S(62), w, HudSkin.S(76)), "WAITS", HudSkin.Label(62, HudSkin.Text, TextAnchor.MiddleLeft, bold: true));
-            HudSkin.Rect(new Rect(x + HudSkin.S(2), y + HudSkin.S(146), HudSkin.S(64), HudSkin.S(3)), HudSkin.Accent);
-            HudSkin.Shadowed(new Rect(x, y + HudSkin.S(158), w, HudSkin.S(28)), "Algo te espera", HudSkin.Label(19, HudSkin.TextDim, TextAnchor.MiddleLeft));
+            float x = HudSkin.S(112f), column = HudSkin.S(380f), y = h * 0.16f;
 
-            y = h * 0.47f;
-            float item = HudSkin.S(52), gap = HudSkin.S(4), left = x - HudSkin.S(18);
+            // Título desgastado en Special Elite con resplandor cálido difuso detrás (sin barras ni cajas).
+            HudSkin.GlowRect(new Rect(x - HudSkin.S(60f), y - HudSkin.S(30f), HudSkin.S(540f), HudSkin.S(210f)),
+                new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.10f));
+            HudSkin.Shadowed(new Rect(x, y, w * 0.55f, HudSkin.S(78f)), "SOMETHING",
+                HudSkin.Label(68f, new Color(0.95f, 0.92f, 0.85f, 1f), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
+            HudSkin.Shadowed(new Rect(x + HudSkin.S(4f), y + HudSkin.S(66f), w * 0.55f, HudSkin.S(78f)), "WAITS",
+                HudSkin.Label(68f, new Color(0.95f, 0.92f, 0.85f, 1f), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
+            HudSkin.FadeRect(new Rect(x + HudSkin.S(4f), y + HudSkin.S(148f), HudSkin.S(150f), 1.5f),
+                new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.70f));
+            HudSkin.Shadowed(new Rect(x + HudSkin.S(4f), y + HudSkin.S(160f), w * 0.45f, HudSkin.S(28f)), "Algo te espera",
+                HudSkin.Label(21f, new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.82f), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
+
+            // Opciones flotando directamente sobre la oscuridad (estilo RE7 / Outlast).
+            y = h * 0.48f;
+            float item = HudSkin.S(56f), gap = HudSkin.S(4f), left = x - HudSkin.S(8f);
             Rect Next()
             {
                 var r = new Rect(left, y, column, item);
@@ -201,41 +363,89 @@ namespace SomethingWaits.UI
             if (HudSkin.MenuItem(Next(), "Salir del juego")) Quit();
 
             if (!string.IsNullOrEmpty(status))
-                HudSkin.Shadowed(new Rect(x, y + HudSkin.S(14), w * 0.4f, HudSkin.S(26)), status, HudSkin.Label(16, HudSkin.Accent, TextAnchor.MiddleLeft));
-            HudSkin.Shadowed(new Rect(x, h - HudSkin.S(58), w, HudSkin.S(22)), "Prototipo · Fase 2 · de 1 a 6 jugadores", HudSkin.Label(13, HudSkin.TextDim, TextAnchor.MiddleLeft));
-            HudSkin.Shadowed(new Rect(x, h - HudSkin.S(34), w, HudSkin.S(20)), ControlInput.IsGamepad ? $"{ControlInput.Button("Interact")} aceptar · {ControlInput.Button("Crouch")} volver" : "Enter aceptar · Esc volver", HudSkin.Label(12, HudSkin.TextDim, TextAnchor.MiddleLeft));
+                HudSkin.Shadowed(new Rect(x, y + HudSkin.S(18f), w * 0.42f, HudSkin.S(28f)), status,
+                    HudSkin.Label(16f, HudSkin.Accent, TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
 
-            float px = left + column + HudSkin.S(56), pw = Mathf.Min(HudSkin.S(720), w - px - HudSkin.S(48));
+            // Pie limpio sin cajas: "Prototipo" e iconos nítidos.
+            float footerY = h - HudSkin.S(78f);
+            HudSkin.Shadowed(new Rect(x, footerY, HudSkin.S(240f), HudSkin.S(22f)), "Prototipo",
+                HudSkin.Label(13f, HudSkin.TextDim, TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
+
+            float hintY = h - HudSkin.S(38f);
+            float iconS = HudSkin.S(34f);
+            float hx = x;
+            hx += InputPromptIcons.DrawHint(hx, hintY, iconS, "Submit", "Aceptar", HudSkin.Text, HudSkin.TextDim, 15f);
+            hx += HudSkin.S(28f);
+            InputPromptIcons.DrawHint(hx, hintY, iconS, "Cancel", "Volver", HudSkin.Text, HudSkin.TextDim, 15f);
+
+            // Subpaneles dinámicos sin cuadros rígidos.
+            float px = left + column + HudSkin.S(24f);
             if (page == Page.Options)
             {
-                float ph = Mathf.Min(HudSkin.S(700), h - HudSkin.S(120));
-                OptionsPanel.Draw(new Rect(px, (h - ph) * 0.5f, pw, ph));
+                float pw = Mathf.Min(HudSkin.S(1280f), w - px - HudSkin.S(56f));
+                float ph = h - HudSkin.S(72f);
+                OptionsPanel.Draw(new Rect(Mathf.Round(px), Mathf.Round((h - ph) * 0.5f), Mathf.Round(pw), Mathf.Round(ph)));
             }
-            else if (page != Page.Main) DrawConnect(new Rect(px, h * 0.47f, Mathf.Min(pw, HudSkin.S(520)), HudSkin.S(page == Page.Host ? 250 : 330)));
+            else if (page != Page.Main)
+            {
+                float pw = Mathf.Min(HudSkin.S(600f), w - px - HudSkin.S(48f));
+                float ch = HudSkin.S(page == Page.Host ? 310f : 400f);
+                DrawConnect(new Rect(Mathf.Round(px + HudSkin.S(24f)), Mathf.Round(Mathf.Min(h * 0.36f, h - ch - HudSkin.S(60f))), Mathf.Round(pw), Mathf.Round(ch)));
+            }
         }
 
         private void DrawConnect(Rect area)
         {
+            if (Event.current.type == EventType.Repaint)
+                connectBlend = Mathf.MoveTowards(connectBlend, 1f, Time.unscaledDeltaTime * 6.5f);
+
+            float t = Mathf.SmoothStep(0f, 1f, connectBlend);
+            var shifted = new Rect(area.x + (1f - t) * HudSkin.S(26f), area.y, area.width, area.height);
             bool host = page == Page.Host;
-            HudSkin.Rect(area, new Color(0.03f, 0.037f, 0.042f, 0.90f));
-            HudSkin.Rect(new Rect(area.x, area.y, HudSkin.S(2), area.height), new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.55f));
-            float pad = HudSkin.S(30);
-            GUILayout.BeginArea(new Rect(area.x + pad, area.y + HudSkin.S(24), area.width - pad * 2f, area.height - HudSkin.S(40)));
-            GUILayout.Label(host ? "Los demás se unen con tu dirección IP y este puerto." : "Pide a quien crea la partida su dirección y su puerto.", HudSkin.Label(14, HudSkin.TextDim));
-            if (ControlInput.IsGamepad) GUILayout.Label("Para escribir la dirección IP o el puerto, conecta un teclado físico.", HudSkin.Label(13, HudSkin.Accent));
-            GUILayout.Space(HudSkin.S(16));
+
+            // Cortina vertical atmosférica de arriba a abajo (cero bordes de caja) + hilo vertical ámbar difuminado.
+            HudSkin.VerticalCurtain(shifted.x, shifted.width, t);
+            HudSkin.FadeVerticalRect(new Rect(shifted.x, shifted.y, Mathf.Max(1.5f, HudSkin.S(2f)), shifted.height),
+                new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.42f * t));
+
+            float pad = HudSkin.S(32f);
+            float x = shifted.x + pad;
+            float w = shifted.width - pad * 2f;
+            float y = shifted.y + HudSkin.S(18f);
+
+            // Cabecera en Special Elite con resplandor cálido suave.
+            string heading = host ? "CREAR PARTIDA" : "UNIRSE A UNA PARTIDA";
+            HudSkin.GlowRect(new Rect(x - HudSkin.S(30f), y - HudSkin.S(10f), HudSkin.S(360f), HudSkin.S(60f)),
+                new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.08f * t));
+            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(36f)), heading,
+                HudSkin.Label(28f, new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, t), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
+            y += HudSkin.S(38f);
+            HudSkin.FadeRect(new Rect(x, y, w * 0.65f, 1f), new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.40f * t));
+            y += HudSkin.S(14f);
+
+            string subtitle = host
+                ? "Comparte tu dirección IP y el puerto para que se unan hasta 6 jugadores."
+                : "Introduce la dirección IP y el puerto de quien haya creado la partida.";
+            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(42f)), subtitle,
+                HudSkin.Label(13f, new Color(HudSkin.TextDim.r, HudSkin.TextDim.g, HudSkin.TextDim.b, t), TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true));
+            y += HudSkin.S(46f);
+
+            if (ControlInput.IsGamepad)
+            {
+                HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(22f)), "Conecta un teclado para editar la IP o el puerto.",
+                    HudSkin.Label(12f, new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.90f * t), TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
+                y += HudSkin.S(26f);
+            }
+
             if (!host)
             {
-                GUILayout.Label("Dirección", HudSkin.Label(14, HudSkin.Text));
-                address = GUILayout.TextField(address, HudSkin.Field);
-                GUILayout.Space(HudSkin.S(10));
+                address = DrawUnderlinedField(x, ref y, w, "DIRECCIÓN IP", "field_address", address, t);
+                y += HudSkin.S(16f);
             }
-            GUILayout.Label("Puerto", HudSkin.Label(14, HudSkin.Text));
-            port = GUILayout.TextField(port, HudSkin.Field);
-            GUILayout.Space(HudSkin.S(20));
-            GUILayout.EndArea();
-            float bw = area.width - pad * 2f;
-            var connect = new Rect(area.x + pad, area.y + area.height - HudSkin.S(58), bw, HudSkin.S(40));
+            port = DrawUnderlinedField(x, ref y, w, "PUERTO", "field_port", port, t);
+            y += HudSkin.S(26f);
+
+            var connect = new Rect(x - HudSkin.S(8f), y, w, HudSkin.S(50f));
             if (HudSkin.MenuItem(connect, host ? "Entrar al laboratorio" : "Unirse"))
             {
                 bool ok = ushort.TryParse(port, out ushort p) && p > 0;
@@ -243,6 +453,24 @@ namespace SomethingWaits.UI
                 else if (host) status = session.StartHost(p) ? null : "No se pudo crear la partida: ¿el puerto está en uso?";
                 else status = session.StartClient(address.Trim(), p) ? "Conectando..." : "No se pudo conectar.";
             }
+        }
+
+        private static string DrawUnderlinedField(float x, ref float y, float w, string label, string controlName, string value, float alpha)
+        {
+            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(18f)), label,
+                HudSkin.Label(11f, new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.78f * alpha), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
+            y += HudSkin.S(22f);
+
+            var fieldRect = new Rect(x, y, w, HudSkin.S(36f));
+            GUI.SetNextControlName(controlName);
+            string next = GUI.TextField(fieldRect, value, HudSkin.Field);
+            bool focused = GUI.GetNameOfFocusedControl() == controlName;
+            var lineColor = focused
+                ? new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.90f * alpha)
+                : new Color(HudSkin.TextDim.r, HudSkin.TextDim.g, HudSkin.TextDim.b, 0.30f * alpha);
+            HudSkin.FadeRect(new Rect(fieldRect.x, fieldRect.yMax, fieldRect.width, focused ? 2f : 1f), lineColor);
+            y += fieldRect.height;
+            return next;
         }
 
         private static void Quit()
@@ -260,10 +488,10 @@ namespace SomethingWaits.UI
         {
             if (!GraphicsPreferences.ShowFps) return;
             if (Event.current.type == EventType.Repaint) fps = Mathf.Lerp(fps, 1f / Mathf.Max(0.0001f, Time.unscaledDeltaTime), 0.06f);
-            HudSkin.Shadowed(new Rect(0, HudSkin.S(14), Screen.width - HudSkin.S(20), HudSkin.S(22)), $"{fps:0} fps", HudSkin.Label(14, HudSkin.TextDim, TextAnchor.MiddleRight));
+            HudSkin.Shadowed(new Rect(0, HudSkin.S(14f), Screen.width - HudSkin.S(22f), HudSkin.S(20f)), $"{fps:0} FPS", HudSkin.Label(13f, HudSkin.TextDim, TextAnchor.MiddleRight, HudSkin.Weight.Medium));
         }
 
-        // ---------------- HUD en partida ----------------
+        // ---------------- HUD en partida (atmosférico, sin cajas rígidas) ----------------
 
         private void DrawHud()
         {
@@ -274,6 +502,8 @@ namespace SomethingWaits.UI
             var inventory = local != null ? local.GetComponent<PlayerInventory>() : null;
             var interactor = local != null ? local.GetComponent<PlayerInteractor>() : null;
             var flashlight = local != null ? local.GetComponent<PlayerFlashlight>() : null;
+            PlayerVitals vitals = null;
+            if (local != null) local.TryGetComponent(out vitals);
 
             if (MissionOver)
             {
@@ -282,156 +512,384 @@ namespace SomethingWaits.UI
             }
             if (ThreatSense.Blackout > 0f) HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, ThreatSense.Blackout));
             if (ThreatSense.IsScaring) return;
-            if (local != null && local.TryGetComponent(out PlayerVitals vitals) && vitals.IsDead)
+
+            if (vitals != null && vitals.IsDead)
             {
-                // Muerto: solo mira. Ni inventario, ni linterna, ni punto de mira.
-                VitalsHud.Draw(local);
-                if (LabMission.Instance != null) DrawObjective(LabMission.Instance, true);
+                VitalsHud.Draw(local, crouched: false);
+                if (LabMission.Instance != null) DrawObjective(LabMission.Instance, downed: true);
                 if (!IsPlaying) DrawPause();
                 return;
             }
+
             bool hidden = local != null && HidingSpot.Of(local.OwnerClientId) != null;
-            if (local != null && local.TryGetComponent(out PlayerHiding hiding)) HidingHud.Draw(hiding.Spot != null ? hiding.Spot : hiding.Moving, hiding.Depth);
-            VitalsHud.Draw(local);
+            bool flashlightOn = flashlight != null && flashlight.IsEquipped && flashlight.IsOn && flashlight.Charge01 > 0f;
+            bool downed = vitals != null && vitals.IsDowned;
+
+            if (local != null && local.TryGetComponent(out PlayerHiding hiding))
+                HidingHud.Draw(hiding.Spot != null ? hiding.Spot : hiding.Moving, hiding.Depth, flashlightOn);
+
+            if (!hidden)
+            {
+                // Base oscura muy suave en el borde inferior para que el HUD flote limpio sin cajas.
+                HudSkin.FadeBottomRect(new Rect(0, Screen.height - HudSkin.S(175f), Screen.width, HudSkin.S(175f)), new Color(0.005f, 0.007f, 0.009f, 0.58f));
+            }
+
+            VitalsHud.Draw(local, crouched: !hidden && motor != null && motor.IsCrouching);
             DrawSessionInfo(nm, identity);
-            if (LabMission.Instance != null) DrawObjective(LabMission.Instance, local != null && local.GetComponent<PlayerVitals>().IsDowned);
-            if (motor != null) DrawStamina(motor);
-            if (inventory != null && !hidden) DrawInventory(inventory);
-            if (flashlight != null && flashlight.IsEquipped && !hidden) DrawFlashlight(flashlight, inventory);
-            if (IsPlaying) DrawCrosshair(interactor);
+            if (LabMission.Instance != null) DrawObjective(LabMission.Instance, downed);
+
+            if (!hidden)
+            {
+                if (motor != null) DrawStamina(motor);
+                if (inventory != null) DrawInventory(inventory);
+                if (flashlight != null && flashlight.IsEquipped) DrawFlashlight(flashlight, inventory);
+                if (IsPlaying) DrawCrosshair(interactor);
+            }
+            else if (IsPlaying)
+            {
+                DrawRejectionOnly();
+            }
+
             if (showDebug && motor != null) DrawDebug(motor);
             if (!IsPlaying) DrawPause();
         }
 
         private void DrawSessionInfo(NetworkManager nm, PlayerIdentity identity)
         {
-            string text = nm.IsHost ? "Host" : "Cliente";
-            if (identity != null) text += $"  ·  {identity.DisplayName}";
-            if (nm.IsServer) text += $"  ·  {nm.ConnectedClientsIds.Count} jugador{(nm.ConnectedClientsIds.Count == 1 ? "" : "es")}";
-            float m = HudSkin.S(20);
-            HudSkin.Shadowed(new Rect(m, m, HudSkin.S(600), HudSkin.S(26)), text, HudSkin.Label(15, HudSkin.TextDim));
+            string text = nm.IsHost ? "HOST" : "CLIENTE";
+            if (identity != null && !string.IsNullOrEmpty(identity.DisplayName)) text += $"  ·  {identity.DisplayName.ToUpperInvariant()}";
+            if (nm.IsServer) text += $"  ·  {nm.ConnectedClientsIds.Count} {(nm.ConnectedClientsIds.Count == 1 ? "JUGADOR" : "JUGADORES")}";
+            float m = HudSkin.S(32f);
+            HudSkin.Shadowed(new Rect(m, HudSkin.S(18f), HudSkin.S(520f), HudSkin.S(18f)), text, HudSkin.Label(11f, HudSkin.TextMuted, TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
+        }
+
+        private string GetCachedObjective(LabMission mission)
+        {
+            var stage = mission.Stage;
+            int mask = 0;
+            if (stage == MissionStage.RestoreSystems && mission.Systems != null)
+            {
+                for (int i = 0; i < mission.Systems.Length && i < 30; i++)
+                    if (mission.Systems[i] != null && mission.Systems[i].IsActivated) mask |= 1 << i;
+            }
+            if (stage == cachedObjectiveStage && mission.PlayersInside == cachedObjectiveInside && mission.PlayersTotal == cachedObjectiveTotal && mask == cachedSystemsMask)
+                return cachedObjectiveText;
+
+            cachedObjectiveStage = stage;
+            cachedObjectiveInside = mission.PlayersInside;
+            cachedObjectiveTotal = mission.PlayersTotal;
+            cachedSystemsMask = mask;
+            cachedObjectiveText = mission.Objective;
+            return cachedObjectiveText;
         }
 
         private void DrawObjective(LabMission mission, bool downed)
         {
-            float m = HudSkin.S(20), y = HudSkin.S(52);
+            string objective = GetCachedObjective(mission);
+            float m = HudSkin.S(32f), y = HudSkin.S(42f);
             float age = Time.unscaledTime - stageChangedAt;
-            float pulse = Mathf.Clamp01(1f - age / 4f); // resalta al cambiar
-            HudSkin.Rect(new Rect(m, y, HudSkin.S(3), HudSkin.S(44)), Color.Lerp(HudSkin.TextDim, HudSkin.Accent, 0.4f + pulse));
-            HudSkin.Shadowed(new Rect(m + HudSkin.S(14), y, HudSkin.S(700), HudSkin.S(20)), "OBJETIVO", HudSkin.Label(12, HudSkin.TextDim, bold: true));
-            HudSkin.Shadowed(new Rect(m + HudSkin.S(14), y + HudSkin.S(18), HudSkin.S(900), HudSkin.S(28)), mission.Objective,
-                HudSkin.Label(18, Color.Lerp(HudSkin.Text, HudSkin.Accent, pulse)));
-            if (age > 4f || downed) return; // derribado, el centro es para su propio aviso
+            float pulse = Mathf.Clamp01(1f - age / 3.8f);
+
+            var objStyle = HudSkin.Label(17f, Color.Lerp(HudSkin.Text, HudSkin.Accent, pulse), TextAnchor.MiddleLeft, HudSkin.Weight.Medium);
+            float textW = HudSkin.MeasureWidth(objective, objStyle);
+            float bandW = Mathf.Clamp(textW + HudSkin.S(84f), HudSkin.S(260f), Screen.width * 0.48f);
+
+            // Sin caja: sombra suave difuminada hacia la derecha y leve acento vertical ámbar.
+            HudSkin.FadeRect(new Rect(m - HudSkin.S(12f), y - HudSkin.S(4f), bandW, HudSkin.S(54f)), new Color(0.008f, 0.010f, 0.012f, 0.62f));
+            HudSkin.Rect(new Rect(m, y + HudSkin.S(3f), Mathf.Max(2f, HudSkin.S(2f)), HudSkin.S(40f)), Color.Lerp(HudSkin.TextDim, HudSkin.Accent, 0.50f + pulse * 0.50f));
+
+            HudSkin.Shadowed(new Rect(m + HudSkin.S(14f), y + HudSkin.S(2f), bandW, HudSkin.S(16f)),
+                "OBJETIVO", HudSkin.Label(11f, HudSkin.Accent, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
+            HudSkin.Shadowed(new Rect(m + HudSkin.S(14f), y + HudSkin.S(20f), bandW, HudSkin.S(24f)),
+                objective, objStyle);
+
+            if (age > 4f || downed) return;
 
             float a = Mathf.Clamp01(age * 3f) * Mathf.Clamp01((4f - age) / 0.8f);
+            float bannerW = Mathf.Min(Screen.width * 0.65f, textW + HudSkin.S(120f));
+            var banner = new Rect((Screen.width - bannerW) * 0.5f, Screen.height * 0.21f, bannerW, HudSkin.S(46f));
+            HudSkin.SoftStrip(banner, a * 0.85f, danger: false, underline: true);
             var c = HudSkin.Text;
             c.a = a;
-            HudSkin.Shadowed(new Rect(0, Screen.height * 0.24f, Screen.width, HudSkin.S(40)), mission.Objective, HudSkin.Label(26, c, TextAnchor.MiddleCenter, bold: true));
+            HudSkin.Shadowed(banner, objective, HudSkin.Label(22f, c, TextAnchor.MiddleCenter, HudSkin.Weight.Display));
         }
 
         private void DrawEnding(LabMission mission)
         {
             HudSkin.BeginMenu(1);
             bool won = mission.Stage == MissionStage.Completed;
-            float k = Mathf.Clamp01((Time.unscaledTime - stageChangedAt) / 2.5f);
-            HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.92f * k));
-            if (k < 0.6f) return;
-            float cy = Screen.height * 0.36f;
-            HudSkin.Shadowed(new Rect(0, cy, Screen.width, HudSkin.S(60)), won ? "EXTRACCIÓN COMPLETADA" : "NADIE HA SALIDO", HudSkin.Label(42, won ? HudSkin.Accent : HudSkin.Danger, TextAnchor.MiddleCenter, bold: true));
+            float k = Mathf.Clamp01((Time.unscaledTime - stageChangedAt) / 2.2f);
+            float w = Screen.width, h = Screen.height;
+            HudSkin.Rect(new Rect(0, 0, w, h), new Color(0.004f, 0.006f, 0.008f, 0.94f * k));
+            if (k < 0.55f) return;
+
+            float textAlpha = Mathf.InverseLerp(0.55f, 1f, k);
+            float cy = h * 0.34f;
+            var accent = won ? HudSkin.Accent : HudSkin.Danger;
+            HudSkin.GlowRect(new Rect(w * 0.22f, cy - HudSkin.S(40f), w * 0.56f, HudSkin.S(160f)),
+                new Color(accent.r, accent.g, accent.b, 0.14f * textAlpha));
+            HudSkin.Shadowed(new Rect(0, cy, w, HudSkin.S(64f)),
+                won ? "EXTRACCIÓN COMPLETADA" : "NADIE HA SALIDO",
+                HudSkin.Label(48f, new Color(accent.r, accent.g, accent.b, textAlpha), TextAnchor.MiddleCenter, HudSkin.Weight.Display));
+            HudSkin.FadeCenterRect(new Rect(w * 0.32f, cy + HudSkin.S(72f), w * 0.36f, 1.5f),
+                new Color(accent.r, accent.g, accent.b, 0.55f * textAlpha));
+
             int seconds = Mathf.RoundToInt(mission.ElapsedSeconds), n = mission.PlayersTotal;
-            HudSkin.Shadowed(new Rect(0, cy + HudSkin.S(70), Screen.width, HudSkin.S(30)),
-                $"Tiempo {seconds / 60}:{seconds % 60:00}   ·   " + (won ? $"{n} superviviente{(n == 1 ? "" : "s")}" : "nadie quedó en pie"), HudSkin.Label(20, HudSkin.Text, TextAnchor.MiddleCenter));
-            float w = HudSkin.S(320);
-            if (HudSkin.MenuItem(new Rect((Screen.width - w) * 0.5f, cy + HudSkin.S(140), w, HudSkin.S(44)), "Volver al menú")) session.Leave();
+            string summary = $"Tiempo {seconds / 60}:{seconds % 60:00}   ·   " + (won ? $"{n} superviviente{(n == 1 ? "" : "s")}" : "nadie quedó en pie");
+            HudSkin.Shadowed(new Rect(0, cy + HudSkin.S(86f), w, HudSkin.S(30f)),
+                summary, HudSkin.Label(16f, new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, textAlpha), TextAnchor.MiddleCenter, HudSkin.Weight.Medium));
+
+            float bw = HudSkin.S(260f);
+            if (HudSkin.MenuItem(new Rect((w - bw) * 0.5f, cy + HudSkin.S(154f), bw, HudSkin.S(54f)), "Volver al menú")) session.Leave();
+
+            float iconS = HudSkin.S(32f);
+            float hintW = InputPromptIcons.MeasureHint(iconS, "Aceptar", 15f);
+            InputPromptIcons.DrawHint((w - hintW) * 0.5f, h - HudSkin.S(38f), iconS, "Submit", "Aceptar", HudSkin.Text, HudSkin.TextDim, 15f);
         }
 
         private void DrawStamina(PlayerMotor motor)
         {
-            // Solo se muestra cuando no está llena; aparece y desaparece suavemente.
-            float target = motor.Stamina01 < 0.999f ? 1f : 0f;
-            staminaAlpha = Mathf.MoveTowards(staminaAlpha, target, Time.unscaledDeltaTime * 2.5f);
-            if (staminaAlpha <= 0.01f) return;
+            float now = Time.unscaledTime;
+            bool depleted = motor.Stamina01 < 0.999f;
+            if (Mathf.Abs(motor.Stamina01 - lastStamina) > 0.005f)
+            {
+                lastStamina = motor.Stamina01;
+                if (depleted) staminaFade.Wake(now, 1.0f);
+            }
+            float alpha = Event.current.type == EventType.Repaint
+                ? staminaFade.Tick(now, Time.unscaledDeltaTime, urgent: motor.IsExhausted || depleted, restAlpha: 0f, fadeInSpeed: 8f, fadeOutSpeed: 2.2f)
+                : staminaFade.Alpha;
+            if (alpha <= 0.01f) return;
 
-            float w = HudSkin.S(260), h = HudSkin.S(6);
-            var r = new Rect((Screen.width - w) * 0.5f, Screen.height - HudSkin.S(150), w, h);
-            var bg = new Color(0f, 0f, 0f, 0.55f * staminaAlpha);
-            var fill = motor.IsExhausted ? HudSkin.Danger : HudSkin.Text;
-            fill.a *= staminaAlpha * 0.9f;
-            HudSkin.Rect(r, bg);
-            HudSkin.Rect(new Rect(r.x, r.y, r.width * motor.Stamina01, r.height), fill);
+            float w = HudSkin.S(276f), h = HudSkin.S(4f);
+            float x = (Screen.width - w) * 0.5f;
+            float y = Screen.height - HudSkin.S(142f);
+
+            if (motor.IsExhausted)
+            {
+                var warn = HudSkin.Danger;
+                warn.a = alpha;
+                HudSkin.GlowRect(new Rect(x, y - HudSkin.S(24f), w, HudSkin.S(34f)), new Color(HudSkin.Danger.r, HudSkin.Danger.g, HudSkin.Danger.b, 0.16f * alpha));
+                HudSkin.Shadowed(new Rect(x, y - HudSkin.S(20f), w, HudSkin.S(16f)), "AGOTADO", HudSkin.Label(12f, warn, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
+            }
+
+            // Línea de estamina limpia, sin caja de marco alrededor.
+            HudSkin.Rect(new Rect(x, y, w, h), new Color(1f, 1f, 1f, 0.14f * alpha));
+            var fill = motor.IsExhausted ? HudSkin.Danger : motor.Stamina01 < 0.25f ? HudSkin.Accent : HudSkin.Text;
+            fill.a *= 0.92f * alpha;
+            HudSkin.Rect(new Rect(x, y, w * Mathf.Clamp01(motor.Stamina01), h), fill);
         }
 
         private void DrawInventory(PlayerInventory inventory)
         {
             int n = inventory.Capacity;
-            float size = HudSkin.S(64), gap = HudSkin.S(8);
+            int hash = 17;
+            for (int i = 0; i < n; i++) hash = hash * 31 + inventory.GetItem(i);
+
+            float now = Time.unscaledTime;
+            if (inventory.SelectedSlot != lastSelectedSlot || hash != lastInventoryHash)
+            {
+                lastSelectedSlot = inventory.SelectedSlot;
+                lastInventoryHash = hash;
+                inventoryFade.Wake(now, 4.5f);
+            }
+
+            float alpha = Event.current.type == EventType.Repaint
+                ? inventoryFade.Tick(now, Time.unscaledDeltaTime, urgent: false, restAlpha: 0.28f)
+                : inventoryFade.Alpha;
+            if (!IsPlaying) alpha *= 0.55f;
+
+            float size = HudSkin.S(62f), gap = HudSkin.S(10f);
             float total = n * size + (n - 1) * gap;
-            float x0 = (Screen.width - total) * 0.5f, y = Screen.height - size - HudSkin.S(56);
+            float x0 = (Screen.width - total) * 0.5f;
+            float y = Screen.height - size - HudSkin.S(60f);
             var catalog = inventory.Catalog;
-            float alpha = IsPlaying ? 1f : 0.5f;
 
             for (int i = 0; i < n; i++)
             {
                 var r = new Rect(x0 + i * (size + gap), y, size, size);
                 bool selected = i == inventory.SelectedSlot;
-                HudSkin.Rect(r, selected ? HudSkin.PanelLight : new Color(0.05f, 0.06f, 0.07f, 0.6f * alpha));
-                HudSkin.Border(r, HudSkin.S(selected ? 2f : 1f), selected ? HudSkin.Accent : new Color(1f, 1f, 1f, 0.12f));
-                HudSkin.Shadowed(new Rect(r.x + HudSkin.S(6), r.y + HudSkin.S(3), size, HudSkin.S(18)), (i + 1).ToString(), HudSkin.Label(12, HudSkin.TextDim));
+
+                // Huecos minimalistas sin marco cerrado de 4 lados: fondo suave y línea inferior luminosa en el seleccionado.
+                var bg = selected ? new Color(0.06f, 0.068f, 0.070f, 0.58f * alpha) : new Color(0.015f, 0.019f, 0.022f, 0.42f * alpha);
+                HudSkin.Rect(r, bg);
+
+                if (selected)
+                {
+                    HudSkin.GlowRect(new Rect(r.x - HudSkin.S(10f), r.yMax - HudSkin.S(18f), r.width + HudSkin.S(20f), HudSkin.S(26f)),
+                        new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.22f * alpha));
+                    HudSkin.Rect(new Rect(r.x, r.yMax - HudSkin.S(2.5f), r.width, HudSkin.S(2.5f)),
+                        new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.95f * alpha));
+                }
+                else
+                {
+                    HudSkin.Rect(new Rect(r.x + HudSkin.S(6f), r.yMax - 1f, r.width - HudSkin.S(12f), 1f),
+                        new Color(HudSkin.TextDim.r, HudSkin.TextDim.g, HudSkin.TextDim.b, 0.22f * alpha));
+                }
+
+                var idxColor = selected ? HudSkin.Accent : HudSkin.TextMuted;
+                idxColor.a *= alpha;
+                HudSkin.Shadowed(new Rect(r.x + HudSkin.S(5f), r.y + HudSkin.S(3f), HudSkin.S(16f), HudSkin.S(15f)),
+                    (i + 1).ToString(), HudSkin.Label(11f, idxColor, TextAnchor.UpperLeft, HudSkin.Weight.Medium));
 
                 var item = catalog != null ? catalog.Get(inventory.GetItem(i)) : null;
                 if (item == null) continue;
-                if (item.Icon != null)
-                {
-                    float pad = HudSkin.S(9);
-                    var old = GUI.color;
-                    GUI.color = new Color(1f, 1f, 1f, alpha);
-                    GUI.DrawTexture(new Rect(r.x + pad, r.y + pad, size - pad * 2, size - pad * 2), item.Icon, ScaleMode.ScaleToFit);
-                    GUI.color = old;
-                    continue;
-                }
-                float sw = HudSkin.S(26);
-                var swatch = new Rect(r.center.x - sw * 0.5f, r.center.y - sw * 0.5f + HudSkin.S(3), sw, sw);
-                HudSkin.Rect(swatch, item.Color);
-                HudSkin.Border(swatch, HudSkin.S(1), new Color(0f, 0f, 0f, 0.6f));
+
+                float pad = HudSkin.S(11f);
+                var iconRect = new Rect(r.x + pad, r.y + pad, size - pad * 2f, size - pad * 2f);
+                var tex = item.Icon != null ? item.Icon : ProceduralUiIcons.ForItemKind(item.Kind);
+                var iconTint = item.Icon != null
+                    ? new Color(1f, 1f, 1f, alpha)
+                    : new Color(selected ? HudSkin.Text.r : HudSkin.TextDim.r, selected ? HudSkin.Text.g : HudSkin.TextDim.g, selected ? HudSkin.Text.b : HudSkin.TextDim.b, alpha);
+                InputPromptIcons.DrawTexture(iconRect, tex, iconTint);
+
+                var qtyColor = HudSkin.TextDim;
+                qtyColor.a *= alpha;
+                HudSkin.Shadowed(new Rect(r.x, r.yMax - HudSkin.S(18f), r.width - HudSkin.S(5f), HudSkin.S(15f)),
+                    "×1", HudSkin.Label(10f, qtyColor, TextAnchor.LowerRight, HudSkin.Weight.Medium));
             }
 
+            // Nombre del objeto elegido + controles con iconos nítidos (sin recuadro cortado).
             var selectedItem = catalog != null ? catalog.Get(inventory.GetItem(inventory.SelectedSlot)) : null;
-            string slots = ControlInput.IsGamepad ? $"{ControlInput.Button("Previous")} / {ControlInput.Button("Next")} hueco" : "1-4 / rueda: hueco";
-            string caption = selectedItem != null ? $"{selectedItem.DisplayName}    {ControlInput.Prompt("UseSelected")} usar · {ControlInput.Prompt("Drop")} soltar · {slots}" : $"{slots} elegir";
-            HudSkin.Shadowed(new Rect(0, y + size + HudSkin.S(8), Screen.width, HudSkin.S(24)), caption,
-                HudSkin.Label(selectedItem != null ? 16 : 13, selectedItem != null ? HudSkin.Text : HudSkin.TextDim, TextAnchor.MiddleCenter));
+            float rowY = y + size + HudSkin.S(24f);
+            float iconS = HudSkin.S(30f);
+            var textCol = new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, alpha);
+            var dimCol = new Color(HudSkin.TextDim.r, HudSkin.TextDim.g, HudSkin.TextDim.b, Mathf.Min(1f, alpha * 1.15f));
+            var accentCol = new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, alpha);
+
+            if (selectedItem != null)
+            {
+                var nameStyle = HudSkin.Label(15f, textCol, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold);
+                float nameW = HudSkin.MeasureWidth(selectedItem.DisplayName, nameStyle);
+                float useW = InputPromptIcons.MeasureHint(iconS, "Usar", 14f);
+                float dropW = InputPromptIcons.MeasureHint(iconS, "Soltar", 14f);
+                float sep = HudSkin.S(20f);
+                float totalW = nameW + sep + useW + HudSkin.S(16f) + dropW;
+                float sx = (Screen.width - totalW) * 0.5f;
+
+                HudSkin.Shadowed(new Rect(sx, rowY - HudSkin.S(11f), nameW + 4f, HudSkin.S(22f)), selectedItem.DisplayName, nameStyle);
+                sx += nameW + sep;
+                sx += InputPromptIcons.DrawHint(sx, rowY, iconS, "UseSelected", "Usar", accentCol, textCol, 14f);
+                sx += HudSkin.S(16f);
+                InputPromptIcons.DrawHint(sx, rowY, iconS, "Drop", "Soltar", textCol, dimCol, 14f);
+            }
+            else
+            {
+                string label = "Cambiar hueco";
+                var style = HudSkin.Label(14f, dimCol, TextAnchor.MiddleLeft, HudSkin.Weight.Medium);
+                float lw = HudSkin.MeasureWidth(label, style);
+                float totalW = (ControlInput.IsGamepad ? iconS * 2f + HudSkin.S(4f) : iconS) + HudSkin.S(8f) + lw;
+                float sx = (Screen.width - totalW) * 0.5f;
+                if (ControlInput.IsGamepad)
+                {
+                    InputPromptIcons.Draw(new Rect(sx, rowY - iconS * 0.5f, iconS, iconS), "Previous", dimCol);
+                    InputPromptIcons.Draw(new Rect(sx + iconS + HudSkin.S(4f), rowY - iconS * 0.5f, iconS, iconS), "Next", dimCol);
+                    sx += iconS * 2f + HudSkin.S(12f);
+                }
+                else
+                {
+                    InputPromptIcons.Draw(new Rect(sx, rowY - iconS * 0.5f, iconS, iconS), "InventoryWheel", dimCol);
+                    sx += iconS + HudSkin.S(8f);
+                }
+                HudSkin.Shadowed(new Rect(sx, rowY - HudSkin.S(10f), lw + 4f, HudSkin.S(20f)), label, style);
+            }
         }
 
         private void DrawFlashlight(PlayerFlashlight flashlight, PlayerInventory inventory)
         {
             float charge = flashlight.Charge01;
-            const int segments = 5;
-            float segW = HudSkin.S(18), segH = HudSkin.S(8), gap = HudSkin.S(3);
-            float barW = segments * segW + (segments - 1) * gap;
-            float m = HudSkin.S(28);
-            float x = Screen.width - m - barW, y = Screen.height - m - HudSkin.S(46);
+            int batteries = inventory != null ? inventory.CountOfKind(ItemKind.Battery) : 0;
+            bool lowOrCritical = flashlight.IsLow || flashlight.IsCritical;
 
-            Color color = flashlight.IsCritical ? HudSkin.Danger : flashlight.IsLow ? HudSkin.Accent : HudSkin.Text;
-            float dim = flashlight.IsOn ? 1f : 0.55f;
-
-            string title = flashlight.IsRecharging ? $"Cambiando batería... {flashlight.RechargeRemaining:0.0} s"
-                : flashlight.IsOn ? "Linterna" : "Linterna (apagada)";
-            HudSkin.Shadowed(new Rect(x - HudSkin.S(140), y - HudSkin.S(6), HudSkin.S(140) + barW, HudSkin.S(20)),
-                $"{title}  {charge * 100f:0}%", HudSkin.Label(14, new Color(color.r, color.g, color.b, dim), TextAnchor.MiddleRight));
-
-            float by = y + HudSkin.S(18);
-            for (int i = 0; i < segments; i++)
+            float now = Time.unscaledTime;
+            bool changed = flashlight.IsOn != lastFlashlightOn
+                || batteries != lastBatteryCount
+                || flashlight.IsRecharging
+                || (lastFlashlightCharge >= 0f && Mathf.Abs(charge - lastFlashlightCharge) >= 0.05f);
+            if (changed)
             {
-                var r = new Rect(x + i * (segW + gap), by, segW, segH);
-                HudSkin.Rect(r, new Color(0f, 0f, 0f, 0.55f));
-                float fill = Mathf.Clamp01(charge * segments - i);
-                if (fill > 0f) HudSkin.Rect(new Rect(r.x, r.y, r.width * fill, r.height), new Color(color.r, color.g, color.b, 0.9f * dim));
+                lastFlashlightOn = flashlight.IsOn;
+                lastBatteryCount = batteries;
+                lastFlashlightCharge = charge;
+                flashlightFade.Wake(now, 4.5f);
             }
 
-            int batteries = inventory != null ? inventory.CountOfKind(ItemKind.Battery) : 0;
-            string hint = batteries > 0 ? $"{ControlInput.Prompt("Flashlight")} encender · {ControlInput.Prompt("Battery")} cambiar batería ({batteries})" : $"{ControlInput.Prompt("Flashlight")} encender · sin baterías de repuesto";
-            HudSkin.Shadowed(new Rect(x - HudSkin.S(220), by + HudSkin.S(14), HudSkin.S(220) + barW, HudSkin.S(20)), hint,
-                HudSkin.Label(12, HudSkin.TextDim, TextAnchor.MiddleRight));
+            float alpha = Event.current.type == EventType.Repaint
+                ? flashlightFade.Tick(now, Time.unscaledDeltaTime, urgent: lowOrCritical || flashlight.IsRecharging, restAlpha: 0.30f)
+                : flashlightFade.Alpha;
+            if (!IsPlaying) alpha *= 0.55f;
+
+            float m = HudSkin.S(32f);
+            float blockW = HudSkin.S(246f), blockH = HudSkin.S(82f);
+            var area = new Rect(Screen.width - m - blockW, Screen.height - m - blockH, blockW, blockH);
+
+            bool danger = flashlight.IsCritical;
+
+            // Sin caja cerrada: degradado suave hacia la derecha y resplandor rojo sutil solo si hay batería crítica.
+            if (danger)
+            {
+                HudSkin.GlowRect(new Rect(area.x - HudSkin.S(36f), area.y - HudSkin.S(22f), area.width + HudSkin.S(72f), area.height + HudSkin.S(44f)),
+                    new Color(HudSkin.Danger.r, HudSkin.Danger.g, HudSkin.Danger.b, 0.22f * alpha));
+            }
+            HudSkin.FadeRightRect(new Rect(area.x - HudSkin.S(24f), area.y - HudSkin.S(6f), area.width + HudSkin.S(34f), area.height + HudSkin.S(12f)),
+                new Color(0.008f, 0.010f, 0.012f, 0.58f * alpha));
+
+            Color stateColor = danger ? HudSkin.Danger : flashlight.IsLow ? HudSkin.Accent : flashlight.IsOn ? HudSkin.Text : HudSkin.TextDim;
+            stateColor.a *= alpha;
+
+            // Fila superior: icono nítido de linterna + estado + porcentaje.
+            float padX = area.x;
+            float topY = area.y + HudSkin.S(4f);
+            float torchS = HudSkin.S(24f);
+            InputPromptIcons.DrawTexture(new Rect(padX, topY, torchS, torchS), flashlight.IsOn ? ProceduralUiIcons.TorchOn : ProceduralUiIcons.TorchOff, stateColor);
+
+            string title = flashlight.IsRecharging
+                ? $"CAMBIANDO {flashlight.RechargeRemaining:0.0} s"
+                : danger ? "BATERÍA CRÍTICA"
+                : flashlight.IsLow ? "BATERÍA BAJA"
+                : flashlight.IsOn ? "LINTERNA" : "APAGADA";
+            HudSkin.Shadowed(new Rect(padX + torchS + HudSkin.S(8f), topY, HudSkin.S(155f), torchS),
+                title, HudSkin.Label(14f, stateColor, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
+            HudSkin.Shadowed(new Rect(area.x, topY, area.width, torchS),
+                $"{charge * 100f:0} %", HudSkin.Label(14f, stateColor, TextAnchor.MiddleRight, HudSkin.Weight.SemiBold));
+
+            // Barra segmentada limpia (10 celdas).
+            const int segments = 10;
+            float segGap = HudSkin.S(3f);
+            float segW = (blockW - (segments - 1) * segGap) / segments;
+            float barY = area.y + HudSkin.S(35f), barH = HudSkin.S(7f);
+            var segBg = new Color(HudSkin.TextDim.r, HudSkin.TextDim.g, HudSkin.TextDim.b, 0.16f * alpha);
+            var segFill = stateColor;
+            segFill.a = 0.94f * alpha;
+            for (int i = 0; i < segments; i++)
+            {
+                var r = new Rect(padX + i * (segW + segGap), barY, segW, barH);
+                HudSkin.Rect(r, segBg);
+                float fill = Mathf.Clamp01(charge * segments - i);
+                if (fill > 0f) HudSkin.Rect(new Rect(r.x, r.y, r.width * fill, r.height), segFill);
+            }
+
+            // Fila inferior: iconos nítidos para apagar/encender y recargar pilas.
+            float botY = area.y + HudSkin.S(66f);
+            float iconS = HudSkin.S(30f);
+            var labelCol = new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, 0.88f * alpha);
+            var accentCol = new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, alpha);
+
+            string toggleVerb = flashlight.IsOn ? "Apagar" : "Encender";
+            InputPromptIcons.DrawHint(padX, botY, iconS, "Flashlight", toggleVerb, accentCol, labelCol, 14f);
+
+            var batColor = batteries > 0 ? new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, alpha) : new Color(HudSkin.TextMuted.r, HudSkin.TextMuted.g, HudSkin.TextMuted.b, alpha);
+            float batRight = area.xMax;
+            string batText = $"×{batteries}";
+            var batStyle = HudSkin.Label(14f, batColor, TextAnchor.MiddleRight, HudSkin.Weight.SemiBold);
+            float batTextW = HudSkin.MeasureWidth(batText, batStyle);
+            HudSkin.Shadowed(new Rect(batRight - batTextW - 2f, botY - HudSkin.S(10f), batTextW + 2f, HudSkin.S(20f)), batText, batStyle);
+            float batIconX = batRight - batTextW - HudSkin.S(4f) - iconS;
+            InputPromptIcons.DrawTexture(new Rect(batIconX, botY - iconS * 0.5f, iconS, iconS), ProceduralUiIcons.Battery, batColor);
+            if (batteries > 0)
+            {
+                InputPromptIcons.Draw(new Rect(batIconX - iconS - HudSkin.S(4f), botY - iconS * 0.5f, iconS, iconS), "Battery", accentCol);
+            }
         }
 
         private void DrawCrosshair(PlayerInteractor interactor)
@@ -440,77 +898,100 @@ namespace SomethingWaits.UI
             string action = interactor != null ? interactor.Prompt : null;
             bool hasTarget = !string.IsNullOrEmpty(action);
 
-            float d = HudSkin.S(hasTarget ? 6f : 4f);
-            HudSkin.Rect(new Rect(cx - d * 0.5f - 1, cy - d * 0.5f - 1, d + 2, d + 2), new Color(0f, 0f, 0f, 0.5f));
-            HudSkin.Rect(new Rect(cx - d * 0.5f, cy - d * 0.5f, d, d), hasTarget ? HudSkin.Accent : new Color(1f, 1f, 1f, 0.7f));
+            // Punto mínimo de mira, sin cajas ni adornos intrusivos.
+            float d = HudSkin.S(hasTarget ? 4.5f : 3.0f);
+            HudSkin.Rect(new Rect(cx - d * 0.5f - 1f, cy - d * 0.5f - 1f, d + 2f, d + 2f), new Color(0f, 0f, 0f, 0.55f));
+            HudSkin.Rect(new Rect(cx - d * 0.5f, cy - d * 0.5f, d, d), hasTarget ? HudSkin.Accent : new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, 0.65f));
 
             if (hasTarget)
             {
-                var style = HudSkin.Label(18, HudSkin.Text);
-                var content = new GUIContent(action);
-                float textW = style.CalcSize(content).x;
-                float key = HudSkin.S(28), spacing = HudSkin.S(10);
-                float total = key + spacing + textW;
-                float x = cx - total * 0.5f, y = cy + HudSkin.S(36);
-                var badge = new Rect(x, y, key, key);
-                HudSkin.Rect(badge, HudSkin.PanelLight);
-                HudSkin.Border(badge, HudSkin.S(1.5f), HudSkin.Accent);
-                GUI.Label(badge, ControlInput.Prompt("Interact"), HudSkin.Label(15, HudSkin.Accent, TextAnchor.MiddleCenter, bold: true));
-                HudSkin.Shadowed(new Rect(x + key + spacing, y, textW + 4, key), action, new GUIStyle(style) { alignment = TextAnchor.MiddleLeft });
+                // Sin caja dura: solo una franja difuminada muy sutil detrás del icono nítido + texto.
+                var style = HudSkin.Label(16f, HudSkin.Text, TextAnchor.MiddleLeft, HudSkin.Weight.Medium);
+                float textW = HudSkin.MeasureWidth(action, style);
+                float iconS = HudSkin.S(34f), spacing = HudSkin.S(10f);
+                float contentW = iconS + spacing + textW;
+                float stripW = contentW + HudSkin.S(76f);
+                float stripH = HudSkin.S(44f);
+                var strip = new Rect(cx - stripW * 0.5f, cy + HudSkin.S(32f), stripW, stripH);
+                HudSkin.SoftStrip(strip, 0.80f, danger: false, underline: false);
+
+                float ix = cx - contentW * 0.5f;
+                InputPromptIcons.Draw(new Rect(ix, strip.center.y - iconS * 0.5f, iconS, iconS), "Interact", HudSkin.Accent);
+                HudSkin.Shadowed(new Rect(ix + iconS + spacing, strip.y, textW + 4f, strip.height), action, style);
             }
 
-            if (!string.IsNullOrEmpty(rejection) && Time.unscaledTime < rejectionUntil)
-            {
-                float a = Mathf.Clamp01((rejectionUntil - Time.unscaledTime) / 0.4f);
-                var c = HudSkin.Danger;
-                c.a = a;
-                HudSkin.Shadowed(new Rect(0, cy + HudSkin.S(74), Screen.width, HudSkin.S(26)), rejection, HudSkin.Label(17, c, TextAnchor.MiddleCenter));
-            }
+            DrawRejectionOnly();
+        }
+
+        private void DrawRejectionOnly()
+        {
+            if (string.IsNullOrEmpty(rejection) || Time.unscaledTime >= rejectionUntil) return;
+            float a = Mathf.Clamp01((rejectionUntil - Time.unscaledTime) / 0.45f);
+            var c = HudSkin.Danger;
+            c.a = a;
+            float cy = Screen.height * 0.5f;
+            HudSkin.Shadowed(new Rect(0, cy + HudSkin.S(80f), Screen.width, HudSkin.S(26f)), rejection, HudSkin.Label(16f, c, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
         }
 
         private void DrawDebug(PlayerMotor motor)
         {
             string text = $"Modo: {motor.Mode}\nVelocidad: {motor.HorizontalSpeed:0.0} m/s\nResistencia: {motor.Stamina01 * 100f:0}%{(motor.IsExhausted ? " (agotado)" : "")}";
-            var r = new Rect(HudSkin.S(20), HudSkin.S(110), HudSkin.S(260), HudSkin.S(80));
-            HudSkin.Rect(r, HudSkin.Panel);
-            GUI.Label(new Rect(r.x + HudSkin.S(10), r.y + HudSkin.S(8), r.width, r.height), text, HudSkin.Label(14, HudSkin.Text));
+            var r = new Rect(HudSkin.S(32f), HudSkin.S(108f), HudSkin.S(240f), HudSkin.S(74f));
+            HudSkin.IndustrialPanel(r, 0.82f, accentLeft: false, danger: false);
+            GUI.Label(new Rect(r.x + HudSkin.S(12f), r.y + HudSkin.S(8f), r.width - HudSkin.S(20f), r.height), text, HudSkin.Label(13f, HudSkin.Text, TextAnchor.UpperLeft, HudSkin.Weight.Regular));
         }
 
         private bool pauseOptions;
 
         private void DrawPause()
         {
+            if (Event.current.type == EventType.Repaint)
+                pauseBlend = Mathf.MoveTowards(pauseBlend, 1f, Time.unscaledDeltaTime * 7f);
+            float t = Mathf.SmoothStep(0f, 1f, pauseBlend);
+
             HudSkin.BeginMenu(pauseOptions ? 0 : 3);
             float w = Screen.width, h = Screen.height;
-            HudSkin.Rect(new Rect(0, 0, w, h), HudSkin.Overlay);
-            HudSkin.FadeRect(new Rect(0, 0, w * 0.7f, h), new Color(0.004f, 0.006f, 0.008f, 0.92f));
-            float x = HudSkin.S(96), column = HudSkin.S(430), y = h * 0.30f, item = HudSkin.S(52);
-            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(56)), "PAUSA", HudSkin.Label(44, HudSkin.Text, TextAnchor.MiddleLeft, bold: true));
-            string pauseHint = ControlInput.IsGamepad
-                ? $"{ControlInput.Button("Interact")} aceptar · {ControlInput.Button("Crouch")} volver"
-                : "Enter aceptar · Esc volver";
-            HudSkin.Shadowed(new Rect(x, y + HudSkin.S(56), w, HudSkin.S(24)), $"La partida sigue en marcha · {pauseHint}", HudSkin.Label(15, HudSkin.TextDim, TextAnchor.MiddleLeft));
-            if (pauseForControllerDisconnect) HudSkin.Shadowed(new Rect(x, y + HudSkin.S(82), w, HudSkin.S(24)), "Mando desconectado. Reconéctalo o usa teclado y ratón.", HudSkin.Label(14, HudSkin.Accent, TextAnchor.MiddleLeft));
-            y += HudSkin.S(112);
-            float left = x - HudSkin.S(18);
+            HudSkin.Rect(new Rect(0, 0, w, h), new Color(HudSkin.Overlay.r, HudSkin.Overlay.g, HudSkin.Overlay.b, HudSkin.Overlay.a * t));
+            HudSkin.FadeRect(new Rect(0, 0, w * 0.56f, h), new Color(0.005f, 0.007f, 0.009f, 0.94f * t));
+
+            float slide = (1f - t) * HudSkin.S(-20f);
+            float x = HudSkin.S(112f) + slide, column = HudSkin.S(380f), y = h * 0.28f, item = HudSkin.S(56f);
+            HudSkin.GlowRect(new Rect(x - HudSkin.S(40f), y - HudSkin.S(16f), HudSkin.S(300f), HudSkin.S(90f)),
+                new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.08f * t));
+            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(56f)), "PAUSA", HudSkin.Label(48f, new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, t), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
+            HudSkin.FadeRect(new Rect(x, y + HudSkin.S(54f), HudSkin.S(140f), 1.5f), new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.55f * t));
+            HudSkin.Shadowed(new Rect(x, y + HudSkin.S(62f), w, HudSkin.S(24f)), "La partida sigue en marcha", HudSkin.Label(14f, new Color(HudSkin.TextDim.r, HudSkin.TextDim.g, HudSkin.TextDim.b, t), TextAnchor.MiddleLeft, HudSkin.Weight.Regular));
+            if (pauseForControllerDisconnect) HudSkin.Shadowed(new Rect(x, y + HudSkin.S(88f), w, HudSkin.S(24f)), "Mando desconectado. Reconéctalo o usa teclado y ratón.", HudSkin.Label(14f, HudSkin.Accent, TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
+            y += HudSkin.S(120f);
+            float left = x - HudSkin.S(8f);
             if (HudSkin.MenuItem(new Rect(left, y, column, item), "Reanudar"))
             {
                 pauseForControllerDisconnect = false;
                 PlayerCameraRig.SetCursorLocked(true);
                 ControlInput.SetGameplayMenuOpen(false);
             }
-            if (HudSkin.MenuItem(new Rect(left, y + item * 1.08f, column, item), "Opciones", pauseOptions))
+            if (HudSkin.MenuItem(new Rect(left, y + item * 1.10f, column, item), "Opciones", pauseOptions))
             {
                 pauseOptions = !pauseOptions;
                 if (pauseOptions) OptionsPanel.ResetFocus();
                 else HudSkin.ResetFocus();
             }
-            if (HudSkin.MenuItem(new Rect(left, y + item * 2.16f, column, item), session.Network.IsHost ? "Cerrar la partida" : "Salir de la partida")) session.Leave();
+            if (HudSkin.MenuItem(new Rect(left, y + item * 2.20f, column, item), session.Network.IsHost ? "Cerrar la partida" : "Salir de la partida")) session.Leave();
             if (session.Network.IsHost && session.Network.ConnectedClientsIds.Count > 1)
-                HudSkin.Shadowed(new Rect(x, y + item * 3.2f, w, HudSkin.S(24)), "Eres el host: si la cierras, termina para todos", HudSkin.Label(14, HudSkin.TextDim, TextAnchor.MiddleLeft));
+                HudSkin.Shadowed(new Rect(x, y + item * 3.32f, w, HudSkin.S(24f)), "Eres el host: si la cierras, termina para todos", HudSkin.Label(14f, HudSkin.TextDim, TextAnchor.MiddleLeft, HudSkin.Weight.Regular));
+
+            float hintY = h - HudSkin.S(38f);
+            float iconS = HudSkin.S(34f);
+            float hx = x;
+            hx += InputPromptIcons.DrawHint(hx, hintY, iconS, "Submit", "Aceptar", HudSkin.Text, HudSkin.TextDim, 15f);
+            hx += HudSkin.S(28f);
+            InputPromptIcons.DrawHint(hx, hintY, iconS, "Cancel", "Volver", HudSkin.Text, HudSkin.TextDim, 15f);
+
             if (!pauseOptions) return;
-            float px = left + column + HudSkin.S(56), pw = Mathf.Min(HudSkin.S(720), w - px - HudSkin.S(48)), ph = Mathf.Min(HudSkin.S(700), h - HudSkin.S(120));
-            OptionsPanel.Draw(new Rect(px, (h - ph) * 0.5f, pw, ph));
+            float px = left + column + HudSkin.S(24f);
+            float pw = Mathf.Min(HudSkin.S(1280f), w - px - HudSkin.S(56f));
+            float ph = h - HudSkin.S(72f);
+            OptionsPanel.Draw(new Rect(Mathf.Round(px), Mathf.Round((h - ph) * 0.5f), Mathf.Round(pw), Mathf.Round(ph)));
         }
     }
 }
