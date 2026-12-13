@@ -317,6 +317,30 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(inventory, "dropOrigin", pivot.transform);
                 SetArray(inventory, "startingItems", new Object[] { flashlightItem, batteryItem }); // handoff 003: linterna + 1 batería de repuesto
 
+                // Mano izquierda: el objeto del hueco elegido. Es la derecha reflejada y se mueve con ella.
+                var left = new GameObject("LeftHand").transform;
+                left.SetParent(hand, false);
+                left.localPosition = new Vector3(-0.43f, -0.015f, 0.02f);
+                var leftArm = Object.Instantiate(arm, left, false);
+                leftArm.name = "FirstPersonArm_Left";
+                leftArm.transform.localScale = new Vector3(-1f, 1f, 1f);
+                foreach (var extra in leftArm.GetComponentsInChildren<Light>()) Object.DestroyImmediate(extra.gameObject);
+                var leftGrip = new GameObject("Grip").transform;
+                leftGrip.SetParent(left, false);
+                leftGrip.localPosition = new Vector3(-0.03f, -0.06f, -0.075f);
+                var fill = new GameObject("Fill").AddComponent<Light>();
+                fill.transform.SetParent(left, false);
+                fill.transform.localPosition = new Vector3(0.12f, 0.22f, -0.12f);
+                fill.type = LightType.Point;
+                fill.range = 0.6f;
+                fill.intensity = 0.03f;
+                fill.enabled = false;
+                var held = root.AddComponent<HeldItemVisuals>();
+                SetRef(held, "palm", left);
+                SetRef(held, "grip", leftGrip);
+                SetRef(held, "firstPersonArm", leftArm);
+                SetRef(held, "fill", fill);
+
                 // Lo que lleva encima, visible para los demás.
                 var carried = root.AddComponent<CarriedItemVisuals>();
                 SetRef(carried, "objective", Attach(fuseItem.Model, bones[(int)CharacterBone.Hips], new Vector3(-0.20f, -0.06f, 0.06f), Quaternion.Euler(0f, 0f, 8f)));

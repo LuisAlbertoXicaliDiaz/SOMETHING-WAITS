@@ -18,3 +18,6 @@ MonoBehaviour:
   size: {x: 0.1, y: 0.1, z: 0.3}
   model: {fileID: 4196625425772415691, guid: 16118725e4a45174eaa461d62876a8d2, type: 3}
   icon: {fileID: 2800000, guid: 1c2381d8c1553de48b72a23e42c27f93, type: 3}
+  heldPosition: {x: 0, y: 0, z: 0}
+  heldEuler: {x: 0, y: 0, z: 0}
+  heldScale: 1

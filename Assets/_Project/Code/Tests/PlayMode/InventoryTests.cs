@@ -228,7 +228,7 @@ namespace SomethingWaits.Tests.PlayMode
 
             CollectionAssert.IsSupersetOf(checkedFields.Distinct().ToList(), new[]
             {
-                "PlayerInventory.slots", "NetworkPickup.itemId", "NetworkDoor.isOpen", "NetworkDoor.isLocked",
+                "PlayerInventory.slots", "PlayerInventory.heldSlot", "NetworkPickup.itemId", "NetworkDoor.isOpen", "NetworkDoor.isLocked",
                 "NetworkSwitch.isOn", "NetworkGenerator.state", "PlayerFlashlight.isOn", "PlayerFlashlight.charge",
                 "PlayerFlashlight.equipped", "PlayerFlashlight.rechargeRemaining", "NetworkDoor.movedSlowly",
             });

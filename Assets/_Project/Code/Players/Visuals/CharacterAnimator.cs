@@ -39,7 +39,8 @@ namespace SomethingWaits.Players
         private float phase;
         private float crouch;
         private float move;           // 0 quieto, 1 en marcha
-        private float armed;
+        private float armed, carrying;
+        private Vector3 carryAt;
         private float down;
         private float helping;        // de rodillas atendiendo a alguien
         private PlayerVitals patient;
@@ -93,7 +94,8 @@ namespace SomethingWaits.Players
             bool crawling = spot != null && spot.Kind == HidingKind.Bed; // bajo la cama se entra cuerpo a tierra
             Inertia(dt, speed);
             down = Mathf.MoveTowards(down, fallen || crawling ? 1f : 0f, dt * (crawling ? 3.6f : fallen ? 2.6f : 1.4f));
-            armed = Mathf.MoveTowards(armed, flashlight.IsEquipped && !fallen ? 1f : 0f, dt * 4f);
+            armed = Mathf.MoveTowards(armed, handRig.ShowsTorch && !fallen ? 1f : 0f, dt * 4f);
+            carrying = Mathf.MoveTowards(carrying, handRig.ItemGrip != null && !fallen ? 1f : 0f, dt * 4f);
 
             float run = Mathf.InverseLerp(3.4f, 5f, speed);
             float stride = Mathf.Lerp(Mathf.Lerp(1.45f, 2.5f, run), 1.0f, crouch); // metros por ciclo completo
@@ -224,6 +226,9 @@ namespace SomethingWaits.Players
             Vector3 right = ArmTarget(1f, -swing, run, breathe);
             Vector3 grip = transform.InverseTransformPoint(handRig.Grip.position);
             right = Vector3.Lerp(right, grip, Mathf.SmoothStep(0f, 1f, armed));
+
+            if (handRig.ItemGrip != null) carryAt = transform.InverseTransformPoint(handRig.ItemGrip.position);
+            left = Vector3.Lerp(left, carryAt, Mathf.SmoothStep(0f, 1f, carrying));
 
             if (flashlight.IsRecharging)
             {

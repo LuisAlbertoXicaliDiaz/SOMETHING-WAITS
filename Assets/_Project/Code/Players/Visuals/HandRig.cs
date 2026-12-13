@@ -1,3 +1,4 @@
+using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -31,9 +32,16 @@ namespace SomethingWaits.Players
         private Vector3 kick, kickVelocity; // muelle: frenazos, giros y pisadas fuertes
         private float lastSpeed;
         private Quaternion lastLook;
+        private IHeldItem held;
 
         public Transform Pivot => pivot;
         public Transform Grip => grip;
+        /// <summary>La linterna se ve en la mano derecha.</summary>
+        public bool ShowsTorch { get; private set; }
+        /// <summary>Muñeca del objeto de la mano izquierda, o null si va vacía.</summary>
+        public Transform ItemGrip => held != null && held.ShowsItem ? held.ItemGrip : null;
+
+        private void Awake() => held = GetComponent<IHeldItem>();
 
         public override void OnNetworkSpawn()
         {
@@ -47,7 +55,8 @@ namespace SomethingWaits.Players
             float dt = Time.deltaTime;
             if (!IsSpawned || dt <= 0f) return;
 
-            bool equipped = flashlight.IsEquipped;
+            // Guardada si se ha elegido otra cosa y no se está usando: encendida o cambiando la batería, sigue en la mano.
+            bool equipped = ShowsTorch = flashlight.IsEquipped && (held == null || held.EquipmentSelected || flashlight.IsOn || flashlight.IsRecharging);
             if (torch.activeSelf != equipped) torch.SetActive(equipped);
             bool arm = equipped && IsOwner && !(TryGetComponent(out PlayerVitals vitals) && vitals.IsDowned);
             if (firstPersonArm.activeSelf != arm) firstPersonArm.SetActive(arm);

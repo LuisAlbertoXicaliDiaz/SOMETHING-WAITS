@@ -8,8 +8,8 @@ namespace SomethingWaits.Inventory
 {
     /// <summary>
     /// Inventario del jugador. El host guarda el estado real (<see cref="InventoryModel"/>) y lo replica
-    /// en una lista que solo él escribe. El propietario elige hueco (1–4, rueda) localmente y pide
-    /// usar (clic izquierdo), soltar (G) o cambiar la batería de la linterna (R).
+    /// en una lista que solo él escribe. El propietario elige hueco (1–4, rueda): lo ve al instante y pide al host
+    /// que lo valide y se lo enseñe a los demás. También pide usar (clic izquierdo), soltar (G) o cambiar la batería de la linterna (R).
     /// </summary>
     public sealed class PlayerInventory : NetworkBehaviour, ICarriesObjective
     {
@@ -23,6 +23,7 @@ namespace SomethingWaits.Inventory
         [SerializeField] private ItemDefinition[] startingItems = new ItemDefinition[0];
 
         private readonly NetworkList<int> slots = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<byte> heldSlot = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private InventoryModel model;
         private int selectedSlot;
 
@@ -35,7 +36,12 @@ namespace SomethingWaits.Inventory
         public ItemCatalog Catalog => catalog;
         public int Capacity => model.Capacity;
         public bool CarriesObjective => CountOfKind(ItemKind.Objective) > 0;
-        public int SelectedSlot => selectedSlot;
+        /// <summary>Hueco elegido: el propietario ve el suyo sin esperar; los demás, el que ha validado el host.</summary>
+        public int SelectedSlot => IsSpawned && !IsOwner ? heldSlot.Value : selectedSlot;
+        /// <summary>El que ha validado el host.</summary>
+        public int ReplicatedSlot => heldSlot.Value;
+        /// <summary>Objeto del hueco elegido, según el contenido replicado (0 = mano vacía).</summary>
+        public int HeldItemId => GetItem(SelectedSlot);
         public bool IsFull => IsServer ? model.IsFull : CountReplicated() >= Capacity;
 
         private void Awake() => model = new InventoryModel(capacity);
@@ -43,8 +49,11 @@ namespace SomethingWaits.Inventory
         public override void OnNetworkSpawn()
         {
             slots.OnListChanged += OnListChanged;
+            heldSlot.OnValueChanged += OnHeldChanged;
+            selectedSlot = 0;
             if (IsServer)
             {
+                heldSlot.Value = 0;
                 model.Clear();
                 slots.Clear();
                 for (int i = 0; i < model.Capacity; i++) slots.Add(InventoryModel.Empty);
@@ -67,6 +76,7 @@ namespace SomethingWaits.Inventory
                 vitals.ServerDied -= DropEverything;
             }
             slots.OnListChanged -= OnListChanged;
+            heldSlot.OnValueChanged -= OnHeldChanged;
             // Si un jugador se desconecta, lo imprescindible (fusible, llaves) queda en el suelo: la misión sigue siendo posible.
             if (!IsServer || NetworkManager == null || NetworkManager.ShutdownInProgress || catalog == null) return;
             for (int i = 0; i < model.Capacity; i++)
@@ -95,6 +105,7 @@ namespace SomethingWaits.Inventory
         }
 
         private void OnListChanged(NetworkListEvent<int> e) => Changed?.Invoke();
+        private void OnHeldChanged(byte previous, byte current) => Changed?.Invoke();
 
         /// <summary>Contenido replicado del hueco (válido en todos los equipos).</summary>
         public int GetItem(int slot) => slot >= 0 && slot < slots.Count ? slots[slot] : InventoryModel.Empty;
@@ -135,9 +146,24 @@ namespace SomethingWaits.Inventory
 
         public void Select(int slot)
         {
-            if (slot < 0 || slot >= Capacity) return;
+            if (slot < 0 || slot >= Capacity || slot == selectedSlot || (IsSpawned && !IsOwner)) return;
             selectedSlot = slot;
+            if (IsSpawned) SelectRpc((byte)slot);
             Changed?.Invoke();
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void SelectRpc(byte slot, RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId == OwnerClientId) ServerSelect(slot);
+        }
+
+        /// <summary>Solo host: qué hueco enseña. No cambia el contenido; un hueco que no existe se ignora.</summary>
+        public bool ServerSelect(int slot)
+        {
+            if (!IsServer || !model.IsValidSlot(slot)) return false;
+            heldSlot.Value = (byte)slot;
+            return true;
         }
 
         /// <summary>Pide al host soltar el objeto del hueco. No cambia nada localmente.</summary>

@@ -24,6 +24,15 @@ namespace SomethingWaits.Inventory
         [SerializeField] private GameObject model;
         [SerializeField] private Texture2D icon;
 
+        [Header("En la mano izquierda")]
+        [SerializeField] private Vector3 heldPosition;
+        [SerializeField] private Vector3 heldEuler;
+        [SerializeField, Min(0.01f)] private float heldScale = 0.6f;
+
+        public Vector3 HeldPosition => heldPosition;
+        public Vector3 HeldEuler => heldEuler;
+        public float HeldScale => heldScale;
+
         public GameObject Model => model;
         public Texture2D Icon => icon;
         public string DisplayName => displayName;

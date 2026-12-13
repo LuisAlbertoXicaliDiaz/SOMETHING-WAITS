@@ -78,6 +78,11 @@ namespace SomethingWaits.DebugTools.Editor
             SetModel(batteryItem, batteryFloor, "icon_bateria");
             SetModel(keyItem, keyFloor, "icon_llave");
             SetModel(fuseItem, fuseFloor, "icon_fusible");
+            // En la mano (palma en el origen, dedos alrededor de Z).
+            SetHeld(flashlightItem, Vector3.zero, Vector3.zero, 1f);
+            SetHeld(batteryItem, new Vector3(0f, 0.005f, 0.01f), new Vector3(0f, 165f, 0f), 0.62f);
+            SetHeld(keyItem, new Vector3(0f, 0.02f, 0.055f), new Vector3(-55f, 20f, 0f), 0.72f);
+            SetHeld(fuseItem, new Vector3(0f, 0.0f, -0.02f), new Vector3(62f, 8f, 0f), 0.62f);
         }
 
         /// <summary>Fusible industrial de pie: casquillos de cobre, cuerpo de cristal y filamento encendido.</summary>
@@ -100,6 +105,16 @@ namespace SomethingWaits.DebugTools.Editor
         {
             SetRef(item, "model", model);
             SetRef(item, "icon", M.Texture(icon));
+        }
+
+        private static void SetHeld(ItemDefinition item, Vector3 position, Vector3 euler, float scale)
+        {
+            var so = new SerializedObject(item);
+            so.FindProperty("heldPosition").vector3Value = position;
+            so.FindProperty("heldEuler").vector3Value = euler;
+            so.FindProperty("heldScale").floatValue = scale;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(item);
         }
 
         private static GameObject SaveModel(PropMesh mesh, string name, Object container, Vector3 position, Quaternion rotation, float scale = 1f)
