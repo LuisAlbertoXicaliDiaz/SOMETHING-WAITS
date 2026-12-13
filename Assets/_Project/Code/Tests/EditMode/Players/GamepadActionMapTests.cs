@@ -130,6 +130,27 @@ namespace SomethingWaits.Tests.EditMode
         }
 
         [Test]
+        public void ShouldersChangeTabWithThePauseMenuOpen()
+        {
+            var map = InputSystem.actions.FindActionMap("Player", true); // las acciones del proyecto: son las que lee ControlInput
+            bool enabled = map.enabled;
+            var pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                map.Enable();
+                ControlInput.SetGameplayMenuOpen(true);
+                Press(pad.rightShoulder);
+                Assert.That(ControlInput.Pressed("Next"), Is.False, "El inventario no cambia de hueco en pausa");
+                Assert.That(ControlInput.MenuPressed("Next"), Is.True, "Opciones sí cambia de pestaña");
+            }
+            finally
+            {
+                ControlInput.SetGameplayMenuOpen(false);
+                if (!enabled) map.Disable();
+            }
+        }
+
+        [Test]
         public void EquipmentBatteryPromptUsesCurrentDeviceButton()
         {
             Assert.That(SomethingWaits.World.EquipmentText.Describe(SomethingWaits.World.EquipmentUseResult.Empty, ControlInput.DeviceKind.Xbox), Does.Contain("X"));

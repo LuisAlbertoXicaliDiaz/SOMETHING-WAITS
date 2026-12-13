@@ -28,8 +28,8 @@ namespace SomethingWaits.UI
         {
             if (tabFrame != Time.frameCount)
             {
-                if (ControlInput.Pressed("Previous")) { tab = (tab + Tabs.Length - 1) % Tabs.Length; tabFrame = Time.frameCount; ControlInput.BlockGameplayThisFrame(); }
-                else if (ControlInput.Pressed("Next")) { tab = (tab + 1) % Tabs.Length; tabFrame = Time.frameCount; ControlInput.BlockGameplayThisFrame(); }
+                if (ControlInput.MenuPressed("Previous")) { tab = (tab + Tabs.Length - 1) % Tabs.Length; tabFrame = Time.frameCount; ControlInput.BlockGameplayThisFrame(); }
+                else if (ControlInput.MenuPressed("Next")) { tab = (tab + 1) % Tabs.Length; tabFrame = Time.frameCount; ControlInput.BlockGameplayThisFrame(); }
             }
             controlIndex = 0;
             float now = Time.unscaledTime;
@@ -105,7 +105,8 @@ namespace SomethingWaits.UI
             }
             var sizes = GraphicsPreferences.Resolutions;
             if (sizes.Length == 0) return;
-            if (resolution < 0)
+            // La lista cambia al mover la ventana a otro monitor o cambiar el escritorio: el índice guardado puede no existir ya.
+            if (resolution < 0 || resolution >= sizes.Length)
             {
                 resolution = Array.FindIndex(sizes, s => s.x == Screen.width && s.y == Screen.height);
                 if (resolution < 0) resolution = sizes.Length - 1;

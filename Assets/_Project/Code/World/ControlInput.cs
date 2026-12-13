@@ -20,6 +20,8 @@ namespace SomethingWaits.World
             var action = Action(name);
             return action != null && (name == "Pause" || IsGameplayActionAllowed(action)) && action.WasPressedThisFrame();
         }
+        /// <summary>Para los menús: no la frena el bloqueo de las acciones de juego.</summary>
+        public static bool MenuPressed(string name) => Action(name)?.WasPressedThisFrame() ?? false;
         public static bool Held(string name)
         {
             var action = Action(name);

@@ -111,7 +111,7 @@ namespace SomethingWaits.UI
             if (ControlInput.CancelPressed && !IsPlaying && !MissionOver)
             {
                 ControlInput.BlockGameplayThisFrame();
-                if (pauseOptions) { pauseOptions = false; pauseForControllerDisconnect = false; HudSkin.ResetFocus(); PlayerCameraRig.SetCursorLocked(true); ControlInput.SetGameplayMenuOpen(false); }
+                if (pauseOptions) { pauseOptions = false; HudSkin.ResetFocus(1); } // vuelve a la pausa, no al juego
                 else if (page != Page.Main) Go(Page.Main);
                 else if (IsConnected) { pauseForControllerDisconnect = false; PlayerCameraRig.SetCursorLocked(true); ControlInput.SetGameplayMenuOpen(false); }
                 return;
@@ -123,7 +123,7 @@ namespace SomethingWaits.UI
                 ControlInput.BlockGameplayThisFrame();
                 PlayerCameraRig.SetCursorLocked(!IsPlaying);
                 ControlInput.SetGameplayMenuOpen(!IsPlaying);
-                pauseForControllerDisconnect = false;
+                pauseForControllerDisconnect = pauseOptions = false;
                 if (!IsPlaying) HudSkin.ResetFocus();
             }
             if (Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame) showDebug = !showDebug;
@@ -134,6 +134,7 @@ namespace SomethingWaits.UI
             if (device is Gamepad && (change == InputDeviceChange.Disconnected || change == InputDeviceChange.Removed) && ControlInput.IsGamepad && ControlInput.IsLastUsedDevice(device) && IsConnected && IsPlaying)
             {
                 pauseForControllerDisconnect = true;
+                pauseOptions = false;
                 PlayerCameraRig.SetCursorLocked(false);
                 ControlInput.BlockGameplayThisFrame();
             }
