@@ -71,7 +71,7 @@ Reglas completas: [`GDD.md` §8](GDD.md#8-audio-y-comunicación) y [`design/AUDI
 
 | ID | Decisión | Estado | ADR |
 |---|---|---|---|
-| K-01 | **Imitador eliminado**. Criaturas de v1.0: Rastreador, Observador, Residente, Trepador. | **Aprobada** | [ADR-0007](decisions/ADR-0007-criaturas-v1.md) |
+| K-01 | **Imitador eliminado**. Criaturas de v1.0: Rastreador, Observador, Residente, Trepador y El Huésped. | **Aprobada** | [ADR-0007](decisions/ADR-0007-criaturas-v1.md) |
 | K-02 | Mínimo **3 mapas** en v1.0: Hospital, Laboratorio subterráneo, Estación forestal. | **Aprobada** | — |
 | K-03 | Sistema de roles **híbrido** (ventajas, no exclusividad). | **Aprobada** | — |
 | K-04 | **Dificultad dinámica** en dos capas (número de jugadores + adaptación en partida). | **Aprobada** | — |
@@ -101,3 +101,4 @@ Reglas completas: [`GDD.md` §8](GDD.md#8-audio-y-comunicación) y [`design/AUDI
 | 2026-12-10 | **Sustituida** la propuesta anterior "Arrastre como candidato" → ahora **descartado** (D-12). |
 | 2026-12-10 | Handoff 002: **Rechazada** la propuesta "las criaturas escuchan el chat de voz" (registrada como C-06). Aprobadas C-07 (frases rápidas), D-16 (espectadores), D-17 (Investigador), T-21 (reconexión 60 s) y la orientación de D-11 (Comunicador). C-05 se mantiene sin cambios. |
 | 2026-12-12 | Aprobada por el usuario D-18 (segunda oportunidad en solitario). |
+| 2026-12-12 | K-01 ampliada por el usuario: **El Huésped** se queda como quinta criatura. Quiere una sexta, **sin elegir todavía**. |

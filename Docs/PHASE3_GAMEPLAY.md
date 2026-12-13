@@ -24,7 +24,7 @@
 ## 2. Canon: propuesta de adaptación y contradicciones
 **No se ha cambiado ninguna decisión aprobada.** Esto necesita la respuesta del usuario:
 
-1. **El Huésped no está en K-01** (Rastreador, Observador, Residente y Trepador). Está implementado como criatura jugable porque el handoff lo pide, con nombre provisional. Opciones: añadirlo a K-01 como quinta criatura, o que ocupe el hueco de otra.
+1. **El Huésped:** resuelto el 2026-12-12. El usuario lo aprueba como quinta criatura (K-01).
 2. **La criatura que solo se mueve cuando no la miras** se ha hecho adaptando el **Observador** de K-01, no inventando otra. Conserva su fantasía («algo te mira desde la oscuridad»), el acecho a distancia, la vista como sentido clave, la debilidad a la luz intensa y «vigilar en parejas» como contrajuego. Cambia una cosa: la *exposición acumulada* de `CREATURES.md` §4 (te daña que te mire) pasa a ser *cuánto se te acerca mientras no la miras*.
 3. **D-18 frente a «dos derribos recuperables»:** en solitario nadie puede reanimarte. Se mantiene D-18: te levantas solo una vez y la siguiente caída termina la partida. Los dos derribos se aplican a partir de dos jugadores.
 4. **D-16 (qué puede ver un espectador) sigue pendiente.** Provisional: el muerto solo sigue a compañeros vivos, sin cámara libre, sin hablar ni marcar.

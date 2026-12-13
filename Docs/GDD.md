@@ -40,7 +40,7 @@ Reglas de sesión:
   - El alcance exacto de lo que puede observar un espectador está pendiente (ver §11).
 
 ## 4. Criaturas
-Criaturas de v1.0: **Rastreador, Observador, Residente, Trepador**. Detalle en [`design/CREATURES.md`](design/CREATURES.md).
+Criaturas de v1.0: **Rastreador, Observador, Residente, Trepador, El Huésped**. Detalle en [`design/CREATURES.md`](design/CREATURES.md).
 
 Reglas fundamentales:
 1. Solo aprenden de lo que realmente han percibido.

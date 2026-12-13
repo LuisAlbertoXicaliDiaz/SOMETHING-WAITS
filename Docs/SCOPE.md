@@ -4,7 +4,7 @@
 
 | | Prototipo | v1.0 comercial | Después del lanzamiento |
 |---|---|---|---|
-| Criaturas | Rastreador | Rastreador, Observador, Trepador, Residente | Nuevas criaturas |
+| Criaturas | Rastreador | Rastreador, Observador, Trepador, Residente, El Huésped | Nuevas criaturas |
 | Simultáneas | 1 | Máx. 2 (1 en solitario y dificultad baja); Residente + Trepador prohibidas | Reevaluar combinaciones |
 | Mapas | Greybox del laboratorio (base del Laboratorio definitivo) | Hospital, Laboratorio, Estación forestal | Pueblo, Fábrica, Mina |
 | Jugadores | 1–4 online (host) | 1–6 online + Steam | Pantalla dividida, consolas |
