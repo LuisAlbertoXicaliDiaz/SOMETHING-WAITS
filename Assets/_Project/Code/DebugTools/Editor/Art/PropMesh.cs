@@ -197,6 +197,170 @@ namespace SomethingWaits.DebugTools.Editor
             return this;
         }
 
+        /// <summary>
+        /// Extrusión continua a través de anillos ordenados con el mismo número de vértices.
+        /// Ideal para herramientas y piezas forjadas con cambio suave de sección transversal.
+        /// </summary>
+        public PropMesh Loft(Material mat, Vector3[][] rings, bool capStart = true, bool capEnd = true, bool smooth = true)
+        {
+            if (rings == null || rings.Length < 2) return this;
+            int sides = rings[0].Length;
+            if (sides < 3) return this;
+            var p = For(mat);
+
+            // Calcula la normal por anillo y vértice para un sombreado metálico continuo.
+            var normals = new Vector3[rings.Length][];
+            for (int r = 0; r < rings.Length; r++)
+            {
+                normals[r] = new Vector3[sides];
+                Vector3 center = Vector3.zero;
+                for (int s = 0; s < sides; s++) center += rings[r][s];
+                center /= sides;
+
+                Vector3 tangent = r == 0
+                    ? (rings[1][0] - rings[0][0])
+                    : r == rings.Length - 1
+                        ? (rings[r][0] - rings[r - 1][0])
+                        : (rings[r + 1][0] - rings[r - 1][0]);
+                // Tangente promedio del anillo (más estable cuando cambia el ancho).
+                Vector3 cPrev = r > 0 ? Avg(rings[r - 1]) : center;
+                Vector3 cNext = r < rings.Length - 1 ? Avg(rings[r + 1]) : center;
+                if ((cNext - cPrev).sqrMagnitude > 1e-10f) tangent = (cNext - cPrev).normalized;
+
+                for (int s = 0; s < sides; s++)
+                {
+                    Vector3 prev = rings[r][(s - 1 + sides) % sides];
+                    Vector3 cur = rings[r][s];
+                    Vector3 next = rings[r][(s + 1) % sides];
+                    Vector3 edge = next - prev;
+                    Vector3 n = Vector3.Cross(tangent, edge);
+                    if (n.sqrMagnitude < 1e-10f) n = cur - center;
+                    if (Vector3.Dot(n, cur - center) < 0f) n = -n;
+                    normals[r][s] = n.normalized;
+                }
+            }
+
+            float run = 0f;
+            for (int r = 0; r < rings.Length - 1; r++)
+            {
+                Vector3 c0 = Avg(rings[r]);
+                Vector3 c1 = Avg(rings[r + 1]);
+                float stepLen = Vector3.Distance(c0, c1);
+                for (int s = 0; s < sides; s++)
+                {
+                    int sn = (s + 1) % sides;
+                    Vector3 a = rings[r][s], b = rings[r][sn], c = rings[r + 1][sn], d = rings[r + 1][s];
+                    Vector3 faceN = Vector3.Cross(b - a, d - a);
+                    if (Vector3.Dot(faceN, (a + b + c + d) * 0.25f - (c0 + c1) * 0.5f) < 0f) faceN = -faceN;
+                    faceN = faceN.sqrMagnitude > 1e-10f ? faceN.normalized : Vector3.up;
+
+                    Vector3 na = smooth ? normals[r][s] : faceN;
+                    Vector3 nb = smooth ? normals[r][sn] : faceN;
+                    Vector3 nc = smooth ? normals[r + 1][sn] : faceN;
+                    Vector3 nd = smooth ? normals[r + 1][s] : faceN;
+
+                    float u0 = (float)s / sides * 0.12f;
+                    float u1 = (float)(s + 1) / sides * 0.12f;
+                    int ia = AddRaw(p, Matrix, a, na, new Vector2(u0, run));
+                    int ib = AddRaw(p, Matrix, b, nb, new Vector2(u1, run));
+                    int ic = AddRaw(p, Matrix, c, nc, new Vector2(u1, run + stepLen));
+                    int id = AddRaw(p, Matrix, d, nd, new Vector2(u0, run + stepLen));
+                    Quad(p, ia, ib, ic, id);
+                }
+                run += stepLen;
+            }
+
+            if (capStart) CapRing(p, rings[0], (Avg(rings[0]) - Avg(rings[1])).normalized);
+            if (capEnd) CapRing(p, rings[rings.Length - 1], (Avg(rings[rings.Length - 1]) - Avg(rings[rings.Length - 2])).normalized);
+            return this;
+
+            static Vector3 Avg(Vector3[] ring)
+            {
+                Vector3 sum = Vector3.zero;
+                for (int i = 0; i < ring.Length; i++) sum += ring[i];
+                return sum / ring.Length;
+            }
+
+            void CapRing(Part part, Vector3[] ring, Vector3 capNormal)
+            {
+                if (capNormal.sqrMagnitude < 1e-10f) capNormal = Vector3.up;
+                Vector3 c = Avg(ring);
+                int ic = Add(part, Matrix, c, capNormal);
+                var idx = new int[ring.Length];
+                for (int i = 0; i < ring.Length; i++) idx[i] = Add(part, Matrix, ring[i], capNormal);
+                for (int i = 0; i < ring.Length; i++) Tri(part, ic, idx[i], idx[(i + 1) % ring.Length]);
+            }
+        }
+
+        /// <summary>
+        /// Hoja o fronda orgánica en 3D con arqueo natural, caída por gravedad, pliegue central en V
+        /// y torsión sutil. Mapea UV completas (0..1, 0..1) para texturas con nervaduras y recorte alfa.
+        /// </summary>
+        public PropMesh LeafBlade(Material mat, Vector3 origin, Quaternion orientation, float length, float width,
+            float arch = 0.14f, float droop = 0.24f, float fold = 0.16f, float twist = 0f, int lengthSegs = 5)
+        {
+            var p = For(mat);
+            int rows = Mathf.Max(2, lengthSegs) + 1;
+            var grid = new Vector3[rows, 3];
+            var norms = new Vector3[rows, 3];
+
+            for (int r = 0; r < rows; r++)
+            {
+                float v = (float)r / (rows - 1);
+                // Perfil de arqueo: sube suavemente al principio y cae hacia la punta por gravedad.
+                float ySpine = Mathf.Sin(v * Mathf.PI) * arch * length - v * v * droop * length;
+                float zSpine = v * length * (1f - 0.14f * droop * v);
+                // Pliegue en V más marcado en el centro de la lámina y suave en pecíolo y punta.
+                float foldAmount = Mathf.Sin(v * Mathf.PI) * fold * width * 0.5f;
+                float halfW = width * 0.5f;
+                // Torsión ligera a lo largo de la hoja.
+                float tw = twist * v * Mathf.Deg2Rad;
+                float ct = Mathf.Cos(tw), st = Mathf.Sin(tw);
+
+                Vector3 spine = new Vector3(0f, ySpine, zSpine);
+                Vector3 leftOff = new Vector3(-halfW * ct - foldAmount * st, -halfW * st + foldAmount * ct, 0f);
+                Vector3 rightOff = new Vector3(halfW * ct - foldAmount * st, halfW * st + foldAmount * ct, 0f);
+
+                grid[r, 0] = origin + orientation * (spine + leftOff);
+                grid[r, 1] = origin + orientation * spine;
+                grid[r, 2] = origin + orientation * (spine + rightOff);
+            }
+
+            // Normales suaves reales siguiendo la curvatura de cada vértice.
+            for (int r = 0; r < rows; r++)
+            {
+                int r0 = Mathf.Max(0, r - 1);
+                int r1 = Mathf.Min(rows - 1, r + 1);
+                for (int c = 0; c < 3; c++)
+                {
+                    int c0 = Mathf.Max(0, c - 1);
+                    int c1 = Mathf.Min(2, c + 1);
+                    Vector3 along = grid[r1, c] - grid[r0, c];
+                    Vector3 across = grid[r, c1] - grid[r, c0];
+                    Vector3 n = Vector3.Cross(along, across);
+                    norms[r, c] = n.sqrMagnitude > 1e-10f ? n.normalized : orientation * Vector3.up;
+                }
+            }
+
+            var idx = new int[rows, 3];
+            for (int r = 0; r < rows; r++)
+            {
+                float v = (float)r / (rows - 1);
+                for (int c = 0; c < 3; c++)
+                {
+                    float u = c * 0.5f;
+                    idx[r, c] = AddRaw(p, Matrix, grid[r, c], norms[r, c], new Vector2(u, v));
+                }
+            }
+
+            for (int r = 0; r < rows - 1; r++)
+            {
+                Quad(p, idx[r, 0], idx[r, 1], idx[r + 1, 1], idx[r + 1, 0]);
+                Quad(p, idx[r, 1], idx[r, 2], idx[r + 1, 2], idx[r + 1, 1]);
+            }
+            return this;
+        }
+
         /// <summary>Pieza esculpida (SdfSculpt) dentro de la misma malla.</summary>
         public PropMesh Sculpt(Material mat, System.Func<Vector3, float> shape, Bounds bounds, float cell)
         {

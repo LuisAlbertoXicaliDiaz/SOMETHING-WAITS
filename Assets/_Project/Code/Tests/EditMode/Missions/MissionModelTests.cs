@@ -64,6 +64,86 @@ namespace SomethingWaits.Tests.EditMode.Missions
             foreach (MissionStage stage in System.Enum.GetValues(typeof(MissionStage)))
                 Assert.IsNotEmpty(MissionModel.Describe(stage, 1, 2));
             StringAssert.Contains("1/2", MissionModel.Describe(MissionStage.Gather, 1, 2));
+            StringAssert.Contains("2/3", MissionModel.DescribeGenerators(2, 3));
+        }
+
+        [Test]
+        public void VariableFlowFollowsApprovedLabProgression()
+        {
+            var f = new MissionFacts { UseVariableFlow = true, RequiredGenerators = 3 };
+            Assert.AreEqual(MissionStage.Briefing, MissionModel.Evaluate(f));
+
+            f.Started = true;
+            Assert.AreEqual(MissionStage.FindRedKeycard, MissionModel.Evaluate(f));
+
+            f.RedKeycardAcquired = true;
+            Assert.AreEqual(MissionStage.FindCredentials, MissionModel.Evaluate(f));
+
+            f.BlackKeycardAcquired = true;
+            Assert.AreEqual(MissionStage.FindCredentials, MissionModel.Evaluate(f), "Falta la credencial");
+
+            f.CredentialAcquired = true;
+            Assert.AreEqual(MissionStage.FindFuse, MissionModel.Evaluate(f));
+
+            f.FuseCarried = true;
+            Assert.AreEqual(MissionStage.DeliverFuse, MissionModel.Evaluate(f));
+
+            f.FuseCarried = false;
+            f.FuseInstalled = true;
+            Assert.AreEqual(MissionStage.ActivateGenerators, MissionModel.Evaluate(f));
+
+            f.ActiveGeneratorsRunning = 2;
+            Assert.AreEqual(MissionStage.ActivateGenerators, MissionModel.Evaluate(f), "Aún falta el tercer generador");
+
+            f.ActiveGeneratorsRunning = 3;
+            Assert.AreEqual(MissionStage.ActivateExtraction, MissionModel.Evaluate(f));
+
+            f.ExtractionActivated = true;
+            Assert.AreEqual(MissionStage.WaitForElevator, MissionModel.Evaluate(f));
+
+            f.ElevatorOpen = true;
+            Assert.AreEqual(MissionStage.Gather, MissionModel.Evaluate(f));
+
+            f.Escaped = true;
+            Assert.AreEqual(MissionStage.Completed, MissionModel.Evaluate(f));
+        }
+
+        [Test]
+        public void VariableFlowPreventsFalseCompletionWithoutRequirementsOrOnLayoutError()
+        {
+            var premature = new MissionFacts
+            {
+                UseVariableFlow = true,
+                Started = true,
+                FuseInstalled = true,
+                RequiredGenerators = 3,
+                ActiveGeneratorsRunning = 2,
+                ExtractionActivated = true,
+                Escaped = true,
+            };
+            Assert.AreEqual(MissionStage.ActivateGenerators, MissionModel.Evaluate(premature));
+
+            var zeroReq = new MissionFacts
+            {
+                UseVariableFlow = true,
+                Started = true,
+                FuseInstalled = true,
+                RequiredGenerators = 0,
+                ActiveGeneratorsRunning = 0,
+                ExtractionActivated = true,
+                Escaped = true,
+            };
+            Assert.AreEqual(MissionStage.ActivateGenerators, MissionModel.Evaluate(zeroReq));
+
+            var broken = new MissionFacts
+            {
+                UseVariableFlow = true,
+                Started = true,
+                LayoutFailed = true,
+                Escaped = true,
+            };
+            Assert.AreEqual(MissionStage.LayoutError, MissionModel.Evaluate(broken));
+            Assert.IsTrue(MissionModel.IsOver(MissionStage.LayoutError));
         }
     }
 }

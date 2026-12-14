@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0995f15c1b65f0045a9cbce9da931324, type: 3}
+  m_Name: MissionLayoutConfig_Lab01
+  m_EditorClassIdentifier: SomethingWaits.Inventory::SomethingWaits.Inventory.MissionLayoutConfig
+  requiredGenerators: 3
+  requireDistinctGeneratorZones: 1
+  preferMultiFloorGenerators: 1
+  maxAttempts: 32
+  requireDistinctMandatoryZones: 1
+  requireDistinctCredentialZones: 1
+  requireFuseInFinalZone: 1
+  fallbackItemSpotIndices: 
+  fallbackGeneratorIndices: 

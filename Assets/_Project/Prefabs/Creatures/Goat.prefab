@@ -92,7 +92,7 @@ SkinnedMeshRenderer:
   m_Quality: 4
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 1
-  m_Mesh: {fileID: -2819419457362644505, guid: b5cefbee21f1c924986211f98b855c92, type: 2}
+  m_Mesh: {fileID: -3788870402487399064, guid: b5cefbee21f1c924986211f98b855c92, type: 2}
   m_Bones:
   - {fileID: 3361622962825424838}
   - {fileID: 4527552512299445830}
@@ -238,16 +238,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 0
+  GlobalObjectIdHash: 390087194
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 0
+  m_InScenePlaced: 1
   ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 1
+  SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
   DontDestroyWithOwner: 0
   AutoObjectParentSync: 1
@@ -386,6 +386,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   definition: {fileID: 11400000, guid: 868f2ec47e42ad04db88da4df5882f41, type: 2}
   senseOrigin: {fileID: 6847199608799541587}
+  logAdaptationEvents: 0
 --- !u!114 &7375813095593425522
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -472,7 +473,7 @@ AudioSource:
   Priority: 128
   DopplerLevel: 0
   MinDistance: 1.2
-  MaxDistance: 24
+  MaxDistance: 40
   Pan2D: 0
   rolloffMode: 1
   BypassEffects: 0
@@ -937,7 +938,7 @@ AudioSource:
   Priority: 128
   DopplerLevel: 0
   MinDistance: 1.2
-  MaxDistance: 30
+  MaxDistance: 48
   Pan2D: 0
   rolloffMode: 1
   BypassEffects: 0
@@ -1034,7 +1035,7 @@ AudioSource:
   Priority: 128
   DopplerLevel: 0
   MinDistance: 1.2
-  MaxDistance: 12
+  MaxDistance: 14
   Pan2D: 0
   rolloffMode: 1
   BypassEffects: 0

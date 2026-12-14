@@ -32,6 +32,7 @@ namespace SomethingWaits.World
         private Quaternion closedRotation;
         private Vector3 firstClosed, secondClosed;
         private float openness;
+        private ILockPromptProvider lockPrompt;
         private static readonly Collider[] OverlapBuffer = new Collider[8];
         private static readonly List<NetworkDoor> Spawned = new();
 
@@ -52,6 +53,7 @@ namespace SomethingWaits.World
         protected override void Awake()
         {
             base.Awake();
+            lockPrompt = GetComponent<ILockPromptProvider>();
             if (hinge == null) hinge = transform;
             closedRotation = hinge.localRotation;
             firstClosed = hinge.localPosition;
@@ -100,7 +102,7 @@ namespace SomethingWaits.World
         public override string GetPrompt()
         {
             if (remoteControlled) return isOpen.Value ? null : "Control de acceso";
-            if (IsLocked) return "Puerta cerrada con llave";
+            if (IsLocked) return lockPrompt != null ? lockPrompt.GetLockedPrompt() : "Puerta cerrada con llave";
             return isOpen.Value ? "Cerrar puerta" : "Abrir puerta";
         }
 

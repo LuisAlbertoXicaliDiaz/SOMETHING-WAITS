@@ -333,38 +333,177 @@ namespace SomethingWaits.DebugTools.Editor
             foreach (float x in new[] { -0.96f, 0.96f }) m.Collider(V(x, 0.46f, 0f), V(0.06f, 0.92f, 0.90f));
         }
 
-        /// <summary>Jardinera con plantas de laboratorio bajo una lámpara de cultivo.</summary>
+        /// <summary>Jardinera con vegetación orgánica de laboratorio (tallos curvos, hojas con nervaduras y helechos) bajo lámpara UV.</summary>
         public static void Planter(PropMesh m, float length, int seed, bool dry)
         {
+            // Base metálica con reborde superior y sustrato de tierra orgánica.
             m.Box(M.MetalGrey, V(0f, 0.30f, 0f), V(1.10f, 0.60f, length), 0.02f);
-            m.Box(M.Soil, V(0f, 0.605f, 0f), V(0.98f, 0.04f, length - 0.12f), 0f);
-            m.Box(M.MetalBare, V(0f, 0.62f, length * 0.5f - 0.03f), V(1.12f, 0.06f, 0.06f), 0.01f);
-            m.Box(M.MetalBare, V(0f, 0.62f, -length * 0.5f + 0.03f), V(1.12f, 0.06f, 0.06f), 0.01f);
+            m.Box(dry ? M.SoilDry : M.Soil, V(0f, 0.605f, 0f), V(0.98f, 0.04f, length - 0.12f), 0.01f);
+            m.Box(M.MetalBare, V(0f, 0.625f, length * 0.5f - 0.03f), V(1.12f, 0.06f, 0.06f), 0.01f);
+            m.Box(M.MetalBare, V(0f, 0.625f, -length * 0.5f + 0.03f), V(1.12f, 0.06f, 0.06f), 0.01f);
+            foreach (float sx in new[] { -0.535f, 0.535f })
+                m.Box(M.MetalDark, V(sx, 0.628f, 0f), V(0.045f, 0.045f, length - 0.08f), 0.008f);
+
+            // Líneas finas de riego por goteo sobre la tierra (detalle de laboratorio botánico).
+            foreach (float dx in new[] { -0.14f, 0.14f })
+                m.Cylinder(M.Rubber, V(dx, 0.630f, -length * 0.5f + 0.12f), V(dx, 0.630f, length * 0.5f - 0.12f), 0.007f, 8, 0f);
+
             var rng = new System.Random(seed);
             float R01() => (float)rng.NextDouble();
-            for (float z = -length * 0.5f + 0.35f; z < length * 0.5f - 0.2f; z += 0.42f)
-                foreach (float x in new[] { -0.26f, 0.26f })
+            float Range(float min, float max) => min + (max - min) * R01();
+
+            // 1. Plantas tropicales altas de tallo curvo y hojas anchas con nervaduras.
+            for (float z = -length * 0.5f + 0.36f; z < length * 0.5f - 0.24f; z += 0.44f)
+            {
+                foreach (float sideX in new[] { -0.25f, 0.25f })
                 {
-                    if (R01() < 0.14f) continue;
-                    float h = 0.45f + R01() * 0.75f, lean = R01() * 10f - 5f, spin = R01() * 360f;
-                    Vector3 foot = V(x + R01() * 0.10f - 0.05f, 0.61f, z + R01() * 0.10f - 0.05f);
-                    Vector3 up = Quaternion.Euler(lean, spin, lean) * Vector3.up;
-                    bool dead = dry || R01() < 0.18f;
-                    var leaf = dead ? M.LeafDry : M.Leaf;
-                    m.Cylinder(leaf, foot, foot + up * h, 0.010f, 6, 0f);
-                    int n = 7 + rng.Next(5);
-                    for (int i = 0; i < n; i++)
+                    if (R01() < 0.16f) continue;
+                    bool dead = dry ? R01() < 0.88f : R01() < 0.12f;
+                    var stemMat = dead ? M.StemDry : M.Stem;
+                    var leafMat = dead ? M.LeafDry : M.Leaf;
+
+                    Vector3 foot = V(sideX + Range(-0.08f, 0.08f), 0.618f, z + Range(-0.09f, 0.09f));
+                    float h = dead ? Range(0.42f, 0.78f) : Range(0.62f, 1.18f);
+                    float bendAngle = Range(0f, 360f) * Mathf.Deg2Rad;
+                    float bendAmt = dead ? Range(0.14f, 0.28f) : Range(0.06f, 0.16f);
+                    Vector3 bendDir = new Vector3(Mathf.Cos(bendAngle), 0f, Mathf.Sin(bendAngle));
+
+                    // Tallo principal orgánico en curva suave (Loft cónico con 6 segmentos).
+                    Vector3[] spine = BuildCurvedStem(m, stemMat, foot, h, bendDir, bendAmt,
+                        baseRadius: Range(0.012f, 0.017f), tipRadius: 0.0045f, droopTop: dead ? 0.14f : 0.02f);
+
+                    // Ramita lateral opcional en ejemplares más altos para romper la simetría.
+                    if (h > 0.78f && R01() < 0.65f)
                     {
-                        float k = 0.25f + 0.75f * i / (n - 1f), size = (0.34f - 0.19f * k) * (0.8f + 0.5f * R01());
-                        var rot = Quaternion.Euler(0f, spin + i * 137.5f, 0f) * Quaternion.Euler(dead ? 46f : -18f - 22f * k, 0f, 0f);
-                        m.Box(leaf, foot + up * (h * k) + rot * V(0f, 0f, size * 0.5f), V(size * 0.42f, 0.006f, size), 0f, rot * Quaternion.Euler(0f, 0f, R01() * 30f - 15f));
+                        Vector3 branchBase = SampleSpine(spine, Range(0.32f, 0.55f));
+                        float bAng = bendAngle + Range(1.4f, 4.5f);
+                        Vector3 bDir = new Vector3(Mathf.Cos(bAng), 0f, Mathf.Sin(bAng));
+                        Vector3[] branch = BuildCurvedStem(m, stemMat, branchBase, h * Range(0.38f, 0.52f), bDir, Range(0.14f, 0.22f),
+                            baseRadius: 0.0085f, tipRadius: 0.0035f, droopTop: dead ? 0.08f : 0.01f);
+                        AddStemLeaves(m, branch, leafMat, M.LeafDry, dead, rng, count: 4 + rng.Next(3), maxLen: 0.30f, startT: 0.28f);
                     }
+
+                    // Corona de hojas curvadas en espiral áurea a lo largo del tallo principal.
+                    int leafCount = dead ? 6 + rng.Next(4) : 10 + rng.Next(5);
+                    AddStemLeaves(m, spine, leafMat, M.LeafDry, dead, rng, count: leafCount, maxLen: Range(0.34f, 0.48f), startT: 0.16f);
                 }
-            // Lámpara de cultivo.
+            }
+
+            // 2. Matas de helechos frondosos en la base y bordes (dan volumen vivo y cuelgan sobre la jardinera).
+            for (float z = -length * 0.5f + 0.28f; z < length * 0.5f - 0.22f; z += 0.36f)
+            {
+                if (R01() < 0.20f) continue;
+                bool deadFern = dry ? R01() < 0.90f : R01() < 0.10f;
+                var fernMat = deadFern ? M.FernDry : M.Fern;
+                float cx = Range(-0.34f, 0.34f);
+                Vector3 crown = V(cx, 0.625f, z + Range(-0.08f, 0.08f));
+
+                int fronds = deadFern ? 6 + rng.Next(4) : 9 + rng.Next(5);
+                float baseSpin = Range(0f, 360f);
+                for (int i = 0; i < fronds; i++)
+                {
+                    float ring = (float)i / fronds;
+                    float yaw = baseSpin + i * 137.5f + Range(-14f, 14f);
+                    // Las frondas exteriores salen más abiertas y cuelgan por el borde; las interiores más erguidas.
+                    float pitch = deadFern
+                        ? Range(14f, 36f)
+                        : Mathf.Lerp(-46f, -12f, ring) + Range(-8f, 8f);
+                    float len = (deadFern ? Range(0.28f, 0.44f) : Range(0.38f, 0.64f)) * Mathf.Lerp(0.75f, 1.08f, ring);
+                    float wid = len * Range(0.32f, 0.42f);
+                    var rot = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(pitch, 0f, Range(-10f, 10f));
+                    m.LeafBlade(fernMat, crown + V(0f, Range(0f, 0.025f), 0f), rot, len, wid,
+                        arch: deadFern ? 0.06f : Range(0.16f, 0.24f),
+                        droop: deadFern ? Range(0.42f, 0.62f) : Range(0.28f, 0.46f),
+                        fold: Range(0.12f, 0.22f),
+                        twist: Range(-14f, 14f),
+                        lengthSegs: 6);
+                }
+            }
+
+            // 3. Hojas caídas sueltas sobre la tierra húmeda (toque orgánico de laboratorio descuidado).
+            int fallen = dry ? 14 : 8;
+            for (int i = 0; i < fallen; i++)
+            {
+                Vector3 at = V(Range(-0.40f, 0.40f), 0.628f, Range(-length * 0.44f, length * 0.44f));
+                var rot = Quaternion.Euler(Range(-5f, 5f), Range(0f, 360f), Range(-8f, 8f));
+                m.LeafBlade(R01() < 0.75f ? M.LeafDry : M.Leaf, at, rot, Range(0.16f, 0.26f), Range(0.09f, 0.15f),
+                    arch: 0.04f, droop: 0.03f, fold: 0.14f, twist: Range(-18f, 18f), lengthSegs: 3);
+            }
+
+            // Lámpara de cultivo UV.
             foreach (float z in new[] { -length * 0.4f, length * 0.4f }) m.Cylinder(M.MetalDark, V(0f, 2.36f, z), V(0f, 3.2f, z), 0.008f, 6, 0f);
             m.Box(M.MetalDark, V(0f, 2.34f, 0f), V(0.34f, 0.07f, length * 0.86f), 0.012f);
             m.Box(M.GlowViolet, V(0f, 2.300f, 0f), V(0.12f, 0.012f, length * 0.80f), 0f);
             m.Collider(V(0f, 0.45f, 0f), V(1.12f, 0.90f, length));
+        }
+
+        private static Vector3[] BuildCurvedStem(PropMesh m, Material mat, Vector3 foot, float height, Vector3 bendDir,
+            float bendAmount, float baseRadius, float tipRadius, float droopTop)
+        {
+            const int segs = 6;
+            const int sides = 6;
+            var spine = new Vector3[segs + 1];
+            var rings = new Vector3[segs + 1][];
+            for (int i = 0; i <= segs; i++)
+            {
+                float t = (float)i / segs;
+                float curve = Mathf.Sin(t * Mathf.PI * 0.75f) * bendAmount + t * t * bendAmount * 0.45f;
+                float y = t * height - t * t * t * droopTop;
+                spine[i] = foot + Vector3.up * y + bendDir * curve;
+            }
+
+            for (int i = 0; i <= segs; i++)
+            {
+                float t = (float)i / segs;
+                float r = Mathf.Lerp(baseRadius, tipRadius, Mathf.Pow(t, 0.85f));
+                Vector3 tan = i == 0 ? (spine[1] - spine[0]) : i == segs ? (spine[segs] - spine[segs - 1]) : (spine[i + 1] - spine[i - 1]);
+                tan = tan.sqrMagnitude > 1e-8f ? tan.normalized : Vector3.up;
+                Vector3 right = Vector3.Cross(tan, Mathf.Abs(tan.z) > 0.9f ? Vector3.right : Vector3.forward).normalized;
+                Vector3 fwd = Vector3.Cross(right, tan).normalized;
+                rings[i] = new Vector3[sides];
+                for (int s = 0; s < sides; s++)
+                {
+                    float a = (float)s / sides * Mathf.PI * 2f;
+                    rings[i][s] = spine[i] + (right * Mathf.Cos(a) + fwd * Mathf.Sin(a)) * r;
+                }
+            }
+            m.Loft(mat, rings, capStart: false, capEnd: true, smooth: true);
+            return spine;
+        }
+
+        private static Vector3 SampleSpine(Vector3[] spine, float t)
+        {
+            float scaled = Mathf.Clamp01(t) * (spine.Length - 1);
+            int i = Mathf.Min(spine.Length - 2, Mathf.FloorToInt(scaled));
+            return Vector3.Lerp(spine[i], spine[i + 1], scaled - i);
+        }
+
+        private static void AddStemLeaves(PropMesh m, Vector3[] spine, Material mainMat, Material dryMat, bool dead,
+            System.Random rng, int count, float maxLen, float startT)
+        {
+            float R01() => (float)rng.NextDouble();
+            float spin = R01() * 360f;
+            for (int i = 0; i < count; i++)
+            {
+                float frac = count > 1 ? (float)i / (count - 1) : 0.5f;
+                float t = Mathf.Lerp(startT, 0.98f, frac);
+                Vector3 node = SampleSpine(spine, t);
+                // Hojas inferiores más grandes y caídas; hojas jóvenes arriba más pequeñas y erguidas hacia la luz UV.
+                float len = maxLen * Mathf.Lerp(1.05f, 0.48f, frac) * (0.82f + 0.36f * R01());
+                float wid = len * (0.50f + 0.16f * R01());
+                float yaw = spin + i * 137.5f + (R01() - 0.5f) * 26f;
+                float pitch = dead
+                    ? 24f + R01() * 34f
+                    : Mathf.Lerp(-8f, -44f, frac) + (R01() - 0.5f) * 16f;
+                var mat = (!dead && frac < 0.25f && R01() < 0.22f) ? dryMat : mainMat;
+                var rot = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(pitch, 0f, (R01() - 0.5f) * 24f);
+                m.LeafBlade(mat, node, rot, len, wid,
+                    arch: dead ? 0.05f : 0.12f + 0.08f * R01(),
+                    droop: dead ? 0.44f + 0.20f * R01() : Mathf.Lerp(0.32f, 0.14f, frac) + 0.08f * R01(),
+                    fold: 0.16f + 0.12f * R01(),
+                    twist: (R01() - 0.5f) * 28f,
+                    lengthSegs: 5);
+            }
         }
 
         /// <summary>Bomba de agua con motor y volante.</summary>

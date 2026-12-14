@@ -1,21 +1,24 @@
+using System.Collections.Generic;
 using SomethingWaits.Creatures.Core;
 using UnityEngine;
 
 namespace SomethingWaits.Creatures.Goat
 {
     /// <summary>
-    /// Cabrío: va de un sitio a otro comiendo, y mientras come nota poco. Cuando ve a alguien bala, baja la cabeza y embiste recto.
-    /// Apartarse lo evita; si se estrella queda aturdido. La sangre de quien cae lo atrae, pero tarde y sin rematar (D-08).
+    /// Cabrío: acecha, avisa, embiste en línea recta y tras el ataque corre para reposicionarse antes de volver a cazar.
+    /// Si ve entrar a alguien en un escondite lo recuerda y va directo a registrarlo; si no, solo inspecciona escondites
+    /// con evidencia perceptible cercana (ruido, rastro, pérdida de vista o luz filtrada).
     /// </summary>
     public sealed class GoatBrain : CreatureBrain
     {
         private readonly GoatDefinition d;
         private readonly CreatureHabitat habitat;
         private readonly System.Random random;
+        private readonly List<Vector3> toInspect = new();
 
-        private float clock, feedFor, unseenFor, recoverFor, bloodSince;
+        private float clock, feedFor, unseenFor, recoverFor, bloodSince, inspectTimer, retreatFor;
         private int charges, spot = -1;
-        private bool settled, hit, bloody, visited;
+        private bool settled, hit, bloody, visited, inspectArrived, inspectWitnessed, inspectJustified;
         private Vector3 lastSeenAt, aim, started, blood;
 
         public GoatBrain(GoatDefinition definition, CreatureHabitat habitat, int seed)
@@ -25,6 +28,7 @@ namespace SomethingWaits.Creatures.Goat
             random = new System.Random(seed);
             Acceleration = 12f;
             Braking = 14f;
+            InitAdaptation(d, habitat);
         }
 
         protected override void Think(float dt, in Percepts p)
@@ -57,37 +61,167 @@ namespace SomethingWaits.Creatures.Goat
                     Remember(p);
                     Facing = lastSeenAt;
                     if (SecondsInState < d.AlertSeconds) break;
+                    if (TryWitnessedHideoutIntercept(p)) break;
                     if (p.SeesPrey && p.PreyDistance <= d.ChargeRange) Coil("baja la cabeza");
                     else Chase("busca por dónde embestir");
                     break;
                 case CreatureState.Chase:
                     Remember(p);
+                    if (TryWitnessedHideoutIntercept(p)) break;
                     unseenFor = p.SeesPrey ? 0f : unseenFor + dt;
                     if (!p.SeesPrey && p.Heard) lastSeenAt = p.NoisePosition;
-                    Goal = lastSeenAt;
+                    Vector3 cutGoal = default;
+                    if (p.SeesPrey && p.PreyDistance > d.ChargeRange && Adaptation != null &&
+                        Adaptation.TryGetInterceptGoal(p.Self, p.PreyPosition, out cutGoal))
+                        Goal = cutGoal;
+                    else if (!p.SeesPrey && Adaptation != null && Adaptation.TryContinueIntercept(p.Self, out cutGoal))
+                        Goal = cutGoal;
+                    else
+                        Goal = lastSeenAt;
                     if (p.SeesPrey && p.PreyDistance <= d.ChargeRange && SecondsInState >= 0.4f) Coil("la tiene enfrente");
                     else if (unseenFor >= d.LoseSightSeconds || (unseenFor > 0.5f && p.Arrived)) Search(lastSeenAt, "la pierde de vista");
+                    break;
+                case CreatureState.Inspect:
+                    ThinkInspect(dt, p);
                     break;
                 case CreatureState.Attack: ThinkCoil(p); break;
                 case CreatureState.Pounce: ThinkCharge(p); break;
                 case CreatureState.Recover:
                     Speed = 0f;
                     if (SecondsInState < recoverFor) break;
-                    if (hit) Leave(p, "ya la ha tumbado");
-                    else if (charges >= d.MaxCharges) Leave(p, "está agotado");
+                    if (hit) Leave(p, "se retira tras embestir", d.PostAttackRetreatSeconds);
+                    else if (charges >= d.MaxCharges) Leave(p, "está agotado y se reposiciona", d.RestSeconds);
+                    else if (TryWitnessedHideoutIntercept(p)) break;
                     else if (p.SeesPrey) Chase("se revuelve");
                     else Search(lastSeenAt, "se ha perdido");
                     break;
                 case CreatureState.Search:
                     if (Notices(p)) break;
+                    if (toInspect.Count > 0)
+                    {
+                        BeginInspect(toInspect[0], witnessed: false, "revisa un escondite sospechoso");
+                        toInspect.RemoveAt(0);
+                        break;
+                    }
                     if (SecondsInState >= d.SearchSeconds) Wander("se aburre de buscar");
                     else if (p.Arrived) Goal = lastSeenAt + Around(4f);
                     break;
                 case CreatureState.Retreat:
-                    if (SecondsInState >= d.RestSeconds) Wander("vuelve a tener hambre");
+                    if (SecondsInState >= retreatFor) Wander("vuelve a acechar");
+                    else if (p.Arrived) Speed = 0f;
                     break;
             }
             if (State != CreatureState.Pounce) Rush = null;
+        }
+
+        private bool TryWitnessedHideoutIntercept(in Percepts p)
+        {
+            if (p.SmellsHidden && p.SeesPrey && p.PreyId == p.HiddenId)
+            {
+                Vector3 spotAt = FindNearestHideout(p.PreyPosition, 2.2f) ?? p.PreyPosition;
+                toInspect.Clear();
+                BeginInspect(spotAt, witnessed: true, "la vio esconderse aquí");
+                return true;
+            }
+            // Si la posición observada está dentro de un escondite conocido (CreatureSenses.KnowsHideout), va directo a abrirlo sin estrellarse.
+            if (p.SeesPrey && p.Certain)
+            {
+                var insideHideout = FindNearestHideout(p.PreyPosition, 0.9f);
+                if (insideHideout.HasValue)
+                {
+                    toInspect.Clear();
+                    BeginInspect(insideHideout.Value, witnessed: true, "la vio meterse en el escondite");
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void BeginInspect(Vector3 hideoutPos, bool witnessed, string reason)
+        {
+            Enter(CreatureState.Inspect, reason);
+            Goal = hideoutPos;
+            Facing = hideoutPos;
+            Speed = witnessed ? d.ChaseSpeed : d.InvestigateSpeed;
+            inspectArrived = false;
+            inspectWitnessed = witnessed;
+            // Solo se entra en Inspect si vio la entrada o si Adaptation confirmó sospecha >= umbral al planificar.
+            inspectJustified = witnessed || (Adaptation != null && Adaptation.HasHideoutEvidence(hideoutPos));
+            inspectTimer = 0f;
+        }
+
+        private void ThinkInspect(float dt, in Percepts p)
+        {
+            // Solo interrumpe la inspección si ve a alguien AL DESCUBIERTO lejos del escondite que está revisando
+            // (CreatureSenses.KnowsHideout reporta SeesPrey en el propio escondite mientras se acerca).
+            if (p.Certain && p.SeesPrey && !p.SmellsHidden && Vector3.Distance(p.PreyPosition, Goal) > 1.5f)
+            {
+                toInspect.Clear();
+                Alert(p, "ve a alguien al descubierto");
+                return;
+            }
+            if (!inspectArrived)
+            {
+                Vector3 to = Goal - p.Self;
+                to.y = 0f;
+                if (to.magnitude > 1.35f && !p.Arrived)
+                {
+                    if (!inspectWitnessed && p.Heard && p.NoiseLoudness > 12f)
+                    {
+                        toInspect.Clear();
+                        Investigate(p.NoisePosition, "oye algo fuerte mientras revisa");
+                    }
+                    return;
+                }
+                inspectArrived = true;
+                Speed = 0f;
+                Facing = Goal;
+                inspectTimer = 0f;
+                return;
+            }
+
+            inspectTimer += dt;
+            float needed = inspectWitnessed ? 0.55f : d.InspectSeconds;
+            if (inspectTimer < needed) return;
+
+            bool hadEvidence = inspectJustified || inspectWitnessed || p.HiddenShowsLight || (Adaptation != null && Adaptation.HasHideoutEvidence(Goal));
+            Adaptation?.MarkHideoutInspected(Goal);
+
+            if (p.SmellsHidden && hadEvidence)
+            {
+                TargetId = p.HiddenId;
+                Unmasked = p.HiddenId;
+                hit = false;
+                toInspect.Clear();
+                Stop(d.HitRecoverSeconds, inspectWitnessed ? "saca a quien vio esconderse" : p.HiddenShowsLight ? "ve luz dentro" : "encuentra a quien se escondía");
+                Do(CreatureAction.Strike);
+                return;
+            }
+
+            if (toInspect.Count > 0)
+            {
+                Vector3 next = toInspect[0];
+                toInspect.RemoveAt(0);
+                BeginInspect(next, witnessed: false, "revisa otro escondite con señales");
+                return;
+            }
+
+            Wander("el escondite parece vacío");
+        }
+
+        private Vector3? FindNearestHideout(Vector3 near, float radius)
+        {
+            Vector3? best = null;
+            float bestDist = radius;
+            foreach (var h in habitat.Hideouts)
+            {
+                if (Mathf.Abs(h.y - near.y) > 1.5f) continue;
+                float dist = Vector3.Distance(h, near);
+                if (dist >= bestDist) continue;
+                bestDist = dist;
+                best = h;
+            }
+            return best;
         }
 
         private void ThinkCoil(in Percepts p)
@@ -100,6 +234,7 @@ namespace SomethingWaits.Creatures.Goat
                 Facing = lastSeenAt;
             }
             if (SecondsInState < seconds) return;
+            if (TryWitnessedHideoutIntercept(p)) return;
             aim = lastSeenAt - p.Self;
             aim.y = 0f;
             aim = aim.sqrMagnitude > 0.01f ? aim.normalized : Vector3.forward;
@@ -130,6 +265,14 @@ namespace SomethingWaits.Creatures.Goat
             }
             if (p.Blocked)
             {
+                if (p.SmellsHidden && p.SeesPrey && p.PreyId == p.HiddenId)
+                {
+                    TargetId = p.HiddenId;
+                    Unmasked = p.HiddenId;
+                    Stop(d.HitRecoverSeconds, "saca a quien vio esconderse");
+                    Do(CreatureAction.Strike);
+                    return;
+                }
                 Stop(d.StunSeconds, "se estrella");
                 Do(CreatureAction.Crash);
             }
@@ -145,7 +288,11 @@ namespace SomethingWaits.Creatures.Goat
             recoverFor = seconds;
         }
 
-        public override void OnStrikeResolved(bool landed) => hit = landed;
+        public override void OnStrikeResolved(bool landed)
+        {
+            Unmasked = null;
+            hit = landed;
+        }
 
         // ---------------- Percepción ----------------
 
@@ -193,6 +340,7 @@ namespace SomethingWaits.Creatures.Goat
             Enter(CreatureState.Roam, toBlood ? "huele sangre" : reason);
             Facing = null;
             charges = 0;
+            toInspect.Clear();
             Speed = d.RoamSpeed;
             if (toBlood) Goal = blood;
             else if (habitat.Rounds.Count > 0)
@@ -219,6 +367,7 @@ namespace SomethingWaits.Creatures.Goat
             Facing = lastSeenAt;
             Speed = 0f;
             charges = 0;
+            toInspect.Clear();
             Do(CreatureAction.Screech);
         }
 
@@ -241,6 +390,16 @@ namespace SomethingWaits.Creatures.Goat
 
         private void Search(Vector3 at, string reason)
         {
+            toInspect.Clear();
+            if (Adaptation != null && d.InspectRadius > 0f)
+                Adaptation.GetSuspiciousHideouts(at, d.InspectRadius, toInspect, d.Adaptation.MaxHideoutsPerSearch);
+            if (toInspect.Count > 0)
+            {
+                Vector3 first = toInspect[0];
+                toInspect.RemoveAt(0);
+                BeginInspect(first, witnessed: false, "registra un escondite con pistas");
+                return;
+            }
             Enter(CreatureState.Search, reason);
             Facing = null;
             lastSeenAt = at;
@@ -248,12 +407,14 @@ namespace SomethingWaits.Creatures.Goat
             Speed = d.InvestigateSpeed;
         }
 
-        /// <summary>Se va lejos de donde ha golpeado: da tiempo a levantar a quien haya caído.</summary>
-        private void Leave(in Percepts p, string reason)
+        /// <summary>Corre para reposicionarse lejos de donde atacó: deja margen para reanimar y vuelve luego a acechar.</summary>
+        private void Leave(in Percepts p, string reason, float duration)
         {
             Enter(CreatureState.Retreat, reason);
             Facing = null;
-            Speed = d.InvestigateSpeed;
+            toInspect.Clear();
+            retreatFor = duration;
+            Speed = d.RetreatSpeed;
             Goal = p.Self;
             float far = float.NegativeInfinity;
             foreach (var r in habitat.Rounds)

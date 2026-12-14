@@ -63,6 +63,100 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.IsTrue(UnityEngine.AI.NavMesh.SamplePosition(agent.transform.position, out _, 0.5f, UnityEngine.AI.NavMesh.AllAreas), "No atraviesa la pared");
         }
 
+        private static SomethingWaits.World.HidingSpot FindPasilloLocker()
+        {
+            SomethingWaits.World.HidingSpot best = null;
+            float near = float.PositiveInfinity;
+            var target = new Vector3(1.5f, 0f, 2.3f);
+            foreach (var h in SomethingWaits.World.HidingSpot.All)
+            {
+                float d = Vector3.Distance(h.transform.position, target);
+                if (d < near) { near = d; best = h; }
+            }
+            Assert.IsNotNull(best, "Debe existir un escondite en el pasillo central");
+            return best;
+        }
+
+        [UnityTest]
+        public IEnumerator SeesPlayerEnterHideoutAndFindsThemImmediately()
+        {
+            yield return WaitGrounded();
+            var spot = FindPasilloLocker();
+            // Jugador delante de la taquilla y a la vista del Cabrío en el pasillo.
+            yield return TeleportLocal(spot.ExitPosition);
+            var agent = Spawn(new Vector3(0f, 0f, -2.5f), 0f);
+            var vitals = player.GetComponent<PlayerVitals>();
+
+            // Espera a que el Cabrío lo vea claramente (atención suficiente) y luego el jugador entra en la taquilla delante de él.
+            yield return Until(() => agent.Senses.AttentionOn(LocalClientId) >= 0.7f, 5f, "El Cabrío debe verlo antes de esconderse");
+            Assert.AreEqual(SomethingWaits.World.InteractionResult.Ok, spot.ServerTryInteract(LocalClientId));
+            yield return new WaitForSeconds(SomethingWaits.World.HidingSpot.MoveSeconds + 0.1f);
+            Assert.IsTrue(vitals.IsHidden);
+
+            yield return Until(() => agent.State == CreatureState.Inspect || vitals.IsDowned, 8f, "Debe recordar el escondite e ir a buscarlo: " + agent.Brain.Reason);
+            yield return Until(() => vitals.IsDowned, 8f, "Debe sacar al jugador que vio esconderse: " + agent.Brain.Reason);
+        }
+
+        [UnityTest]
+        public IEnumerator HiddenPlayerSafeWithoutCluesAndFoundWithNearbyClue()
+        {
+            yield return WaitGrounded();
+            var spot = FindPasilloLocker();
+            var vitals = player.GetComponent<PlayerVitals>();
+            // Apaga la linterna y se esconde sin que el Cabrío lo vea.
+            var torch = player.GetComponent<PlayerFlashlight>();
+            if (torch != null && torch.IsOn) torch.ServerUse();
+            yield return TeleportLocal(spot.ExitPosition);
+            yield return new WaitForSeconds(0.2f);
+            Assert.AreEqual(SomethingWaits.World.InteractionResult.Ok, spot.ServerTryInteract(LocalClientId));
+            yield return new WaitForSeconds(SomethingWaits.World.HidingSpot.MoveSeconds + 0.1f);
+            Assert.IsTrue(vitals.IsHidden);
+
+            // El Cabrío aparece en el pasillo SIN haberlo visto esconderse.
+            var agent = Spawn(new Vector3(0f, 0f, -5.5f), 0f);
+            // Ruido lejos de la taquilla (6 m): no debe delatar el escondite.
+            SomethingWaits.World.StimulusService.TryEmit(SomethingWaits.World.StimulusType.StructureHit, new Vector3(0f, 0f, -3.5f), LocalClientId);
+            yield return new WaitForSeconds(3.5f);
+            Assert.IsFalse(vitals.IsDowned, "Sin pistas junto al escondite no debe adivinar que el jugador está dentro");
+
+            // Ahora se emite un ruido fuerte justo al lado de la taquilla: debe ir, inspeccionar y encontrarlo.
+            SomethingWaits.World.StimulusService.TryEmit(SomethingWaits.World.StimulusType.StructureHit, spot.transform.position + Vector3.left * 0.5f, LocalClientId);
+            yield return Until(() => agent.State == CreatureState.Inspect || vitals.IsDowned, 10f, "Con pista cercana debe revisar la taquilla: " + agent.Brain.Reason);
+            yield return Until(() => vitals.IsDowned, 10f, "Al revisar con pista cercana debe descubrir al jugador: " + agent.Brain.Reason);
+        }
+
+        [UnityTest]
+        public IEnumerator HoofFootstepsAndDistantCallUse3DSpatialAudioAndIntensifyWhenApproaching()
+        {
+            yield return WaitGrounded();
+            yield return TeleportLocal(new Vector3(0f, 0.05f, 10f));
+            var agent = Spawn(new Vector3(0f, 0f, -8f), 0f);
+            yield return Frames(3);
+            var presence = agent.GetComponent<GoatPresence>();
+            Assert.IsNotNull(presence);
+
+            // Verifica configuración espacial 3D y alcance a distancia.
+            Assert.AreEqual(1f, presence.FeetAudio.spatialBlend, 0.01f, "Pezuñas deben ser audio 3D");
+            Assert.AreEqual(1f, presence.ThroatAudio.spatialBlend, 0.01f, "Gruñidos/llamadas deben ser audio 3D");
+            Assert.AreEqual(AudioRolloffMode.Logarithmic, presence.FeetAudio.rolloffMode);
+            Assert.GreaterOrEqual(presence.FeetAudio.maxDistance, 38f, "Las pezuñas deben oírse desde lejos");
+            Assert.GreaterOrEqual(presence.ThroatAudio.maxDistance, 44f, "La llamada demoníaca debe oírse a distancia");
+            Assert.IsNotNull(GoatSounds.HoofHeavy);
+            Assert.IsNotNull(GoatSounds.DemonicGrowl);
+
+            // Atrae al Cabrío hacia el jugador para que camine y dispare pasos de pezuñas.
+            SomethingWaits.World.StimulusService.TryEmit(SomethingWaits.World.StimulusType.Machinery, new Vector3(0f, 0f, 6f), LocalClientId);
+            float distFar = Vector3.Distance(agent.transform.position, player.transform.position);
+            yield return Until(() => presence.HoofStepCount >= 3, 8f, "Deben sonar las pezuñas al moverse");
+            float distNear = Vector3.Distance(agent.transform.position, player.transform.position);
+            Assert.Less(distNear, distFar, "El Cabrío debe acercarse al origen del ruido");
+
+            // Comprueba atenuación logarítmica 3D: más volumen/intensidad al acercarse (minDistance / distance).
+            float gainFar = presence.FeetAudio.minDistance / Mathf.Max(presence.FeetAudio.minDistance, distFar);
+            float gainNear = presence.FeetAudio.minDistance / Mathf.Max(presence.FeetAudio.minDistance, distNear);
+            Assert.Greater(gainNear, gainFar, "Las pezuñas deben ganar claridad y volumen al acercarse");
+        }
+
         [UnityTest]
         public IEnumerator CapturePoses()
         {

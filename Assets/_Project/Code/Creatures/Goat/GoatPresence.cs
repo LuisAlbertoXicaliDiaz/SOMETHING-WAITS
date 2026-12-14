@@ -4,7 +4,10 @@ using UnityEngine;
 
 namespace SomethingWaits.Creatures.Goat
 {
-    /// <summary>Lo que se oye del Cabrío en cada equipo, y a quién mira.</summary>
+    /// <summary>
+    /// Audio espacial 3D y mirada del Cabrío en cada equipo: pezuñas audibles desde lejos que se intensifican al acercarse,
+    /// masticado, aviso de carga y gruñidos demoníacos no humanos a distancia (C-03).
+    /// </summary>
     public sealed class GoatPresence : MonoBehaviour
     {
         [SerializeField] private CreatureAgent agent;
@@ -14,12 +17,23 @@ namespace SomethingWaits.Creatures.Goat
         [SerializeField] private AudioSource chewing;
 
         private CreatureEar ear;
-        private float nextLook, nextBleat;
+        private float nextLook, nextCall;
+        private bool alternateGrowl;
+
+        public AudioSource FeetAudio => feet;
+        public AudioSource ThroatAudio => throat;
+        public int HoofStepCount { get; private set; }
+        public int DemonicCallCount { get; private set; }
+        public float LastClarity { get; private set; }
 
         private void Awake()
         {
             GoatSounds.Prewarm();
             ear = new CreatureEar(0.35f);
+            ConfigureSpatial3D(feet, minDistance: 2.0f, maxDistance: 40f);
+            ConfigureSpatial3D(throat, minDistance: 2.5f, maxDistance: 48f);
+            ConfigureSpatial3D(chewing, minDistance: 1.2f, maxDistance: 14f);
+
             agent.Acted += OnActed;
             agent.DoorHit += OnDoorHit;
             animator.Stepped += OnStepped;
@@ -28,7 +42,17 @@ namespace SomethingWaits.Creatures.Goat
             chewing.loop = true;
             chewing.volume = 0f;
             chewing.Play();
-            nextBleat = Time.time + Random.Range(10f, 20f);
+            nextCall = Time.time + Random.Range(8f, 16f);
+        }
+
+        private static void ConfigureSpatial3D(AudioSource source, float minDistance, float maxDistance)
+        {
+            if (source == null) return;
+            source.spatialBlend = 1f;
+            source.rolloffMode = AudioRolloffMode.Logarithmic;
+            source.minDistance = minDistance;
+            source.maxDistance = Mathf.Max(source.maxDistance, maxDistance);
+            source.dopplerLevel = 0f;
         }
 
         private void OnDestroy()
@@ -42,19 +66,25 @@ namespace SomethingWaits.Creatures.Goat
         private void Update()
         {
             float clarity = ear.Update(throat.transform.position, Time.deltaTime);
+            LastClarity = clarity;
             feet.volume = throat.volume = clarity;
             var state = agent.State;
             chewing.volume = Mathf.MoveTowards(chewing.volume, state == CreatureState.Feed ? clarity : 0f, Time.deltaTime * 2f);
             if (Time.time >= nextLook)
             {
                 nextLook = Time.time + 0.2f;
-                animator.LookAt = state is CreatureState.Investigate or CreatureState.Alert or CreatureState.Chase or CreatureState.Search ? Nearest() : null;
+                animator.LookAt = state is CreatureState.Investigate or CreatureState.Alert or CreatureState.Chase or CreatureState.Search or CreatureState.Inspect ? Nearest() : null;
             }
-            if (Time.time < nextBleat) return;
-            nextBleat = Time.time + Random.Range(16f, 34f);
-            if (state is not (CreatureState.Roam or CreatureState.Search or CreatureState.Retreat)) return;
+            if (Time.time < nextCall) return;
+            var interval = agent.Definition is GoatDefinition gd ? gd.DemonicCallInterval : new Vector2(16f, 30f);
+            nextCall = Time.time + Random.Range(interval.x, interval.y);
+            if (state is not (CreatureState.Roam or CreatureState.Search or CreatureState.Retreat or CreatureState.Inspect)) return;
             animator.Bleat();
-            throat.PlayOneShot(GoatSounds.Bleat, 0.8f);
+            alternateGrowl = !alternateGrowl;
+            var clip = alternateGrowl ? GoatSounds.DemonicGrowl : (GoatSounds.Bleat != null ? GoatSounds.Bleat : GoatSounds.DemonicGrowl);
+            throat.pitch = alternateGrowl ? Random.Range(0.92f, 1.04f) : Random.Range(0.96f, 1.06f);
+            throat.PlayOneShot(clip, alternateGrowl ? 0.92f : 0.8f);
+            DemonicCallCount++;
         }
 
         private Vector3? Nearest()
@@ -75,8 +105,20 @@ namespace SomethingWaits.Creatures.Goat
         {
             switch (action)
             {
-                case CreatureAction.Screech: throat.PlayOneShot(GoatSounds.Warning, 1f); break;
-                case CreatureAction.Coil: throat.PlayOneShot(GoatSounds.Snort, 1f); break;
+                case CreatureAction.Screech:
+                    throat.pitch = 1f;
+                    throat.PlayOneShot(GoatSounds.Warning != null ? GoatSounds.Warning : GoatSounds.DemonicGrowl, 1f);
+                    DemonicCallCount++;
+                    break;
+                case CreatureAction.Coil:
+                    throat.pitch = 0.95f;
+                    throat.PlayOneShot(GoatSounds.Snort, 1f);
+                    break;
+                case CreatureAction.Leap:
+                    throat.pitch = 0.9f;
+                    throat.PlayOneShot(GoatSounds.DemonicGrowl, 0.85f);
+                    DemonicCallCount++;
+                    break;
                 case CreatureAction.Strike: feet.PlayOneShot(GoatSounds.Crash, 0.7f); break;
                 case CreatureAction.Crash: feet.PlayOneShot(GoatSounds.Crash, 1f); break;
             }
@@ -84,6 +126,14 @@ namespace SomethingWaits.Creatures.Goat
 
         private void OnScraped() => feet.PlayOneShot(GoatSounds.Scrape, 1f);
         private void OnDoorHit() => feet.PlayOneShot(GoatSounds.Crash, 0.6f);
-        private void OnStepped(int hoof, float speed) => feet.PlayOneShot(GoatSounds.Hoof, Mathf.Lerp(0.35f, 1f, speed / 7f));
+
+        private void OnStepped(int hoof, float speed)
+        {
+            HoofStepCount++;
+            bool heavy = speed >= 4.2f || agent.State is CreatureState.Pounce or CreatureState.Retreat;
+            feet.pitch = (hoof == 0 ? 0.96f : 1.04f) + Random.Range(-0.04f, 0.04f);
+            var clip = heavy ? GoatSounds.HoofHeavy : GoatSounds.Hoof;
+            feet.PlayOneShot(clip, Mathf.Lerp(0.45f, 1f, Mathf.Clamp01(speed / 6.5f)));
+        }
     }
 }

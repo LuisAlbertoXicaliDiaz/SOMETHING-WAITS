@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53148e5d0d4784c4f9b69c346a6d2d9d, type: 3}
+  m_Name: Item_Credencial
+  m_EditorClassIdentifier: SomethingWaits.Inventory::SomethingWaits.Inventory.ItemDefinition
+  displayName: Credencial
+  kind: 6
+  missionRole: 16
+  color: {r: 0.26, g: 0.58, b: 0.82, a: 1}
+  size: {x: 0.24, y: 0.06, z: 0.3}
+  model: {fileID: 1252698351723277062, guid: 1130aff4996358647b58e1cc84ecede1, type: 3}
+  icon: {fileID: 0}
+  heldPosition: {x: 0, y: 0.02, z: 0.055}
+  heldEuler: {x: -55, y: 20, z: 0}
+  heldScale: 0.72

@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: SomethingWaits.Inventory::SomethingWaits.Inventory.ItemDefinition
   displayName: "Bater\xEDa"
   kind: 2
+  missionRole: 64
   color: {r: 0.95, g: 0.8, b: 0.22, a: 1}
   size: {x: 0.13, y: 0.26, z: 0.13}
   model: {fileID: 3078816332988135280, guid: d3db4ec78e524af46806d054d20de7c7, type: 3}

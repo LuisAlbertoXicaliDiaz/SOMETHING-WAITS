@@ -33,9 +33,9 @@ namespace SomethingWaits.DebugTools.Editor
                 var head = animator.Bone(GoatBone.Head).gameObject;
                 SetRef(presence, "agent", agent);
                 SetRef(presence, "animator", animator);
-                SetRef(presence, "feet", CreatureAudio(root, 24f));
-                SetRef(presence, "throat", CreatureAudio(head, 30f));
-                SetRef(presence, "chewing", CreatureAudio(head, 12f));
+                SetRef(presence, "feet", CreatureAudio(root, 40f));
+                SetRef(presence, "throat", CreatureAudio(head, 48f));
+                SetRef(presence, "chewing", CreatureAudio(head, 14f));
                 var scare = root.AddComponent<GoatJumpscare>();
                 SetRef(scare, "agent", agent);
                 SetRef(scare, "animator", animator);

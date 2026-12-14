@@ -2,46 +2,90 @@ using System.Collections.Generic;
 using System.Linq;
 using SomethingWaits.Inventory;
 using SomethingWaits.World;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.AI;
 
 namespace SomethingWaits.DebugTools.Editor
 {
     /// <summary>
-    /// Calcula los sitios donde pueden aparecer el fusible, la llave y las baterías: superficies de muebles y rincones del suelo
-    /// donde el objeto apoya entero, se ve de pie desde al lado y se llega andando.
+    /// Calcula los sitios donde pueden aparecer los objetos de la misión variable y baterías: superficies de muebles
+    /// y rincones del suelo donde el objeto apoya entero, se ve de pie desde al lado y se llega andando.
+    /// Declara zona, piso, superficie, acceso requerido y roles admitidos para la validación anti-bloqueo del host.
     /// </summary>
     public static partial class PrototypeAssetBuilder
     {
         private const int ProbeLayer = 31;
+        public const string MissionLayoutConfigPath = "Assets/_Project/Data/World/MissionLayoutConfig_Lab01.asset";
 
         private readonly struct ScatterZone
         {
             public readonly string Name;
             public readonly Rect Area;
             public readonly float Floor;
+            public readonly int FloorIndex;
             public readonly bool Locked, Easy;
-            public ScatterZone(string name, float x0, float x1, float z0, float z1, float floor = 0f, bool locked = false, bool easy = false)
+            public readonly MissionAccessFlags RequiredAccess;
+            public readonly MissionItemRole AllowedRoles;
+
+            public ScatterZone(
+                string name,
+                float x0,
+                float x1,
+                float z0,
+                float z1,
+                float floor = 0f,
+                bool locked = false,
+                bool easy = false,
+                MissionAccessFlags requiredAccess = MissionAccessFlags.None,
+                MissionItemRole allowedRoles = MissionItemRole.Battery)
             {
                 Name = name;
                 Area = Rect.MinMaxRect(x0, z0, x1, z1);
                 Floor = floor;
-                Locked = locked;
+                FloorIndex = floor > 1f ? 1 : 0;
+                Locked = locked || requiredAccess != MissionAccessFlags.None;
                 Easy = easy;
+                RequiredAccess = requiredAccess;
+                AllowedRoles = allowedRoles;
             }
         }
 
         private static void BuildItemScatter(NetworkPickup[] items)
         {
-            // Contención y extracción no: sin energía no se puede entrar, y el fusible es lo que la trae.
+            var t0Roles = MissionItemRole.RedKeycard | MissionItemRole.AnyTool | MissionItemRole.Battery;
+            var t1SecurityRoles = MissionItemRole.AnyTool | MissionItemRole.BlackKeycard | MissionItemRole.Credential | MissionItemRole.Battery;
+            var t1ToolRoles = MissionItemRole.BlackKeycard | MissionItemRole.Credential | MissionItemRole.Battery;
+            var finalRoles = MissionItemRole.Fuse | MissionItemRole.Battery;
+
+            // Contención y extracción no: sin energía no se puede entrar.
             var zones = new[]
             {
-                new ScatterZone("Seguridad", -5.8f, 5.8f, -20.8f, -14.2f, easy: true), new ScatterZone("Pasillo", -1.8f, 1.8f, -13.8f, 13.8f),
-                new ScatterZone("Laboratorio", -19.8f, -2.2f, -5.8f, 4.8f), new ScatterZone("Despacho", -19.8f, -13.2f, 5.2f, 11.8f), new ScatterZone("Almacen", 2.2f, 15.8f, -13.8f, -2.2f),
-                new ScatterZone("Generador", 2.2f, 15.8f, -1.8f, 9.8f, easy: true), new ScatterZone("Vestuarios", -19.8f, -6.2f, -23.8f, -15.2f), new ScatterZone("Dormitorios", -19.8f, -6.2f, -14.8f, -6.2f),
-                new ScatterZone("Bombas", 16.2f, 29.8f, -13.8f, -1.2f), new ScatterZone("Archivo", 16.2f, 29.8f, -0.8f, 9.8f), new ScatterZone("Invernadero", 16.2f, 29.8f, 10.2f, 23.8f), new ScatterZone("Criogenia", -19.8f, -12.2f, 12.2f, 25.8f),
-                new ScatterZone("Recepcion", 12.2f, 19.8f, -23.8f, -14.2f, Upper), new ScatterZone("Quirofano", 20.2f, 29.8f, -23.8f, -14.2f, Upper), new ScatterZone("Deposito", 6.2f, 17.8f, -13.8f, -4.2f, Upper),
-                new ScatterZone("Observacion", 6.2f, 17.8f, -3.8f, 9.8f, Upper), new ScatterZone("Nido", 22.2f, 29.8f, -13.8f, -2.2f, Upper), new ScatterZone("Direccion", 22.2f, 29.8f, 3.2f, 9.8f, Upper, locked: true),
+                // Planta baja - Tier 0
+                new ScatterZone("Seguridad", -5.8f, 5.8f, -20.8f, -14.2f, easy: true, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+                new ScatterZone("Pasillo", -1.8f, 1.8f, -13.8f, 13.8f, requiredAccess: MissionAccessFlags.None, allowedRoles: MissionItemRole.Battery),
+                new ScatterZone("Laboratorio", -19.8f, -2.2f, -5.8f, 4.8f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+                new ScatterZone("Almacen", 2.2f, 15.8f, -13.8f, -2.2f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+                new ScatterZone("Generador", 2.2f, 15.8f, -1.8f, 9.8f, easy: true, requiredAccess: MissionAccessFlags.None, allowedRoles: MissionItemRole.Battery),
+                new ScatterZone("Vestuarios", -19.8f, -6.2f, -23.8f, -15.2f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+                new ScatterZone("Dormitorios", -19.8f, -6.2f, -14.8f, -6.2f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+                new ScatterZone("Bombas", 16.2f, 29.8f, -13.8f, -1.2f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+                new ScatterZone("Archivo", 16.2f, 29.8f, -0.8f, 9.8f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+
+                // Planta baja - Tier 1 (cerraduras por tarjeta roja / herramientas)
+                new ScatterZone("Despacho", -19.8f, -13.2f, 5.2f, 11.8f, locked: true, requiredAccess: MissionAccessFlags.Crowbar, allowedRoles: t1ToolRoles),
+                new ScatterZone("Invernadero", 16.2f, 29.8f, 10.2f, 23.8f, locked: true, requiredAccess: MissionAccessFlags.Screwdriver, allowedRoles: t1ToolRoles),
+                new ScatterZone("Criogenia", -19.8f, -12.2f, 12.2f, 25.8f, locked: true, requiredAccess: MissionAccessFlags.RedKeycard, allowedRoles: t1SecurityRoles),
+
+                // Planta alta - Tier 0
+                new ScatterZone("Recepcion", 12.2f, 19.8f, -23.8f, -14.2f, Upper, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+                new ScatterZone("Quirofano", 20.2f, 29.8f, -23.8f, -14.2f, Upper, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+                new ScatterZone("Deposito", 6.2f, 17.8f, -13.8f, -4.2f, Upper, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+                new ScatterZone("Nido", 22.2f, 29.8f, -13.8f, -2.2f, Upper, requiredAccess: MissionAccessFlags.None, allowedRoles: MissionItemRole.AnyTool | MissionItemRole.Battery),
+
+                // Planta alta - Tier 1 (Tarjeta roja) y Zona final (Tarjeta negra + Credencial)
+                new ScatterZone("Observacion", 6.2f, 17.8f, -3.8f, 9.8f, Upper, locked: true, requiredAccess: MissionAccessFlags.RedKeycard, allowedRoles: t1SecurityRoles),
+                new ScatterZone("Direccion", 22.2f, 29.8f, 3.2f, 9.8f, Upper, locked: true, requiredAccess: MissionAccessFlags.FinalZone, allowedRoles: finalRoles),
             };
 
             // Las colisiones de los muebles son cajas; para apoyar un objeto hace falta la forma que se ve.
@@ -66,12 +110,32 @@ namespace SomethingWaits.DebugTools.Editor
                 var chosen = Spread(raised, 7, 0.9f);
                 chosen.AddRange(Spread(low, chosen.Count < 5 ? 5 : 3, 1.6f));
                 if (chosen.Count < 3) Debug.LogWarning($"[PrototypeAssetBuilder] Pocos sitios para objetos en {zone.Name}: {chosen.Count}");
-                foreach (var p in chosen) spots.Add(new ItemScatter.Spot { Position = p, Zone = zone.Name, Locked = zone.Locked, NearGenerator = zone.Easy });
+                int localIdx = 0;
+                foreach (var p in chosen)
+                {
+                    bool elevated = p.y - zone.Floor > 0.3f;
+                    spots.Add(new ItemScatter.Spot
+                    {
+                        Position = p,
+                        Zone = zone.Name,
+                        Locked = zone.Locked,
+                        NearGenerator = zone.Easy,
+                        Id = $"{zone.Name}_{localIdx++:00}",
+                        Floor = zone.FloorIndex,
+                        Surface = elevated ? "Mueble/Estante" : "Suelo/Caja",
+                        RequiredAccess = zone.RequiredAccess,
+                        AllowedRoles = zone.AllowedRoles,
+                    });
+                }
             }
             Object.DestroyImmediate(probes.gameObject);
 
+            var layoutConfig = GetOrCreate<MissionLayoutConfig>(MissionLayoutConfigPath);
+            EditorUtility.SetDirty(layoutConfig);
+
             var scatter = new GameObject("Reparto").AddComponent<ItemScatter>();
             SetArray(scatter, "items", items);
+            SetRef(scatter, "layoutConfig", layoutConfig);
             SetProperty(scatter, "spots", p =>
             {
                 p.arraySize = spots.Count;
@@ -82,9 +146,14 @@ namespace SomethingWaits.DebugTools.Editor
                     s.FindPropertyRelative("Zone").stringValue = spots[i].Zone;
                     s.FindPropertyRelative("Locked").boolValue = spots[i].Locked;
                     s.FindPropertyRelative("NearGenerator").boolValue = spots[i].NearGenerator;
+                    s.FindPropertyRelative("Id").stringValue = spots[i].Id;
+                    s.FindPropertyRelative("Floor").intValue = spots[i].Floor;
+                    s.FindPropertyRelative("Surface").stringValue = spots[i].Surface;
+                    s.FindPropertyRelative("RequiredAccess").intValue = (int)spots[i].RequiredAccess;
+                    s.FindPropertyRelative("AllowedRoles").intValue = (int)spots[i].AllowedRoles;
                 }
             });
-            Debug.Log($"[PrototypeAssetBuilder] Reparto: {spots.Count} sitios. " + string.Join(", ", spots.GroupBy(s => s.Zone).Select(g => $"{g.Key} {g.Count()}")));
+            Debug.Log($"[PrototypeAssetBuilder] Reparto variable: {spots.Count} sitios. " + string.Join(", ", spots.GroupBy(s => s.Zone).Select(g => $"{g.Key} {g.Count()}")));
         }
 
         private static bool Rests(float x, float z, float floor, out Vector3 at)

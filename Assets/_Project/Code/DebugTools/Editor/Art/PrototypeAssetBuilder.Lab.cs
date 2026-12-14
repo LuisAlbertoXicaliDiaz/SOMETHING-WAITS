@@ -63,10 +63,14 @@ namespace SomethingWaits.DebugTools.Editor
             BuildShell();
 
             // ---- Sistemas de los que dependen luces y puertas ----
+            var missionGo = new GameObject("Mision");
+            missionGo.AddComponent<NetworkObject>();
+            var mission = missionGo.AddComponent<LabMission>();
+
             var generator = BuildLabGenerator(new Vector3(10.5f, 0f, 8.3f));
             var entry = BuildConsole("Consola_Entrada", new Vector3(2.5f, 0f, -24.75f), 0f, "screen_access", "Autorizar entrada", "Entrada autorizada", null);
             var extraction = BuildConsole("Consola_Extraccion", new Vector3(14.0f, 0f, 25.3f), 0f, "screen_lift", "Llamar al ascensor", "Ascensor en camino", null);
-            SetString(extraction, "unpoweredPrompt", "Sin respuesta: faltan sistemas");
+            SetString(extraction, "unpoweredPrompt", "Sin respuesta: activa los 3 generadores");
             var elevator = BuildElevator(new Vector3(11f, 0f, 26f));
 
             // ---- Puertas ----
@@ -79,44 +83,59 @@ namespace SomethingWaits.DebugTools.Editor
             LabDoor("Puerta_B-E", new Vector3(2f, 0f, 5.3f), -90f, 1.4f, 100f);
             var shortcut = LabDoor("Puerta_D-E_Llave", new Vector3(8.4f, 0f, -2f), 0f, 1.2f, -100f, locked: true);
             WithKey(shortcut);
-            LabDoor("Puerta_Despacho", new Vector3(-16.1f, 0f, 5f), 0f, 1.2f, -100f);
-            SlidingDoor("Puerta_Contencion", new Vector3(-1.2f, 0f, 14f), 0f, 2.4f, 2.5f, generator, remote: false);
+            var officeDoor = LabDoor("Puerta_Despacho", new Vector3(-16.1f, 0f, 5f), 0f, 1.2f, -100f, locked: true);
+            WithLock(officeDoor, crowbarItem, consume: false);
+            SlidingDoor("Puerta_Contencion", new Vector3(-1.2f, 0f, 14f), 0f, 2.4f, 2.5f, mission, remote: false);
             LabDoor("Puerta_F-G", new Vector3(6f, 0f, 19.3f), -90f, 1.4f, 100f);
 
-            SetRef(GameObject.Find("Ambiente").AddComponent<PoweredAmbient>(), "source", generator);
+            SetRef(GameObject.Find("Ambiente").AddComponent<PoweredAmbient>(), "source", mission);
             BuildZoneA();
-            BuildZoneB(generator);
-            BuildZoneC(generator);
-            BuildZoneD(generator);
-            BuildZoneE(generator);
-            BuildZoneF(generator);
-            BuildZoneG(generator, extraction);
-            var systems = BuildWings(generator);
+            BuildZoneB(mission);
+            BuildZoneC(mission);
+            BuildZoneD(mission);
+            BuildZoneE(mission);
+            BuildZoneF(mission);
+            BuildZoneG(mission, extraction);
+            var systems = BuildWings(mission);
             BuildHidingSpots();
-            BuildUpperFloor(generator);
+            BuildUpperFloor(mission);
             BuildTraces();
             var vents = BuildVents();
 
-            // ---- Objetos ----
+            // ---- Generadores candidatos variables (3 PB + 3 P1 -> el host elige 3 por semilla) ----
+            var candidates = new Object[]
+            {
+                BuildCandidateGenerator("Gen_SalaGenerador", new Vector3(14.5f, 0f, 3.0f), 90f, "Generador", 0, MissionAccessFlags.FuseInstalled),
+                BuildCandidateGenerator("Gen_Bombas", new Vector3(18.0f, 0f, -12.6f), 0f, "Bombas", 0, MissionAccessFlags.FuseInstalled),
+                BuildCandidateGenerator("Gen_Criogenia", new Vector3(-16.0f, 0f, 21.8f), 0f, "Criogenia", 0, MissionAccessFlags.FuseInstalled | MissionAccessFlags.RedKeycard),
+                BuildCandidateGenerator("Gen_Recepcion", U(18.4f, -22.6f), 180f, "Recepcion", 1, MissionAccessFlags.FuseInstalled),
+                BuildCandidateGenerator("Gen_Observacion", U(7.2f, 5.2f), -90f, "Observacion", 1, MissionAccessFlags.FuseInstalled | MissionAccessFlags.RedKeycard),
+                BuildCandidateGenerator("Gen_Deposito", U(16.6f, -11.4f), 90f, "Deposito", 1, MissionAccessFlags.FuseInstalled),
+            };
+
+            // ---- Objetos de la misión variable ----
             var pickups = new GameObject("Objetos").transform;
             var items = new[]
             {
-            Pickup(pickups, pickupPrefab, "Fusible", fuseItem, new Vector3(-18.6f, 0.765f, 10.0f)),
-            Pickup(pickups, pickupPrefab, "Llave", keyItem, new Vector3(-6.6f, 0.925f, 3.0f)),
-            Pickup(pickups, pickupPrefab, "Bateria_Laboratorio", batteryItem, new Vector3(-13.6f, 0.925f, -5.35f)),
-            Pickup(pickups, pickupPrefab, "Bateria_Archivo", batteryItem, new Vector3(27.4f, 0.765f, 2.2f)),
-            Pickup(pickups, pickupPrefab, "Bateria_Recepcion", batteryItem, U(16.9f, 0.765f, -18.4f)),
+                Pickup(pickups, pickupPrefab, "Fusible", fuseItem, U(25.2f, 0.765f, 6.2f)),
+                Pickup(pickups, pickupPrefab, "Llave", keyItem, new Vector3(-6.6f, 0.925f, 3.0f)),
+                Pickup(pickups, pickupPrefab, "Desarmador", screwdriverItem, new Vector3(10.8f, 0.925f, -9.0f)),
+                Pickup(pickups, pickupPrefab, "Palanca", crowbarItem, new Vector3(-13.4f, 0.925f, -9.8f)),
+                Pickup(pickups, pickupPrefab, "TarjetaNegra", blackKeyItem, new Vector3(-15.0f, 0.925f, 19.6f)),
+                Pickup(pickups, pickupPrefab, "Credencial", credentialItem, U(15.2f, 0.765f, -1.6f)),
+                Pickup(pickups, pickupPrefab, "Bateria_Laboratorio", batteryItem, new Vector3(-13.6f, 0.925f, -5.35f)),
+                Pickup(pickups, pickupPrefab, "Bateria_Archivo", batteryItem, new Vector3(27.4f, 0.765f, 2.2f)),
+                Pickup(pickups, pickupPrefab, "Bateria_Recepcion", batteryItem, U(16.9f, 0.765f, -18.4f)),
             };
 
             // ---- Misión ----
-            var missionGo = new GameObject("Mision");
-            missionGo.AddComponent<NetworkObject>();
-            var mission = missionGo.AddComponent<LabMission>();
             SetRef(mission, "entryConsole", entry);
             SetRef(mission, "entryGate", gate);
             SetRef(mission, "generator", generator);
             SetRef(mission, "extractionConsole", extraction);
             SetArray(mission, "systems", systems);
+            SetArray(mission, "generatorCandidates", candidates);
+            SetInt(mission, "requiredGenerators", 3);
             SetRef(extraction, "requiredPower", mission);
             SetRef(mission, "elevator", elevator);
 
@@ -309,7 +328,7 @@ namespace SomethingWaits.DebugTools.Editor
             EmergencyLight("Emergencia_A", new Vector3(5.82f, 2.5f, -20.2f), Vector3.left, null);
         }
 
-        private static void BuildZoneB(NetworkGenerator generator)
+        private static void BuildZoneB(MonoBehaviour generator)
         {
             var m = new PropMesh();
             P.Gurney(m.At(new Vector3(1.35f, 0f, -10.4f), 88f));
@@ -345,7 +364,7 @@ namespace SomethingWaits.DebugTools.Editor
             StatusLight("Estado_Contencion", new Vector3(1.45f, 1.5f, 13.82f), generator);
         }
 
-        private static void BuildZoneC(NetworkGenerator generator)
+        private static void BuildZoneC(MonoBehaviour generator)
         {
             var m = new PropMesh();
             // Islas centrales.
@@ -419,7 +438,7 @@ namespace SomethingWaits.DebugTools.Editor
             PointGlow("Brillo_Pantalla_C", new Vector3(-12.2f, 1.3f, -0.9f), new Color(0.35f, 1f, 0.6f), 0.9f, 3f);
         }
 
-        private static void BuildZoneD(NetworkGenerator generator)
+        private static void BuildZoneD(MonoBehaviour generator)
         {
             var m = new PropMesh();
             P.Shelf(m.At(new Vector3(8.2f, 0f, -11.9f), 90f), 3.2f, 101);
@@ -458,7 +477,7 @@ namespace SomethingWaits.DebugTools.Editor
             EmergencyLight("Emergencia_D", new Vector3(8.0f, 2.6f, -2.18f), Vector3.back, generator);
         }
 
-        private static void BuildZoneE(NetworkGenerator generator)
+        private static void BuildZoneE(MonoBehaviour generator)
         {
             var m = new PropMesh();
             P.ElectricalPanel(m.At(new Vector3(4.2f, 0f, 9.85f)), 1.45f);
@@ -498,7 +517,7 @@ namespace SomethingWaits.DebugTools.Editor
             EmergencyLight("Emergencia_E_2", new Vector3(2.18f, 2.45f, 3.6f), Vector3.right, generator);
         }
 
-        private static void BuildZoneF(NetworkGenerator generator)
+        private static void BuildZoneF(MonoBehaviour generator)
         {
             var m = new PropMesh();
             P.Cell(m.At(new Vector3(-9.9f, 0f, 24.45f)), 3.4f, 2.7f, open: false);
@@ -538,7 +557,7 @@ namespace SomethingWaits.DebugTools.Editor
             EmergencyLight("Emergencia_F", new Vector3(-11.82f, 2.5f, 17.9f), Vector3.right, null);
         }
 
-        private static void BuildZoneG(NetworkGenerator generator, NetworkConsole extraction)
+        private static void BuildZoneG(MonoBehaviour generator, NetworkConsole extraction)
         {
             var m = new PropMesh();
             P.Crate(m.At(new Vector3(7.2f, 0f, 24.9f), 5f), 1.1f);
@@ -908,6 +927,40 @@ namespace SomethingWaits.DebugTools.Editor
             SetArray(powered, "indicators", new Object[] { lens.GetComponent<Renderer>() });
             SetColor(powered, "onColor", new Color(0.3f, 3.6f, 1.1f));
             SetColor(powered, "offColor", new Color(4.5f, 0.35f, 0.2f));
+            return generator;
+        }
+
+        private static NetworkGenerator BuildCandidateGenerator(string name, Vector3 position, float yaw, string zone, int floor, MissionAccessFlags requiredAccess)
+        {
+            var root = Interactive(name, position, yaw, out var audio);
+            var hum = AddAudio(root);
+            hum.loop = true;
+            hum.volume = 0.45f;
+            hum.maxDistance = 26f;
+
+            var m = new PropMesh();
+            m.Solid(M.MetalDark, new Vector3(0f, 0.52f, 0f), new Vector3(0.88f, 1.04f, 0.66f), 0.02f);
+            m.Box(M.MetalYellow, new Vector3(0f, 0.92f, -0.34f), new Vector3(0.76f, 0.14f, 0.02f), 0.004f);
+            m.Cylinder(M.Copper, new Vector3(-0.24f, 1.04f, 0.08f), new Vector3(-0.24f, 1.24f, 0.08f), 0.07f, 16);
+            m.Cylinder(M.Copper, new Vector3(0.24f, 1.04f, 0.08f), new Vector3(0.24f, 1.24f, 0.08f), 0.07f, 16);
+            m.Fill(root, labMeshes);
+
+            var generator = root.AddComponent<NetworkGenerator>();
+            SetRef(generator, "audioSource", audio);
+            SetRef(generator, "humSource", hum);
+            SetBool(generator, "requiresFuse", true);
+            SetBool(generator, "canTurnOff", false);
+            SetString(generator, "zoneName", zone);
+            SetInt(generator, "floorIndex", floor);
+            SetProperty(generator, "requiredAccess", p => p.intValue = (int)requiredAccess);
+
+            var lamp = new PropMesh();
+            lamp.Cylinder(M.GlowAmber, new Vector3(0.26f, 0.72f, -0.35f), new Vector3(0.26f, 0.72f, -0.38f), 0.042f, 16, 0.005f);
+            var lens = lamp.Build("Testigo", root.transform, labMeshes, isStatic: false);
+            var glow = PointLight(root.transform, new Vector3(0f, 1.35f, -0.58f), new Color(1f, 0.62f, 0.18f), 1.4f, 4.5f);
+            glow.enabled = false;
+            SetRef(generator, "indicatorRenderer", lens.GetComponent<Renderer>());
+            SetRef(generator, "statusLight", glow);
             return generator;
         }
 

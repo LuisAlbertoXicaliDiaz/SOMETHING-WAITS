@@ -16,7 +16,7 @@ namespace SomethingWaits.Creatures.Goat
             ViewHalfAngle = 60f;
             PeripheralHalfAngle = 140f; // ojos a los lados, como las cabras
             CertaintySeconds = new Vector2(0.35f, 2.4f);
-            HideoutMemorySeconds = 0f;
+            HideoutMemorySeconds = 16f;
             HearingThreshold = 2f;
             SmellRadius = 0f;
             BloodRadius = 45f;
@@ -42,6 +42,8 @@ namespace SomethingWaits.Creatures.Goat
         [Tooltip("Buscando sitio para embestir: menos que corriendo.")]
         [Min(0f)] public float ChaseSpeed = 3.7f;
         [Min(0f)] public float ChargeSpeed = 8.5f;
+        [Tooltip("Carrera rápida para reposicionarse o retirarse tras un ataque.")]
+        [Min(0f)] public float RetreatSpeed = 5.4f;
 
         [Header("Embestida")]
         [Tooltip("Bala antes de ir a por alguien.")]
@@ -62,11 +64,21 @@ namespace SomethingWaits.Creatures.Goat
         [Tooltip("Después de estas embestidas fallidas lo deja.")]
         [Min(1)] public int MaxCharges = 3;
 
+        [Header("Escondites")]
+        [Tooltip("Radio en el que revisa escondites con evidencia perceptible cercana.")]
+        [Min(0f)] public float InspectRadius = 11f;
+        [Min(0f)] public float InspectSeconds = 2.4f;
+
         [Header("Perder el rastro")]
         [Min(0f)] public float LoseSightSeconds = 4f;
         [Min(0f)] public float SearchSeconds = 8f;
-        [Tooltip("Cansado o satisfecho, ignora a todo el mundo este tiempo.")]
+        [Tooltip("Tiempo breve de reposicionamiento corriendo tras atacar antes de volver a acechar.")]
+        [Min(0f)] public float PostAttackRetreatSeconds = 6.5f;
+        [Tooltip("Cansado tras varias embestidas fallidas, se retira este tiempo.")]
         [Min(0f)] public float RestSeconds = 9f;
+
+        [Header("Sonido a distancia")]
+        public Vector2 DemonicCallInterval = new Vector2(16f, 30f);
 
         public override CreatureBrain CreateBrain(CreatureHabitat habitat, int seed) => new GoatBrain(this, habitat, seed);
     }

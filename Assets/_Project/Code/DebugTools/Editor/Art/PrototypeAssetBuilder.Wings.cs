@@ -54,7 +54,7 @@ namespace SomethingWaits.DebugTools.Editor
         }
 
         /// <summary>Alas H–K. Devuelve las tres consolas de los sistemas que pide la misión.</summary>
-        private static Object[] BuildWings(NetworkGenerator generator)
+        private static Object[] BuildWings(MonoBehaviour generator)
         {
             LabDoor("Puerta_A-H", V(-6f, 0f, -21.8f), 90f, 1.2f, 100f);
             LabDoor("Puerta_H1-H2", V(-9.6f, 0f, -15f), 0f, 1.2f, -100f);
@@ -62,8 +62,8 @@ namespace SomethingWaits.DebugTools.Editor
             LabDoor("Puerta_D-I", V(16f, 0f, -9.55f), -90f, 1.2f, 100f);
             LabDoor("Puerta_E-I", V(16f, 0f, 5.8f), -90f, 1.4f, 100f);
             LabDoor("Puerta_I1-I2", V(25.4f, 0f, -1f), 0f, 1.2f, -100f);
-            LabDoor("Puerta_I-J", V(21.3f, 0f, 10f), 0f, 1.4f, -100f);
-            LabDoor("Puerta_C-K", V(-17.5f, 0f, 12f), 0f, 1.2f, -100f);
+            WithLock(LabDoor("Puerta_I-J", V(21.3f, 0f, 10f), 0f, 1.4f, -100f, locked: true), screwdriverItem, consume: false);
+            WithKey(LabDoor("Puerta_C-K", V(-17.5f, 0f, 12f), 0f, 1.2f, -100f, locked: true));
             SlidingDoor("Puerta_J-G", V(16f, 0f, 19f), -90f, 2.0f, 2.3f, generator, remote: false);
             SlidingDoor("Puerta_K-F", V(-12f, 0f, 19f), -90f, 2.0f, 2.3f, generator, remote: false);
 
@@ -78,17 +78,17 @@ namespace SomethingWaits.DebugTools.Editor
             return new Object[] { filters, pumps, cryo };
         }
 
-        private static NetworkConsole SystemConsole(string name, Vector3 position, float yaw, string prompt, string label, NetworkGenerator generator)
+        private static NetworkConsole SystemConsole(string name, Vector3 position, float yaw, string prompt, string label, MonoBehaviour generator)
         {
             var console = BuildConsole(name, position, yaw, "screen_wave", prompt, "En marcha", generator);
-            SetString(console, "unpoweredPrompt", "Sin energía: arranca el generador");
+            SetString(console, "unpoweredPrompt", "Sin energía: activa los 3 generadores");
             SetString(console, "displayName", label);
             return console;
         }
 
         // ---------------- H: vestuarios y dormitorios ----------------
 
-        private static void BuildZoneH(NetworkGenerator generator, NetworkConsole filters)
+        private static void BuildZoneH(MonoBehaviour generator, NetworkConsole filters)
         {
             var m = new PropMesh();
             // Vestuarios: dos filas dobles de taquillas con bancos.
@@ -160,7 +160,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         // ---------------- I: bombas y archivo ----------------
 
-        private static void BuildZoneI(NetworkGenerator generator, NetworkConsole pumps)
+        private static void BuildZoneI(MonoBehaviour generator, NetworkConsole pumps)
         {
             var m = new PropMesh();
             P.Pump(m.At(V(21.4f, 0f, -11.2f), 0f));
@@ -224,7 +224,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         // ---------------- J: invernadero ----------------
 
-        private static void BuildZoneJ(NetworkGenerator generator)
+        private static void BuildZoneJ(MonoBehaviour generator)
         {
             var m = new PropMesh();
             P.Planter(m.At(V(19.6f, 0f, 16.2f)), 4.4f, 401, dry: false);
@@ -262,7 +262,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         // ---------------- K: criogenia ----------------
 
-        private static void BuildZoneK(NetworkGenerator generator, NetworkConsole cryo)
+        private static void BuildZoneK(MonoBehaviour generator, NetworkConsole cryo)
         {
             var m = new PropMesh();
             for (int i = 0; i < 4; i++) P.SpecimenTank(m.At(V(-18.95f, 0f, 14.4f + i * 2.3f), i * 35f), broken: i == 2);

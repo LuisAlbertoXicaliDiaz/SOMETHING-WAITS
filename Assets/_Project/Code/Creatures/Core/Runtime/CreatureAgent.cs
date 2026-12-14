@@ -19,6 +19,14 @@ namespace SomethingWaits.Creatures.Core
         [SerializeField] private CreatureDefinition definition;
         [Tooltip("Punto desde el que ve y oye.")]
         [SerializeField] private Transform senseOrigin;
+        [Tooltip("Solo desarrollo: registra cambios discretos de adaptación (nunca por frame).")]
+        [SerializeField] private bool logAdaptationEvents;
+
+        /// <summary>Solo desarrollo/pruebas: activa registros discretos de adaptación en todos los agentes.</summary>
+        public static bool LogAdaptationDebug { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetDebugFlags() => LogAdaptationDebug = false;
 
         private readonly NetworkVariable<CreatureState> state = new(CreatureState.Roam, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
@@ -42,6 +50,9 @@ namespace SomethingWaits.Creatures.Core
         private Collider[] bodies;
         private NetworkGenerator power;
         private bool blocked;
+        private NavMeshPath interceptProbePath;
+        private int lastLoggedLoopCount;
+        private int lastLoggedInterceptCount;
 
         public static IReadOnlyList<CreatureAgent> All => Active;
 
@@ -54,6 +65,8 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Solo host, en pruebas: lo que notaría ahora mismo.</summary>
         public bool IsObservedNow => senses.IsObserved(Brain.IsVeiled, out _);
         public bool IsForcingDoor => forcing != null;
+        /// <summary>Solo host (depuración y pruebas): estado actual de adaptación y aceptación en NavMesh.</summary>
+        public AdaptationTelemetry AdaptationStatus => Brain?.Adaptation != null ? Brain.Adaptation.GetTelemetry() : default;
 
         /// <summary>En todos los equipos, para animación y sonido.</summary>
         public event Action<CreatureAction> Acted;
@@ -70,6 +83,7 @@ namespace SomethingWaits.Creatures.Core
         {
             nav = GetComponent<NavMeshAgent>();
             nav.enabled = false;
+            interceptProbePath = new NavMeshPath();
             skin = GetComponentsInChildren<Renderer>(true);
             bodies = GetComponentsInChildren<Collider>(true);
         }
@@ -89,6 +103,8 @@ namespace SomethingWaits.Creatures.Core
             if (!IsServer) return;
             nav.enabled = true;
             Brain = definition.CreateBrain(habitat, seed);
+            lastLoggedLoopCount = 0;
+            lastLoggedInterceptCount = 0;
             senses = new CreatureSenses(definition, transform, senseOrigin);
             power = FindAnyObjectByType<NetworkGenerator>();
             StimulusService.Emitted += OnStimulus;
@@ -125,6 +141,7 @@ namespace SomethingWaits.Creatures.Core
                 percepts.Blocked = blocked;
                 percepts.Powered = power != null && power.IsPowered;
                 Brain.Tick(senseTimer, percepts);
+                LogDiscreteAdaptationTransitions();
                 senseTimer = 0f;
                 Perform(Brain.TakeAction());
                 if (state.Value != Brain.State) state.Value = Brain.State;
@@ -179,7 +196,29 @@ namespace SomethingWaits.Creatures.Core
             {
                 requestedGoal = Brain.Goal;
                 stuckFor = 0f;
-                nav.SetDestination(NavMesh.SamplePosition(requestedGoal, out var hit, 3f, NavMesh.AllAreas) ? hit.position : requestedGoal);
+                bool sampled = NavMesh.SamplePosition(requestedGoal, out var hit, 2.5f, NavMesh.AllAreas);
+                Vector3 targetPos = sampled ? hit.position : requestedGoal;
+
+                if (Brain.Adaptation != null && Brain.Adaptation.IsIntercepting)
+                {
+                    bool pathOk = sampled &&
+                                  nav.CalculatePath(targetPos, interceptProbePath) &&
+                                  interceptProbePath.status == NavMeshPathStatus.PathComplete;
+                    Brain.Adaptation.ReportInterceptNavigation(targetPos, pathOk);
+                    if (LogAdaptationDebug || logAdaptationEvents)
+                    {
+                        var t = Brain.Adaptation.GetTelemetry();
+                        Debug.Log($"[Adaptation:{name}] Corte destino={targetPos} aceptado={pathOk} vueltas={t.ObservedLoops} conf={t.LoopConfidence:0.00}");
+                    }
+                    if (!pathOk)
+                    {
+                        // Si el destino de corte no es alcanzable por NavMesh, evita bloquear al agente.
+                        requestedGoal = Vector3.positiveInfinity;
+                        return;
+                    }
+                }
+
+                nav.SetDestination(targetPos);
             }
             if (Brain.Facing.HasValue)
             {
@@ -229,6 +268,22 @@ namespace SomethingWaits.Creatures.Core
         }
 
         private bool SameAsRequested() => (Brain.Goal - requestedGoal).sqrMagnitude <= 0.09f;
+
+        private void LogDiscreteAdaptationTransitions()
+        {
+            if ((!LogAdaptationDebug && !logAdaptationEvents) || Brain?.Adaptation == null) return;
+            var a = Brain.Adaptation;
+            if (a.ObservedLoopCount != lastLoggedLoopCount)
+            {
+                lastLoggedLoopCount = a.ObservedLoopCount;
+                Debug.Log($"[Adaptation:{name}] Circuito detectado #{a.ObservedLoopCount} conf={a.LoopConfidence:0.00} centro={a.LoopCenter} radio={a.LoopRadius:0.0}m");
+            }
+            if (a.InterceptActivations != lastLoggedInterceptCount)
+            {
+                lastLoggedInterceptCount = a.InterceptActivations;
+                Debug.Log($"[Adaptation:{name}] Intento de corte #{a.InterceptActivations} destino={a.ActiveInterceptGoal} ({a.LastEvent})");
+            }
+        }
 
         private bool HasArrived(float dt)
         {

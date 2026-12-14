@@ -48,6 +48,7 @@ namespace SomethingWaits.UI
         // Caché simple para no regenerar textos en cada fotograma.
         private MissionStage cachedObjectiveStage = (MissionStage)255;
         private int cachedObjectiveInside = -1, cachedObjectiveTotal = -1, cachedSystemsMask = -1;
+        private int cachedGeneratorsRunning = -1, cachedGeneratorsRequired = -1, cachedCredentialsMask = -1;
         private string cachedObjectiveText = string.Empty;
 
         // Motas de polvo deterministas para la atmósfera del menú principal (0 asignaciones).
@@ -572,13 +573,22 @@ namespace SomethingWaits.UI
                 for (int i = 0; i < mission.Systems.Length && i < 30; i++)
                     if (mission.Systems[i] != null && mission.Systems[i].IsActivated) mask |= 1 << i;
             }
-            if (stage == cachedObjectiveStage && mission.PlayersInside == cachedObjectiveInside && mission.PlayersTotal == cachedObjectiveTotal && mask == cachedSystemsMask)
+            if (stage == cachedObjectiveStage &&
+                mission.PlayersInside == cachedObjectiveInside &&
+                mission.PlayersTotal == cachedObjectiveTotal &&
+                mask == cachedSystemsMask &&
+                mission.GeneratorsRunning == cachedGeneratorsRunning &&
+                mission.GeneratorsRequired == cachedGeneratorsRequired &&
+                mission.CredentialsMask == cachedCredentialsMask)
                 return cachedObjectiveText;
 
             cachedObjectiveStage = stage;
             cachedObjectiveInside = mission.PlayersInside;
             cachedObjectiveTotal = mission.PlayersTotal;
             cachedSystemsMask = mask;
+            cachedGeneratorsRunning = mission.GeneratorsRunning;
+            cachedGeneratorsRequired = mission.GeneratorsRequired;
+            cachedCredentialsMask = mission.CredentialsMask;
             cachedObjectiveText = mission.Objective;
             return cachedObjectiveText;
         }
@@ -737,8 +747,17 @@ namespace SomethingWaits.UI
 
                 float pad = HudSkin.S(11f);
                 var iconRect = new Rect(r.x + pad, r.y + pad, size - pad * 2f, size - pad * 2f);
-                var tex = item.Icon != null ? item.Icon : ProceduralUiIcons.ForItemKind(item.Kind);
-                var iconTint = item.Icon != null
+                Texture2D roleIcon = item.EffectiveRole switch
+                {
+                    MissionItemRole.BlackKeycard => ProceduralUiIcons.BlackKeycard,
+                    MissionItemRole.Crowbar => ProceduralUiIcons.Crowbar,
+                    MissionItemRole.Screwdriver => ProceduralUiIcons.Screwdriver,
+                    _ => null,
+                };
+                var tex = roleIcon != null
+                    ? roleIcon
+                    : (item.Icon != null ? item.Icon : ProceduralUiIcons.ForItemKind(item.Kind));
+                var iconTint = (roleIcon != null || item.Icon != null)
                     ? new Color(1f, 1f, 1f, alpha)
                     : new Color(selected ? HudSkin.Text.r : HudSkin.TextDim.r, selected ? HudSkin.Text.g : HudSkin.TextDim.g, selected ? HudSkin.Text.b : HudSkin.TextDim.b, alpha);
                 InputPromptIcons.DrawTexture(iconRect, tex, iconTint);

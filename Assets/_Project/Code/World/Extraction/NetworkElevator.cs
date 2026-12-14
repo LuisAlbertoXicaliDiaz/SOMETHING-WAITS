@@ -23,6 +23,8 @@ namespace SomethingWaits.World
         [SerializeField] private float slideDistance = 0.95f;
         [SerializeField, Min(0.1f)] private float doorSeconds = 1.6f;
         [SerializeField, Min(0f)] private float arrivalSeconds = 8f;
+        [Tooltip("Intervalo de ruido de maquinaria mientras llega el ascensor para atraer criaturas cercanas.")]
+        [SerializeField, Min(0.5f)] private float arrivalNoiseInterval = 2.5f;
         [Tooltip("Volumen interior de la cabina, en coordenadas locales.")]
         [SerializeField] private Bounds cabin = new Bounds(new Vector3(0f, 1.2f, 1.7f), new Vector3(3.2f, 2.8f, 2.8f));
         [SerializeField] private AudioSource audioSource;
@@ -32,6 +34,7 @@ namespace SomethingWaits.World
         private Vector3 leftClosed, rightClosed;
         private float openness;
         private float phaseEnds;
+        private float nextArrivalNoise;
 
         public ElevatorState State => state.Value;
         public Bounds Cabin => cabin;
@@ -72,6 +75,7 @@ namespace SomethingWaits.World
             if (!IsServer || state.Value != ElevatorState.Away) return;
             state.Value = ElevatorState.Arriving;
             phaseEnds = Time.time + arrivalSeconds;
+            nextArrivalNoise = Time.time + arrivalNoiseInterval;
             StimulusService.TryEmit(StimulusType.Machinery, transform.position);
         }
 
@@ -101,7 +105,19 @@ namespace SomethingWaits.World
         private void Update()
         {
             if (!IsSpawned) return;
-            if (IsServer && state.Value == ElevatorState.Arriving && Time.time >= phaseEnds) state.Value = ElevatorState.Open;
+            if (IsServer && state.Value == ElevatorState.Arriving)
+            {
+                if (Time.time >= phaseEnds)
+                {
+                    state.Value = ElevatorState.Open;
+                    StimulusService.TryEmit(StimulusType.Machinery, transform.position);
+                }
+                else if (Time.time >= nextArrivalNoise)
+                {
+                    nextArrivalNoise = Time.time + arrivalNoiseInterval;
+                    StimulusService.TryEmit(StimulusType.Machinery, transform.position);
+                }
+            }
 
             float target = state.Value == ElevatorState.Open ? 1f : 0f;
             if (Mathf.Approximately(openness, target)) return;

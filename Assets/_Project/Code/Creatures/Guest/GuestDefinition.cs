@@ -24,6 +24,7 @@ namespace SomethingWaits.Creatures.Guest
             DoorSecondsCalm = 2.2f;
             DoorSecondsChasing = 1.4f;
             SmotherRadius = 0f;
+            Adaptation.HideoutEvidenceRadius = 2.2f;
         }
 
         [Header("Velocidad (m/s)")]

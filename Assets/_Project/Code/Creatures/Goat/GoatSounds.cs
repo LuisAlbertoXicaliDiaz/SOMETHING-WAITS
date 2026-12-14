@@ -10,7 +10,7 @@ namespace SomethingWaits.Creatures.Goat
     public static class GoatSounds
     {
         private const float Tau = 2f * Mathf.PI;
-        private static AudioClip hoof, scrape, chew, snort, crash;
+        private static AudioClip hoof, hoofHeavy, scrape, chew, snort, crash, demonicGrowl;
 
         public static AudioClip Hoof => hoof ??= ProceduralSounds.Soft("goat_hoof", 0.22f, 0.85f, 3600f, (t, i) =>
         {
@@ -18,6 +18,26 @@ namespace SomethingWaits.Creatures.Goat
             float u = Mathf.Max(0f, t - 0.016f), b = t > 0.016f ? 0.7f : 0f;
             return (Mathf.Sin(Tau * 610f * t) * 0.7f + Mathf.Sin(Tau * 1130f * t) * 0.4f + ProceduralSounds.Noise(i) * 0.5f) * Mathf.Exp(-t * 75f) + b * (Mathf.Sin(Tau * 720f * u) + 0.4f * Mathf.Sin(Tau * 1390f * u)) * Mathf.Exp(-u * 70f) + 0.5f * Mathf.Sin(Tau * 95f * t) * Mathf.Exp(-t * 30f);
         }, 0.001f);
+
+        /// <summary>Pezuña pesada de galope/carga: más grave y resonante para oírse a distancia en el laboratorio.</summary>
+        public static AudioClip HoofHeavy => hoofHeavy ??= ProceduralSounds.Soft("goat_hoof_heavy", 0.26f, 0.95f, 3200f, (t, i) =>
+        {
+            float u = Mathf.Max(0f, t - 0.018f), b = t > 0.018f ? 0.85f : 0f;
+            float click = (Mathf.Sin(Tau * 540f * t) * 0.75f + Mathf.Sin(Tau * 1020f * t) * 0.45f + ProceduralSounds.Noise(i) * 0.65f) * Mathf.Exp(-t * 60f);
+            float second = b * (Mathf.Sin(Tau * 660f * u) + 0.45f * Mathf.Sin(Tau * 1240f * u)) * Mathf.Exp(-u * 55f);
+            float thud = 0.95f * Mathf.Sin(Tau * (72f + 35f * Mathf.Exp(-t * 25f)) * t) * Mathf.Exp(-t * 18f);
+            return click + second + thud;
+        }, 0.001f);
+
+        /// <summary>Gruñido demoníaco grave y no humano audible desde lejos (nunca imita voz humana, C-03).</summary>
+        public static AudioClip DemonicGrowl => demonicGrowl ??= ProceduralSounds.Soft("goat_demonic_growl", 1.85f, 0.92f, 1600f, (t, i) =>
+        {
+            float env = Mathf.SmoothStep(0f, 1f, t / 0.22f) * Mathf.SmoothStep(1f, 0f, (t - 1.25f) / 0.60f);
+            float freq = 58f + 18f * Mathf.Sin(Tau * 0.85f * t) + 7f * Mathf.Sin(Tau * 14f * t);
+            float sub = Mathf.Sin(Tau * freq * t) + 0.55f * Mathf.Sin(Tau * (freq * 1.5f) * t) + 0.35f * Mathf.Sin(Tau * (freq * 2.02f) * t);
+            float rasp = ProceduralSounds.Noise(i) * (0.45f + 0.45f * Mathf.Abs(Mathf.Sin(Tau * 19f * t)));
+            return env * (0.68f * sub + 0.42f * rasp);
+        }, 0.02f);
 
         /// <summary>Rasca el suelo: el aviso de que va a embestir.</summary>
         public static AudioClip Scrape => scrape ??= ProceduralSounds.Soft("goat_scrape", 0.38f, 0.85f, 4200f, (t, i) =>
@@ -50,6 +70,6 @@ namespace SomethingWaits.Creatures.Goat
         public static AudioClip Roar => SoundFiles.Get("cabrio_captura_golpe");
         public static AudioClip Scream => SoundFiles.Get("cabrio_captura_grito");
 
-        public static void Prewarm() => _ = (Hoof, Scrape, Chew, Snort, Crash, Bleat, Warning, Roar, Scream);
+        public static void Prewarm() => _ = (Hoof, HoofHeavy, Scrape, Chew, Snort, Crash, DemonicGrowl, Bleat, Warning, Roar, Scream);
     }
 }

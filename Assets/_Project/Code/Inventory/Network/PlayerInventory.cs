@@ -11,7 +11,7 @@ namespace SomethingWaits.Inventory
     /// en una lista que solo él escribe. El propietario elige hueco (1–4, rueda): lo ve al instante y pide al host
     /// que lo valide y se lo enseñe a los demás. También pide usar (clic izquierdo), soltar (G) o cambiar la batería de la linterna (R).
     /// </summary>
-    public sealed class PlayerInventory : NetworkBehaviour, ICarriesObjective
+    public sealed class PlayerInventory : NetworkBehaviour, ICarriesObjective, IMissionItemCarrier
     {
         [SerializeField, Min(1)] private int capacity = InventoryModel.DefaultCapacity;
         [SerializeField] private ItemCatalog catalog;
@@ -36,6 +36,22 @@ namespace SomethingWaits.Inventory
         public ItemCatalog Catalog => catalog;
         public int Capacity => model.Capacity;
         public bool CarriesObjective => CountOfKind(ItemKind.Objective) > 0;
+        public MissionItemRole CarriedRoles
+        {
+            get
+            {
+                if (catalog == null) return MissionItemRole.None;
+                MissionItemRole roles = MissionItemRole.None;
+                int count = IsServer ? model.Capacity : slots.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    int id = IsServer ? model[i] : slots[i];
+                    var item = catalog.Get(id);
+                    if (item != null) roles |= item.EffectiveRole;
+                }
+                return roles;
+            }
+        }
         /// <summary>Hueco elegido: el propietario ve el suyo sin esperar; los demás, el que ha validado el host.</summary>
         public int SelectedSlot => IsSpawned && !IsOwner ? heldSlot.Value : selectedSlot;
         /// <summary>El que ha validado el host.</summary>
@@ -77,15 +93,18 @@ namespace SomethingWaits.Inventory
             }
             slots.OnListChanged -= OnListChanged;
             heldSlot.OnValueChanged -= OnHeldChanged;
-            // Si un jugador se desconecta, lo imprescindible (fusible, llaves) queda en el suelo: la misión sigue siendo posible.
+            // Si un jugador se desconecta, lo imprescindible (fusible, tarjetas, credenciales y herramientas) queda en el suelo sin duplicarse.
             if (!IsServer || NetworkManager == null || NetworkManager.ShutdownInProgress || catalog == null) return;
             for (int i = 0; i < model.Capacity; i++)
             {
                 int id = model[i];
                 var item = catalog.Get(id);
-                if (item == null || item.Kind is not (ItemKind.Objective or ItemKind.Key)) continue;
-                model.TryRemoveAt(i);
-                ServerSpawnPickup(id);
+                if (item == null) continue;
+                bool critical = item.Kind is ItemKind.Objective or ItemKind.Key or ItemKind.Tool or ItemKind.Credential
+                    || (item.EffectiveRole & MissionItemRole.MandatoryRoles) != 0;
+                if (!critical) continue;
+                if (model.TryRemoveAt(i) != InventoryModel.Empty)
+                    ServerSpawnPickup(id);
             }
         }
 

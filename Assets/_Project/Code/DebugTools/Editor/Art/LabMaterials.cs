@@ -14,6 +14,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         public static Material FloorTile, FloorConcrete, WallLab, WallConcrete, Ceiling, Grate, Hazard;
         public static Material MetalDark, MetalGrey, MetalTeal, MetalYellow, MetalRed, MetalWhite, MetalBare;
+        public static Material ToolBlue, ToolYellow, Chrome, ToolTipDark;
         public static Material Rubber, Plastic, Cardboard, Paper, Glass, GlassGreen, Copper, Ceramic;
         public static Material Suit, SuitDark, Glove, Helmet, Visor, Accent;
         public static Material TubeOn, TubeOff, GlowRed, GlowGreen, GlowAmber, GlowCyan;
@@ -24,13 +25,14 @@ namespace SomethingWaits.DebugTools.Editor
         public static Material GuestSkin, GuestGown, GuestHair, GuestEye, GuestPupil, GuestTooth, GuestLip, GuestBruise, GuestThroat, GuestFace, GuestRobe, GuestHand, GuestNail, GuestStrand;
         public static Material ClimberEye, ClimberTooth, ClimberClaw, ClimberDrool, ResidentIron, ResidentCopper, GoatFur, GoatMane, GoatBlood;
         public static Material DecalPool, DecalSmear, DecalSplat, DecalHands, DecalClaws, Dust;
-        public static Material Leaf, LeafDry, Soil, GlowViolet;
+        public static Material Leaf, LeafDry, Fern, FernDry, Stem, StemDry, Soil, SoilDry, GlowViolet;
 
         private static readonly Dictionary<string, Material> Images = new();
 
         public static void Build()
         {
             PrototypeAssetBuilder.EnsureFolder(Folder);
+            BotanicalTextures.EnsureGenerated();
             ConfigureTextures();
             Images.Clear();
 
@@ -49,6 +51,10 @@ namespace SomethingWaits.DebugTools.Editor
             MetalRed = Lit("MetalRed", "metal_painted", new Color(0.50f, 0.12f, 0.09f), 1.1f);
             MetalWhite = Lit("MetalWhite", "metal_painted", new Color(0.80f, 0.81f, 0.78f), 1.1f);
             MetalBare = Lit("MetalBare", "metal_bare", new Color(0.62f, 0.63f, 0.64f), 0.9f);
+            ToolBlue = Plain("ToolBlue", new Color(0.12f, 0.15f, 0.58f), 0.36f);
+            ToolYellow = Plain("ToolYellow", new Color(0.84f, 0.82f, 0.12f), 0.44f);
+            Chrome = Metallic("Chrome", new Color(0.86f, 0.88f, 0.91f), 0.92f, 0.92f);
+            ToolTipDark = Metallic("ToolTipDark", new Color(0.06f, 0.065f, 0.075f), 0.78f, 0.58f);
 
             Rubber = Plain("Rubber", new Color(0.045f, 0.045f, 0.05f), 0.35f);
             Plastic = Plain("Plastic", new Color(0.12f, 0.13f, 0.14f), 0.5f);
@@ -59,9 +65,15 @@ namespace SomethingWaits.DebugTools.Editor
             Glass = Transparent("Glass", new Color(0.55f, 0.70f, 0.72f, 0.16f));
             GlassGreen = Transparent("GlassGreen", new Color(0.25f, 0.75f, 0.48f, 0.34f));
 
-            Leaf = Lit("Leaf", "fabric", new Color(0.10f, 0.26f, 0.09f), 0.3f);
-            LeafDry = Lit("LeafDry", "fabric", new Color(0.30f, 0.24f, 0.10f), 0.3f);
-            Soil = Lit("Soil", "concrete_floor", new Color(0.22f, 0.16f, 0.11f), 0.8f);
+            Leaf = Foliage("Leaf", "plant_leaf_color", "plant_leaf_normal", "plant_leaf_mask", Color.white, 0.92f);
+            LeafDry = Foliage("LeafDry", "plant_leaf_dry_color", "plant_leaf_normal", "plant_leaf_mask", Color.white, 0.35f);
+            Fern = Foliage("Fern", "plant_fern_color", "plant_fern_normal", "plant_fern_mask", Color.white, 0.85f);
+            FernDry = Foliage("FernDry", "plant_fern_dry_color", "plant_fern_normal", "plant_fern_mask", Color.white, 0.30f);
+            Stem = StemMat("Stem", new Color(0.95f, 1.0f, 0.92f), 0.28f);
+            StemDry = StemMat("StemDry", new Color(0.68f, 0.56f, 0.34f), 0.14f);
+            Soil = Lit("Soil", "soil", Color.white, 0.75f);
+            SoilDry = Lit("SoilDry", "soil", new Color(1.18f, 1.08f, 0.92f), 0.75f);
+            SoilDry.SetFloat("_Smoothness", 0.30f);
             GlowViolet = Glow("GlowViolet", new Color(2.2f, 0.7f, 3.4f));
             Suit = Lit("Suit", "fabric", new Color(0.56f, 0.47f, 0.28f), 0.5f);
             SuitDark = Lit("SuitDark", "fabric", new Color(0.13f, 0.14f, 0.15f), 0.4f);
@@ -198,11 +210,62 @@ namespace SomethingWaits.DebugTools.Editor
             return mat;
         }
 
+        /// <summary>Material URP Lit de follaje con recorte por alfa y doble cara (venas con mapa normal).</summary>
+        private static Material Foliage(string name, string colorTex, string normalTex, string maskTex, Color tint, float smoothness)
+        {
+            var mat = Asset(name, "Universal Render Pipeline/Lit");
+            mat.SetColor("_BaseColor", tint);
+            mat.SetTexture("_BaseMap", Texture(colorTex));
+            mat.SetTextureScale("_BaseMap", Vector2.one);
+            mat.SetTexture("_BumpMap", Texture(normalTex));
+            mat.SetFloat("_BumpScale", 1.15f);
+            mat.EnableKeyword("_NORMALMAP");
+            var mask = Texture(maskTex);
+            mat.SetTexture("_MetallicGlossMap", mask);
+            mat.SetTexture("_OcclusionMap", mask);
+            mat.SetFloat("_OcclusionStrength", 0.85f);
+            mat.SetFloat("_Smoothness", smoothness);
+            mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+            mat.EnableKeyword("_OCCLUSIONMAP");
+            mat.SetFloat("_Surface", 0f);
+            mat.SetFloat("_AlphaClip", 1f);
+            mat.SetFloat("_Cutoff", 0.42f);
+            mat.EnableKeyword("_ALPHATEST_ON");
+            mat.SetFloat("_Cull", (float)CullMode.Off);
+            mat.SetFloat("_EnvironmentReflections", 1f);
+            mat.SetOverrideTag("RenderType", "TransparentCutout");
+            mat.renderQueue = (int)RenderQueue.AlphaTest;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material StemMat(string name, Color tint, float smoothness)
+        {
+            var mat = Asset(name, "Universal Render Pipeline/Lit");
+            mat.SetColor("_BaseColor", tint);
+            mat.SetTexture("_BaseMap", Texture("stem_color"));
+            mat.SetTextureScale("_BaseMap", new Vector2(1f, 2.5f));
+            mat.SetTexture("_BumpMap", Texture("stem_normal"));
+            mat.SetFloat("_BumpScale", 0.9f);
+            mat.EnableKeyword("_NORMALMAP");
+            mat.SetFloat("_Smoothness", smoothness);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
         private static Material Plain(string name, Color color, float smoothness)
         {
             var mat = Asset(name, "Universal Render Pipeline/Lit");
             mat.SetColor("_BaseColor", color);
             mat.SetFloat("_Smoothness", smoothness);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material Metallic(string name, Color color, float metallic, float smoothness)
+        {
+            var mat = Plain(name, color, smoothness);
+            mat.SetFloat("_Metallic", metallic);
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -254,17 +317,24 @@ namespace SomethingWaits.DebugTools.Editor
                 string name = Path.GetFileNameWithoutExtension(path);
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
                 bool normal = name.EndsWith("_normal"), mask = name.EndsWith("_mask");
-                bool tiled = normal || mask || name.EndsWith("_color");
+                bool foliage = name.StartsWith("plant_");
+                bool tiled = !foliage && (normal || mask || name.EndsWith("_color"));
                 var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
                 var wrap = tiled ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
-                if (importer.textureType == type && importer.wrapMode == wrap && importer.sRGBTexture == !(mask || normal) && importer.anisoLevel == 8) continue;
+                bool alphaTrans = name.StartsWith("icon_") || name.StartsWith("decal_") || (foliage && !normal && !mask);
+                bool preserveCov = foliage && !normal && !mask;
+                if (importer.textureType == type && importer.wrapMode == wrap && importer.sRGBTexture == !(mask || normal)
+                    && importer.anisoLevel == 8 && importer.alphaIsTransparency == alphaTrans
+                    && importer.mipMapsPreserveCoverage == preserveCov) continue;
                 importer.textureType = type;
                 importer.sRGBTexture = !(mask || normal);
                 importer.wrapMode = wrap;
                 importer.anisoLevel = 8;
                 importer.mipmapEnabled = true;
                 importer.npotScale = TextureImporterNPOTScale.None;
-                importer.alphaIsTransparency = name.StartsWith("icon_") || name.StartsWith("decal_");
+                importer.alphaIsTransparency = alphaTrans;
+                importer.mipMapsPreserveCoverage = preserveCov;
+                if (preserveCov) importer.alphaTestReferenceValue = 0.42f;
                 importer.textureCompression = TextureImporterCompression.CompressedHQ;
                 importer.SaveAndReimport();
             }

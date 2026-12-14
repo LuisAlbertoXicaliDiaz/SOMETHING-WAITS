@@ -24,6 +24,7 @@ namespace SomethingWaits.Creatures.Resident
             random = new System.Random(seed);
             Acceleration = 9f;
             Braking = 12f;
+            InitAdaptation(d, habitat);
         }
 
         public Vector3 Home => home;
@@ -121,7 +122,14 @@ namespace SomethingWaits.Creatures.Resident
                 GoHome("se ha ido de su zona");
                 return;
             }
-            Goal = lastSeenAt;
+            Vector3 cutGoal = default;
+            if (p.SeesPrey && p.PreyDistance > d.AttackDistance && Adaptation != null &&
+                Adaptation.TryGetInterceptGoal(p.Self, p.PreyPosition, out cutGoal) && IsMine(cutGoal, d.Leash))
+                Goal = cutGoal;
+            else if (!p.SeesPrey && Adaptation != null && Adaptation.TryContinueIntercept(p.Self, out cutGoal) && IsMine(cutGoal, d.Leash))
+                Goal = cutGoal;
+            else
+                Goal = lastSeenAt;
             Speed = (IsMine(p.Self) ? d.ChaseSpeed : d.OutsideSpeed) * (powered ? d.PoweredSpeed : 1f);
             if (p.SeesPrey && p.PreyDistance <= d.AttackDistance)
             {

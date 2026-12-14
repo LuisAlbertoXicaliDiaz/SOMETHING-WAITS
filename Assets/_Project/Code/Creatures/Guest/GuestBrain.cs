@@ -36,17 +36,18 @@ namespace SomethingWaits.Creatures.Guest
             random = new System.Random(seed);
             lastVisit = new float[habitat.Rounds.Count];
             for (int i = 0; i < lastVisit.Length; i++) lastVisit[i] = -60f - 60f * (float)random.NextDouble();
+            InitAdaptation(d, habitat);
         }
 
         /// <summary>Sitios que le quedan por registrar (depuración y pruebas).</summary>
         public int PlacesLeft => plan.Count;
 
-        /// <summary>¿Ha oído algo hace poco junto a este punto?</summary>
+        /// <summary>¿Ha percibido señales recientes justificadas junto a este punto?</summary>
         public bool HasClue(Vector3 spot)
         {
             foreach (var n in noises)
                 if (clock - n.time <= d.NoiseMemorySeconds && (n.at - spot).sqrMagnitude <= d.ClueRadius * d.ClueRadius) return true;
-            return false;
+            return Adaptation != null && Adaptation.HasHideoutEvidence(spot);
         }
 
         protected override void Think(float dt, in Percepts p)
@@ -172,7 +173,9 @@ namespace SomethingWaits.Creatures.Guest
             }
             looking -= dt;
             if (looking > 0f) return;
-            if (p.SmellsHidden && (p.HiddenShowsLight || HasClue(Goal)))
+            bool clueBeforeCooldown = HasClue(Goal);
+            Adaptation?.MarkHideoutInspected(Goal);
+            if (p.SmellsHidden && (p.HiddenShowsLight || clueBeforeCooldown))
             {
                 TargetId = p.HiddenId;
                 Unmasked = p.HiddenId;
@@ -203,11 +206,20 @@ namespace SomethingWaits.Creatures.Guest
                 TargetId = p.PreyId;
                 Vector3 moved = p.PreyPosition - lastSeenAt;
                 if (moved.sqrMagnitude < 4f) heading = Vector3.Lerp(heading, moved / Mathf.Max(dt, 0.01f), 0.4f);
-                lastSeenAt = Goal = p.PreyPosition;
+                lastSeenAt = p.PreyPosition;
+                Vector3 cutGoal = default;
+                bool intercept = p.PreyDistance > d.AttackDistance && Adaptation != null && Adaptation.TryGetInterceptGoal(p.Self, p.PreyPosition, out cutGoal);
+                Goal = intercept ? cutGoal : p.PreyPosition;
                 Speed = Mathf.Lerp(d.ChaseSpeed.x, d.ChaseSpeed.y, sightFor / d.AccelerateSeconds);
                 if (p.PreyDistance > d.AttackDistance) return;
                 Facing = p.PreyPosition;
                 Strike("a su alcance");
+                return;
+            }
+            if (Adaptation != null && Adaptation.TryContinueIntercept(p.Self, out var activeCut))
+            {
+                Goal = activeCut;
+                Speed = Mathf.Max(d.ChaseSpeed.x, Speed);
                 return;
             }
             sightFor = Mathf.Max(0f, sightFor - dt * 3f);
@@ -352,16 +364,30 @@ namespace SomethingWaits.Creatures.Guest
         private void Plan(Vector3 around)
         {
             plan.Clear();
+            int hideoutsAdded = 0;
+            int maxHideouts = Adaptation != null ? Adaptation.Settings.MaxHideoutsPerSearch : 2;
             foreach (var h in habitat.Hideouts)
-                if (Mathf.Abs(h.y - around.y) < 1.5f && Vector3.Distance(h, around) < d.SearchRadius && HasClue(h)) plan.Add(new Place { At = h, IsHideout = true });
+            {
+                if (hideoutsAdded >= maxHideouts) break;
+                bool hasClue = HasClue(h);
+                if (!hasClue && Adaptation != null && Adaptation.IsHideoutOnCooldown(h)) continue;
+                if (Mathf.Abs(h.y - around.y) < 1.5f && Vector3.Distance(h, around) < d.SearchRadius && hasClue)
+                {
+                    plan.Add(new Place { At = h, IsHideout = true });
+                    hideoutsAdded++;
+                }
+            }
             while (plan.Count < d.SearchPlaces)
             {
                 Place? pick = null;
                 float best = float.PositiveInfinity;
                 foreach (var r in habitat.Rounds) Consider(r, false, 0f);
-                foreach (var h in habitat.Hideouts) Consider(h, true, 2.5f);
+                if (hideoutsAdded < maxHideouts)
+                    foreach (var h in habitat.Hideouts)
+                        if (Adaptation == null || !Adaptation.IsHideoutOnCooldown(h)) Consider(h, true, 2.5f);
                 if (pick == null) return;
                 plan.Add(pick.Value);
+                if (pick.Value.IsHideout) hideoutsAdded++;
 
                 void Consider(Vector3 at, bool hideout, float penalty)
                 {

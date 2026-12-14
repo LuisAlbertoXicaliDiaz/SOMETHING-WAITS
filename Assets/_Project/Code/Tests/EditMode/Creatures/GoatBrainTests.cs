@@ -139,5 +139,83 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             for (float t = 0f; t < 40f && brain.Goal != blood; t += Dt) brain.Tick(Dt, p);
             Assert.AreEqual(blood, brain.Goal);
         }
+
+        [Test]
+        public void WitnessedHideoutEntryTriggersImmediateInspectAndUnmask()
+        {
+            var hideout = new Vector3(4f, 0f, 4f);
+            var b = new GoatBrain(d, new CreatureHabitat(Rooms, new[] { hideout }), 7);
+            b.Tick(Dt, default);
+
+            // El Cabrío ve a la presa dentro de un escondite conocido (CreatureSenses.KnowsHideout -> SeesPrey + Certain en el escondite).
+            var witnessed = new Percepts
+            {
+                Self = new Vector3(4f, 0f, 0f),
+                SeesPrey = true,
+                Certain = true,
+                PreyId = 9,
+                PreyPosition = hideout,
+                PreyDistance = 4f,
+            };
+            b.Tick(Dt, witnessed);
+            for (float t = 0f; t < d.AlertSeconds + 0.2f; t += Dt) b.Tick(Dt, witnessed);
+            Assert.AreEqual(CreatureState.Inspect, b.State, "Al ver entrar al escondite debe ir a registrarlo");
+            Assert.AreEqual(hideout, b.Goal);
+
+            // Al llegar al escondite, lo saca y ataca.
+            bool struck = false;
+            for (float t = 0f; t < 2f && !struck; t += Dt)
+            {
+                b.Tick(Dt, new Percepts { Self = hideout + Vector3.back * 0.5f, Arrived = true, SmellsHidden = true, HiddenId = 9, SeesPrey = true, Certain = true, PreyId = 9, PreyPosition = hideout });
+                struck = b.TakeAction() == CreatureAction.Strike;
+            }
+            Assert.IsTrue(struck, "Debe sacar al jugador que vio esconderse");
+            Assert.AreEqual(9UL, b.Unmasked);
+        }
+
+        [Test]
+        public void UnwitnessedHideoutIsInspectedOnlyWithNearbyClueNotOmnisciently()
+        {
+            var hideout = new Vector3(8f, 0f, 8f);
+            var b = new GoatBrain(d, new CreatureHabitat(Rooms, new[] { hideout }), 7);
+            b.Tick(Dt, default);
+
+            // Sin pistas cerca del escondite: un ruido lejano no hace que inspeccione el escondite.
+            b.Tick(Dt, new Percepts { Heard = true, NoisePosition = new Vector3(0f, 0f, 2f), NoiseLoudness = 12f });
+            b.Tick(Dt, new Percepts { Self = new Vector3(0f, 0f, 2f), Arrived = true });
+            Assert.AreNotEqual(CreatureState.Inspect, b.State, "Sin evidencia cercana no debe revisar el escondite");
+
+            // Ruido justo junto al escondite: acumula sospecha, pasa a Inspect y al llegar lo descubre.
+            b.Tick(Dt, new Percepts { Self = new Vector3(4f, 0f, 8f), Heard = true, NoisePosition = hideout + Vector3.left * 0.6f, NoiseLoudness = 14f });
+            b.Tick(Dt, new Percepts { Self = hideout + Vector3.left * 0.6f, Arrived = true });
+            Assert.AreEqual(CreatureState.Inspect, b.State);
+            Assert.AreEqual(hideout, b.Goal);
+
+            bool struck = false;
+            for (float t = 0f; t < d.InspectSeconds + 0.5f && !struck; t += Dt)
+            {
+                b.Tick(Dt, new Percepts { Self = hideout + Vector3.left * 0.5f, Arrived = true, SmellsHidden = true, HiddenId = 6 });
+                struck = b.TakeAction() == CreatureAction.Strike;
+            }
+            Assert.IsTrue(struck, "Con pista real junto al escondite debe descubrir al jugador");
+            Assert.AreEqual(6UL, b.Unmasked);
+        }
+
+        [Test]
+        public void RetreatAfterAttackRunsFasterToRepositionBeforeHuntingAgain()
+        {
+            Until(CreatureState.Pounce, Seen(Vector3.forward * 6f));
+            brain.TakeAction();
+            brain.Tick(Dt, Seen(Vector3.forward * 6f, Vector3.forward * 4.8f));
+            Assert.AreEqual(CreatureAction.Strike, brain.TakeAction());
+            brain.OnStrikeResolved(true);
+            Run(d.HitRecoverSeconds + 0.1f, default);
+
+            Assert.AreEqual(CreatureState.Retreat, brain.State);
+            Assert.AreEqual(d.RetreatSpeed, brain.Speed, "Debe correr rápido para reposicionarse tras el ataque");
+            Assert.Greater(d.RetreatSpeed, d.ChaseSpeed, "La retirada de reposicionamiento debe ser ágil");
+            Run(d.PostAttackRetreatSeconds + 0.2f, default);
+            Assert.AreEqual(CreatureState.Roam, brain.State, "Tras el periodo breve vuelve a acechar");
+        }
     }
 }

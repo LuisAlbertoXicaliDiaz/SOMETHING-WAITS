@@ -30,6 +30,7 @@ namespace SomethingWaits.Creatures.Climber
             Acceleration = 12f;
             Braking = 20f;
             nextDuct = d.DuctCooldown * 0.5f;
+            InitAdaptation(d, habitat);
         }
 
         /// <summary>A quién no puede atacar todavía (pruebas y depuración).</summary>

@@ -74,15 +74,302 @@ namespace SomethingWaits.DebugTools.Editor
             Fuse(fuse, Vector3.zero);
             var fuseFloor = SaveModel(fuse, "Model_Fusible", meshes, Vector3.zero, Quaternion.identity, 1.1f);
 
+            // Desarmador ergonómico: mango azul cobalto con collarín hexagonal, paneles amarillos,
+            // almohadillas de agarre, varilla cromada y punta Phillips negra imantada.
+            var driver = BuildScrewdriverMesh();
+            var driverFloor = SaveModel(driver, "Model_Desarmador", meshes, new Vector3(0f, 0.018f, 0f), Quaternion.identity, 1.0f);
+
+            // Palanca forjada clásica: barra octogonal roja en el centro, extremos en acero pulido,
+            // gancho curvo continuo (~128°) con uña bifurcada en V y cola en cincel afilado.
+            var crowbar = BuildCrowbarMesh();
+            var crowbarFloor = SaveModel(crowbar, "Model_Palanca", meshes, new Vector3(0f, 0.019f, 0f), Quaternion.identity, 1.05f);
+
+            // Tarjeta negra de alta seguridad con chip dorado.
+            var blackCard = new PropMesh();
+            blackCard.Box(M.MetalDark, Vector3.zero, new Vector3(0.095f, 0.005f, 0.140f), 0.002f);
+            blackCard.Box(M.MetalYellow, new Vector3(0f, 0.0028f, 0.040f), new Vector3(0.096f, 0.001f, 0.016f), 0f);
+            blackCard.Box(M.Copper, new Vector3(-0.022f, 0.0028f, -0.005f), new Vector3(0.026f, 0.002f, 0.022f), 0.001f);
+            blackCard.Box(M.GlowAmber, new Vector3(0.030f, 0.0028f, 0.005f), new Vector3(0.014f, 0.002f, 0.014f), 0f);
+            var blackKeyFloor = SaveModel(blackCard, "Model_TarjetaNegra", meshes, new Vector3(0f, 0.015f, 0f), Quaternion.Euler(0f, 20f, 0f), 1.5f);
+
+            // Credencial de identificación con funda azulada.
+            var badge = new PropMesh();
+            badge.Box(M.MetalTeal, Vector3.zero, new Vector3(0.110f, 0.006f, 0.145f), 0.002f);
+            badge.Box(M.Paper, new Vector3(0f, 0.0035f, -0.010f), new Vector3(0.092f, 0.001f, 0.105f), 0f);
+            badge.Box(M.MetalDark, new Vector3(-0.018f, 0.0042f, 0.012f), new Vector3(0.034f, 0.001f, 0.040f), 0f);
+            badge.Box(M.GlowCyan, new Vector3(0.022f, 0.0042f, -0.030f), new Vector3(0.034f, 0.001f, 0.012f), 0f);
+            var badgeFloor = SaveModel(badge, "Model_Credencial", meshes, new Vector3(0f, 0.015f, 0f), Quaternion.Euler(0f, -15f, 0f), 1.45f);
+
             SetModel(flashlightItem, torchFloor, "icon_linterna");
             SetModel(batteryItem, batteryFloor, "icon_bateria");
             SetModel(keyItem, keyFloor, "icon_llave");
             SetModel(fuseItem, fuseFloor, "icon_fusible");
+            SetModel(screwdriverItem, driverFloor, null);
+            SetModel(crowbarItem, crowbarFloor, null);
+            SetModel(blackKeyItem, blackKeyFloor, null);
+            SetModel(credentialItem, badgeFloor, null);
             // En la mano (palma en el origen, dedos alrededor de Z).
             SetHeld(flashlightItem, Vector3.zero, Vector3.zero, 1f);
             SetHeld(batteryItem, new Vector3(0f, 0.005f, 0.01f), new Vector3(0f, 165f, 0f), 0.62f);
             SetHeld(keyItem, new Vector3(0f, 0.02f, 0.055f), new Vector3(-55f, 20f, 0f), 0.72f);
             SetHeld(fuseItem, new Vector3(0f, 0.0f, -0.02f), new Vector3(62f, 8f, 0f), 0.62f);
+            SetHeld(screwdriverItem, new Vector3(0f, -0.018f, 0.045f), Vector3.zero, 1.0f);
+            SetHeld(crowbarItem, new Vector3(-0.0175f, 0f, 0.09f), new Vector3(0f, 0f, -90f), 0.88f);
+            SetHeld(blackKeyItem, new Vector3(0f, 0.02f, 0.055f), new Vector3(-55f, 20f, 0f), 0.72f);
+            SetHeld(credentialItem, new Vector3(0f, 0.02f, 0.055f), new Vector3(-55f, 20f, 0f), 0.72f);
+        }
+
+        [MenuItem("SOMETHING WAITS/Prototipo/Regenerar modelos de objetos")]
+        public static void BuildItemModelsOnly()
+        {
+            LabMaterials.Build();
+            catalog = GetOrCreateCatalog();
+            BuildItemModels();
+            AssetDatabase.SaveAssets();
+            Debug.Log("[PrototypeAssetBuilder] Modelos de objetos regenerados.");
+        }
+
+        /// <summary>
+        /// Desarmador Phillips ergonómico de alta calidad: mango azul cobalto contorneado, collarín hexagonal
+        /// antirodadura, inserciones amarillas con ojal trasero, relieve antideslizante, varilla cromada y punta negra en cruz.
+        /// Eje centrado en (0, 0, Z) para un agarre exacto en la palma.
+        /// </summary>
+        private static PropMesh BuildScrewdriverMesh()
+        {
+            var m = new PropMesh();
+
+            // 1. Cuerpo ergonómico azul cobalto (cola redondeada → panza → cintura → collarín).
+            m.Lathe(M.ToolBlue, new Vector3(0f, 0f, -0.105f), Vector3.forward, new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(0.0080f, 0.002f),
+                new Vector2(0.0135f, 0.008f),
+                new Vector2(0.0168f, 0.018f),
+                new Vector2(0.0178f, 0.032f),
+                new Vector2(0.0172f, 0.048f),
+                new Vector2(0.0145f, 0.064f),
+                new Vector2(0.0118f, 0.078f),
+                new Vector2(0.0124f, 0.090f),
+                new Vector2(0.0142f, 0.100f),
+                new Vector2(0f, 0.100f),
+            }, 28, smooth: true);
+
+            // 2. Collarín hexagonal antirodadura (transición limpia del cuello al acero).
+            m.Lathe(M.ToolBlue, new Vector3(0f, 0f, -0.007f), Vector3.forward, new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(0.0138f, 0f),
+                new Vector2(0.0182f, 0.005f),
+                new Vector2(0.0182f, 0.022f),
+                new Vector2(0.0145f, 0.027f),
+                new Vector2(0.0058f, 0.027f),
+                new Vector2(0f, 0.027f),
+            }, 6, smooth: false);
+
+            // 3. Inserciones laterales ergonómicas amarillas (+X y -X) siguiendo la silueta de la panza.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var zPts = new[] { -0.094f, -0.082f, -0.066f, -0.050f, -0.036f };
+                var xRad = new[] { 0.0148f, 0.0177f, 0.0183f, 0.0170f, 0.0138f };
+                var yHalf = new[] { 0.0052f, 0.0072f, 0.0078f, 0.0068f, 0.0046f };
+                var rings = new Vector3[zPts.Length][];
+                for (int i = 0; i < zPts.Length; i++)
+                {
+                    float xOut = side * xRad[i];
+                    float xIn = side * (xRad[i] - 0.0038f);
+                    float yh = yHalf[i];
+                    float z = zPts[i];
+                    rings[i] = new[]
+                    {
+                        new Vector3(xIn, -yh, z),
+                        new Vector3(xOut, -yh * 0.72f, z),
+                        new Vector3(xOut, yh * 0.72f, z),
+                        new Vector3(xIn, yh, z),
+                    };
+                }
+                m.Loft(M.ToolYellow, rings, capStart: true, capEnd: true, smooth: true);
+            }
+
+            // Ojal/agujero colgador en la parte trasera del mango amarillo.
+            m.Cylinder(M.ToolTipDark, new Vector3(-0.0165f, 0f, -0.088f), new Vector3(0.0165f, 0f, -0.088f), 0.0032f, 14, 0.0006f);
+
+            // 4. Almohadillas con textura de puntos/estrías antideslizantes arriba y abajo (+Y y -Y).
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int row = 0; row < 5; row++)
+                {
+                    float z = -0.084f + row * 0.0115f;
+                    float archR = row is 1 or 2 ? 0.0179f : row == 3 ? 0.0168f : 0.0156f;
+                    for (int col = -1; col <= 1; col++)
+                    {
+                        float ang = col * 0.24f;
+                        Vector3 dotPos = new Vector3(Mathf.Sin(ang) * archR, side * Mathf.Cos(ang) * archR, z);
+                        m.Sphere(M.ToolBlue, dotPos, 0.0017f, 8);
+                    }
+                }
+            }
+
+            // 5. Varilla cilíndrica de acero cromado brillante.
+            m.Cylinder(M.Chrome, new Vector3(0f, 0f, 0.018f), new Vector3(0f, 0f, 0.174f), 0.0037f, 20, 0.0005f);
+
+            // 6. Punta Phillips de cruz negra imantada.
+            m.Lathe(M.ToolTipDark, new Vector3(0f, 0f, 0.173f), Vector3.forward, new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(0.0037f, 0f),
+                new Vector2(0.0037f, 0.006f),
+                new Vector2(0.0024f, 0.019f),
+                new Vector2(0.0009f, 0.025f),
+                new Vector2(0f, 0.025f),
+            }, 16, smooth: true);
+
+            // 4 aletas en cruz características de la punta Phillips.
+            for (int fin = 0; fin < 4; fin++)
+            {
+                float a = fin * Mathf.PI * 0.5f;
+                Vector3 radial = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                Vector3 perp = new Vector3(-radial.y, radial.x, 0f);
+                var finRings = new[]
+                {
+                    new[]
+                    {
+                        radial * 0.0012f + perp * -0.0010f + Vector3.forward * 0.177f,
+                        radial * 0.0039f + perp * -0.0007f + Vector3.forward * 0.177f,
+                        radial * 0.0039f + perp * 0.0007f + Vector3.forward * 0.177f,
+                        radial * 0.0012f + perp * 0.0010f + Vector3.forward * 0.177f,
+                    },
+                    new[]
+                    {
+                        radial * 0.0010f + perp * -0.0009f + Vector3.forward * 0.188f,
+                        radial * 0.0035f + perp * -0.0005f + Vector3.forward * 0.188f,
+                        radial * 0.0035f + perp * 0.0005f + Vector3.forward * 0.188f,
+                        radial * 0.0010f + perp * 0.0009f + Vector3.forward * 0.188f,
+                    },
+                    new[]
+                    {
+                        radial * 0.0005f + perp * -0.0005f + Vector3.forward * 0.197f,
+                        radial * 0.0017f + perp * -0.0003f + Vector3.forward * 0.197f,
+                        radial * 0.0017f + perp * 0.0003f + Vector3.forward * 0.197f,
+                        radial * 0.0005f + perp * 0.0005f + Vector3.forward * 0.197f,
+                    },
+                };
+                m.Loft(M.ToolTipDark, finRings, capStart: true, capEnd: true, smooth: false);
+            }
+
+            return m;
+        }
+
+        /// <summary>
+        /// Palanca clásica de acero forjado de una sola pieza (extrusión continua Loft):
+        /// barra octogonal roja en el tramo central, cuello y gancho curvo de ~128° en acero pulido
+        /// con uña bifurcada en V, y extremo inferior doblado en cincel fino.
+        /// Centrada en y = 0 para un agarre exacto alrededor del eje Z del puño.
+        /// </summary>
+        private static PropMesh BuildCrowbarMesh()
+        {
+            var m = new PropMesh();
+            const float y = 0f;
+            const float barHalf = 0.0092f;
+            const float barChamfer = 0.0038f;
+
+            static Vector3[] Ring(Vector3 pos, Vector3 tangent, float halfThick, float halfWidth, float chamfer)
+            {
+                Vector3 fwd = tangent.normalized;
+                Vector3 up = Vector3.up;
+                Vector3 right = Vector3.Cross(up, fwd).normalized;
+                float t = Mathf.Max(0.0005f, halfThick);
+                float w = Mathf.Max(0.0005f, halfWidth);
+                float c = Mathf.Min(chamfer, Mathf.Min(t, w) * 0.48f);
+                return new[]
+                {
+                    pos + right * t + up * (w - c),
+                    pos + right * (t - c) + up * w,
+                    pos + right * (-t + c) + up * w,
+                    pos + right * -t + up * (w - c),
+                    pos + right * -t + up * (-w + c),
+                    pos + right * (-t + c) + up * -w,
+                    pos + right * (t - c) + up * -w,
+                    pos + right * t + up * (-w + c),
+                };
+            }
+
+            // 1. Cola inferior en cincel angulado (acero desnudo pulido).
+            Vector3 redStartPos = new Vector3(0f, y, -0.172f);
+            Vector3[] redStartRing = Ring(redStartPos, Vector3.forward, barHalf, barHalf, barChamfer);
+            var tailRings = new[]
+            {
+                Ring(new Vector3(-0.036f, y, -0.278f), new Vector3(0.46f, 0f, 0.89f), 0.0011f, 0.0115f, 0.0004f),
+                Ring(new Vector3(-0.024f, y, -0.258f), new Vector3(0.42f, 0f, 0.91f), 0.0034f, 0.0118f, 0.0010f),
+                Ring(new Vector3(-0.012f, y, -0.238f), new Vector3(0.32f, 0f, 0.95f), 0.0068f, 0.0108f, 0.0022f),
+                Ring(new Vector3(-0.002f, y, -0.216f), new Vector3(0.10f, 0f, 0.995f), 0.0088f, 0.0095f, 0.0034f),
+                Ring(new Vector3(0f, y, -0.194f), Vector3.forward, barHalf, barHalf, barChamfer),
+                redStartRing,
+            };
+            m.Loft(M.MetalBare, tailRings, capStart: true, capEnd: false, smooth: true);
+
+            // 2. Tramo central recto pintado de rojo (sin goma, limpio y esbelto).
+            Vector3 redEndPos = new Vector3(0f, y, 0.148f);
+            Vector3[] redEndRing = Ring(redEndPos, Vector3.forward, barHalf, barHalf, barChamfer);
+            var shaftRings = new[]
+            {
+                redStartRing,
+                Ring(new Vector3(0f, y, -0.06f), Vector3.forward, barHalf, barHalf, barChamfer),
+                Ring(new Vector3(0f, y, 0.05f), Vector3.forward, barHalf, barHalf, barChamfer),
+                redEndRing,
+            };
+            m.Loft(M.MetalRed, shaftRings, capStart: false, capEnd: false, smooth: false);
+
+            // 3. Cuello superior + curva continua (~128°) + base ensanchada de la pala (100% acero pulido).
+            const float radius = 0.036f;
+            var center = new Vector3(radius, y, 0.178f);
+            const int arcSteps = 12;
+            const float startAngle = Mathf.PI;          // 180° -> tangente +Z
+            const float endAngle = 0.29f * Mathf.PI;    // ~52° -> giro de ~128° en diagonal hacia abajo-derecha
+
+            var hookList = new System.Collections.Generic.List<Vector3[]>
+            {
+                redEndRing,
+                Ring(new Vector3(0f, y, 0.178f), Vector3.forward, barHalf, barHalf, barChamfer),
+            };
+
+            for (int i = 1; i <= arcSteps; i++)
+            {
+                float u = (float)i / arcSteps;
+                float a = Mathf.Lerp(startAngle, endAngle, u);
+                Vector3 pos = center + new Vector3(Mathf.Cos(a) * radius, 0f, Mathf.Sin(a) * radius);
+                Vector3 tan = new Vector3(Mathf.Sin(a), 0f, -Mathf.Cos(a));
+                // Se aplana y ensancha suavemente al salir de la curva.
+                float flatten = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, 1f, u));
+                float ht = Mathf.Lerp(barHalf, 0.0056f, flatten);
+                float hw = Mathf.Lerp(barHalf, 0.0155f, flatten);
+                float ch = Mathf.Lerp(barChamfer, 0.0020f, flatten);
+                hookList.Add(Ring(pos, tan, ht, hw, ch));
+            }
+
+            Vector3 curveEnd = center + new Vector3(Mathf.Cos(endAngle) * radius, 0f, Mathf.Sin(endAngle) * radius);
+            Vector3 hookDir = new Vector3(Mathf.Sin(endAngle), 0f, -Mathf.Cos(endAngle)).normalized;
+
+            // Base plana de la pala antes de la bifurcación en V.
+            hookList.Add(Ring(curveEnd + hookDir * 0.016f, hookDir, 0.0050f, 0.0172f, 0.0017f));
+            hookList.Add(Ring(curveEnd + hookDir * 0.032f, hookDir, 0.0045f, 0.0185f, 0.0015f));
+            m.Loft(M.MetalBare, hookList.ToArray(), capStart: false, capEnd: true, smooth: true);
+
+            // 4. Dos dientes afilados separados por una ranura en V limpia (misma pieza de acero pulido).
+            Vector3 prongBase = curveEnd + hookDir * 0.029f;
+            Vector3 tipTiltDir = (hookDir + new Vector3(-hookDir.z, 0f, hookDir.x) * 0.04f).normalized;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var prongRings = new[]
+                {
+                    Ring(prongBase + Vector3.up * (side * 0.0103f), hookDir, 0.0045f, 0.0080f, 0.0015f),
+                    Ring(prongBase + hookDir * 0.018f + Vector3.up * (side * 0.0108f), hookDir, 0.0038f, 0.0076f, 0.0013f),
+                    Ring(prongBase + hookDir * 0.036f + tipTiltDir * 0.004f + Vector3.up * (side * 0.0112f), tipTiltDir, 0.0026f, 0.0070f, 0.0009f),
+                    Ring(prongBase + hookDir * 0.036f + tipTiltDir * 0.017f + Vector3.up * (side * 0.0114f), tipTiltDir, 0.0012f, 0.0064f, 0.0004f),
+                };
+                m.Loft(M.MetalBare, prongRings, capStart: true, capEnd: true, smooth: true);
+            }
+
+            return m;
         }
 
         /// <summary>Fusible industrial de pie: casquillos de cobre, cuerpo de cristal y filamento encendido.</summary>
@@ -104,7 +391,7 @@ namespace SomethingWaits.DebugTools.Editor
         private static void SetModel(ItemDefinition item, GameObject model, string icon)
         {
             SetRef(item, "model", model);
-            SetRef(item, "icon", M.Texture(icon));
+            SetRef(item, "icon", string.IsNullOrEmpty(icon) ? null : M.Texture(icon));
         }
 
         private static void SetHeld(ItemDefinition item, Vector3 position, Vector3 euler, float scale)

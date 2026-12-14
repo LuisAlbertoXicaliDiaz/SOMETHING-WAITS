@@ -1,3 +1,4 @@
+using SomethingWaits.World;
 using UnityEngine;
 
 namespace SomethingWaits.Inventory
@@ -9,6 +10,8 @@ namespace SomethingWaits.Inventory
         Battery = 2,
         Objective = 3,
         Flashlight = 4,
+        Tool = 5,
+        Credential = 6,
     }
 
     /// <summary>Datos de un tipo de objeto. El id lo asigna el catálogo y es lo que viaja por red.</summary>
@@ -17,6 +20,8 @@ namespace SomethingWaits.Inventory
     {
         [SerializeField] private string displayName = "Objeto";
         [SerializeField] private ItemKind kind;
+        [Tooltip("Papel concreto en la misión variable (vacío = se deduce del tipo).")]
+        [SerializeField] private MissionItemRole missionRole = MissionItemRole.None;
         [SerializeField] private Color color = Color.white;
         [SerializeField] private Vector3 size = new Vector3(0.25f, 0.25f, 0.25f);
 
@@ -37,16 +42,28 @@ namespace SomethingWaits.Inventory
         public Texture2D Icon => icon;
         public string DisplayName => displayName;
         public ItemKind Kind => kind;
+        public MissionItemRole EffectiveRole => missionRole != MissionItemRole.None ? missionRole : DefaultRole(kind);
         public Color Color => color;
         public Vector3 Size => size;
 
         /// <summary>Id de red (≥ 1). Lo fija el catálogo al cargarse.</summary>
         public int Id { get; internal set; }
 
-        internal void Configure(string name, ItemKind itemKind, Color itemColor, Vector3 itemSize)
+        public static MissionItemRole DefaultRole(ItemKind itemKind) => itemKind switch
+        {
+            ItemKind.Key => MissionItemRole.RedKeycard,
+            ItemKind.Tool => MissionItemRole.Screwdriver,
+            ItemKind.Credential => MissionItemRole.Credential,
+            ItemKind.Objective => MissionItemRole.Fuse,
+            ItemKind.Battery => MissionItemRole.Battery,
+            _ => MissionItemRole.None,
+        };
+
+        internal void Configure(string name, ItemKind itemKind, Color itemColor, Vector3 itemSize, MissionItemRole role = MissionItemRole.None)
         {
             displayName = name;
             kind = itemKind;
+            missionRole = role;
             color = itemColor;
             size = itemSize;
         }

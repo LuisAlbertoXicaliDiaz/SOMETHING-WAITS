@@ -28,6 +28,7 @@ namespace SomethingWaits.Inventory
         public ItemDefinition Item => catalog != null ? catalog.Get(itemId.Value) : null;
         public bool IsTaken => taken;
         public ItemKind InitialKind => initialItem != null ? initialItem.Kind : default;
+        public MissionItemRole InitialRole => initialItem != null ? initialItem.EffectiveRole : MissionItemRole.None;
 
         public override void OnNetworkSpawn()
         {
@@ -60,6 +61,14 @@ namespace SomethingWaits.Inventory
         private void ApplyPlace()
         {
             if (!float.IsInfinity(place.Value.x)) transform.position = place.Value;
+        }
+
+        /// <summary>Solo host: actualiza la posición replicada si la misión resuelve el reparto tras el spawn.</summary>
+        public void ServerSetPlace(Vector3 position)
+        {
+            if (IsSpawned && !IsServer) return;
+            place.Value = position;
+            ApplyPlace();
         }
 
         /// <summary>Solo host, antes o después de aparecer: qué objeto es.</summary>

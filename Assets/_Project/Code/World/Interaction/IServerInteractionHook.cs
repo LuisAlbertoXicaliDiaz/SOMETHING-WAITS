@@ -10,4 +10,13 @@ namespace SomethingWaits.World
         /// <summary>Solo host. Devolver algo distinto de Ok cancela la interacción con ese motivo.</summary>
         InteractionResult ServerBeforeInteract(NetworkInteractable target, ulong clientId);
     }
+
+    /// <summary>
+    /// Permite a una cerradura (p. ej. <c>KeyLock</c> en Inventory) describir qué objeto necesita una puerta
+    /// sin que el módulo World dependa de Inventory.
+    /// </summary>
+    public interface ILockPromptProvider
+    {
+        string GetLockedPrompt();
+    }
 }

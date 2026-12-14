@@ -43,6 +43,7 @@ namespace SomethingWaits.Creatures.Tracker
             random = new System.Random(seed);
             lastVisit = new float[territory.Count];
             for (int i = 0; i < lastVisit.Length; i++) lastVisit[i] = -100f - (float)random.NextDouble() * 50f;
+            InitAdaptation(d, habitat);
         }
 
         protected override void Think(float dt, in Percepts p)
@@ -161,12 +162,14 @@ namespace SomethingWaits.Creatures.Tracker
             if (p.SeesPrey)
             {
                 TargetId = p.PreyId;
-                Goal = p.PreyPosition;
                 unseenFor = 0f;
                 Vector3 moved = p.PreyPosition - lastSeenAt;
                 if (moved.sqrMagnitude < 4f) lastHeading = Vector3.Lerp(lastHeading, moved / Mathf.Max(dt, 0.01f), 0.4f);
                 lastSeenAt = p.PreyPosition;
-                if (SecondsInState > 1.2f && clock >= nextPounce && p.PreyDistance >= d.PounceRange.x && p.PreyDistance <= d.PounceRange.y)
+                Vector3 cutGoal = default;
+                bool intercept = p.PreyDistance > d.AttackDistance && Adaptation != null && Adaptation.TryGetInterceptGoal(p.Self, p.PreyPosition, out cutGoal);
+                Goal = intercept ? cutGoal : p.PreyPosition;
+                if (!intercept && SecondsInState > 1.2f && clock >= nextPounce && p.PreyDistance >= d.PounceRange.x && p.PreyDistance <= d.PounceRange.y)
                 {
                     Coil(p);
                     return;
@@ -177,6 +180,11 @@ namespace SomethingWaits.Creatures.Tracker
                 Speed = 0f;
                 Facing = p.PreyPosition;
                 Do(CreatureAction.WindUp);
+                return;
+            }
+            if (Adaptation != null && Adaptation.TryContinueIntercept(p.Self, out var activeCut))
+            {
+                Goal = activeCut;
                 return;
             }
             unseenFor += dt;
@@ -290,11 +298,14 @@ namespace SomethingWaits.Creatures.Tracker
             if (contact) Do(CreatureAction.Strike);
         }
 
-        /// <summary>Elige qué muebles registrar cerca de donde la perdió: más cuanto más la han burlado.</summary>
+        /// <summary>Elige qué muebles registrar cerca de donde la perdió: prioriza los que tienen evidencia y respeta enfriamientos.</summary>
         private void PlanInspection(Vector3 around)
         {
             toInspect.Clear();
-            int count = Mathf.Min(1 + Level, 3);
+            int count = Mathf.Min(1 + Level, Adaptation != null ? Mathf.Max(1, Adaptation.Settings.MaxHideoutsPerSearch) : 3);
+            if (Adaptation != null)
+                Adaptation.GetSuspiciousHideouts(around, d.InspectRadius, toInspect, count);
+
             while (toInspect.Count < count)
             {
                 float best = d.InspectRadius;
@@ -302,6 +313,7 @@ namespace SomethingWaits.Creatures.Tracker
                 foreach (var h in hideouts)
                 {
                     if (toInspect.Contains(h) || Mathf.Abs(h.y - around.y) > 1.5f) continue;
+                    if (Adaptation != null && Adaptation.IsHideoutOnCooldown(h)) continue;
                     float k = Vector3.Distance(h, around) * (0.7f + 0.6f * (float)random.NextDouble());
                     if (k >= best) continue;
                     best = k;
@@ -345,6 +357,7 @@ namespace SomethingWaits.Creatures.Tracker
             }
             inspected += dt;
             if (inspected < d.InspectSeconds) return;
+            Adaptation?.MarkHideoutInspected(Goal);
             float chance = Mathf.Min(d.FindChanceMax, d.FindChance + d.FindChancePerEscape * escapes);
             if (p.SmellsHidden && (p.HiddenShowsLight || random.NextDouble() < chance))
             {

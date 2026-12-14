@@ -1,19 +1,27 @@
 namespace SomethingWaits.Missions
 {
-    /// <summary>Etapas de la misión del laboratorio (handoff 003 §1.7). El orden es el de juego.</summary>
+    /// <summary>Etapas de la misión del laboratorio. Conserva 0–9 para compatibilidad y añade 10–13 para el flujo variable.</summary>
     public enum MissionStage : byte
     {
         Briefing = 0,
         FindFuse = 1,
         DeliverFuse = 2,
         StartGenerator = 3,
-        /// <summary>Poner en marcha los sistemas repartidos por las alas del laboratorio.</summary>
+        /// <summary>Poner en marcha los sistemas repartidos por las alas del laboratorio (flujo clásico Lab_01).</summary>
         RestoreSystems = 4,
         ActivateExtraction = 5,
         WaitForElevator = 6,
         Gather = 7,
         Completed = 8,
         Failed = 9,
+        /// <summary>Flujo variable: buscar la tarjeta roja de seguridad.</summary>
+        FindRedKeycard = 10,
+        /// <summary>Flujo variable: buscar herramientas, tarjeta negra y credencial.</summary>
+        FindCredentials = 11,
+        /// <summary>Flujo variable: activar los 3 generadores elegidos para restaurar la luz.</summary>
+        ActivateGenerators = 12,
+        /// <summary>Error visible del host: distribución imposible, la partida no puede comenzar.</summary>
+        LayoutError = 13,
     }
 
     /// <summary>Hechos del mundo que el host observa; de ellos se deduce la etapa.</summary>
@@ -28,17 +36,29 @@ namespace SomethingWaits.Missions
         public bool ElevatorOpen;
         public bool Escaped;
         public bool EveryoneDowned;
+
+        // Extensión para el flujo variable del laboratorio (por defecto false/0 para mantener compatibilidad total).
+        public bool UseVariableFlow;
+        public bool LayoutFailed;
+        public bool RedKeycardAcquired;
+        public bool BlackKeycardAcquired;
+        public bool CredentialAcquired;
+        public int ActiveGeneratorsRunning;
+        public int RequiredGenerators;
     }
 
     /// <summary>
     /// Reglas puras de la misión. La etapa se deduce de los hechos (no se "avanza" a mano), así que
-    /// soltar el fusible devuelve la misión a "buscar" sin estados incoherentes.
+    /// soltar un objeto devuelve la misión al paso correcto sin estados incoherentes.
     /// </summary>
     public static class MissionModel
     {
         public static MissionStage Evaluate(in MissionFacts f)
         {
+            if (f.LayoutFailed) return MissionStage.LayoutError;
             if (!f.Started) return MissionStage.Briefing;
+            if (f.UseVariableFlow) return EvaluateVariable(f);
+
             if (f.Escaped) return MissionStage.Completed;
             if (f.EveryoneDowned) return MissionStage.Failed;
             if (f.ExtractionActivated) return f.ElevatorOpen ? MissionStage.Gather : MissionStage.WaitForElevator;
@@ -47,27 +67,49 @@ namespace SomethingWaits.Missions
             return f.FuseCarried ? MissionStage.DeliverFuse : MissionStage.FindFuse;
         }
 
+        private static MissionStage EvaluateVariable(in MissionFacts f)
+        {
+            bool allGeneratorsRunning = f.FuseInstalled && f.RequiredGenerators > 0 && f.ActiveGeneratorsRunning >= f.RequiredGenerators;
+            if (f.Escaped && allGeneratorsRunning && f.ExtractionActivated) return MissionStage.Completed;
+            if (f.EveryoneDowned) return MissionStage.Failed;
+            if (allGeneratorsRunning && f.ExtractionActivated) return f.ElevatorOpen ? MissionStage.Gather : MissionStage.WaitForElevator;
+            if (allGeneratorsRunning) return MissionStage.ActivateExtraction;
+            if (f.FuseInstalled) return MissionStage.ActivateGenerators;
+            if (f.FuseCarried) return MissionStage.DeliverFuse;
+            if (f.BlackKeycardAcquired && f.CredentialAcquired) return MissionStage.FindFuse;
+            if (f.RedKeycardAcquired) return MissionStage.FindCredentials;
+            return MissionStage.FindRedKeycard;
+        }
+
         /// <summary>Condición de extracción: todos los conectados dentro, y al menos uno.</summary>
         public static bool EveryoneInside(int inside, int connected) => connected > 0 && inside >= connected;
 
-        public static bool IsOver(MissionStage stage) => stage is MissionStage.Completed or MissionStage.Failed;
+        public static bool IsOver(MissionStage stage) => stage is MissionStage.Completed or MissionStage.Failed or MissionStage.LayoutError;
 
         /// <summary>Objetivo de los sistemas con lo que falta: "Restablece los sistemas (1/3): bombas, criogenia".</summary>
         public static string DescribeSystems(int done, int total, string pending) =>
             $"Restablece los sistemas ({done}/{total}): {pending}";
 
+        /// <summary>Objetivo de los generadores variables activos: "Activa los generadores (1/3)".</summary>
+        public static string DescribeGenerators(int running, int required) =>
+            $"Activa los generadores ({running}/{required}) para devolver la luz";
+
         public static string Describe(MissionStage stage, int inside, int connected) => stage switch
         {
             MissionStage.Briefing => "Autoriza la entrada en la consola de seguridad",
-            MissionStage.FindFuse => "Encuentra el fusible: puede estar en cualquier sala",
-            MissionStage.DeliverFuse => "Lleva el fusible a la sala del generador",
+            MissionStage.FindRedKeycard => "Encuentra la tarjeta roja de seguridad",
+            MissionStage.FindCredentials => "Busca la tarjeta negra y la credencial en las zonas de seguridad",
+            MissionStage.FindFuse => "Encuentra el fusible en la zona final",
+            MissionStage.DeliverFuse => "Coloca el fusible para habilitar los generadores",
             MissionStage.StartGenerator => "Arranca el generador",
+            MissionStage.ActivateGenerators => "Activa los generadores para devolver la luz",
             MissionStage.RestoreSystems => "Restablece los sistemas del laboratorio",
-            MissionStage.ActivateExtraction => "Cruza contención y activa la extracción",
-            MissionStage.WaitForElevator => "El ascensor está llegando",
+            MissionStage.ActivateExtraction => "Llama al ascensor de extracción",
+            MissionStage.WaitForElevator => "Sobrevive mientras llega el ascensor",
             MissionStage.Gather => $"Reuníos en el ascensor ({inside}/{connected})",
             MissionStage.Completed => "Extracción completada",
             MissionStage.Failed => "Nadie ha salido",
+            MissionStage.LayoutError => "Error de distribución en el host: reinicia la partida",
             _ => string.Empty,
         };
     }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using SomethingWaits.Net;
 using SomethingWaits.World;
@@ -8,7 +9,8 @@ using UnityEngine;
 namespace SomethingWaits.Missions
 {
     /// <summary>
-    /// Misión del laboratorio. Solo el host observa el mundo y decide la etapa; los clientes la leen.
+    /// Misión del laboratorio. Solo el host observa el mundo, sortea la semilla/distribución y decide la etapa;
+    /// los clientes reciben el estado replicado y nunca sortean ubicaciones por su cuenta.
     /// Al autorizar la entrada la sesión pasa a "en partida" y ya no se aceptan jugadores (ADR-0005).
     /// </summary>
     public sealed class LabMission : NetworkBehaviour, IPowerSource
@@ -16,8 +18,12 @@ namespace SomethingWaits.Missions
         [SerializeField] private NetworkConsole entryConsole;
         [SerializeField] private NetworkDoor entryGate;
         [SerializeField] private NetworkGenerator generator;
-        [Tooltip("Consolas que hay que activar, con energía, antes de poder llamar al ascensor.")]
+        [Tooltip("Consolas que hay que activar, con energía, antes de poder llamar al ascensor (flujo clásico).")]
         [SerializeField] private NetworkConsole[] systems = Array.Empty<NetworkConsole>();
+        [Header("Flujo variable (opcional)")]
+        [Tooltip("Generadores candidatos del laboratorio. Si hay elementos, el host elige los activos con semilla y valida rutas.")]
+        [SerializeField] private NetworkGenerator[] generatorCandidates = Array.Empty<NetworkGenerator>();
+        [SerializeField, Min(1)] private int requiredGenerators = 3;
         [SerializeField] private NetworkConsole extractionConsole;
         [SerializeField] private NetworkElevator elevator;
         [Tooltip("Segundos que todos deben permanecer dentro antes de cerrar (prototipo, Claude Code).")]
@@ -29,11 +35,24 @@ namespace SomethingWaits.Missions
         private readonly NetworkVariable<int> playersInside = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<int> playersTotal = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<float> elapsed = new(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<int> matchSeed = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<int> activeGeneratorMask = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<int> generatorsRunning = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<int> generatorsRequired = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<bool> layoutValid = new(true, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<byte> credentialsMask = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<byte> pendingFloorSummary = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private float startedAt;
         private float insideSince = -1f;
         private bool escaped;
         private float allDownSince = -1f;
+        private bool variableFlowActive;
+        private bool fusePropagatedToGenerators;
+        private bool redKeycardAcquired;
+        private bool blackKeycardAcquired;
+        private bool credentialAcquired;
+        private string layoutErrorMessage = string.Empty;
 
         public static LabMission Instance { get; private set; }
         /// <summary>En todos los equipos: cambia la etapa.</summary>
@@ -44,13 +63,48 @@ namespace SomethingWaits.Missions
         public int PlayersTotal => playersTotal.Value;
         /// <summary>Duración final en segundos (válida al completar).</summary>
         public float ElapsedSeconds => elapsed.Value;
-        public string Objective => stage.Value == MissionStage.RestoreSystems
-            ? MissionModel.DescribeSystems(systems.Count(s => s.IsActivated), systems.Length, string.Join(", ", systems.Where(s => !s.IsActivated).Select(s => s.DisplayName)))
-            : MissionModel.Describe(stage.Value, playersInside.Value, playersTotal.Value);
-        public NetworkConsole[] Systems => systems;
+        /// <summary>Semilla elegida por el host para esta partida (reproducible para depuración).</summary>
+        public int MatchSeed => matchSeed.Value;
+        /// <summary>Máscara de bits (índices originales de <see cref="generatorCandidates"/>) de los generadores activos.</summary>
+        public int ActiveGeneratorMask => activeGeneratorMask.Value;
+        public int GeneratorsRunning => generatorsRunning.Value;
+        public int GeneratorsRequired => generatorsRequired.Value;
+        public bool LayoutValid => layoutValid.Value;
+        public byte CredentialsMask => credentialsMask.Value;
+        public string LayoutErrorMessage => layoutErrorMessage;
 
-        /// <summary>IPowerSource para la consola de extracción: solo responde con los sistemas en marcha.</summary>
-        public bool IsPowered => stage.Value is MissionStage.ActivateExtraction or MissionStage.WaitForElevator or MissionStage.Gather or MissionStage.Completed;
+        public string Objective => stage.Value switch
+        {
+            MissionStage.RestoreSystems => MissionModel.DescribeSystems(
+                systems.Count(s => s.IsActivated),
+                systems.Length,
+                string.Join(", ", systems.Where(s => !s.IsActivated).Select(s => s.DisplayName))),
+            MissionStage.FindCredentials => DescribeMissingCredentials(credentialsMask.Value),
+            MissionStage.ActivateGenerators => DescribeActiveGenerators(generatorsRunning.Value, generatorsRequired.Value, pendingFloorSummary.Value),
+            _ => MissionModel.Describe(stage.Value, playersInside.Value, playersTotal.Value),
+        };
+
+        private static string DescribeActiveGenerators(int running, int required, byte floorPacked)
+        {
+            string baseText = MissionModel.DescribeGenerators(running, required);
+            int pb = floorPacked & 0x0F;
+            int p1 = (floorPacked >> 4) & 0x0F;
+            if (pb == 0 && p1 == 0) return baseText;
+            if (pb > 0 && p1 > 0) return $"{baseText} ({pb} PB, {p1} P1 · testigo ámbar)";
+            return pb > 0 ? $"{baseText} ({pb} en Planta Baja · testigo ámbar)" : $"{baseText} ({p1} en Planta Alta · testigo ámbar)";
+        }
+
+        private static string DescribeMissingCredentials(byte mask) => mask switch
+        {
+            1 => "Encuentra la credencial para abrir Dirección (tarjeta negra obtenida)",
+            2 => "Encuentra la tarjeta negra para abrir Dirección (credencial obtenida)",
+            _ => "Busca la tarjeta negra y la credencial en las zonas de seguridad",
+        };
+        public NetworkConsole[] Systems => systems;
+        public NetworkGenerator[] GeneratorCandidates => generatorCandidates;
+
+        /// <summary>IPowerSource para la consola de extracción y luces: solo responde con energía validada.</summary>
+        public bool IsPowered => layoutValid.Value && stage.Value is MissionStage.ActivateExtraction or MissionStage.WaitForElevator or MissionStage.Gather or MissionStage.Completed;
         public event Action<bool> PowerChanged;
         public NetworkGenerator Generator => generator;
         public NetworkConsole EntryConsole => entryConsole;
@@ -62,16 +116,168 @@ namespace SomethingWaits.Missions
             Instance = this;
             stage.OnValueChanged += OnStage;
             if (!IsServer) return;
+
+            InitializeServerLayout();
             entryConsole.ServerActivated += OnStarted;
-            extractionConsole.ServerActivated += elevator.ServerCall;
+            extractionConsole.ServerActivated += OnExtractionRequested;
         }
 
         public override void OnNetworkDespawn()
         {
             stage.OnValueChanged -= OnStage;
-            entryConsole.ServerActivated -= OnStarted;
-            extractionConsole.ServerActivated -= elevator.ServerCall;
+            if (entryConsole != null) entryConsole.ServerActivated -= OnStarted;
+            if (extractionConsole != null) extractionConsole.ServerActivated -= OnExtractionRequested;
             if (Instance == this) Instance = null;
+        }
+
+        /// <summary>
+        /// Construye la lista de candidatos preservando el índice original del arreglo de Unity.
+        /// Las entradas nulas se omiten del sorteo sin desplazar los bits de los demás generadores.
+        /// </summary>
+        public static List<GeneratorCandidateInfo> CollectGeneratorCandidates(IReadOnlyList<NetworkGenerator> candidates, out int nullCount)
+        {
+            nullCount = 0;
+            var infos = new List<GeneratorCandidateInfo>();
+            if (candidates == null) return infos;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                var g = candidates[i];
+                if (g == null)
+                {
+                    nullCount++;
+                    continue;
+                }
+                string zone = string.IsNullOrEmpty(g.ZoneName) ? g.name : g.ZoneName;
+                infos.Add(new GeneratorCandidateInfo(i, g.name, zone, g.FloorIndex, g.transform.position, g.RequiredAccess));
+            }
+            return infos;
+        }
+
+        /// <summary>
+        /// Comprueba que todos los bits activos de la máscara apuntan a generadores no nulos dentro del arreglo original.
+        /// </summary>
+        public static bool MaskMatchesNonNullCandidates(IReadOnlyList<NetworkGenerator> candidates, int mask, int expectedCount)
+        {
+            if (candidates == null || expectedCount < 0) return false;
+            int activeCount = 0;
+            for (int bit = 0; bit < 31; bit++)
+            {
+                if ((mask & (1 << bit)) == 0) continue;
+                if (bit >= candidates.Count || candidates[bit] == null) return false;
+                activeCount++;
+            }
+            return activeCount == expectedCount;
+        }
+
+        private void InitializeServerLayout()
+        {
+            variableFlowActive = generatorCandidates != null && generatorCandidates.Length > 0;
+            fusePropagatedToGenerators = false;
+            redKeycardAcquired = false;
+            blackKeycardAcquired = false;
+            credentialAcquired = false;
+            credentialsMask.Value = 0;
+            layoutErrorMessage = string.Empty;
+
+            var layoutProvider = FindLayoutProvider();
+            if (!variableFlowActive && (layoutProvider == null || !layoutProvider.UsesVariableLayout))
+            {
+                layoutValid.Value = true;
+                activeGeneratorMask.Value = 0;
+                generatorsRequired.Value = 0;
+                generatorsRunning.Value = 0;
+                if (layoutProvider != null)
+                {
+                    layoutProvider.ServerEnsureLayout(Array.Empty<GeneratorCandidateInfo>());
+                    matchSeed.Value = layoutProvider.ActiveSeed;
+                }
+                return;
+            }
+
+            variableFlowActive = true;
+            if (generator != null) generator.ServerSetFuseHubMode(true);
+            var infos = CollectGeneratorCandidates(generatorCandidates, out int nullCount);
+            if (nullCount > 0)
+                Debug.LogWarning($"[LabMission] generatorCandidates contiene {nullCount} entrada(s) nula(s); se preservan los índices originales del arreglo.");
+
+            if (generatorCandidates.Length > 31)
+            {
+                layoutValid.Value = false;
+                activeGeneratorMask.Value = 0;
+                generatorsRequired.Value = requiredGenerators;
+                layoutErrorMessage = $"Demasiados generadores candidatos ({generatorCandidates.Length}): el máximo admitido por la máscara es 31.";
+            }
+            else if (layoutProvider != null)
+            {
+                bool ok = layoutProvider.ServerEnsureLayout(infos);
+                matchSeed.Value = layoutProvider.ActiveSeed;
+                int expected = ok ? Math.Max(1, layoutProvider.RequiredGeneratorCount) : requiredGenerators;
+                int mask = ok ? layoutProvider.ActiveGeneratorMask : 0;
+                bool maskConsistent = ok && MaskMatchesNonNullCandidates(generatorCandidates, mask, expected);
+                layoutValid.Value = maskConsistent;
+                activeGeneratorMask.Value = maskConsistent ? mask : 0;
+                generatorsRequired.Value = expected;
+                layoutErrorMessage = maskConsistent
+                    ? layoutProvider.LastLayoutError
+                    : (!ok ? layoutProvider.LastLayoutError : "La máscara de generadores no coincide con índices válidos no nulos.");
+            }
+            else
+            {
+                int seed = UnityEngine.Random.Range(int.MinValue, int.MaxValue);
+                matchSeed.Value = seed;
+                var pickedOriginalIndices = PickGeneratorsFallback(infos, requiredGenerators, seed);
+                int mask = 0;
+                for (int i = 0; i < pickedOriginalIndices.Count; i++) mask |= 1 << pickedOriginalIndices[i];
+                bool ok = pickedOriginalIndices.Count == requiredGenerators && MaskMatchesNonNullCandidates(generatorCandidates, mask, requiredGenerators);
+                layoutValid.Value = ok;
+                activeGeneratorMask.Value = ok ? mask : 0;
+                generatorsRequired.Value = requiredGenerators;
+                if (!ok) layoutErrorMessage = $"No hay suficientes generadores candidatos válidos ({infos.Count}/{requiredGenerators}).";
+            }
+
+            ApplyGeneratorMask();
+
+            if (!layoutValid.Value)
+            {
+                Debug.LogError($"[LabMission] No se puede iniciar la partida: {layoutErrorMessage}");
+                stage.Value = MissionStage.LayoutError;
+            }
+        }
+
+        private void ApplyGeneratorMask()
+        {
+            if (generatorCandidates == null) return;
+            int mask = layoutValid.Value ? activeGeneratorMask.Value : 0;
+            for (int i = 0; i < generatorCandidates.Length; i++)
+            {
+                var g = generatorCandidates[i];
+                if (g == null) continue;
+                bool active = (mask & (1 << i)) != 0;
+                g.ServerSetCandidateActive(active);
+            }
+        }
+
+        private static IMissionLayoutProvider FindLayoutProvider()
+        {
+            foreach (var behaviour in FindObjectsByType<MonoBehaviour>())
+                if (behaviour is IMissionLayoutProvider provider) return provider;
+            return null;
+        }
+
+        private static List<int> PickGeneratorsFallback(List<GeneratorCandidateInfo> infos, int count, int seed)
+        {
+            var result = new List<int>();
+            if (infos.Count < count || count <= 0) return result;
+            var rng = new System.Random(seed);
+            var pool = new List<int>(infos.Count);
+            for (int i = 0; i < infos.Count; i++) pool.Add(infos[i].Index);
+            for (int i = pool.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (pool[i], pool[j]) = (pool[j], pool[i]);
+            }
+            for (int i = 0; i < count; i++) result.Add(pool[i]);
+            return result;
         }
 
         private void OnStage(MissionStage previous, MissionStage current)
@@ -82,10 +288,17 @@ namespace SomethingWaits.Missions
 
         private void OnStarted()
         {
+            if (!layoutValid.Value) return;
             startedAt = Time.time;
             entryGate.ServerSetOpen(true);
             var session = NetworkManager.GetComponent<SessionService>();
             if (session != null) session.SetPhase(SessionPhase.InMatch);
+        }
+
+        private void OnExtractionRequested()
+        {
+            if (!IsPowered) return;
+            elevator.ServerCall();
         }
 
         private void Update()
@@ -104,6 +317,14 @@ namespace SomethingWaits.Missions
                 if (!known || !vitals.IsDowned || vitals.WillRecover) standing++;
                 if (elevator.Contains(client.PlayerObject.transform.position)) inside++;
                 if (client.PlayerObject.TryGetComponent(out ICarriesObjective carrier) && carrier.CarriesObjective) fuse = true;
+                if (client.PlayerObject.TryGetComponent(out IMissionItemCarrier missionCarrier))
+                {
+                    var roles = missionCarrier.CarriedRoles;
+                    if ((roles & MissionItemRole.RedKeycard) != 0) redKeycardAcquired = true;
+                    if ((roles & MissionItemRole.BlackKeycard) != 0) blackKeycardAcquired = true;
+                    if ((roles & MissionItemRole.Credential) != 0) credentialAcquired = true;
+                    if ((roles & MissionItemRole.Fuse) != 0) fuse = true;
+                }
             }
             Set(playersTotal, living);
             Set(playersInside, inside);
@@ -111,21 +332,80 @@ namespace SomethingWaits.Missions
             if (present == 0 || standing > 0) allDownSince = -1f;
             else if (allDownSince < 0f) allDownSince = Time.time;
 
+            bool fuseInstalled = generator != null && generator.HasFuse;
+            int runningCount = 0;
+            if (variableFlowActive)
+            {
+                byte cMask = (byte)((blackKeycardAcquired ? 1 : 0) | (credentialAcquired ? 2 : 0));
+                if (credentialsMask.Value != cMask) credentialsMask.Value = cMask;
+                if (fuseInstalled && !fusePropagatedToGenerators)
+                {
+                    fusePropagatedToGenerators = true;
+                    PropagateFuseToActiveGenerators();
+                }
+                runningCount = CountRunningActiveGenerators(out int pendingPb, out int pendingP1);
+                Set(generatorsRunning, runningCount);
+                byte packedFloors = (byte)((Mathf.Clamp(pendingPb, 0, 15)) | (Mathf.Clamp(pendingP1, 0, 15) << 4));
+                if (pendingFloorSummary.Value != packedFloors) pendingFloorSummary.Value = packedFloors;
+                if (fuseInstalled && generatorsRequired.Value > 0 && runningCount >= generatorsRequired.Value && generator != null && !generator.IsPowered)
+                    generator.ServerForcePowered();
+            }
+
             var next = MissionModel.Evaluate(new MissionFacts
             {
                 Started = entryConsole.IsActivated,
                 FuseCarried = fuse,
-                FuseInstalled = generator.HasFuse,
-                Powered = generator.IsPowered,
+                FuseInstalled = fuseInstalled,
+                Powered = variableFlowActive
+                    ? (fuseInstalled && generatorsRequired.Value > 0 && runningCount >= generatorsRequired.Value)
+                    : (generator != null && generator.IsPowered),
                 SystemsRestored = systems.All(s => s.IsActivated),
                 ExtractionActivated = extractionConsole.IsActivated,
                 ElevatorOpen = elevator.State is ElevatorState.Open or ElevatorState.Closing,
                 Escaped = escaped,
                 EveryoneDowned = allDownSince >= 0f && Time.time - allDownSince >= defeatSeconds,
+                UseVariableFlow = variableFlowActive,
+                LayoutFailed = !layoutValid.Value,
+                RedKeycardAcquired = redKeycardAcquired,
+                BlackKeycardAcquired = blackKeycardAcquired,
+                CredentialAcquired = credentialAcquired,
+                ActiveGeneratorsRunning = runningCount,
+                RequiredGenerators = generatorsRequired.Value,
             });
             if (next == stage.Value) return;
             if (MissionModel.IsOver(next)) elapsed.Value = Time.time - startedAt;
             stage.Value = next;
+        }
+
+        private void PropagateFuseToActiveGenerators()
+        {
+            if (generatorCandidates == null) return;
+            int mask = activeGeneratorMask.Value;
+            for (int i = 0; i < generatorCandidates.Length; i++)
+            {
+                if ((mask & (1 << i)) == 0) continue;
+                var g = generatorCandidates[i];
+                if (g != null) g.ServerEnableByExternalFuse();
+            }
+        }
+
+        private int CountRunningActiveGenerators(out int pendingPb, out int pendingP1)
+        {
+            pendingPb = 0;
+            pendingP1 = 0;
+            if (generatorCandidates == null) return 0;
+            int mask = activeGeneratorMask.Value;
+            int count = 0;
+            for (int i = 0; i < generatorCandidates.Length; i++)
+            {
+                if ((mask & (1 << i)) == 0) continue;
+                var g = generatorCandidates[i];
+                if (g == null || !g.IsCandidateActive) continue;
+                if (g.IsPowered) count++;
+                else if (g.FloorIndex <= 0) pendingPb++;
+                else pendingP1++;
+            }
+            return count;
         }
 
         /// <summary>Cierra con todos dentro; si alguien sale mientras se cierran las puertas, las vuelve a abrir.</summary>

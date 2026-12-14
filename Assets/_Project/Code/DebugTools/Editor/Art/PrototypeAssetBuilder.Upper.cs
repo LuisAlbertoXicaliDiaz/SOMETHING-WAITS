@@ -126,7 +126,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         // ---------------- Salas ----------------
 
-        private static void BuildUpperFloor(NetworkGenerator generator)
+        private static void BuildUpperFloor(MonoBehaviour generator)
         {
             LabDoor("Puerta_A-Escalera", V(6f, 0f, -23.3f), -90f, 1.2f, 100f);
             LabDoor("Puerta_I-Escalera", V(30f, 0f, 0.9f), -90f, 1.2f, 100f);
@@ -135,10 +135,11 @@ namespace SomethingWaits.DebugTools.Editor
             LabDoor("Puerta_Alta_Pasillo", U(18.4f, -14f), 0f, 1.2f, -100f);
             LabDoor("Puerta_Alta_Quirofano-Nido", U(25.4f, -14f), 0f, 1.2f, -100f);
             LabDoor("Puerta_Alta_Deposito", U(18f, -9.7f), -90f, 1.4f, -100f);
-            LabDoor("Puerta_Alta_Observacion", U(18f, 2.4f), -90f, 1.2f, -100f);
-            LabDoor("Puerta_Alta_Deposito-Observacion", U(8.4f, -4f), 0f, 1.2f, -100f);
+            WithKey(LabDoor("Puerta_Alta_Observacion", U(18f, 2.4f), -90f, 1.2f, -100f, locked: true));
+            WithKey(LabDoor("Puerta_Alta_Deposito-Observacion", U(8.4f, -4f), 0f, 1.2f, -100f, locked: true));
             LabDoor("Puerta_Alta_Escalera_Este", U(30f, 0.9f), -90f, 1.2f, -100f);
-            WithKey(LabDoor("Puerta_Alta_Direccion", U(25.4f, 3f), 0f, 1.2f, -100f, locked: true));
+            // Zona final: requiere Tarjeta negra + Credencial juntas.
+            WithLock(LabDoor("Puerta_Alta_Direccion", U(25.4f, 3f), 0f, 1.2f, -100f, locked: true), blackKeyItem, consume: false, credentialItem);
 
             BuildStairwells(generator);
             BuildReception(generator);
@@ -160,16 +161,21 @@ namespace SomethingWaits.DebugTools.Editor
             Hide("Taquilla_Alta_Cruce", HidingKind.Locker, U(24.2f, -1.5f), 180f);
         }
 
-        /// <summary>La misma llave abre el atajo del almacén y el despacho de dirección, y no se gasta.</summary>
-        private static void WithKey(NetworkDoor door)
+        /// <summary>La Tarjeta roja abre atajo de almacén y zonas de seguridad sin gastarse.</summary>
+        private static void WithKey(NetworkDoor door) => WithLock(door, keyItem, consume: false);
+
+        /// <summary>Añade cerradura simple o compuesta (tarjeta, herramienta o tarjeta negra + credencial).</summary>
+        private static void WithLock(NetworkDoor door, ItemDefinition primary, bool consume, params ItemDefinition[] additional)
         {
             var keyLock = door.gameObject.AddComponent<KeyLock>();
             SetRef(keyLock, "catalog", catalog);
-            SetRef(keyLock, "key", keyItem);
-            SetBool(keyLock, "consumeKey", false);
+            SetRef(keyLock, "key", primary);
+            if (additional != null && additional.Length > 0)
+                SetArray(keyLock, "additionalKeys", additional);
+            SetBool(keyLock, "consumeKey", consume);
         }
 
-        private static void BuildStairwells(NetworkGenerator generator)
+        private static void BuildStairwells(MonoBehaviour generator)
         {
             var m = new PropMesh();
             H.BodyBag(m.At(V(10.4f, 0f, -18.6f), 86f), 0f);
@@ -198,7 +204,7 @@ namespace SomethingWaits.DebugTools.Editor
             EmergencyLight("Emergencia_Escalera_Este", V(35.82f, 2.5f, 1.6f), Vector3.left, generator);
         }
 
-        private static void BuildReception(NetworkGenerator generator)
+        private static void BuildReception(MonoBehaviour generator)
         {
             var m = new PropMesh();
             P.Desk(m.At(U(16.0f, -18.6f), 0f), 2.8f);
@@ -233,7 +239,7 @@ namespace SomethingWaits.DebugTools.Editor
             EmergencyLight("Emergencia_Alta_1", U(15.2f, 2.5f, -23.82f), Vector3.forward, generator);
         }
 
-        private static void BuildSurgery(NetworkGenerator generator)
+        private static void BuildSurgery(MonoBehaviour generator)
         {
             var m = new PropMesh();
             H.OperatingTable(m.At(U(25f, -18.8f), 90f));
@@ -277,7 +283,7 @@ namespace SomethingWaits.DebugTools.Editor
             EmergencyLight("Emergencia_Quirofano", U(20.18f, 2.5f, -16.6f), Vector3.right, generator);
         }
 
-        private static void BuildMorgue(NetworkGenerator generator)
+        private static void BuildMorgue(MonoBehaviour generator)
         {
             var m = new PropMesh();
             H.MorgueDrawers(m.At(U(9.2f, -13.47f), 180f), 3);
@@ -316,7 +322,7 @@ namespace SomethingWaits.DebugTools.Editor
             EmergencyLight("Emergencia_Deposito", U(17.82f, 2.5f, -12.4f), Vector3.left, generator);
         }
 
-        private static void BuildWard(NetworkGenerator generator)
+        private static void BuildWard(MonoBehaviour generator)
         {
             var m = new PropMesh();
             // Cabina de observación tras un cristal.
@@ -360,7 +366,7 @@ namespace SomethingWaits.DebugTools.Editor
             EmergencyLight("Emergencia_Observacion", U(6.18f, 2.6f, 7.6f), Vector3.right, generator);
         }
 
-        private static void BuildUpperCorridors(NetworkGenerator generator)
+        private static void BuildUpperCorridors(MonoBehaviour generator)
         {
             var m = new PropMesh();
             H.Wheelchair(m.At(U(20.3f, 6.2f), 172f));
@@ -402,7 +408,7 @@ namespace SomethingWaits.DebugTools.Editor
             EmergencyLight("Emergencia_Alta_Cruce", U(29.82f, 2.5f, -0.6f), Vector3.left, generator);
         }
 
-        private static void BuildNest(NetworkGenerator generator)
+        private static void BuildNest(MonoBehaviour generator)
         {
             var m = new PropMesh();
             // Orientadas con la pared en su +Z.
@@ -426,7 +432,7 @@ namespace SomethingWaits.DebugTools.Editor
             CeilingLamp("Luz_Nido", U(25.8f, WallHeight, -8.4f), 90f, generator, new Color(1f, 0.74f, 0.60f), 5.12f, shadows: true, flicker: 0.75f);
         }
 
-        private static void BuildDirector(NetworkGenerator generator)
+        private static void BuildDirector(MonoBehaviour generator)
         {
             var m = new PropMesh();
             P.Desk(m.At(U(26.4f, 8.0f), 180f), 2.8f);

@@ -72,6 +72,9 @@ namespace SomethingWaits.Creatures.Core
         [Tooltip("Medio ángulo de la vista de una persona.")]
         [Range(0f, 90f)] public float ObserverHalfAngle = 48f;
 
+        [Header("Adaptación en partida (se olvida al acabar, D-10)")]
+        public AdaptationSettings Adaptation = AdaptationSettings.Default;
+
         /// <summary>Su cuerpo está donde su cabeza y no sobre el suelo que pisa: así se comprueba si una luz le da (las que van por el techo).</summary>
         public virtual bool BodyFollowsHead => false;
 

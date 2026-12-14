@@ -43,6 +43,18 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Segundos que se alarga el aviso: lo que tarda la red en enseñárselo a la presa y en traer su respuesta. Lo fija el host.</summary>
         public float LatencyGrace { get; set; }
 
+        /// <summary>Memoria de adaptación local de esta partida (D-10: nace vacía con cada cerebro).</summary>
+        public CreatureAdaptationMemory Adaptation { get; private set; }
+
+        protected void InitAdaptation(CreatureDefinition definition, CreatureHabitat habitat)
+        {
+            var settings = definition != null ? definition.Adaptation : AdaptationSettings.Default;
+            Adaptation = new CreatureAdaptationMemory(settings, habitat);
+        }
+
+        /// <summary>Reinicia la memoria aprendida durante la partida.</summary>
+        public void ResetAdaptation() => Adaptation?.Reset();
+
         /// <summary>
         /// Preparando el golpe: avanza y corrige al principio, y se para en seco antes de soltarlo.
         /// Devuelve true cuando toca golpear.
@@ -61,6 +73,7 @@ namespace SomethingWaits.Creatures.Core
         public void Tick(float dt, in Percepts percepts)
         {
             SecondsInState += dt;
+            Adaptation?.Observe(dt, percepts);
             Think(dt, percepts);
         }
 

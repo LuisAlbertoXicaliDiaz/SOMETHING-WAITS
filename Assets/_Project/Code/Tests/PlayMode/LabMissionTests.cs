@@ -46,32 +46,74 @@ namespace SomethingWaits.Tests.PlayMode
             {
                 Assert.AreEqual(MissionStage.Briefing, Mission.Stage);
                 Assert.AreEqual(SessionPhase.Lobby, session.Phase);
+                Assert.IsTrue(Mission.LayoutValid, $"Distribución inválida: {Mission.LayoutErrorMessage}");
+                Assert.AreEqual(3, Mission.GeneratorsRequired);
 
                 yield return Use(new Vector3(2.5f, 0.05f, -25.6f), Mission.EntryConsole);
-                yield return Until(() => Mission.Stage == MissionStage.FindFuse, 2f);
+                yield return Until(() => Mission.Stage == MissionStage.FindRedKeycard, 2f);
                 Assert.AreEqual(SessionPhase.InMatch, session.Phase, "Al empezar ya no entran jugadores nuevos");
                 Assert.IsTrue(Find<NetworkDoor>("Puerta_Acceso").IsOpen);
 
-                yield return Use(new Vector3(-17.4f, 0.05f, 8.9f), Find<NetworkPickup>("Objeto_Fusible"));
+                // 1. Recoge Tarjeta roja -> pasa a buscar credenciales.
+                var redCard = FindPickupByRole(MissionItemRole.RedKeycard);
+                Assert.IsNotNull(redCard, "Debe existir Tarjeta roja en la escena");
+                yield return PickupItem(redCard);
+                yield return Until(() => Mission.Stage == MissionStage.FindCredentials, 2f);
+
+                // 2. Recoge Tarjeta negra y Credencial -> abre Dirección (cerradura compuesta) y pasa a buscar fusible.
+                var blackCard = FindPickupByRole(MissionItemRole.BlackKeycard);
+                var credential = FindPickupByRole(MissionItemRole.Credential);
+                Assert.IsNotNull(blackCard, "Debe existir Tarjeta negra");
+                Assert.IsNotNull(credential, "Debe existir Credencial");
+
+                // Sin llevar ambas credenciales, Puerta_Alta_Direccion permanece cerrada.
+                yield return PickupItem(blackCard);
+                var finalDoor = Find<NetworkDoor>("Puerta_Alta_Direccion");
+                yield return TeleportLocal(finalDoor.DoorwayCenter + Vector3.back * 1.1f);
+                Assert.AreEqual(InteractionResult.Locked, finalDoor.ServerTryInteract(LocalClientId), "Una sola credencial no debe abrir Dirección");
+
+                // Libera un hueco si hace falta (suelta batería inicial) para recoger Credencial y probar la cerradura compuesta.
+                DropBatteryIfFull();
+                yield return PickupItem(credential);
+                yield return Until(() => Mission.Stage == MissionStage.FindFuse, 2f);
+
+                yield return Use(finalDoor.DoorwayCenter + Vector3.back * 1.1f, finalDoor);
+                Assert.IsFalse(finalDoor.IsLocked, "Tarjeta negra + Credencial deben abrir la zona final");
+
+                // 3. Recoge el Fusible en la zona final y lo entrega en el concentrador de Zona E.
+                DropNonObjectiveIfFull();
+                var fuse = FindPickupByRole(MissionItemRole.Fuse);
+                Assert.IsNotNull(fuse, "Debe existir Fusible");
+                yield return PickupItem(fuse);
                 yield return Until(() => Mission.Stage == MissionStage.DeliverFuse, 2f);
 
                 yield return Use(new Vector3(10.5f, 0.05f, 6.5f), Mission.Generator);
-                yield return Until(() => Mission.Stage == MissionStage.StartGenerator, 2f);
+                yield return Until(() => Mission.Stage == MissionStage.ActivateGenerators, 2f);
                 Assert.IsFalse(Inventory.CarriesObjective, "El fusible se gasta al colocarlo");
-                yield return new WaitForSeconds(0.5f);
-                Assert.AreEqual(InteractionResult.Ok, Mission.Generator.ServerTryInteract(LocalClientId));
-                yield return Until(() => Mission.Stage == MissionStage.RestoreSystems, 6f);
-                yield return TeleportLocal(new Vector3(14f, 0.05f, 24.4f));
-                Assert.AreEqual(InteractionResult.NoPower, Mission.ExtractionConsole.ServerTryInteract(LocalClientId), "Faltan los sistemas");
-                Assert.AreEqual(3, Mission.Systems.Length);
                 StringAssert.Contains("0/3", Mission.Objective);
-                foreach (var s in Mission.Systems)
-                {
-                    StringAssert.Contains(s.DisplayName, Mission.Objective);
-                    yield return Use(s.transform.position - s.transform.forward + Vector3.up * 0.05f, s);
-                }
-                yield return Until(() => Mission.Stage == MissionStage.ActivateExtraction, 2f);
 
+                // 4. Comprueba que exactamente 3 generadores candidatos están activos y los arranca todos.
+                var activeGens = Mission.GeneratorCandidates.Where(g => g != null && g.IsCandidateActive).ToArray();
+                var inactiveGens = Mission.GeneratorCandidates.Where(g => g != null && !g.IsCandidateActive).ToArray();
+                Assert.AreEqual(3, activeGens.Length, "El host debe activar exactamente 3 generadores");
+                Assert.GreaterOrEqual(inactiveGens.Length, 1, "Debe haber candidatos inactivos");
+
+                // Un generador inactivo no puede arrancarse.
+                yield return TeleportLocal(NearInteractable(inactiveGens[0]));
+                Assert.AreEqual(InteractionResult.NotAllowed, inactiveGens[0].ServerTryInteract(LocalClientId));
+
+                // Sin los 3 generadores, Contención y Extracción siguen sin energía.
+                yield return TeleportLocal(new Vector3(14f, 0.05f, 24.4f));
+                Assert.AreEqual(InteractionResult.NoPower, Mission.ExtractionConsole.ServerTryInteract(LocalClientId));
+
+                for (int i = 0; i < activeGens.Length; i++)
+                {
+                    yield return Use(NearInteractable(activeGens[i]), activeGens[i]);
+                }
+                yield return Until(() => Mission.Stage == MissionStage.ActivateExtraction, 8f);
+                Assert.IsTrue(Mission.IsPowered, "La luz y la energía se restauran al activar los 3 generadores");
+
+                // 5. Cruza Contención, llama al ascensor y escapa.
                 yield return Use(new Vector3(0f, 0.05f, 12.8f), Find<NetworkDoor>("Puerta_Contencion"));
                 Assert.IsTrue(Find<NetworkDoor>("Puerta_Contencion").IsOpen);
 
@@ -87,7 +129,8 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.AreEqual(ElevatorState.Departed, Mission.Elevator.State);
                 CollectionAssert.AreEqual(new[]
                 {
-                    MissionStage.FindFuse, MissionStage.DeliverFuse, MissionStage.StartGenerator, MissionStage.RestoreSystems, MissionStage.ActivateExtraction,
+                    MissionStage.FindRedKeycard, MissionStage.FindCredentials, MissionStage.FindFuse,
+                    MissionStage.DeliverFuse, MissionStage.ActivateGenerators, MissionStage.ActivateExtraction,
                     MissionStage.WaitForElevator, MissionStage.Gather, MissionStage.Completed,
                 }, changes);
             }
@@ -95,6 +138,46 @@ namespace SomethingWaits.Tests.PlayMode
             {
                 LabMission.StageChanged -= Record;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator MultipleSeedsVaryLocationsAndGeneratorsWithoutSoftlocks()
+        {
+            yield return WaitGrounded();
+            var scatter = Object.FindAnyObjectByType<ItemScatter>();
+            Assert.IsNotNull(scatter, "Lab_01 debe tener ItemScatter");
+            Assert.Greater(scatter.Spots.Count, 50, "Debe haber puntos reales en las salas del laboratorio");
+
+            var candidates = LabMission.CollectGeneratorCandidates(Mission.GeneratorCandidates, out int nulls);
+            Assert.Zero(nulls);
+            Assert.AreEqual(6, candidates.Count);
+
+            var itemSpecs = new List<MissionItemSpec>();
+            for (int i = 0; i < scatter.Items.Count; i++)
+            {
+                var p = scatter.Items[i];
+                var role = p.InitialRole;
+                itemSpecs.Add(new MissionItemSpec(i, role, (role & MissionItemRole.MandatoryRoles) != 0, MissionItemSpec.DefaultGrants(role)));
+            }
+            var spotCandidates = scatter.Spots.Select((s, i) => new SpotCandidate(
+                string.IsNullOrEmpty(s.Id) ? $"{s.Zone}_{i}" : s.Id,
+                s.Zone, s.Floor, s.Surface, s.Position, s.RequiredAccess, s.AllowedRoles, s.NearGenerator)).ToList();
+
+            var rules = MissionLayoutRules.Default;
+            var redZones = new HashSet<string>();
+            var genMasks = new HashSet<int>();
+            for (int seed = 10; seed < 40; seed++)
+            {
+                var res = MissionLayoutPlan.Generate(itemSpecs, spotCandidates, candidates, rules, seed);
+                Assert.IsTrue(res.IsValid, $"Semilla {seed} falló en Lab_01 real: {res.ErrorMessage}");
+                Assert.AreEqual(3, res.ActiveGeneratorIndices.Length);
+                Assert.IsTrue(LabMission.MaskMatchesNonNullCandidates(Mission.GeneratorCandidates, res.ActiveGeneratorMask, 3));
+                int redIdx = itemSpecs.FindIndex(x => x.Role == MissionItemRole.RedKeycard);
+                redZones.Add(spotCandidates[res.ItemSpotIndices[redIdx]].Zone);
+                genMasks.Add(res.ActiveGeneratorMask);
+            }
+            Assert.GreaterOrEqual(redZones.Count, 3, "La tarjeta roja debe variar de sala entre semillas");
+            Assert.GreaterOrEqual(genMasks.Count, 4, "Los 3 generadores activos deben variar entre partidas");
         }
 
         [UnityTest]
@@ -159,11 +242,11 @@ namespace SomethingWaits.Tests.PlayMode
         {
             yield return WaitGrounded();
             yield return Use(new Vector3(2.5f, 0.05f, -25.6f), Mission.EntryConsole);
-            yield return Use(new Vector3(-17.4f, 0.05f, 8.9f), Find<NetworkPickup>("Objeto_Fusible"));
+            yield return PickupItem(FindPickupByRole(MissionItemRole.Fuse));
             yield return Until(() => Mission.Stage == MissionStage.DeliverFuse, 2f);
             int slot = Enumerable.Range(0, Inventory.Capacity).First(i => Inventory.Catalog.Get(Inventory.GetItem(i))?.Kind == ItemKind.Objective);
             Assert.IsNotNull(Inventory.ServerDrop(slot));
-            yield return Until(() => Mission.Stage == MissionStage.FindFuse, 2f);
+            yield return Until(() => Mission.Stage is MissionStage.FindFuse or MissionStage.FindRedKeycard or MissionStage.FindCredentials, 2f);
         }
 
         [UnityTest]
@@ -188,21 +271,25 @@ namespace SomethingWaits.Tests.PlayMode
             yield return Frames(3);
             var inventory = go.GetComponent<PlayerInventory>();
             var catalog = inventory.Catalog;
-            int fuse = Enumerable.Range(1, 8).First(id => catalog.Get(id) != null && catalog.Get(id).Kind == ItemKind.Objective);
+            int fuse = Enumerable.Range(1, 12).First(id => catalog.Get(id) != null && catalog.Get(id).Kind == ItemKind.Objective);
+            int tool = Enumerable.Range(1, 12).First(id => catalog.Get(id) != null && catalog.Get(id).Kind == ItemKind.Tool);
             Assert.GreaterOrEqual(inventory.ServerTryAdd(fuse), 0);
-            int before = Fuses();
+            Assert.GreaterOrEqual(inventory.ServerTryAdd(tool), 0);
+            int beforeFuses = CountSpawned(ItemKind.Objective);
+            int beforeTools = CountSpawned(ItemKind.Tool);
             go.GetComponent<NetworkObject>().Despawn();
             yield return Frames(3);
-            Assert.AreEqual(before + 1, Fuses(), "El fusible debe quedar en el suelo");
+            Assert.AreEqual(beforeFuses + 1, CountSpawned(ItemKind.Objective), "El fusible debe quedar en el suelo sin duplicarse");
+            Assert.AreEqual(beforeTools + 1, CountSpawned(ItemKind.Tool), "Las herramientas críticas también deben quedar en el suelo");
 
-            static int Fuses() => Object.FindObjectsByType<NetworkPickup>().Count(p => p.IsSpawned && p.Item != null && p.Item.Kind == ItemKind.Objective);
+            static int CountSpawned(ItemKind kind) => Object.FindObjectsByType<NetworkPickup>().Count(p => p.IsSpawned && p.Item != null && p.Item.Kind == kind);
         }
 
         [UnityTest]
         public IEnumerator LeavingResetsTheSceneAndANewMatchCanStart()
         {
             yield return WaitGrounded();
-            yield return Use(new Vector3(-17.4f, 0.05f, 8.9f), Find<NetworkPickup>("Objeto_Fusible"));
+            yield return PickupItem(FindPickupByRole(MissionItemRole.Fuse));
             var old = session;
             session.Leave();
             float end = Time.realtimeSinceStartup + 10f;
@@ -220,6 +307,53 @@ namespace SomethingWaits.Tests.PlayMode
             yield return Frames(20);
             Assert.IsNotNull(session.Network.LocalClient?.PlayerObject);
             Assert.IsTrue(Find<NetworkPickup>("Objeto_Fusible").IsSpawned, "El fusible vuelve a su sitio");
+        }
+
+        private NetworkPickup FindPickupByRole(MissionItemRole role) =>
+            Object.FindObjectsByType<NetworkPickup>().FirstOrDefault(p => p.IsSpawned && p.Item != null && p.Item.EffectiveRole == role);
+
+        private IEnumerator PickupItem(NetworkPickup pickup)
+        {
+            Assert.IsNotNull(pickup, "Objeto de misión no encontrado en la escena");
+            yield return Use(NearInteractable(pickup), pickup);
+        }
+
+        private void DropBatteryIfFull()
+        {
+            if (!Inventory.IsFull) return;
+            for (int i = 0; i < Inventory.Capacity; i++)
+            {
+                var def = Inventory.Catalog.Get(Inventory.GetItem(i));
+                if (def != null && def.Kind == ItemKind.Battery)
+                {
+                    Inventory.ServerDrop(i);
+                    return;
+                }
+            }
+        }
+
+        private void DropNonObjectiveIfFull()
+        {
+            if (!Inventory.IsFull) return;
+            for (int i = 0; i < Inventory.Capacity; i++)
+            {
+                var def = Inventory.Catalog.Get(Inventory.GetItem(i));
+                if (def != null && def.Kind is not (ItemKind.Objective or ItemKind.Flashlight))
+                {
+                    Inventory.ServerDrop(i);
+                    return;
+                }
+            }
+        }
+
+        private static Vector3 NearInteractable(NetworkInteractable target)
+        {
+            Vector3 at = target.transform.position;
+            float floorY = at.y > 2.5f ? 4.05f : 0.05f;
+            Vector3 probe = new(at.x, floorY, at.z);
+            if (UnityEngine.AI.NavMesh.SamplePosition(probe, out var hit, 2.2f, UnityEngine.AI.NavMesh.AllAreas))
+                return hit.position + Vector3.up * 0.05f;
+            return new Vector3(at.x, floorY, at.z) - target.transform.forward * 0.9f;
         }
 
         private IEnumerator Use(Vector3 from, NetworkInteractable target)

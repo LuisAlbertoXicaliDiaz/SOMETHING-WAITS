@@ -53,6 +53,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         private static ItemCatalog catalog;
         private static ItemDefinition flashlightItem, batteryItem, keyItem, fuseItem;
+        private static ItemDefinition screwdriverItem, crowbarItem, blackKeyItem, credentialItem;
 
         [MenuItem("SOMETHING WAITS/Prototipo/Regenerar assets")]
         public static void BuildAll()
@@ -103,12 +104,16 @@ namespace SomethingWaits.DebugTools.Editor
 
         private static ItemCatalog GetOrCreateCatalog()
         {
-            // Objetos de prueba del handoff 003 (§1.3): Linterna, Batería, Llave y Fusible.
-            // Son datos de PROTOTIPO generados: el orden fija los ids de red (1–4).
-            flashlightItem = WriteItem("Item_Linterna", "Linterna", ItemKind.Flashlight, new Color(0.22f, 0.24f, 0.28f), new Vector3(0.1f, 0.1f, 0.3f));
-            batteryItem = WriteItem("Item_Bateria", "Batería", ItemKind.Battery, new Color(0.95f, 0.80f, 0.22f), new Vector3(0.13f, 0.26f, 0.13f));
-            keyItem = WriteItem("Item_Llave", "Llave", ItemKind.Key, new Color(0.85f, 0.22f, 0.18f), new Vector3(0.32f, 0.07f, 0.14f));
-            fuseItem = WriteItem("Item_Fusible", "Fusible", ItemKind.Objective, new Color(0.30f, 0.80f, 0.75f), new Vector3(0.12f, 0.28f, 0.12f));
+            // Conserva los IDs 1–4 para compatibilidad (Linterna, Batería, Tarjeta roja/Llave, Fusible)
+            // y añade IDs 5–8 para la misión variable (Desarmador, Palanca, Tarjeta negra, Credencial).
+            flashlightItem = WriteItem("Item_Linterna", "Linterna", ItemKind.Flashlight, new Color(0.22f, 0.24f, 0.28f), new Vector3(0.1f, 0.1f, 0.3f), MissionItemRole.None);
+            batteryItem = WriteItem("Item_Bateria", "Batería", ItemKind.Battery, new Color(0.95f, 0.80f, 0.22f), new Vector3(0.13f, 0.26f, 0.13f), MissionItemRole.Battery);
+            keyItem = WriteItem("Item_Llave", "Tarjeta roja", ItemKind.Key, new Color(0.85f, 0.22f, 0.18f), new Vector3(0.32f, 0.07f, 0.14f), MissionItemRole.RedKeycard);
+            fuseItem = WriteItem("Item_Fusible", "Fusible", ItemKind.Objective, new Color(0.30f, 0.80f, 0.75f), new Vector3(0.12f, 0.28f, 0.12f), MissionItemRole.Fuse);
+            screwdriverItem = WriteItem("Item_Desarmador", "Desarmador", ItemKind.Tool, new Color(0.92f, 0.68f, 0.14f), new Vector3(0.08f, 0.06f, 0.30f), MissionItemRole.Screwdriver);
+            crowbarItem = WriteItem("Item_Palanca", "Palanca", ItemKind.Tool, new Color(0.75f, 0.18f, 0.16f), new Vector3(0.12f, 0.08f, 0.50f), MissionItemRole.Crowbar);
+            blackKeyItem = WriteItem("Item_TarjetaNegra", "Tarjeta negra", ItemKind.Key, new Color(0.14f, 0.15f, 0.18f), new Vector3(0.32f, 0.07f, 0.14f), MissionItemRole.BlackKeycard);
+            credentialItem = WriteItem("Item_Credencial", "Credencial", ItemKind.Credential, new Color(0.26f, 0.58f, 0.82f), new Vector3(0.24f, 0.06f, 0.30f), MissionItemRole.Credential);
 
             var cat = AssetDatabase.LoadAssetAtPath<ItemCatalog>(CatalogPath);
             if (cat == null)
@@ -116,13 +121,17 @@ namespace SomethingWaits.DebugTools.Editor
                 cat = ScriptableObject.CreateInstance<ItemCatalog>();
                 AssetDatabase.CreateAsset(cat, CatalogPath);
             }
-            SetArray(cat, "items", new Object[] { flashlightItem, batteryItem, keyItem, fuseItem });
+            SetArray(cat, "items", new Object[]
+            {
+                flashlightItem, batteryItem, keyItem, fuseItem,
+                screwdriverItem, crowbarItem, blackKeyItem, credentialItem,
+            });
             cat.AssignIds();
             EditorUtility.SetDirty(cat);
             return cat;
         }
 
-        private static ItemDefinition WriteItem(string file, string displayName, ItemKind kind, Color color, Vector3 size)
+        private static ItemDefinition WriteItem(string file, string displayName, ItemKind kind, Color color, Vector3 size, MissionItemRole role)
         {
             string path = $"{ItemFolder}/{file}.asset";
             var item = AssetDatabase.LoadAssetAtPath<ItemDefinition>(path);
@@ -134,6 +143,8 @@ namespace SomethingWaits.DebugTools.Editor
             var so = new SerializedObject(item);
             so.FindProperty("displayName").stringValue = displayName;
             so.FindProperty("kind").enumValueIndex = (int)kind;
+            var roleProp = so.FindProperty("missionRole");
+            if (roleProp != null) roleProp.intValue = (int)role;
             so.FindProperty("color").colorValue = color;
             so.FindProperty("size").vector3Value = size;
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -909,6 +920,19 @@ namespace SomethingWaits.DebugTools.Editor
                 return;
             }
             prop.floatValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetInt(Object target, string field, int value)
+        {
+            var so = new SerializedObject(target);
+            var prop = so.FindProperty(field);
+            if (prop == null)
+            {
+                Debug.LogError($"[PrototypeAssetBuilder] Campo '{field}' no encontrado en {target.GetType().Name}.");
+                return;
+            }
+            prop.intValue = value;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 

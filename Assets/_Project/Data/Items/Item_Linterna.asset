@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: SomethingWaits.Inventory::SomethingWaits.Inventory.ItemDefinition
   displayName: Linterna
   kind: 4
+  missionRole: 0
   color: {r: 0.22, g: 0.24, b: 0.28, a: 1}
   size: {x: 0.1, y: 0.1, z: 0.3}
   model: {fileID: 4196625425772415691, guid: 16118725e4a45174eaa461d62876a8d2, type: 3}

@@ -31,6 +31,7 @@ namespace SomethingWaits.Creatures.Observer
             Braking = 400f; // al mirarlo se para en seco
             Acceleration = 22f;
             nextSmother = d.SmotherCooldown * 0.5f;
+            InitAdaptation(d, habitat);
         }
 
         public override bool IsVeiled => clock < veiledUntil;
