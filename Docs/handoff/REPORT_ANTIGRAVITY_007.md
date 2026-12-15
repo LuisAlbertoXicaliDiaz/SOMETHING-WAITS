@@ -521,3 +521,205 @@ Se corrigieron los 8 hallazgos de la sección 15 conservando todo el trabajo pre
 - Comprobado: `DartSettings.asset` apunta al GUID de `DartSettings.cs.meta` con los mismos valores; `NetworkList.Dispose` de NGO 2.13 comprueba `IsCreated`, así que llamarlo en `IntroSequence.OnDestroy` no falla aunque NGO también lo libere.
 - Pruebas repetidas por Claude: EditMode (`PreyPatternsTests|PrefabMeshTests|SkipVoteTests|BrainTests|CreatureAdaptationTests|MatchSetupTests`) 119/119; PlayMode con gráficos (`DartTests|DoorSwingTests|IntroTests|HazardTests` y el conducto) 17/18, 1 omitida (`CaptureIntroAndNote`, necesita el editor con ventana).
 - Notas, sin cambiar nada: al despertar del dardo la criatura sigue en `Recover` el tiempo normal de recuperación, porque el cerebro no avanza mientras duerme; el guardián de movimiento deja 0,35 m de margen a un jugador dormido (solo comprueba lo horizontal).
+
+---
+
+## 19. Gateo en los conductos (Antigravity, 2026-12-15)
+
+Se sustituyó el giro global de 78° de `CreatureBodyPose` por una animación de gateo propia en el animador de cada criatura, leyendo `CreatureBodyPose.Amount` (0 a 1 en 0,35 s, calculado localmente desde `agent.IsCrawling` sin tráfico de red). No se tocaron escenas, prefabs, sonidos, cerebros ni navegación.
+
+### Cambios por archivo
+- **`CreatureBodyPose.cs`** (`Assets/_Project/Code/Creatures/Core/Runtime/CreatureBodyPose.cs:20-23, 86-102, 114-182`): eliminados el giro y la bajada de reptar; `Update()` actualiza `crawl` (`Amount`) antes de los animadores (orden 100) y `LateUpdate()` conserva intacto todo el aturdimiento (`stun`, dardo clavado, sonidos) mientras sigue midiendo `LastHeight` sobre los huesos reales.
+- **Trepador — `ClimberBody.cs`** (`Assets/_Project/Code/Creatures/Climber/ClimberBody.cs:49-59, 77-80, 89-95`): añadido `CanHang(state)` que devuelve `false` mientras `agent.IsCrawling`, evitando que se cuelgue del techo dentro del conducto.
+- **Trepador — `ClimberAnimator.cs`** (`Assets/_Project/Code/Creatures/Climber/ClimberAnimator.cs:13-25, 76-87, 98-105, 146-175`): baja el tronco pegado al suelo (`CrawlDrop = 0,34`), abre ligeramente las patas dentro del ancho del conducto, baja codos y rodillas mediante polos IK y mantiene su propio paso a tirones.
+- **Rastreador — `TrackerAnimator.cs`** (`Assets/_Project/Code/Creatures/Tracker/TrackerAnimator.cs:24-38, 106-125, 152-186, 208-235`): agazapado sobre sus cuatro patas (`CrawlCrouch = 0,36`), sin erguirse ni saltar, cuello bajo mirando al frente, patas más flexionadas y manos/pies en el suelo.
+- **Huésped — `GuestAnimator.cs`** (`Assets/_Project/Code/Creatures/Guest/GuestAnimator.cs:22-35, 81-98, 117-205`): mezcla suave a postura a cuatro patas (`CrawlHipsY = 0,46`, espalda horizontal `82°–84°`, cuello adelantado `68°/46°`, cabeza al frente `6°`), manos alternas en el suelo en diagonal con rodillas y pies apoyados detrás.
+- **Observador — `ObserverAnimator.cs`** (`Assets/_Project/Code/Creatures/Observer/ObserverAnimator.cs:24-39, 102-116, 124-213`): a cuatro patas (`CrawlHipsY = 0,48`, espalda horizontal `84°–85°`, cuello `62°`, cabeza `8°`), manos y rodillas en el suelo con paso alterno según velocidad, respetando `Frozen`, `OpenFace` y movimiento de ojos.
+- **Residente — `ResidentAnimator.cs`** (`Assets/_Project/Code/Creatures/Resident/ResidentAnimator.cs:13-28, 82-95, 100-220`): a cuatro patas (`CrawlHipsY = 0,44`, espalda `76°–80°`, cabeza al frente `8°`), puño grande y brazo consumido apoyados alternamente en el suelo con polos hacia atrás para no tocar las paredes, rodillas y pies detrás.
+- **Cabrío — `GoatAnimator.cs`** (`Assets/_Project/Code/Creatures/Goat/GoatAnimator.cs:13-29, 88-115, 118-241`): sobre manos y patas dobladas (`CrawlHipsY = 0,48`, espalda `78°–82°`, cuello `56°`, cabeza `20°` para llevar ambos cuernos bajo el techo), paso alterno con manos en el suelo y cañas de pezuñas horizontales atrás.
+- **Prueba ampliada — `CreatureTests.cs`** (`Assets/_Project/Code/Tests/PlayMode/CreatureTests.cs:79-90`): conservadas las capturas de Claude y añadidas tres aserciones por criatura dentro del conducto A–C: hueso más alto `< 1,1 m`, algún hueso de manos/pies en el suelo (`< 0,12 m`) y ningún hueso fuera de las paredes (`|x + 4| < 0,72 m`).
+
+### Resultados reales de las pruebas
+- **PlayMode `-Graphics` (`ItCrawlsThroughTheDuctAfterSomeone`):** `Passed | total 1 | pasan 1 | fallan 0 | omitidos 0`.
+- **PlayMode `-Graphics` (`EveryCreatureCollapsesWithTheDartStuck|ADartStopsTheCreatureForTenSeconds`):** `Passed | total 2 | pasan 2 | fallan 0 | omitidos 0`.
+- **EditMode (`BrainTests`):** `Passed | total 65 | pasan 65 | fallan 0 | omitidos 0`.
+
+### Revisión visual de las fotos nuevas (`BuildLogs/Captures/conducto_<criatura>_frente/lado.png`)
+- **Rastreador:** agazapado sobre las cuatro patas con manos y pies firmes en la chapa del suelo, boca abierta mirando al frente y lomo con púas bien por debajo del techo.
+- **Huésped:** a cuatro patas con manos y rodillas apoyadas en el suelo, espalda horizontal, bata cayendo sobre las piernas y cabeza adelantada mirando al frente con holgura clara bajo el techo.
+- **Observador:** a cuatro patas con brazos largos y rodillas apoyadas en el suelo, espalda horizontal y cabeza llena de ojos mirando al frente sin acercarse al techo ni a las paredes.
+- **Trepador:** en el suelo (ya no colgado del techo ni girado de lado), pegado a la chapa con las cuatro extremidades abiertas en araña, manos apoyadas y rodillas dentro del ancho y altura del conducto.
+- **Residente:** apoyado en su puño grande y en el brazo consumido sobre el suelo, rodillas y piernas detrás, joroba con tuberías/rejilla bien por debajo del techo y rostro mirando al frente.
+- **Cabrío:** manos ensangrentadas apoyadas en el suelo, patas de cabra dobladas atrás y cabeza mirando al frente con ambos cuernos (entero y roto) claramente por debajo del techo.
+
+### Pendiente de probar jugando
+- Transición visual en movimiento real al entrar y salir de los dos conductos (A–C y Taller–Bombas), verificando que la mezcla de 0,35 s y el ciclo alterno de paso se ven fluidos al perseguir a un jugador.
+- Verificación visual en cliente remoto (segunda instancia en red) al seguir una criatura por el conducto.
+- Revisar en juego si el Residente con la espalda jorobada o el Cabrío en curva de entrada rozan visualmente el marco al girar.
+
+### Git
+- Rama `gemini/pruebas`, sin commit ni push. Los tres materiales de ojos ensuciados por Unity (`CreatureEye.mat`, `GuestEye.mat`, `ObserverEye.mat`) se restauraron a `HEAD` con `git show`.
+
+---
+
+## 20. Agarrar dentro del conducto (Antigravity, 2026-12-15)
+
+### Causa raíz confirmada
+- En los prefabs, `senseOrigin` («Senses») se crea a altura de ojos de pie:
+  - **Huésped:** `y = 1,72 m` (`PrototypeAssetBuilder.Guest.cs:47, 62`)
+  - **Observador:** `y = 1,80 m` (`PrototypeAssetBuilder.Guest.cs:47, 91`)
+  - **Residente:** `y = 1,60 m` (`PrototypeAssetBuilder.Resident.cs:28`)
+  - **Cabrío:** `y = 1,80 m` (`PrototypeAssetBuilder.Goat.cs:27`)
+  - **Rastreador:** `y = 1,15 m` (`PrototypeAssetBuilder.Creature.cs:64`) — única por debajo del techo del conducto (`1,25 m` por dentro, losa en `y ≈ 1,31 m`).
+  - **Trepador:** `y = 0,72 m` colgado de `ClimberBody.lift` (`PrototypeAssetBuilder.Climber.cs:36-37`); mientras `lift` seguía alto o bajando al entrar, `senseOrigin` podía quedar por encima del techo.
+- Al ser `head.position.y > 1,25 m`, los rayos de `CreatureSenses.CanSee` (`CreatureSenses.cs:132-133`) y `Obstacles` (`CreatureSenses.cs:235-249`) salían por encima de la losa del conducto y tropezaban con el techo: la criatura no recibía `SeesPrey`, no iniciaba ataque y, si llegaba a `CreatureAgent.ResolveStrike` (`CreatureAgent.cs:589-599`), fallaba la comprobación `senses.CanSee(prey)`.
+- Comprobado también que `IsLaneBlocked`, `Mathf.Abs(to.y) < 1.5f` y `StrikeReach` no impedían el ataque dentro del conducto ni había que tocar prefabs ni cerebros.
+
+### Qué cambié
+- **`Assets/_Project/Code/Creatures/Core/Runtime/CreatureAgent.cs` (`L18-20`, `L50-51`, `L110`, `L131-132`, `L219`, `L252-279`):**
+  - Guardada la posición local original de `senseOrigin` en `Awake()` (`restSenseLocalPos`).
+  - Añadido `UpdateSenseHeight(float dt)` solo en el host (antes de `senses.IsObserved` y `senses.Sense`): mezcla suavemente `senseCrawl` (0 a 1 en `CrawlSenseBlend = 0,35 s`, igual que el gateo; inicializado a `1` en `OnNetworkSpawn` si ya nace dentro de un conducto) para bajar `senseOrigin` a como mucho `CrawlSenseHeight = 0,85 m` sobre los pies mientras `IsCrawling && !inDuct.Value`, y devolverlo a su altura original al salir.
+  - Para el Trepador (`senseOrigin.parent != transform`, colgado de `ClimberBody.lift`), conserva su posición local relativa y solo limita su altura mundial a `transform.position.y + 0,85 m` durante la entrada si `lift` aún está bajando.
+  - **Impacto en clientes:** ninguno; verificado que `senseOrigin` («Senses») es un `Transform` vacío sin renderers ni audio usado únicamente por `CreatureSenses` en el servidor (`CreatureAgent.cs:133`).
+  - Se conserva íntegra la comprobación `senses.CanSee(prey)` en `ResolveStrike()` sin dar información que no perciben.
+- **`Assets/_Project/Code/Tests/PlayMode/CreatureTests.cs` (`L129-156`):**
+  - Añadida la prueba parametrizada `EveryCreatureCanSeeAndStrikeInTheDuct` para las 6 criaturas (`rastreador`, `huesped`, `observador`, `trepador`, `residente`, `cabrio`): coloca al jugador agachado dentro del conducto A–C (`x = -4, z = -9,5`) y a la criatura detrás (`z = -12,0`), verificando `IsCrawling`, `LastPercepts.SeesPrey` y que su golpe derriba al jugador (`Vitals.IsDowned`).
+
+### Resultados reales de las pruebas
+- **PlayMode `-Graphics` (`ItCrawlsThroughTheDuctAfterSomeone|EveryCreatureCanSeeAndStrikeInTheDuct|CreatureTests|DartTests`):** `Passed | total 21 | pasan 21 | fallan 0 | omitidos 0` (las 6 criaturas ven y derriban dentro del conducto).
+- **EditMode (`BrainTests|SenseRulesTests`):** `Passed | total 69 | pasan 69 | fallan 0 | omitidos 0`.
+
+### Qué falta probar jugando
+- Persecución continua entrando desde fuera hacia dentro en ambos conductos (A–C y Taller–Bombas) para comprobar que la bajada de `0,35 s` de los sentidos encaja sin cortes de visión al cruzar el dintel.
+- Verificar en partida real cómo se siente esquivar o frenar con linterna al Observador y al Trepador dentro del conducto, y probarlo con un segundo jugador en red.
+
+### Git
+- Rama `gemini/pruebas`, sin commit ni push. Conservado el trabajo de la sección 19; restaurados los 3 materiales de ojos (`CreatureEye.mat`, `GuestEye.mat`, `ObserverEye.mat`) con `git show HEAD:<ruta>`.
+
+---
+
+## 21. Documentos de criaturas y propuesta de cinemática (Antigravity, 2026-12-15)
+
+### A) Documentos de criaturas añadidos al laboratorio
+Añadidos 6 documentos en `Assets/_Project/Code/DebugTools/Editor/Art/PrototypeAssetBuilder.Notes.cs:40-53` usando el sistema `ReadableNote` existente y regenerando `Lab_01.unity` únicamente mediante `PrototypeAssetBuilder.BuildLabOnly`. Cada documento está en una sala distinta que no tenía nota previa (nunca se ven dos notas a la vez), sin revelar qué criatura tocó en la partida (`D-07`), sin menciones al Imitador ni voces falsas (`C-03`, `C-06`) y solo con pistas reales verificadas en los `*Brain.cs` y `*Definition.cs`.
+
+1. **`Nota_Criatura_Rastreador`** — **Sala de Bombas (Zona I, planta baja)** · pared oeste `V(16.16, 1.5, -5.2)`, normal `+X`
+   - **Título:** *Expediente 01 · El Rastreador*
+   - **Texto:**
+     > Va a cuatro patas y caza por oído y olfato. Oye una carrera desde la otra sala y sigue tu rastro reciente por el suelo.
+     >
+     > Cruza un charco de agua para cortar la pista y muévete agachado. Si te metes en un conducto agachado, se agacha para seguirte o te espera en la otra boca.
+     >
+     > No entres en un escondite a su vista ni con la linterna encendida.
+
+2. **`Nota_Criatura_Huesped`** — **Vestuarios (Zona H, planta baja)** · pared norte `V(-11.4, 1.5, -15.16)`, normal `-Z`
+   - **Título:** *Nota de vigilancia · El Huésped*
+   - **Texto:**
+     > Alto, con bata blanca. Se asoma en silencio por esquinas y marcos antes de lanzarse.
+     >
+     > Si siempre huyes por el mismo pasillo o das vueltas al mismo mueble, aprende tu ruta e intenta cortarte el paso. Cambia de dirección para despistarlo.
+     >
+     > Abre los escondites donde te vea entrar o donde note luz, y entra a cuatro patas en los conductos agachados.
+
+3. **`Nota_Criatura_Observador`** — **Recepción (Planta alta)** · pared este `U(19.84, 1.5, -22.4)`, normal `-X`
+   - **Título:** *Hoja de observación · El Observador*
+   - **Texto:**
+     > Mientras alguien lo mira se queda quieto como una estatua. En cuanto apartas la vista, se acerca.
+     >
+     > Alúmbralo de cerca con la linterna para quemarlo y obligarlo a huir. Si lo vigilas a oscuras demasiado rato apaga las lámparas cercanas, y si aguantas la mirada mucho tiempo te rodea por la espalda al girarte.
+     >
+     > También gatea por los conductos agachados.
+
+4. **`Nota_Criatura_Trepador`** — **Nido / Sala infectada (Planta alta)** · pared este `U(29.84, 1.5, -11.4)`, normal `-X`
+   - **Título:** *Parte de seguridad · El Trepador*
+   - **Texto:**
+     > Camina pegado al techo y se adelanta para caer justo delante de ti. Si oyes pasos arriba o cae polvo, mira al techo y apártate.
+     >
+     > La luz directa de la linterna lo obliga a esquivar; si insistes, lo espantas. No te confíes en los conductos agachados: dentro baja al suelo y repta detrás de ti.
+
+5. **`Nota_Criatura_Residente`** — **Sala del Generador (Zona E, planta baja)** · pared oeste `V(2.16, 1.5, 1.5)`, normal `+X`
+   - **Título:** *Registro técnico · El Residente*
+   - **Texto:**
+     > Jorobado, con un brazo enorme. Toma una zona del edificio como suya: mientras falta la energía su territorio crece, y al volver la luz se encoge.
+     >
+     > Dentro oye hasta los pasos, cierra puertas cercanas y golpea lento pero brutal. Aunque te sigue unos metros fuera e incluso entra en conductos, si te alejas de su zona acaba rindiéndose y vuelve.
+
+6. **`Nota_Criatura_Cabrio`** — **Contención (Zona F, planta baja)** · pared este `V(5.84, 1.5, 22.4)`, normal `-X`
+   - **Título:** *Hoja de contención · El Cabrío*
+   - **Texto:**
+     > Antes de embestir rasca el suelo y se agacha. Corre en línea recta y no gira en seco: apártate a un lado o pon un mueble entre los dos para que frene y falle.
+     >
+     > Lo atrae el olor a sangre cuando alguien cae herido. Si te ve esconderte irá directo a sacarte, y también se mete a cuatro patas en los conductos.
+
+#### Pruebas ampliadas y resultados reales
+- Ampliado `Assets/_Project/Code/Tests/PlayMode/NotesAndWorkshopTests.cs:35-64` (`EveryNoteIsOnAWallAndCanBeRead`): comprueba las 19 notas totales, la presencia de las 6 `Nota_Criatura_*`, que el frente no choca con paredes ni muebles (`CheckSphere`), que ninguna tapa escondites (`>= 0,85 m`) ni puertas (`>= 1,0 m`), y que todas se alcanzan, apuntan y leen.
+- **PlayMode `-Graphics` (`NotesAndWorkshopTests|NavigationCoversTheLabAndRespectsLockedDoorsAndTheDuct`):** `Passed | total 6 | pasan 6 | fallan 0 | omitidos 0`.
+
+---
+
+### B) Propuesta para mejorar la cinemática de inicio (SOLO PROPUESTA, sin implementar)
+
+**Estado actual comprobado:** `IntroSequence.cs` dura 17 s (`1 s` + `3 × 4 s` + `4 s`), `IntroHud.cs` pinta una pantalla negra fija tapando por completo la cámara en primera persona y solo suena un golpe lejano (`ProceduralSounds.DistantClang`) al empezar. La votación unánime (`SkipVote.cs`, `Enter` / `B` / `○`) es autoritativa del host y funciona bien.
+
+Mejoras propuestas, ordenadas por importancia:
+
+1. **Planos reales del laboratorio en lugar de pantalla negra fija**
+   - **Qué cambia:** sustituir el fondo negro opaco de `IntroHud` por 3 planos lentos y oscuros del laboratorio (p. ej. pasillo de Seguridad con luz de emergencia, cápsulas de Criogenia y la esclusa/compuerta de acceso) dirigidos localmente desde `IntroSequence.Elapsed` con un velo oscuro suave para que el texto siga siendo legible. Nunca muestra criaturas (`D-07`) ni los objetos sorteados de esa semilla.
+   - **Archivos:** nuevo componente local `Assets/_Project/Code/World/Intro/IntroCamera.cs` (o en `Players` controlando la cámara local), `Assets/_Project/Code/UI/Prototype/IntroHud.cs` (bajar opacidad del velo), `Assets/_Project/Code/DebugTools/Editor/Art/PrototypeAssetBuilder.Lab.cs` (solo si se serializan los puntos de plano).
+   - **Dificultad:** media.
+   - **Riesgo:** medio (cuidar que al terminar u omitir la cámara vuelva al instante a `PlayerCameraRig`, sin interferir con `IntroTests` ni con `AudioListener`).
+
+2. **Capa sonora por compases (tensión progresiva y compuerta)**
+   - **Qué cambia:** reemplazar el único `DistantClang` inicial por 3–4 marcas sonoras ligadas a `Elapsed`: zumbido grave de energía cayendo al inicio, golpe metálico lejano en la segunda frase, pitido de autorización y sonido de compuerta abriéndose al mostrar «Primer objetivo».
+   - **Archivos:** `Assets/_Project/Code/World/Intro/IntroSequence.cs`, `Assets/_Project/Code/World/Interaction/ProceduralSounds.cs` (o clips ya existentes en `Resources/Audio/`).
+   - **Dificultad:** baja.
+   - **Riesgo:** bajo (solo audio local en cada cliente sincronizado por `Elapsed`).
+
+3. **Ritmo más ágil (10–12 s en vez de 17 s) y textos más secos**
+   - **Qué cambia:** acortar `secondsPerLine` (`2,6–3,0 s`) y `objectiveSeconds` (`3,0 s`) y reescribir las 3 líneas con estilo de registro de incidente (código de instalación, días sin respuesta, corte de energía), manteniendo la misma estructura de `lines` y `objective`.
+   - **Archivos:** `Assets/_Project/Code/World/Intro/IntroSequence.cs`, `Assets/_Project/Code/UI/Prototype/IntroHud.cs`, `Assets/_Project/Code/Tests/PlayMode/IntroTests.cs` (si alguna espera asume 17 s).
+   - **Dificultad:** baja.
+   - **Riesgo:** bajo.
+
+4. **Transición física hacia la esclusa con apertura sincronizada de la compuerta**
+   - **Qué cambia:** en los últimos 2 s, la cámara se alinea con la vista en primera persona mirando hacia la compuerta mientras esta empieza a abrirse, y si el grupo omite por unanimidad se hace un fundido rápido de `0,6 s` directo al control para evitar cortes bruscos.
+   - **Archivos:** `Assets/_Project/Code/Missions/Network/LabMission.cs`, `Assets/_Project/Code/World/Intro/IntroSequence.cs`, `Assets/_Project/Code/UI/Prototype/IntroHud.cs`.
+   - **Dificultad:** media.
+   - **Riesgo:** bajo-medio (confirmar en `CreatureSpawner.cs:82` que el temporizador de criaturas sigue empezando al acabar la intro).
+
+5. **Feedback claro en la votación para omitir**
+   - **Qué cambia:** añadir un clic suave al votar/cancelar, un pulso ámbar en el segmento del jugador local en `IntroHud.DrawVote` y el texto «Omitiendo…» al completarse los votos.
+   - **Archivos:** `Assets/_Project/Code/UI/Prototype/IntroHud.cs`, `Assets/_Project/Code/World/Intro/IntroSequence.cs`.
+   - **Dificultad:** baja.
+   - **Riesgo:** muy bajo.
+
+### Git
+- Rama `gemini/pruebas`, sin commit ni push. Conservados los cambios de §19 y §20; todos los materiales de `Assets/_Project/Art/Materials/Lab/` ensuciados por `BuildLabOnly` y PlayMode restaurados a `HEAD` con `git show HEAD:<ruta>`.
+
+### 19.1 Revisión de Claude (2026-12-15)
+
+- Revisado el código: `CreatureBodyPose` conserva el aturdimiento sin cambios y calcula la mezcla de gateo en `Update`, antes de que la lean los animadores; el Trepador solo deja de colgarse mientras está dentro de un conducto.
+- Pruebas repetidas por Claude, PlayMode con gráficos (`ItCrawlsThroughTheDuctAfterSomeone|DartTests|CreatureCaptureTests|ClimberTests|GoatTests|GuestTests|ObserverTests|ResidentTests`): 46/46.
+- Fotos revisadas (`conducto_frente_todos.png`, `conducto_lado_todos.png`): las seis van a cuatro patas, apoyadas en el suelo y sin tocar techo ni paredes.
+- La mejora 9 (ascensor) no se hizo en esta tanda: sigue pendiente.
+
+### 20.1 Revisión de Claude (2026-12-15)
+
+- Revisado `CreatureAgent.UpdateSenseHeight`: solo corre en el host y `senseOrigin` no lo usa nadie más que `CreatureSenses`. Se mantiene la comprobación de visión del golpe. El Trepador limita la altura en el mundo sin romper su colgado.
+- Pruebas repetidas por Claude:
+  - PlayMode con gráficos (`EveryCreatureCanSeeAndStrikeInTheDuct|ItCrawlsThroughTheDuctAfterSomeone|DartTests|ClimberTests|ObserverTests`): 23/23.
+  - EditMode (`BrainTests|SenseRulesTests`): 69/69.
+- No se comprobó que la prueba nueva falle sin el arreglo: la causa (sentidos por encima del techo) se confirmó leyendo el código y las alturas de los prefabs.
+
+### 21.1 Revisión de Claude (2026-12-15)
+
+- Pistas de las 6 notas cotejadas con el código:
+  - el agua que corta el rastro (`ScentBreaker`);
+  - la luz que se escapa del escondite (`SeesLeakedLight`);
+  - el territorio del Residente crece sin energía;
+  - la embestida recta del Cabrío, que frena ante una pared y rodea si hay algo en medio;
+  - la quemadura y las lámparas del Observador.
+  No inventan habilidades. Matiz: el Cabrío anticipa un poco hacia dónde te apartas (`LeadDodge`), así que "apártate a un lado" funciona mejor en el último momento.
+- `Lab_01`, `Lab.asset` y `NavMesh_Lab.asset` se regeneraron con `BuildLabOnly`; la navegación del conducto sigue bien.
+- Pruebas repetidas por Claude, PlayMode con gráficos (`NotesAndWorkshopTests|NavigationCoversTheLabAndRespectsLockedDoorsAndTheDuct|EveryCreatureCanSeeAndStrikeInTheDuct|ItCrawlsThroughTheDuctAfterSomeone`): 13/13.
+- Propuesta de cinemática: pendiente de que el usuario elija.

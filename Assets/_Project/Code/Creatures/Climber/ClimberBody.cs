@@ -47,12 +47,13 @@ namespace SomethingWaits.Creatures.Climber
         }
 
         private static bool Hangs(CreatureState state) => state is not (CreatureState.Recover or CreatureState.Chase or CreatureState.Attack);
+        private bool CanHang(CreatureState state) => Hangs(state) && (agent == null || !agent.IsCrawling);
 
         /// <summary>Colocación inmediata (al aparecer, al salir de un conducto, capturas).</summary>
         public void Snap()
         {
             float above = Headroom.Around(transform.position, 0.4f, Reach, transform);
-            side = Hangs(State) && !float.IsInfinity(above) ? 1f : 0f;
+            side = CanHang(State) && !float.IsInfinity(above) ? 1f : 0f;
             if (!float.IsInfinity(above)) height = above;
             last = transform.position;
             Apply();
@@ -75,7 +76,7 @@ namespace SomethingWaits.Creatures.Climber
             float speed = flat.magnitude / dt;
             // Mira un poco por delante: tiene que haber bajado antes de llegar al dintel.
             float above = Mathf.Min(Headroom.Around(transform.position, 0.45f, Reach, transform), speed > 0.2f ? Headroom.Above(transform.position + flat.normalized * 0.85f, Reach, transform) : float.PositiveInfinity);
-            bool hang = Hangs(state) && !fell && !float.IsInfinity(above);
+            bool hang = CanHang(state) && !fell && !float.IsInfinity(above);
             side = Mathf.MoveTowards(side, hang ? 1f : 0f, dt / (hang ? 0.65f : 0.34f));
             float before = height;
             if (!float.IsInfinity(above)) height = Mathf.MoveTowards(height, above, dt * (above < height ? 1.6f + speed * 1.6f : 1.2f + speed * 0.9f));
@@ -88,7 +89,7 @@ namespace SomethingWaits.Creatures.Climber
         private void Apply()
         {
             // Al caer acelera; al subir, salta y se agarra.
-            Hanging = fell || !Hangs(State) ? 1f - (1f - side) * (1f - side) : Mathf.SmoothStep(0f, 1f, side);
+            Hanging = fell || !CanHang(State) ? 1f - (1f - side) * (1f - side) : Mathf.SmoothStep(0f, 1f, side);
             lift.localPosition = new Vector3(0f, Mathf.Max(0f, height - Skin) * Hanging, 0f);
             lift.localRotation = Quaternion.Euler(-pitch * Hanging, 0f, 180f * Mathf.SmoothStep(0f, 1f, side));
         }

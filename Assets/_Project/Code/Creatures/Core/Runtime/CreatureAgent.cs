@@ -15,6 +15,9 @@ namespace SomethingWaits.Creatures.Core
     public sealed class CreatureAgent : NetworkBehaviour, IBlocksDoors, IDartTarget
     {
         private const float SenseInterval = 0.1f, StrikeInterval = 0.02f; // al atacar cuenta cada centésima
+        /// <summary>Altura máxima de los sentidos al gatear dentro de un conducto (techo a 1,25 m).</summary>
+        public const float CrawlSenseHeight = 0.85f;
+        private const float CrawlSenseBlend = 0.35f;
 
         [SerializeField] private CreatureDefinition definition;
         [Tooltip("Punto desde el que ve y oye.")]
@@ -49,6 +52,8 @@ namespace SomethingWaits.Creatures.Core
         private CreatureHabitat habitat = new(null);
         private int seed;
         private float senseTimer;
+        private Vector3 restSenseLocalPos;
+        private float senseCrawl;
         private Vector3 requestedGoal = Vector3.positiveInfinity;
         private float stuckFor;
         private NetworkDoor forcing;
@@ -106,6 +111,7 @@ namespace SomethingWaits.Creatures.Core
             // Conductos agachados: puede entrar, pero no los toma de paso sin motivo, y dentro repta.
             if (GetComponent<CreatureBodyPose>() == null) gameObject.AddComponent<CreatureBodyPose>();
             bodies = GetComponentsInChildren<Collider>(true);
+            if (senseOrigin != null) restSenseLocalPos = senseOrigin.localPosition;
         }
 
         /// <summary>Solo host, antes de aparecer en la red.</summary>
@@ -124,6 +130,8 @@ namespace SomethingWaits.Creatures.Core
             inDuct.OnValueChanged += OnDuct;
             OnDuct(false, inDuct.Value);
             if (!IsServer) return;
+            senseCrawl = IsCrawling && !inDuct.Value ? 1f : 0f;
+            UpdateSenseHeight(0f);
             nav.enabled = true;
             nav.SetAreaCost(MetalCrawlway.NavArea, MetalCrawlway.NavCost);
             Brain = definition.CreateBrain(habitat, seed);
@@ -210,6 +218,7 @@ namespace SomethingWaits.Creatures.Core
         {
             if (!IsSpawned || !IsServer || !nav.isOnNavMesh) return;
             float dt = Time.deltaTime;
+            UpdateSenseHeight(dt);
             if (IsDarted)
             {
                 if (nav.hasPath) nav.ResetPath();
@@ -241,6 +250,36 @@ namespace SomethingWaits.Creatures.Core
                 if ((Vector3)zone != (Vector3)lair.Value || Mathf.Abs(zone.w - lair.Value.w) > 0.5f) lair.Value = zone;
             }
             if (!inDuct.Value) Move(dt);
+        }
+
+        /// <summary>
+        /// Solo host: al gatear en un conducto agachado (techo a 1,25 m), baja el punto desde el que ve y oye
+        /// para que los rayos no tropiecen con el techo. Al salir devuelve su altura original guardada en Awake.
+        /// No afecta a los clientes porque senseOrigin es un punto lógico usado solo por CreatureSenses en el servidor.
+        /// </summary>
+        private void UpdateSenseHeight(float dt)
+        {
+            if (senseOrigin == null) return;
+            bool crawling = IsCrawling && !inDuct.Value;
+            senseCrawl = Mathf.MoveTowards(senseCrawl, crawling ? 1f : 0f, dt / CrawlSenseBlend);
+            float w = Mathf.SmoothStep(0f, 1f, senseCrawl);
+            if (senseOrigin.parent == transform)
+            {
+                Vector3 pos = restSenseLocalPos;
+                pos.y = Mathf.Lerp(restSenseLocalPos.y, Mathf.Min(restSenseLocalPos.y, CrawlSenseHeight), w);
+                senseOrigin.localPosition = pos;
+                return;
+            }
+            // Trepador: Senses cuelga de ClimberBody.lift; conserva su posición relativa, pero nunca por encima del techo al gatear.
+            senseOrigin.localPosition = restSenseLocalPos;
+            if (w <= 0f) return;
+            float maxWorldY = transform.position.y + CrawlSenseHeight;
+            if (senseOrigin.position.y > maxWorldY)
+            {
+                Vector3 world = senseOrigin.position;
+                world.y = Mathf.Lerp(world.y, maxWorldY, w);
+                senseOrigin.position = world;
+            }
         }
 
         private void OnDuct(bool previous, bool current)

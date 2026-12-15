@@ -21,15 +21,22 @@ namespace SomethingWaits.Creatures.Observer
     public sealed class ObserverAnimator : MonoBehaviour
     {
         private const int Eyes = (int)ObserverBone.RightFoot + 1;
+        private const float CrawlHipsY = 0.48f, CrawlHipsZ = -0.38f;
+        private const float CrawlHipsPitch = 84f, CrawlSpinePitch = 85f, CrawlChestPitch = 84f;
+        private const float CrawlNeckPitch = 62f, CrawlHeadPitch = 8f;
+        private const float CrawlHandX = 0.24f, CrawlHandY = 0.08f, CrawlHandZ = 0.34f;
+        private const float CrawlFootX = 0.16f, CrawlFootY = 0.07f, CrawlFootZ = -0.84f;
+        private const float CrawlStride = 1.05f, CrawlStepReach = 0.20f, CrawlStepLift = 0.065f;
 
         [SerializeField] private CreatureAgent agent;
         [SerializeField] private Transform root;
         [SerializeField] private Transform[] bones;
 
         private BoneRig rig;
+        private CreatureBodyPose bodyPose;
         private Quaternion[] eyeRest;
         private Vector3 lastPosition;
-        private float phase, walk, near, open, tilt;
+        private float phase, walk, near, open, tilt, crawl;
         private int gesture;
         private Quaternion stillHead = Quaternion.identity;
         private CreatureState? forced;
@@ -49,6 +56,7 @@ namespace SomethingWaits.Creatures.Observer
         private void Awake()
         {
             rig = new BoneRig(root, bones);
+            bodyPose = GetComponentInParent<CreatureBodyPose>();
             eyeRest = new Quaternion[bones.Length];
             for (int i = Eyes; i < bones.Length; i++) eyeRest[i] = bones[i].localRotation;
         }
@@ -94,11 +102,15 @@ namespace SomethingWaits.Creatures.Observer
                 return;
             }
 
+            if (bodyPose == null) bodyPose = GetComponentInParent<CreatureBodyPose>();
+            crawl = bodyPose != null ? Mathf.SmoothStep(0f, 1f, bodyPose.Amount) : 0f;
+
             near = Mathf.MoveTowards(near, Closeness, dt * 1.5f);
             open = Mathf.MoveTowards(open, OpenFor(state), dt * (state == CreatureState.Attack ? 3.2f : 1.2f));
             walk = Mathf.MoveTowards(walk, speed > 0.15f ? 1f : 0f, dt * 6f);
             float before = phase;
-            phase = Mathf.Repeat(phase + speed / Mathf.Lerp(1.5f, 2.4f, speed / 5f) * dt, 1f);
+            float strideLen = Mathf.Lerp(Mathf.Lerp(1.5f, 2.4f, speed / 5f), CrawlStride, crawl);
+            phase = Mathf.Repeat(phase + speed / strideLen * dt, 1f);
             if (walk > 0.5f && (phase < before || (before < 0.5f && phase >= 0.5f)))
             {
                 // Cada dos pasos cambia lo que hacen los brazos: al volver a mirar, nunca está igual. Depende del sitio para que todos vean lo mismo.
@@ -114,23 +126,25 @@ namespace SomethingWaits.Creatures.Observer
         private void Pose(CreatureState state, float speed)
         {
             bool fleeing = state == CreatureState.Retreat, strike = state is CreatureState.Attack or CreatureState.Recover;
-            float step = Mathf.Sin(phase * Mathf.PI * 2f) * walk, hurry = Mathf.InverseLerp(2f, 4.6f, speed);
+            float step = Mathf.Sin(phase * Mathf.PI * 2f) * walk, hurry = Mathf.InverseLerp(2f, 4.6f, speed) * (1f - crawl);
             float bend = 10f + 26f * near * walk + 22f * hurry + (fleeing ? 14f : 0f);
 
-            rig.Place((int)ObserverBone.Hips, rig.Rest(0) + new Vector3(step * 0.03f, -0.05f - 0.05f * Mathf.Abs(step) - 0.16f * near * walk - 0.08f * hurry, 0f), Quaternion.Euler(bend * 0.3f, step * 9f, step * 3f));
-            rig.Rotate((int)ObserverBone.Spine, Quaternion.Euler(bend * 0.7f, step * 3f, -step * 2f));
-            rig.Rotate((int)ObserverBone.Chest, Quaternion.Euler(bend * 1.15f, -step * 10f, -step * 4f));
+            Vector3 standHips = rig.Rest(0) + new Vector3(step * 0.03f, -0.05f - 0.05f * Mathf.Abs(step) - 0.16f * near * walk - 0.08f * hurry, 0f);
+            Vector3 crawlHips = new(step * 0.025f, CrawlHipsY + Mathf.Abs(step) * 0.02f, CrawlHipsZ);
+            rig.Place((int)ObserverBone.Hips, Vector3.Lerp(standHips, crawlHips, crawl), Quaternion.Slerp(Quaternion.Euler(bend * 0.3f, step * 9f, step * 3f), Quaternion.Euler(CrawlHipsPitch, step * 6f, step * -4f), crawl));
+            rig.Rotate((int)ObserverBone.Spine, Quaternion.Slerp(Quaternion.Euler(bend * 0.7f, step * 3f, -step * 2f), Quaternion.Euler(CrawlSpinePitch, step * 2f, 0f), crawl));
+            rig.Rotate((int)ObserverBone.Chest, Quaternion.Slerp(Quaternion.Euler(bend * 1.15f, -step * 10f, -step * 4f), Quaternion.Euler(CrawlChestPitch, -step * 7f, step * 3f), crawl));
             // La cabeza va siempre al frente, adelantada y ladeada.
-            rig.Rotate((int)ObserverBone.Neck, Quaternion.Euler(bend * 0.9f + 12f, -step * 4f, tilt * 0.4f));
-            rig.Rotate((int)ObserverBone.Head, Quaternion.Euler(fleeing ? 26f : 3f, 0f, tilt * (strike ? 0.2f : 1f)));
+            rig.Rotate((int)ObserverBone.Neck, Quaternion.Slerp(Quaternion.Euler(bend * 0.9f + 12f, -step * 4f, tilt * 0.4f), Quaternion.Euler(CrawlNeckPitch, -step * 3f, tilt * 0.25f), crawl));
+            rig.Rotate((int)ObserverBone.Head, Quaternion.Slerp(Quaternion.Euler(fleeing ? 26f : 3f, 0f, tilt * (strike ? 0.2f : 1f)), Quaternion.Euler(CrawlHeadPitch, 0f, tilt * 0.45f), crawl));
 
             Leg(ObserverBone.LeftThigh, -1f, phase, hurry);
             Leg(ObserverBone.RightThigh, 1f, phase + 0.5f, hurry);
-            Arm(ObserverBone.LeftUpperArm, -1f, step, fleeing, strike);
-            Arm(ObserverBone.RightUpperArm, 1f, -step, fleeing, strike);
+            Arm(ObserverBone.LeftUpperArm, -1f, step, phase + 0.5f, fleeing, strike);
+            Arm(ObserverBone.RightUpperArm, 1f, -step, phase, fleeing, strike);
         }
 
-        private void Arm(ObserverBone upper, float side, float swing, bool fleeing, bool strike)
+        private void Arm(ObserverBone upper, float side, float swing, float crawlPhase, bool fleeing, bool strike)
         {
             int i = (int)upper;
             Vector3 shoulder = rig.Local(i), head = rig.Local((int)ObserverBone.Head);
@@ -157,12 +171,21 @@ namespace SomethingWaits.Creatures.Observer
                 target = Vector3.Lerp(target, Vector3.Lerp(spread, front, 0.6f), grab);
                 raised = Mathf.Max(raised, grab);
             }
-            rig.Solve(i, target, new Vector3(side * 0.6f, -0.5f, -0.6f));
+
+            float p = Mathf.Repeat(crawlPhase, 1f);
+            float along = p < 0.58f ? Mathf.Lerp(CrawlStepReach, -CrawlStepReach, p / 0.58f) : Mathf.Lerp(-CrawlStepReach, CrawlStepReach, (p - 0.58f) / 0.42f);
+            float lift = p < 0.58f ? 0f : Mathf.Sin((p - 0.58f) / 0.42f * Mathf.PI) * CrawlStepLift;
+            Vector3 crawlTarget = new(side * CrawlHandX, CrawlHandY + lift * walk, CrawlHandZ + along * walk);
+            Vector3 pole = Vector3.Lerp(new Vector3(side * 0.6f, -0.5f, -0.6f), new Vector3(side * 0.32f, 0.30f, -1f), crawl);
+
+            rig.Solve(i, Vector3.Lerp(target, crawlTarget, crawl), pole);
             var down = Quaternion.Euler(-4f, side * -12f, side * 5f);
             var up = target == cover ? Quaternion.Euler(-172f, side * 24f, 0f) : Quaternion.Euler(-96f, side * -10f, side * 10f);
-            var hand = Quaternion.Slerp(down, up, raised);
+            var standHand = Quaternion.Slerp(down, up, raised);
+            var crawlHand = Quaternion.Euler(-84f + lift * 240f * walk, side * -6f, 0f);
+            var hand = Quaternion.Slerp(standHand, crawlHand, crawl);
             rig.Rotate(i + 2, hand);
-            rig.Rotate(i + 3, hand * Quaternion.Euler(target == cover ? 8f : -14f, 0f, 0f));
+            rig.Rotate(i + 3, hand * Quaternion.Euler(Mathf.Lerp(target == cover ? 8f : -14f, -6f, crawl), 0f, 0f));
         }
 
         private void Leg(ObserverBone upper, float side, float p, float hurry)
@@ -171,8 +194,15 @@ namespace SomethingWaits.Creatures.Observer
             float stride = 0.34f + 0.16f * hurry;
             float along = p < 0.58f ? Mathf.Lerp(stride, -stride, p / 0.58f) : Mathf.Lerp(-stride, stride, (p - 0.58f) / 0.42f);
             float lift = p < 0.58f ? 0f : Mathf.Sin((p - 0.58f) / 0.42f * Mathf.PI) * (0.10f + 0.06f * hurry);
-            rig.Solve((int)upper, rig.Rest((int)upper + 2) + new Vector3(0f, lift, along) * walk, new Vector3(side * 0.25f, 0f, 1f));
-            rig.Rotate((int)upper + 2, Quaternion.Euler(lift * 180f * walk, side * 6f, 0f));
+            Vector3 standFoot = rig.Rest((int)upper + 2) + new Vector3(0f, lift, along) * walk;
+
+            float cAlong = p < 0.58f ? Mathf.Lerp(CrawlStepReach, -CrawlStepReach, p / 0.58f) : Mathf.Lerp(-CrawlStepReach, CrawlStepReach, (p - 0.58f) / 0.42f);
+            float cLift = p < 0.58f ? 0f : Mathf.Sin((p - 0.58f) / 0.42f * Mathf.PI) * CrawlStepLift;
+            Vector3 crawlFoot = new(side * CrawlFootX, CrawlFootY + cLift * walk, CrawlFootZ + cAlong * walk);
+
+            Vector3 pole = Vector3.Lerp(new Vector3(side * 0.25f, 0f, 1f), new Vector3(side * 0.18f, -0.28f, 1f), crawl);
+            rig.Solve((int)upper, Vector3.Lerp(standFoot, crawlFoot, crawl), pole);
+            rig.Rotate((int)upper + 2, Quaternion.Slerp(Quaternion.Euler(lift * 180f * walk, side * 6f, 0f), Quaternion.Euler(74f, side * 5f, 0f), crawl));
         }
 
         /// <summary>Cada ojo busca la cámara de este equipo con su propio retraso.</summary>

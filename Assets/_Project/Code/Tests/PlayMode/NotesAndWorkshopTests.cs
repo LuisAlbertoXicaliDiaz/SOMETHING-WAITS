@@ -33,7 +33,16 @@ namespace SomethingWaits.Tests.PlayMode
             yield return WaitGrounded();
             yield return new WaitForSeconds(0.5f);
             var notes = Object.FindObjectsByType<ReadableNote>();
-            Assert.AreEqual(13, notes.Length);
+            Assert.AreEqual(19, notes.Length);
+            var expectedCreatures = new[]
+            {
+                "Nota_Criatura_Rastreador", "Nota_Criatura_Huesped", "Nota_Criatura_Observador",
+                "Nota_Criatura_Trepador", "Nota_Criatura_Residente", "Nota_Criatura_Cabrio",
+            };
+            foreach (var name in expectedCreatures)
+                Assert.IsTrue(notes.Any(n => n.name == name), $"Falta el documento de criatura: {name}");
+            var hidingSpots = Object.FindObjectsByType<HidingSpot>();
+            var doors = NetworkDoor.All;
             StimulusService.Emitted += heard.Add;
             foreach (var note in notes)
             {
@@ -41,8 +50,21 @@ namespace SomethingWaits.Tests.PlayMode
                 float floor = at.y > 4f ? 4f : 0f;
                 Assert.IsTrue(Physics.Raycast(at + outward * 0.3f, -outward, out var wall, 0.6f, ~0, QueryTriggerInteraction.Ignore), $"{note.name}: hay pared detrás");
                 Assert.Less(Mathf.Abs(Vector3.Dot(wall.point - at, outward)), 0.06f, $"{note.name}: pegada a la pared");
+                Assert.IsFalse(Physics.CheckSphere(at + outward * 0.22f, 0.12f, ~0, QueryTriggerInteraction.Ignore), $"{note.name}: el frente no debe quedar dentro de una pared ni mueble");
+                foreach (var spot in hidingSpots)
+                {
+                    if (Mathf.Abs(spot.transform.position.y - floor) > 1.5f) continue;
+                    Vector2 d = new(spot.transform.position.x - at.x, spot.transform.position.z - at.z);
+                    Assert.GreaterOrEqual(d.magnitude, 0.85f, $"{note.name}: no debe tapar el escondite {spot.name}");
+                }
+                foreach (var door in doors)
+                {
+                    if (door == null || Mathf.Abs(door.transform.position.y - floor) > 1.5f) continue;
+                    Vector2 d = new(door.DoorwayCenter.x - at.x, door.DoorwayCenter.z - at.z);
+                    Assert.GreaterOrEqual(d.magnitude, 1.0f, $"{note.name}: no debe tapar la puerta {door.name}");
+                }
                 Assert.IsNotEmpty(note.Title);
-                Assert.That(note.Body.Length, Is.InRange(60, 420), note.name);
+                Assert.That(note.Body.Length, Is.InRange(60, 650), note.name);
 
                 Vector3 stand = at + outward * 1.1f;
                 stand.y = floor;

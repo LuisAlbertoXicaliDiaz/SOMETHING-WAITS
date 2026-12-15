@@ -55,6 +55,17 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.IsTrue(NavMesh.SamplePosition(new Vector3(-4f, 0f, -15.5f), out var a, 1f, NavMesh.AllAreas), "Suelo en la boca de A");
             Assert.IsTrue(NavMesh.SamplePosition(new Vector3(-4f, 0f, -4.5f), out var c, 1f, NavMesh.AllAreas), "Suelo en la boca de C");
             Assert.IsTrue(NavMesh.CalculatePath(a.position, c.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete, "Hay camino por dentro del conducto A-C");
+            Camera cam = null;
+            RenderTexture rt = null;
+            if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                cam = new GameObject("Foto_Conducto").AddComponent<Camera>();
+                cam.fieldOfView = 70f;
+                cam.nearClipPlane = 0.05f;
+                rt = new RenderTexture(960, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                cam.targetTexture = rt;
+                cam.enabled = false;
+            }
             foreach (var (id, name) in MatchSetup.Creatures)
             {
                 var agent = Spawner.ServerSpawn(new Vector3(0f, 0f, 0f), 11, id);
@@ -68,12 +79,81 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.IsTrue(agent.IsCrawling, $"{name}: dentro del conducto repta");
                 Assert.AreEqual(1f, pose.Amount, 1e-3f, name);
                 Assert.LessOrEqual(pose.LastHeight, CreatureBodyPose.MaxCrawlHeight + 0.08f, $"{name}: no atraviesa el techo del conducto (1,25 m)");
+                var bones = agent.GetComponentsInChildren<SkinnedMeshRenderer>(true).SelectMany(s => s.bones).Where(b => b != null).Distinct().ToArray();
+                float floor = agent.transform.position.y;
+                float highest = bones.Max(b => b.position.y - floor);
+                float lowestLimb = bones.Where(b => b.name.Contains("Hand") || b.name.Contains("Foot") || b.name.Contains("Fingers")).Min(b => b.position.y - floor);
+                float widest = bones.Max(b => Mathf.Abs(b.position.x + 4f));
+                Assert.Less(highest, 1.1f, $"{name}: hueso más alto ({highest:0.00} m) por debajo de 1,1 m");
+                Assert.Less(lowestLimb, 0.12f, $"{name}: manos o pies deben tocar el suelo ({lowestLimb:0.00} m < 0,12 m)");
+                Assert.Less(widest, 0.72f, $"{name}: ningún hueso debe salirse por las paredes del conducto (|x+4| = {widest:0.00} m < 0,72 m)");
+                if (cam != null)
+                {
+                    // Fotos para revisar a ojo: de frente dentro del conducto y desde la boca de C, con una luz.
+                    var light = new GameObject("Luz").AddComponent<Light>();
+                    light.type = LightType.Point;
+                    light.range = 6f;
+                    light.intensity = 5f;
+                    light.transform.position = new Vector3(-4f, 1f, -8.5f);
+                    foreach (var (tag, from) in new[] { ("frente", new Vector3(-4f, 0.6f, -7.6f)), ("lado", new Vector3(-4.55f, 0.9f, -11.4f)) })
+                    {
+                        Vector3 at = agent.transform.position + Vector3.up * 0.35f;
+                        cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from));
+                        var late = cam.gameObject.AddComponent<RenderAfterPoses>();
+                        string file = $"BuildLogs/Captures/conducto_{id}_{tag}.png";
+                        late.Shot = () =>
+                        {
+                            cam.Render();
+                            RenderTexture.active = rt;
+                            var shot = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                            shot.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                            RenderTexture.active = null;
+                            System.IO.Directory.CreateDirectory("BuildLogs/Captures");
+                            System.IO.File.WriteAllBytes(file, shot.EncodeToPNG());
+                            Object.Destroy(shot);
+                        };
+                        yield return null;
+                        yield return null;
+                        Object.Destroy(late);
+                    }
+                    Object.Destroy(light.gameObject);
+                }
                 nav.Warp(new Vector3(0f, 0f, 0f));
                 yield return new WaitForSeconds(0.6f);
                 Assert.IsFalse(agent.IsCrawling, $"{name}: fuera, de pie");
                 Assert.AreEqual(0f, pose.Amount, 1e-3f, name);
                 agent.GetComponent<NetworkObject>().Despawn();
                 yield return null;
+            }
+            if (cam != null) { Object.Destroy(cam.gameObject); rt.Release(); }
+        }
+
+        /// <summary>Usuario, 2026-12-15: las 6 criaturas ven y consiguen agarrar/golpear a un jugador agachado dentro del conducto.</summary>
+        [UnityTest]
+        public IEnumerator EveryCreatureCanSeeAndStrikeInTheDuct(
+            [Values("rastreador", "huesped", "observador", "trepador", "residente", "cabrio")] string creatureId)
+        {
+            yield return WaitGrounded();
+            var input = player.GetComponent<PlayerInputReader>();
+            input.Simulated = new PlayerInputFrame { CrouchHeld = true };
+            try
+            {
+                yield return TeleportLocal(new Vector3(-4f, 0.05f, -9.5f));
+                player.transform.rotation = Quaternion.identity; // mirando a +Z, de espaldas a la criatura
+                yield return new WaitForSeconds(0.4f);
+
+                var agent = Spawner.ServerSpawn(new Vector3(-4f, 0f, -12.0f), 11, creatureId);
+                agent.transform.rotation = Quaternion.identity; // mirando a +Z hacia el jugador
+                yield return null;
+                // Un sonido en el sitio del jugador evita que el Observador gire hacia una ronda detrás antes de fijarse (igual que ObserverTests).
+                StimulusService.TryEmit(StimulusType.StructureHit, player.transform.position, LocalClientId);
+                yield return Until(() => agent.IsCrawling, 1f, $"{creatureId}: debe estar reptando dentro del conducto");
+                yield return Until(() => agent.LastPercepts.SeesPrey, 3f, $"{creatureId}: debe ver al jugador dentro del conducto");
+                yield return Until(() => Vitals.IsDowned, 12f, $"{creatureId}: su golpe debe alcanzar al jugador dentro del conducto (estado={agent.State})");
+            }
+            finally
+            {
+                input.Simulated = null;
             }
         }
 

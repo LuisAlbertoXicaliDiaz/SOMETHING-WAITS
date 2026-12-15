@@ -18,7 +18,7 @@ namespace SomethingWaits.Creatures.Core
     {
         /// <summary>Altura máxima del cuerpo reptando: el conducto mide 1,25 m por dentro.</summary>
         public const float MaxCrawlHeight = 1.0f;
-        private const float CrawlTilt = 78f, CrawlBlend = 0.35f, CrawlSway = 11f;
+        private const float CrawlBlend = 0.35f;
         private const float StunIn = 0.45f, StunOut = 1.1f;
 
         /// <summary>Cómo se viene abajo cada una.</summary>
@@ -47,8 +47,7 @@ namespace SomethingWaits.Creatures.Core
         private Vector3[] savedPosition = System.Array.Empty<Vector3>();
         private Quaternion[] savedRotation = System.Array.Empty<Quaternion>();
         private bool applied, wasStunned;
-        private float crawl, stun, phase;
-        private Vector3 lastPosition;
+        private float crawl, stun;
         private int seed;
 
         private Transform dart;
@@ -83,13 +82,15 @@ namespace SomethingWaits.Creatures.Core
             tops = top.ToArray();
             savedPosition = new Vector3[tops.Length];
             savedRotation = new Quaternion[tops.Length];
-            lastPosition = transform.position;
             seed = Random.Range(0, 97);
         }
 
-        /// <summary>Antes de animar, deja los huesos como los dejó su animación: la postura no se acumula.</summary>
+        /// <summary>Antes de animar: actualiza la mezcla de gateo y deja los huesos como los dejó su animación.</summary>
         private void Update()
         {
+            float dt = Time.deltaTime;
+            bool crawling = agent != null && agent.IsCrawling && !agent.IsInDuct;
+            crawl = Mathf.MoveTowards(crawl, crawling ? 1f : 0f, dt / CrawlBlend);
             if (!applied) return;
             for (int i = 0; i < tops.Length; i++) tops[i].SetLocalPositionAndRotation(savedPosition[i], savedRotation[i]);
             applied = false;
@@ -113,11 +114,6 @@ namespace SomethingWaits.Creatures.Core
         private void LateUpdate()
         {
             float dt = Time.deltaTime;
-            bool crawling = agent != null && agent.IsCrawling && !agent.IsInDuct;
-            crawl = Mathf.MoveTowards(crawl, crawling ? 1f : 0f, dt / CrawlBlend);
-            float speed = dt > 0f ? Vector3.Distance(transform.position, lastPosition) / dt : 0f;
-            lastPosition = transform.position;
-
             bool stunned = Stunned(out float elapsed, out float left, out Vector3 from);
             stun = stunned ? Mathf.Min(Mathf.Clamp01(elapsed / StunIn), Mathf.Clamp01(left / StunOut)) : Mathf.MoveTowards(stun, 0f, dt / StunOut);
             if (stunned != wasStunned)
@@ -127,8 +123,16 @@ namespace SomethingWaits.Creatures.Core
                 else EndStun();
             }
             if (breath != null) breath.volume = 0.55f * stun;
+            if (all.Length == 0) return;
 
-            if ((crawl <= 0f && stun <= 0f) || tops.Length == 0) return;
+            float floor = transform.position.y;
+            float raw = float.MinValue;
+            foreach (var b in all) raw = Mathf.Max(raw, b.position.y);
+            LastHeight = raw - floor;
+            LastLowered = 0f;
+
+            // El gateo ya lo hace el animador de cada criatura leyendo Amount; aquí solo se aplica el aturdimiento.
+            if (stun <= 0f || tops.Length == 0) return;
             for (int i = 0; i < tops.Length; i++)
             {
                 savedPosition[i] = tops[i].localPosition;
@@ -139,40 +143,26 @@ namespace SomethingWaits.Creatures.Core
             Vector3 pivot = Vector3.zero;
             foreach (var t in tops) pivot += t.position;
             pivot /= tops.Length;
-            float floor = transform.position.y;
-            float raw = float.MinValue;
-            foreach (var b in all) raw = Mathf.Max(raw, b.position.y);
 
-            // Reptar.
-            float wc = Mathf.SmoothStep(0f, 1f, crawl);
-            phase += dt * Mathf.Clamp(speed, 0f, 3f) * 4.5f;
-            var turn = Quaternion.AngleAxis(Mathf.Sin(phase) * CrawlSway * wc, transform.up) * Quaternion.AngleAxis(CrawlTilt * wc, transform.right);
-
-            // Aturdida.
-            float drop = 0f;
-            if (stun > 0f)
-            {
-                float ws = Mathf.SmoothStep(0f, 1f, stun);
-                float t = elapsed + seed;
-                // Respingo: echa el cuerpo atrás de golpe antes de venirse abajo.
-                float flinch = elapsed < 0.35f ? Mathf.Sin(elapsed / 0.35f * Mathf.PI) * 14f : 0f;
-                float sway = Mathf.Sin(t * 1.3f) * collapse.Sway + Mathf.Sin(t * 0.47f) * collapse.Sway * 0.4f;
-                float breathe = Mathf.Sin(t * 2.6f) * 2.2f;
-                float spasm = collapse.Spasm > 0f && Mathf.Repeat(t * 0.9f, 2.3f) < 0.16f ? Mathf.Sin(t * 70f) * 6f * collapse.Spasm : 0f;
-                // Al rehacerse sacude la cabeza (el cuerpo entero, de lado a lado).
-                float shake = left < StunOut && left > 0f ? Mathf.Sin(left * 30f) * 9f * (left / StunOut) : 0f;
-                var stunTurn = Quaternion.AngleAxis(sway * 0.35f + shake, transform.up)
-                    * Quaternion.AngleAxis((collapse.Roll + sway) * ws + spasm, transform.forward)
-                    * Quaternion.AngleAxis((collapse.Tilt + breathe) * ws - flinch, transform.right);
-                turn = stunTurn * turn;
-                drop = collapse.Drop * ws + Mathf.Sin(t * 2.6f) * 0.015f * ws;
-            }
+            float ws = Mathf.SmoothStep(0f, 1f, stun);
+            float tNow = elapsed + seed;
+            // Respingo: echa el cuerpo atrás de golpe antes de venirse abajo.
+            float flinch = elapsed < 0.35f ? Mathf.Sin(elapsed / 0.35f * Mathf.PI) * 14f : 0f;
+            float sway = Mathf.Sin(tNow * 1.3f) * collapse.Sway + Mathf.Sin(tNow * 0.47f) * collapse.Sway * 0.4f;
+            float breathe = Mathf.Sin(tNow * 2.6f) * 2.2f;
+            float spasm = collapse.Spasm > 0f && Mathf.Repeat(tNow * 0.9f, 2.3f) < 0.16f ? Mathf.Sin(tNow * 70f) * 6f * collapse.Spasm : 0f;
+            // Al rehacerse sacude la cabeza (el cuerpo entero, de lado a lado).
+            float shake = left < StunOut && left > 0f ? Mathf.Sin(left * 30f) * 9f * (left / StunOut) : 0f;
+            var turn = Quaternion.AngleAxis(sway * 0.35f + shake, transform.up)
+                * Quaternion.AngleAxis((collapse.Roll + sway) * ws + spasm, transform.forward)
+                * Quaternion.AngleAxis((collapse.Tilt + breathe) * ws - flinch, transform.right);
+            float drop = collapse.Drop * ws + Mathf.Sin(tNow * 2.6f) * 0.015f * ws;
 
             // Aturdida se desploma sobre el suelo que pisa, no sobre su centro: así baja aunque tenga los pies en el suelo.
-            pivot.y = Mathf.Lerp(pivot.y, floor, Mathf.SmoothStep(0f, 1f, stun));
+            pivot.y = Mathf.Lerp(pivot.y, floor, ws);
             foreach (var t in tops) t.SetPositionAndRotation(pivot + turn * (t.position - pivot), turn * t.rotation);
 
-            // Abajo, sin hundirse en el suelo; reptando, además por debajo del techo del conducto.
+            // Abajo, sin hundirse en el suelo.
             float high = float.MinValue, low = float.MaxValue;
             foreach (var b in all)
             {
@@ -180,15 +170,14 @@ namespace SomethingWaits.Creatures.Core
                 low = Mathf.Min(low, b.position.y);
             }
             float sunk = floor + 0.02f - low;
-            if (stun > 0f && sunk > 0f)
+            if (sunk > 0f)
             {
                 foreach (var t in tops) t.position += Vector3.up * sunk;
                 high += sunk;
                 low += sunk;
             }
             float room = Mathf.Max(0f, low - floor - 0.04f);
-            float want = Mathf.Max(drop, Mathf.Max(0f, high - floor - MaxCrawlHeight) * wc);
-            float down = Mathf.Min(want, room);
+            float down = Mathf.Min(drop, room);
             foreach (var t in tops) t.position += Vector3.down * down;
             LastHeight = high - down - floor;
             LastLowered = raw - floor - LastHeight;

@@ -36,6 +36,20 @@ namespace SomethingWaits.DebugTools.Editor
                 "El paciente solo dibuja a uno. Siempre el mismo, y cada día más cerca.\n\nLe hemos preguntado quién es. Ha señalado el cristal, a nuestra espalda.\n\nDesde hoy nadie se sienta en la cabina de espaldas a la puerta.");
             Note("Direccion", U(24.9f, 1.5f, 3.16f), Vector3.forward, "Último informe del director",
                 "He quitado el fusible principal. Sin él no arranca ningún generador, y sin generadores no se abre Extracción. Que no salga nada de aquí.\n\nLo guardo en este despacho, tras la tarjeta negra y la credencial.\n\nSi leéis esto, lo habéis vuelto a abrir. La puerta de emergencia solo se abre desde este lado. Usadla.");
+
+            // ---- Documentos de criaturas (6 salas sin nota previa) ----
+            Note("Criatura_Rastreador", V(16.16f, 1.5f, -5.2f), Vector3.right, "Expediente 01 · El Rastreador",
+                "Va a cuatro patas y caza por oído y olfato. Oye una carrera desde la otra sala y sigue tu rastro reciente por el suelo.\n\nCruza un charco de agua para cortar la pista y muévete agachado. Si te metes en un conducto agachado, se agacha para seguirte o te espera en la otra boca.\n\nNo entres en un escondite a su vista ni con la linterna encendida.");
+            Note("Criatura_Huesped", V(-11.4f, 1.5f, -15.16f), Vector3.back, "Nota de vigilancia · El Huésped",
+                "Alto, con bata blanca. Se asoma en silencio por esquinas y marcos antes de lanzarse.\n\nSi siempre huyes por el mismo pasillo o das vueltas al mismo mueble, aprende tu ruta e intenta cortarte el paso. Cambia de dirección para despistarlo.\n\nAbre los escondites donde te vea entrar o donde note luz, y entra a cuatro patas en los conductos agachados.");
+            Note("Criatura_Observador", U(19.84f, 1.5f, -22.4f), Vector3.left, "Hoja de observación · El Observador",
+                "Mientras alguien lo mira se queda quieto como una estatua. En cuanto apartas la vista, se acerca.\n\nAlúmbralo de cerca con la linterna para quemarlo y obligarlo a huir. Si lo vigilas a oscuras demasiado rato apaga las lámparas cercanas, y si aguantas la mirada mucho tiempo te rodea por la espalda al girarte.\n\nTambién gatea por los conductos agachados.");
+            Note("Criatura_Trepador", U(29.84f, 1.5f, -11.4f), Vector3.left, "Parte de seguridad · El Trepador",
+                "Camina pegado al techo y se adelanta para caer justo delante de ti. Si oyes pasos arriba o cae polvo, mira al techo y apártate.\n\nLa luz directa de la linterna lo obliga a esquivar; si insistes, lo espantas. No te confíes en los conductos agachados: dentro baja al suelo y repta detrás de ti.");
+            Note("Criatura_Residente", V(2.16f, 1.5f, 1.5f), Vector3.right, "Registro técnico · El Residente",
+                "Jorobado, con un brazo enorme. Toma una zona del edificio como suya: mientras falta la energía su territorio crece, y al volver la luz se encoge.\n\nDentro oye hasta los pasos, cierra puertas cercanas y golpea lento pero brutal. Aunque te sigue unos metros fuera e incluso entra en conductos, si te alejas de su zona acaba rindiéndose y vuelve.");
+            Note("Criatura_Cabrio", V(5.84f, 1.5f, 22.4f), Vector3.left, "Hoja de contención · El Cabrío",
+                "Antes de embestir rasca el suelo y se agacha. Corre en línea recta y no gira en seco: apártate a un lado o pon un mueble entre los dos para que frene y falle.\n\nLo atrae el olor a sangre cuando alguien cae herido. Si te ve esconderte irá directo a sacarte, y también se mete a cuatro patas en los conductos.");
         }
 
         /// <summary>Tablilla con una hoja, sujeta a la pared. <paramref name="normal"/> mira hacia la sala.</summary>

@@ -10,14 +10,22 @@ namespace SomethingWaits.Creatures.Resident
     public sealed class ResidentAnimator : MonoBehaviour
     {
         private const int Chest = (int)ResidentBone.Chest, Head = (int)ResidentBone.Head, Left = (int)ResidentBone.LeftUpperArm, Right = (int)ResidentBone.RightUpperArm;
+        private const float CrawlHipsY = 0.44f, CrawlHipsZ = -0.34f;
+        private const float CrawlHipsPitch = 78f, CrawlSpinePitch = 80f, CrawlChestPitch = 76f;
+        private const float CrawlNeckPitch = 40f, CrawlHeadPitch = 8f;
+        private const float CrawlRightHandX = 0.34f, CrawlRightHandY = 0.10f, CrawlRightHandZ = 0.56f;
+        private const float CrawlLeftHandX = -0.32f, CrawlLeftHandY = 0.08f, CrawlLeftHandZ = 0.38f;
+        private const float CrawlFootX = 0.22f, CrawlFootY = 0.07f, CrawlFootZ = -0.76f;
+        private const float CrawlStride = 0.85f, CrawlStepReach = 0.18f, CrawlStepLift = 0.06f;
 
         [SerializeField] private CreatureAgent agent;
         [SerializeField] private Transform root;
         [SerializeField] private Transform[] bones;
 
         private BoneRig rig;
+        private CreatureBodyPose bodyPose;
         private Vector3 lastPosition, velocity, fistAt;
-        private float lastYaw, turn, phase, move, hunt, dormant, mouth, roar = 9f, windUp = 9f, strike = 9f, doorHit = 9f;
+        private float lastYaw, turn, phase, move, hunt, dormant, mouth, roar = 9f, windUp = 9f, strike = 9f, doorHit = 9f, crawl;
         private Quaternion gaze = Quaternion.identity;
 
         /// <summary>Apoyo en el suelo: 0 y 1 los pies, 2 el puño.</summary>
@@ -30,6 +38,7 @@ namespace SomethingWaits.Creatures.Resident
         private void Awake()
         {
             rig = new BoneRig(root, bones);
+            bodyPose = GetComponentInParent<CreatureBodyPose>();
             lastPosition = root.position;
             fistAt = rig.Rest(Right + 2);
             agent.Acted += OnActed;
@@ -73,11 +82,14 @@ namespace SomethingWaits.Creatures.Resident
             strike += dt;
             doorHit += dt;
 
+            if (bodyPose == null) bodyPose = GetComponentInParent<CreatureBodyPose>();
+            crawl = bodyPose != null ? Mathf.SmoothStep(0f, 1f, bodyPose.Amount) : 0f;
+
             float speed = velocity.magnitude, pace = speed + Mathf.Abs(turn) * 0.006f;
             move = Mathf.MoveTowards(move, pace > 0.15f ? 1f : 0f, dt * 4f);
             hunt = Mathf.MoveTowards(hunt, state is CreatureState.Chase or CreatureState.Attack or CreatureState.Alert ? 1f : 0f, dt * 2f);
             dormant = Mathf.MoveTowards(dormant, state == CreatureState.Listen ? 1f : 0f, dt * (state == CreatureState.Listen ? 0.7f : 2.2f));
-            float stride = Mathf.Lerp(0.95f, 1.95f, Mathf.InverseLerp(0.8f, 4.2f, speed)), before = phase;
+            float stride = Mathf.Lerp(Mathf.Lerp(0.95f, 1.95f, Mathf.InverseLerp(0.8f, 4.2f, speed)), CrawlStride, crawl), before = phase;
             phase = Mathf.Repeat(phase + pace / stride * dt, 1f);
             if (move > 0.5f)
                 for (int i = 0; i < 3; i++)
@@ -90,23 +102,28 @@ namespace SomethingWaits.Creatures.Resident
 
         private void Pose(CreatureState state, float stride, float dt)
         {
+            float free = 1f - crawl;
             float time = Time.time, wave = Mathf.Sin(phase * Mathf.PI * 2f) * move, beat = Mathf.Abs(Mathf.Sin(phase * Mathf.PI * 2f)) * move;
             float breathe = Mathf.Sin(time * Mathf.Lerp(1.1f, 3.2f, hunt)), cry = roar < 1.5f ? Mathf.SmoothStep(0f, 1f, roar / 0.22f) * Mathf.SmoothStep(1f, 0f, (roar - 1.0f) / 0.5f) : 0f;
             // Golpe: sube despacio, se queda un instante arriba y cae de golpe. Después, el puño clavado.
-            float raise = windUp < 2.5f ? Mathf.SmoothStep(0f, 1f, windUp / 0.62f) : 0f;
-            float slam = strike < 3f ? Mathf.Clamp01(strike / 0.09f) * (1f - Mathf.SmoothStep(0f, 1f, (strike - (state == CreatureState.Recover ? 1.7f : 0.5f)) / 0.6f)) : 0f;
+            float raise = (windUp < 2.5f ? Mathf.SmoothStep(0f, 1f, windUp / 0.62f) : 0f) * free;
+            float slam = (strike < 3f ? Mathf.Clamp01(strike / 0.09f) * (1f - Mathf.SmoothStep(0f, 1f, (strike - (state == CreatureState.Recover ? 1.7f : 0.5f)) / 0.6f)) : 0f) * free;
             float stuck = slam * (strike > 0.4f ? Mathf.Sin(time * 26f) * 0.5f * Mathf.PerlinNoise(time * 3f, 2f) : 0f);
-            float bang = doorHit < 0.5f ? Mathf.Sin(Mathf.Clamp01(doorHit / 0.5f) * Mathf.PI) : 0f;
+            float bang = (doorHit < 0.5f ? Mathf.Sin(Mathf.Clamp01(doorHit / 0.5f) * Mathf.PI) : 0f) * free;
             float sway = turn * 0.05f;
 
-            Vector3 hips = rig.Rest(0) + new Vector3(wave * 0.055f, -0.055f + beat * 0.030f + breathe * 0.006f - 0.10f * dormant - 0.20f * slam + 0.05f * raise, 0.04f * hunt - 0.06f * raise + 0.14f * slam);
-            rig.Place(0, hips, Quaternion.Euler(6f + 4f * hunt + 5f * dormant - 9f * raise + 16f * slam, wave * 9f - sway, wave * -5f));
-            rig.Rotate((int)ResidentBone.Spine, Quaternion.Euler(11f + 4f * hunt + 8f * dormant - 15f * raise + 30f * slam - 8f * cry, wave * 3f + 12f * raise, wave * 2f + 4f * raise));
-            var chest = Quaternion.Euler(15f + breathe * 1.6f + 5f * hunt + 13f * dormant - 24f * raise + 42f * slam - 14f * cry + 10f * bang, wave * -7f + 20f * raise - 14f * slam + stuck * 4f, wave * 4f + 6f * raise - 5f * slam);
+            Vector3 standHips = rig.Rest(0) + new Vector3(wave * 0.055f, -0.055f + beat * 0.030f + breathe * 0.006f - 0.10f * dormant - 0.20f * slam + 0.05f * raise, 0.04f * hunt - 0.06f * raise + 0.14f * slam);
+            Vector3 crawlHips = new(wave * 0.03f, CrawlHipsY + beat * 0.02f + breathe * 0.004f, CrawlHipsZ);
+            var standHipsRot = Quaternion.Euler(6f + 4f * hunt + 5f * dormant - 9f * raise + 16f * slam, wave * 9f - sway, wave * -5f);
+            rig.Place(0, Vector3.Lerp(standHips, crawlHips, crawl), Quaternion.Slerp(standHipsRot, Quaternion.Euler(CrawlHipsPitch, wave * 6f, wave * -4f), crawl));
+            var standSpine = Quaternion.Euler(11f + 4f * hunt + 8f * dormant - 15f * raise + 30f * slam - 8f * cry, wave * 3f + 12f * raise, wave * 2f + 4f * raise);
+            rig.Rotate((int)ResidentBone.Spine, Quaternion.Slerp(standSpine, Quaternion.Euler(CrawlSpinePitch, wave * 2f, 0f), crawl));
+            var standChest = Quaternion.Euler(15f + breathe * 1.6f + 5f * hunt + 13f * dormant - 24f * raise + 42f * slam - 14f * cry + 10f * bang, wave * -7f + 20f * raise - 14f * slam + stuck * 4f, wave * 4f + 6f * raise - 5f * slam);
+            var chest = Quaternion.Slerp(standChest, Quaternion.Euler(CrawlChestPitch + breathe * 1.2f, -wave * 6f, wave * 3f), crawl);
             rig.Rotate(Chest, chest);
 
-            // ---- Cabeza: cuelga por delante del pecho y mira sin girar el cuerpo ----
-            Quaternion want = Quaternion.Euler(8f + 22f * dormant, Mathf.Sin(time * 0.31f) * 18f * (1f - dormant), 7f + Mathf.Sin(time * 0.23f) * 6f);
+            // ---- Cabeza: cuelga por delante del pecho y mira al frente en el conducto ----
+            Quaternion want = Quaternion.Euler(8f + 22f * dormant * free, Mathf.Sin(time * 0.31f) * 18f * (1f - dormant), 7f + Mathf.Sin(time * 0.23f) * 6f);
             if (LookAt.HasValue)
             {
                 Vector3 to = root.InverseTransformPoint(LookAt.Value) - rig.Local(Head);
@@ -114,8 +131,10 @@ namespace SomethingWaits.Creatures.Resident
             }
             gaze = Quaternion.Slerp(gaze, want, 1f - Mathf.Exp(-3.5f * dt));
             float tic = Twitch(time);
-            var head = gaze * Quaternion.Euler(-16f * cry + tic * 7f, tic * 12f + Mathf.Sin(time * 41f) * cry * 3f, tic * 9f);
-            rig.Rotate((int)ResidentBone.Neck, Quaternion.Slerp(chest, head, 0.5f));
+            var standHead = gaze * Quaternion.Euler(-16f * cry + tic * 7f, tic * 12f + Mathf.Sin(time * 41f) * cry * 3f, tic * 9f);
+            var crawlHead = Quaternion.Euler(CrawlHeadPitch + tic * 5f, Mathf.Sin(time * 0.31f) * 10f + tic * 8f, 5f);
+            var head = Quaternion.Slerp(standHead, crawlHead, crawl);
+            rig.Rotate((int)ResidentBone.Neck, Quaternion.Slerp(Quaternion.Slerp(chest, head, 0.5f), Quaternion.Euler(CrawlNeckPitch, 0f, 0f), crawl));
             rig.Rotate(Head, head);
             mouth = Mathf.MoveTowards(mouth, Mathf.Max(cry, state is CreatureState.Attack ? 0.75f : state == CreatureState.Chase ? 0.28f + 0.10f * breathe : 0.04f + 0.04f * breathe), dt * 5f);
             OpenJaw(mouth);
@@ -124,7 +143,7 @@ namespace SomethingWaits.Creatures.Resident
             Leg((int)ResidentBone.LeftThigh, 0f, -1f, stride);
             Leg((int)ResidentBone.RightThigh, 0.5f, 1f, stride);
 
-            // ---- Brazo grande: bastón, y maza ----
+            // ---- Brazo grande: bastón de pie; apoyado en el suelo al gatear ----
             float p = Mathf.Repeat(phase + 0.74f, 1f), along, up = 0f;
             const float duty = 0.66f;
             float reach = stride * duty * 0.5f;
@@ -139,24 +158,37 @@ namespace SomethingWaits.Creatures.Resident
             Vector3 planted = rig.Rest(Right + 2) + new Vector3(-0.02f, -0.01f, 0.30f) + (dir * along * Mathf.Clamp01(velocity.magnitude * 2f) + Vector3.up * up) * move;
             Vector3 raised = shoulder + new Vector3(0.10f, 1.05f, -0.22f + 0.04f * Mathf.Sin(time * 34f) * raise);
             Vector3 down = new(0.10f + stuck * 0.02f, 0.30f + stuck * 0.02f, 1.28f);
-            Vector3 hand = Vector3.Lerp(planted, raised, raise);
-            if (slam > 0f) hand = Vector3.Lerp(strike < 0.12f ? raised : planted, down, slam);
-            hand = Vector3.Lerp(hand, shoulder + new Vector3(-0.05f, 0.10f, 0.95f), bang);
-            rig.Solve(Right, hand, new Vector3(0.9f, 0.15f, -0.45f));
+            Vector3 standRightHand = Vector3.Lerp(planted, raised, raise);
+            if (slam > 0f) standRightHand = Vector3.Lerp(strike < 0.12f ? raised : planted, down, slam);
+            standRightHand = Vector3.Lerp(standRightHand, shoulder + new Vector3(-0.05f, 0.10f, 0.95f), bang);
+
+            float pr = Mathf.Repeat(phase, 1f);
+            float rAlong = pr < 0.64f ? Mathf.Lerp(CrawlStepReach, -CrawlStepReach, pr / 0.64f) : Mathf.Lerp(-CrawlStepReach, CrawlStepReach, (pr - 0.64f) / 0.36f);
+            float rLift = pr < 0.64f ? 0f : Mathf.Sin((pr - 0.64f) / 0.36f * Mathf.PI) * CrawlStepLift;
+            Vector3 crawlRightHand = new(CrawlRightHandX, CrawlRightHandY + rLift * move, CrawlRightHandZ + rAlong * move);
+
+            rig.Solve(Right, Vector3.Lerp(standRightHand, crawlRightHand, crawl), Vector3.Lerp(new Vector3(0.9f, 0.15f, -0.45f), new Vector3(0.12f, 0.45f, -1f), crawl));
             Vector3 was = rig.Rest(Right + 2) - rig.Rest(Right + 1), now = rig.Local(Right + 2) - rig.Local(Right + 1);
             var follow = Quaternion.FromToRotation(was, now);
-            float free = Mathf.Clamp01(raise + slam + bang + up * 4f * move);
-            rig.Rotate(Right + 2, Quaternion.Slerp(Quaternion.Euler(0f, wave * 6f, 0f), follow, free));
+            float freeHand = Mathf.Clamp01(raise + slam + bang + up * 4f * move);
+            rig.Rotate(Right + 2, Quaternion.Slerp(Quaternion.Slerp(Quaternion.Euler(0f, wave * 6f, 0f), follow, freeHand), Quaternion.Euler(0f, 0f, 0f), crawl));
 
-            // ---- Brazo consumido: la mano en el pecho, temblando ----
+            // ---- Brazo consumido: en el pecho de pie; apoyado en el suelo al gatear ----
             Vector3 hold = rig.Local(Chest) + chest * (new Vector3(-0.145f + 0.004f * Mathf.Sin(time * 17f), 1.345f + 0.004f * Mathf.Sin(time * 23f), 0.295f) - rig.Rest(Chest));
             Vector3 fling = rig.Local(Left) + new Vector3(-0.52f, 0.12f, 0.34f);
-            float open = Mathf.Max(cry, Mathf.Max(raise, slam)) * 0.85f;
-            rig.Solve(Left, Vector3.Lerp(hold, fling, open), chest * new Vector3(-0.9f, -0.45f, -0.35f));
+            float open = Mathf.Max(cry, Mathf.Max(raise, slam)) * 0.85f * free;
+            Vector3 standLeftHand = Vector3.Lerp(hold, fling, open);
+
+            float pl = Mathf.Repeat(phase + 0.5f, 1f);
+            float lAlong = pl < 0.64f ? Mathf.Lerp(CrawlStepReach, -CrawlStepReach, pl / 0.64f) : Mathf.Lerp(-CrawlStepReach, CrawlStepReach, (pl - 0.64f) / 0.36f);
+            float lLift = pl < 0.64f ? 0f : Mathf.Sin((pl - 0.64f) / 0.36f * Mathf.PI) * CrawlStepLift;
+            Vector3 crawlLeftHand = new(CrawlLeftHandX, CrawlLeftHandY + lLift * move, CrawlLeftHandZ + lAlong * move);
+
+            rig.Solve(Left, Vector3.Lerp(standLeftHand, crawlLeftHand, crawl), Vector3.Lerp(chest * new Vector3(-0.9f, -0.45f, -0.35f), new Vector3(-0.18f, 0.40f, -1f), crawl));
             var restHand = Quaternion.LookRotation(new Vector3(-0.06f, -0.18f, 0.06f), new Vector3(-0.6f, 0.2f, 0.75f));
             var onChest = chest * Quaternion.LookRotation(new Vector3(0.80f, 0.42f, 0.10f), new Vector3(-0.15f, 0.15f, 1f)) * Quaternion.Inverse(restHand);
             var loose = Quaternion.FromToRotation(rig.Rest(Left + 2) - rig.Rest(Left + 1), rig.Local(Left + 2) - rig.Local(Left + 1));
-            rig.Rotate(Left + 2, Quaternion.Slerp(onChest, loose, open));
+            rig.Rotate(Left + 2, Quaternion.Slerp(Quaternion.Slerp(onChest, loose, open), Quaternion.Euler(-76f, 8f, 0f), crawl));
         }
 
         private void Leg(int i, float offset, float side, float stride)
@@ -178,9 +210,14 @@ namespace SomethingWaits.Creatures.Resident
             }
             float speed = velocity.magnitude;
             Vector3 dir = speed > 0.1f ? velocity / speed : Vector3.forward, foot = rig.Rest(i + 2) + new Vector3(side * 0.02f, 0f, side * -0.05f);
-            foot += (dir * along * Mathf.Clamp01(speed * 2f) + Vector3.up * (lift + Mathf.Max(0f, roll) * 0.0012f)) * move;
-            rig.Solve(i, foot, new Vector3(side * 0.35f, 0f, 1f));
-            rig.Rotate(i + 2, Quaternion.Euler(roll * move, side * 14f, 0f));
+            Vector3 standFoot = foot + (dir * along * Mathf.Clamp01(speed * 2f) + Vector3.up * (lift + Mathf.Max(0f, roll) * 0.0012f)) * move;
+
+            float cAlong = p < duty ? Mathf.Lerp(CrawlStepReach, -CrawlStepReach, p / duty) : Mathf.Lerp(-CrawlStepReach, CrawlStepReach, Mathf.SmoothStep(0f, 1f, (p - duty) / (1f - duty)));
+            float cLift = p < duty ? 0f : Mathf.Sin((p - duty) / (1f - duty) * Mathf.PI) * CrawlStepLift;
+            Vector3 crawlFoot = new(side * CrawlFootX, CrawlFootY + cLift * move, CrawlFootZ + cAlong * move);
+
+            rig.Solve(i, Vector3.Lerp(standFoot, crawlFoot, crawl), Vector3.Lerp(new Vector3(side * 0.35f, 0f, 1f), new Vector3(side * 0.18f, -0.28f, 1f), crawl));
+            rig.Rotate(i + 2, Quaternion.Slerp(Quaternion.Euler(roll * move, side * 14f, 0f), Quaternion.Euler(70f, side * 8f, 0f), crawl));
         }
 
         private static float Twitch(float time)
