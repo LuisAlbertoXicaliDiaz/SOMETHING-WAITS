@@ -9,6 +9,8 @@ namespace SomethingWaits.World
     {
         /// <summary>Fuera de combate: derribado o muerto. No puede interactuar.</summary>
         bool IsDowned { get; }
+        /// <summary>Dormido por un dardo tranquilizante. No puede moverse, usar objetos ni interactuar.</summary>
+        bool IsDarted => false;
         /// <summary>Muerte definitiva: nadie puede reanimarlo y deja de contar para la misión (D-09).</summary>
         bool IsDead { get; }
         /// <summary>Derribado, pero ya se está levantando por su cuenta (segunda oportunidad en solitario).</summary>

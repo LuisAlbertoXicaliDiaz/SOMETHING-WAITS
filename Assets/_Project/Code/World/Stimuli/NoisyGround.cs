@@ -17,6 +17,9 @@ namespace SomethingWaits.World
     {
         private static readonly List<NoisyGround> Active = new();
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => Active.Clear();
+
         [SerializeField] private DebrisKind kind;
         [Tooltip("Radios en el suelo (x, z).")]
         [SerializeField] private Vector2 radii = new Vector2(1f, 1f);
@@ -25,14 +28,16 @@ namespace SomethingWaits.World
         public DebrisKind Kind => kind;
         public StimulusType Stimulus => kind == DebrisKind.Glass ? StimulusType.BrokenGlass : StimulusType.LooseCans;
 
-        private void OnEnable() => Active.Add(this);
+        private void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
         private void OnDisable() => Active.Remove(this);
 
         /// <summary>Lo que se pisa en ese punto, o null.</summary>
         public static NoisyGround At(Vector3 feet)
         {
-            foreach (var g in Active)
+            for (int i = Active.Count - 1; i >= 0; i--)
             {
+                var g = Active[i];
+                if (g == null) { Active.RemoveAt(i); continue; }
                 Vector3 p = g.transform.InverseTransformPoint(feet);
                 if (Mathf.Abs(p.y) < 0.5f && p.x * p.x / (g.radii.x * g.radii.x) + p.z * p.z / (g.radii.y * g.radii.y) <= 1f) return g;
             }

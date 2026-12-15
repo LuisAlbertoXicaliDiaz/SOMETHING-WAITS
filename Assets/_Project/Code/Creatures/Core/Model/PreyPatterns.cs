@@ -88,6 +88,30 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Veces que la han perdido. Hasta la primera no tiene de qué aprender.</summary>
         public int Escapes => escapes;
         public HuntTactic Current { get; private set; }
+
+        /// <summary>Borra todo lo aprendido en esta partida (D-10).</summary>
+        public void Reset()
+        {
+            Array.Clear(heat, 0, heat.Length);
+            Array.Clear(hides, 0, hides.Length);
+            Array.Clear(routes, 0, routes.Length);
+            Array.Clear(wins, 0, wins.Length);
+            Array.Clear(losses, 0, losses.Length);
+            clock = 0f;
+            roomSince = 0f;
+            unseenFor = 0f;
+            tacticUntil = 0f;
+            dodges = 0f;
+            dodgeSide = 0f;
+            lastRoom = -1;
+            escapes = 0;
+            wasSeen = false;
+            awaiting = false;
+            hidden = false;
+            lastSeen = default;
+            lastPrey = 0;
+            Current = HuntTactic.Habit;
+        }
         /// <summary>Parte de las veces que esa táctica le ha dado resultado (0,5 = aún no lo sabe).</summary>
         public float SuccessOf(HuntTactic tactic) => (wins[(int)tactic] + 1f) / (wins[(int)tactic] + losses[(int)tactic] + 2f);
         /// <summary>-1 a 1: lado por el que suelen esquivar, visto desde la criatura (1 = su derecha). 0 sin un patrón claro.</summary>
@@ -295,17 +319,24 @@ namespace SomethingWaits.Creatures.Core
         }
 
         /// <summary>Marsaglia–Tsang, válido para forma ≥ 1.</summary>
-        private float Gamma(float shape)
+        private float Gamma(float shape) => Gamma(shape, random.NextDouble);
+
+        /// <summary>Sobrecarga determinista para pruebas: evita Log(0) incluso si el generador devuelve valores extremos.</summary>
+        public static float Gamma(float shape, Func<double> nextDouble)
         {
-            float d = shape - 1f / 3f, c = 1f / Mathf.Sqrt(9f * d);
-            while (true)
+            float d = Mathf.Max(1f / 3f, shape - 1f / 3f), c = 1f / Mathf.Sqrt(9f * d);
+            for (int guard = 0; guard < 1024; guard++)
             {
-                float x = Mathf.Sqrt(-2f * Mathf.Log(1f - (float)random.NextDouble())) * Mathf.Cos(2f * Mathf.PI * (float)random.NextDouble());
+                double u1 = Math.Max(1e-12, 1.0 - Math.Clamp(nextDouble(), 0.0, 1.0 - 1e-12));
+                double u2 = nextDouble();
+                float x = (float)(Math.Sqrt(-2.0 * Math.Log(u1)) * Math.Cos(2.0 * Math.PI * u2));
                 float v = 1f + c * x;
                 if (v <= 0f) continue;
                 v = v * v * v;
-                if (Mathf.Log(1f - (float)random.NextDouble()) < 0.5f * x * x + d - d * v + d * Mathf.Log(v)) return d * v;
+                double u3 = Math.Max(1e-12, 1.0 - Math.Clamp(nextDouble(), 0.0, 1.0 - 1e-12));
+                if (Math.Log(u3) < 0.5 * x * x + d - d * v + d * Math.Log(v)) return d * v;
             }
+            return d;
         }
 
         private float Hottest()

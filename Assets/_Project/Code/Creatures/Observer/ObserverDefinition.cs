@@ -45,6 +45,12 @@ namespace SomethingWaits.Creatures.Observer
         [Tooltip("Cuánto aguanta quieto antes de ahogar las luces.")]
         [Min(0f)] public float PatienceSeconds = 6f;
         [Min(0f)] public float SmotherCooldown = 24f;
+        [Tooltip("Si lo han mirado al menos esto seguido, al apartar la vista se cambia de sitio: a la espalda de quien miraba.")]
+        [Min(0f)] public float FlankAfterSeconds = 3.5f;
+        [Min(0f)] public float FlankSpeed = 6.2f;
+        [Tooltip("A cuántos metros por detrás de quien miraba se planta.")]
+        [Min(0f)] public float FlankDistance = 2.2f;
+        [Min(0f)] public float FlankSeconds = 2.5f;
 
         [Header("Luz")]
         [Tooltip("Alumbrarlo a menos de esta distancia lo va quemando.")]

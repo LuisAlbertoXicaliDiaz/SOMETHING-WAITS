@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using SomethingWaits.Creatures.Core;
 using SomethingWaits.Creatures.Goat;
+using SomethingWaits.Creatures.Guest;
 using SomethingWaits.Creatures.Tracker;
 using UnityEngine;
 
@@ -159,6 +160,108 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             for (int i = 0; i < 50; i++) old.Tick(Dt, Seen(Rooms[1]));
             Assert.Greater(old.Patterns.Interest(Rooms[1]), 0f);
             Assert.Zero(new TrackerBrain(d, habitat, 3).Patterns.Interest(Rooms[1]), "D-10: nada pasa a la siguiente partida");
+            Object.DestroyImmediate(d);
+        }
+
+        [Test]
+        public void GammaHandlesExtremeRandomValuesWithoutNaN()
+        {
+            float atZero = PreyPatterns.Gamma(1f, () => 0.0);
+            float atOne = PreyPatterns.Gamma(1f, () => 1.0);
+            float nearOne = PreyPatterns.Gamma(2.5f, () => 1.0 - 1e-16);
+            Assert.IsFalse(float.IsNaN(atZero) || float.IsInfinity(atZero));
+            Assert.IsFalse(float.IsNaN(atOne) || float.IsInfinity(atOne));
+            Assert.IsFalse(float.IsNaN(nearOne) || float.IsInfinity(nearOne));
+            Assert.Greater(atZero, 0f);
+            Assert.Greater(atOne, 0f);
+            Assert.Greater(nearOne, 0f);
+        }
+
+        [Test]
+        public void ResetAdaptationAlsoResetsPatterns()
+        {
+            var d = ScriptableObject.CreateInstance<TrackerDefinition>();
+            var habitat = new CreatureHabitat(Rooms, Hideouts);
+            var brain = new TrackerBrain(d, habitat, 3);
+            for (int i = 0; i < 50; i++) brain.Tick(Dt, Seen(Rooms[1]));
+            Assert.Greater(brain.Patterns.Interest(Rooms[1]), 0f);
+            brain.ResetAdaptation();
+            Assert.Zero(brain.Patterns.Interest(Rooms[1]), "ResetAdaptation debe reiniciar también Patterns");
+            Assert.Zero(brain.Patterns.Escapes);
+            Object.DestroyImmediate(d);
+        }
+
+        [Test]
+        public void LandedStrikeDoesNotRegisterAsDodge()
+        {
+            var d = ScriptableObject.CreateInstance<GuestDefinition>();
+            var habitat = new CreatureHabitat(Rooms, Hideouts);
+            var brain = new GuestBrain(d, habitat, 7);
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                // Acercar a la presa para que entre en Attack y suelte Strike
+                float t = 0f;
+                while (brain.State != CreatureState.Attack && t < 20f)
+                {
+                    brain.Tick(0.05f, new Percepts { SeesPrey = true, Certain = true, PreyId = 1, Self = Vector3.zero, PreyPosition = new Vector3(0, 0, 1.0f), PreyDistance = 1.0f });
+                    t += 0.05f;
+                }
+                Assert.AreEqual(CreatureState.Attack, brain.State);
+                while (brain.State == CreatureState.Attack && t < 30f)
+                {
+                    // La presa se mueve un poco hacia la derecha, pero el golpe acierta
+                    brain.Tick(0.05f, new Percepts { SeesPrey = true, Certain = true, PreyId = 1, Self = Vector3.zero, PreyPosition = new Vector3(0.9f, 0, 1.0f), PreyDistance = 1.3f });
+                    t += 0.05f;
+                }
+                Assert.AreEqual(CreatureAction.Strike, brain.TakeAction());
+                brain.OnStrikeResolved(true);
+                // Dejar que salga de Recover/Retreat
+                for (int i = 0; i < 120; i++) brain.Tick(0.1f, default);
+            }
+            Assert.AreEqual(0f, brain.Patterns.DodgeSide, 0.001f, "Un golpe acertado no debe contarse como esquiva");
+            Object.DestroyImmediate(d);
+        }
+
+        [Test]
+        public void OnStunnedExitsAttackAndPounceToSafeRecover()
+        {
+            var d = ScriptableObject.CreateInstance<GoatDefinition>();
+            var habitat = new CreatureHabitat(Rooms, Hideouts);
+            var brain = new GoatBrain(d, habitat, 1);
+            float t = 0f;
+            while (brain.State != CreatureState.Pounce && t < 60f)
+            {
+                brain.Tick(0.05f, Seen(new Vector3(0, 0, 5)));
+                t += 0.05f;
+            }
+            Assert.AreEqual(CreatureState.Pounce, brain.State);
+            brain.OnStunned();
+            Assert.AreEqual(CreatureState.Recover, brain.State);
+            Assert.IsNull(brain.Rush);
+            Assert.AreEqual(0f, brain.Speed);
+            Assert.AreEqual(CreatureAction.None, brain.TakeAction());
+            Object.DestroyImmediate(d);
+        }
+
+        [Test]
+        public void HideoutTacticRespectsAdaptationCooldown()
+        {
+            var d = ScriptableObject.CreateInstance<GuestDefinition>();
+            var habitat = new CreatureHabitat(Rooms, Hideouts);
+            var brain = new GuestBrain(d, habitat, 11);
+            // Enseñar a Patterns que Hideouts[0] es muy usado
+            brain.Patterns.NoteHidden(Hideouts[0]);
+            brain.Patterns.NoteHidden(Hideouts[0]);
+            brain.Patterns.NoteHidden(Hideouts[0]);
+            // Poner Hideouts[0] en enfriamiento en Adaptation
+            brain.Adaptation.MarkHideoutInspected(Hideouts[0]);
+            Assert.IsTrue(brain.Adaptation.IsHideoutOnCooldown(Hideouts[0]));
+            // Perseguir cerca de Hideouts[0] y perder de vista
+            for (int i = 0; i < 20; i++)
+                brain.Tick(Dt, new Percepts { SeesPrey = true, Certain = true, PreyId = 1, Self = new Vector3(0, 0, 10), PreyPosition = new Vector3(2, 0, 10), PreyDistance = 2f });
+            for (int i = 0; i < 40 && brain.State == CreatureState.Chase; i++)
+                brain.Tick(Dt, new Percepts { Self = new Vector3(2, 0, 10) });
+            Assert.AreNotEqual("recuerda dónde se esconden", brain.Reason, "No debe inspeccionar un escondite que está en enfriamiento");
             Object.DestroyImmediate(d);
         }
     }

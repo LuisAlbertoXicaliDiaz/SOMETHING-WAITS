@@ -26,11 +26,18 @@ namespace SomethingWaits.Creatures.Core
         public static bool LogAdaptationDebug { get; set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetDebugFlags() => LogAdaptationDebug = false;
+        private static void ResetDebugFlags()
+        {
+            LogAdaptationDebug = false;
+            Active.Clear();
+        }
 
         private readonly NetworkVariable<CreatureState> state = new(CreatureState.Roam, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private readonly NetworkVariable<bool> inDuct = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+        /// <summary>Aturdida por un dardo, para el dibujo en todos los equipos: x, y = de dónde vino (horizontal); z, w = inicio y fin (hora del servidor).</summary>
+        private readonly NetworkVariable<Vector4> stun = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private readonly NetworkVariable<Vector4> lair = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
@@ -52,6 +59,7 @@ namespace SomethingWaits.Creatures.Core
         private bool blocked;
         private float swerve = 1f;
         private float speedScale = 1f;
+        private bool fullStrength;
         private bool unreachableGoal;
         private NavMeshPath interceptProbePath;
         private int lastLoggedLoopCount;
@@ -81,6 +89,11 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Viaja por los conductos: no se la ve ni se la puede tocar. Igual en todos los equipos.</summary>
         public bool IsInDuct => inDuct.Value;
 
+        /// <summary>Dentro de un conducto agachado (o entrando): va más lenta y repta. Lo calcula cada equipo con el mapa.</summary>
+        public bool IsCrawling => MetalCrawlway.Covers(transform.position) || MetalCrawlway.Covers(transform.position + transform.forward * 0.7f);
+        /// <summary>Velocidad dentro de un conducto agachado respecto a la normal.</summary>
+        public const float CrawlSpeed = 0.55f;
+
         /// <summary>Zona que ocupa: centro y radio (w). Igual en todos los equipos, para dibujar lo que crece en ella.</summary>
         public Vector4 Lair => lair.Value;
 
@@ -90,13 +103,16 @@ namespace SomethingWaits.Creatures.Core
             nav.enabled = false;
             interceptProbePath = new NavMeshPath();
             skin = GetComponentsInChildren<Renderer>(true);
+            // Conductos agachados: puede entrar, pero no los toma de paso sin motivo, y dentro repta.
+            if (GetComponent<CreatureBodyPose>() == null) gameObject.AddComponent<CreatureBodyPose>();
             bodies = GetComponentsInChildren<Collider>(true);
         }
 
         /// <summary>Solo host, antes de aparecer en la red.</summary>
         /// <param name="speedScale">De la dificultad de la partida (1 = normal).</param>
-        public void ServerSetup(CreatureHabitat known, int randomSeed, float speedScale = 1f)
+        public void ServerSetup(CreatureHabitat known, int randomSeed, float speedScale = 1f, bool fullStrength = false)
         {
+            this.fullStrength = fullStrength;
             habitat = known;
             seed = randomSeed;
             this.speedScale = speedScale;
@@ -109,7 +125,9 @@ namespace SomethingWaits.Creatures.Core
             OnDuct(false, inDuct.Value);
             if (!IsServer) return;
             nav.enabled = true;
+            nav.SetAreaCost(MetalCrawlway.NavArea, MetalCrawlway.NavCost);
             Brain = definition.CreateBrain(habitat, seed);
+            if (fullStrength) Brain.StartAtFullStrength();
             lastLoggedLoopCount = 0;
             lastLoggedInterceptCount = 0;
             senses = new CreatureSenses(definition, transform, senseOrigin);
@@ -139,10 +157,53 @@ namespace SomethingWaits.Creatures.Core
         {
             if (!IsServer || inDuct.Value) return false;
             dartedUntil = Time.time + settings.CreatureSeconds;
+            float now = NetworkManager.ServerTime.TimeAsFloat;
+            Vector4 was = stun.Value;
+            bool still = now < was.w;
+            Vector3 from = DartComesFrom();
+            stun.Value = new Vector4(still ? was.x : from.x, still ? was.y : from.z, still ? was.z : now, now + settings.CreatureSeconds);
             if (nav.isOnNavMesh) nav.ResetPath();
             nav.velocity = Vector3.zero;
+            // Revisión de Antigravity (2026-12-15, punto 3): suelta la puerta que forzaba y olvida el destino pedido,
+            // para que al despertar vuelva a calcular el camino en vez de quedarse parada.
+            forcing = null;
+            forceLeft = 0f;
+            requestedGoal = Vector3.positiveInfinity;
+            Brain?.OnStunned();
             state.Value = CreatureState.Recover;
             return true;
+        }
+
+        /// <summary>
+        /// Solo dibujo: hacia dónde queda clavado el dardo. Lo más probable es que venga de quien tiene más cerca de frente;
+        /// no lo usa ninguna decisión.
+        /// </summary>
+        private Vector3 DartComesFrom()
+        {
+            Vector3 best = transform.forward;
+            float near = float.PositiveInfinity;
+            foreach (var prey in PreyRegistry.All)
+            {
+                Vector3 to = prey.Feet - transform.position;
+                to.y = 0f;
+                if (to.sqrMagnitude >= near || to.sqrMagnitude < 0.01f) continue;
+                near = to.sqrMagnitude;
+                best = to.normalized;
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// En todos los equipos: si está aturdida, cuánto lleva, cuánto le queda y de dónde vino el dardo (horizontal).
+        /// </summary>
+        public bool TryGetStun(out float elapsed, out float left, out Vector3 from)
+        {
+            Vector4 s = stun.Value;
+            float now = IsSpawned ? NetworkManager.ServerTime.TimeAsFloat : 0f;
+            elapsed = now - s.z;
+            left = s.w - now;
+            from = new Vector3(s.x, 0f, s.y);
+            return IsSpawned && left > 0f && s.w > 0f;
         }
 
         private void Update()
@@ -220,7 +281,7 @@ namespace SomethingWaits.Creatures.Core
                 return;
             }
 
-            nav.speed = Brain.Speed * speedScale;
+            nav.speed = Brain.Speed * speedScale * (IsCrawling ? CrawlSpeed : 1f);
             nav.acceleration = Brain.Acceleration;
             nav.isStopped = Brain.Speed <= 0.01f;
             if (nav.isStopped) nav.velocity = Vector3.MoveTowards(nav.velocity, Vector3.zero, Brain.Braking * dt);
@@ -360,7 +421,7 @@ namespace SomethingWaits.Creatures.Core
         {
             foreach (var door in NetworkDoor.All)
             {
-                if (door.IsOpen) continue;
+                if (door == null || door.IsOpen) continue;
                 Vector3 to = door.DoorwayCenter - from;
                 if (to.y is < -0.5f or > 2.5f) continue;
                 to.y = 0f;
@@ -423,6 +484,7 @@ namespace SomethingWaits.Creatures.Core
         {
             foreach (var door in NetworkDoor.All)
             {
+                if (door == null) continue;
                 Vector3 to = door.DoorwayCenter - transform.position;
                 if (!door.IsOpen || !door.CreatureCanClose || Mathf.Abs(to.y) > 2.5f || new Vector2(to.x, to.z).magnitude > definition.SealRadius || door.IsDoorwayOccupied()) continue;
                 door.ServerSetOpen(false);
@@ -485,7 +547,7 @@ namespace SomethingWaits.Creatures.Core
             heading.Normalize();
             foreach (var door in NetworkDoor.All)
             {
-                if (door.IsOpen || !door.CreatureCanPass) continue;
+                if (door == null || door.IsOpen || !door.CreatureCanPass) continue;
                 Vector3 to = door.DoorwayCenter - transform.position;
                 if (to.y is < -0.5f or > 2.5f) continue; // en otra planta
                 to.y = 0f;

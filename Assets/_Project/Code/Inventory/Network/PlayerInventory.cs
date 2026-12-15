@@ -110,6 +110,13 @@ namespace SomethingWaits.Inventory
         }
 
         private bool IsDowned => TryGetComponent(out IVitals vitals) && vitals.IsDowned;
+        private bool IsDarted => TryGetComponent(out IVitals vitals) && vitals.IsDarted;
+        private bool IsIncapacitated => IsDowned || IsDarted;
+
+        private static bool IsFinite(Vector3 v) =>
+            !float.IsNaN(v.x) && !float.IsInfinity(v.x)
+            && !float.IsNaN(v.y) && !float.IsInfinity(v.y)
+            && !float.IsNaN(v.z) && !float.IsInfinity(v.z);
 
         /// <summary>Al caer, el fusible queda en el suelo para que otro pueda llevarlo.</summary>
         private void DropObjective()
@@ -192,7 +199,7 @@ namespace SomethingWaits.Inventory
         private void DropRpc(int slot, RpcParams rpcParams = default)
         {
             // Doble comprobación: solo el dueño de este inventario puede soltar sus objetos.
-            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsDowned || HidingSpot.Of(OwnerClientId) != null) return;
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsIncapacitated || HidingSpot.Of(OwnerClientId) != null) return;
             ServerDrop(slot);
         }
 
@@ -214,14 +221,14 @@ namespace SomethingWaits.Inventory
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         private void UseSlotRpc(int slot, RpcParams rpcParams = default)
         {
-            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsDowned) return;
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsIncapacitated) return;
             Reply(ServerUseSlot(slot));
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         private void FireDartRpc(int slot, Vector3 direction, RpcParams rpcParams = default)
         {
-            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsDowned) return;
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsIncapacitated || HidingSpot.Of(OwnerClientId) != null) return;
             Reply(ServerFireDart(slot, direction));
         }
 
@@ -231,9 +238,9 @@ namespace SomethingWaits.Inventory
         /// </summary>
         public ItemUseResult ServerFireDart(int slot, Vector3 direction)
         {
-            if (!IsServer || !model.IsValidSlot(slot)) return ItemUseResult.Nothing;
+            if (!IsServer || IsIncapacitated || HidingSpot.Of(OwnerClientId) != null || !model.IsValidSlot(slot)) return ItemUseResult.Nothing;
             var item = catalog != null ? catalog.Get(model[slot]) : null;
-            if (item == null || item.Kind != ItemKind.DartGun || direction.sqrMagnitude < 0.01f) return ItemUseResult.Nothing;
+            if (item == null || item.Kind != ItemKind.DartGun || !IsFinite(direction) || direction.sqrMagnitude < 0.01f) return ItemUseResult.Nothing;
             var settings = DartSettings.Or(darts);
             Vector3 origin = dropOrigin != null ? dropOrigin.position : transform.position + Vector3.up * 1.5f;
             direction.Normalize();
@@ -277,7 +284,7 @@ namespace SomethingWaits.Inventory
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         private void UseBatteryRpc(RpcParams rpcParams = default)
         {
-            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsDowned) return;
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsIncapacitated) return;
             Reply(ServerUseBattery());
         }
 
@@ -306,7 +313,7 @@ namespace SomethingWaits.Inventory
         /// <summary>Solo host: usar el objeto de un hueco según su tipo.</summary>
         public ItemUseResult ServerUseSlot(int slot)
         {
-            if (!IsServer || !model.IsValidSlot(slot)) return ItemUseResult.Nothing;
+            if (!IsServer || IsIncapacitated || !model.IsValidSlot(slot)) return ItemUseResult.Nothing;
             var item = catalog != null ? catalog.Get(model[slot]) : null;
             if (item == null) return ItemUseResult.Nothing;
             switch (item.Kind)
@@ -326,7 +333,7 @@ namespace SomethingWaits.Inventory
         /// </summary>
         public ItemUseResult ServerUseBattery()
         {
-            if (!IsServer) return ItemUseResult.Nothing;
+            if (!IsServer || IsIncapacitated) return ItemUseResult.Nothing;
             var rechargeable = GetComponent<IRechargeable>();
             if (rechargeable == null) return ItemUseResult.Nothing;
             var equipment = GetComponent<IHandEquipment>();

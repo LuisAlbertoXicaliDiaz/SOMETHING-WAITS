@@ -1,3 +1,4 @@
+using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -12,6 +13,7 @@ namespace SomethingWaits.Players
     public sealed class ServerMovementGuard : NetworkBehaviour
     {
         private PlayerMotor motor;
+        private IVitals vitals;
         private Vector3 lastValidPosition;
         private float timer;
         private bool awaitingCorrection;
@@ -20,7 +22,11 @@ namespace SomethingWaits.Players
         /// <summary>Correcciones aplicadas a este jugador (depuración y pruebas).</summary>
         public int Violations { get; private set; }
 
-        private void Awake() => motor = GetComponent<PlayerMotor>();
+        private void Awake()
+        {
+            motor = GetComponent<PlayerMotor>();
+            vitals = GetComponent<IVitals>();
+        }
 
         public override void OnNetworkSpawn()
         {
@@ -80,7 +86,7 @@ namespace SomethingWaits.Players
             if (timer < settings.ServerCheckInterval) return;
 
             Vector3 current = transform.position;
-            float maxSpeed = MovementModel.MaxLegalSpeed(settings);
+            float maxSpeed = vitals != null && vitals.IsDarted ? 0f : MovementModel.MaxLegalSpeed(settings);
 
             if (awaitingCorrection)
             {

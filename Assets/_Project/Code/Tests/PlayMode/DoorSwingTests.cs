@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using SomethingWaits.Players;
 using SomethingWaits.World;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -39,6 +40,25 @@ namespace SomethingWaits.Tests.PlayMode
                 if (hit.Count > 0) problems.Add($"{door.name}: " + string.Join(", ", hit.Take(3)));
             }
             Assert.IsEmpty(problems, "Puertas que chocan al abrirse:\n" + string.Join("\n", problems));
+        }
+
+        [UnityTest]
+        public System.Collections.IEnumerator ServerSetOpenClearsSlowMovement()
+        {
+            yield return WaitGrounded();
+            var door = NetworkDoor.All.First(d => d.CreatureCanPass && !d.IsLocked && !d.IsOpen);
+            Vector3 stand = door.DoorwayCenter - door.transform.forward * 1.1f;
+            stand.y = door.transform.position.y + 0.05f;
+            yield return TeleportLocal(stand);
+            var input = player.GetComponent<PlayerInputReader>();
+            input.Simulated = new PlayerInputFrame { CrouchHeld = true };
+            yield return Frames(5);
+            Assert.AreEqual(InteractionResult.Ok, door.ServerTryInteract(LocalClientId));
+            input.Simulated = null;
+            Assert.IsTrue(door.MovedSlowly, "Agachado mueve la puerta despacio");
+
+            door.ServerSetOpen(false);
+            Assert.IsFalse(door.MovedSlowly, "ServerSetOpen debe reiniciar movedSlowly para criaturas y eventos");
         }
     }
 }

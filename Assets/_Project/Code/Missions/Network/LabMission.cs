@@ -59,6 +59,13 @@ namespace SomethingWaits.Missions
         /// <summary>En todos los equipos: cambia la etapa.</summary>
         public static event Action<MissionStage> StageChanged;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Instance = null;
+            StageChanged = null;
+        }
+
         public MissionStage Stage => stage.Value;
         public int PlayersInside => playersInside.Value;
         public int PlayersTotal => playersTotal.Value;

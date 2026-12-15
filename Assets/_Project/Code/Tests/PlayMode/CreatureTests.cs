@@ -46,6 +46,37 @@ namespace SomethingWaits.Tests.PlayMode
             ? (p.x < -13.2f && p.z is > 5f and < 12f) || (p.x > 16f && p.z > 10f) || (p.x < -12f && p.z > 12f)
             : p.x is > 6f and < 18f && p.z is > -4f and < 10f || p.x < 6f && p.z > 2f; // Observación; subestación y galería, detrás de ella
 
+        /// <summary>Usuario, 2026-12-15: entran en el conducto detrás de quien huye, más despacio y reptando por debajo del techo.</summary>
+        [UnityTest]
+        public IEnumerator ItCrawlsThroughTheDuctAfterSomeone()
+        {
+            yield return WaitGrounded();
+            var path = new NavMeshPath();
+            Assert.IsTrue(NavMesh.SamplePosition(new Vector3(-4f, 0f, -15.5f), out var a, 1f, NavMesh.AllAreas), "Suelo en la boca de A");
+            Assert.IsTrue(NavMesh.SamplePosition(new Vector3(-4f, 0f, -4.5f), out var c, 1f, NavMesh.AllAreas), "Suelo en la boca de C");
+            Assert.IsTrue(NavMesh.CalculatePath(a.position, c.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete, "Hay camino por dentro del conducto A-C");
+            foreach (var (id, name) in MatchSetup.Creatures)
+            {
+                var agent = Spawner.ServerSpawn(new Vector3(0f, 0f, 0f), 11, id);
+                var pose = agent.GetComponent<CreatureBodyPose>();
+                Assert.IsNotNull(pose, $"{name}: lleva la postura de reptar");
+                var nav = agent.GetComponent<NavMeshAgent>();
+                yield return null;
+                nav.Warp(new Vector3(-4f, 0f, -10f));
+                agent.transform.rotation = Quaternion.identity;
+                yield return new WaitForSeconds(0.6f);
+                Assert.IsTrue(agent.IsCrawling, $"{name}: dentro del conducto repta");
+                Assert.AreEqual(1f, pose.Amount, 1e-3f, name);
+                Assert.LessOrEqual(pose.LastHeight, CreatureBodyPose.MaxCrawlHeight + 0.08f, $"{name}: no atraviesa el techo del conducto (1,25 m)");
+                nav.Warp(new Vector3(0f, 0f, 0f));
+                yield return new WaitForSeconds(0.6f);
+                Assert.IsFalse(agent.IsCrawling, $"{name}: fuera, de pie");
+                Assert.AreEqual(0f, pose.Amount, 1e-3f, name);
+                agent.GetComponent<NetworkObject>().Despawn();
+                yield return null;
+            }
+        }
+
         [UnityTest]
         public IEnumerator NavigationCoversTheLabAndRespectsLockedDoorsAndTheDuct()
         {
@@ -64,7 +95,9 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.IsTrue(NavMesh.SamplePosition(t.position, out var front, 0.25f, NavMesh.AllAreas) && Mathf.Abs(front.position.y - t.position.y) < 0.2f, $"{t.name} {t.position}: cabe delante de la rejilla");
             }
             Assert.IsFalse(NavMesh.SamplePosition(new Vector3(0f, 3.5f, 0f), out _, 0.3f, NavMesh.AllAreas), "Los tejados no son suelo");
-            Assert.IsFalse(NavMesh.SamplePosition(new Vector3(-4f, 0f, -10f), out _, 0.5f, NavMesh.AllAreas), "El conducto es un refugio");
+            // Usuario, 2026-12-15: las criaturas siguen a los jugadores por el conducto, reptando (antes era un refugio).
+            Assert.IsTrue(NavMesh.SamplePosition(new Vector3(-4f, 0f, -10f), out var duct, 0.5f, NavMesh.AllAreas), "Las criaturas caben en el conducto A-C");
+            Assert.AreEqual(1 << MetalCrawlway.NavArea, duct.mask, "Dentro es la zona «gatear»");
             Assert.IsFalse(Reaches(corridor, new Vector3(0f, 0f, -28f)), "La esclusa está cerrada antes de empezar");
 
             // La energía vuelve cuando la misión tiene el fusible y sus generadores en marcha. El recorrido a pie lo prueba LabMissionTests.

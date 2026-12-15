@@ -15,7 +15,7 @@ namespace SomethingWaits.Creatures.Observer
         private readonly System.Random random;
         private readonly float[] lastVisit;
 
-        private float clock, hunger, held, burn, released, pause, nextSmother, veiledUntil = -1f;
+        private float clock, hunger, held, burn, released, pause, nextSmother, veiledUntil = -1f, flankUntil = -1f;
         private int roamIndex = -1, banished;
         private bool hasPrey;
         private Vector3 lastSeenAt;
@@ -122,8 +122,10 @@ namespace SomethingWaits.Creatures.Observer
             }
             released += dt;
             if (released < d.ReleaseSeconds) return;
+            bool longStare = held >= d.FlankAfterSeconds;
             if (released > 1f) held = 0f;
-            if (hasPrey) Approach("ya no la miran");
+            if (hasPrey && longStare) Flank(p);
+            else if (hasPrey) Approach("ya no la miran");
             else if (resume == CreatureState.Investigate)
             {
                 Enter(CreatureState.Investigate, "sigue hacia el ruido");
@@ -151,8 +153,28 @@ namespace SomethingWaits.Creatures.Observer
             if (pause <= 0f) Roam(p, "cambia de sitio");
         }
 
+        /// <summary>
+        /// Usuario, 2026-12-15: lo han tenido mucho rato a la vista. En cuanto apartan los ojos no avanza de frente:
+        /// rodea deprisa a quien miraba y se planta a su espalda. Si se vuelve, lo encuentra en otro sitio.
+        /// </summary>
+        private void Flank(in Percepts p)
+        {
+            held = 0f;
+            Enter(CreatureState.Stalk, "se cambia de sitio mientras no la miran");
+            Vector3 away = lastSeenAt - p.Self;
+            away.y = 0f;
+            away = away.sqrMagnitude > 0.01f ? away.normalized : Vector3.forward;
+            Vector3 side = Vector3.Cross(Vector3.up, away) * (((int)(clock * 10f) & 1) == 0 ? 1f : -1f);
+            Facing = null;
+            Goal = lastSeenAt + (away + side * 0.6f).normalized * d.FlankDistance;
+            Speed = d.FlankSpeed;
+            flankUntil = clock + d.FlankSeconds;
+        }
+
         private void ThinkApproach(in Percepts p)
         {
+            if (clock < flankUntil && !p.Arrived && !(p.SeesPrey && p.PreyDistance <= d.AttackDistance)) return;
+            flankUntil = -1f;
             if (p.SeesPrey)
             {
                 Goal = p.PreyPosition;
@@ -204,7 +226,7 @@ namespace SomethingWaits.Creatures.Observer
             Speed = d.RoamSpeed;
         }
 
-        public override void OnStrikeResolved(bool hit)
+        protected override void HandleStrikeResolved(bool hit)
         {
             Unmasked = null;
             if (hit) Flee(Goal, "ha derribado a una presa", false); // D-08: no remata

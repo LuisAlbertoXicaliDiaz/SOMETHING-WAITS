@@ -24,7 +24,7 @@ El juego nunca dice qué criatura es (D-07).
 | Te oye | Agacharse; no correr ni abrir puertas cerca |
 | Sigue tu rastro | Pisar un charco corta el olor unos 10 s |
 | Te ve | Romper la línea de visión; apagar la linterna (encendida se te ve a 1.5 veces más distancia); agacharse |
-| Te persigue | Correr (5.2 m/s frente a 4.6 m/s, mientras dure la resistencia), cerrar puertas, meterse en el conducto A–C, donde no cabe |
+| Te persigue | Correr (5.2 m/s frente a 4.6 m/s, mientras dure la resistencia), cerrar puertas, meterse en el conducto A–C: cabe, pero dentro repta despacio (desde el 2026-12-15, antes era un refugio) |
 | Va a por ti y hay cerca un escondite | Taquillas, contenedores y catres: si **no te ve entrar**, no te encuentra. Si te ve, va y te saca |
 | Va a golpear | Se alza medio segundo antes: apartarse evita el golpe |
 | Se encoge a unos metros | Va a saltar: muévete de lado. Si falla, queda vendida 2 s |
@@ -129,7 +129,7 @@ F3 (solo el host) muestra qué percibe y decide la criatura.
 
 ## 8. Limitaciones
 - Modelo, animación y sonidos son procedurales; no sustituyen el trabajo de un artista.
-- La criatura no te sigue por el conducto A–C en plena persecución; usa las rejillas por su cuenta.
+- Desde el 2026-12-15 (petición del usuario) todas las criaturas te siguen por los conductos agachados, reptando a algo más de la mitad de su velocidad; el Rastreador, si te pierde junto a uno, va a vigilar la otra boca.
 - El jugador automático (`-autoplay`) solo se orienta en la planta baja: si el fusible cae arriba, no completa la misión.
 - Sin espectadores: quien cae espera a que lo levanten.
 - La reconexión de 60 s (T-21) sigue sin implementarse.

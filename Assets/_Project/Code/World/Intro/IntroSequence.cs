@@ -53,10 +53,10 @@ namespace SomethingWaits.World
         public float SecondsPerLine => secondsPerLine;
         public float ObjectiveAt => firstLineAt + lines.Length * secondsPerLine;
         public float Duration => ObjectiveAt + objectiveSeconds;
-        public float Elapsed => playing.Value ? Mathf.Max(0f, (float)(NetworkManager.ServerTime.Time - startedAt.Value)) : 0f;
+        public float Elapsed => playing.Value && NetworkManager != null ? Mathf.Max(0f, (float)(NetworkManager.ServerTime.Time - startedAt.Value)) : 0f;
         public int Players => players.Value;
         public int Votes => voters.Count;
-        public bool LocalVoted => voters.Contains(NetworkManager.LocalClientId);
+        public bool LocalVoted => NetworkManager != null && voters.Contains(NetworkManager.LocalClientId);
         /// <summary>Segundos desde que acabó en este equipo: la pantalla se aclara poco a poco.</summary>
         public float SinceEnd => Time.unscaledTime - endedAt;
 
@@ -72,6 +72,12 @@ namespace SomethingWaits.World
         {
             playing.OnValueChanged -= OnPlaying;
             if (Instance == this) Instance = null;
+        }
+
+        public override void OnDestroy()
+        {
+            voters.Dispose();
+            base.OnDestroy();
         }
 
         private void OnPlaying(bool previous, bool current)
@@ -111,9 +117,9 @@ namespace SomethingWaits.World
         {
             if (!IsSpawned || !IsServer || !playing.Value) return;
             var connected = NetworkManager.ConnectedClientsIds;
-            if (players.Value != connected.Count)
+            if (players.Value != connected.Count) players.Value = connected.Count;
+            if (voters.Count > 0)
             {
-                players.Value = connected.Count;
                 vote.KeepOnly(connected);
                 for (int i = voters.Count - 1; i >= 0; i--) if (!vote.Has(voters[i])) voters.RemoveAt(i);
             }

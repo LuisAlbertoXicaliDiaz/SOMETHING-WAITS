@@ -28,6 +28,25 @@ namespace SomethingWaits.Tests.EditMode
             CollectionAssert.AreEqual(new[] { "huesped" }, MatchSetup.Chosen);
         }
 
+        /// <summary>Pesadilla (usuario, 2026-12-15): las seis juntas, también en solitario; excepción a D-06 y D-14.</summary>
+        [Test]
+        public void NightmareBringsAllSixEvenAlone()
+        {
+            MatchSetup.Toggle("cabrio");
+            MatchSetup.SetDifficulty(MatchDifficulty.Pesadilla);
+            Assert.IsTrue(MatchSetup.IsRandom, "En Pesadilla no se elige");
+            var all = MatchSetup.Resolve(1);
+            Assert.AreEqual(6, all.Length, "Las seis, aunque se juegue en solitario");
+            CollectionAssert.Contains(all, "residente");
+            CollectionAssert.Contains(all, "trepador");
+            Assert.IsFalse(MatchSetup.Toggle("huesped"), "No se pueden quitar ni elegir");
+            var level = MatchDifficultySettings.Default(MatchDifficulty.Pesadilla);
+            Assert.Greater(level.CreatureSpeed, MatchDifficultySettings.DefaultHard.CreatureSpeed, "Más rápidas que en Difícil");
+            Assert.Less(level.FirstDelay, MatchDifficultySettings.DefaultHard.FirstDelay, "Aparecen antes que en Difícil");
+            MatchSetup.SetDifficulty(MatchDifficulty.Normal);
+            Assert.IsTrue(MatchSetup.Forbidden("residente", "trepador"), "Fuera de Pesadilla, D-14 sigue igual");
+        }
+
         [Test]
         public void EasyIsOnlyOne()
         {

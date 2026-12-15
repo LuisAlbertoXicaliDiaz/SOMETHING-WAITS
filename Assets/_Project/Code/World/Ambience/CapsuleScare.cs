@@ -60,6 +60,7 @@ namespace SomethingWaits.World
                 if (!prey.CanWatch || prey.IsHidden) continue;
                 Vector3 to = body - prey.Eyes;
                 if (to.magnitude > maxDistance || Vector3.Angle(prey.Gaze, to) > maxAngle) continue;
+                if (!HasLineOfSight(prey.Eyes, body, prey.Root)) continue;
                 stared += Time.deltaTime;
                 if (stared < stareSeconds) return;
                 int index = chosen;
@@ -68,6 +69,16 @@ namespace SomethingWaits.World
                 return;
             }
             stared = 0f; // hay que aguantarle la mirada
+        }
+
+        private static bool HasLineOfSight(Vector3 eyes, Vector3 body, Transform viewerRoot)
+        {
+            Vector3 to = body - eyes;
+            float dist = to.magnitude;
+            if (dist <= 0.6f) return true;
+            Vector3 target = eyes + (to / dist) * (dist - 0.55f);
+            if (!Physics.Linecast(eyes, target, out var hit, ~0, QueryTriggerInteraction.Ignore)) return true;
+            return viewerRoot != null && hit.collider.transform.IsChildOf(viewerRoot);
         }
 
         [Rpc(SendTo.Everyone)]

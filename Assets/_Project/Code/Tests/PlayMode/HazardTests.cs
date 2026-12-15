@@ -159,6 +159,30 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator CapsuleScareDoesNotTriggerThroughWall()
+        {
+            yield return WaitGrounded();
+            var scare = Object.FindAnyObjectByType<CapsuleScare>();
+            int chosen = scare.Chosen;
+            Vector3 rest = scare.Figure(chosen).position;
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.name = "ParedPruebaCapsula";
+            wall.transform.position = new Vector3(rest.x + 0.85f, 1.2f, rest.z);
+            wall.transform.localScale = new Vector3(0.15f, 2.5f, 2.5f);
+            try
+            {
+                yield return TeleportLocal(new Vector3(rest.x + 1.5f, 0.05f, rest.z));
+                player.transform.rotation = Quaternion.Euler(0f, -90f, 0f);
+                yield return new WaitForSeconds(scare.StareSeconds + 0.5f);
+                Assert.AreEqual(0, scare.Plays, "No debe saltar el susto a través de una pared");
+            }
+            finally
+            {
+                Object.Destroy(wall);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CaptureHazards()
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica (-Graphics).");

@@ -39,3 +39,25 @@ Descargadas por Antigravity; licencias anotadas en `C:\Users\Luiyi0\Downloads\So
 | `lata_3`, `lata_4` | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | rubberduck | CC0 1.0 |
 | `dardo_disparo` | https://opengameart.org/content/silencers-by-emopreben | EmoPreben | CC0 1.0 |
 | `dardo_impacto` | https://opengameart.org/content/super-foley-pack | dklon | **CC-BY 3.0** |
+
+## Cabrío con grabaciones reales (2026-12-15)
+
+Fuente: BigSoundBank (Joseph Sardin), **CC0 / dominio público**; no exige créditos. Originales en `Downloads\Sonidos`.
+Se procesan con `Tools/audio/cabrio_audio.py` (más graves y lentos, octava fantasma, garganta rasgada y eco de pasillo):
+
+| Archivo del juego | Original |
+|---|---|
+| `cabrio_balido_1`, `cabrio_balido_2`, `cabrio_aviso_grabado` | Goat #1 (id 1380) |
+| `cabrio_balido_3`, `cabrio_balido_4` | Goat #2 (id 1381) |
+| `cabrio_balido_5`, `cabrio_balido_6` | Bleating Goat #1 (id 279) |
+| `cabrio_balido_7`, `cabrio_balido_8` | Bleating goat #2 (id 280) |
+| `cabrio_resoplido_1`, `cabrio_resoplido_2` | Breath of a horse #2, Breath horse #3 (ids 286, 287) |
+| `cabrio_embestida_1`, `cabrio_embestida_2` | Punch #5, Punch #6 (ids 2460, 2461) |
+| `cabrio_golpe_puerta` | Plant a wooden picket (id 1389), el golpe más fuerte |
+
+## Criatura aturdida por un dardo (2026-12-15)
+
+Generados con código (`Tools/audio/make_stun_sounds.py`, numpy), sin grabaciones ni licencias de terceros:
+`aturdido_quejido_1`, `aturdido_quejido_2` (quejido grave, ronco, con eco) y `aturdido_respiracion` (respiración pesada en bucle).
+Cada criatura los toca con su propio tono (`CreatureBodyPose`): más grave el Residente y el Cabrío, más agudo el Trepador.
+Si faltan los archivos, la criatura se aturde igual, sin sonido.

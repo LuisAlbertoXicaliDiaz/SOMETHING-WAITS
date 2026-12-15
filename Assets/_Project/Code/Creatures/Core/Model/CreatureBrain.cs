@@ -31,6 +31,9 @@ namespace SomethingWaits.Creatures.Core
         public float Braking { get; protected set; } = 14f;
         /// <summary>Con las luces ahogadas solo se la distingue de muy cerca o alumbrándola.</summary>
         public virtual bool IsVeiled => false;
+
+        /// <summary>Modo Pesadilla: empieza con todo lo que aprendería durante la partida. Por defecto no cambia nada.</summary>
+        public virtual void StartAtFullStrength() { }
         /// <summary>Carrera en línea recta, sin rodear nada (null = anda por donde puede). La velocidad es <see cref="Speed"/>.</summary>
         public Vector3? Rush { get; protected set; }
         /// <summary>Zona que ocupa: centro y radio (w). Radio 0 = no tiene.</summary>
@@ -49,7 +52,8 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Costumbres que va aprendiendo de esta gente (D-10: nace vacío con cada cerebro).</summary>
         public PreyPatterns Patterns { get; private set; }
 
-        private bool striking;
+        private bool striking, hasPendingDodge;
+        private float pendingDodge;
         private Vector3 strikeLine, strikeAt;
         private ulong? unmaskedBefore;
 
@@ -61,7 +65,28 @@ namespace SomethingWaits.Creatures.Core
         }
 
         /// <summary>Reinicia la memoria aprendida durante la partida.</summary>
-        public void ResetAdaptation() => Adaptation?.Reset();
+        public void ResetAdaptation()
+        {
+            Adaptation?.Reset();
+            Patterns?.Reset();
+            striking = false;
+            hasPendingDodge = false;
+            unmaskedBefore = null;
+        }
+
+        /// <summary>El host avisa de que un dardo la ha aturdido: sale de cualquier golpe o embestida a un estado seguro.</summary>
+        public virtual void OnStunned()
+        {
+            striking = false;
+            hasPendingDodge = false;
+            Rush = null;
+            Facing = null;
+            Speed = 0f;
+            Unmasked = null;
+            TakeAction();
+            if (State is CreatureState.Attack or CreatureState.Pounce)
+                Enter(CreatureState.Recover, "aturdida por un dardo");
+        }
 
         /// <summary>
         /// Preparando el golpe: avanza y corrige al principio, y se para en seco antes de soltarlo.
@@ -97,6 +122,7 @@ namespace SomethingWaits.Creatures.Core
             if (now && !striking && p.SeesPrey)
             {
                 striking = true;
+                hasPendingDodge = false;
                 strikeAt = p.PreyPosition;
                 strikeLine = p.PreyPosition - p.Self;
                 strikeLine.y = 0f;
@@ -105,7 +131,18 @@ namespace SomethingWaits.Creatures.Core
             else if (!now && striking)
             {
                 striking = false;
-                if (p.SeesPrey && State == CreatureState.Recover) Patterns.NoteDodge(Vector3.Dot(p.PreyPosition - strikeAt, Right(strikeLine)));
+                bool canRecord = p.SeesPrey && State == CreatureState.Recover;
+                float lateral = canRecord ? Vector3.Dot(p.PreyPosition - strikeAt, Right(strikeLine)) : 0f;
+                if (pending == CreatureAction.Strike)
+                {
+                    // Esperar a OnStrikeResolved: solo es esquiva si el golpe falló.
+                    hasPendingDodge = canRecord;
+                    pendingDodge = lateral;
+                }
+                else if (canRecord)
+                {
+                    Patterns.NoteDodge(lateral);
+                }
             }
         }
 
@@ -123,7 +160,17 @@ namespace SomethingWaits.Creatures.Core
         protected abstract void Think(float dt, in Percepts p);
 
         /// <summary>El host informa de si el golpe alcanzó.</summary>
-        public abstract void OnStrikeResolved(bool hit);
+        public void OnStrikeResolved(bool hit)
+        {
+            if (hasPendingDodge)
+            {
+                hasPendingDodge = false;
+                if (!hit) Patterns?.NoteDodge(pendingDodge);
+            }
+            HandleStrikeResolved(hit);
+        }
+
+        protected abstract void HandleStrikeResolved(bool hit);
 
         protected void Enter(CreatureState state, string reason)
         {

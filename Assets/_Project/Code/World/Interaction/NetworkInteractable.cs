@@ -77,7 +77,7 @@ namespace SomethingWaits.World
             if (!IsServer) return InteractionResult.NotAllowed;
             if (!NetworkManager.ConnectedClients.TryGetValue(clientId, out var client) || client.PlayerObject == null)
                 return InteractionResult.NotAllowed;
-            if (client.PlayerObject.TryGetComponent(out IVitals vitals) && vitals.IsDowned) return InteractionResult.NotAllowed;
+            if (client.PlayerObject.TryGetComponent(out IVitals vitals) && (vitals.IsDowned || vitals.IsDarted)) return InteractionResult.NotAllowed;
             // Desde dentro de un escondite solo se puede salir de él.
             if (HidingSpot.Of(clientId) is { } hiding && hiding != this) return InteractionResult.NotAllowed;
 

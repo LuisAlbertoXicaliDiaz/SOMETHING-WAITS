@@ -23,6 +23,8 @@ namespace SomethingWaits.DebugTools.Editor
         private const string LabNavPath = "Assets/_Project/Data/World/NavMesh_Lab.asset";
         private static NavMeshDataInstance bakedNavigation;
         private const float CreatureRadius = 0.36f, CreatureHeight = 1.4f;
+        /// <summary>Altura libre mínima para la navegación: cabe en los conductos (1,25 m por dentro), reptando.</summary>
+        private const float CrawlClearance = 1.15f;
 
         private static GameObject BuildTrackerPrefab()
         {
@@ -230,7 +232,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         /// <summary>
         /// Navegación de la criatura a partir de las colisiones. Las puertas no cuentan (se abren o se recortan en juego)
-        /// y el conducto queda fuera por altura: es un refugio.
+        /// Los conductos agachados entran (usuario, 2026-12-15): la altura libre baja a la de dentro y su interior es la zona «gatear».
         /// </summary>
         private static void BakeLabNavigation()
         {
@@ -245,7 +247,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             var settings = NavMesh.GetSettingsByID(0);
             settings.agentRadius = CreatureRadius;
-            settings.agentHeight = CreatureHeight;
+            settings.agentHeight = CrawlClearance;
             settings.agentClimb = 0.12f;
             settings.agentSlope = 40f;
             settings.overrideVoxelSize = true;
@@ -258,6 +260,15 @@ namespace SomethingWaits.DebugTools.Editor
                     shape = NavMeshBuildSourceShape.ModifierBox, area = 1, size = new Vector3(x1 - x0, 0.6f, z1 - z0),
                     transform = Matrix4x4.Translate(new Vector3((x0 + x1) * 0.5f, 3.4f, (z0 + z1) * 0.5f)),
                 });
+            foreach (var crawl in Object.FindObjectsByType<MetalCrawlway>())
+            {
+                var b = crawl.WorldBounds;
+                sources.Add(new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.ModifierBox, area = MetalCrawlway.NavArea, size = b.size + new Vector3(0f, 0.6f, 0f),
+                    transform = Matrix4x4.Translate(b.center),
+                });
+            }
             var bounds = new Bounds(new Vector3(6f, 3f, -2f), new Vector3(66f, 8f, 66f));
             var data = UnityEngine.AI.NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
             data.name = "NavMesh_Lab";

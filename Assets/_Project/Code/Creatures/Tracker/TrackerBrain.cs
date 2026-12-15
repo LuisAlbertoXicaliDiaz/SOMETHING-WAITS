@@ -20,6 +20,10 @@ namespace SomethingWaits.Creatures.Tracker
         private int roamIndex = -1;
         private Vector3 searchCenter;
         private readonly IReadOnlyList<Vector3> hideouts, ducts;
+        private readonly IReadOnlyList<(Vector3 a, Vector3 b)> crawlways;
+        private bool watchedMouth;
+        /// <summary>Cerca de una boca de conducto agachado, va a esperar a la otra.</summary>
+        private const float MouthReach = 9f, MouthWatchSeconds = 14f;
         private readonly List<Vector3> toInspect = new();
         private float nextPounce, nextDuct, nextSmother, ductLeft, inspected;
         private bool leaping, pounced, inDuct, ductWarned, sniffing;
@@ -33,12 +37,16 @@ namespace SomethingWaits.Creatures.Tracker
         /// <summary>Veces que le han dado esquinazo.</summary>
         public int Escapes => escapes;
 
+        /// <summary>Pesadilla: acecha, registra y descansa como al final de una partida larga.</summary>
+        public override void StartAtFullStrength() => escapes = d.MaxLevel;
+
         public TrackerBrain(TrackerDefinition definition, CreatureHabitat habitat, int seed)
         {
             d = definition;
             territory = habitat.Rounds;
             hideouts = habitat.Hideouts;
             ducts = habitat.Ducts;
+            crawlways = habitat.Crawlways;
             nextDuct = d.DuctCooldown * 0.5f;
             nextSmother = d.SmotherCooldown * 0.4f;
             random = new System.Random(seed);
@@ -126,6 +134,7 @@ namespace SomethingWaits.Creatures.Tracker
         /// <summary>Ha perdido a su presa: hace lo que mejor le está funcionando con esta gente.</summary>
         private void AfterLosing(in Percepts p, string reason)
         {
+            watchedMouth = false;
             PlanInspection(p.Self);
             switch (Patterns.Choose(p.Self, d.InspectRadius * 1.5f, out var where))
             {
@@ -138,6 +147,11 @@ namespace SomethingWaits.Creatures.Tracker
                     Speed = d.InvestigateSpeed * 1.15f;
                     break;
                 case HuntTactic.Hideouts:
+                    if (Adaptation != null && Adaptation.IsHideoutOnCooldown(where))
+                    {
+                        Search(p.Self, reason);
+                        break;
+                    }
                     toInspect.Remove(where);
                     toInspect.Insert(0, where);
                     Search(p.Self, "recuerda dónde se esconden");
@@ -172,6 +186,7 @@ namespace SomethingWaits.Creatures.Tracker
             }
             if (SecondsInState >= d.SearchSeconds)
             {
+                if (WatchOtherMouth()) return;
                 if (!TakeDuct(p)) Roam(p, "no encuentra nada");
                 return;
             }
@@ -249,7 +264,13 @@ namespace SomethingWaits.Creatures.Tracker
             Do(CreatureAction.Strike);
         }
 
-        public override void OnStrikeResolved(bool hit)
+        public override void OnStunned()
+        {
+            pounced = false;
+            base.OnStunned();
+        }
+
+        protected override void HandleStrikeResolved(bool hit)
         {
             Unmasked = null;
             if (!hit) return;
@@ -340,7 +361,8 @@ namespace SomethingWaits.Creatures.Tracker
         private void PlanInspection(Vector3 around)
         {
             toInspect.Clear();
-            int count = Mathf.Min(1 + Level, Adaptation != null ? Mathf.Max(1, Adaptation.Settings.MaxHideoutsPerSearch) : 3);
+            // Registra varios muebles, uno tras otro (usuario, 2026-12-15): al menos dos, más cuanto más aprende.
+            int count = Mathf.Min(2 + Level, Adaptation != null ? Mathf.Max(3, Adaptation.Settings.MaxHideoutsPerSearch) : 3);
             if (Adaptation != null)
                 Adaptation.GetSuspiciousHideouts(around, d.InspectRadius, toInspect, count);
 
@@ -555,6 +577,29 @@ namespace SomethingWaits.Creatures.Tracker
         }
 
         /// <summary>No borra la última marca seguida: así no vuelve a recorrer en bucle un rastro ya agotado.</summary>
+        /// <summary>
+        /// La perdió junto a un conducto agachado y no estaba en los muebles: en vez de rondar, espera en la otra boca,
+        /// por donde saldría quien se haya metido dentro. Una vez por pérdida.
+        /// </summary>
+        private bool WatchOtherMouth()
+        {
+            if (watchedMouth) return false;
+            Vector3? other = null;
+            float near = MouthReach;
+            foreach (var (a, b) in crawlways)
+            {
+                float da = Vector3.Distance(a, searchCenter), db = Vector3.Distance(b, searchCenter);
+                if (da < near) { near = da; other = b; }
+                if (db < near) { near = db; other = a; }
+            }
+            if (other == null) return false;
+            Search(other.Value, "vigila la otra boca del conducto");
+            watchedMouth = true;
+            Speed = d.InvestigateSpeed * 1.15f;
+            ambushLeft = MouthWatchSeconds;
+            return true;
+        }
+
         private void Search(Vector3 around, string reason)
         {
             Enter(CreatureState.Search, reason);

@@ -16,7 +16,7 @@ Numeración tomada de [`handoff/PROMPT_CHATGPT_001.md`](handoff/PROMPT_CHATGPT_0
 
 | ID | Decisión | Estado | Detalle |
 |---|---|---|---|
-| D-06 | Máximo de criaturas simultáneas | **Aprobada** | Máximo **2 criaturas simultáneas** en v1.0. En solitario y en dificultades bajas, **una sola** criatura. |
+| D-06 | Máximo de criaturas simultáneas | **Aprobada** | Máximo **2 criaturas simultáneas** en v1.0. En solitario y en dificultades bajas, **una sola** criatura. **Excepción (usuario, 2026-12-15):** en la dificultad **Pesadilla** salen las **seis** a la vez, también en solitario. |
 | D-07 | Identidad de la criatura | **Aprobada** | Al empezar la partida la identidad es **desconocida**. El **Investigador** puede identificarla reuniendo evidencias (ver D-17). |
 | D-08 | Derribos o muertes | **Aprobada** | **Derribos antes que muertes.** El prototipo se centra inicialmente en derribo y reanimación. |
 | D-18 | Segunda oportunidad en solitario | **Aprobada** (usuario, 2026-12-12) | Sin compañeros que reanimen, el jugador **se levanta solo una vez por partida**. El siguiente derribo termina la partida. Los tiempos son parámetros de prototipo. |
@@ -25,7 +25,7 @@ Numeración tomada de [`handoff/PROMPT_CHATGPT_001.md`](handoff/PROMPT_CHATGPT_0
 | D-11 | Rol Comunicador | **Aprobada (orientación)** · detalles **Pendientes** | Orientación aprobada: **coordinación del equipo**. Se considerarán repetidores, señales de emergencia y gestión de comunicaciones. **Pendiente:** habilidades definitivas, valores y limitaciones. Ver [`design/ROLES.md`](design/ROLES.md). |
 | D-12 | "Arrastre" del Trepador | **Aprobada** | **Descartado.** No se implementa en v1.0. |
 | D-13 | Trepador en el mapa forestal | **Aprobada** | **Limitado a interiores.** Sin escalada en árboles inicialmente; usa estructuras diseñadas para su navegación vertical. |
-| D-14 | Residente + Trepador | **Aprobada** | **Combinación prohibida** en la selección de criaturas de v1.0. Puede reconsiderarse tras pruebas de balance. |
+| D-14 | Residente + Trepador | **Aprobada** | **Combinación prohibida** en la selección de criaturas de v1.0. Puede reconsiderarse tras pruebas de balance. **Excepción (usuario, 2026-12-15):** en **Pesadilla** salen juntos, porque salen todas. |
 | D-15 | Greybox del laboratorio | **Aprobada** | El greybox del laboratorio es la **base del mapa definitivo**: se reutiliza su distribución como punto de partida. El greybox **no** es el mapa comercial terminado. |
 
 ## B. Reglas de audio y comunicación (confirmadas por el usuario)
@@ -101,4 +101,5 @@ Reglas completas: [`GDD.md` §8](GDD.md#8-audio-y-comunicación) y [`design/AUDI
 | 2026-12-10 | **Sustituida** la propuesta anterior "Arrastre como candidato" → ahora **descartado** (D-12). |
 | 2026-12-10 | Handoff 002: **Rechazada** la propuesta "las criaturas escuchan el chat de voz" (registrada como C-06). Aprobadas C-07 (frases rápidas), D-16 (espectadores), D-17 (Investigador), T-21 (reconexión 60 s) y la orientación de D-11 (Comunicador). C-05 se mantiene sin cambios. |
 | 2026-12-12 | Aprobada por el usuario D-18 (segunda oportunidad en solitario). |
+| 2026-12-15 | Aprobado por el usuario el modo **Pesadilla** (las seis criaturas a máxima dificultad) como excepción a D-06 y D-14 solo en ese modo. |
 | 2026-12-12 | K-01 ampliada por el usuario: **El Huésped** se queda como quinta criatura. Quiere una sexta, **sin elegir todavía**. |

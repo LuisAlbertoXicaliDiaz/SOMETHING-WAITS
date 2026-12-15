@@ -36,6 +36,9 @@ namespace SomethingWaits.World
         private static readonly Collider[] OverlapBuffer = new Collider[32];
         private static readonly List<NetworkDoor> Spawned = new();
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => Spawned.Clear();
+
         /// <summary>Puertas activas en la partida.</summary>
         public static IReadOnlyList<NetworkDoor> All => Spawned;
         /// <summary>Una criatura puede cruzarla, abierta o forzándola. Con llave, sin energía o remota y cerrada, no.</summary>
@@ -67,7 +70,7 @@ namespace SomethingWaits.World
 
         public override void OnNetworkSpawn()
         {
-            Spawned.Add(this);
+            if (!Spawned.Contains(this)) Spawned.Add(this);
             if (IsServer) isLocked.Value = startLocked;
             openness = isOpen.Value ? 1f : 0f;
             ApplyPose();
@@ -146,7 +149,9 @@ namespace SomethingWaits.World
         /// <summary>Solo host: fuerza el estado (misiones, pruebas).</summary>
         public void ServerSetOpen(bool open)
         {
-            if (IsServer) isOpen.Value = open;
+            if (!IsServer) return;
+            movedSlowly.Value = false;
+            isOpen.Value = open;
         }
 
         public bool IsDoorwayOccupied()

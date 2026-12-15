@@ -58,6 +58,12 @@ namespace SomethingWaits.Creatures.Climber
         [Min(0f)] public float LightSeconds = 1.5f;
         [Tooltip("Ya colgado y a punto de caer aguanta menos.")]
         [Min(0f)] public float LightSecondsCoiled = 0.55f;
+        [Tooltip("Alumbrado este rato, antes de huir, se escabulle a otro trozo de techo fuera del haz.")]
+        [Min(0f)] public float DodgeLightSeconds = 0.5f;
+        [Min(0f)] public float DodgeDistance = 3.5f;
+        [Min(0f)] public float DodgeCooldown = 4f;
+        [Tooltip("Acechando, se adelanta a donde va la presa: segundos de ventaja.")]
+        [Min(0f)] public float StalkLeadSeconds = 0.8f;
 
         [Header("Esperas")]
         public Vector2 PerchSeconds = new Vector2(7f, 14f);

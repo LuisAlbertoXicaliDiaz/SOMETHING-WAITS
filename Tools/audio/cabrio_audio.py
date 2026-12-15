@@ -148,15 +148,14 @@ print('encontrados:', sorted(files))
 
 made = []
 bleats = [(1380, 'macho'), (1381, 'macho'), (279, ''), (280, '')]
-k = 0
-for fid, kind in bleats:
+# Cada grabación tiene sus dos huecos fijos: si falta una, no se pisan los balidos ya hechos de las demás.
+for slot, (fid, kind) in enumerate(bleats):
     if fid not in files:
         continue
     x = load(files[fid])
-    for pitch, rasp, wet in ((0.72, 0.5, 0.45), (0.60, 0.8, 0.55)):
-        k += 1
+    for j, (pitch, rasp, wet) in enumerate(((0.72, 0.5, 0.45), (0.60, 0.8, 0.55))):
+        k = slot * 2 + j + 1
         save(f'cabrio_balido_{k}', bleat(x, pitch * (1.0 if kind else 0.9), rasp, wet))
-        made.append(k)
 if 1380 in files:
     # El aviso antes de ir a por alguien: el balido más grave y roto, largo.
     save('cabrio_aviso_grabado', bleat(load(files[1380]), 0.5, 1.0, 0.6))

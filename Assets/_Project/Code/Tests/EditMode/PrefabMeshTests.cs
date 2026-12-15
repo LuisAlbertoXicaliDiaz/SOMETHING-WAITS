@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using SomethingWaits.World;
 using UnityEditor;
 using UnityEngine;
 
@@ -26,6 +27,16 @@ namespace SomethingWaits.Tests.EditMode
             }
             foreach (var filter in prefab.GetComponentsInChildren<MeshFilter>(true).Where(f => f.name != "Beam")) // el haz de la linterna hace su malla al jugar
                 Assert.IsTrue(filter.sharedMesh != null && filter.sharedMesh.vertexCount > 0, $"{path}: {filter.name} sin malla");
+        }
+
+        [Test]
+        public void DartSettingsAssetLoadsWithValidScript()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<DartSettings>("Assets/_Project/Data/Items/DartSettings.asset");
+            Assert.IsNotNull(settings, "DartSettings.asset debe cargar con MonoScript válido");
+            Assert.AreEqual(10f, settings.CreatureSeconds, 0.01f);
+            Assert.AreEqual(15f, settings.PlayerSeconds, 0.01f);
+            Assert.AreEqual(25f, settings.Range, 0.01f);
         }
     }
 }

@@ -14,7 +14,7 @@ namespace SomethingWaits.Creatures.Climber
         private readonly System.Random random;
         private readonly float[] lastVisit;
 
-        private float clock, pause, unseenFor, lightFor, nextAmbush, nextDuct, ductLeft, rumorAt = float.NegativeInfinity, spareUntil = float.NegativeInfinity;
+        private float clock, pause, unseenFor, lightFor, nextDodge, dodgeUntil = -1f, nextAmbush, nextDuct, ductLeft, rumorAt = float.NegativeInfinity, spareUntil = float.NegativeInfinity;
         private Vector3 rumor, lastSeenAt, heading;
         private ulong? spared;
         private bool falling, inDuct, ductWarned;
@@ -52,6 +52,12 @@ namespace SomethingWaits.Creatures.Climber
                 Do(CreatureAction.Screech);
                 return;
             }
+            if (hanging && State != CreatureState.Pounce && p.InLight && lightFor >= d.DodgeLightSeconds && clock >= nextDodge)
+            {
+                Dodge(p);
+                return;
+            }
+            if (clock < dodgeUntil && !p.Arrived && State is CreatureState.Stalk or CreatureState.Investigate or CreatureState.Roam or CreatureState.Listen) return;
 
             switch (State)
             {
@@ -106,12 +112,38 @@ namespace SomethingWaits.Creatures.Climber
             Follow(dt, p);
             TargetId = p.PreyId;
             bool mercy = Spared == p.PreyId;
-            Goal = p.PreyPosition + Vector3.ClampMagnitude(heading, 5f) * 0.35f;
+            // Se adelanta por el techo a donde va (usuario, 2026-12-15): cae delante, no detrás.
+            Vector3 ahead = p.PreyPosition + Vector3.ClampMagnitude(heading, 5f) * d.StalkLeadSeconds;
+            Goal = ahead;
             Speed = mercy && p.PreyDistance < d.SpareDistance ? 0f : d.StalkSpeed;
-            if (mercy || clock < nextAmbush || !p.Certain || p.PreyDistance > d.OverheadDistance) return;
+            Vector3 toAhead = ahead - p.Self;
+            toAhead.y = 0f;
+            bool overhead = p.PreyDistance <= d.OverheadDistance || (heading.sqrMagnitude > 0.25f && toAhead.magnitude <= d.OverheadDistance && p.PreyDistance <= d.OverheadDistance * 3f);
+            if (mercy || clock < nextAmbush || !p.Certain || !overhead) return;
             Enter(CreatureState.Pounce, "encima: se descuelga");
             falling = false;
             Do(CreatureAction.Coil);
+        }
+
+        /// <summary>
+        /// Usuario, 2026-12-15: si lo alumbran no espera a quemarse: corre por el techo hacia un lado, fuera del haz, y sigue
+        /// acechando desde allí. Si lo vuelven a alumbrar enseguida, huye como siempre.
+        /// </summary>
+        private void Dodge(in Percepts p)
+        {
+            Vector3 from = p.LightFrom ?? (p.SeesPrey ? p.PreyPosition : p.Self - Vector3.forward);
+            Vector3 beam = p.Self - from;
+            beam.y = 0f;
+            beam = beam.sqrMagnitude > 0.01f ? beam.normalized : Vector3.forward;
+            Vector3 side = Vector3.Cross(Vector3.up, beam) * (random.NextDouble() < 0.5 ? 1f : -1f);
+            lightFor = 0f;
+            nextDodge = clock + d.DodgeCooldown;
+            dodgeUntil = clock + 1.6f;
+            Goal = p.Self + (side + beam * 0.3f).normalized * d.DodgeDistance;
+            Facing = null;
+            Speed = d.RetreatSpeed;
+            Note(Goal);
+            Do(CreatureAction.Screech);
         }
 
         private void Follow(float dt, in Percepts p)
@@ -154,7 +186,13 @@ namespace SomethingWaits.Creatures.Climber
             Do(CreatureAction.Strike);
         }
 
-        public override void OnStrikeResolved(bool hit)
+        public override void OnStunned()
+        {
+            falling = false;
+            base.OnStunned();
+        }
+
+        protected override void HandleStrikeResolved(bool hit)
         {
             if (!hit) return;
             spared = TargetId;

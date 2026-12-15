@@ -190,6 +190,16 @@ namespace SomethingWaits.Creatures.Core
         }
 
         /// <summary>Solo host. Público para pruebas. Sin <paramref name="id"/>, la primera de la partida.</summary>
+        /// <summary>Bocas de los conductos agachados, ya sobre la navegación; las que no caen en suelo se descartan.</summary>
+        private static (Vector3, Vector3)[] CrawlMouths()
+        {
+            var mouths = new List<(Vector3, Vector3)>();
+            foreach (var (a, b) in MetalCrawlway.Mouths())
+                if (NavMesh.SamplePosition(a, out var ha, 1f, NavMesh.AllAreas) && NavMesh.SamplePosition(b, out var hb, 1f, NavMesh.AllAreas))
+                    mouths.Add((ha.position, hb.position));
+            return mouths.ToArray();
+        }
+
         public CreatureAgent ServerSpawn(Vector3 position, int seed, string id = null)
         {
             if (NavMesh.SamplePosition(position, out var hit, 4f, NavMesh.AllAreas)) position = hit.position;
@@ -197,7 +207,7 @@ namespace SomethingWaits.Creatures.Core
             if (entry == null) return null;
             var instance = Instantiate(entry.Value.Prefab, position, Quaternion.Euler(0f, seed % 360, 0f));
             var agent = instance.GetComponent<CreatureAgent>();
-            agent.ServerSetup(new CreatureHabitat(territory.Select(t => t.position).ToArray(), HidingSpot.All.Select(h => h.ExitPosition).ToArray(), ducts.Select(d => d.position).ToArray()), seed, Level.CreatureSpeed);
+            agent.ServerSetup(new CreatureHabitat(territory.Select(t => t.position).ToArray(), HidingSpot.All.Select(h => h.ExitPosition).ToArray(), ducts.Select(d => d.position).ToArray(), CrawlMouths()), seed, Level.CreatureSpeed, MatchSetup.IsNightmare);
             instance.Spawn(destroyWithScene: true);
             spawned.Add(agent);
             if (Current == null) Current = agent;

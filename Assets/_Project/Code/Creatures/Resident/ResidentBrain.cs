@@ -13,7 +13,7 @@ namespace SomethingWaits.Creatures.Resident
         private readonly CreatureHabitat habitat;
         private readonly System.Random random, looks;
 
-        private float clock, grown, pause, unseenFor, nextSeal, quietFor, nextLook;
+        private float clock, grown, pause, unseenFor, nextSeal, quietFor, nextLook, noiseGrowth, outsideFor;
         private Vector3 home, lastSeenAt;
         private bool settled, powered, hit, sealPending;
 
@@ -29,7 +29,7 @@ namespace SomethingWaits.Creatures.Resident
         }
 
         public Vector3 Home => home;
-        public float Radius => Mathf.Lerp(d.StartRadius, d.GrownRadius, grown / d.GrowSeconds) * (powered ? d.PoweredShare : 1f);
+        public float Radius => Mathf.Lerp(d.StartRadius, d.GrownRadius, grown / d.GrowSeconds) * (powered ? d.PoweredShare : 1f) + noiseGrowth;
 
         private bool IsMine(Vector3 point, float margin = 0f)
         {
@@ -52,6 +52,10 @@ namespace SomethingWaits.Creatures.Resident
                 home = Closest(p.Self);
                 Dormant(p, "hace suyo este sitio");
             }
+            // Usuario, 2026-12-15: un ruido fuerte cerca de su zona la agranda; con silencio vuelve poco a poco a su tamaño.
+            if (p.Heard && p.NoiseLoudness >= d.HearingThreshold * d.LoudNoiseFactor && IsMine(p.NoisePosition, d.LoudNoiseReach) && !IsMine(p.NoisePosition))
+                noiseGrowth = Mathf.Min(d.NoiseGrowthMax, noiseGrowth + d.NoiseGrowth);
+            else noiseGrowth = Mathf.Max(0f, noiseGrowth - d.NoiseGrowthDecay * dt);
             Lair = new Vector4(home.x, home.y, home.z, Radius);
             quietFor = p.Heard || p.SeesPrey || p.InLight ? 0f : quietFor + dt;
 
@@ -129,11 +133,19 @@ namespace SomethingWaits.Creatures.Resident
                 unseenFor += dt;
                 if (p.Heard && IsMine(p.NoisePosition)) lastSeenAt = p.NoisePosition;
             }
+            // Usuario, 2026-12-15: no se rinde justo en el borde; aún la sigue unos metros fuera antes de volver.
             if (!Concerns(lastSeenAt, p.Self))
             {
-                GoHome("se ha ido de su zona");
-                return;
+                outsideFor += dt;
+                Vector3 away = lastSeenAt - home;
+                away.y = 0f;
+                if (outsideFor >= d.OutsideChaseSeconds || away.magnitude > Radius + d.Leash + d.OutsideChaseLimit)
+                {
+                    GoHome("se ha ido de su zona");
+                    return;
+                }
             }
+            else outsideFor = 0f;
             Vector3 cutGoal = default;
             if (p.SeesPrey && p.PreyDistance > d.AttackDistance && Adaptation != null &&
                 Adaptation.TryGetInterceptGoal(p.Self, p.PreyPosition, out cutGoal) && IsMine(cutGoal, d.Leash))
@@ -164,7 +176,13 @@ namespace SomethingWaits.Creatures.Resident
             Do(CreatureAction.Strike);
         }
 
-        public override void OnStrikeResolved(bool landed) => hit = landed;
+        public override void OnStunned()
+        {
+            hit = false;
+            base.OnStunned();
+        }
+
+        protected override void HandleStrikeResolved(bool landed) => hit = landed;
 
         // ---------------- Transiciones ----------------
 
@@ -200,6 +218,7 @@ namespace SomethingWaits.Creatures.Resident
 
         private void Chase(string reason)
         {
+            outsideFor = 0f;
             Enter(CreatureState.Chase, reason);
             Facing = null;
             unseenFor = 0f;

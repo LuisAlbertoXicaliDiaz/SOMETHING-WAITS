@@ -241,7 +241,7 @@ namespace SomethingWaits.Creatures.Guest
             Do(CreatureAction.Strike);
         }
 
-        public override void OnStrikeResolved(bool hit)
+        protected override void HandleStrikeResolved(bool hit)
         {
             Unmasked = null;
             if (!hit) return;
@@ -367,7 +367,7 @@ namespace SomethingWaits.Creatures.Guest
                 ambush = Patterns.AmbushSeconds();
                 return;
             }
-            if (tactic == HuntTactic.Hideouts)
+            if (tactic == HuntTactic.Hideouts && (Adaptation == null || !Adaptation.IsHideoutOnCooldown(where)))
             {
                 plan.RemoveAll(x => (x.At - where).sqrMagnitude < 0.25f);
                 plan.Insert(0, new Place { At = where, IsHideout = true });

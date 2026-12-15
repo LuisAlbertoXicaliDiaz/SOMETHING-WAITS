@@ -145,5 +145,29 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             for (float t = 0f; t < d.MoveHouseSeconds * 2f && brain.Home == first; t += Dt) brain.Tick(Dt, new Percepts { Arrived = true });
             Assert.Greater(Vector3.Distance(first, brain.Home), 11f);
         }
+
+        /// <summary>Usuario, 2026-12-15: un ruido fuerte cerca de su zona la agranda.</summary>
+        [Test]
+        public void ALoudNoiseNearItsZoneMakesItBigger()
+        {
+            float before = brain.Radius;
+            brain.Tick(Dt, new Percepts { Heard = true, NoisePosition = new Vector3(0, 0, d.StartRadius + 5f), NoiseLoudness = d.HearingThreshold * d.LoudNoiseFactor + 1f });
+            Assert.Greater(brain.Radius, before + d.NoiseGrowth * 0.9f);
+            Run(60f, default);
+            Assert.Less(brain.Radius, before + d.NoiseGrowth, "Con silencio vuelve poco a poco a su tamaño");
+        }
+
+        /// <summary>Usuario, 2026-12-15: no se rinde justo en el borde; la sigue unos metros fuera.</summary>
+        [Test]
+        public void ItChasesAFewMetresOutsideBeforeGivingUp()
+        {
+            Run(d.AlertSeconds + 0.3f, Seen(4f));
+            Assert.AreEqual(CreatureState.Chase, brain.State);
+            var outside = Seen(8f, self: d.StartRadius);
+            Run(d.OutsideChaseSeconds * 0.5f, outside);
+            Assert.AreEqual(CreatureState.Chase, brain.State, "Aún la sigue fuera de su zona");
+            Run(d.OutsideChaseSeconds, outside);
+            Assert.AreEqual(CreatureState.Retreat, brain.State, "Y luego vuelve a casa");
+        }
     }
 }

@@ -495,27 +495,29 @@ namespace SomethingWaits.UI
             y += HudSkin.S(20f);
             var difficulty = MatchSetup.Difficulty;
             if (HudSkin.MenuItem(new Rect(x - HudSkin.S(8f), y, w, HudSkin.S(38f)), $"<  {MatchSetup.NameOf(difficulty)}  >", false, true, 21f))
-                MatchSetup.SetDifficulty((MatchDifficulty)(((int)difficulty + 1) % 3));
+                MatchSetup.SetDifficulty((MatchDifficulty)(((int)difficulty + 1) % MatchSetup.DifficultyCount));
             y += HudSkin.S(38f);
             string about = difficulty switch
             {
                 MatchDifficulty.Facil => "Una sola criatura, algo más lenta, y tarda más en aparecer.",
                 MatchDifficulty.Dificil => "Criaturas más rápidas que aparecen antes. Al azar, dos si hay compañía.",
+                MatchDifficulty.Pesadilla => "Las seis criaturas a la vez, a la máxima dificultad. También en solitario.",
                 _ => "Hasta dos criaturas si hay compañía. Al azar, una.",
             };
             HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(20f)), about, HudSkin.Label(12f, dim, TextAnchor.MiddleLeft, HudSkin.Weight.Regular));
             y += HudSkin.S(30f);
 
             int max = difficulty == MatchDifficulty.Facil ? 1 : MatchSetup.MaxCreatures;
-            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(18f)), max == 1 ? "CRIATURA (UNA)" : "CRIATURAS (HASTA DOS)", HudSkin.Label(11f, accent, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
+            bool nightmare = difficulty == MatchDifficulty.Pesadilla;
+            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(18f)), nightmare ? "CRIATURAS (TODAS)" : max == 1 ? "CRIATURA (UNA)" : "CRIATURAS (HASTA DOS)", HudSkin.Label(11f, accent, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
             y += HudSkin.S(20f);
             float row = HudSkin.S(34f), half = w * 0.5f;
             for (int i = 0; i <= MatchSetup.Creatures.Length; i++)
             {
                 string id = i == 0 ? null : MatchSetup.Creatures[i - 1].Id;
                 string name = i == 0 ? "Al azar" : MatchSetup.Creatures[i - 1].Name;
-                bool on = id == null ? MatchSetup.IsRandom : MatchSetup.IsChosen(id);
-                bool enabled = id == null || on || MatchSetup.WhyNot(id) == null;
+                bool on = nightmare ? id != null : id == null ? MatchSetup.IsRandom : MatchSetup.IsChosen(id);
+                bool enabled = !nightmare && (id == null || on || MatchSetup.WhyNot(id) == null);
                 var r = new Rect(x + (i % 2) * half, y + (i / 2) * row, half - HudSkin.S(8f), row);
                 // Casilla: llena si está elegida.
                 float box = HudSkin.S(12f);
@@ -533,7 +535,8 @@ namespace SomethingWaits.UI
                 }
             }
             y += row * Mathf.Ceil((MatchSetup.Creatures.Length + 1) * 0.5f) + HudSkin.S(4f);
-            string note = MatchSetup.IsChosen("residente") || MatchSetup.IsChosen("trepador")
+            string note = nightmare ? "Todas salen juntas, una tras otra en pocos segundos."
+                : MatchSetup.IsChosen("residente") || MatchSetup.IsChosen("trepador")
                 ? "El Residente y el Trepador no pueden ir juntos."
                 : MatchSetup.Chosen.Count > 1 ? "Si juegas en solitario, sale solo la primera." : string.Empty;
             HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(20f)), note, HudSkin.Label(12f, dim, TextAnchor.MiddleLeft, HudSkin.Weight.Regular));

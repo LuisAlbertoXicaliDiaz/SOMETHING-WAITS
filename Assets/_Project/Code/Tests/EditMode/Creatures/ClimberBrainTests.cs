@@ -110,6 +110,13 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         {
             Run(0.3f, Below(5f));
             Assert.AreEqual(CreatureState.Stalk, brain.State);
+            // Usuario, 2026-12-15: al primer haz se escabulle a otro trozo de techo y sigue acechando…
+            Vector3 before = brain.Goal;
+            Run(d.DodgeLightSeconds + 0.05f, Below(5f, lit: true));
+            Assert.AreEqual(CreatureState.Stalk, brain.State, "Primero se aparta de la luz");
+            Assert.AreEqual(CreatureAction.Screech, brain.TakeAction());
+            Assert.Greater(Vector3.Distance(before, brain.Goal), 1f, "A otro sitio del techo");
+            // …y si la siguen alumbrando, huye.
             Run(d.LightSeconds + 0.1f, Below(5f, lit: true));
             Assert.AreEqual(CreatureState.Retreat, brain.State);
             Assert.AreEqual(CreatureAction.Screech, brain.TakeAction());

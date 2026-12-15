@@ -43,6 +43,19 @@ namespace SomethingWaits.Creatures.Resident
         [Min(0f)] public float Leash = 5f;
         [Tooltip("A quien tiene a esta distancia no lo deja pasar, aunque esté justo fuera de su zona.")]
         [Min(0f)] public float PersonalSpace = 6.5f;
+        [Tooltip("Un ruido fuerte cerca de su zona la agranda: veces el umbral de oído que cuenta como fuerte.")]
+        [Min(1f)] public float LoudNoiseFactor = 2.5f;
+        [Tooltip("Hasta cuántos metros fuera de su zona le afecta un ruido fuerte.")]
+        [Min(0f)] public float LoudNoiseReach = 9f;
+        [Tooltip("Cuánto crece la zona por cada ruido fuerte, y el máximo que puede crecer así.")]
+        [Min(0f)] public float NoiseGrowth = 3f;
+        [Min(0f)] public float NoiseGrowthMax = 8f;
+        [Tooltip("Metros por segundo que la zona vuelve a su tamaño cuando no hay ruido.")]
+        [Min(0f)] public float NoiseGrowthDecay = 0.08f;
+        [Tooltip("Cuando la presa sale de su zona, aún la sigue este rato antes de rendirse.")]
+        [Min(0f)] public float OutsideChaseSeconds = 2.5f;
+        [Tooltip("Sin sentido de vuelta a casa: más allá de esta distancia fuera de su zona se rinde aunque la vea.")]
+        [Min(0f)] public float OutsideChaseLimit = 9f;
         [Tooltip("Sin notar a nadie, se muda a otra parte del edificio.")]
         [Min(10f)] public float MoveHouseSeconds = 110f;
 

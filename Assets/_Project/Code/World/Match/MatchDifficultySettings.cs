@@ -23,15 +23,19 @@ namespace SomethingWaits.World
         public static readonly Level DefaultEasy = new() { FirstDelay = 40f, SecondDelay = 0f, CreatureSpeed = 0.9f };
         public static readonly Level DefaultNormal = new() { FirstDelay = 20f, SecondDelay = 60f, CreatureSpeed = 1f };
         public static readonly Level DefaultHard = new() { FirstDelay = 10f, SecondDelay = 40f, CreatureSpeed = 1.1f };
+        /// <summary>Pesadilla: las seis, una cada pocos segundos, a la velocidad más alta.</summary>
+        public static readonly Level DefaultNightmare = new() { FirstDelay = 8f, SecondDelay = 10f, CreatureSpeed = 1.2f };
 
         public Level Easy = DefaultEasy;
         public Level Normal = DefaultNormal;
         public Level Hard = DefaultHard;
+        public Level Nightmare = DefaultNightmare;
 
         public Level For(MatchDifficulty difficulty) => difficulty switch
         {
             MatchDifficulty.Facil => Easy,
             MatchDifficulty.Dificil => Hard,
+            MatchDifficulty.Pesadilla => Nightmare,
             _ => Normal,
         };
 
@@ -40,6 +44,7 @@ namespace SomethingWaits.World
         {
             MatchDifficulty.Facil => DefaultEasy,
             MatchDifficulty.Dificil => DefaultHard,
+            MatchDifficulty.Pesadilla => DefaultNightmare,
             _ => DefaultNormal,
         };
     }

@@ -82,7 +82,7 @@ namespace SomethingWaits.Tests.PlayMode
             var door = Find<NetworkDoor>("Puerta_D-Taller");
             Assert.IsFalse(door.IsLocked);
             Assert.GreaterOrEqual(Object.FindAnyObjectByType<ItemScatter>().Spots.Count(s => s.Zone == "Taller"), 3, "Puede haber objetos");
-            Assert.IsFalse(NavMesh.SamplePosition(new Vector3(23.6f, 0f, -18.5f), out _, 0.4f, NavMesh.AllAreas), "Las criaturas no caben en el conducto");
+            Assert.IsTrue(NavMesh.SamplePosition(new Vector3(23.6f, 0f, -18.5f), out _, 0.4f, NavMesh.AllAreas), "Las criaturas entran en el conducto, reptando (usuario, 2026-12-15)");
 
             yield return TeleportLocal(new Vector3(20.6f, 0.05f, -18.5f));
             var input = player.GetComponent<PlayerInputReader>();

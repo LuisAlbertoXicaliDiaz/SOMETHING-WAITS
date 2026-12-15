@@ -304,7 +304,14 @@ namespace SomethingWaits.Creatures.Goat
             recoverFor = seconds;
         }
 
-        public override void OnStrikeResolved(bool landed)
+        public override void OnStunned()
+        {
+            hit = false;
+            recoverFor = 0f;
+            base.OnStunned();
+        }
+
+        protected override void HandleStrikeResolved(bool landed)
         {
             Unmasked = null;
             hit = landed;
@@ -426,7 +433,7 @@ namespace SomethingWaits.Creatures.Goat
                 Investigate(where, "se adelanta: siempre salen por ahí");
                 return;
             }
-            if (tactic == HuntTactic.Hideouts)
+            if (tactic == HuntTactic.Hideouts && (Adaptation == null || !Adaptation.IsHideoutOnCooldown(where)))
             {
                 BeginInspect(where, witnessed: false, "recuerda dónde se esconden");
                 return;

@@ -121,5 +121,28 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             brain.Tick(Dt, Seen(3f));
             Assert.AreEqual(d.CloseSpeed, brain.Speed);
         }
+
+        /// <summary>Usuario, 2026-12-15: si lo has mirado mucho rato, al apartar la vista te rodea y se planta a tu espalda.</summary>
+        [Test]
+        public void AfterALongStareItGoesRoundBehindYou()
+        {
+            Run(1f, Seen(8f));
+            Run(d.FlankAfterSeconds + 0.5f, Seen(8f, observed: true));
+            Assert.AreEqual(CreatureState.Frozen, brain.State);
+            Run(d.ReleaseSeconds + 0.2f, Seen(8f));
+            Assert.AreEqual(CreatureState.Stalk, brain.State);
+            Assert.Greater(brain.Goal.z, 8.5f, "Detrás de quien miraba, no de frente");
+            Assert.AreEqual(d.FlankSpeed, brain.Speed, 1e-3f, "Deprisa");
+        }
+
+        [Test]
+        public void AfterAGlanceItJustComesStraight()
+        {
+            Run(1f, Seen(8f));
+            Run(1f, Seen(8f, observed: true));
+            Run(d.ReleaseSeconds + 0.2f, Seen(8f));
+            Assert.AreEqual(CreatureState.Stalk, brain.State);
+            Assert.LessOrEqual(brain.Goal.z, 8.01f, "De frente, hacia donde la vio");
+        }
     }
 }

@@ -4,12 +4,18 @@ using UnityEngine;
 
 namespace SomethingWaits.World
 {
-    public enum MatchDifficulty : byte { Facil = 0, Normal = 1, Dificil = 2 }
+    public enum MatchDifficulty : byte
+    {
+        Facil = 0, Normal = 1, Dificil = 2,
+        /// <summary>Las seis criaturas a la vez, a máxima dificultad. Excepción a D-06 y D-14 aprobada por el usuario (2026-12-15).</summary>
+        Pesadilla = 3,
+    }
 
     /// <summary>
     /// Lo que el anfitrión elige al crear la partida: dificultad y, si quiere, qué criaturas (vacío = al azar).
     /// Solo lo lee el host al hacer aparecer las criaturas; los clientes no lo necesitan.
     /// Reglas: D-06 (máximo 2; en solitario o en Fácil, una) y D-14 (Residente + Trepador, nunca juntos).
+    /// Pesadilla es la excepción: salen todas, juntas, también en solitario.
     /// </summary>
     public static class MatchSetup
     {
@@ -37,14 +43,20 @@ namespace SomethingWaits.World
         }
 
         /// <summary>Cuántas pueden ir a la vez con esta dificultad y este número de jugadores (D-06).</summary>
-        public static int MaxFor(MatchDifficulty difficulty, int players) => difficulty == MatchDifficulty.Facil || players <= 1 ? 1 : MaxCreatures;
+        public static int MaxFor(MatchDifficulty difficulty, int players) =>
+            difficulty == MatchDifficulty.Pesadilla ? Creatures.Length : difficulty == MatchDifficulty.Facil || players <= 1 ? 1 : MaxCreatures;
+
+        public static bool IsNightmare => Difficulty == MatchDifficulty.Pesadilla;
+
+        /// <summary>Número de dificultades, para recorrerlas en el menú.</summary>
+        public const int DifficultyCount = 4;
 
         /// <summary>Al azar: una, salvo en Difícil con compañía, que son dos.</summary>
-        public static int RandomCount(MatchDifficulty difficulty, int players) => difficulty == MatchDifficulty.Dificil ? MaxFor(difficulty, players) : 1;
+        public static int RandomCount(MatchDifficulty difficulty, int players) =>
+            difficulty is MatchDifficulty.Dificil or MatchDifficulty.Pesadilla ? MaxFor(difficulty, players) : 1;
 
         /// <summary>D-14: Residente y Trepador no pueden coincidir.</summary>
-        public static bool Forbidden(string a, string b) =>
-            Same(a, "residente") && Same(b, "trepador") || Same(a, "trepador") && Same(b, "residente");
+        public static bool Forbidden(string a, string b) => !IsNightmare && (Same(a, "residente") && Same(b, "trepador") || Same(a, "trepador") && Same(b, "residente"));
 
         public static bool IsChosen(string id) => chosen.Exists(c => Same(c, id));
 
@@ -68,7 +80,7 @@ namespace SomethingWaits.World
                 chosen.RemoveAt(at);
                 return true;
             }
-            if (WhyNot(id) != null) return false;
+            if (IsNightmare || WhyNot(id) != null) return false;
             int room = Difficulty == MatchDifficulty.Facil ? 1 : MaxCreatures;
             while (chosen.Count >= room) chosen.RemoveAt(0);
             chosen.Add(id);
@@ -82,6 +94,8 @@ namespace SomethingWaits.World
         {
             Difficulty = difficulty;
             if (difficulty == MatchDifficulty.Facil) while (chosen.Count > 1) chosen.RemoveAt(chosen.Count - 1);
+            // En Pesadilla no se elige: salen todas. Al salir de ella se vuelve a empezar desde «al azar».
+            if (difficulty == MatchDifficulty.Pesadilla) chosen.Clear();
         }
 
         /// <summary>
@@ -91,6 +105,11 @@ namespace SomethingWaits.World
         {
             int max = MaxFor(Difficulty, players);
             var result = new List<string>();
+            if (IsNightmare)
+            {
+                foreach (var (id, _) in Creatures) result.Add(id);
+                return result.ToArray();
+            }
             foreach (var c in chosen)
                 if (result.Count < max && !result.Exists(r => Forbidden(r, c))) result.Add(c);
             return result.ToArray();
@@ -106,6 +125,7 @@ namespace SomethingWaits.World
         {
             MatchDifficulty.Facil => "Fácil",
             MatchDifficulty.Dificil => "Difícil",
+            MatchDifficulty.Pesadilla => "Pesadilla",
             _ => "Normal",
         };
 

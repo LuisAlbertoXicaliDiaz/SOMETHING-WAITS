@@ -445,3 +445,79 @@ Revisión de solo lectura sobre los bloques añadidos en las secciones 6 a 14.1 
 
 ### Git
 - Rama `gemini/pruebas`, listo para commit local solicitado por el usuario (sin push ni integración en `main`).
+
+## 16. Pesadilla, conductos, criaturas más listas y aturdimiento (Claude Code, 2026-12-15)
+
+Petición del usuario: modo Pesadilla con las seis criaturas a la máxima dificultad; que las criaturas puedan entrar en los conductos; mejorar al Rastreador, al Observador, al Trepador y al Residente; animación de aturdimiento con el lanzadardos. El Cabrío y el Huésped no se tocan (salvo para reptar y aturdirse).
+
+- **Pesadilla** (`MatchDifficulty.Pesadilla`): salen las seis, también en solitario, una tras otra en pocos segundos (8 y 10 s), un 20 % más rápidas (`MatchDifficultySettings.DefaultNightmare`), y el Rastreador empieza en su nivel máximo (`CreatureBrain.StartAtFullStrength`). En el menú las seis casillas quedan marcadas y bloqueadas. Anotado en `DECISIONS.md` como excepción a D-06 y D-14.
+- **Conductos agachados:** la navegación de las criaturas entra ahora en los conductos (altura libre 1,15 m en vez de 1,4; el interior es la zona «gatear», coste 2,5 para que no los tomen de paso). Dentro van al 55 % y reptan (`CreatureAgent.IsCrawling`, que calcula cada equipo con el mapa). El conducto A–C y el del taller dejan de ser refugio; pruebas y `PHASE2_CREATURE.md` actualizados. Hubo que regenerar el laboratorio (`Lab_01`, `Lab.asset`, `NavMesh_Lab.asset`).
+- **Rastreador:** registra más muebles al perderte (al menos dos). Si te perdió junto a un conducto agachado y no estabas en los muebles, va a esperar 14 s a la otra boca (`CreatureHabitat.Crawlways`, sacado de `MetalCrawlway.Mouths`: es el edificio, no sabe si hay alguien).
+- **Observador:** si lo has mirado 3,5 s seguidos o más, al apartar la vista no avanza de frente: te rodea deprisa y se planta a tu espalda (`FlankAfterSeconds`, `FlankSpeed`, `FlankDistance`).
+- **Trepador:** acechando se adelanta 0,8 s a donde vas, para caer delante y no detrás. Si lo alumbran medio segundo, se escabulle 3,5 m por el techo fuera del haz y sigue acechando; si lo vuelven a alumbrar enseguida, huye como antes.
+- **Residente:** un ruido fuerte (2,5 veces su umbral) hasta 9 m fuera de su zona la agranda 3 m (como mucho 8), y vuelve poco a poco con silencio. Ya no se rinde justo en el borde: te sigue 2,5 s fuera de su zona (como mucho 9 m más allá) antes de volver.
+- **Aturdimiento** (`CreatureBodyPose`, en todos los equipos): el host replica inicio, fin y de dónde vino el dardo. Respingo, se viene abajo a su manera (el Cabrío de rodillas con los cuernos abajo, el Rastreador de costado con espasmos, el Huésped y el Residente doblados, el Observador inclinado y meciéndose, el Trepador cae del techo y tiembla en el suelo), respiración pesada, el dardo clavado en el tronco, y al rehacerse sacude el cuerpo y el dardo desaparece. Quejido y respiración generados con código (`make_stun_sounds.py`, `aturdido_*`), con el tono de cada criatura. La misma pieza hace la postura de reptar.
+- De la revisión de Antigravity (§15) se corrigen solo los dos puntos que tocan este trabajo: al recibir el dardo la criatura suelta la puerta que forzaba y olvida su destino (punto 3, en parte: no se avisa al cerebro), y `MetalCrawlway.Active` se vacía al entrar en juego (punto 7, solo esa lista). El resto de §15 sigue pendiente.
+- **Pruebas:** EditMode de partida y de las cuatro criaturas, 63/63 (nuevas: Observador ×2, Residente ×2; la de luz del Trepador cambiada a la nueva conducta). PlayMode con gráficos: conducto (las seis reptan por A–C sin atravesar el techo), navegación, taller y `DartTests` (incluida la nueva `EveryCreatureCollapsesWithTheDartStuck`), 7/7. Fotos en `BuildLogs/Captures/aturdido_*.png` y `aturdidos_todos.png`. No se ha ejecutado la tanda completa ni partidas enteras (petición del usuario).
+- **Sin probar:** jugar Pesadilla, ver a las criaturas entrar en el conducto en una persecución real y si el Trepador cuelga bien de un techo de 1,25 m; la vigilancia de la boca del Rastreador no tiene prueba propia; los sonidos de aturdimiento a oído; todo con dos jugadores.
+
+---
+
+## 17. Arreglos de la revisión (Antigravity, 2026-12-15)
+
+Se corrigieron los 8 hallazgos de la sección 15 conservando todo el trabajo previo sin commit de Claude (§16), sin tocar escenas, prefabs, sonidos, paquetes ni `Docs/DECISIONS.md`.
+
+### Arreglos aplicados (punto por punto)
+1. **`DartSettings` en su propio archivo y asset reparado:**
+   - Creado `Assets/_Project/Code/World/Interaction/DartSettings.cs` (+ `.meta` con GUID `8a4f2c91b7e34d059f12c6a8e3b7d401`, con `ResetDefaults` en `SubsystemRegistration`).
+   - Retirado `DartSettings` de `Assets/_Project/Code/World/Interaction/Darts.cs`.
+   - Actualizado `Assets/_Project/Data/Items/DartSettings.asset:12-14` (`m_Script: {fileID: 11500000, guid: 8a4f2c91b7e34d059f12c6a8e3b7d401, type: 3}`), conservando `CreatureSeconds: 10`, `PlayerSeconds: 15` y `Range: 25`.
+2. **Jugador aturdido (`IsDarted`) bloqueado en el host y validación de `FireDartRpc`:**
+   - `Assets/_Project/Code/World/Vitals/IVitals.cs:12-13`: añadido `bool IsDarted => false;` (implementado ya por `PlayerVitals`).
+   - `Assets/_Project/Code/Inventory/Network/PlayerInventory.cs:112-120, 199-247, 286-291, 316-341`: añadido `IsIncapacitated` (`IsDowned || IsDarted`) y `IsFinite(Vector3)` en `DropRpc`, `UseSlotRpc`, `FireDartRpc`, `UseBatteryRpc`, `ServerFireDart`, `ServerUseSlot` y `ServerUseBattery`. `FireDartRpc`/`ServerFireDart` además rechazan disparar desde dentro de un escondite (`HidingSpot.Of(OwnerClientId) != null`) o con `direction` con `NaN`/infinito.
+   - `Assets/_Project/Code/World/Interaction/NetworkInteractable.cs:80`: bloquea interacción cuando `vitals.IsDowned || vitals.IsDarted`.
+   - `Assets/_Project/Code/Players/Network/ServerMovementGuard.cs:15, 25-29, 87`: fija `maxSpeed = 0f` mientras `vitals.IsDarted` para que el host corrija movimiento ilegal de un cliente aturdido.
+3. **Aviso al cerebro al aturdir una criatura (`OnStunned`):**
+   - `Assets/_Project/Code/Creatures/Core/Model/CreatureBrain.cs:78-89`: añadido `public virtual void OnStunned()` que limpia `striking`, `hasPendingDodge`, `Rush`, `Facing`, `Speed`, `Unmasked`, descarta acciones pendientes y saca `Attack`/`Pounce` a `CreatureState.Recover`.
+   - Sobrescrito para limpiar banderas internas en `GoatBrain.cs:307-313`, `TrackerBrain.cs:268-274`, `ClimberBrain.cs:189-195` y `ResidentBrain.cs:179-185`.
+   - Llamado desde `Assets/_Project/Code/Creatures/Core/Runtime/CreatureAgent.cs:172` en `ServerDart`.
+4. **`NetworkDoor.ServerSetOpen` reinicia `movedSlowly`:**
+   - `Assets/_Project/Code/World/Interaction/NetworkDoor.cs:149-154`: `movedSlowly.Value = false;` antes de `isOpen.Value = open;`.
+5. **`IntroSequence` (fuga nativa, nulos y purga de votos):**
+   - `Assets/_Project/Code/World/Intro/IntroSequence.cs:56, 59`: comprobación `NetworkManager != null` en `Elapsed` y `LocalVoted`.
+   - `IntroSequence.cs:77-81`: `OnDestroy()` llama `voters.Dispose()`.
+   - `IntroSequence.cs:116-127`: purga de votos de desconectados ejecutada en cada tick con votantes activos aunque `connected.Count` no haya cambiado.
+6. **`CreatureBrain` y `PreyPatterns`:**
+   - `PreyPatterns.cs:92-112`: añadido `Reset()` y llamado desde `CreatureBrain.ResetAdaptation()` (`CreatureBrain.cs:67-75`).
+   - `CreatureBrain.cs:113-138, 150-161`: `LearnFrom` difiere el registro de esquiva cuando hay un `CreatureAction.Strike` pendiente y `OnStrikeResolved(bool hit)` (que delega en `protected abstract void HandleStrikeResolved(bool hit)` en los 6 cerebros) solo registra la esquiva si `!hit`.
+   - `PreyPatterns.cs:320-338`: `Gamma(float shape, Func<double> nextDouble)` acota `1.0 - u` lejos de 0 (`>= 1e-12`) en doble precisión para evitar `Log(0)`/`NaN`.
+   - `GuestBrain.cs:370`, `GoatBrain.cs:435` y `TrackerBrain.cs:149-155`: al elegir `HuntTactic.Hideouts`, respetan `Adaptation.IsHideoutOnCooldown(where)`.
+7. **Estáticos sin recarga de dominio y chequeos `!= null`:**
+   - `Darts.cs:22-37` (`DartBodies.Bodies`), `NoisyGround.cs:20-41` (`NoisyGround.Active`), `NetworkDoor.cs:40-41, 73` (`NetworkDoor.Spawned`), `CreatureAgent.cs:28-33, 425, 488, 550` (`CreatureAgent.Active` y bucles de `NetworkDoor.All`) y `LabMission.cs:62-67` (`Instance` y `StageChanged`).
+8. **`CapsuleScare` con línea de visión:**
+   - `Assets/_Project/Code/World/Ambience/CapsuleScare.cs:63, 73-81`: añadido `HasLineOfSight` con `Physics.Linecast` (hasta 0,55 m antes del centro de la figura para que el cristal de la propia cápsula no bloquee, pero cualquier pared intermedia sí).
+
+### Pruebas añadidas y resultados reales
+- **EditMode** (`powershell -ExecutionPolicy Bypass -File Tools/run-editmode-tests.ps1 -Filter "PreyPatternsTests|PrefabMeshTests|SkipVoteTests"`):
+  - **Resultado real:** `Passed | total 37 | pasan 37 | fallan 0 | omitidos 0`.
+  - Nuevas: `PrefabMeshTests.DartSettingsAssetLoadsWithValidScript`, `PreyPatternsTests.GammaHandlesExtremeRandomValuesWithoutNaN`, `ResetAdaptationAlsoResetsPatterns`, `LandedStrikeDoesNotRegisterAsDodge`, `OnStunnedExitsAttackAndPounceToSafeRecover`, `HideoutTacticRespectsAdaptationCooldown`.
+- **PlayMode** (`powershell -ExecutionPolicy Bypass -File Tools/run-editmode-tests.ps1 -Platform PlayMode -Filter "DartTests|DoorSwingTests|IntroTests|HazardTests"`):
+  - **Resultado real:** `Skipped:Ignored | total 17 | pasan 15 | fallan 0 | omitidos 2` (las 2 omitidas son pruebas de captura que requieren `-Graphics`).
+  - Nuevas: `DartTests.DartedPlayerCannotShootInteractOrCheatMove`, `DartTests.FireDartRejectsNaNAndHiding`, `DoorSwingTests.ServerSetOpenClearsSlowMovement`, `HazardTests.CapsuleScareDoesNotTriggerThroughWall`.
+
+### Pendiente / preguntas
+- **Sin probar:** comportamiento en red con dos procesos reales (cliente aturdido intentando moverse/disparar/interactuar, y purga de voto en reconexión simultánea); solo se verificó en host local en PlayMode.
+- **No tocado por quedar fuera del alcance:** detalles menores de §15 (hitbox fija de pie en `DartBodies.Along`, importación `DecompressOnLoad` de `dardo_impacto.wav` y `AudioSource.PlayClipAtPoint` en `DartShotRpc`).
+
+### Archivos tocados por Antigravity en esta sección
+- Nuevos: `Assets/_Project/Code/World/Interaction/DartSettings.cs`, `Assets/_Project/Code/World/Interaction/DartSettings.cs.meta`.
+- Modificados (código/datos): `Assets/_Project/Code/World/Interaction/Darts.cs`, `Assets/_Project/Data/Items/DartSettings.asset`, `Assets/_Project/Code/World/Vitals/IVitals.cs`, `Assets/_Project/Code/Inventory/Network/PlayerInventory.cs`, `Assets/_Project/Code/World/Interaction/NetworkInteractable.cs`, `Assets/_Project/Code/Players/Network/ServerMovementGuard.cs`, `Assets/_Project/Code/World/Interaction/NetworkDoor.cs`, `Assets/_Project/Code/World/Intro/IntroSequence.cs`, `Assets/_Project/Code/World/Stimuli/NoisyGround.cs`, `Assets/_Project/Code/Missions/Network/LabMission.cs`, `Assets/_Project/Code/World/Ambience/CapsuleScare.cs`, `Assets/_Project/Code/Creatures/Core/Runtime/CreatureAgent.cs`, `Assets/_Project/Code/Creatures/Core/Model/CreatureBrain.cs`, `Assets/_Project/Code/Creatures/Core/Model/PreyPatterns.cs`, `Assets/_Project/Code/Creatures/Goat/GoatBrain.cs`, `Assets/_Project/Code/Creatures/Guest/GuestBrain.cs`, `Assets/_Project/Code/Creatures/Tracker/TrackerBrain.cs`, `Assets/_Project/Code/Creatures/Climber/ClimberBrain.cs`, `Assets/_Project/Code/Creatures/Observer/ObserverBrain.cs`, `Assets/_Project/Code/Creatures/Resident/ResidentBrain.cs`.
+- Modificados (pruebas e informe): `Assets/_Project/Code/Tests/EditMode/PrefabMeshTests.cs`, `Assets/_Project/Code/Tests/EditMode/Creatures/PreyPatternsTests.cs`, `Assets/_Project/Code/Tests/PlayMode/DartTests.cs`, `Assets/_Project/Code/Tests/PlayMode/DoorSwingTests.cs`, `Assets/_Project/Code/Tests/PlayMode/HazardTests.cs`, `Docs/handoff/REPORT_ANTIGRAVITY_007.md`.
+- Git: `gemini/pruebas`, sin commit ni push; trabajo previo de Claude intacto; materiales en `Assets/_Project/Art/Materials/Lab/` limpios.
+
+### 17.1 Revisión de Claude (2026-12-15)
+
+- Revisado en el código punto por punto; el trabajo de la sección 16 sigue intacto.
+- Comprobado: `DartSettings.asset` apunta al GUID de `DartSettings.cs.meta` con los mismos valores; `NetworkList.Dispose` de NGO 2.13 comprueba `IsCreated`, así que llamarlo en `IntroSequence.OnDestroy` no falla aunque NGO también lo libere.
+- Pruebas repetidas por Claude: EditMode (`PreyPatternsTests|PrefabMeshTests|SkipVoteTests|BrainTests|CreatureAdaptationTests|MatchSetupTests`) 119/119; PlayMode con gráficos (`DartTests|DoorSwingTests|IntroTests|HazardTests` y el conducto) 17/18, 1 omitida (`CaptureIntroAndNote`, necesita el editor con ventana).
+- Notas, sin cambiar nada: al despertar del dardo la criatura sigue en `Recover` el tiempo normal de recuperación, porque el cerebro no avanza mientras duerme; el guardián de movimiento deja 0,35 m de margen a un jugador dormido (solo comprueba lo horizontal).
