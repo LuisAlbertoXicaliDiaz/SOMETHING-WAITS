@@ -8,6 +8,8 @@ namespace SomethingWaits.World
     /// </summary>
     public interface IHeldItem
     {
+        /// <summary>Gesto de usar lo que lleva en la mano. Solo se ve: no cambia nada.</summary>
+        void PlayUse();
         /// <summary>El hueco elegido es el de la linterna.</summary>
         bool EquipmentSelected { get; }
         /// <summary>Se está viendo un objeto en la mano izquierda.</summary>

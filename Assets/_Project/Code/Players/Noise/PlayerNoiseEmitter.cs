@@ -60,7 +60,13 @@ namespace SomethingWaits.Players
             if (stepTimer >= interval)
             {
                 stepTimer -= interval;
-                StimulusService.TryEmit(CurrentStep.Value, transform.position, OwnerClientId);
+                // Sobre cristales o latas se oye lo más fuerte de los dos: el paso o los restos.
+                var debris = NoisyGround.At(transform.position);
+                float factor = service.Settings.DebrisFactor(CurrentStep.Value);
+                if (debris != null && service.IntensityOf(debris.Stimulus) * factor > service.IntensityOf(CurrentStep.Value))
+                    StimulusService.TryEmit(debris.Stimulus, transform.position, OwnerClientId, factor);
+                else
+                    StimulusService.TryEmit(CurrentStep.Value, transform.position, OwnerClientId);
             }
         }
     }

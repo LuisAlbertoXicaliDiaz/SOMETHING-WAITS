@@ -28,6 +28,12 @@ namespace SomethingWaits.World
         [Tooltip("Velocidad horizontal por debajo de la cual no hay pasos.")]
         [Min(0f)] public float MinStepSpeed = 0.5f;
 
+        [Header("Cristales y latas (propuesta 001, provisional)")]
+        [Tooltip("Parte de la intensidad de los restos al pisarlos caminando. Corriendo, entera.")]
+        [Range(0f, 1f)] public float DebrisWalkFactor = 0.7f;
+        [Tooltip("Lo mismo, agachado y despacio.")]
+        [Range(0f, 1f)] public float DebrisCrouchFactor = 0.1f;
+
         [Header("Registro y depuración (Claude Code, provisional)")]
         [Min(16)] public int LogCapacity = 256;
         [Tooltip("Metros de alcance por punto de intensidad en la regla de distancia provisional (sin criaturas todavía).")]
@@ -45,6 +51,8 @@ namespace SomethingWaits.World
             new Entry { Type = StimulusType.Machinery, Intensity = 45f },
             new Entry { Type = StimulusType.DropItem, Intensity = 5f },
             new Entry { Type = StimulusType.Switch, Intensity = 6f },
+            new Entry { Type = StimulusType.BrokenGlass, Intensity = 42f },
+            new Entry { Type = StimulusType.LooseCans, Intensity = 30f },
         };
 
         /// <summary>Intensidad configurada (0 si el tipo no está en la tabla).</summary>
@@ -53,6 +61,14 @@ namespace SomethingWaits.World
             foreach (var e in intensities) if (e.Type == type) return Mathf.Clamp(e.Intensity, 0f, MaxIntensity);
             return 0f;
         }
+
+        /// <summary>Parte de la intensidad de unos restos según cómo se pisan.</summary>
+        public float DebrisFactor(StimulusType step) => step switch
+        {
+            StimulusType.Run => 1f,
+            StimulusType.Crouch => DebrisCrouchFactor,
+            _ => DebrisWalkFactor,
+        };
 
         public void SetIntensity(StimulusType type, float value)
         {

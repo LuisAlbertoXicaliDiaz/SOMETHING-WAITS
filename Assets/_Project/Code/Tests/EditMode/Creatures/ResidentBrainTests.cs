@@ -45,6 +45,31 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         }
 
         [Test]
+        public void SomeoneRightOutsideItsDoorIsNotIgnored()
+        {
+            float edge = d.StartRadius + d.Leash - 1f;
+            brain.Tick(Dt, Seen(5f, edge));
+            Assert.AreEqual(CreatureState.Alert, brain.State, "Lo tiene a 5 m: no hace como si no estuviera");
+        }
+
+        [Test]
+        public void TurnsToALightFromBehind()
+        {
+            var light = new Vector3(0f, 0f, -5f);
+            brain.Tick(Dt, new Percepts { InLight = true, LightFrom = light });
+            Assert.AreEqual(CreatureState.Investigate, brain.State);
+            Assert.AreEqual(light, brain.Goal);
+        }
+
+        [Test]
+        public void LooksAroundWhileItWaits()
+        {
+            var seen = new System.Collections.Generic.HashSet<Vector3>();
+            for (float t = 0f; t < 8f; t += Dt) { brain.Tick(Dt, default); if (brain.State == CreatureState.Listen && brain.Facing.HasValue) seen.Add(brain.Facing.Value); }
+            Assert.GreaterOrEqual(seen.Count, 2);
+        }
+
+        [Test]
         public void RoarsFirstAndThenSlamsTheDoors()
         {
             brain.Tick(Dt, Seen(6f));

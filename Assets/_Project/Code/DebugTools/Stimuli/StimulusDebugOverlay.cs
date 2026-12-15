@@ -108,6 +108,8 @@ namespace SomethingWaits.DebugTools
             StimulusType.Machinery => "Maquinaria",
             StimulusType.DropItem => "Soltar",
             StimulusType.Switch => "Interruptor",
+            StimulusType.BrokenGlass => "Cristales",
+            StimulusType.LooseCans => "Latas",
             _ => type.ToString(),
         };
 

@@ -28,6 +28,9 @@ namespace SomethingWaits.World
         [Tooltip("Volumen interior de la cabina, en coordenadas locales.")]
         [SerializeField] private Bounds cabin = new Bounds(new Vector3(0f, 1.2f, 1.7f), new Vector3(3.2f, 2.8f, 2.8f));
         [SerializeField] private AudioSource audioSource;
+        [Header("Aviso de huida (propuesta 001 §7.3)")]
+        [SerializeField] private Light[] beacons = System.Array.Empty<Light>();
+        [SerializeField] private AudioSource siren;
 
         private readonly NetworkVariable<ElevatorState> state = new(ElevatorState.Away, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
@@ -40,11 +43,15 @@ namespace SomethingWaits.World
         public Bounds Cabin => cabin;
         public float ArrivalSeconds => arrivalSeconds;
         public float DoorSeconds => doorSeconds;
+        /// <summary>En este equipo suena la sirena y giran las balizas.</summary>
+        public bool AlarmOn { get; private set; }
+        private float beaconFull;
 
         private void Awake()
         {
             leftClosed = leftLeaf.localPosition;
             rightClosed = rightLeaf.localPosition;
+            if (beacons.Length > 0 && beacons[0] != null) beaconFull = beacons[0].intensity;
         }
 
         public override void OnNetworkSpawn()
@@ -119,10 +126,33 @@ namespace SomethingWaits.World
                 }
             }
 
+            UpdateAlarm();
             float target = state.Value == ElevatorState.Open ? 1f : 0f;
             if (Mathf.Approximately(openness, target)) return;
             openness = Mathf.MoveTowards(openness, target, Time.deltaTime / doorSeconds);
             ApplyDoors();
+        }
+
+        /// <summary>Solo presentación, en todos los equipos. El ruido que oyen las criaturas es el de la maquinaria, aparte.</summary>
+        private void UpdateAlarm()
+        {
+            bool coming = state.Value == ElevatorState.Arriving, flashing = coming || state.Value is ElevatorState.Open or ElevatorState.Closing;
+            AlarmOn = coming;
+            if (siren != null && siren.isPlaying != coming)
+            {
+                if (!coming) siren.Stop();
+                else
+                {
+                    siren.clip = ProceduralSounds.Siren;
+                    siren.Play();
+                }
+            }
+            for (int i = 0; i < beacons.Length; i++)
+            {
+                if (beacons[i] == null) continue;
+                if (beacons[i].gameObject.activeSelf != flashing) beacons[i].gameObject.SetActive(flashing);
+                if (flashing) beacons[i].intensity = beaconFull * (0.15f + 0.85f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(Time.time * 5f + i * Mathf.PI), 2f)); // menos de una vuelta por segundo
+            }
         }
 
         private void ApplyDoors()

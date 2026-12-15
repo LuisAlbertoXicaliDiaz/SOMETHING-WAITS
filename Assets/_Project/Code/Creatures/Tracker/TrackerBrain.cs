@@ -26,6 +26,7 @@ namespace SomethingWaits.Creatures.Tracker
         private Vector3 lastSeenAt, lastHeading;
         private Vector3? rumor; // última zona con actividad: un ruido, una presa
         private int escapes;
+        private float ambushLeft; // espera callada donde más pasan
 
         /// <summary>0 al empezar; sube con el tiempo y con cada presa que se le escapa.</summary>
         public int Level => Mathf.Min(d.MaxLevel, Mathf.FloorToInt(clock / d.SecondsPerLevel) + escapes);
@@ -43,7 +44,7 @@ namespace SomethingWaits.Creatures.Tracker
             random = new System.Random(seed);
             lastVisit = new float[territory.Count];
             for (int i = 0; i < lastVisit.Length; i++) lastVisit[i] = -100f - (float)random.NextDouble() * 50f;
-            InitAdaptation(d, habitat);
+            InitAdaptation(d, habitat, seed);
         }
 
         protected override void Think(float dt, in Percepts p)
@@ -118,14 +119,52 @@ namespace SomethingWaits.Creatures.Tracker
             if (p.Heard && p.NoiseLoudness > 6f) Investigate(p);
             else if (sinceTrail >= d.TrackGiveUpSeconds)
             {
-                PlanInspection(p.Self);
-                Search(p.Self, "el rastro se acaba");
+                AfterLosing(p, "el rastro se acaba");
+            }
+        }
+
+        /// <summary>Ha perdido a su presa: hace lo que mejor le está funcionando con esta gente.</summary>
+        private void AfterLosing(in Percepts p, string reason)
+        {
+            PlanInspection(p.Self);
+            switch (Patterns.Choose(p.Self, d.InspectRadius * 1.5f, out var where))
+            {
+                case HuntTactic.CutOff:
+                    toInspect.Clear();
+                    Enter(CreatureState.Investigate, "se adelanta: siempre salen por ahí");
+                    noiseLoudness = 0f;
+                    Facing = null;
+                    Goal = where;
+                    Speed = d.InvestigateSpeed * 1.15f;
+                    break;
+                case HuntTactic.Hideouts:
+                    toInspect.Remove(where);
+                    toInspect.Insert(0, where);
+                    Search(p.Self, "recuerda dónde se esconden");
+                    break;
+                case HuntTactic.Ambush:
+                    toInspect.Clear();
+                    Search(where, "les espera donde más pasan");
+                    Speed = d.InvestigateSpeed;
+                    ambushLeft = Patterns.AmbushSeconds();
+                    break;
+                default:
+                    Search(p.Self, reason);
+                    break;
             }
         }
 
         private void ThinkSearch(float dt, in Percepts p)
         {
             if (Notices(p)) return;
+            if (ambushLeft > 0f)
+            {
+                if (!p.Arrived && Speed > 0f && SecondsInState < 20f) return;
+                Speed = 0f;
+                ambushLeft -= dt;
+                if (ambushLeft <= 0f) Roam(p, "no ha venido nadie");
+                return;
+            }
             if (toInspect.Count > 0)
             {
                 Inspect();
@@ -198,8 +237,7 @@ namespace SomethingWaits.Creatures.Tracker
             else if (p.Arrived)
             {
                 escapes++;
-                PlanInspection(p.Self);
-                Search(p.Self, "la pierde de vista");
+                AfterLosing(p, "la pierde de vista");
             }
         }
 
@@ -281,7 +319,7 @@ namespace SomethingWaits.Creatures.Tracker
                 if (p.SeesPrey && SecondsInState < d.CoilSeconds * 0.7f) Facing = p.PreyPosition;
                 if (SecondsInState < d.CoilSeconds) return;
                 leaping = true;
-                Vector3 to = (Facing ?? Goal) - p.Self;
+                Vector3 to = LeadDodge(p.Self, Facing ?? Goal) - p.Self;
                 to.y = 0f;
                 Goal = p.Self + to.normalized * (to.magnitude + 1.2f);
                 Facing = null;
@@ -359,7 +397,8 @@ namespace SomethingWaits.Creatures.Tracker
             if (inspected < d.InspectSeconds) return;
             Adaptation?.MarkHideoutInspected(Goal);
             float chance = Mathf.Min(d.FindChanceMax, d.FindChance + d.FindChancePerEscape * escapes);
-            if (p.SmellsHidden && (p.HiddenShowsLight || random.NextDouble() < chance))
+            bool usual = Patterns.Suspects(Goal); // ya los ha visto usar este
+            if (p.SmellsHidden && (p.HiddenShowsLight || random.NextDouble() < chance || usual))
             {
                 TargetId = p.HiddenId;
                 Unmasked = p.HiddenId;
@@ -368,6 +407,7 @@ namespace SomethingWaits.Creatures.Tracker
                 Do(CreatureAction.WindUp);
                 return;
             }
+            Patterns.NoteEmpty(Goal);
             if (toInspect.Count > 0) Inspect();
             else if (!TakeDuct(p)) Roam(p, "cree que el escondite está vacío");
         }
@@ -440,9 +480,20 @@ namespace SomethingWaits.Creatures.Tracker
             if (p.Certain) Notice(p);
             else if (p.Heard) Investigate(p);
             else if (p.SeesPrey) Glimpse(p);
+            else if (p.LightFrom.HasValue) TurnToLight(p);
             else if (p.SmellsTrail) Track(p, "encuentra un rastro");
             else return false;
             return true;
+        }
+
+        /// <summary>La alumbran y no ve quién: va hacia la luz.</summary>
+        private void TurnToLight(in Percepts p)
+        {
+            Enter(CreatureState.Investigate, "la están alumbrando");
+            noiseLoudness = 0f;
+            Goal = p.LightFrom.Value;
+            Facing = Goal;
+            Speed = d.InvestigateSpeed;
         }
 
         private void Glimpse(in Percepts p)
@@ -512,6 +563,7 @@ namespace SomethingWaits.Creatures.Tracker
             Goal = around;
             Speed = 0f;
             pause = 0.6f;
+            ambushLeft = 0f;
             TrailScent = null;
         }
 
@@ -542,7 +594,7 @@ namespace SomethingWaits.Creatures.Tracker
             for (int i = 0; i < territory.Count; i++)
             {
                 if (i == roamIndex && territory.Count > 1) continue;
-                float score = Mathf.Min(120f, clock - lastVisit[i]) - Vector3.Distance(territory[i], p.Self) * 1.2f + (float)random.NextDouble() * 40f;
+                float score = Mathf.Min(120f, clock - lastVisit[i]) - Vector3.Distance(territory[i], p.Self) * 1.2f + (float)random.NextDouble() * 40f + Patterns.RoamBonus(territory[i]);
                 if (score <= bestScore) continue;
                 bestScore = score;
                 best = i;

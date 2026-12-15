@@ -11,6 +11,10 @@ namespace SomethingWaits.Inventory
     {
         [SerializeField] private ItemDefinition[] items = new ItemDefinition[0];
 
+        [Tooltip("Contorno de los objetos de la misión cuando están en el suelo o sobre un mueble.")]
+        [SerializeField] private Material outline;
+
+        public Material Outline => outline;
         public int Count => items.Length;
 
         private void OnEnable() => AssignIds();

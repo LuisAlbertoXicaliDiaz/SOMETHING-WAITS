@@ -48,7 +48,7 @@ namespace SomethingWaits.DebugTools.Editor
             Wall(m, true, -24f, 6f, 30f, con, lab);
             Wall(m, true, -14f, 6f, 30f, lab, lab, new Opening(19f, 1.2f), new Opening(26f, 1.2f));
             Wall(m, true, 10f, 6f, 30f, lab, con);
-            Wall(m, false, 6f, -24f, 10f, con, lab);
+            Wall(m, false, 6f, -24f, 10f, con, lab, new Opening(3.7f, 1.2f));
             Wall(m, false, 30f, -24f, 10f, lab, con, new Opening(1.5f, 1.2f));
             Wall(m, false, 12f, -24f, -14f, con, lab, new Opening(-22.3f, 1.2f));
             Wall(m, false, 20f, -24f, -14f, lab, lab, new Opening(-19f, 1.4f));
@@ -56,7 +56,7 @@ namespace SomethingWaits.DebugTools.Editor
             m = new PropMesh();
             m.At(V(0f, Upper, 0f));
             Wall(m, false, 18f, -14f, 10f, lab, lab, new Opening(-9f, 1.4f), new Opening(3f, 1.2f));
-            Wall(m, false, 22f, -14f, 10f, lab, con, new Opening(-6f, 1.8f, 2.3f), new Opening(0.5f, 2.2f, 2.5f));
+            Wall(m, false, 22f, -14f, 10f, lab, con, new Opening(-6f, 1.8f, 2.3f), new Opening(0.5f, 2.2f, 2.5f), new Opening(7.8f, 1.2f));
             Wall(m, true, -4f, 6f, 18f, lab, lab, new Opening(9f, 1.2f));
             Wall(m, true, -2f, 22f, 30f, con, lab);
             Wall(m, true, 3f, 22f, 30f, lab, lab, new Opening(26f, 1.2f));
@@ -140,6 +140,8 @@ namespace SomethingWaits.DebugTools.Editor
             LabDoor("Puerta_Alta_Escalera_Este", U(30f, 0.9f), -90f, 1.2f, -100f);
             // Zona final: requiere Tarjeta negra + Credencial juntas.
             WithLock(LabDoor("Puerta_Alta_Direccion", U(25.4f, 3f), 0f, 1.2f, -100f, locked: true), blackKeyItem, consume: false, credentialItem);
+
+            BuildDirectorExit();
 
             BuildStairwells(generator);
             BuildReception(generator);
@@ -347,14 +349,14 @@ namespace SomethingWaits.DebugTools.Editor
             P.Locker(m.At(U(16.6f, 9.55f), 0f), 3);
             H.Sprawled(m.At(U(12.2f, 6.6f), 205f), M.GuestGown);
             H.Floor(m, M.DecalPool, U(12.0f, 6.6f), 20f, 2.0f, 1.8f);
-            H.Wall(m, M.DecalHands, U(6.16f, 0.9f, 5.2f), Vector3.right, 1.3f, 1.1f);
+            H.Wall(m, M.DecalHands, U(6.16f, 0.9f, 5.6f), Vector3.right, 1.3f, 1.1f);
             H.Wall(m, M.DecalClaws, U(12.0f, 1.5f, -3.84f), Vector3.forward, 1.6f, 1.4f);
             Sign(m, "observacion", U(18.17f, 2.55f, 3f), Vector3.right);
             Sign(m, "morgue", U(9f, 2.62f, -3.83f), Vector3.forward);
             m.At(Vector3.zero);
             // Los dibujos rodean la silla: todos retratan al mismo.
             string[] ids = { "dibujo_amigo", "dibujo_puerta", "dibujo_muchos" };
-            for (int i = 0; i < 11; i++) Drawing(m, ids[i % 3], U(6.16f, 0.75f + i * 7 % 4 * 0.38f, -2.4f + i * 0.52f), Vector3.right, (i * 29 % 13) - 6f);
+            for (int i = 0; i < 11; i++) Drawing(m, ids[i % 3], U(6.16f, 0.75f + i * 7 % 4 * 0.38f, -2.9f + i * 0.52f), Vector3.right, (i * 29 % 13) - 6f);
             for (int i = 0; i < 5; i++) Drawing(m, ids[(i + 1) % 3], U(7.2f + i * 1.9f, 1.35f + i % 2 * 0.3f, 9.84f), Vector3.back, (i * 17 % 11) - 5f);
             m.Build("Alta_Observacion", labStatic, labMeshes);
 
@@ -396,7 +398,7 @@ namespace SomethingWaits.DebugTools.Editor
             m.At(Vector3.zero);
             Drawing(m, "dibujo_amigo", U(18.16f, 1.45f, 5.4f), Vector3.right, 3f);
             Drawing(m, "dibujo_puerta", U(18.16f, 1.40f, 6.0f), Vector3.right, -5f);
-            Drawing(m, "dibujo_muchos", U(21.84f, 1.5f, 7.6f), Vector3.left, 6f);
+            Drawing(m, "dibujo_muchos", U(21.84f, 1.5f, 5.6f), Vector3.left, 6f);
             Poster(m, "poster_rastro", U(18.16f, 1.65f, -12.2f), Vector3.right);
             m.Build("Alta_Pasillos", labStatic, labMeshes);
 

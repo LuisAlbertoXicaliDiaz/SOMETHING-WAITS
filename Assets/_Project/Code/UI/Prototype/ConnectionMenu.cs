@@ -163,7 +163,8 @@ namespace SomethingWaits.UI
         private void Update()
         {
             ControlInput.Observe();
-            ControlInput.SetGameplayMenuOpen(IsConnected && (!IsPlaying || MissionOver));
+            bool intro = IsConnected && IntroSequence.IsPlaying;
+            ControlInput.SetGameplayMenuOpen(IsConnected && (!IsPlaying || MissionOver || intro));
             var body = IsConnected ? session.Network.LocalClient?.PlayerObject : null;
             if (body != null && !played)
             {
@@ -180,7 +181,8 @@ namespace SomethingWaits.UI
                 return;
             }
             if (!IsConnected) return;
-            if (!IsPlaying || MissionOver) ControlInput.BlockGameplayThisFrame();
+            if (!IsPlaying || MissionOver || intro) ControlInput.BlockGameplayThisFrame();
+            if (intro && IsPlaying && ControlInput.SkipVotePressed) IntroSequence.Instance.RequestToggleVote();
             if (ControlInput.Pressed("Pause") && !MissionOver)
             {
                 ControlInput.BlockGameplayThisFrame();
@@ -331,7 +333,7 @@ namespace SomethingWaits.UI
 
         private void DrawMenu()
         {
-            HudSkin.BeginMenu(page == Page.Options ? 0 : page == Page.Host || page == Page.Join ? 5 : 4);
+            HudSkin.BeginMenu(page == Page.Options ? 0 : page == Page.Host ? 6 + HostChoices : page == Page.Join ? 6 : 4);
             float w = Screen.width, h = Screen.height;
             DrawMenuBackdrop(w, h);
 
@@ -390,7 +392,7 @@ namespace SomethingWaits.UI
             else if (page != Page.Main)
             {
                 float pw = Mathf.Min(HudSkin.S(600f), w - px - HudSkin.S(48f));
-                float ch = HudSkin.S(page == Page.Host ? 310f : 400f);
+                float ch = HudSkin.S(page == Page.Host ? 706f : 466f);
                 DrawConnect(new Rect(Mathf.Round(px + HudSkin.S(24f)), Mathf.Round(Mathf.Min(h * 0.36f, h - ch - HudSkin.S(60f))), Mathf.Round(pw), Mathf.Round(ch)));
             }
         }
@@ -445,6 +447,8 @@ namespace SomethingWaits.UI
             }
             port = DrawUnderlinedField(x, ref y, w, "PUERTO", "field_port", port, t);
             y += HudSkin.S(26f);
+            DrawLookChoice(x, ref y, w, t);
+            if (host) DrawMatchChoices(x, ref y, w, t);
 
             var connect = new Rect(x - HudSkin.S(8f), y, w, HudSkin.S(50f));
             if (HudSkin.MenuItem(connect, host ? "Entrar al laboratorio" : "Unirse"))
@@ -454,6 +458,86 @@ namespace SomethingWaits.UI
                 else if (host) status = session.StartHost(p) ? null : "No se pudo crear la partida: ¿el puerto está en uso?";
                 else status = session.StartClient(address.Trim(), p) ? "Conectando..." : "No se pudo conectar.";
             }
+        }
+
+        /// <summary>Le han dado con un dardo: velo oscuro y cuenta atrás.</summary>
+        private static void DrawDarted(float seconds)
+        {
+            float pulse = 0.55f + 0.1f * Mathf.Sin(Time.unscaledTime * 2.2f);
+            HudSkin.Rect(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.02f, 0.03f, 0.05f, pulse));
+            HudSkin.Shadowed(new Rect(0f, Screen.height * 0.42f, Screen.width, HudSkin.S(40f)), "Te han dado con un dardo",
+                HudSkin.Label(26f, HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.Display));
+            HudSkin.Shadowed(new Rect(0f, Screen.height * 0.42f + HudSkin.S(42f), Screen.width, HudSkin.S(24f)), $"No puedes moverte · {Mathf.CeilToInt(seconds)} s",
+                HudSkin.Label(14f, HudSkin.TextDim, TextAnchor.MiddleCenter, HudSkin.Weight.Regular));
+        }
+
+        /// <summary>Personaje con el que entras: lo ven los demás. Se recuerda para la próxima vez.</summary>
+        private static void DrawLookChoice(float x, ref float y, float w, float alpha)
+        {
+            Color accent = new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.78f * alpha);
+            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(18f)), "PERSONAJE", HudSkin.Label(11f, accent, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
+            y += HudSkin.S(20f);
+            var look = PlayerAppearance.Chosen;
+            if (HudSkin.MenuItem(new Rect(x - HudSkin.S(8f), y, w, HudSkin.S(38f)), $"<  {PlayerAppearance.NameOf(look)}  >", false, true, 21f))
+                PlayerAppearance.Chosen = look == PlayerLook.Tecnico ? PlayerLook.Tecnica : PlayerLook.Tecnico;
+            y += HudSkin.S(46f);
+        }
+
+        /// <summary>Dificultad (1) + «Al azar» y las seis criaturas (7).</summary>
+        private const int HostChoices = 8;
+
+        /// <summary>Dificultad y criaturas de la partida. Las reglas (D-06, D-14) están en <see cref="MatchSetup"/>.</summary>
+        private static void DrawMatchChoices(float x, ref float y, float w, float alpha)
+        {
+            Color accent = new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.78f * alpha);
+            Color dim = new Color(HudSkin.TextDim.r, HudSkin.TextDim.g, HudSkin.TextDim.b, alpha);
+            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(18f)), "DIFICULTAD", HudSkin.Label(11f, accent, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
+            y += HudSkin.S(20f);
+            var difficulty = MatchSetup.Difficulty;
+            if (HudSkin.MenuItem(new Rect(x - HudSkin.S(8f), y, w, HudSkin.S(38f)), $"<  {MatchSetup.NameOf(difficulty)}  >", false, true, 21f))
+                MatchSetup.SetDifficulty((MatchDifficulty)(((int)difficulty + 1) % 3));
+            y += HudSkin.S(38f);
+            string about = difficulty switch
+            {
+                MatchDifficulty.Facil => "Una sola criatura, algo más lenta, y tarda más en aparecer.",
+                MatchDifficulty.Dificil => "Criaturas más rápidas que aparecen antes. Al azar, dos si hay compañía.",
+                _ => "Hasta dos criaturas si hay compañía. Al azar, una.",
+            };
+            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(20f)), about, HudSkin.Label(12f, dim, TextAnchor.MiddleLeft, HudSkin.Weight.Regular));
+            y += HudSkin.S(30f);
+
+            int max = difficulty == MatchDifficulty.Facil ? 1 : MatchSetup.MaxCreatures;
+            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(18f)), max == 1 ? "CRIATURA (UNA)" : "CRIATURAS (HASTA DOS)", HudSkin.Label(11f, accent, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
+            y += HudSkin.S(20f);
+            float row = HudSkin.S(34f), half = w * 0.5f;
+            for (int i = 0; i <= MatchSetup.Creatures.Length; i++)
+            {
+                string id = i == 0 ? null : MatchSetup.Creatures[i - 1].Id;
+                string name = i == 0 ? "Al azar" : MatchSetup.Creatures[i - 1].Name;
+                bool on = id == null ? MatchSetup.IsRandom : MatchSetup.IsChosen(id);
+                bool enabled = id == null || on || MatchSetup.WhyNot(id) == null;
+                var r = new Rect(x + (i % 2) * half, y + (i / 2) * row, half - HudSkin.S(8f), row);
+                // Casilla: llena si está elegida.
+                float box = HudSkin.S(12f);
+                var b = new Rect(r.x, r.y + (r.height - box) * 0.5f, box, box);
+                Color edge = enabled ? new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, 0.55f * alpha) : new Color(HudSkin.TextMuted.r, HudSkin.TextMuted.g, HudSkin.TextMuted.b, 0.5f * alpha);
+                HudSkin.Rect(new Rect(b.x, b.y, b.width, 1f), edge);
+                HudSkin.Rect(new Rect(b.x, b.yMax - 1f, b.width, 1f), edge);
+                HudSkin.Rect(new Rect(b.x, b.y, 1f, b.height), edge);
+                HudSkin.Rect(new Rect(b.xMax - 1f, b.y, 1f, b.height), edge);
+                if (on) HudSkin.Rect(new Rect(b.x + 3f, b.y + 3f, b.width - 6f, b.height - 6f), new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, alpha));
+                if (HudSkin.MenuItem(new Rect(r.x + box, r.y, r.width - box, r.height), name, on, enabled, 18f))
+                {
+                    if (id == null) MatchSetup.ClearCreatures();
+                    else MatchSetup.Toggle(id);
+                }
+            }
+            y += row * Mathf.Ceil((MatchSetup.Creatures.Length + 1) * 0.5f) + HudSkin.S(4f);
+            string note = MatchSetup.IsChosen("residente") || MatchSetup.IsChosen("trepador")
+                ? "El Residente y el Trepador no pueden ir juntos."
+                : MatchSetup.Chosen.Count > 1 ? "Si juegas en solitario, sale solo la primera." : string.Empty;
+            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(20f)), note, HudSkin.Label(12f, dim, TextAnchor.MiddleLeft, HudSkin.Weight.Regular));
+            y += HudSkin.S(30f);
         }
 
         private static string DrawUnderlinedField(float x, ref float y, float w, string label, string controlName, string value, float alpha)
@@ -511,6 +595,11 @@ namespace SomethingWaits.UI
                 DrawEnding(LabMission.Instance);
                 return;
             }
+            if (IntroHud.Draw())
+            {
+                if (!IsPlaying) DrawPause();
+                return;
+            }
             if (ThreatSense.Blackout > 0f) HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, ThreatSense.Blackout));
             if (ThreatSense.IsScaring) return;
 
@@ -536,6 +625,7 @@ namespace SomethingWaits.UI
             }
 
             VitalsHud.Draw(local, crouched: !hidden && motor != null && motor.IsCrouching);
+            if (vitals != null && vitals.IsDarted && !vitals.IsDowned) DrawDarted(vitals.DartedSeconds);
             DrawSessionInfo(nm, identity);
             if (LabMission.Instance != null) DrawObjective(LabMission.Instance, downed);
 
@@ -544,6 +634,7 @@ namespace SomethingWaits.UI
                 if (motor != null) DrawStamina(motor);
                 if (inventory != null) DrawInventory(inventory);
                 if (flashlight != null && flashlight.IsEquipped) DrawFlashlight(flashlight, inventory);
+                NoteHud.Draw();
                 if (IsPlaying) DrawCrosshair(interactor);
             }
             else if (IsPlaying)
@@ -780,15 +871,18 @@ namespace SomethingWaits.UI
             {
                 var nameStyle = HudSkin.Label(15f, textCol, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold);
                 float nameW = HudSkin.MeasureWidth(selectedItem.DisplayName, nameStyle);
-                float useW = InputPromptIcons.MeasureHint(iconS, "Usar", 14f);
+                string useLabel = selectedItem.CanAim ? "Disparar" : "Usar";
+                float useW = InputPromptIcons.MeasureHint(iconS, useLabel, 14f);
                 float dropW = InputPromptIcons.MeasureHint(iconS, "Soltar", 14f);
                 float sep = HudSkin.S(20f);
-                float totalW = nameW + sep + useW + HudSkin.S(16f) + dropW;
+                float aimW = selectedItem.CanAim ? InputPromptIcons.MeasureHint(iconS, "Apuntar", 14f) + HudSkin.S(16f) : 0f;
+                float totalW = nameW + sep + aimW + useW + HudSkin.S(16f) + dropW;
                 float sx = (Screen.width - totalW) * 0.5f;
 
                 HudSkin.Shadowed(new Rect(sx, rowY - HudSkin.S(11f), nameW + 4f, HudSkin.S(22f)), selectedItem.DisplayName, nameStyle);
                 sx += nameW + sep;
-                sx += InputPromptIcons.DrawHint(sx, rowY, iconS, "UseSelected", "Usar", accentCol, textCol, 14f);
+                if (selectedItem.CanAim) sx += InputPromptIcons.DrawHint(sx, rowY, iconS, "Aim", "Apuntar", textCol, dimCol, 14f) + HudSkin.S(16f);
+                sx += InputPromptIcons.DrawHint(sx, rowY, iconS, "UseSelected", useLabel, accentCol, textCol, 14f);
                 sx += HudSkin.S(16f);
                 InputPromptIcons.DrawHint(sx, rowY, iconS, "Drop", "Soltar", textCol, dimCol, 14f);
             }

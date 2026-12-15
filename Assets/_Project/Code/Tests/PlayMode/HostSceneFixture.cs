@@ -1,5 +1,7 @@
 using System.Collections;
 using NUnit.Framework;
+using System.Linq;
+using SomethingWaits.Missions;
 using SomethingWaits.Net;
 using SomethingWaits.Players;
 using Unity.Netcode;
@@ -34,12 +36,16 @@ namespace SomethingWaits.Tests.PlayMode
         /// <summary>Los objetos se quedan en un sitio conocido salvo en la prueba del reparto.</summary>
         protected virtual bool ScatterEnabled => false;
 
+        /// <summary>La introducción solo se ve en sus propias pruebas.</summary>
+        protected virtual bool IntroEnabled => false;
+
         [UnitySetUp]
         public IEnumerator SetUpHost()
         {
             SomethingWaits.Creatures.Core.CreatureSpawner.Enabled = CreatureEnabled;
             SomethingWaits.Creatures.Core.CreatureSpawner.ForcedId = CreatureId;
             SomethingWaits.Inventory.ItemScatter.Enabled = ScatterEnabled;
+            SomethingWaits.World.IntroSequence.Enabled = IntroEnabled;
 #if UNITY_EDITOR
             var op = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
                 SceneToLoad, new LoadSceneParameters(LoadSceneMode.Single));
@@ -92,6 +98,19 @@ namespace SomethingWaits.Tests.PlayMode
             motor.TeleportOwner(position);
             player.transform.rotation = Quaternion.identity; // mirando a +Z
             yield return Frames(3);
+        }
+
+        /// <summary>Devuelve la luz como en una partida: entrada autorizada, fusible puesto y los generadores elegidos en marcha.</summary>
+        protected IEnumerator RestoreMissionPower()
+        {
+            var mission = LabMission.Instance;
+            yield return TeleportLocal(new Vector3(2.5f, 0.05f, -25.6f));
+            Assert.AreEqual(SomethingWaits.World.InteractionResult.Ok, mission.EntryConsole.ServerTryInteract(LocalClientId));
+            mission.Generator.ServerInstallFuse();
+            foreach (var g in mission.GeneratorCandidates.Where(g => g.IsCandidateActive)) g.ServerForcePowered();
+            for (float left = 3f; !mission.IsPowered && left > 0f; left -= Time.deltaTime) yield return null;
+            Assert.IsTrue(mission.IsPowered, "La misión restaura la energía");
+            yield return new WaitForSeconds(0.5f);
         }
 
         protected static T Find<T>(string name) where T : Component

@@ -18,6 +18,7 @@ namespace SomethingWaits.Inventory
         [Tooltip("Prefab de red para los objetos soltados (debe estar en la lista de prefabs de red).")]
         [SerializeField] private NetworkObject pickupPrefab;
         [SerializeField] private Transform dropOrigin;
+        [SerializeField] private DartSettings darts;
         [SerializeField] private float dropDistance = 0.9f;
         [Tooltip("Objetos con los que aparece el jugador (handoff 003: linterna y una batería de repuesto).")]
         [SerializeField] private ItemDefinition[] startingItems = new ItemDefinition[0];
@@ -198,7 +199,10 @@ namespace SomethingWaits.Inventory
         /// <summary>Pide al host usar el objeto del hueco elegido (batería: recargar). La linterna solo va con F.</summary>
         public void RequestUseSelected()
         {
-            if (IsSpawned && GetItem(selectedSlot) != InventoryModel.Empty) UseSlotRpc(selectedSlot);
+            if (!IsSpawned || GetItem(selectedSlot) == InventoryModel.Empty) return;
+            var item = catalog != null ? catalog.Get(GetItem(selectedSlot)) : null;
+            if (item != null && item.Kind == ItemKind.DartGun && dropOrigin != null) FireDartRpc(selectedSlot, dropOrigin.forward);
+            else UseSlotRpc(selectedSlot);
         }
 
         /// <summary>Pide al host cambiar la batería de la linterna con una del inventario.</summary>
@@ -212,6 +216,62 @@ namespace SomethingWaits.Inventory
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId || IsDowned) return;
             Reply(ServerUseSlot(slot));
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void FireDartRpc(int slot, Vector3 direction, RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsDowned) return;
+            Reply(ServerFireDart(slot, direction));
+        }
+
+        /// <summary>
+        /// Solo host: dispara el lanzadardos del hueco hacia donde mira el jugador (la dirección la manda él; el origen es el del host).
+        /// Se gasta haya acierto o no. Lo que reciba el dardo decide cuánto le dura.
+        /// </summary>
+        public ItemUseResult ServerFireDart(int slot, Vector3 direction)
+        {
+            if (!IsServer || !model.IsValidSlot(slot)) return ItemUseResult.Nothing;
+            var item = catalog != null ? catalog.Get(model[slot]) : null;
+            if (item == null || item.Kind != ItemKind.DartGun || direction.sqrMagnitude < 0.01f) return ItemUseResult.Nothing;
+            var settings = DartSettings.Or(darts);
+            Vector3 origin = dropOrigin != null ? dropOrigin.position : transform.position + Vector3.up * 1.5f;
+            direction.Normalize();
+            model.TryRemoveAt(slot);
+            slots[slot] = InventoryModel.Empty;
+
+            Vector3 end = origin + direction * settings.Range;
+            bool struck = false;
+            IDartTarget wall = null;
+            float wallAt = settings.Range;
+            var hits = Physics.RaycastAll(origin, direction, settings.Range, ~0, QueryTriggerInteraction.Ignore);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            foreach (var hit in hits)
+            {
+                if (hit.collider.transform.IsChildOf(transform)) continue; // su propio cuerpo
+                end = hit.point;
+                wallAt = hit.distance;
+                wall = hit.collider.GetComponentInParent<IDartTarget>();
+                break;
+            }
+            var body = DartBodies.Along(origin, direction, wallAt, transform, out float bodyAt);
+            if (body != null) end = origin + direction * bodyAt;
+            var target = body ?? wall;
+            struck = target != null && target.ServerDart(settings);
+            DartShotRpc(origin, end, struck);
+            return struck ? ItemUseResult.DartHit : ItemUseResult.DartMissed;
+        }
+
+        [Rpc(SendTo.Everyone)]
+        private void DartShotRpc(Vector3 origin, Vector3 end, bool struck)
+        {
+            var shot = SoundFiles.Get("dardo_disparo");
+            if (shot != null) AudioSource.PlayClipAtPoint(shot, origin, 0.8f);
+            if (struck)
+            {
+                var hit = SoundFiles.Get("dardo_impacto");
+                if (hit != null) AudioSource.PlayClipAtPoint(hit, end, 1f);
+            }
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
@@ -238,6 +298,8 @@ namespace SomethingWaits.Inventory
             ItemUseResult.FlashlightEmpty => EquipmentText.Describe(EquipmentUseResult.Empty),
             ItemUseResult.UseKeyOnDoor => $"Usa la llave en su puerta ({ControlInput.Prompt("Interact")})",
             ItemUseResult.UseOnTarget => $"Llévalo a su sitio y pulsa {ControlInput.Prompt("Interact")}",
+            ItemUseResult.DartHit => "Dardo en el blanco",
+            ItemUseResult.DartMissed => "El dardo se ha perdido",
             _ => null,
         };
 
@@ -394,5 +456,7 @@ namespace SomethingWaits.Inventory
         FlashlightEmpty = 6,
         UseKeyOnDoor = 7,
         UseOnTarget = 8,
+        DartHit = 9,
+        DartMissed = 10,
     }
 }

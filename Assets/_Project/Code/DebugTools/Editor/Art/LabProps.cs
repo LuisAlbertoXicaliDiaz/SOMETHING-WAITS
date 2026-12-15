@@ -130,7 +130,8 @@ namespace SomethingWaits.DebugTools.Editor
         }
 
         /// <summary>Cilindro de cristal con un espécimen en suspensión.</summary>
-        public static void SpecimenTank(PropMesh m, bool broken)
+        /// <param name="figure">Falso: la silueta va aparte, para poder moverla.</param>
+        public static void SpecimenTank(PropMesh m, bool broken, bool figure = true)
         {
             m.Cylinder(M.MetalDark, V(0f, 0f, 0f), V(0f, 0.42f, 0f), 0.48f, 30, 0.03f);
             m.Cylinder(M.Hazard, V(0f, 0.28f, 0f), V(0f, 0.34f, 0f), 0.485f, 30, 0.004f);
@@ -153,17 +154,7 @@ namespace SomethingWaits.DebugTools.Editor
             else
             {
                 m.Cylinder(M.GlassGreen, V(0f, 0.42f, 0f), V(0f, 2.28f, 0f), 0.40f, 30, 0f);
-                // Silueta encogida e indefinida.
-                m.Sphere(M.Glove, V(0.02f, 1.62f, -0.05f), 0.115f, 18);
-                m.Sphere(M.Glove, V(0f, 1.36f, 0.04f), 0.155f, 18);
-                m.Sphere(M.Glove, V(0f, 1.14f, 0.02f), 0.140f, 18);
-                m.Cylinder(M.Glove, V(-0.13f, 1.40f, 0f), V(-0.11f, 1.10f, -0.17f), 0.035f, 12);
-                m.Cylinder(M.Glove, V(0.13f, 1.40f, 0f), V(0.09f, 1.12f, -0.18f), 0.035f, 12);
-                m.Cylinder(M.Glove, V(-0.07f, 1.08f, 0f), V(-0.08f, 1.16f, -0.24f), 0.05f, 12);
-                m.Cylinder(M.Glove, V(-0.08f, 1.16f, -0.24f), V(-0.06f, 0.80f, -0.10f), 0.038f, 12);
-                m.Cylinder(M.Glove, V(0.07f, 1.08f, 0f), V(0.08f, 1.16f, -0.24f), 0.05f, 12);
-                m.Cylinder(M.Glove, V(0.08f, 1.16f, -0.24f), V(0.06f, 0.82f, -0.08f), 0.038f, 12);
-                m.Pipe(M.Rubber, 0.014f, V(0.02f, 2.28f, 0f), V(0.06f, 1.95f, 0.06f), V(0.02f, 1.72f, 0f));
+                if (figure) HorrorProps.Subject(m, awake: false, side: 1f);
             }
             m.Collider(V(0f, 1.31f, 0f), V(0.86f, 2.62f, 0.86f));
         }

@@ -14,6 +14,7 @@ namespace SomethingWaits.Creatures.Resident
     public sealed class ResidentPresence : MonoBehaviour
     {
         private const int Roots = 16;
+        private const float GrowthRadius = 1.1f; // lo que abarca la malla a tamaño 1
 
         [SerializeField] private CreatureAgent agent;
         [SerializeField] private ResidentAnimator animator;
@@ -28,6 +29,9 @@ namespace SomethingWaits.Creatures.Resident
         private Vector3 grownAt = Vector3.positiveInfinity;
         private CreatureEar ear;
         private float nextCreak, nextLook;
+
+        /// <summary>Dónde están y cuánto abarcan al crecer del todo (pruebas).</summary>
+        public IEnumerable<(Transform body, float radius)> Planted { get { foreach (var r in roots) yield return (r.body, r.size * GrowthRadius); } }
 
         /// <summary>Raíces visibles ahora (pruebas).</summary>
         public int Visible { get; private set; }
@@ -111,7 +115,7 @@ namespace SomethingWaits.Creatures.Resident
             hum.transform.position = home + Vector3.up * 1.6f;
             var random = new System.Random(Mathf.RoundToInt(home.x * 13f) ^ (Mathf.RoundToInt(home.z * 7f) << 8));
             float Next() => (float)random.NextDouble();
-            for (int tries = 0; tries < 160 && roots.Count < Roots; tries++)
+            for (int tries = 0; tries < 500 && roots.Count < Roots; tries++)
             {
                 float a = Next() * Mathf.PI * 2f, away = 2f + 19f * Mathf.Pow(Next(), 0.8f), b = Next() * Mathf.PI * 2f, up = 0.9f + 1.1f * Next(), turn = Next() * 360f, size = 0.6f + 0.6f * Next();
                 Vector3 at = home + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * away;
@@ -120,6 +124,9 @@ namespace SomethingWaits.Creatures.Resident
                 // Solo en paredes: ni puertas, ni muebles con los que se juega, ni personas.
                 if (Mathf.Abs(hit.normal.y) > 0.1f || hit.collider is CharacterController || hit.collider.GetComponentInParent<Unity.Netcode.NetworkObject>() != null || hit.collider.bounds.size.y < 2.4f) continue;
                 if (roots.Exists(r => (r.body.position - hit.point).sqrMagnitude < 2.2f)) continue;
+                // Entera sobre la pared: si no cabe junto a una puerta o una esquina, más pequeña; y si tampoco, en otro sitio.
+                while (size > 0.3f && !LiesFlat(hit, GrowthRadius * size)) size -= 0.15f;
+                if (size <= 0.3f) continue;
                 var go = new GameObject("Raíz");
                 go.transform.SetPositionAndRotation(hit.point, Quaternion.LookRotation(hit.normal) * Quaternion.Euler(0f, 0f, turn));
                 go.transform.localScale = Vector3.zero;
@@ -129,6 +136,21 @@ namespace SomethingWaits.Creatures.Resident
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 roots.Add((go.transform, size, Vector3.Distance(hit.point, home)));
             }
+        }
+
+        /// <summary>¿Hay pared lisa, sin huecos ni puertas, en todo lo que ocupará?</summary>
+        private static bool LiesFlat(in RaycastHit center, float radius)
+        {
+            Vector3 up = Vector3.ProjectOnPlane(Vector3.up, center.normal).normalized, side = Vector3.Cross(up, center.normal);
+            for (int ring = 1; ring <= 3; ring++)
+                for (int i = 0; i < 12; i++)
+                {
+                    float a = i * Mathf.PI / 6f;
+                    Vector3 at = center.point + (side * Mathf.Cos(a) + up * Mathf.Sin(a)) * (radius * ring / 3f);
+                    if (!Physics.Raycast(at + center.normal * 0.25f, -center.normal, out var hit, 0.3f, ~0, QueryTriggerInteraction.Ignore)) return false;
+                    if (Mathf.Abs(hit.distance - 0.25f) > 0.02f || hit.collider.GetComponentInParent<Unity.Netcode.NetworkObject>() != null) return false;
+                }
+            return true;
         }
 
         private Vector3? Nearest()

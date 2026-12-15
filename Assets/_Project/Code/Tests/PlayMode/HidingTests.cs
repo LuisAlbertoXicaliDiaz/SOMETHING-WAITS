@@ -42,12 +42,16 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.GreaterOrEqual(HidingSpot.All.Count, 15);
             var eyes = player.GetComponent<PlayerCameraRig>().PlayerCamera.transform;
             int violations = player.GetComponent<ServerMovementGuard>().Violations;
+            // Con todas las máquinas puestas: en una partida salen tres y no se sabe cuáles.
+            foreach (var g in SomethingWaits.Missions.LabMission.Instance.GeneratorCandidates) g.ServerSetCandidateActive(true);
+            yield return Frames(3);
             foreach (var spot in HidingSpot.All.ToArray())
             {
                 Vector3 feet = spot.ExitPosition;
                 var blocking = Physics.OverlapCapsule(feet + Vector3.up * 0.42f, feet + Vector3.up * 1.4f, 0.34f, ~0, QueryTriggerInteraction.Ignore)
                     .Where(c => !c.transform.IsChildOf(player.transform)).Select(c => c.name).ToArray();
                 Assert.IsEmpty(blocking, $"La salida de {spot.name} está tapada");
+                Assert.IsTrue(spot.IsAvailable, $"{spot.name} está tapado por una máquina");
                 Assert.IsFalse(Physics.CheckSphere(spot.View.position, 0.04f, ~0, QueryTriggerInteraction.Ignore), $"La vista de {spot.name} queda dentro de algo");
                 Assert.IsFalse(Physics.Raycast(spot.View.position, spot.View.forward, 0.7f, ~0, QueryTriggerInteraction.Ignore), $"{spot.name} no deja ver nada");
 
@@ -212,7 +216,9 @@ namespace SomethingWaits.Tests.PlayMode
         {
             yield return WaitGrounded();
             var pickups = Object.FindObjectsByType<NetworkPickup>();
-            foreach (var p in pickups)
+            // Los de la misión los coloca el sorteo: EverySpotIsSolidAndCanBePickedUpStandingNextToIt comprueba cada punto.
+            var drawn = Object.FindAnyObjectByType<ItemScatter>().Items;
+            foreach (var p in pickups.Where(p => !drawn.Contains(p)))
             {
                 var below = Physics.RaycastAll(p.transform.position + Vector3.up * 0.06f, Vector3.down, 0.12f, ~0, QueryTriggerInteraction.Ignore)
                     .Where(h => !h.collider.transform.IsChildOf(p.transform)).ToArray();

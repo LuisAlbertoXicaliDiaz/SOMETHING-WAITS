@@ -69,6 +69,28 @@ namespace SomethingWaits.Players
             if (interactor != null) interactor.RemoteUsed -= PlayUse;
         }
 
+        /// <summary>
+        /// Cambia de cuerpo (técnico o técnica): deja los huesos en la nueva pose de reposo y anima a partir de ella.
+        /// <paramref name="pose"/> va respecto a la raíz del jugador, en el orden de <see cref="CharacterBone"/>.
+        /// </summary>
+        public void SetRestPose(Vector3[] pose)
+        {
+            if (pose == null || bones == null || pose.Length != bones.Length) return;
+            for (int i = 0; i < bones.Length; i++)
+            {
+                bones[i].rotation = transform.rotation;
+                bones[i].position = transform.TransformPoint(pose[i]);
+            }
+            rest = (Vector3[])pose.Clone();
+        }
+
+        /// <summary>Una de las grabaciones «nombre1..n» al azar (Resources/Audio; procedencia en Docs/AUDIO_SOURCES.md); si falta, la sintética.</summary>
+        private static AudioClip Recorded(string prefix, int count, AudioClip fallback)
+        {
+            var clip = SoundFiles.Get(prefix + Random.Range(1, count + 1));
+            return clip != null ? clip : fallback;
+        }
+
         /// <summary>Gesto breve de alargar la mano (interactuar).</summary>
         public void PlayUse() => gestureTime = 0f;
 
@@ -339,6 +361,10 @@ namespace SomethingWaits.Players
             float volume = Mathf.Lerp(Mathf.Lerp(0.16f, 0.30f, run), 0.04f, crouch) * Mathf.Clamp01(speed / 1.5f);
             feetAudio.pitch = 0.94f + 0.12f * Mathf.PerlinNoise(stepCount * 0.73f, 4f);
             feetAudio.PlayOneShot(ProceduralSounds.Footstep(stepCount * 5 + (stepCount >> 2)), volume);
+            if (MetalCrawlway.Covers(transform.position)) feetAudio.PlayOneShot(ProceduralSounds.DuctStep, Mathf.Clamp01(0.10f + volume * 2f));
+            if (ScentBreaker.Covers(transform.position)) feetAudio.PlayOneShot(Recorded("pisada_agua_", 4, ProceduralSounds.Splash), Mathf.Clamp01(0.10f + volume * 2.2f));
+            var debris = NoisyGround.At(transform.position);
+            if (debris != null) feetAudio.PlayOneShot(debris.Kind == DebrisKind.Glass ? Recorded("pisada_cristal_", 3, ProceduralSounds.GlassCrunch) : Recorded("lata_", 4, ProceduralSounds.CanRattle), Mathf.Clamp01(volume * 2.8f));
         }
     }
 }

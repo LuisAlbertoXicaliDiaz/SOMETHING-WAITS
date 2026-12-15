@@ -22,6 +22,7 @@ namespace SomethingWaits.Tests.PlayMode
 
         private static readonly (string name, Vector3 at, float yaw)[] Spots =
         {
+            ("taller", new Vector3(13.4f, 0.05f, -15.0f), 130f),
             ("pasillo", new Vector3(0f, 0.05f, -22f), 0f), ("laboratorio", new Vector3(-9f, 0.05f, 2f), 45f),
             ("generador", new Vector3(6f, 0.05f, 2f), 0f), ("planta alta", new Vector3(20f, 4.05f, -8f), 180f),
         };
@@ -64,12 +65,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return WaitGrounded();
             var shadows = Object.FindAnyObjectByType<SomethingWaits.World.LampShadows>();
             Assert.Greater(shadows.Known, 25, "Conoce las lámparas del edificio");
-            LabMission.Instance.Generator.ServerInstallFuse();
-            yield return TeleportLocal(new Vector3(10.5f, 0.05f, 6.6f));
-            LabMission.Instance.Generator.ServerTryInteract(LocalClientId);
-            yield return new WaitForSeconds(0.5f);
-            LabMission.Instance.Generator.ServerTryInteract(LocalClientId);
-            yield return new WaitForSeconds(LabMission.Instance.Generator.StartupSeconds + 1f);
+            yield return RestoreMissionPower();
             foreach (var (_, at, _) in Spots)
             {
                 yield return TeleportLocal(at);
@@ -109,14 +105,8 @@ namespace SomethingWaits.Tests.PlayMode
 
         private IEnumerator PowerOn()
         {
-            var generator = LabMission.Instance.Generator;
-            generator.ServerInstallFuse();
-            yield return TeleportLocal(new Vector3(10.5f, 0.05f, 6.6f));
-            generator.ServerTryInteract(LocalClientId); // solo coloca
-            yield return new WaitForSeconds(0.5f);
-            generator.ServerTryInteract(LocalClientId);
-            yield return new WaitForSeconds(generator.StartupSeconds + 2.5f);
-            Assert.IsTrue(generator.IsPowered);
+            yield return RestoreMissionPower();
+            yield return new WaitForSeconds(2f);
         }
 
         [UnityTest, Timeout(300000)]
@@ -132,14 +122,7 @@ namespace SomethingWaits.Tests.PlayMode
             player.GetComponent<SomethingWaits.Players.PlayerFlashlight>().ServerUse();
             yield return Measure("sin energía");
 
-            var generator = LabMission.Instance.Generator;
-            generator.ServerInstallFuse();
-            yield return TeleportLocal(new Vector3(10.5f, 0.05f, 6.6f));
-            generator.ServerTryInteract(LocalClientId); // solo coloca
-            yield return new WaitForSeconds(0.5f);
-            generator.ServerTryInteract(LocalClientId);
-            yield return new WaitForSeconds(generator.StartupSeconds + 2.5f);
-            Assert.IsTrue(generator.IsPowered);
+            yield return PowerOn();
             yield return Measure("con energía");
             var shadows = Object.FindAnyObjectByType<SomethingWaits.World.LampShadows>();
             shadows.ChecksWalls = false;

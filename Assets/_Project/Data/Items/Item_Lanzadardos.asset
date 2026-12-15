@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53148e5d0d4784c4f9b69c346a6d2d9d, type: 3}
+  m_Name: Item_Lanzadardos
+  m_EditorClassIdentifier: SomethingWaits.Inventory::SomethingWaits.Inventory.ItemDefinition
+  displayName: Lanzadardos
+  kind: 7
+  missionRole: 0
+  color: {r: 0.2, g: 0.42, b: 0.3, a: 1}
+  size: {x: 0.08, y: 0.16, z: 0.3}
+  model: {fileID: 5492948724743083902, guid: 16a11e9fd33fd4045b44c2617b010d91, type: 3}
+  icon: {fileID: 0}
+  heldPosition: {x: -0.0243, y: 7.241964e-10, z: -0.035}
+  heldEuler: {x: 68.00001, y: 0, z: 270}
+  heldScale: 0.9
+  handPosition: {x: 0.05, y: 0.03, z: 0.02}
+  handEuler: {x: 292, y: 0, z: 0}
+  useEuler: {x: -12, y: 0, z: 0}
+  canAim: 1
+  sightPoint: {x: -0.14199999, y: 0.02700001, z: 0.031}
+  sightForward: {x: 0, y: 0, z: 1}
+  sightUp: {x: -0.99999994, y: 0.000000059604645, z: 0}

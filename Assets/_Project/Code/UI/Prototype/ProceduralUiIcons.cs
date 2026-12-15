@@ -11,12 +11,12 @@ namespace SomethingWaits.UI
     {
         public const int Size = 128;
 
-        private static Texture2D torchOn, torchOff, battery, crouch, warning, key, blackKeycard, fuse, tool, crowbar, screwdriver, credential, genericItem;
+        private static Texture2D torchOn, torchOff, battery, crouch, warning, key, blackKeycard, fuse, tool, crowbar, screwdriver, credential, genericItem, dartGun;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetCache()
         {
-            torchOn = torchOff = battery = crouch = warning = key = blackKeycard = fuse = tool = crowbar = screwdriver = credential = genericItem = null;
+            torchOn = torchOff = battery = crouch = warning = key = blackKeycard = fuse = tool = crowbar = screwdriver = credential = genericItem = dartGun = null;
         }
 
         public static Texture2D TorchOn => torchOn ??= BuildTorch(lit: true);
@@ -31,6 +31,7 @@ namespace SomethingWaits.UI
         public static Texture2D Crowbar => crowbar ??= BuildCrowbar();
         public static Texture2D Screwdriver => screwdriver ??= BuildScrewdriver();
         public static Texture2D Credential => credential ??= BuildCredential();
+        public static Texture2D DartGun => dartGun ??= BuildDartGun();
         public static Texture2D GenericItem => genericItem ??= BuildGenericItem();
 
         public static Texture2D ForItemKind(ItemKind kind) => kind switch
@@ -41,6 +42,7 @@ namespace SomethingWaits.UI
             ItemKind.Objective => Fuse,
             ItemKind.Tool => Tool,
             ItemKind.Credential => Credential,
+            ItemKind.DartGun => DartGun,
             _ => GenericItem,
         };
 
@@ -316,6 +318,25 @@ namespace SomethingWaits.UI
             Disc(p, new Vector2(64, 72), 12f, 0.85f);
             FillRect(p, 42, 36, 86, 46, 0.78f);
             FillRect(p, 48, 28, 80, 32, 0.65f);
+        });
+
+        private static Texture2D BuildDartGun() => Create("ui_dart_gun", p =>
+        {
+            // Lanzadardos de perfil mirando a la derecha: cilindro trasero, cuerpo, cañón largo, bombona,
+            // mira en lo alto, guardamonte y empuñadura inclinada.
+            FillRect(p, 30, 62, 66, 80);
+            Disc(p, new Vector2(24, 72), 9f);
+            FillRect(p, 24, 63, 32, 81);
+            Line(p, new Vector2(66, 76), new Vector2(118, 76), 2.6f);
+            FillRect(p, 114, 72, 120, 80);
+            Line(p, new Vector2(66, 66), new Vector2(94, 66), 4.2f, 0.85f);
+            Disc(p, new Vector2(94, 66), 4.2f, 0.85f);
+            FillRect(p, 40, 80, 58, 84);
+            StrokeRect(p, 42, 84, 58, 96, 2.6f);
+            Line(p, new Vector2(40, 64), new Vector2(30, 30), 7.5f);
+            Line(p, new Vector2(52, 62), new Vector2(54, 46), 2.4f);
+            Line(p, new Vector2(54, 46), new Vector2(44, 44), 2.4f);
+            Line(p, new Vector2(48, 60), new Vector2(50, 52), 1.6f);
         });
 
         private static Texture2D BuildGenericItem() => Create("ui_item", p =>

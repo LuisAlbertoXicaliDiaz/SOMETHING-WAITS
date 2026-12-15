@@ -90,6 +90,72 @@ namespace SomethingWaits.DebugTools.Editor
             V(0f, 0.11f, 0f), V(0.42f, 0.13f, 0.03f), V(0.74f, 0.12f, 0.10f), V(0.66f, 0.07f, -0.34f), V(0.72f, 0.09f, 0.40f), V(0.98f, 0.05f, -0.46f), V(0.46f, 0.05f, 0.52f),
             V(-0.40f, 0.15f, -0.16f), V(-0.36f, 0.22f, 0.22f), V(-0.82f, 0.06f, -0.22f), V(-0.66f, 0.06f, 0.42f));
 
+        /// <summary>
+        /// Sujeto de una cápsula, flotando de cara a -Z y sin salirse de 0.36 m de radio. Dormido, encogido y con la cabeza caída;
+        /// despierto, con las manos en el cristal y la boca abierta. <paramref name="side"/> (-1 o 1) cambia de lado la deformidad.
+        /// </summary>
+        public static void Subject(PropMesh m, bool awake, float side)
+        {
+            var skin = M.CorpseSkin;
+            Vector3 hip = V(0f, 1.02f, 0.10f), chest = awake ? V(0f, 1.42f, 0.04f) : V(0f, 1.38f, 0.06f), neck = awake ? V(0f, 1.60f, 0.00f) : V(0f, 1.55f, 0.00f);
+            Vector3 head = awake ? V(0.01f * side, 1.74f, -0.09f) : V(0.02f * side, 1.62f, -0.11f);
+            var parts = new System.Collections.Generic.List<Func<Vector3, float>>
+            {
+                Ellipsoid(chest, V(0.135f, 0.155f, 0.095f)), Ellipsoid(Vector3.Lerp(hip, chest, 0.42f), V(0.082f, 0.13f, 0.066f)), Ellipsoid(hip, V(0.115f, 0.085f, 0.085f)),
+                Limb(chest + V(0f, 0.10f, 0f), neck + V(0f, 0.03f, -0.02f), 0.060f, 0.046f), Ellipsoid(chest + V(0.12f * side, 0.12f, 0.03f), V(0.085f, 0.075f, 0.075f)), // bulto del hombro
+            };
+            for (int i = 0; i < 7; i++) parts.Add(Ellipsoid(Vector3.Lerp(hip, chest + V(0f, 0.12f, 0f), i / 6f) + V(0f, 0f, 0.088f), V(0.014f, 0.020f, 0.022f))); // espinazo
+            foreach (float s in new[] { -1f, 1f })
+            {
+                Vector3 knee = awake ? V(s * 0.10f, 0.76f, -0.04f) : V(s * 0.09f, 1.06f, -0.24f), ankle = awake ? V(s * 0.08f, 0.50f, 0.10f) : V(s * 0.07f, 0.72f, -0.10f);
+                parts.Add(Limb(hip + V(s * 0.065f, -0.02f, 0f), knee, 0.056f, 0.036f));
+                parts.Add(Limb(knee, ankle, 0.036f, 0.022f));
+                parts.Add(Limb(ankle, ankle + V(0f, -0.06f, -0.09f), 0.022f, 0.016f));
+            }
+            Func<Vector3, float> body = Union(0.028f, parts.ToArray());
+            for (int i = 0; i < 5; i++) // costillas marcadas
+                foreach (float s in new[] { -1f, 1f })
+                    body = Cut(body, Limb(chest + V(s * 0.030f, 0.055f - i * 0.038f, -0.104f), chest + V(s * 0.135f, 0.035f - i * 0.038f, -0.030f), 0.008f, 0.006f), 0.012f);
+            m.Sculpt(skin, body, new Bounds(V(0f, 1.05f, 0f), V(0.74f, 1.40f, 0.74f)), 0.0120f);
+
+            // Brazos: el del lado deforme es más largo y tiene dedos de más.
+            foreach (float s in new[] { -1f, 1f })
+            {
+                bool bad = Mathf.Approximately(s, side);
+                Vector3 shoulder = chest + V(s * 0.140f, 0.095f, 0f);
+                Vector3 elbow = awake ? V(s * 0.265f, bad ? 1.46f : 1.36f, -0.08f) : V(s * 0.215f, 1.22f, -0.02f);
+                Vector3 wrist = awake ? V(s * 0.140f, bad ? 1.80f : 1.52f, -0.285f) : V(-s * 0.035f, bad ? 1.28f : 1.36f, -0.185f);
+                Vector3 up = awake ? Vector3.up : V(-s * 0.9f, 0.4f, 0f).normalized, across = awake ? Vector3.right : V(0f, 0.6f, -0.3f).normalized;
+                var arm = new System.Collections.Generic.List<Func<Vector3, float>> { Limb(shoulder, elbow, 0.040f, 0.025f), Limb(elbow, wrist, 0.026f, 0.017f), Limb(wrist, wrist + up * 0.055f, 0.020f, 0.026f) };
+                int fingers = bad ? 6 : 4;
+                for (int i = 0; i < fingers; i++)
+                {
+                    float f = i / (fingers - 1f) - 0.5f;
+                    Vector3 root = wrist + up * 0.065f + across * (f * 0.055f), tip = root + (up + across * (f * 1.1f)).normalized * ((bad ? 0.105f : 0.075f) * (1f - Mathf.Abs(f) * 0.35f)) + V(0f, 0f, awake ? -0.006f : 0f);
+                    arm.Add(Limb(root, tip, 0.0095f, 0.0055f));
+                }
+                m.Sculpt(skin, Union(0.012f, arm.ToArray()), new Bounds(V(s * 0.12f, 1.50f, -0.10f), V(0.62f, 1.00f, 0.66f)), 0.0085f);
+            }
+
+            // Cabeza: cráneo grande y vencido hacia un lado, cuencas hundidas y mandíbula caída.
+            float drop = awake ? 0.085f : 0.020f;
+            Quaternion tilt = awake ? Quaternion.Euler(-8f, 0f, side * 11f) : Quaternion.Euler(42f, 0f, side * 9f);
+            Vector3 H(float x, float y, float z) => head + tilt * V(x, y, z);
+            static Func<Vector3, float> Ball(Vector3 c, float r) => q => (q - c).magnitude - r;
+            Func<Vector3, float> skull = Union(0.030f, Ball(H(0f, 0.035f, 0.010f), 0.104f), Ball(H(0.048f * side, 0.075f, 0.015f), 0.074f), Limb(H(0f, -0.020f, -0.035f), H(0f, -0.070f - drop, -0.040f), 0.066f, 0.040f), Limb(H(0f, -0.03f, 0.04f), neck, 0.052f, 0.048f));
+            foreach (float s in new[] { -1f, 1f }) skull = Cut(skull, Ball(H(s * 0.040f, 0.010f, -0.098f), Mathf.Approximately(s, side) ? 0.029f : 0.022f), 0.014f);
+            skull = Cut(skull, Limb(H(0f, -0.052f, -0.104f), H(0f, -0.056f - drop, -0.092f), 0.017f, awake ? 0.030f : 0.010f), 0.010f);
+            m.Sculpt(skin, skull, new Bounds(head, Vector3.one * 0.50f), 0.0075f);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                m.Sphere(M.Visor, H(s * 0.040f, 0.010f, -0.076f), 0.019f, 14);
+                if (awake) m.Sphere(M.GuestEye, H(s * 0.040f, 0.010f, -0.088f), 0.0085f, 12);
+            }
+            m.Sphere(M.Flesh, H(0f, -0.054f - drop * 0.5f, -0.068f), awake ? 0.030f : 0.012f, 14);
+            // Tubo que lo mantiene vivo.
+            m.Pipe(M.Rubber, 0.012f, V(0f, 2.28f, 0.04f), V(0.05f * side, 2.02f, 0.10f), H(0f, 0.02f, 0.10f));
+        }
+
         /// <summary>Alguien bajo una sábana, sobre una superficie a la altura y. Cabeza en -X.</summary>
         public static void Sheeted(PropMesh m, float y)
         {

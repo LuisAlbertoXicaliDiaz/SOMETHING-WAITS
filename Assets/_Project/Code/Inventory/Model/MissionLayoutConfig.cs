@@ -1,4 +1,5 @@
 using System;
+using SomethingWaits.World;
 using UnityEngine;
 
 namespace SomethingWaits.Inventory
@@ -27,6 +28,30 @@ namespace SomethingWaits.Inventory
         [SerializeField] private bool requireDistinctCredentialZones = true;
         [Tooltip("El fusible debe aparecer dentro de la zona final (tarjeta negra + credencial) si existen puntos allí.")]
         [SerializeField] private bool requireFuseInFinalZone = true;
+
+        [Serializable]
+        private struct ZoneRequirement
+        {
+            public string Zone;
+            public MissionAccessFlags Access;
+        }
+
+        [Header("Accesos que no se ven en la propia puerta")]
+        [Tooltip("Lo que hace falta para llegar a una zona además de lo que declaran sus puntos. Ej.: a Criogenia se entra por el Despacho, que pide palanca.")]
+        [SerializeField] private ZoneRequirement[] zoneRequirements = Array.Empty<ZoneRequirement>();
+
+        [Tooltip("Puntos que no se usan: quedan detrás de algo y el objeto no se alcanza con la mano.")]
+        [SerializeField] private string[] unusedSpots = Array.Empty<string>();
+
+        public bool IsUnused(string spotId) => Array.IndexOf(unusedSpots, spotId) >= 0;
+
+        /// <summary>Acceso real de una zona: lo declarado en la escena más lo que exige el camino.</summary>
+        public MissionAccessFlags AccessOf(string zone, MissionAccessFlags declared)
+        {
+            foreach (var z in zoneRequirements)
+                if (string.Equals(z.Zone, zone, StringComparison.OrdinalIgnoreCase)) declared |= z.Access;
+            return declared;
+        }
 
         [Header("Distribución de respaldo (opcional)")]
         [Tooltip("Índices de punto de respaldo por objeto (mismo orden que ItemScatter.items). Vacío = sin respaldo.")]

@@ -53,7 +53,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         private static ItemCatalog catalog;
         private static ItemDefinition flashlightItem, batteryItem, keyItem, fuseItem;
-        private static ItemDefinition screwdriverItem, crowbarItem, blackKeyItem, credentialItem;
+        private static ItemDefinition screwdriverItem, crowbarItem, blackKeyItem, credentialItem, dartGunItem;
 
         [MenuItem("SOMETHING WAITS/Prototipo/Regenerar assets")]
         public static void BuildAll()
@@ -68,6 +68,7 @@ namespace SomethingWaits.DebugTools.Editor
             var settings = GetOrCreateMovementSettings();
             LabMaterials.Build();
             catalog = GetOrCreateCatalog();
+            SetRef(catalog, "outline", LabMaterials.Asset("ItemOutline", "SOMETHING WAITS/Item Outline"));
             BuildItemModels();
             var pickup = BuildPickupPrefab();
             RegisterNetworkPrefab(pickup);
@@ -115,6 +116,8 @@ namespace SomethingWaits.DebugTools.Editor
             blackKeyItem = WriteItem("Item_TarjetaNegra", "Tarjeta negra", ItemKind.Key, new Color(0.14f, 0.15f, 0.18f), new Vector3(0.32f, 0.07f, 0.14f), MissionItemRole.BlackKeycard);
             credentialItem = WriteItem("Item_Credencial", "Credencial", ItemKind.Credential, new Color(0.26f, 0.58f, 0.82f), new Vector3(0.24f, 0.06f, 0.30f), MissionItemRole.Credential);
 
+            dartGunItem = WriteItem("Item_Lanzadardos", "Lanzadardos", ItemKind.DartGun, new Color(0.20f, 0.42f, 0.30f), new Vector3(0.08f, 0.16f, 0.30f), MissionItemRole.None);
+
             var cat = AssetDatabase.LoadAssetAtPath<ItemCatalog>(CatalogPath);
             if (cat == null)
             {
@@ -124,7 +127,7 @@ namespace SomethingWaits.DebugTools.Editor
             SetArray(cat, "items", new Object[]
             {
                 flashlightItem, batteryItem, keyItem, fuseItem,
-                screwdriverItem, crowbarItem, blackKeyItem, credentialItem,
+                screwdriverItem, crowbarItem, blackKeyItem, credentialItem, dartGunItem,
             });
             cat.AssignIds();
             EditorUtility.SetDirty(cat);
@@ -249,14 +252,15 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(motor, "cameraPivot", pivot.transform);
 
                 var character = CharacterFactory.Build(root.transform, out var bones, out var bodyRenderer, out var accentRenderer);
+                var female = CharacterFactory.BuildFemale(character, bones, out var femaleBody, out var femaleAccent);
                 var identity = root.AddComponent<PlayerIdentity>();
-                SetArray(identity, "tintedRenderers", new Object[] { accentRenderer });
+                SetArray(identity, "tintedRenderers", new Object[] { accentRenderer, femaleAccent });
 
                 var rig = root.AddComponent<PlayerCameraRig>();
                 SetRef(rig, "playerCamera", cam);
                 SetRef(rig, "audioListener", listener);
                 SetRef(rig, "input", input);
-                SetArray(rig, "hideForOwner", new Object[] { bodyRenderer, accentRenderer });
+                SetArray(rig, "hideForOwner", new Object[] { bodyRenderer, accentRenderer, femaleBody, femaleAccent });
 
                 root.AddComponent<ServerMovementGuard>();
 
@@ -318,6 +322,18 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(animator, "handRig", handRig);
                 SetRef(animator, "interactor", interactor);
                 SetArray(animator, "bones", bones);
+                var appearance = root.AddComponent<PlayerAppearance>();
+                SetRef(appearance, "animator", animator);
+                SetRef(appearance, "male", bodyRenderer.transform.parent.gameObject);
+                SetRef(appearance, "female", female);
+                var looks = new SerializedObject(appearance);
+                foreach (var (field, pose) in new[] { ("maleRest", CharacterFactory.RestPose(false)), ("femaleRest", CharacterFactory.RestPose(true)) })
+                {
+                    var list = looks.FindProperty(field);
+                    list.arraySize = pose.Length;
+                    for (int i = 0; i < pose.Length; i++) list.GetArrayElementAtIndex(i).vector3Value = pose[i];
+                }
+                looks.ApplyModifiedPropertiesWithoutUndo();
                 var feet = AddAudio(character);
                 feet.maxDistance = 18f;
                 SetRef(animator, "feetAudio", feet);
@@ -326,6 +342,7 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(inventory, "catalog", catalog);
                 SetRef(inventory, "pickupPrefab", pickupPrefab.GetComponent<NetworkObject>());
                 SetRef(inventory, "dropOrigin", pivot.transform);
+                SetRef(inventory, "darts", GetOrCreate<DartSettings>("Assets/_Project/Data/Items/DartSettings.asset"));
                 SetArray(inventory, "startingItems", new Object[] { flashlightItem, batteryItem }); // handoff 003: linterna + 1 batería de repuesto
 
                 // Mano izquierda: el objeto del hueco elegido. Es la derecha reflejada y se mueve con ella.
@@ -351,6 +368,7 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(held, "grip", leftGrip);
                 SetRef(held, "firstPersonArm", leftArm);
                 SetRef(held, "fill", fill);
+                SetRef(held, "view", cam);
 
                 // Lo que lleva encima, visible para los demás.
                 var carried = root.AddComponent<CarriedItemVisuals>();

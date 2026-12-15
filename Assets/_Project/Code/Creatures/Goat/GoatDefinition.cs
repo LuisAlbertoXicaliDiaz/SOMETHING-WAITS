@@ -56,10 +56,10 @@ namespace SomethingWaits.Creatures.Goat
         [Min(1f)] public float ChargeDistance = 15f;
         [Tooltip("Ancho de la embestida a cada lado: apartarse más que esto la evita.")]
         [Min(0.1f)] public float ChargeHalfWidth = 0.8f;
-        [Tooltip("Si no choca con nada, resbala y tarda esto en revolverse.")]
+        [Tooltip("Al fallar, resbala o frena y tarda esto en revolverse. Nunca queda aturdido.")]
         [Min(0f)] public float SkidSeconds = 1.2f;
-        [Tooltip("Si se estrella, queda aturdido.")]
-        [Min(0f)] public float StunSeconds = 3.5f;
+        [Tooltip("Metros que sigue corriendo tras pasar por donde estaba su presa.")]
+        [Min(0f)] public float OvershootDistance = 4f;
         [Min(0f)] public float HitRecoverSeconds = 1.2f;
         [Tooltip("Después de estas embestidas fallidas lo deja.")]
         [Min(1)] public int MaxCharges = 3;

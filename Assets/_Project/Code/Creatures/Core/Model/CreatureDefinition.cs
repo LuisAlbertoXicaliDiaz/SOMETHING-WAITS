@@ -74,6 +74,8 @@ namespace SomethingWaits.Creatures.Core
 
         [Header("Adaptación en partida (se olvida al acabar, D-10)")]
         public AdaptationSettings Adaptation = AdaptationSettings.Default;
+        [Tooltip("Costumbres de los jugadores: rutas, escondites, esquivas y qué táctica le funciona.")]
+        public PatternSettings Patterns = PatternSettings.Default;
 
         /// <summary>Su cuerpo está donde su cabeza y no sobre el suelo que pisa: así se comprueba si una luz le da (las que van por el techo).</summary>
         public virtual bool BodyFollowsHead => false;

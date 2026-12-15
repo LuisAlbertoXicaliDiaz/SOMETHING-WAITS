@@ -1,0 +1,56 @@
+using Unity.Netcode;
+using UnityEngine;
+
+namespace SomethingWaits.World
+{
+    /// <summary>
+    /// Nota pegada en la pared. El host valida que se está al lado y la abre solo en el equipo de quien la lee.
+    /// No pausa la partida, no bloquea los controles y no hace ruido para las criaturas: se cierra al apartarse.
+    /// </summary>
+    public sealed class ReadableNote : NetworkInteractable
+    {
+        private const float LeaveMargin = 0.6f, LookAwayAngle = 55f;
+
+        [SerializeField] private string title = "";
+        [SerializeField, TextArea(3, 12)] private string body = "";
+
+        /// <summary>La que está leyendo el jugador local, o null.</summary>
+        public static ReadableNote Open { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetOpen() => Open = null;
+
+        public string Title => title;
+        public string Body => body;
+
+        public override string GetPrompt() => Open == this ? "Dejar de leer" : "Leer";
+
+        protected override void ServerInteract(ulong clientId) => ToggleRpc(RpcTarget.Single(clientId, RpcTargetUse.Temp));
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void ToggleRpc(RpcParams rpcParams)
+        {
+            Open = Open == this ? null : this;
+            PlaySound(ProceduralSounds.Paper, 0.6f);
+        }
+
+        private void Update()
+        {
+            if (Open == this && !LocalStillReading()) Open = null;
+        }
+
+        private bool LocalStillReading()
+        {
+            var me = IsSpawned && NetworkManager.LocalClient != null ? NetworkManager.LocalClient.PlayerObject : null;
+            if (me == null || ThreatSense.IsScaring || !me.TryGetComponent(out IPrey prey)) return false;
+            if (me.TryGetComponent(out IVitals vitals) && vitals.IsDowned) return false;
+            Vector3 to = transform.position - prey.Eyes;
+            return !prey.IsHidden && to.magnitude <= InteractionRange + LeaveMargin && Vector3.Angle(prey.Gaze, to) <= LookAwayAngle;
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (Open == this) Open = null;
+        }
+    }
+}

@@ -118,10 +118,11 @@ namespace SomethingWaits.DebugTools.Editor
 
             var go = new GameObject("Criatura");
             var spawner = go.AddComponent<CreatureSpawner>();
+            SetRef(spawner, "difficulty", GetOrCreate<MatchDifficultySettings>("Assets/_Project/Data/World/MatchDifficulty.asset"));
             SetRef(spawner, "roster", AssetDatabase.LoadAssetAtPath<CreatureRoster>(RosterPath)); // al crear la escena Unity descarga la copia en memoria
             SetRef(spawner, "trigger", entry);
             SetFloat(spawner, "delaySeconds", 25f);
-            SetArray(spawner, "spawnPoints", Points(go.transform, "Aparicion", new Vector3(-17.2f, 0f, -3.4f), new Vector3(13.0f, 0f, -11.6f), new Vector3(12.4f, 0f, 0.4f), new Vector3(27.6f, 0f, -11.6f), new Vector3(-15f, 0f, -11.4f), new Vector3(27.8f, 0f, 21.6f), new Vector3(-15f, 0f, 22.6f), U(25.4f, -9.2f), U(16.4f, 6.6f)));
+            SetArray(spawner, "spawnPoints", Points(go.transform, "Aparicion", new Vector3(-17.2f, 0f, -3.4f), new Vector3(13.0f, 0f, -11.6f), new Vector3(12.4f, 0f, 0.4f), new Vector3(27.6f, 0f, -11.6f), new Vector3(-15f, 0f, -11.4f), new Vector3(24.0f, 0f, 6.4f), U(16.0f, -18.5f), U(25.4f, -9.2f), U(12.0f, -8.0f)));
             SetArray(spawner, "ducts", Points(go.transform, "Rejilla", vents));
             SetArray(spawner, "territory", Points(go.transform, "Ronda",
                 new Vector3(0f, 0f, -18.6f), new Vector3(0f, 0f, -8f), new Vector3(0f, 0f, 1.5f), new Vector3(0f, 0f, 10.5f),
@@ -130,9 +131,10 @@ namespace SomethingWaits.DebugTools.Editor
                 new Vector3(0f, 0f, 17.2f), new Vector3(-7.4f, 0f, 20.6f), new Vector3(9.4f, 0f, 19.6f), new Vector3(13f, 0f, 22.4f),
                 new Vector3(-8.2f, 0f, -21.6f), new Vector3(-17.6f, 0f, -21.4f), new Vector3(-9.2f, 0f, -11.6f), new Vector3(-16.4f, 0f, -11.6f),
                 new Vector3(18.4f, 0f, -8.6f), new Vector3(27.4f, 0f, -5.0f), new Vector3(18.4f, 0f, 6.4f), new Vector3(26.4f, 0f, 6.8f),
+                new Vector3(14.6f, 0f, -19.4f), new Vector3(19.4f, 0f, -17.2f),
                 new Vector3(19.0f, 0f, 12.2f), new Vector3(27.8f, 0f, 21.0f), new Vector3(-16.4f, 0f, 14.2f), new Vector3(-15.2f, 0f, 21.0f),
                 U(14.6f, -21.4f), U(17.6f, -15.8f), U(22.4f, -21.0f), U(26.8f, -17.0f), U(20.2f, -10.4f), U(20f, -2.0f), U(19.8f, 4.4f), U(16.4f, -10.2f), U(10.6f, -5.8f),
-                U(12.4f, 4.2f), U(8.4f, 2.0f), U(25.6f, -5.4f), U(24.4f, -8.8f), U(25.4f, 1.0f), U(28.8f, 1.4f)));
+                U(12.4f, 4.2f), U(8.4f, 2.0f), U(25.6f, -5.4f), U(24.4f, -8.8f), U(25.4f, 1.0f), U(28.8f, 1.4f), U(0.5f, 12.6f), U(0.5f, 4.0f), U(-12f, 13.5f)));
 
             foreach (var door in Object.FindObjectsByType<NetworkDoor>())
             {
@@ -206,7 +208,24 @@ namespace SomethingWaits.DebugTools.Editor
             var audio = AddAudio(go);
             audio.maxDistance = 9f;
             audio.volume = 0.5f;
-            go.AddComponent<DripAudio>();
+            var drip = go.AddComponent<DripAudio>();
+
+            // Gotera: mancha de óxido en el techo, gota que cae y onda al tocar el agua.
+            Vector3 under = new Vector3(radii.x * 0.22f, 0f, radii.y * -0.15f);
+            var leak = new PropMesh();
+            leak.Cylinder(M.Copper, under + Vector3.up * 3.2f, under + Vector3.up * 3.14f, 0.05f, 14);
+            leak.Cylinder(M.Copper, under + Vector3.up * 3.14f, under + Vector3.up * 3.09f, 0.022f, 10);
+            leak.Build("Fuga", go.transform, labMeshes);
+            var bead = new PropMesh();
+            bead.Sphere(M.Glass, Vector3.zero, 0.014f, 10);
+            var drop = bead.Build("Gota", go.transform, labMeshes, under + Vector3.up * 3.07f, isStatic: false);
+            drop.transform.localScale = new Vector3(1f, 2.4f, 1f);
+            var ring = new PropMesh();
+            ring.Lathe(M.Glass, Vector3.zero, Vector3.up, new[] { new Vector2(1f, 0f), new Vector2(0.94f, 0.02f), new Vector2(0.86f, 0f) }, 40);
+            var ripple = ring.Build("Onda", go.transform, labMeshes, under + Vector3.up * 0.010f, isStatic: false);
+            foreach (var part in new[] { drop, ripple }) part.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            SetRef(drip, "drop", drop.transform);
+            SetRef(drip, "ripple", ripple.transform);
         }
 
         /// <summary>
@@ -233,13 +252,13 @@ namespace SomethingWaits.DebugTools.Editor
             settings.voxelSize = 0.06f;
             settings.minRegionArea = 0.5f;
             // Los tejados de la planta baja no son suelo.
-            foreach (var (x0, x1, z0, z1) in new[] { (-22f, 5.9f, -34f, 31f), (5.9f, 12.1f, -13.9f, 31f), (12.1f, 29.9f, -34f, 31f), (29.9f, 38f, -34f, -0.1f), (29.9f, 38f, 10.1f, 31f) })
+            foreach (var (x0, x1, z0, z1) in new[] { (-19.9f, 5.9f, -34f, 31f), (5.9f, 12.1f, -13.9f, 31f), (12.1f, 29.9f, -34f, 31f), (29.9f, 38f, -34f, -0.1f), (29.9f, 38f, 10.1f, 31f) })
                 sources.Add(new NavMeshBuildSource
                 {
                     shape = NavMeshBuildSourceShape.ModifierBox, area = 1, size = new Vector3(x1 - x0, 0.6f, z1 - z0),
                     transform = Matrix4x4.Translate(new Vector3((x0 + x1) * 0.5f, 3.4f, (z0 + z1) * 0.5f)),
                 });
-            var bounds = new Bounds(new Vector3(8f, 3f, -2f), new Vector3(62f, 8f, 66f));
+            var bounds = new Bounds(new Vector3(6f, 3f, -2f), new Vector3(66f, 8f, 66f));
             var data = UnityEngine.AI.NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
             data.name = "NavMesh_Lab";
             AssetDatabase.DeleteAsset(LabNavPath);

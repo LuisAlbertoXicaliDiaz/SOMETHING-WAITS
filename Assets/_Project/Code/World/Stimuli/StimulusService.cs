@@ -56,12 +56,13 @@ namespace SomethingWaits.World
         /// <summary>
         /// Registra un estímulo con la intensidad configurada. Solo tiene efecto en el host.
         /// <paramref name="sourceClientId"/>: jugador responsable o <see cref="Stimulus.NoSource"/>.
+        /// <paramref name="scale"/>: parte de esa intensidad (restos pisados con más o menos cuidado).
         /// </summary>
-        public static bool TryEmit(StimulusType type, Vector3 position, ulong sourceClientId = Stimulus.NoSource)
+        public static bool TryEmit(StimulusType type, Vector3 position, ulong sourceClientId = Stimulus.NoSource, float scale = 1f)
         {
             var service = Instance;
             if (service == null || !IsHost) return false;
-            var s = service.log.Add(type, service.IntensityOf(type), position, sourceClientId, Time.timeAsDouble);
+            var s = service.log.Add(type, service.IntensityOf(type) * scale, position, sourceClientId, Time.timeAsDouble);
             Emitted?.Invoke(s);
             return true;
         }

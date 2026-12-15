@@ -19,13 +19,22 @@ namespace SomethingWaits.DebugTools
             if (kb != null && kb.f3Key.wasPressedThisFrame) Visible = !Visible;
         }
 
+        /// <summary>Qué ha aprendido de vosotros y qué le está funcionando.</summary>
+        private static string Learned(PreyPatterns a)
+        {
+            if (a == null) return string.Empty;
+            string side = Mathf.Abs(a.DodgeSide) < 0.3f ? "sin patrón" : a.DodgeSide > 0f ? "a su derecha" : "a su izquierda";
+            return $"Aprendido: la han perdido {a.Escapes} veces · última táctica {a.Current} · esquivan {side}\n" +
+                   $"Le funciona: costumbre {a.SuccessOf(HuntTactic.Habit):P0} · adelantarse {a.SuccessOf(HuntTactic.CutOff):P0} · escondites {a.SuccessOf(HuntTactic.Hideouts):P0} · emboscada {a.SuccessOf(HuntTactic.Ambush):P0}";
+        }
+
         private void OnGUI()
         {
             if (!Visible) return;
             float k = Mathf.Clamp(Screen.height / 1080f, 0.8f, 2f);
             style ??= new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(13 * k), wordWrap = false };
             var nm = NetworkManager.Singleton;
-            var panel = new Rect(20, 210 * k, 430 * k, 132 * k);
+            var panel = new Rect(20, 210 * k, 560 * k, 170 * k);
             GUI.color = new Color(0f, 0f, 0f, 0.75f);
             GUI.DrawTexture(panel, Texture2D.whiteTexture);
             GUI.color = Color.white;
@@ -49,7 +58,8 @@ namespace SomethingWaits.DebugTools
                 $"Velocidad {brain.Speed:0.0} m/s · destino {brain.Goal.x:0.0}, {brain.Goal.z:0.0}{(agent.IsForcingDoor ? " · forzando puerta" : "")}\n" +
                 $"Ve: {(p.SeesPrey ? $"a {p.PreyDistance:0.0} m, atención {agent.Senses.AttentionOn(p.PreyId) * 100f:0}%" : "nada")}\n" +
                 $"Huele: {(p.SmellsTrail ? $"marca de hace {Time.timeAsDouble - p.TrailTime:0} s" : "nada")}\n" +
-                $"Marcas de rastro: {(TrailService.Instance != null ? TrailService.Instance.Field.Count : 0)}", style);
+                $"Marcas de rastro: {(TrailService.Instance != null ? TrailService.Instance.Field.Count : 0)}\n" +
+                Learned(brain.Patterns), style);
 
             Camera cam = null;
             foreach (var c in Camera.allCameras) if (c.isActiveAndEnabled) cam = c;

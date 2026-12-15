@@ -57,7 +57,7 @@ MonoBehaviour:
   ChargeDistance: 15
   ChargeHalfWidth: 0.8
   SkidSeconds: 1.2
-  StunSeconds: 3.5
+  OvershootDistance: 4
   HitRecoverSeconds: 1.2
   MaxCharges: 3
   InspectRadius: 11

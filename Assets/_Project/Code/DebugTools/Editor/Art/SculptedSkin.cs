@@ -225,6 +225,8 @@ namespace SomethingWaits.DebugTools.Editor
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             AssetDatabase.AddObjectToAsset(mesh, container);
+            EditorUtility.SetDirty(container);
+            AssetDatabase.SaveAssetIfDirty(container);
             Debug.Log($"[SculptedSkin] {name}: {Positions.Count} vértices");
             return mesh;
         }

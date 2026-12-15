@@ -20,6 +20,9 @@ namespace SomethingWaits.Inventory
         private readonly NetworkVariable<int> itemId = new(InventoryModel.Empty, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         // Sitio sorteado por el host (solo objetos de la escena): se aplica al aparecer, también a quien entra después.
         private readonly NetworkVariable<Vector3> place = new(Vector3.positiveInfinity, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private bool hasPendingPlace, hasPendingItemId;
+        private Vector3 pendingPlace;
+        private int pendingItemId;
         private bool taken;
         private GameObject modelInstance, shownModel;
         private MaterialPropertyBlock block;
@@ -32,12 +35,28 @@ namespace SomethingWaits.Inventory
 
         public override void OnNetworkSpawn()
         {
-            if (IsServer && itemId.Value == InventoryModel.Empty && initialItem != null && catalog != null)
-                itemId.Value = catalog.IdOf(initialItem);
-            if (IsServer && IsInScene)
+            if (IsServer)
             {
-                var scatter = FindAnyObjectByType<ItemScatter>();
-                if (scatter != null && scatter.TryPlace(this, out var at)) place.Value = at;
+                if (hasPendingItemId)
+                {
+                    itemId.Value = pendingItemId;
+                    hasPendingItemId = false;
+                }
+                else if (itemId.Value == InventoryModel.Empty && initialItem != null && catalog != null)
+                {
+                    itemId.Value = catalog.IdOf(initialItem);
+                }
+
+                if (hasPendingPlace)
+                {
+                    place.Value = pendingPlace;
+                    hasPendingPlace = false;
+                }
+                else if (IsInScene)
+                {
+                    var scatter = FindAnyObjectByType<ItemScatter>();
+                    if (scatter != null && scatter.TryPlace(this, out var at)) place.Value = at;
+                }
             }
             place.OnValueChanged += OnPlaced;
             ApplyPlace();
@@ -66,7 +85,14 @@ namespace SomethingWaits.Inventory
         /// <summary>Solo host: actualiza la posición replicada si la misión resuelve el reparto tras el spawn.</summary>
         public void ServerSetPlace(Vector3 position)
         {
-            if (IsSpawned && !IsServer) return;
+            if (!IsSpawned)
+            {
+                hasPendingPlace = true;
+                pendingPlace = position;
+                transform.position = position;
+                return;
+            }
+            if (!IsServer) return;
             place.Value = position;
             ApplyPlace();
         }
@@ -74,7 +100,13 @@ namespace SomethingWaits.Inventory
         /// <summary>Solo host, antes o después de aparecer: qué objeto es.</summary>
         public void ServerSetItem(int id)
         {
-            if (IsSpawned && !IsServer) return;
+            if (!IsSpawned)
+            {
+                hasPendingItemId = true;
+                pendingItemId = id;
+                return;
+            }
+            if (!IsServer) return;
             itemId.Value = id;
             ApplyVisual();
         }
@@ -106,6 +138,7 @@ namespace SomethingWaits.Inventory
             shownModel = prefab;
             if (modelInstance != null) Destroy(modelInstance);
             modelInstance = Instantiate(prefab, transform);
+            if ((Item.EffectiveRole & MissionItemRole.MandatoryRoles) != 0) ItemOutline.Add(modelInstance, catalog.Outline);
             if (visual != null) visual.gameObject.SetActive(false);
         }
 

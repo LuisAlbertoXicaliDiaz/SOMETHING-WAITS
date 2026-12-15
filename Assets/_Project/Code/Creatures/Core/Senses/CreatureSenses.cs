@@ -148,6 +148,7 @@ namespace SomethingWaits.Creatures.Core
             {
                 if (!IsLitBy(prey)) continue;
                 p.InLight = true;
+                p.LightFrom = prey.Feet;
                 return;
             }
         }

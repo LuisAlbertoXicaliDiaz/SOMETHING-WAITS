@@ -104,10 +104,10 @@ namespace SomethingWaits.Tests.EditMode.Inventory
         [Test]
         public void PrototypeCatalogMatchesHandoffTestItems()
         {
-            // Conserva IDs 1–4 (Linterna, Batería, Tarjeta roja, Fusible) y añade IDs 5–8 para la misión variable.
+            // Conserva IDs 1–4 (Linterna, Batería, Tarjeta roja, Fusible), 5–8 para la misión variable y 9 el lanzadardos (2026-12-14).
             var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemCatalog>("Assets/_Project/Data/Items/ItemCatalog.asset");
             Assert.IsNotNull(catalog);
-            Assert.AreEqual(8, catalog.Count);
+            Assert.AreEqual(9, catalog.Count);
             Assert.AreEqual(("Linterna", ItemKind.Flashlight), (catalog.Get(1).DisplayName, catalog.Get(1).Kind));
             Assert.AreEqual(("Batería", ItemKind.Battery), (catalog.Get(2).DisplayName, catalog.Get(2).Kind));
             Assert.AreEqual(("Tarjeta roja", ItemKind.Key), (catalog.Get(3).DisplayName, catalog.Get(3).Kind));
@@ -116,6 +116,7 @@ namespace SomethingWaits.Tests.EditMode.Inventory
             Assert.AreEqual(("Palanca", ItemKind.Tool), (catalog.Get(6).DisplayName, catalog.Get(6).Kind));
             Assert.AreEqual(("Tarjeta negra", ItemKind.Key), (catalog.Get(7).DisplayName, catalog.Get(7).Kind));
             Assert.AreEqual(("Credencial", ItemKind.Credential), (catalog.Get(8).DisplayName, catalog.Get(8).Kind));
+            Assert.AreEqual(("Lanzadardos", ItemKind.DartGun), (catalog.Get(9).DisplayName, catalog.Get(9).Kind));
         }
     }
 }

@@ -54,7 +54,37 @@ namespace SomethingWaits.World
 
         public HidingKind Kind => kind;
         public Transform View => view;
-        public Vector3 ExitPosition => exit.position;
+        /// <summary>Dónde se sale. Si algo lo tapa en esta partida (un generador elegido), el hueco libre más cercano.</summary>
+        public Vector3 ExitPosition
+        {
+            get
+            {
+                Vector3 at = exit.position;
+                if (Fits(at)) return at;
+                for (float away = 0.4f; away <= 2f; away += 0.2f)
+                    for (int i = 0; i < 16; i++)
+                    {
+                        Vector3 to = at + Quaternion.Euler(0f, i * 22.5f, 0f) * exit.forward * away;
+                        if (Fits(to) && Physics.Raycast(to + Vector3.up * 0.5f, Vector3.down, 0.7f, ~0, QueryTriggerInteraction.Ignore)
+                            && !Physics.Linecast(at + Vector3.up * 1.6f, to + Vector3.up * 1.6f, ~0, QueryTriggerInteraction.Ignore)) return to;
+                    }
+                return at;
+            }
+        }
+
+        /// <summary>No se ofrece si una máquina de esta partida lo tapa y desde dentro no se vería nada. Para salir, siempre.</summary>
+        public override bool IsAvailable => IsOccupied || !Physics.CheckSphere(view.position, 0.04f, ~0, QueryTriggerInteraction.Ignore);
+
+        private static readonly Collider[] InTheWay = new Collider[16];
+
+        private static bool Fits(Vector3 feet)
+        {
+            int n = Physics.OverlapCapsuleNonAlloc(feet + Vector3.up * 0.42f, feet + Vector3.up * 1.4f, 0.36f, InTheWay, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+                if (InTheWay[i].GetComponentInParent<IVitals>() == null) return false; // las personas se apartan
+            return true;
+        }
+
         public bool IsOccupied => occupant.Value != Nobody;
         public ulong OccupantId => occupant.Value;
 
@@ -121,6 +151,7 @@ namespace SomethingWaits.World
         protected override InteractionResult ServerCanInteract(ulong clientId)
         {
             if (occupant.Value == clientId) return InteractionResult.Ok;
+            if (!IsAvailable) return InteractionResult.NotAllowed;
             return IsOccupied || Of(clientId) != null ? InteractionResult.NotAllowed : InteractionResult.Ok;
         }
 
@@ -142,7 +173,7 @@ namespace SomethingWaits.World
             if (!IsServer || !IsOccupied) return;
             ulong who = occupant.Value;
             occupant.Value = Nobody;
-            Body(who)?.ServerPlace(exit.position, hurry);
+            Body(who)?.ServerPlace(ExitPosition, hurry);
         }
 
         private IHides Body(ulong clientId) =>

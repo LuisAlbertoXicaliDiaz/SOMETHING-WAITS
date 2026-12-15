@@ -18,5 +18,8 @@ namespace SomethingWaits.World
         // Fuera de la tabla del handoff 003 (propuesta de Claude Code, provisional):
         DropItem = 9,
         Switch = 10,
+        // Propuesta 001 §7.3, provisional: pisar cristales o latas.
+        BrokenGlass = 11,
+        LooseCans = 12,
     }
 }

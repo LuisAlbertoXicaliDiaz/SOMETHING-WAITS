@@ -88,7 +88,8 @@ namespace SomethingWaits.Players
         {
             if (!IsSpawned) return;
             float target = vitals != null && vitals.IsDowned ? 1f : 0f;
-            if (!Mathf.Approximately(lowered, target))
+            // Durante el susto la vista no se mueve: la cara se coloca respecto a los ojos y, si bajaran al suelo, se hundiría con ellos.
+            if (!ThreatSense.IsScaring && !Mathf.Approximately(lowered, target))
             {
                 lowered = Mathf.MoveTowards(lowered, target, Time.deltaTime * 2.2f);
                 ApplyHeight(currentHeight);
@@ -112,6 +113,13 @@ namespace SomethingWaits.Players
             if (!IsOwner || deltaTime <= 0f) return;
 
             if (vitals != null && vitals.IsDead) frame = default; // ya no hay nadie que mover
+            if (vitals != null && vitals.IsDarted)
+            {
+                // Dormido por un dardo: no se mueve ni se levanta, y la vista pesa.
+                frame.Move = Vector2.zero;
+                frame.SprintHeld = false;
+                frame.Look *= 0.25f;
+            }
             if (gliding)
             {
                 Mode = MovementMode.Idle;
@@ -119,6 +127,7 @@ namespace SomethingWaits.Players
                 Glide(deltaTime);
                 return;
             }
+            if (ThreatSense.IsScaring) return; // lo tiene encima: ni se mueve, ni mira, ni se agacha hasta que acabe (sí sale del escondite)
             ApplyLook(frame.LookFromStick ? PlayerPreferences.ProcessStickLook(frame.Look, deltaTime) : frame.Look, frame.LookFromStick);
             if (inside != null)
             {

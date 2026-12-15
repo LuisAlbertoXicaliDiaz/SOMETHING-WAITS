@@ -70,6 +70,12 @@ namespace SomethingWaits.Tests.PlayMode
                 menu.ShowForCapture(page);
                 yield return Shot("ui_menu_" + page);
             }
+            menu.ShowForCapture("Host");
+            SomethingWaits.World.MatchSetup.SetDifficulty(SomethingWaits.World.MatchDifficulty.Dificil);
+            SomethingWaits.World.MatchSetup.Toggle("cabrio");
+            SomethingWaits.World.MatchSetup.Toggle("residente");
+            yield return Shot("ui_menu_Host_elegidas");
+            SomethingWaits.World.MatchSetup.Reset();
         }
 
         /// <summary>
@@ -143,6 +149,11 @@ namespace SomethingWaits.Tests.PlayMode
 
                 menu.ShowForCapture("Host");
                 yield return Shot("ui_preview_crear_partida");
+                SomethingWaits.World.MatchSetup.SetDifficulty(SomethingWaits.World.MatchDifficulty.Dificil);
+                SomethingWaits.World.MatchSetup.Toggle("cabrio");
+                SomethingWaits.World.MatchSetup.Toggle("residente");
+                yield return Shot("ui_preview_crear_partida_elegidas");
+                SomethingWaits.World.MatchSetup.Reset();
 
                 menu.ShowForCapture("Join");
                 yield return Shot("ui_preview_unirse");

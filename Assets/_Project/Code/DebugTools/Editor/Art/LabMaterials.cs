@@ -16,7 +16,7 @@ namespace SomethingWaits.DebugTools.Editor
         public static Material MetalDark, MetalGrey, MetalTeal, MetalYellow, MetalRed, MetalWhite, MetalBare;
         public static Material ToolBlue, ToolYellow, Chrome, ToolTipDark;
         public static Material Rubber, Plastic, Cardboard, Paper, Glass, GlassGreen, Copper, Ceramic;
-        public static Material Suit, SuitDark, Glove, Helmet, Visor, Accent;
+        public static Material Suit, SuitDark, Glove, Helmet, Visor, Accent, Hair;
         public static Material TubeOn, TubeOff, GlowRed, GlowGreen, GlowAmber, GlowCyan;
 
         public static Material CreatureSkin, CreatureMouth, CreatureClaw, CreatureEye, Water;
@@ -78,6 +78,13 @@ namespace SomethingWaits.DebugTools.Editor
             Suit = Lit("Suit", "fabric", new Color(0.56f, 0.47f, 0.28f), 0.5f);
             SuitDark = Lit("SuitDark", "fabric", new Color(0.13f, 0.14f, 0.15f), 0.4f);
             Glove = Lit("Glove", "fabric", new Color(0.09f, 0.09f, 0.10f), 0.2f);
+            // Coleta de la técnica: rubia, con los mechones del relieve de pelo (su color base es casi negro).
+            Hair = Plain("Hair", new Color(0.92f, 0.76f, 0.45f), 0.42f);
+            Hair.SetTexture("_BumpMap", Texture("hair_normal"));
+            Hair.SetTextureScale("_BumpMap", Vector2.one / 0.12f);
+            Hair.SetFloat("_BumpScale", 1f);
+            Hair.EnableKeyword("_NORMALMAP");
+            EditorUtility.SetDirty(Hair);
             Helmet = Lit("Helmet", "metal_painted", new Color(0.50f, 0.50f, 0.46f), 0.7f);
             Visor = Plain("Visor", new Color(0.02f, 0.05f, 0.06f), 0.94f);
             Accent = Plain("Accent", Color.white, 0.4f);
@@ -177,7 +184,7 @@ namespace SomethingWaits.DebugTools.Editor
             return tex;
         }
 
-        private static Material Asset(string name, string shader)
+        internal static Material Asset(string name, string shader)
         {
             string path = $"{Folder}/{name}.mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);

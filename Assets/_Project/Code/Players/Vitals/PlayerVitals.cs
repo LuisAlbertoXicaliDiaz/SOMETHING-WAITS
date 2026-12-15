@@ -10,7 +10,7 @@ namespace SomethingWaits.Players
     /// Un derribado se arrastra y espera ayuda. En solitario nadie puede darla: se levanta solo una vez (D-18).
     /// </summary>
     [RequireComponent(typeof(PlayerMotor))]
-    public sealed class PlayerVitals : NetworkBehaviour, IVitals, IPrey
+    public sealed class PlayerVitals : NetworkBehaviour, IVitals, IPrey, IDartTarget
     {
         public const ulong Nobody = ulong.MaxValue;
 
@@ -38,6 +38,20 @@ namespace SomethingWaits.Players
         public VitalsSettings Settings => settings;
         public LifeState Life => life.Value;
         public bool IsDowned => life.Value != LifeState.Standing;
+
+        private readonly NetworkVariable<double> dartedUntil = new(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+        /// <summary>Segundos que le quedan dormido por un dardo (0 si nada).</summary>
+        public float DartedSeconds => IsSpawned ? Mathf.Max(0f, (float)(dartedUntil.Value - NetworkManager.ServerTime.Time)) : 0f;
+        public bool IsDarted => DartedSeconds > 0f;
+
+        /// <summary>Un compañero le ha dado con el dardo: no puede moverse unos segundos.</summary>
+        public bool ServerDart(DartSettings darts)
+        {
+            if (!IsServer || IsDead) return false;
+            dartedUntil.Value = NetworkManager.ServerTime.Time + darts.PlayerSeconds;
+            return true;
+        }
         public bool IsDead => life.Value == LifeState.Dead;
         /// <summary>Veces que ha caído en esta partida.</summary>
         public int Downs => downs.Value;
@@ -78,6 +92,7 @@ namespace SomethingWaits.Players
         public override void OnNetworkSpawn()
         {
             PreyRegistry.Add(this);
+            DartBodies.Add(this, transform);
             life.OnValueChanged += OnLife;
             if (IsServer) model = new LifeModel(settings.RecoverableDowns, settings.BleedOutSeconds);
         }
@@ -85,6 +100,7 @@ namespace SomethingWaits.Players
         public override void OnNetworkDespawn()
         {
             PreyRegistry.Remove(this);
+            DartBodies.Remove(this);
             life.OnValueChanged -= OnLife;
         }
 

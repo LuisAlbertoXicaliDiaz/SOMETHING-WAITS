@@ -16,8 +16,8 @@ namespace SomethingWaits.DebugTools.Editor
     {
         public const string MeshPath = "Assets/_Project/Art/Models/Character.asset";
 
-        /// <summary>Posición de cada hueso en reposo (orden de <see cref="CharacterBone"/>).</summary>
-        private static readonly Vector3[] Rest =
+        /// <summary>Posición de cada hueso en reposo del técnico (orden de <see cref="CharacterBone"/>).</summary>
+        private static readonly Vector3[] MaleRest =
         {
             new(0f, 0.97f, 0f), new(0f, 1.10f, 0f), new(0f, 1.28f, 0f), new(0f, 1.50f, -0.01f), new(0f, 1.57f, 0f),
             // Brazos separados del cuerpo: si cuelgan, la manga y el costado se esculpen en una sola pieza.
@@ -27,10 +27,41 @@ namespace SomethingWaits.DebugTools.Editor
             new(0.095f, 0.93f, 0f), new(0.105f, 0.50f, 0.012f), new(0.11f, 0.10f, -0.02f),
         };
 
+        /// <summary>
+        /// La técnica, antes de reducirla a <see cref="FemaleScale"/>: hombros y brazos más cerca del cuerpo y caderas algo más abiertas.
+        /// Mismo esqueleto y mismas animaciones; solo cambian las medidas.
+        /// </summary>
+        private static readonly Vector3[] FemaleShape =
+        {
+            new(0f, 0.97f, 0f), new(0f, 1.10f, 0f), new(0f, 1.28f, 0f), new(0f, 1.50f, -0.01f), new(0f, 1.57f, 0f),
+            new(-0.188f, 1.435f, -0.01f), new(-0.368f, 1.235f, -0.01f), new(-0.508f, 1.040f, 0.01f),
+            new(0.188f, 1.435f, -0.01f), new(0.368f, 1.235f, -0.01f), new(0.508f, 1.040f, 0.01f),
+            new(-0.100f, 0.93f, 0f), new(-0.098f, 0.50f, 0.012f), new(-0.100f, 0.10f, -0.02f),
+            new(0.100f, 0.93f, 0f), new(0.098f, 0.50f, 0.012f), new(0.100f, 0.10f, -0.02f),
+        };
+
+        /// <summary>La técnica mide 1,70 m frente a 1,80 m.</summary>
+        public const float FemaleScale = 0.945f;
+
+        // Medidas con las que se esculpe ahora mismo (el técnico salvo dentro de BuildFemale).
+        private static Vector3[] Rest = MaleRest;
+        private static float Scale = 1f;
+        private static bool Female;
+
+        /// <summary>Pose de reposo de cada hueso respecto a la raíz del jugador.</summary>
+        public static Vector3[] RestPose(bool female)
+        {
+            var pose = (Vector3[])(female ? FemaleShape : MaleRest).Clone();
+            if (female) for (int i = 0; i < pose.Length; i++) pose[i] *= FemaleScale;
+            return pose;
+        }
+
         private static readonly int[] Parent = { -1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15 };
 
         /// <summary>Final de cada hueso, para repartir los pesos.</summary>
-        private static Vector3 End(int bone) => (CharacterBone)bone switch
+        private static Vector3 End(int bone) => Shaped(bone) * Scale;
+
+        private static Vector3 Shaped(int bone) => (CharacterBone)bone switch
         {
             CharacterBone.Hips => Rest[(int)CharacterBone.Spine],
             CharacterBone.Spine => Rest[(int)CharacterBone.Chest],
@@ -65,13 +96,55 @@ namespace SomethingWaits.DebugTools.Editor
                 bones[i].position = root.transform.position + Rest[i];
             }
 
+            var male = new GameObject("Tecnico");
+            male.transform.SetParent(root.transform, false);
             var main = new SculptedSkin(Rest, End);
             var color = new SculptedSkin(Rest, End);
             Sculpt(main, color);
-            body = main.CreateRenderer(root, "Body", bones, container);
-            accent = color.CreateRenderer(root, "Accent", bones, container);
+            body = main.CreateRenderer(male, "Body", bones, container);
+            accent = color.CreateRenderer(male, "Accent", bones, container);
             return root;
         }
+
+        /// <summary>
+        /// La técnica: mismo traje, casco y mochila, con figura de mujer, 1,70 m y una coleta rubia que asoma por detrás del casco.
+        /// Usa los huesos del técnico; <c>PlayerAppearance</c> los coloca en <see cref="RestPose"/> al elegirla. Empieza oculta.
+        /// </summary>
+        public static GameObject BuildFemale(GameObject character, Transform[] bones, out SkinnedMeshRenderer body, out SkinnedMeshRenderer accent)
+        {
+            var container = AssetDatabase.LoadMainAssetAtPath(MeshPath);
+            var group = new GameObject("Tecnica");
+            group.transform.SetParent(character.transform, false);
+            Rest = FemaleShape;
+            Scale = FemaleScale;
+            Female = true;
+            try
+            {
+                var main = new SculptedSkin(RestPose(true), End);
+                var color = new SculptedSkin(RestPose(true), End);
+                Sculpt(main, color);
+                body = main.CreateRenderer(group, "BodyFemale", bones, container);
+                accent = color.CreateRenderer(group, "AccentFemale", bones, container);
+            }
+            finally
+            {
+                Rest = MaleRest;
+                Scale = 1f;
+                Female = false;
+            }
+            group.SetActive(false);
+            return group;
+        }
+
+        /// <summary>Lleva una forma esculpida a la talla actual.</summary>
+        private static Func<Vector3, float> Sc(Func<Vector3, float> f)
+        {
+            float s = Scale;
+            return Mathf.Approximately(s, 1f) ? f : p => f(p / s) * s;
+        }
+
+        private static void Put(SculptedSkin skin, Material material, Func<Vector3, float> shape, Bounds bounds, float cell, params int[] bones) =>
+            skin.Add(material, Sc(shape), new Bounds(bounds.center * Scale, bounds.size * Scale), cell * Scale, bones);
 
         private static void Sculpt(SculptedSkin main, SculptedSkin color)
         {
@@ -80,7 +153,15 @@ namespace SomethingWaits.DebugTools.Editor
             var everything = all.ToArray();
 
             // ---- Traje ----
-            var torso = Union(0.07f,
+            var torso = Female ? Union(0.07f,
+                Ellipsoid(new(0f, 1.30f, 0.005f), new(0.172f, 0.215f, 0.128f)),
+                Ellipsoid(new(-0.060f, 1.272f, 0.082f), new(0.068f, 0.062f, 0.058f)),
+                Ellipsoid(new(0.060f, 1.272f, 0.082f), new(0.068f, 0.062f, 0.058f)),
+                Ellipsoid(new(0f, 1.10f, 0f), new(0.134f, 0.17f, 0.112f)),
+                Ellipsoid(new(0f, 0.95f, -0.01f), new(0.190f, 0.13f, 0.136f)),
+                Limb(new(-0.158f, 1.43f, -0.01f), new(0.158f, 1.43f, -0.01f), 0.064f, 0.064f),
+                Limb(new(0f, 1.46f, -0.01f), new(0f, 1.54f, 0f), 0.074f, 0.066f))
+              : Union(0.07f,
                 Ellipsoid(new(0f, 1.30f, 0.005f), new(0.190f, 0.22f, 0.135f)),
                 Ellipsoid(new(0f, 1.10f, 0.005f), new(0.165f, 0.19f, 0.125f)),
                 Ellipsoid(new(0f, 0.96f, -0.005f), new(0.170f, 0.12f, 0.130f)),
@@ -95,30 +176,33 @@ namespace SomethingWaits.DebugTools.Editor
                 foreach (int b in new[] { 6, 9, 12, 15, 13, 16, 5, 8, 1 }) w = Mathf.Max(w, 1f - Mathf.Abs(p.y - Rest[b].y) / 0.15f);
                 return Mathf.Clamp01(w);
             });
-            main.Influence = (p, bone) =>
+            float k = Scale;
+            main.Influence = (q, bone) =>
             {
+                Vector3 p = q / k;
                 if (bone >= (int)CharacterBone.LeftUpperLeg || bone == (int)CharacterBone.Head) return 1f;
                 // Cada punto es del brazo o del tronco según de qué superficie esté más cerca; solo se mezclan en el hombro.
                 float arm = Mathf.SmoothStep(0f, 1f, 0.5f + (torso(p) - arms(p)) / 0.09f);
                 return Mathf.Max(0.0001f, bone >= (int)CharacterBone.LeftUpperArm ? arm : 1f - arm);
             };
-            main.Add(LabMaterials.Suit, wrinkled, new Bounds(new(0f, 0.83f, 0f), new(1.30f, 1.50f, 0.42f)), 0.0125f, everything);
+            Put(main, LabMaterials.Suit, wrinkled, new Bounds(new(0f, 0.83f, 0f), new(1.30f, 1.50f, 0.42f)), 0.0125f, everything);
             main.Influence = null;
 
             // ---- Botas ----
+            float foot = Female ? -0.009f : 0f; // la técnica pisa algo más cerrada
             Func<Vector3, float> Boot(int s) => p => Mathf.Max(Union(0.03f,
-                Limb(new(s * 0.109f, 0.27f, -0.015f), new(s * 0.11f, 0.08f, -0.022f), 0.086f, 0.070f),
-                Limb(new(s * 0.112f, 0.058f, -0.045f), new(s * 0.119f, 0.048f, 0.125f), 0.058f, 0.050f))(p), -p.y);
+                Limb(new(s * (0.109f + foot), 0.27f, -0.015f), new(s * (0.11f + foot), 0.08f, -0.022f), 0.086f, 0.070f),
+                Limb(new(s * (0.112f + foot), 0.058f, -0.045f), new(s * (0.119f + foot), 0.048f, 0.125f), 0.058f, 0.050f))(p), -p.y);
             var boots = Union(0f, Boot(-1), Boot(1));
-            main.Add(LabMaterials.SuitDark, boots, new Bounds(new(0f, 0.17f, 0.02f), new(0.42f, 0.38f, 0.42f)), 0.010f, 12, 13, 15, 16);
+            Put(main, LabMaterials.SuitDark, boots, new Bounds(new(0f, 0.17f, 0.02f), new(0.42f, 0.38f, 0.42f)), 0.010f, 12, 13, 15, 16);
             Func<Vector3, float> Sole(int s) => Union(0.02f,
-                RoundBox(new(s * 0.112f, 0.014f, -0.035f), new(0.118f, 0.030f, 0.135f), 0.012f),
-                RoundBox(new(s * 0.118f, 0.014f, 0.085f), new(0.112f, 0.030f, 0.180f), 0.014f));
-            main.Add(LabMaterials.Rubber, Union(0f, Sole(-1), Sole(1)), new Bounds(new(0f, 0.02f, 0.03f), new(0.42f, 0.08f, 0.34f)), 0.008f, 13, 16);
+                RoundBox(new(s * (0.112f + foot), 0.014f, -0.035f), new(0.118f, 0.030f, 0.135f), 0.012f),
+                RoundBox(new(s * (0.118f + foot), 0.014f, 0.085f), new(0.112f, 0.030f, 0.180f), 0.014f));
+            Put(main, LabMaterials.Rubber, Union(0f, Sole(-1), Sole(1)), new Bounds(new(0f, 0.02f, 0.03f), new(0.42f, 0.08f, 0.34f)), 0.008f, 13, 16);
 
             // ---- Guantes ----
-            main.Add(LabMaterials.Glove, Fist(-1), new Bounds(new(-0.565f, 0.98f, 0.01f), new(0.30f, 0.32f, 0.22f)), 0.007f, 6, 7);
-            main.Add(LabMaterials.Glove, Fist(1), new Bounds(new(0.565f, 0.98f, 0.01f), new(0.30f, 0.32f, 0.22f)), 0.007f, 9, 10);
+            Put(main, LabMaterials.Glove, Fist(-1), new Bounds(new(-0.565f, 0.98f, 0.01f), new(0.30f, 0.32f, 0.22f)), 0.007f, 6, 7);
+            Put(main, LabMaterials.Glove, Fist(1), new Bounds(new(0.565f, 0.98f, 0.01f), new(0.30f, 0.32f, 0.22f)), 0.007f, 9, 10);
 
             // ---- Correajes, rodilleras y coderas ----
             Func<Vector3, float> above = p => 1.02f - p.y; // solo por encima de la cintura
@@ -130,45 +214,59 @@ namespace SomethingWaits.DebugTools.Editor
                 RoundBox(new(-0.15f, 0.985f, 0.09f), new(0.085f, 0.10f, 0.055f), 0.014f),
                 RoundBox(new(0.165f, 0.985f, 0.06f), new(0.06f, 0.12f, 0.07f), 0.014f),
                 RoundBox(new(0f, 1.005f, 0.135f), new(0.06f, 0.05f, 0.02f), 0.006f));
-            main.Add(LabMaterials.SuitDark, straps, new Bounds(new(0f, 1.24f, 0f), new(0.56f, 0.66f, 0.42f)), 0.0095f, 0, 1, 2);
+            Put(main, LabMaterials.SuitDark, straps, new Bounds(new(0f, 1.24f, 0f), new(0.56f, 0.66f, 0.42f)), 0.0095f, 0, 1, 2);
             var pads = Union(0f,
-                Ellipsoid(new(-0.106f, 0.505f, 0.066f), new(0.056f, 0.075f, 0.032f)), Ellipsoid(new(0.106f, 0.505f, 0.066f), new(0.056f, 0.075f, 0.032f)));
-            main.Add(LabMaterials.Rubber, pads, new Bounds(new(0f, 0.505f, 0.07f), new(0.36f, 0.20f, 0.12f)), 0.009f, 11, 12, 14, 15);
+                Ellipsoid(new(Rest[12].x - 0.001f, 0.505f, 0.066f), new(0.056f, 0.075f, 0.032f)), Ellipsoid(new(Rest[15].x + 0.001f, 0.505f, 0.066f), new(0.056f, 0.075f, 0.032f)));
+            Put(main, LabMaterials.Rubber, pads, new Bounds(new(0f, 0.505f, 0.07f), new(0.36f, 0.20f, 0.12f)), 0.009f, 11, 12, 14, 15);
 
             // ---- Mochila de aire ----
             var pack = Union(0.015f,
                 RoundBox(new(0f, 1.27f, -0.185f), new(0.29f, 0.38f, 0.12f), 0.035f),
                 RoundBox(new(0f, 1.06f, -0.185f), new(0.22f, 0.10f, 0.13f), 0.03f));
-            main.Add(LabMaterials.MetalDark, pack, new Bounds(new(0f, 1.23f, -0.19f), new(0.36f, 0.50f, 0.20f)), 0.011f, 2);
+            Put(main, LabMaterials.MetalDark, pack, new Bounds(new(0f, 1.23f, -0.19f), new(0.36f, 0.50f, 0.20f)), 0.011f, 2);
             var tanks = Union(0f, Limb(new(-0.072f, 1.15f, -0.272f), new(-0.072f, 1.39f, -0.272f), 0.052f, 0.052f), Limb(new(0.072f, 1.15f, -0.272f), new(0.072f, 1.39f, -0.272f), 0.052f, 0.052f));
-            main.Add(LabMaterials.MetalYellow, tanks, new Bounds(new(0f, 1.27f, -0.27f), new(0.28f, 0.38f, 0.13f)), 0.010f, 2);
+            Put(main, LabMaterials.MetalYellow, tanks, new Bounds(new(0f, 1.27f, -0.27f), new(0.28f, 0.38f, 0.13f)), 0.010f, 2);
 
             // ---- Casco, visor y respirador ----
             var shell = Union(0.03f,
                 Ellipsoid(new(0f, 1.668f, -0.005f), new(0.124f, 0.132f, 0.142f)),
                 Limb(new(0f, 1.60f, -0.01f), new(0f, 1.555f, -0.01f), 0.105f, 0.108f));
             var window = Ellipsoid(new(0f, 1.655f, 0.115f), new(0.100f, 0.062f, 0.095f));
-            main.Add(LabMaterials.Helmet, Cut(shell, window, 0.014f), new Bounds(new(0f, 1.63f, 0f), new(0.30f, 0.40f, 0.34f)), 0.0085f, 4);
+            Put(main, LabMaterials.Helmet, Cut(shell, window, 0.014f), new Bounds(new(0f, 1.63f, 0f), new(0.30f, 0.40f, 0.34f)), 0.0085f, 4);
             var visor = Intersect(Ellipsoid(new(0f, 1.662f, 0.0f), new(0.117f, 0.122f, 0.137f)), p => 0.035f - p.z);
-            main.Add(LabMaterials.Visor, visor, new Bounds(new(0f, 1.66f, 0.08f), new(0.28f, 0.28f, 0.16f)), 0.0085f, 4);
+            Put(main, LabMaterials.Visor, visor, new Bounds(new(0f, 1.66f, 0.08f), new(0.28f, 0.28f, 0.16f)), 0.0085f, 4);
             var mask = Union(0.02f,
                 Ellipsoid(new(0f, 1.565f, 0.108f), new(0.052f, 0.044f, 0.050f)),
                 Limb(new(-0.045f, 1.562f, 0.105f), new(-0.085f, 1.552f, 0.135f), 0.034f, 0.036f),
                 Limb(new(0.045f, 1.562f, 0.105f), new(0.085f, 1.552f, 0.135f), 0.034f, 0.036f));
-            main.Add(LabMaterials.Rubber, mask, new Bounds(new(0f, 1.56f, 0.11f), new(0.30f, 0.14f, 0.16f)), 0.0075f, 4);
+            Put(main, LabMaterials.Rubber, mask, new Bounds(new(0f, 1.56f, 0.11f), new(0.30f, 0.14f, 0.16f)), 0.0075f, 4);
             // Manguera del respirador a la mochila.
             var hose = Union(0.02f,
                 Limb(new(-0.085f, 1.545f, 0.12f), new(-0.155f, 1.47f, 0.085f), 0.019f, 0.019f),
                 Limb(new(-0.155f, 1.47f, 0.085f), new(-0.175f, 1.50f, -0.05f), 0.019f, 0.019f),
                 Limb(new(-0.175f, 1.50f, -0.05f), new(-0.11f, 1.42f, -0.19f), 0.019f, 0.019f));
-            main.Add(LabMaterials.Rubber, hose, new Bounds(new(-0.13f, 1.48f, -0.03f), new(0.18f, 0.22f, 0.40f)), 0.0075f, 2, 4);
+            Put(main, LabMaterials.Rubber, hose, new Bounds(new(-0.13f, 1.48f, -0.03f), new(0.18f, 0.22f, 0.40f)), 0.0075f, 2, 4);
+
+            // ---- Coleta: rubia, recogida con una goma y saliendo por una junta en la nuca del casco ----
+            if (Female)
+            {
+                var tail = Wrinkled(Union(0.03f,
+                    Limb(new(0f, 1.648f, -0.125f), new(0f, 1.622f, -0.180f), 0.034f, 0.046f),
+                    Limb(new(0f, 1.622f, -0.180f), new(0.018f, 1.552f, -0.228f), 0.046f, 0.044f),
+                    Limb(new(0.018f, 1.552f, -0.228f), new(0.036f, 1.478f, -0.262f), 0.044f, 0.012f)), 0.0045f, _ => 1f);
+                Put(main, LabMaterials.Hair, tail, new Bounds(new(0.01f, 1.56f, -0.20f), new(0.18f, 0.28f, 0.22f)), 0.006f, 4);
+                var tie = Union(0.01f,
+                    Limb(new(0f, 1.642f, -0.136f), new(0f, 1.630f, -0.152f), 0.036f, 0.036f),
+                    Limb(new(0f, 1.616f, -0.172f), new(0f, 1.606f, -0.186f), 0.039f, 0.039f));
+                Put(main, LabMaterials.Rubber, tie, new Bounds(new(0f, 1.625f, -0.16f), new(0.12f, 0.12f, 0.10f)), 0.005f, 4);
+            }
 
             // ---- Color del jugador: brazaletes, casco y pecho ----
             Func<Vector3, float> Armband(int s) => Band(Arm(s), Vector3.Lerp(Rest[s < 0 ? 5 : 8], Rest[s < 0 ? 6 : 9], 0.45f), Rest[s < 0 ? 6 : 9] - Rest[s < 0 ? 5 : 8], 0.032f, 0.006f);
-            color.Add(LabMaterials.Accent, Union(0f, Armband(-1), Armband(1)), new Bounds(new(0f, 1.34f, -0.01f), new(0.86f, 0.32f, 0.22f)), 0.009f, 5, 8);
+            Put(color, LabMaterials.Accent, Union(0f, Armband(-1), Armband(1)), new Bounds(new(0f, 1.34f, -0.01f), new(0.86f, 0.32f, 0.22f)), 0.009f, 5, 8);
             var crest = Intersect(p => shell(p) - 0.006f, p => Mathf.Max(Mathf.Abs(p.x) - 0.018f, 1.70f - p.y));
-            color.Add(LabMaterials.Accent, crest, new Bounds(new(0f, 1.74f, 0f), new(0.08f, 0.16f, 0.34f)), 0.0075f, 4);
-            color.Add(LabMaterials.Accent, RoundBox(new(0f, 1.36f, -0.252f), new(0.10f, 0.14f, 0.02f), 0.008f), new Bounds(new(0f, 1.36f, -0.25f), new(0.14f, 0.18f, 0.05f)), 0.007f, 2);
+            Put(color, LabMaterials.Accent, crest, new Bounds(new(0f, 1.74f, 0f), new(0.08f, 0.16f, 0.34f)), 0.0075f, 4);
+            Put(color, LabMaterials.Accent, RoundBox(new(0f, 1.36f, -0.252f), new(0.10f, 0.14f, 0.02f), 0.008f), new Bounds(new(0f, 1.36f, -0.25f), new(0.14f, 0.18f, 0.05f)), 0.007f, 2);
         }
 
         private static Func<Vector3, float> Intersect(Func<Vector3, float> a, Func<Vector3, float> b) => p => Mathf.Max(a(p), b(p));
@@ -176,13 +274,16 @@ namespace SomethingWaits.DebugTools.Editor
         private static Func<Vector3, float> Arm(int s)
         {
             Vector3 a = Rest[s < 0 ? 5 : 8], b = Rest[s < 0 ? 6 : 9], c = Rest[s < 0 ? 7 : 10];
-            return Union(0.035f, Limb(a, b, 0.071f, 0.056f), Limb(b, c, 0.058f, 0.050f));
+            float r = Female ? 0.88f : 1f;
+            return Union(0.035f, Limb(a, b, 0.071f * r, 0.056f * r), Limb(b, c, 0.058f * r, 0.050f * r));
         }
 
         private static Func<Vector3, float> Leg(int s)
         {
             Vector3 a = Rest[s < 0 ? 11 : 14], b = Rest[s < 0 ? 12 : 15], c = Rest[s < 0 ? 13 : 16];
-            return Union(0.04f, Limb(a, b, 0.090f, 0.072f), Limb(b, c + new Vector3(0f, 0.12f, 0f), 0.073f, 0.060f));
+            return Female
+                ? Union(0.04f, Limb(a, b, 0.094f, 0.068f), Limb(b, c + new Vector3(0f, 0.12f, 0f), 0.066f, 0.054f))
+                : Union(0.04f, Limb(a, b, 0.090f, 0.072f), Limb(b, c + new Vector3(0f, 0.12f, 0f), 0.073f, 0.060f));
         }
 
         /// <summary>Guante cerrado en puño alrededor de un mango.</summary>

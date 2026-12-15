@@ -34,7 +34,7 @@ namespace SomethingWaits.World
 
         private async void Start()
         {
-            if (drone == null)
+            if (drone == null || strings == null || pulse == null || swell == null || notes == null || notes.Length != Notes.Length || notes[0] == null)
             {
                 var render = Task.Run(() => (d: ScoreSynth.Drone(), s: ScoreSynth.Strings(), p: ScoreSynth.Pulse(), w: ScoreSynth.Swell(),
                     n: System.Array.ConvertAll(Notes, hz => ScoreSynth.Note(hz))));
@@ -61,6 +61,7 @@ namespace SomethingWaits.World
         private static AudioClip Clip(string name, float[] data)
         {
             var clip = AudioClip.Create(name, data.Length / 2, 2, ScoreSynth.Rate, false);
+            clip.hideFlags = HideFlags.HideAndDontSave;
             clip.SetData(data, 0);
             return clip;
         }
@@ -100,15 +101,19 @@ namespace SomethingWaits.World
 
             if (threat > 0.5f && !alarmed)
             {
-                accents.PlayOneShot(swell, 0.42f * mix);
-                accents.PlayOneShot(alarm, 0.9f * mix);
+                if (swell != null) accents.PlayOneShot(swell, 0.42f * mix);
+                if (alarm != null) accents.PlayOneShot(alarm, 0.9f * mix);
             }
             if (threat > 0.5f) alarmed = true;
             else if (threat < 0.15f) alarmed = false;
 
             if (Time.time < nextNote) return;
             nextNote = Time.time + Random.Range(noteEverySeconds.x, noteEverySeconds.y);
-            if (!silent && threat < 0.4f) accents.PlayOneShot(notes[Random.Range(0, notes.Length)], noteVolume * Random.Range(0.5f, 1f) * mix);
+            if (!silent && threat < 0.4f && notes != null && notes.Length > 0)
+            {
+                var note = notes[Random.Range(0, notes.Length)];
+                if (note != null) accents.PlayOneShot(note, noteVolume * Random.Range(0.5f, 1f) * mix);
+            }
         }
 
         private static void Fade(AudioSource a, float target, float step) => a.volume = Mathf.MoveTowards(a.volume, target, ThreatSense.IsScaring ? 1f : step);

@@ -11,9 +11,9 @@ namespace SomethingWaits.Creatures.Resident
     {
         private readonly ResidentDefinition d;
         private readonly CreatureHabitat habitat;
-        private readonly System.Random random;
+        private readonly System.Random random, looks;
 
-        private float clock, grown, pause, unseenFor, nextSeal, quietFor;
+        private float clock, grown, pause, unseenFor, nextSeal, quietFor, nextLook;
         private Vector3 home, lastSeenAt;
         private bool settled, powered, hit, sealPending;
 
@@ -24,7 +24,8 @@ namespace SomethingWaits.Creatures.Resident
             random = new System.Random(seed);
             Acceleration = 9f;
             Braking = 12f;
-            InitAdaptation(d, habitat);
+            looks = new System.Random(seed ^ 0x100C);
+            InitAdaptation(d, habitat, seed);
         }
 
         public Vector3 Home => home;
@@ -35,6 +36,10 @@ namespace SomethingWaits.Creatures.Resident
             Vector3 to = point - home;
             return Mathf.Abs(to.y) < 2.5f && new Vector2(to.x, to.z).magnitude <= Radius + margin;
         }
+
+        /// <summary>Le incumbe: está en su zona o a un paso, o lo tiene encima mientras sigue en casa.</summary>
+        private bool Concerns(Vector3 point, Vector3 self) =>
+            IsMine(point, d.Leash) || (IsMine(self, d.Leash) && Vector3.Distance(point, self) <= d.PersonalSpace);
 
         protected override void Think(float dt, in Percepts p)
         {
@@ -48,13 +53,20 @@ namespace SomethingWaits.Creatures.Resident
                 Dormant(p, "hace suyo este sitio");
             }
             Lair = new Vector4(home.x, home.y, home.z, Radius);
-            quietFor = p.Heard || p.SeesPrey ? 0f : quietFor + dt;
+            quietFor = p.Heard || p.SeesPrey || p.InLight ? 0f : quietFor + dt;
 
             switch (State)
             {
                 case CreatureState.Listen:
                     if (Notices(p)) break;
                     pause -= dt;
+                    if (clock >= nextLook)
+                    {
+                        // Quieto, pero no mirando siempre a la misma pared.
+                        nextLook = clock + Mathf.Lerp(d.LookSeconds.x, d.LookSeconds.y, (float)looks.NextDouble());
+                        float a = (float)looks.NextDouble() * Mathf.PI * 2f;
+                        Facing = p.Self + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 3f;
+                    }
                     if (pause > 0f) break;
                     if (quietFor >= d.MoveHouseSeconds) MoveHouse(p);
                     else Patrol("recorre su zona");
@@ -63,9 +75,9 @@ namespace SomethingWaits.Creatures.Resident
                     if (!Notices(p) && p.Arrived) Dormant(p, "se funde con la pared");
                     break;
                 case CreatureState.Investigate:
-                    if (p.Certain && IsMine(p.PreyPosition, d.Leash)) Alert(p, "hay alguien en su casa");
+                    if (p.Certain && Concerns(p.PreyPosition, p.Self)) Alert(p, "hay alguien en su casa");
                     else if (p.Heard && IsMine(p.NoisePosition)) Goal = p.NoisePosition;
-                    else if (p.SeesPrey && IsMine(p.PreyPosition, d.Leash)) Goal = p.PreyPosition;
+                    else if (p.SeesPrey && Concerns(p.PreyPosition, p.Self)) Goal = p.PreyPosition;
                     else if (p.Arrived) Search(p.Self, "aquí había algo");
                     break;
                 case CreatureState.Alert:
@@ -117,7 +129,7 @@ namespace SomethingWaits.Creatures.Resident
                 unseenFor += dt;
                 if (p.Heard && IsMine(p.NoisePosition)) lastSeenAt = p.NoisePosition;
             }
-            if (!IsMine(lastSeenAt, d.Leash))
+            if (!Concerns(lastSeenAt, p.Self))
             {
                 GoHome("se ha ido de su zona");
                 return;
@@ -159,9 +171,10 @@ namespace SomethingWaits.Creatures.Resident
         /// <summary>Solo le importa lo que pasa en su zona. Lo que percibe fuera no le hace moverse.</summary>
         private bool Notices(in Percepts p)
         {
-            if (p.Certain && p.SeesPrey && IsMine(p.PreyPosition, d.Leash)) Alert(p, "ha visto a alguien en su casa");
-            else if (p.Heard && IsMine(p.NoisePosition)) Investigate(p.NoisePosition, $"nota pasos en las paredes ({p.NoiseLoudness:0.0})");
-            else if (p.SeesPrey && IsMine(p.PreyPosition, d.Leash)) Investigate(p.PreyPosition, "algo se mueve en su casa");
+            if (p.Certain && p.SeesPrey && Concerns(p.PreyPosition, p.Self)) Alert(p, "ha visto a alguien en su casa");
+            else if (p.Heard && (IsMine(p.NoisePosition) || Concerns(p.NoisePosition, p.Self) && Vector3.Distance(p.NoisePosition, p.Self) <= d.PersonalSpace)) Investigate(p.NoisePosition, $"nota pasos en las paredes ({p.NoiseLoudness:0.0})");
+            else if (p.SeesPrey && Concerns(p.PreyPosition, p.Self)) Investigate(p.PreyPosition, "algo se mueve en su casa");
+            else if (p.LightFrom is Vector3 light && Concerns(light, p.Self)) Investigate(light, "alguien la alumbra en su casa");
             else return false;
             return true;
         }
@@ -229,7 +242,7 @@ namespace SomethingWaits.Creatures.Resident
             float best = float.PositiveInfinity;
             foreach (var r in habitat.Rounds)
             {
-                float score = (float)random.NextDouble();
+                float score = (float)random.NextDouble() - 0.8f * Patterns.Interest(r); // ronda más por donde pasan
                 if (!IsMine(r) || score >= best) continue;
                 best = score;
                 Goal = r;
@@ -244,7 +257,7 @@ namespace SomethingWaits.Creatures.Resident
             float best = float.NegativeInfinity;
             foreach (var r in habitat.Rounds)
             {
-                float away = Vector3.Distance(r, old), score = (float)random.NextDouble() * 20f - Mathf.Abs(away - 25f);
+                float away = Vector3.Distance(r, old), score = (float)random.NextDouble() * 20f - Mathf.Abs(away - 25f) + 18f * Patterns.Interest(r); // se instala donde hay gente
                 if (away < 12f || score <= best) continue;
                 best = score;
                 home = r;

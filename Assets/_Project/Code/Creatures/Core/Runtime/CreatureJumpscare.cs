@@ -20,6 +20,9 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Lo que queda del resto del sonido durante la captura, y cuánto tarda en volver.</summary>
         private const float DuckLevel = 0.05f, DuckReturnSeconds = 1.2f;
 
+        /// <summary>Capa sin nombre que solo usa la cara mientras está encima: la cámara no dibuja nada más (ni el suelo ni las paredes).</summary>
+        public const int FaceLayer = 30;
+
         [SerializeField] private CreatureAgent agent;
         [SerializeField] private SkinnedMeshRenderer body;
 
@@ -29,6 +32,9 @@ namespace SomethingWaits.Creatures.Core
         private Light[] lights;
         private float[] powers;
         private Renderer[] own = System.Array.Empty<Renderer>();
+        private Renderer[] face = System.Array.Empty<Renderer>();
+        private int[] faceLayers = System.Array.Empty<int>();
+        private int baseMask;
         private Color baseBackground;
         private CameraClearFlags baseClear;
         private float clock = -1f, baseFar, baseFov, struckAt = -10f, fellAt = -10f;
@@ -81,7 +87,8 @@ namespace SomethingWaits.Creatures.Core
         {
             if (!IsPlaying)
             {
-                ThreatSense.Blackout = Mathf.Clamp01(1f - (Time.time - fadeFrom) / FadeSeconds);
+                // Solo quien acaba de asustar: con dos criaturas, la otra no debe pisar el negro.
+                if (Time.time - fadeFrom <= FadeSeconds + 0.2f) ThreatSense.Blackout = Mathf.Clamp01(1f - (Time.time - fadeFrom) / FadeSeconds);
                 if (ducked)
                 {
                     float back = Mathf.Clamp01((Time.time - fadeFrom) / DuckReturnSeconds);
@@ -110,6 +117,7 @@ namespace SomethingWaits.Creatures.Core
             baseFar = camera.farClipPlane;
             baseClear = camera.clearFlags;
             baseBackground = camera.backgroundColor;
+            baseMask = camera.cullingMask;
             clock = 0f;
             faced = false;
             ThreatSense.IsScaring = true;
@@ -119,7 +127,7 @@ namespace SomethingWaits.Creatures.Core
             ducked = true;
             AudioMix.Duck = DuckLevel;
             scream.volume = AudioMix.Master;
-            scream.PlayOneShot(Roar, 1f);
+            if (Roar != null) scream.PlayOneShot(Roar, 1f);
         }
 
         private void Stop()
@@ -134,7 +142,10 @@ namespace SomethingWaits.Creatures.Core
                 view.farClipPlane = baseFar;
                 view.clearFlags = baseClear;
                 view.backgroundColor = baseBackground;
+                view.cullingMask = baseMask;
             }
+            for (int i = 0; i < face.Length; i++) if (face[i] != null) face[i].gameObject.layer = faceLayers[i];
+            face = System.Array.Empty<Renderer>();
             for (int i = 0; i < lights.Length; i++) if (lights[i] != null) lights[i].intensity = powers[i];
             foreach (var r in own) if (r != null) r.forceRenderingOff = false;
             own = System.Array.Empty<Renderer>();
@@ -169,7 +180,7 @@ namespace SomethingWaits.Creatures.Core
             if (!faced)
             {
                 faced = true;
-                scream.PlayOneShot(Scream, 1f);
+                if (Scream != null) scream.PlayOneShot(Scream, 1f);
                 glare = new GameObject("Destello").AddComponent<Light>();
                 glare.type = LightType.Point;
                 glare.range = 2.4f;
@@ -181,6 +192,11 @@ namespace SomethingWaits.Creatures.Core
                 view.backgroundColor = Color.black;
                 own = view.GetComponentsInChildren<Renderer>();
                 foreach (var r in own) r.forceRenderingOff = true;
+                // Solo la criatura: si estaba mirando al suelo o agachado, el suelo cortaba la cara.
+                face = (agent != null ? agent.gameObject : gameObject).GetComponentsInChildren<Renderer>(true);
+                faceLayers = System.Array.ConvertAll(face, r => r.gameObject.layer);
+                foreach (var r in face) r.gameObject.layer = FaceLayer;
+                view.cullingMask = 1 << FaceLayer;
             }
             ThreatSense.Blackout = 0f;
             var eye = view.transform;

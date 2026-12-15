@@ -41,6 +41,8 @@ namespace SomethingWaits.Creatures.Resident
         [Range(0.2f, 1f)] public float PoweredShare = 0.6f;
         [Tooltip("Persigue hasta esta distancia fuera de su zona.")]
         [Min(0f)] public float Leash = 5f;
+        [Tooltip("A quien tiene a esta distancia no lo deja pasar, aunque esté justo fuera de su zona.")]
+        [Min(0f)] public float PersonalSpace = 6.5f;
         [Tooltip("Sin notar a nadie, se muda a otra parte del edificio.")]
         [Min(10f)] public float MoveHouseSeconds = 110f;
 
@@ -62,6 +64,8 @@ namespace SomethingWaits.Creatures.Resident
         [Header("Esperas")]
         [Tooltip("Ruge antes de ir a por alguien.")]
         [Min(0f)] public float AlertSeconds = 1.25f;
+        [Tooltip("Cada cuánto mira hacia otro lado mientras está quieto.")]
+        public Vector2 LookSeconds = new Vector2(2.5f, 5f);
         public Vector2 DormantSeconds = new Vector2(9f, 18f);
         [Min(0f)] public float LoseSightSeconds = 3.5f;
         [Min(0f)] public float SearchSeconds = 7f;

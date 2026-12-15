@@ -549,7 +549,7 @@ SkinnedMeshRenderer:
   m_Quality: 4
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 1
-  m_Mesh: {fileID: 857492776933577751, guid: 0f1b96b7d97ab4c4095ce1bcd5b44528, type: 2}
+  m_Mesh: {fileID: -8775564654918148181, guid: 0f1b96b7d97ab4c4095ce1bcd5b44528, type: 2}
   m_Bones:
   - {fileID: 5069329797064119441}
   - {fileID: 2323516599134644547}
@@ -825,16 +825,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2755861217
+  GlobalObjectIdHash: 0
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 1
+  m_InScenePlaced: 0
   ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 0
+  SceneMigrationSynchronization: 1
   SpawnWithObservers: 1
   DontDestroyWithOwner: 0
   AutoObjectParentSync: 1
@@ -1039,7 +1039,7 @@ MonoBehaviour:
   throat: {fileID: 3165061111580385123}
   breath: {fileID: 1261983214684432554}
   hum: {fileID: 3509518887847382045}
-  growth: {fileID: 8891176594407579950, guid: ebc2bb2f5460fe74c92f540f2bc27787, type: 2}
+  growth: {fileID: -2700790520707979215, guid: ebc2bb2f5460fe74c92f540f2bc27787, type: 2}
   growthMaterials:
   - {fileID: 2100000, guid: 1d75e9a55380483439f0853a308522ea, type: 2}
   - {fileID: 2100000, guid: f109b853c2da2b547b910b2f81ad2597, type: 2}

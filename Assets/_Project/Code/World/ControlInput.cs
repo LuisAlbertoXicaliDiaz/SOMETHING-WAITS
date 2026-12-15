@@ -68,6 +68,16 @@ namespace SomethingWaits.World
         public static Vector2 Navigate => InputSystem.actions?.FindAction("UI/Navigate", false)?.ReadValue<Vector2>() ?? Vector2.zero;
         public static bool SubmitPressed => InputSystem.actions?.FindAction("UI/Submit", false)?.WasPressedThisFrame() ?? false;
         public static bool CancelPressed => InputSystem.actions?.FindAction("UI/Cancel", false)?.WasPressedThisFrame() ?? false;
+        /// <summary>Votar para omitir la introducción: Enter, B u ○.</summary>
+        public static bool SkipVotePressed
+        {
+            get
+            {
+                var keyboard = Keyboard.current;
+                if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame)) return true;
+                return Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame;
+            }
+        }
         public static bool PausePressed => Pressed("Pause");
 
         public static void Observe()
@@ -113,7 +123,7 @@ namespace SomethingWaits.World
                 "UseSelected" => ps ? "R2" : "RT", "Flashlight" => ps ? "△" : "Y",
                 "Battery" => ps ? "□" : "X", "Drop" => "↓", "Previous" => ps ? "L1" : "LB",
                 "Next" => ps ? "R1" : "RB", "Pause" => ps ? "Options" : "Menu",
-                "SpectatorPrevious" => ps ? "L1" : "LB", "SpectatorNext" => ps ? "R1" : "RB",
+                "SpectatorPrevious" => ps ? "L1" : "LB", "Aim" => ps ? "L2" : "LT", "SpectatorNext" => ps ? "R1" : "RB",
                 _ => action,
             };
         }
@@ -124,7 +134,7 @@ namespace SomethingWaits.World
         {
             "Interact" => "E", "Crouch" => "C", "UseSelected" => "Clic", "Flashlight" => "F",
             "Battery" => "R", "Drop" => "G", "Previous" => "rueda ↑", "Next" => "rueda ↓", "Pause" => "Esc",
-            "SpectatorPrevious" => "clic derecho", "SpectatorNext" => "clic izquierdo", _ => action,
+            "SpectatorPrevious" => "clic derecho", "Aim" => "clic derecho", "SpectatorNext" => "clic izquierdo", _ => action,
         };
     }
 

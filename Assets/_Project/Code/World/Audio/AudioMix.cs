@@ -48,6 +48,10 @@ namespace SomethingWaits.World
         private static void Apply() => AudioListener.volume = master * duck;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset() => duck = 1f;
+        private static void Reset()
+        {
+            duck = 1f;
+            Apply();
+        }
     }
 }

@@ -70,6 +70,7 @@ namespace SomethingWaits.World
     public static class ThreatSense
     {
         private static float level, writtenAt = -1f;
+        private static int writtenFrame = -1;
         public static float Level => Time.unscaledTime - writtenAt > 0.5f ? 0f : level;
         /// <summary>Durante un susto la pantalla es suya: el HUD se aparta.</summary>
         public static bool IsScaring { get; set; }
@@ -83,11 +84,15 @@ namespace SomethingWaits.World
             Blackout = 0f;
             level = 0f;
             writtenAt = -1f;
+            writtenFrame = -1;
         }
 
         public static void Report(float value)
         {
-            level = Mathf.Clamp01(value);
+            // Con dos criaturas, manda la más cercana en este fotograma.
+            value = Mathf.Clamp01(value);
+            level = writtenFrame == Time.frameCount ? Mathf.Max(level, value) : value;
+            writtenFrame = Time.frameCount;
             writtenAt = Time.unscaledTime;
         }
     }

@@ -100,16 +100,54 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         }
 
         [Test]
-        public void CrashingLeavesItStunned()
+        public void AWallStopsItButDoesNotStunIt()
         {
             Until(CreatureState.Pounce, Seen(Vector3.forward * 6f));
             brain.TakeAction();
             brain.Tick(Dt, new Percepts { Blocked = true });
-            Assert.AreEqual(CreatureAction.Crash, brain.TakeAction());
+            Assert.AreEqual(CreatureAction.None, brain.TakeAction(), "No se estampa");
             Assert.IsNull(brain.Rush);
-            Run(d.StunSeconds - 0.1f, Seen(Vector3.forward * 2f));
             Assert.AreEqual(CreatureState.Recover, brain.State);
-            Assert.Zero(brain.Speed);
+            Run(d.SkidSeconds + 0.1f, Seen(Vector3.forward * 2f));
+            Assert.AreEqual(CreatureState.Chase, brain.State, "Se revuelve enseguida");
+        }
+
+        [Test]
+        public void DoesNotChargeThroughFurniture()
+        {
+            var p = Seen(Vector3.forward * 6f);
+            p.LaneBlocked = true;
+            for (float t = 0f; t < 8f; t += Dt)
+            {
+                brain.Tick(Dt, p);
+                Assert.AreNotEqual(CreatureState.Attack, brain.State);
+                Assert.AreNotEqual(CreatureState.Pounce, brain.State);
+            }
+            Assert.AreEqual(CreatureState.Chase, brain.State, "Lo rodea andando");
+            Assert.Greater(brain.Speed, 0f);
+            p.LaneBlocked = false;
+            Until(CreatureState.Pounce, p);
+        }
+
+        [Test]
+        public void HidingBehindSomethingWhileItAimsCallsOffTheCharge()
+        {
+            var p = Seen(Vector3.forward * 6f);
+            Until(CreatureState.Attack, p);
+            p.LaneBlocked = true;
+            Run(d.CoilSeconds + 0.1f, p);
+            Assert.AreEqual(CreatureState.Chase, brain.State);
+        }
+
+        [Test]
+        public void DoesNotRunOnForeverAfterMissing()
+        {
+            Until(CreatureState.Pounce, Seen(Vector3.forward * 6f));
+            var aside = new Vector3(2f, 0f, 6f);
+            brain.Tick(Dt, Seen(aside, Vector3.forward * (6f + d.OvershootDistance - 0.3f)));
+            Assert.AreEqual(CreatureState.Pounce, brain.State);
+            brain.Tick(Dt, Seen(aside, Vector3.forward * (6f + d.OvershootDistance + 0.3f)));
+            Assert.AreEqual(CreatureState.Recover, brain.State);
         }
 
         [Test]
@@ -122,7 +160,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
                 brain.Tick(Dt, new Percepts { Blocked = true });
                 Assert.AreEqual(CreatureState.Recover, brain.State);
             }
-            Run(d.StunSeconds + 0.1f, p);
+            Run(d.SkidSeconds + 0.1f, p);
             Assert.AreEqual(CreatureState.Retreat, brain.State);
         }
 

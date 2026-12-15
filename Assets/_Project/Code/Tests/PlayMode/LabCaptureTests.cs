@@ -55,6 +55,7 @@ namespace SomethingWaits.Tests.PlayMode
             ("U_recepcion", new Vector3(12.8f, 4f, -22.6f), 35f), ("U_recepcion_fondo", new Vector3(18.8f, 4f, -22.8f), -35f), ("U_quirofano", new Vector3(20.8f, 4f, -20.8f), 65f), ("U_quirofano_mesa", new Vector3(27.4f, 4f, -21.6f), -40f),
             ("U_pasillo", new Vector3(20f, 4f, -13f), 0f), ("U_pasillo_fondo", new Vector3(20.2f, 4f, 2.6f), 5f), ("U_deposito", new Vector3(17f, 4f, -6.6f), -115f), ("U_deposito_nichos", new Vector3(10.8f, 4f, -9.4f), -155f),
             ("U_observacion", new Vector3(13.2f, 4f, 1.8f), -60f), ("U_observacion_cama", new Vector3(7.2f, 4f, 2.6f), 50f), ("U_observacion_cabina", new Vector3(17.2f, 4f, 0.4f), -100f),
+            ("K_escalera", new Vector3(-15.4f, 0f, 13.1f), -90f), ("S_escalera_noroeste", new Vector3(-21.4f, 0f, 12.9f), -35f), ("U_galeria", new Vector3(-18.6f, 4f, 13.4f), 92f), ("U_subestacion", new Vector3(4.6f, 4f, 4.2f), -40f), ("U_subestacion_fondo", new Vector3(-2.8f, 4f, 13.4f), 130f),
             ("U_nido", new Vector3(22.8f, 4f, -6.6f), 80f), ("U_nido_puerta", new Vector3(26f, 4f, -13f), 5f), ("U_cruce", new Vector3(22.8f, 4f, 0.6f), 88f), ("U_direccion", new Vector3(26f, 4f, 3.8f), 10f),
         };
 
@@ -92,16 +93,7 @@ namespace SomethingWaits.Tests.PlayMode
             foreach (bool powered in new[] { false, true })
             {
                 if (powered)
-                {
-                    var generator = LabMission.Instance.Generator;
-                    generator.ServerInstallFuse();
-                    yield return TeleportLocal(new Vector3(10.5f, 0.05f, 6.6f));
-                    generator.ServerTryInteract(LocalClientId); // solo coloca
-                    yield return new WaitForSeconds(0.5f);
-                    generator.ServerTryInteract(LocalClientId);
-                    yield return new WaitForSeconds(generator.StartupSeconds + 0.5f);
-                    Assert.IsTrue(generator.IsPowered);
-                }
+                    yield return RestoreMissionPower();
                 foreach (var (name, position, yaw) in Views)
                 {
                     yield return TeleportLocal(position + Vector3.up * 0.05f);
@@ -109,6 +101,39 @@ namespace SomethingWaits.Tests.PlayMode
                     yield return Frames(25);
                     Save($"lab_{name}_{(powered ? "con" : "sin")}_energia");
                 }
+            }
+        }
+
+        /// <summary>Los objetos de la misión, con su contorno, a tres y a siete metros.</summary>
+        [UnityTest]
+        public IEnumerator CaptureItemOutlines()
+        {
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+            var items = Object.FindObjectsByType<SomethingWaits.Inventory.NetworkPickup>();
+            System.Array.Sort(items, (a, b) => string.CompareOrdinal(a.name, b.name));
+            for (int i = 0; i < items.Length; i++) items[i].ServerSetPlace(new Vector3(-0.96f + i * 0.24f, 0.9f, -6f));
+            foreach (float away in new[] { 1.3f, 3f, 7f })
+            {
+                yield return TeleportLocal(new Vector3(0f, 0.05f, -6f - away));
+                player.transform.rotation = Quaternion.identity;
+                yield return Frames(25);
+                Save($"contorno_{away:0}m");
+            }
+        }
+
+        /// <summary>Cada sitio donde puede tocar una consola de generador, visto por quien llega a usarla.</summary>
+        [UnityTest]
+        public IEnumerator CaptureEveryGeneratorConsole()
+        {
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+            foreach (var g in LabMission.Instance.GeneratorCandidates)
+            {
+                g.ServerSetCandidateActive(true);
+                var t = g.transform;
+                yield return TeleportLocal(t.position - t.forward * 1.7f + t.right * 0.5f + Vector3.up * 0.05f);
+                player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(t.position - player.transform.position, Vector3.up));
+                yield return Frames(25);
+                Save("consola_" + g.name);
             }
         }
 
@@ -166,6 +191,49 @@ namespace SomethingWaits.Tests.PlayMode
             float top = player.GetComponent<CharacterAnimator>().Bone(CharacterBone.Head).position.y + 0.21f;
             Debug.Log($"[POSE] casco agachado: {top:0.00} m");
             Assert.Less(top, 1.2f, "El casco atravesaría el techo del conducto (1,25 m)");
+        }
+
+        /// <summary>La técnica junto al técnico (frente, espalda y perfil) y sola andando, corriendo y con la linterna.</summary>
+        [UnityTest]
+        public IEnumerator CaptureFemaleCharacter()
+        {
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -26.4f));
+            var prefab = session.Network.NetworkConfig.PlayerPrefab;
+            GameObject Spawn(ulong owner, PlayerLook look)
+            {
+                var g = Object.Instantiate(prefab, new Vector3(0f, 0.02f, -29f), Quaternion.identity);
+                g.GetComponent<NetworkObject>().SpawnWithOwnership(owner, destroyWithScene: true);
+                g.GetComponent<Unity.Netcode.Components.NetworkTransform>().enabled = false;
+                g.GetComponent<PlayerAppearance>().ServerSetLook(look);
+                return g;
+            }
+            var him = Spawn(98, PlayerLook.Tecnico);
+            var her = Spawn(99, PlayerLook.Tecnica);
+            view.fieldOfView = 46f;
+            view.GetComponentInParent<HandRig>().enabled = false;
+            foreach (var t in view.GetComponentsInChildren<Renderer>()) t.enabled = false;
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+            foreach (var (name, yaw) in new[] { ("pareja_frente", 0f), ("pareja_espalda", 180f), ("pareja_perfil", 90f) })
+            {
+                var rotation = Quaternion.Euler(0f, yaw, 0f);
+                for (int i = 0; i < 20; i++)
+                {
+                    him.transform.SetPositionAndRotation(new Vector3(0.55f, 0.02f, -29f), rotation);
+                    her.transform.SetPositionAndRotation(new Vector3(-0.55f, 0.02f, -29f), rotation);
+                    view.transform.SetPositionAndRotation(new Vector3(0f, 1.25f, -26.0f), Quaternion.Euler(6f, 180f, 0f));
+                    yield return null;
+                }
+                view.transform.SetPositionAndRotation(new Vector3(0f, 1.25f, -26.0f), Quaternion.Euler(6f, 180f, 0f));
+                Save("personaje_" + name);
+            }
+            him.GetComponent<NetworkObject>().Despawn();
+            yield return Pose(her, "tecnica_reposo_espalda", 160f, 0f, 20);
+            yield return Pose(her, "tecnica_reposo_espalda_lado", 130f, 0f, 20);
+            her.GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
+            yield return Pose(her, "tecnica_linterna", 35f, 0f, 60);
+            yield return Pose(her, "tecnica_andar", 90f, 3.2f, 45);
+            yield return Pose(her, "tecnica_correr_frente", 30f, 5.2f, 44);
+            her.GetComponent<NetworkObject>().Despawn();
         }
 
         /// <summary>Otro jugador a un paso: la linterna no se le mete en el cuerpo ni el brazo se pliega por detrás.</summary>

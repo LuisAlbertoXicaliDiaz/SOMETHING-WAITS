@@ -27,7 +27,7 @@ namespace SomethingWaits.DebugTools.Editor
             m.Build("Muros_Ala_Oeste", labStatic, labMeshes);
 
             m = new PropMesh();
-            Wall(m, true, -14f, 16f, 30f, con, con);
+            Wall(m, true, -14f, 16f, 30f, con, con, new Opening(25f, CrawlWidth, CrawlHeight)); // conducto del taller
             Wall(m, true, -1f, 16f, 30f, con, con, new Opening(26f, 1.2f));
             Wall(m, true, 10f, 16f, 30f, con, con, new Opening(22f, 1.4f));
             Wall(m, true, 24f, 16f, 30f, con, con);
@@ -38,7 +38,9 @@ namespace SomethingWaits.DebugTools.Editor
             m.Build("Muros_Ala_Este", labStatic, labMeshes);
 
             m = new PropMesh();
-            Wall(m, false, -20f, 12f, 26f, con, con);
+            wallTop = Upper;
+            Wall(m, false, -20f, 12f, 26f, con, con, new Opening(13f, 1.2f)); // escalera noroeste
+            wallTop = WallHeight;
             Wall(m, true, 26f, -20f, -12f, con, con);
             Wall(m, false, -12f, 12f, 14f, con, con);
             m.Build("Muros_Criogenia", labStatic, labMeshes);
@@ -67,28 +69,16 @@ namespace SomethingWaits.DebugTools.Editor
             SlidingDoor("Puerta_J-G", V(16f, 0f, 19f), -90f, 2.0f, 2.3f, generator, remote: false);
             SlidingDoor("Puerta_K-F", V(-12f, 0f, 19f), -90f, 2.0f, 2.3f, generator, remote: false);
 
-            var filters = SystemConsole("Consola_Filtracion", V(-6.75f, 0f, -11.0f), 90f, "Arrancar la filtración de aire", "filtración (dormitorios)", generator);
-            var pumps = SystemConsole("Consola_Bombas", V(29.25f, 0f, -8.0f), 90f, "Arrancar las bombas", "bombas (ala este)", generator);
-            var cryo = SystemConsole("Consola_Criogenia", V(-16.0f, 0f, 25.3f), 0f, "Estabilizar la criogenia", "criogenia (ala norte)", generator);
-
-            BuildZoneH(generator, filters);
-            BuildZoneI(generator, pumps);
+            BuildZoneH(generator);
+            BuildZoneI(generator);
             BuildZoneJ(generator);
-            BuildZoneK(generator, cryo);
-            return new Object[] { filters, pumps, cryo };
-        }
-
-        private static NetworkConsole SystemConsole(string name, Vector3 position, float yaw, string prompt, string label, MonoBehaviour generator)
-        {
-            var console = BuildConsole(name, position, yaw, "screen_wave", prompt, "En marcha", generator);
-            SetString(console, "unpoweredPrompt", "Sin energía: activa los 3 generadores");
-            SetString(console, "displayName", label);
-            return console;
+            BuildZoneK(generator);
+            return System.Array.Empty<Object>();
         }
 
         // ---------------- H: vestuarios y dormitorios ----------------
 
-        private static void BuildZoneH(MonoBehaviour generator, NetworkConsole filters)
+        private static void BuildZoneH(MonoBehaviour generator)
         {
             var m = new PropMesh();
             // Vestuarios: dos filas dobles de taquillas con bancos.
@@ -155,12 +145,12 @@ namespace SomethingWaits.DebugTools.Editor
             CeilingLamp("Luz_H_5", V(-17.2f, WallHeight, -12.2f), 90f, generator, warm, 5f, shadows: false, flicker: 0.3f);
             EmergencyLight("Emergencia_H_1", V(-6.18f, 2.5f, -17.2f), Vector3.left, generator);
             EmergencyLight("Emergencia_H_2", V(-19.82f, 2.5f, -8.2f), Vector3.right, generator);
-            StatusLight("Estado_Filtracion", V(-6.9f, 1.6f, -14.82f), filters, 180f);
+            StatusLight("Estado_Filtracion", V(-6.9f, 1.6f, -14.82f), generator, 180f);
         }
 
         // ---------------- I: bombas y archivo ----------------
 
-        private static void BuildZoneI(MonoBehaviour generator, NetworkConsole pumps)
+        private static void BuildZoneI(MonoBehaviour generator)
         {
             var m = new PropMesh();
             P.Pump(m.At(V(21.4f, 0f, -11.2f), 0f));
@@ -219,7 +209,7 @@ namespace SomethingWaits.DebugTools.Editor
             EmergencyLight("Emergencia_I_2", V(29.82f, 2.5f, 7.4f), Vector3.left, generator);
             PointGlow("Brillo_Servidores_1", V(20.5f, 1.4f, 8.5f), new Color(0.3f, 1f, 0.5f), 0.9f, 3.2f);
             PointGlow("Brillo_Servidores_2", V(26.5f, 1.4f, 8.5f), new Color(0.3f, 1f, 0.5f), 0.9f, 3.2f);
-            StatusLight("Estado_Bombas", V(29.82f, 1.6f, -8.9f), pumps, 90f);
+            StatusLight("Estado_Bombas", V(29.82f, 1.6f, -8.9f), generator, 90f);
         }
 
         // ---------------- J: invernadero ----------------
@@ -262,10 +252,10 @@ namespace SomethingWaits.DebugTools.Editor
 
         // ---------------- K: criogenia ----------------
 
-        private static void BuildZoneK(MonoBehaviour generator, NetworkConsole cryo)
+        private static void BuildZoneK(MonoBehaviour generator)
         {
             var m = new PropMesh();
-            for (int i = 0; i < 4; i++) P.SpecimenTank(m.At(V(-18.95f, 0f, 14.4f + i * 2.3f), i * 35f), broken: i == 2);
+            for (int i = 0; i < 4; i++) P.SpecimenTank(m.At(V(-18.95f, 0f, 14.4f + i * 2.3f), -22f), broken: i == 2, figure: false);
             P.Gurney(m.At(V(-15.4f, 0f, 17.4f), 92f));
             P.Gurney(m.At(V(-13.6f, 0f, 17.2f), 86f));
             P.Papers(m.At(V(-14.8f, 0f, 19.6f)), 0f, 501, 0.6f);
@@ -288,9 +278,9 @@ namespace SomethingWaits.DebugTools.Editor
             var ice = new Color(0.62f, 0.86f, 1f);
             CeilingLamp("Luz_K_1", V(-15.4f, WallHeight, 15.2f), 90f, generator, ice, 5.5f, shadows: true);
             CeilingLamp("Luz_K_2", V(-15.4f, WallHeight, 21.8f), 90f, generator, ice, 6f, shadows: true, flicker: 0.3f);
-            foreach (int i in new[] { 0, 1, 3 }) PointGlow($"Brillo_Criogenia_{i}", V(-18.95f, 1.4f, 14.4f + i * 2.3f), new Color(0.35f, 0.75f, 1f), 2.4f, 4.5f);
+            BuildCapsules();
             EmergencyLight("Emergencia_K", V(-12.18f, 2.5f, 23.0f), Vector3.left, generator);
-            StatusLight("Estado_Criogenia", V(-14.9f, 1.6f, 25.82f), cryo);
+            StatusLight("Estado_Criogenia", V(-14.9f, 1.6f, 25.82f), generator);
             StatusLight("Estado_K-F", V(-12.18f, 1.6f, 21.5f), generator, 90f);
         }
 

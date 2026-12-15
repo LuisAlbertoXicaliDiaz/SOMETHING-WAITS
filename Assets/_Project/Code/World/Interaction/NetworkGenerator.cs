@@ -44,23 +44,80 @@ namespace SomethingWaits.World
         private readonly NetworkVariable<bool> fuseInstalled = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> candidateActive = new(true, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> fuseHubMode = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private bool hasPendingCandidateActive, pendingCandidateActive;
+        private bool hasPendingFuseHubMode, pendingFuseHubMode;
+        private bool pendingExternalFuse, pendingForcePowered;
         private MaterialPropertyBlock indicatorBlock;
         private float runningAt;
         private bool fuseJustInstalled;
+        private ILockPromptProvider fusePrompt;
 
         public event Action<bool> PowerChanged;
         public GeneratorState State => state.Value;
-        public bool IsPowered => candidateActive.Value && state.Value == GeneratorState.Running;
+        public bool IsPowered => IsCandidateActive && state.Value == GeneratorState.Running;
         public float StartupSeconds => startupSeconds;
-        public bool HasFuse => !requiresFuse || fuseInstalled.Value;
-        public bool IsCandidateActive => candidateActive.Value;
-        public bool IsFuseHub => fuseHubMode.Value;
+        public bool HasFuse => !requiresFuse || fuseInstalled.Value || pendingExternalFuse;
+        public bool IsCandidateActive => !IsSpawned && hasPendingCandidateActive ? pendingCandidateActive : candidateActive.Value;
+        public bool IsFuseHub => !IsSpawned && hasPendingFuseHubMode ? pendingFuseHubMode : fuseHubMode.Value;
+        /// <summary>Se apunta a él si pulsar hace algo (colocar el fusible, arrancar, apagar) o, sin fusible, para avisar de que no hay energía.</summary>
+        public override bool IsAvailable =>
+            !IsCandidateActive ? false
+            : !HasFuse ? true
+            : !IsFuseHub && (state.Value == GeneratorState.Off || (state.Value == GeneratorState.Running && canTurnOff));
+        /// <summary>El fusible va aquí: el panel central o un generador suelto, nunca un candidato de la misión.</summary>
+        public bool TakesFuse => IsFuseHub || string.IsNullOrEmpty(zoneName);
+
+        /// <summary>
+        /// La máquina que dice si el edificio tiene luz: el panel central de la misión o, si no hay, un generador suelto.
+        /// Nunca un candidato: encender uno no devuelve la luz.
+        /// </summary>
+        public static NetworkGenerator FindMain()
+        {
+            NetworkGenerator alone = null;
+            foreach (var g in FindObjectsByType<NetworkGenerator>())
+            {
+                if (g.IsFuseHub) return g;
+                if (g.TakesFuse) alone = g;
+            }
+            return alone;
+        }
         public string ZoneName => zoneName;
         public int FloorIndex => floorIndex;
         public MissionAccessFlags RequiredAccess => requiredAccess;
 
+        protected override void Awake()
+        {
+            base.Awake();
+            fusePrompt = GetComponent<ILockPromptProvider>();
+        }
+
         public override void OnNetworkSpawn()
         {
+            if (IsServer)
+            {
+                if (hasPendingFuseHubMode)
+                {
+                    fuseHubMode.Value = pendingFuseHubMode;
+                    hasPendingFuseHubMode = false;
+                }
+                if (hasPendingCandidateActive)
+                {
+                    candidateActive.Value = pendingCandidateActive;
+                    if (!pendingCandidateActive) state.Value = GeneratorState.Off;
+                    hasPendingCandidateActive = false;
+                }
+                if (pendingExternalFuse)
+                {
+                    if (!fuseInstalled.Value) fuseInstalled.Value = true;
+                    pendingExternalFuse = false;
+                }
+                if (pendingForcePowered)
+                {
+                    if (!fuseInstalled.Value) fuseInstalled.Value = true;
+                    if (state.Value != GeneratorState.Running) state.Value = GeneratorState.Running;
+                    pendingForcePowered = false;
+                }
+            }
             state.OnValueChanged += OnStateChanged;
             fuseInstalled.OnValueChanged += OnFuseChanged;
             candidateActive.OnValueChanged += OnCandidateActiveChanged;
@@ -91,14 +148,26 @@ namespace SomethingWaits.World
         /// <summary>Solo host: marca esta máquina como panel central del fusible en el flujo variable.</summary>
         public void ServerSetFuseHubMode(bool enabled)
         {
-            if (IsSpawned && !IsServer) return;
+            if (!IsSpawned)
+            {
+                hasPendingFuseHubMode = true;
+                pendingFuseHubMode = enabled;
+                return;
+            }
+            if (!IsServer) return;
             fuseHubMode.Value = enabled;
         }
 
         /// <summary>Solo host: activa o desactiva este generador dentro de la selección variable de la partida.</summary>
         public void ServerSetCandidateActive(bool active)
         {
-            if (IsSpawned && !IsServer) return;
+            if (!IsSpawned)
+            {
+                hasPendingCandidateActive = true;
+                pendingCandidateActive = active;
+                return;
+            }
+            if (!IsServer) return;
             candidateActive.Value = active;
             if (!active) state.Value = GeneratorState.Off;
         }
@@ -106,14 +175,24 @@ namespace SomethingWaits.World
         /// <summary>Solo host: habilita este generador al colocar el fusible central de la misión.</summary>
         public void ServerEnableByExternalFuse()
         {
-            if ((IsSpawned && !IsServer) || fuseInstalled.Value) return;
+            if (!IsSpawned)
+            {
+                pendingExternalFuse = true;
+                return;
+            }
+            if (!IsServer || fuseInstalled.Value) return;
             fuseInstalled.Value = true;
         }
 
         /// <summary>Solo host: marca el concentrador principal como energizado al encenderse todos los generadores activos.</summary>
         public void ServerForcePowered()
         {
-            if (IsSpawned && !IsServer) return;
+            if (!IsSpawned)
+            {
+                pendingForcePowered = true;
+                return;
+            }
+            if (!IsServer) return;
             if (!fuseInstalled.Value) fuseInstalled.Value = true;
             if (state.Value != GeneratorState.Running) state.Value = GeneratorState.Running;
         }
@@ -135,6 +214,16 @@ namespace SomethingWaits.World
             bool active = candidateActive.Value;
             bool running = active && state.Value == GeneratorState.Running;
             bool ready = active && HasFuse && !running && !fuseHubMode.Value;
+
+            // Los generadores candidatos no elegidos en la semilla se ocultan por completo
+            // para no estorbar ni confundir con máquinas muertas (el NetworkObject sigue spawneado).
+            if (!fuseHubMode.Value && !string.IsNullOrEmpty(zoneName))
+            {
+                foreach (var r in GetComponentsInChildren<Renderer>(true))
+                    if (r != null && r.enabled != active) r.enabled = active;
+                foreach (var c in GetComponentsInChildren<Collider>(true))
+                    if (c != null && c.enabled != active) c.enabled = active;
+            }
 
             if (indicatorRenderer != null)
             {
@@ -211,22 +300,24 @@ namespace SomethingWaits.World
         {
             if (fuseHubMode.Value)
             {
-                if (!HasFuse) return "Colocar fusible";
+                if (!HasFuse) return FusePrompt;
                 return state.Value == GeneratorState.Running
                     ? "Red eléctrica restaurada"
                     : "Fusible instalado · enciende los 3 generadores";
             }
 
-            if (!candidateActive.Value) return "Generador desconectado (no requerido)";
             return state.Value switch
             {
-                GeneratorState.Off => HasFuse
-                    ? "Encender generador"
-                    : (!string.IsNullOrEmpty(zoneName) ? "Coloca primero el fusible en Sala del Generador" : "Colocar fusible"),
+                GeneratorState.Off => HasFuse ? "Encender generador" : TakesFuse ? FusePrompt : WaitingPrompt,
                 GeneratorState.Starting => "Arrancando...",
                 _ => canTurnOff ? "Apagar generador" : "Generador en marcha",
             };
         }
+
+        /// <summary>Texto pedido por el usuario para las consolas elegidas mientras falta el fusible.</summary>
+        public const string WaitingPrompt = "Sin energía: arranca el generador";
+
+        private string FusePrompt => fusePrompt != null ? fusePrompt.GetLockedPrompt() : "Colocar fusible";
 
         protected override InteractionResult ServerCanInteract(ulong clientId) =>
             !candidateActive.Value ? InteractionResult.NotAllowed

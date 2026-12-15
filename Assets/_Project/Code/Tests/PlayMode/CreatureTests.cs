@@ -41,32 +41,55 @@ namespace SomethingWaits.Tests.PlayMode
             return NavMesh.CalculatePath(a.position, b.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
         }
 
+        /// <summary>Salas que empiezan cerradas con palanca, desarmador o tarjeta roja: despacho, invernadero, criogenia y observación (arriba).</summary>
+        private static bool InLockedRoom(Vector3 p) => p.y < 2f
+            ? (p.x < -13.2f && p.z is > 5f and < 12f) || (p.x > 16f && p.z > 10f) || (p.x < -12f && p.z > 12f)
+            : p.x is > 6f and < 18f && p.z is > -4f and < 10f || p.x < 6f && p.z > 2f; // Observación; subestación y galería, detrás de ella
+
         [UnityTest]
         public IEnumerator NavigationCoversTheLabAndRespectsLockedDoorsAndTheDuct()
         {
             yield return WaitGrounded();
             Vector3 corridor = new(0f, 0f, 0f), containment = new(0f, 0f, 17.2f);
             foreach (var t in Spawner.Territory)
-                Assert.AreEqual(!(t.position.z > 14f && t.position.x is > -12f and < 16f), Reaches(corridor, t.position), $"{t.name} {t.position} sin energía");
-            foreach (var t in Spawner.SpawnPoints) Assert.IsTrue(Reaches(corridor, t.position), t.name);
+                Assert.AreEqual(!InLockedRoom(t.position) && !(t.position.z > 14f && t.position.x is > -12f and < 16f), Reaches(corridor, t.position), $"{t.name} {t.position} sin energía");
+            // Un punto de aparición solo puede ser inaccesible por estar en una sala cerrada (CreatureSpawner lo descarta), y deben quedar varios.
+            foreach (var t in Spawner.SpawnPoints)
+                Assert.IsTrue(InLockedRoom(t.position) || Reaches(corridor, t.position), $"{t.name} {t.position}");
+            Assert.GreaterOrEqual(Spawner.SpawnPoints.Count(t => Reaches(corridor, t.position)), 5, "Sitios donde puede aparecer");
             Assert.GreaterOrEqual(Spawner.Ducts.Length, 12);
             foreach (var t in Spawner.Ducts)
             {
-                Assert.IsTrue(Reaches(corridor, t.position), $"{t.name} {t.position}: la rejilla da a un sitio alcanzable");
+                Assert.IsTrue(InLockedRoom(t.position) || Reaches(corridor, t.position), $"{t.name} {t.position}: la rejilla da a un sitio alcanzable, o a una sala cerrada de la que se sale por la propia rejilla");
                 Assert.IsTrue(NavMesh.SamplePosition(t.position, out var front, 0.25f, NavMesh.AllAreas) && Mathf.Abs(front.position.y - t.position.y) < 0.2f, $"{t.name} {t.position}: cabe delante de la rejilla");
             }
             Assert.IsFalse(NavMesh.SamplePosition(new Vector3(0f, 3.5f, 0f), out _, 0.3f, NavMesh.AllAreas), "Los tejados no son suelo");
             Assert.IsFalse(NavMesh.SamplePosition(new Vector3(-4f, 0f, -10f), out _, 0.5f, NavMesh.AllAreas), "El conducto es un refugio");
             Assert.IsFalse(Reaches(corridor, new Vector3(0f, 0f, -28f)), "La esclusa está cerrada antes de empezar");
 
-            LabMission.Instance.Generator.ServerInstallFuse();
-            yield return TeleportLocal(new Vector3(10.5f, 0.05f, 6.6f));
-            LabMission.Instance.Generator.ServerTryInteract(LocalClientId);
-            yield return new WaitForSeconds(0.5f);
-            LabMission.Instance.Generator.ServerTryInteract(LocalClientId);
-            yield return Until(() => Reaches(corridor, containment), LabMission.Instance.Generator.StartupSeconds + 2f, "Con energía puede entrar en contención");
+            // La energía vuelve cuando la misión tiene el fusible y sus generadores en marcha. El recorrido a pie lo prueba LabMissionTests.
+            var mission = LabMission.Instance;
+            yield return TeleportLocal(new Vector3(2.5f, 0.05f, -25.6f));
+            Assert.AreEqual(InteractionResult.Ok, mission.EntryConsole.ServerTryInteract(LocalClientId));
+            mission.Generator.ServerInstallFuse();
+            foreach (var g in mission.GeneratorCandidates) if (g.IsCandidateActive) g.ServerForcePowered();
+            yield return Until(() => mission.IsPowered, 3f, "La misión restaura la energía");
+            yield return Until(() => Reaches(corridor, containment), 3f, "Con energía puede entrar en contención");
 
             foreach (var door in NetworkDoor.All.ToArray()) if (door.CreatureCanPass) door.ServerSetOpen(true);
+            yield return new WaitForSeconds(2.5f);
+            // La cerradura manda aunque haya energía. El invernadero y criogenia tienen otra entrada, por la contención.
+            foreach (var t in Spawner.Territory)
+            {
+                bool otherWayIn = t.position.y < 2f && t.position.z > 12f;
+                Assert.AreEqual(!InLockedRoom(t.position) || otherWayIn, Reaches(corridor, t.position), $"{t.name} {t.position} con energía");
+            }
+            foreach (var door in NetworkDoor.All.ToArray())
+                if (door.IsLocked)
+                {
+                    door.ServerSetLocked(false);
+                    door.ServerSetOpen(true);
+                }
             yield return new WaitForSeconds(2.5f);
             foreach (var t in Spawner.Territory) Assert.IsTrue(Reaches(corridor, t.position), $"{t.name} con las puertas abiertas");
         }

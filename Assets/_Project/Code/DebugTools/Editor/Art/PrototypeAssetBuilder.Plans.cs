@@ -1,0 +1,88 @@
+using SomethingWaits.World;
+using UnityEngine;
+using UnityEngine.Rendering;
+using M = SomethingWaits.DebugTools.Editor.LabMaterials;
+
+namespace SomethingWaits.DebugTools.Editor
+{
+    /// <summary>Planos de evacuación en la pared y fuga de vapor del conducto del taller (propuesta 001).</summary>
+    public static partial class PrototypeAssetBuilder
+    {
+        private static void BuildPlans()
+        {
+            var m = new PropMesh();
+            FloorPlan(m, false, V(-5.84f, 1.6f, -19.2f), Vector3.right);   // Seguridad
+            FloorPlan(m, false, V(12.16f, 1.6f, -16.9f), Vector3.right);   // Taller
+            FloorPlan(m, true, U(13.7f, 1.6f, -14.16f), Vector3.back);    // Recepción
+            FloorPlan(m, true, U(23.7f, 1.6f, 2.84f), Vector3.back);       // Cruce este
+            m.Build("Planos", labStatic, labMeshes);
+            SteamLeak("Vapor_Conducto_Taller", V(25.62f, 1.04f, -16.3f), new Vector3(-1f, -0.35f, 0.1f));
+        }
+
+        /// <summary>Misma escala que floor_plan() en Tools/generate-textures.py. El punto rojo marca dónde cuelga el plano.</summary>
+        private static void FloorPlan(PropMesh m, bool upper, Vector3 position, Vector3 normal)
+        {
+            const float width = 0.96f, height = 1.2f;
+            Vector2 center = upper ? new Vector2(5f, -1f) : new Vector2(5f, -1.5f);
+            float metres = 944f / 64f * width / 1024f;
+            m.Panel(M.Image(upper ? "plan_alta" : "plan_baja"), position, normal, new Vector2(width, height));
+            Vector3 right = Vector3.Cross(Vector3.up, -normal), stand = position + normal * 0.7f;
+            Vector3 dot = position + right * ((stand.x - center.x) * metres) + Vector3.up * ((stand.z - center.y) * metres);
+            m.Cylinder(M.MetalRed, dot, dot + normal * 0.006f, 0.013f, 14);
+            // Marco.
+            foreach (float s in new[] { -1f, 1f })
+            {
+                m.Box(M.MetalDark, position + right * (s * (width + 0.03f) * 0.5f), Vector3.Max(Abs(normal) * 0.03f, Vector3.Max(Abs(right) * 0.03f, Vector3.up * (height + 0.06f))), 0.004f);
+                m.Box(M.MetalDark, position + Vector3.up * (s * (height + 0.03f) * 0.5f), Vector3.Max(Abs(normal) * 0.03f, Vector3.Max(Abs(right) * (width + 0.06f), Vector3.up * 0.03f)), 0.004f);
+            }
+
+            static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
+        }
+
+        private static void SteamLeak(string name, Vector3 position, Vector3 direction)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(labStatic, false);
+            go.transform.SetPositionAndRotation(position, Quaternion.LookRotation(direction));
+            var audio = AddAudio(go);
+            audio.maxDistance = 10f;
+            var system = go.AddComponent<ParticleSystem>();
+            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = system.main;
+            main.playOnAwake = false;
+            main.loop = true;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.7f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.7f, 1.3f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.22f, 0.40f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startColor = new Color(0.80f, 0.84f, 0.86f, 0.30f);
+            main.gravityModifier = -0.03f;
+            main.maxParticles = 220;
+            var emission = system.emission;
+            emission.rateOverTime = 110f;
+            var shape = system.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 16f;
+            shape.radius = 0.02f;
+            var drag = system.limitVelocityOverLifetime;
+            drag.enabled = true;
+            drag.dampen = 0.06f;
+            drag.limit = 0.25f;
+            var size = system.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 3.4f));
+            var fade = system.colorOverLifetime;
+            fade.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f) }, new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.12f), new GradientAlphaKey(0.5f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            fade.color = gradient;
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = M.Dust;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            var vent = go.AddComponent<SteamVent>();
+            SetRef(vent, "steam", system);
+            SetRef(vent, "audioSource", audio);
+        }
+    }
+}

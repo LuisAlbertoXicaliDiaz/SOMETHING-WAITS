@@ -46,8 +46,16 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Memoria de adaptación local de esta partida (D-10: nace vacía con cada cerebro).</summary>
         public CreatureAdaptationMemory Adaptation { get; private set; }
 
-        protected void InitAdaptation(CreatureDefinition definition, CreatureHabitat habitat)
+        /// <summary>Costumbres que va aprendiendo de esta gente (D-10: nace vacío con cada cerebro).</summary>
+        public PreyPatterns Patterns { get; private set; }
+
+        private bool striking;
+        private Vector3 strikeLine, strikeAt;
+        private ulong? unmaskedBefore;
+
+        protected void InitAdaptation(CreatureDefinition definition, CreatureHabitat habitat, int seed = 0)
         {
+            Patterns = new PreyPatterns(definition != null ? definition.Patterns : PatternSettings.Default, habitat, seed);
             var settings = definition != null ? definition.Adaptation : AdaptationSettings.Default;
             Adaptation = new CreatureAdaptationMemory(settings, habitat);
         }
@@ -74,7 +82,42 @@ namespace SomethingWaits.Creatures.Core
         {
             SecondsInState += dt;
             Adaptation?.Observe(dt, percepts);
+            Patterns?.Observe(dt, percepts);
             Think(dt, percepts);
+            LearnFrom(percepts);
+        }
+
+        /// <summary>De sus propios ataques: a quién ha sacado de un escondite y hacia qué lado se le han apartado.</summary>
+        private void LearnFrom(in Percepts p)
+        {
+            if (Patterns == null) return;
+            if (Unmasked.HasValue && Unmasked != unmaskedBefore) Patterns.NoteHidden(p.Self);
+            unmaskedBefore = Unmasked;
+            bool now = State is CreatureState.Attack or CreatureState.Pounce;
+            if (now && !striking && p.SeesPrey)
+            {
+                striking = true;
+                strikeAt = p.PreyPosition;
+                strikeLine = p.PreyPosition - p.Self;
+                strikeLine.y = 0f;
+                strikeLine.Normalize();
+            }
+            else if (!now && striking)
+            {
+                striking = false;
+                if (p.SeesPrey && State == CreatureState.Recover) Patterns.NoteDodge(Vector3.Dot(p.PreyPosition - strikeAt, Right(strikeLine)));
+            }
+        }
+
+        private static Vector3 Right(Vector3 line) => new Vector3(line.z, 0f, -line.x);
+
+        /// <summary>Corrige un salto o una embestida hacia el lado por el que suelen esquivar. Cambiar de lado la engaña.</summary>
+        protected Vector3 LeadDodge(Vector3 self, Vector3 target)
+        {
+            if (Patterns == null) return target;
+            Vector3 line = target - self;
+            line.y = 0f;
+            return target + Right(line.normalized) * (Patterns.DodgeSide * Patterns.Settings.DodgeLead);
         }
 
         protected abstract void Think(float dt, in Percepts p);

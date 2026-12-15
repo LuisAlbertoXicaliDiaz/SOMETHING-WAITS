@@ -18,7 +18,6 @@ namespace SomethingWaits.Creatures.Goat
 
         private CreatureEar ear;
         private float nextLook, nextCall;
-        private bool alternateGrowl;
 
         public AudioSource FeetAudio => feet;
         public AudioSource ThroatAudio => throat;
@@ -80,10 +79,11 @@ namespace SomethingWaits.Creatures.Goat
             nextCall = Time.time + Random.Range(interval.x, interval.y);
             if (state is not (CreatureState.Roam or CreatureState.Search or CreatureState.Retreat or CreatureState.Inspect)) return;
             animator.Bleat();
-            alternateGrowl = !alternateGrowl;
-            var clip = alternateGrowl ? GoatSounds.DemonicGrowl : (GoatSounds.Bleat != null ? GoatSounds.Bleat : GoatSounds.DemonicGrowl);
-            throat.pitch = alternateGrowl ? Random.Range(0.92f, 1.04f) : Random.Range(0.96f, 1.06f);
-            throat.PlayOneShot(clip, alternateGrowl ? 0.92f : 0.8f);
+            // Siempre un balido grabado (grave y con eco); el gruñido sintético solo si no hubiera grabaciones.
+            var clip = GoatSounds.RecordedBleat;
+            if (clip == null) clip = GoatSounds.DemonicGrowl;
+            throat.pitch = Random.Range(0.93f, 1.03f);
+            throat.PlayOneShot(clip, 0.95f);
             DemonicCallCount++;
         }
 
@@ -112,20 +112,21 @@ namespace SomethingWaits.Creatures.Goat
                     break;
                 case CreatureAction.Coil:
                     throat.pitch = 0.95f;
-                    throat.PlayOneShot(GoatSounds.Snort, 1f);
+                    throat.PlayOneShot(GoatSounds.RecordedSnort, 1f);
                     break;
                 case CreatureAction.Leap:
-                    throat.pitch = 0.9f;
-                    throat.PlayOneShot(GoatSounds.DemonicGrowl, 0.85f);
+                    throat.pitch = 0.88f;
+                    var roar = GoatSounds.RecordedBleat;
+                    throat.PlayOneShot(roar != null ? roar : GoatSounds.DemonicGrowl, 1f);
                     DemonicCallCount++;
                     break;
-                case CreatureAction.Strike: feet.PlayOneShot(GoatSounds.Crash, 0.7f); break;
-                case CreatureAction.Crash: feet.PlayOneShot(GoatSounds.Crash, 1f); break;
+                case CreatureAction.Strike: feet.PlayOneShot(GoatSounds.Ram, 0.9f); break;
+                case CreatureAction.Crash: feet.PlayOneShot(GoatSounds.Ram, 1f); break;
             }
         }
 
         private void OnScraped() => feet.PlayOneShot(GoatSounds.Scrape, 1f);
-        private void OnDoorHit() => feet.PlayOneShot(GoatSounds.Crash, 0.6f);
+        private void OnDoorHit() => feet.PlayOneShot(GoatSounds.DoorRam, 0.8f);
 
         private void OnStepped(int hoof, float speed)
         {

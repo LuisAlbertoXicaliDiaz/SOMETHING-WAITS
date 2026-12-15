@@ -1,4 +1,5 @@
 using SomethingWaits.World;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace SomethingWaits.Inventory
@@ -8,10 +9,19 @@ namespace SomethingWaits.Inventory
     /// el host lo gasta y lo instala. Arrancarlo requiere una segunda interacción.
     /// </summary>
     [RequireComponent(typeof(NetworkGenerator))]
-    public sealed class FuseSocket : MonoBehaviour, IServerInteractionHook
+    public sealed class FuseSocket : MonoBehaviour, IServerInteractionHook, ILockPromptProvider
     {
         [SerializeField] private ItemCatalog catalog;
         [SerializeField] private ItemDefinition fuse;
+
+        /// <summary>Dice lo que falta, como las puertas, en vez de ofrecer colocar algo que no se lleva.</summary>
+        public string GetLockedPrompt()
+        {
+            var network = NetworkManager.Singleton;
+            var local = network != null && network.LocalClient != null ? network.LocalClient.PlayerObject : null;
+            bool carries = local != null && local.TryGetComponent(out PlayerInventory bag) && bag.CarriesObjective;
+            return carries ? "Colocar fusible" : $"Requiere: {fuse.DisplayName}";
+        }
 
         public InteractionResult ServerBeforeInteract(NetworkInteractable target, ulong clientId)
         {

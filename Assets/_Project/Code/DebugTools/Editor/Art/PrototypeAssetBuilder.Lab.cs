@@ -52,6 +52,21 @@ namespace SomethingWaits.DebugTools.Editor
             if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene(LabScenePath);
         }
 
+        /// <summary>Solo el laboratorio, con los prefabs que ya hay: no toca jugadores, criaturas ni las otras escenas.</summary>
+        [MenuItem("SOMETHING WAITS/Prototipo/Regenerar solo el laboratorio")]
+        public static void BuildLabOnly()
+        {
+            LabMaterials.Build();
+            catalog = GetOrCreateCatalog();
+            SetRef(catalog, "outline", LabMaterials.Asset("ItemOutline", "SOMETHING WAITS/Item Outline"));
+            var player = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
+            var pickup = AssetDatabase.LoadAssetAtPath<GameObject>(PickupPrefabPath);
+            if (player == null || pickup == null) throw new System.InvalidOperationException("Faltan los prefabs del jugador o de los objetos.");
+            BuildLabScene(player, pickup);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[PrototypeAssetBuilder] Laboratorio regenerado.");
+        }
+
         private static void BuildLabScene(GameObject playerPrefab, GameObject pickupPrefab)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -66,6 +81,9 @@ namespace SomethingWaits.DebugTools.Editor
             var missionGo = new GameObject("Mision");
             missionGo.AddComponent<NetworkObject>();
             var mission = missionGo.AddComponent<LabMission>();
+            var introAudio = AddAudio(missionGo);
+            introAudio.spatialBlend = 0f;
+            SetRef(missionGo.AddComponent<IntroSequence>(), "audioSource", introAudio);
 
             var generator = BuildLabGenerator(new Vector3(10.5f, 0f, 8.3f));
             var entry = BuildConsole("Consola_Entrada", new Vector3(2.5f, 0f, -24.75f), 0f, "screen_access", "Autorizar entrada", "Entrada autorizada", null);
@@ -100,18 +118,15 @@ namespace SomethingWaits.DebugTools.Editor
             BuildHidingSpots();
             BuildUpperFloor(mission);
             BuildTraces();
+            BuildDebris();
+            BuildWorkshop(mission);
+            BuildSubstation(mission);
+            BuildNotes();
+            BuildPlans();
             var vents = BuildVents();
 
-            // ---- Generadores candidatos variables (3 PB + 3 P1 -> el host elige 3 por semilla) ----
-            var candidates = new Object[]
-            {
-                BuildCandidateGenerator("Gen_SalaGenerador", new Vector3(14.5f, 0f, 3.0f), 90f, "Generador", 0, MissionAccessFlags.FuseInstalled),
-                BuildCandidateGenerator("Gen_Bombas", new Vector3(18.0f, 0f, -12.6f), 0f, "Bombas", 0, MissionAccessFlags.FuseInstalled),
-                BuildCandidateGenerator("Gen_Criogenia", new Vector3(-16.0f, 0f, 21.8f), 0f, "Criogenia", 0, MissionAccessFlags.FuseInstalled | MissionAccessFlags.RedKeycard),
-                BuildCandidateGenerator("Gen_Recepcion", U(18.4f, -22.6f), 180f, "Recepcion", 1, MissionAccessFlags.FuseInstalled),
-                BuildCandidateGenerator("Gen_Observacion", U(7.2f, 5.2f), -90f, "Observacion", 1, MissionAccessFlags.FuseInstalled | MissionAccessFlags.RedKeycard),
-                BuildCandidateGenerator("Gen_Deposito", U(16.6f, -11.4f), 90f, "Deposito", 1, MissionAccessFlags.FuseInstalled),
-            };
+            // ---- Consolas de generador: el host elige tres por semilla ----
+            var candidates = BuildGeneratorCandidates();
 
             // ---- Objetos de la misión variable ----
             var pickups = new GameObject("Objetos").transform;
@@ -141,6 +156,8 @@ namespace SomethingWaits.DebugTools.Editor
 
             BuildLabCreature(entry, vents);
             BuildItemScatter(items);
+            // Lanzadardos (fuera del reparto de la misión): en la estantería de Seguridad, donde se empieza.
+            Pickup(pickups, pickupPrefab, "Lanzadardos", dartGunItem, new Vector3(-2.63f, 1.08f, -19.72f));
             bakedNavigation.Remove();
             BuildLabSession(playerPrefab);
 
@@ -169,7 +186,7 @@ namespace SomethingWaits.DebugTools.Editor
             wallTop = WallHeight;
             Wall(m, true, -14f, -6f, 6f, lab, lab, new Opening(-4f, 1.4f, 1.25f), new Opening(0f, 1.4f), new Opening(4.2f, 1.2f));
             wallTop = Upper;
-            Wall(m, true, -14f, 6f, 16f, con, con);
+            Wall(m, true, -14f, 6f, 16f, con, con, new Opening(13.7f, 1.2f));
             wallTop = WallHeight;
             m.Build("Muros_Sur", labStatic, labMeshes);
 
@@ -200,6 +217,8 @@ namespace SomethingWaits.DebugTools.Editor
 
             BuildWingShell();
             BuildUpperShell();
+            BuildWorkshopShell();
+            BuildSubstationShell();
 
             // Conducto de mantenimiento (agachado): A ↔ C.
             m = new PropMesh();
@@ -939,10 +958,7 @@ namespace SomethingWaits.DebugTools.Editor
             hum.maxDistance = 26f;
 
             var m = new PropMesh();
-            m.Solid(M.MetalDark, new Vector3(0f, 0.52f, 0f), new Vector3(0.88f, 1.04f, 0.66f), 0.02f);
-            m.Box(M.MetalYellow, new Vector3(0f, 0.92f, -0.34f), new Vector3(0.76f, 0.14f, 0.02f), 0.004f);
-            m.Cylinder(M.Copper, new Vector3(-0.24f, 1.04f, 0.08f), new Vector3(-0.24f, 1.24f, 0.08f), 0.07f, 16);
-            m.Cylinder(M.Copper, new Vector3(0.24f, 1.04f, 0.08f), new Vector3(0.24f, 1.24f, 0.08f), 0.07f, 16);
+            P.Console(m, "screen_wave");
             m.Fill(root, labMeshes);
 
             var generator = root.AddComponent<NetworkGenerator>();
@@ -955,9 +971,9 @@ namespace SomethingWaits.DebugTools.Editor
             SetProperty(generator, "requiredAccess", p => p.intValue = (int)requiredAccess);
 
             var lamp = new PropMesh();
-            lamp.Cylinder(M.GlowAmber, new Vector3(0.26f, 0.72f, -0.35f), new Vector3(0.26f, 0.72f, -0.38f), 0.042f, 16, 0.005f);
+            lamp.Cylinder(M.GlowAmber, new Vector3(0.28f, 1.34f, 0.08f), new Vector3(0.28f, 1.43f, 0.08f), 0.036f, 16, 0.005f);
             var lens = lamp.Build("Testigo", root.transform, labMeshes, isStatic: false);
-            var glow = PointLight(root.transform, new Vector3(0f, 1.35f, -0.58f), new Color(1f, 0.62f, 0.18f), 1.4f, 4.5f);
+            var glow = PointLight(root.transform, new Vector3(0f, 1.55f, -0.45f), new Color(1f, 0.62f, 0.18f), 1.4f, 4.5f);
             glow.enabled = false;
             SetRef(generator, "indicatorRenderer", lens.GetComponent<Renderer>());
             SetRef(generator, "statusLight", glow);
@@ -1009,8 +1025,38 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(elevator, "leftLeaf", left);
             SetRef(elevator, "rightLeaf", right);
             SetRef(elevator, "audioSource", audio);
+            BuildElevatorAlarm(root.transform, elevator);
             SetFloat(elevator, "arrivalSeconds", 20f); // prototipo: los últimos segundos hay que aguantarlos
             return elevator;
+        }
+
+        /// <summary>Sirena y dos balizas ámbar sobre la puerta: avisan de que el ascensor viene y hay que correr.</summary>
+        private static void BuildElevatorAlarm(Transform root, NetworkElevator elevator)
+        {
+            var beacons = new List<Object>();
+            foreach (float x in new[] { -1.7f, 1.7f })
+            {
+                var mount = new PropMesh();
+                mount.Box(M.MetalDark, Vector3.zero, new Vector3(0.20f, 0.20f, 0.05f), 0.01f);
+                mount.Build("Soporte_Baliza", root, labMeshes, new Vector3(x, 2.55f, -0.175f), isStatic: false);
+                var light = PointLight(root, new Vector3(x, 2.55f, -0.30f), new Color(1f, 0.55f, 0.12f), 6f, 8f);
+                light.name = "Baliza";
+                var lens = new PropMesh();
+                lens.Sphere(M.GlowAmber, Vector3.zero, 0.075f, 14);
+                lens.Build("Lente", light.transform, labMeshes, new Vector3(0f, 0f, 0.07f), isStatic: false).GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+                light.gameObject.SetActive(false);
+                beacons.Add(light);
+            }
+            var speaker = new GameObject("Sirena").transform;
+            speaker.SetParent(root, false);
+            speaker.localPosition = new Vector3(0f, 2.9f, -0.4f);
+            var siren = AddAudio(speaker.gameObject);
+            siren.loop = true;
+            siren.volume = 0.34f;
+            siren.minDistance = 3f;
+            siren.maxDistance = 45f;
+            SetArray(elevator, "beacons", beacons.ToArray());
+            SetRef(elevator, "siren", siren);
         }
 
         // ---------------- Ambiente y sesión ----------------

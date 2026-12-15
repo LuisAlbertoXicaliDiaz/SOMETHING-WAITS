@@ -49,7 +49,9 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.IsTrue(Mission.LayoutValid, $"Distribución inválida: {Mission.LayoutErrorMessage}");
                 Assert.AreEqual(3, Mission.GeneratorsRequired);
 
+                PromptsMatchActions("al empezar");
                 yield return Use(new Vector3(2.5f, 0.05f, -25.6f), Mission.EntryConsole);
+                Assert.IsFalse(Mission.EntryConsole.IsAvailable, "Ya usada, no ofrece nada");
                 yield return Until(() => Mission.Stage == MissionStage.FindRedKeycard, 2f);
                 Assert.AreEqual(SessionPhase.InMatch, session.Phase, "Al empezar ya no entran jugadores nuevos");
                 Assert.IsTrue(Find<NetworkDoor>("Puerta_Acceso").IsOpen);
@@ -87,6 +89,8 @@ namespace SomethingWaits.Tests.PlayMode
                 yield return PickupItem(fuse);
                 yield return Until(() => Mission.Stage == MissionStage.DeliverFuse, 2f);
 
+                Assert.AreEqual("Colocar fusible", Mission.Generator.GetPrompt(), "Con el fusible encima se ofrece colocarlo");
+                PromptsMatchActions("con el fusible en la mano");
                 yield return Use(new Vector3(10.5f, 0.05f, 6.5f), Mission.Generator);
                 yield return Until(() => Mission.Stage == MissionStage.ActivateGenerators, 2f);
                 Assert.IsFalse(Inventory.CarriesObjective, "El fusible se gasta al colocarlo");
@@ -94,13 +98,19 @@ namespace SomethingWaits.Tests.PlayMode
 
                 // 4. Comprueba que exactamente 3 generadores candidatos están activos y los arranca todos.
                 var activeGens = Mission.GeneratorCandidates.Where(g => g != null && g.IsCandidateActive).ToArray();
+                PromptsMatchActions("con el fusible puesto");
+                foreach (var g in activeGens)
+                {
+                    Assert.IsTrue(g.IsAvailable, g.name);
+                    Assert.AreEqual("Encender generador", g.GetPrompt());
+                }
                 var inactiveGens = Mission.GeneratorCandidates.Where(g => g != null && !g.IsCandidateActive).ToArray();
                 Assert.AreEqual(3, activeGens.Length, "El host debe activar exactamente 3 generadores");
                 Assert.GreaterOrEqual(inactiveGens.Length, 1, "Debe haber candidatos inactivos");
 
                 // Un generador inactivo no puede arrancarse.
                 yield return TeleportLocal(NearInteractable(inactiveGens[0]));
-                Assert.AreEqual(InteractionResult.NotAllowed, inactiveGens[0].ServerTryInteract(LocalClientId));
+                Assert.AreNotEqual(InteractionResult.Ok, inactiveGens[0].ServerTryInteract(LocalClientId));
 
                 // Sin los 3 generadores, Contención y Extracción siguen sin energía.
                 yield return TeleportLocal(new Vector3(14f, 0.05f, 24.4f));
@@ -109,9 +119,12 @@ namespace SomethingWaits.Tests.PlayMode
                 for (int i = 0; i < activeGens.Length; i++)
                 {
                     yield return Use(NearInteractable(activeGens[i]), activeGens[i]);
+                    Assert.IsFalse(activeGens[i].IsAvailable, "Arrancado, no ofrece nada");
                 }
                 yield return Until(() => Mission.Stage == MissionStage.ActivateExtraction, 8f);
                 Assert.IsTrue(Mission.IsPowered, "La luz y la energía se restauran al activar los 3 generadores");
+
+                PromptsMatchActions("con la luz de vuelta");
 
                 // 5. Cruza Contención, llama al ascensor y escapa.
                 yield return Use(new Vector3(0f, 0.05f, 12.8f), Find<NetworkDoor>("Puerta_Contencion"));
@@ -150,7 +163,7 @@ namespace SomethingWaits.Tests.PlayMode
 
             var candidates = LabMission.CollectGeneratorCandidates(Mission.GeneratorCandidates, out int nulls);
             Assert.Zero(nulls);
-            Assert.AreEqual(6, candidates.Count);
+            Assert.GreaterOrEqual(candidates.Select(c => c.Zone).Distinct().Count(), 12, "Salas donde puede tocar un generador");
 
             var itemSpecs = new List<MissionItemSpec>();
             for (int i = 0; i < scatter.Items.Count; i++)
@@ -161,23 +174,148 @@ namespace SomethingWaits.Tests.PlayMode
             }
             var spotCandidates = scatter.Spots.Select((s, i) => new SpotCandidate(
                 string.IsNullOrEmpty(s.Id) ? $"{s.Zone}_{i}" : s.Id,
-                s.Zone, s.Floor, s.Surface, s.Position, s.RequiredAccess, s.AllowedRoles, s.NearGenerator)).ToList();
+                s.Zone, s.Floor, s.Surface, s.Position, scatter.AccessOf(s.Zone, s.RequiredAccess), s.AllowedRoles, s.NearGenerator)).ToList();
 
             var rules = MissionLayoutRules.Default;
             var redZones = new HashSet<string>();
             var genMasks = new HashSet<int>();
-            for (int seed = 10; seed < 40; seed++)
+            for (int seed = 10; seed < 310; seed++)
             {
                 var res = MissionLayoutPlan.Generate(itemSpecs, spotCandidates, candidates, rules, seed);
                 Assert.IsTrue(res.IsValid, $"Semilla {seed} falló en Lab_01 real: {res.ErrorMessage}");
                 Assert.AreEqual(3, res.ActiveGeneratorIndices.Length);
                 Assert.IsTrue(LabMission.MaskMatchesNonNullCandidates(Mission.GeneratorCandidates, res.ActiveGeneratorMask, 3));
+                int crowbar = itemSpecs.FindIndex(x => x.Role == MissionItemRole.Crowbar);
+                Assert.AreNotEqual("Criogenia", spotCandidates[res.ItemSpotIndices[crowbar]].Zone, $"Semilla {seed}: la palanca quedaría encerrada tras su propia puerta");
                 int redIdx = itemSpecs.FindIndex(x => x.Role == MissionItemRole.RedKeycard);
                 redZones.Add(spotCandidates[res.ItemSpotIndices[redIdx]].Zone);
                 genMasks.Add(res.ActiveGeneratorMask);
             }
             Assert.GreaterOrEqual(redZones.Count, 3, "La tarjeta roja debe variar de sala entre semillas");
             Assert.GreaterOrEqual(genMasks.Count, 4, "Los 3 generadores activos deben variar entre partidas");
+        }
+
+        /// <summary>Ninguna máquina de la misión se deja apuntar si pulsar no puede hacer nada.</summary>
+        private void PromptsMatchActions(string when)
+        {
+            bool fuse = Mission.Generator.HasFuse;
+            Assert.AreEqual(!fuse, Mission.Generator.IsAvailable, $"El panel central solo acepta el fusible ({when})");
+            if (!fuse) Assert.AreEqual(Inventory.CarriesObjective ? "Colocar fusible" : "Requiere: Fusible", Mission.Generator.GetPrompt(), when);
+            foreach (var g in Mission.GeneratorCandidates)
+            {
+                Assert.AreEqual(g.IsCandidateActive && (!fuse || g.State == GeneratorState.Off), g.IsAvailable, $"{g.name} ({when})");
+                if (g.IsAvailable) Assert.AreEqual(fuse ? "Encender generador" : "Sin energía: arranca el generador", g.GetPrompt(), $"{g.name} ({when})");
+            }
+            foreach (var console in Mission.Systems)
+            {
+                Assert.IsFalse(console.IsAvailable, $"{console.name} no hace nada en esta misión ({when})");
+                Assert.AreNotEqual(InteractionResult.Ok, console.ServerTryInteract(LocalClientId));
+            }
+        }
+
+        /// <summary>Los generadores son las consolas con pantalla: de frente y mirándolas, se ofrecen y arrancan. Todas, salgan o no elegidas.</summary>
+        [UnityTest]
+        public IEnumerator EveryGeneratorConsoleCanBeAimedAtAndStarted()
+        {
+            yield return WaitGrounded();
+            Assert.GreaterOrEqual(Mission.GeneratorCandidates.Length, 20);
+            Assert.IsEmpty(Mission.Systems, "No quedan consolas de la misión antigua");
+            foreach (var g in Mission.GeneratorCandidates) g.ServerSetCandidateActive(true);
+            var interactor = player.GetComponent<PlayerInteractor>();
+            var eyes = (Transform)typeof(PlayerInteractor).GetField("viewPoint", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(interactor);
+            foreach (var g in Mission.GeneratorCandidates)
+            {
+                yield return TeleportLocal(g.transform.position - g.transform.forward * 1.3f + Vector3.up * 0.05f);
+                yield return new WaitForSeconds(0.4f);
+                eyes.LookAt(g.transform.position + Vector3.up * 1.1f);
+                Assert.AreEqual(g, interactor.FindTarget(), $"Sin fusible también se apunta a {g.name}");
+                Assert.AreEqual("Sin energía: arranca el generador", g.GetPrompt());
+                Assert.AreEqual(InteractionResult.MissingFuse, g.ServerTryInteract(LocalClientId), g.name);
+            }
+            Mission.Generator.ServerInstallFuse();
+            foreach (var g in Mission.GeneratorCandidates) g.ServerEnableByExternalFuse();
+            foreach (var g in Mission.GeneratorCandidates)
+            {
+                yield return TeleportLocal(g.transform.position - g.transform.forward * 1.3f + Vector3.up * 0.05f);
+                yield return new WaitForSeconds(0.4f);
+                eyes.LookAt(g.transform.position + Vector3.up * 1.1f);
+                Assert.AreEqual(g, interactor.FindTarget(), $"Se apunta a {g.name}");
+                Assert.AreEqual("Encender generador", g.GetPrompt());
+                Assert.AreEqual(InteractionResult.Ok, g.ServerTryInteract(LocalClientId), g.name);
+                yield return Until(() => g.IsPowered, g.StartupSeconds + 1f);
+                eyes.LookAt(g.transform.position + Vector3.up * 1.1f);
+                Assert.AreNotEqual(g, interactor.FindTarget(), "En marcha, ya no ofrece nada");
+            }
+        }
+
+        /// <summary>Las consolas cambian de sitio en cada partida: en ninguno se meten dentro de otra cosa ni quedan separadas de la pared.</summary>
+        [UnityTest]
+        public IEnumerator NoGeneratorConsoleOverlapsAnything()
+        {
+            yield return WaitGrounded();
+            foreach (var g in Mission.GeneratorCandidates) g.ServerSetCandidateActive(true);
+            yield return Frames(3);
+            var bad = new List<string>();
+            foreach (var g in Mission.GeneratorCandidates)
+            {
+                var t = g.transform;
+                foreach (var c in Physics.OverlapBox(t.position + Vector3.up * 0.75f, new Vector3(0.37f, 0.65f, 0.26f), t.rotation, ~0, QueryTriggerInteraction.Ignore))
+                    if (!c.transform.IsChildOf(t)) bad.Add($"{g.name} toca {c.name}");
+                foreach (float side in new[] { -0.3f, 0f, 0.3f })
+                    if (!Physics.Raycast(t.position + Vector3.up * 1.6f + t.right * side, t.forward, 0.4f, ~0, QueryTriggerInteraction.Ignore)) bad.Add($"{g.name} no tiene pared detrás");
+            }
+            Assert.IsEmpty(bad, string.Join("\n", bad));
+        }
+
+        /// <summary>De pie al final del camino, el objeto queda al alcance de la mano y a la vista.</summary>
+        private bool InReach(GridNavigator map, Vector3 from, Vector3 at)
+        {
+            if (map.CanReach(from, at, 1.4f)) return true;
+            Vector3 top = at + Vector3.up * 0.12f;
+            for (float x = -2.4f; x <= 2.4f; x += 0.4f)
+                for (float z = -2.4f; z <= 2.4f; z += 0.4f)
+                {
+                    var path = map.FindPath(from, new Vector3(at.x + x, from.y, at.z + z), 0.2f);
+                    if (path == null) continue;
+                    Vector3 eyes = path[^1].point + Vector3.up * (path[^1].crouch ? 1f : 1.6f);
+                    if (Vector3.Distance(eyes, top) <= player.GetComponent<PlayerInteractor>().Range && !Physics.Linecast(eyes, top, ~0, QueryTriggerInteraction.Ignore)) return true;
+                }
+            return false;
+        }
+
+        /// <summary>
+        /// El reparto garantiza una ruta suponiendo qué hace falta para entrar en cada sala. Aquí se comprueba con las puertas reales
+        /// que, llevando justo eso y sin luz, se llega a pie a cada sitio y a cada generador.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator RealDoorsMatchTheAccessThePlanAssumes()
+        {
+            yield return WaitGrounded();
+            var area = new Rect(-21f, -33f, 58f, 63f);
+            Vector3 spawn = new(0f, 0f, -28.4f), south = new(10.4f, 4f, -22.3f);
+            var scatter = Object.FindAnyObjectByType<ItemScatter>();
+            var places = scatter.Spots.Where(s => !scatter.IsUnused(s.Id)).Select(s => (s.Zone, s.Position, Access: scatter.AccessOf(s.Zone, s.RequiredAccess)))
+                .Concat(Mission.GeneratorCandidates.Select(g => (Zone: g.name, g.transform.position, Access: scatter.AccessOf(g.ZoneName, g.RequiredAccess) & ~MissionAccessFlags.FuseInstalled))).ToArray();
+            static MissionAccessFlags Needs(NetworkDoor door)
+            {
+                var access = MissionAccessFlags.None;
+                if (!door.TryGetComponent(out KeyLock keys)) return access;
+                foreach (var item in keys.AdditionalKeys.Append(keys.Key)) if (item != null) access |= MissionItemSpec.DefaultGrants(item.EffectiveRole);
+                Assert.AreNotEqual(MissionAccessFlags.None, access, $"{door.name} pide algo que existe");
+                Assert.IsFalse(keys.ConsumeKey, $"{door.name} no gasta lo que otra puerta puede necesitar");
+                return access;
+            }
+            var lost = new List<string>();
+            foreach (var group in places.GroupBy(p => p.Access))
+            {
+                bool Passable(NetworkDoor d) => d.HasPower && (!d.IsLocked || (d.GetComponent<KeyLock>() != null && (Needs(d) & ~group.Key) == 0));
+                var low = new GridNavigator(area, Passable);
+                var high = new GridNavigator(area, Passable, 4f);
+                Assert.IsTrue(low.CanReach(spawn, new Vector3(7.5f, 0f, -22.4f), 0.6f), "La escalera siempre es accesible");
+                foreach (var (zone, at, _) in group)
+                    if (!(at.y > 2.5f ? InReach(high, south, at) : InReach(low, spawn, at))) lost.Add($"con [{group.Key}] no se llega a {zone} {at}");
+            }
+            Assert.IsEmpty(lost, string.Join("\n", lost));
         }
 
         [UnityTest]
@@ -209,7 +347,7 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.IsTrue(above.CanReach(south, at, 0.6f), $"No se llega a {name}");
             foreach (var target in Object.FindObjectsByType<NetworkInteractable>())
                 if (target is not NetworkDoor && target.transform.position.y > 3.9f) Assert.IsTrue(above.CanReach(south, target.transform.position, 1.6f), $"No se llega a {target.name}");
-            Assert.IsFalse(new GridNavigator(area, d => d.name != "Puerta_Alta_Direccion", 4f).CanReach(south, new Vector3(25f, 4f, 5.4f), 0.6f), "Dirección solo se abre con la llave");
+            Assert.IsFalse(new GridNavigator(area, d => !d.name.StartsWith("Puerta_Alta_Direccion"), 4f).CanReach(south, new Vector3(25f, 4f, 5.4f), 0.6f), "Dirección solo se abre con la llave");
 
             // Sin energía, contención está cerrada; el resto tiene rutas alternativas.
             var dark = new GridNavigator(area, d => d.HasPower);

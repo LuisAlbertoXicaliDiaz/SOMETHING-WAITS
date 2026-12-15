@@ -28,6 +28,7 @@ namespace SomethingWaits.Creatures.Guest
         private Vector3 rumor, lastSeenAt, heading, suspect, lookFrom;
         private int roamIndex = -1;
         private bool arrivedAtPlace;
+        private float ambush;
 
         public GuestBrain(GuestDefinition definition, CreatureHabitat habitat, int seed)
         {
@@ -36,7 +37,7 @@ namespace SomethingWaits.Creatures.Guest
             random = new System.Random(seed);
             lastVisit = new float[habitat.Rounds.Count];
             for (int i = 0; i < lastVisit.Length; i++) lastVisit[i] = -60f - 60f * (float)random.NextDouble();
-            InitAdaptation(d, habitat);
+            InitAdaptation(d, habitat, seed);
         }
 
         /// <summary>Sitios que le quedan por registrar (depuración y pruebas).</summary>
@@ -47,7 +48,7 @@ namespace SomethingWaits.Creatures.Guest
         {
             foreach (var n in noises)
                 if (clock - n.time <= d.NoiseMemorySeconds && (n.at - spot).sqrMagnitude <= d.ClueRadius * d.ClueRadius) return true;
-            return Adaptation != null && Adaptation.HasHideoutEvidence(spot);
+            return Patterns.Suspects(spot) || (Adaptation != null && Adaptation.HasHideoutEvidence(spot));
         }
 
         protected override void Think(float dt, in Percepts p)
@@ -139,6 +140,8 @@ namespace SomethingWaits.Creatures.Guest
                 arrivedAtPlace = true;
                 Speed = 0f;
                 looking = Mathf.Lerp(d.LookAroundSeconds.x, d.LookAroundSeconds.y, (float)random.NextDouble());
+                if (ambush > 0f) looking = ambush; // no registra: espera
+                ambush = 0f;
                 lookFrom = p.Self;
                 pause = 0f;
             }
@@ -182,6 +185,7 @@ namespace SomethingWaits.Creatures.Guest
                 Strike(p.HiddenShowsLight ? "ve luz dentro" : "el ruido venía de aquí");
                 return;
             }
+            Patterns.NoteEmpty(Goal);
             NextPlace(p);
         }
 
@@ -259,6 +263,13 @@ namespace SomethingWaits.Creatures.Guest
             {
                 Enter(CreatureState.Listen, "cree ver a alguien");
                 suspect = p.PreyPosition;
+                Facing = suspect;
+                Speed = 0f;
+            }
+            else if (p.LightFrom.HasValue)
+            {
+                Enter(CreatureState.Listen, "la están alumbrando");
+                suspect = p.LightFrom.Value;
                 Facing = suspect;
                 Speed = 0f;
             }
@@ -346,9 +357,25 @@ namespace SomethingWaits.Creatures.Guest
                 best = k;
                 pick = r;
             }
+            var tactic = Patterns.Choose(lastSeenAt, d.SearchRadius, out var where);
+            if (tactic == HuntTactic.CutOff) pick = where;
             Plan(lastSeenAt);
+            if (tactic == HuntTactic.Ambush)
+            {
+                plan.Insert(0, new Place { At = where });
+                NextPlace(p, "les espera donde más pasan");
+                ambush = Patterns.AmbushSeconds();
+                return;
+            }
+            if (tactic == HuntTactic.Hideouts)
+            {
+                plan.RemoveAll(x => (x.At - where).sqrMagnitude < 0.25f);
+                plan.Insert(0, new Place { At = where, IsHideout = true });
+                NextPlace(p, "recuerda dónde se esconden");
+                return;
+            }
             if (pick.HasValue) plan.Insert(plan.Count > 0 && plan[0].IsHideout ? 1 : 0, new Place { At = pick.Value });
-            NextPlace(p, "la pierde de vista y le corta el paso");
+            NextPlace(p, tactic == HuntTactic.CutOff ? "se adelanta: siempre salen por ahí" : "la pierde de vista y le corta el paso");
         }
 
         private void Lost(Vector3 around, string reason)
@@ -416,6 +443,7 @@ namespace SomethingWaits.Creatures.Guest
             Facing = null;
             Speed = d.SearchSpeed;
             arrivedAtPlace = false;
+            ambush = 0f;
         }
 
         private void Remember(Vector3 at)
@@ -450,7 +478,7 @@ namespace SomethingWaits.Creatures.Guest
             {
                 if (i == roamIndex && habitat.Rounds.Count > 1) continue;
                 Vector3 at = habitat.Rounds[i];
-                float score = Mathf.Min(120f, clock - lastVisit[i]) - Vector3.Distance(at, p.Self) * 1.6f + (float)random.NextDouble() * 25f;
+                float score = Mathf.Min(120f, clock - lastVisit[i]) - Vector3.Distance(at, p.Self) * 1.6f + (float)random.NextDouble() * 25f + Patterns.RoamBonus(at);
                 if (warm) score -= Vector3.Distance(at, rumor) * 3f;
                 if (score <= bestScore) continue;
                 bestScore = score;

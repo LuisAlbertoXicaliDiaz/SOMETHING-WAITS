@@ -13,22 +13,22 @@ namespace SomethingWaits.Creatures.Tracker
         private static AudioClip sniff, breath, rattle, hiss, hit, bang, step, claws, duct, surge;
 
         /// <summary>Olfateo: aire corto y húmedo, muy bajo. Bucle.</summary>
-        public static AudioClip Sniff => sniff ??= ProceduralSounds.Soft("tracker_sniff", 3.0f, 0.5f, 1100f, ProceduralSounds.Filtered(0.16f, t =>
+        public static AudioClip Sniff => ProceduralSounds.Ensure(ref sniff, () => ProceduralSounds.Soft("tracker_sniff", 3.0f, 0.5f, 1100f, ProceduralSounds.Filtered(0.16f, t =>
         {
             float a = 0f;
             foreach (float s in new[] { 0.10f, 0.36f, 0.60f, 1.70f }) a += Burst(t - s, 0.22f);
             return a + Burst(t - 2.1f, 0.75f) * 0.6f;
-        }));
+        })));
 
         /// <summary>Respiración lenta y mojada. Bucle.</summary>
-        public static AudioClip Breath => breath ??= ProceduralSounds.Soft("tracker_breath", 4.4f, 0.6f, 780f, ProceduralSounds.Filtered(0.07f,
+        public static AudioClip Breath => ProceduralSounds.Ensure(ref breath, () => ProceduralSounds.Soft("tracker_breath", 4.4f, 0.6f, 780f, ProceduralSounds.Filtered(0.07f,
             t => Burst(t - 0.2f, 1.5f) * 1.1f + Burst(t - 2.1f, 2.0f) * 1.7f,
-            t => Croak(t, 11f) * Burst(t - 2.1f, 2.0f) * 0.10f));
+            t => Croak(t, 11f) * Burst(t - 2.1f, 2.0f) * 0.10f)));
 
         /// <summary>Estertor: chasquidos lentos de garganta que se apagan. Es lo que delata que está cerca.</summary>
-        public static AudioClip Rattle => rattle ??= ProceduralSounds.Soft("tracker_rattle", 2.6f, 0.6f, 950f, ProceduralSounds.Filtered(0.05f,
+        public static AudioClip Rattle => ProceduralSounds.Ensure(ref rattle, () => ProceduralSounds.Soft("tracker_rattle", 2.6f, 0.6f, 950f, ProceduralSounds.Filtered(0.05f,
             t => Burst(t, 2.6f) * 0.7f,
-            t => Croak(t, Mathf.Lerp(15f, 7f, t / 2.6f)) * Mathf.Min(1f, t * 3f) * (1f - t / 2.6f)));
+            t => Croak(t, Mathf.Lerp(15f, 7f, t / 2.6f)) * Mathf.Min(1f, t * 3f) * (1f - t / 2.6f))));
 
         /// <summary>Rugido de garganta, persiguiendo.</summary>
         public static AudioClip Growl => SoundFiles.Get("rastreador_rugido");
@@ -36,35 +36,35 @@ namespace SomethingWaits.Creatures.Tracker
         /// <summary>Aviso antes de lanzarse: un rugido largo. Se oye desde lejos.</summary>
         public static AudioClip Screech => SoundFiles.Get("rastreador_aviso");
 
-        public static AudioClip Hiss => hiss ??= ProceduralSounds.Soft("tracker_hiss", 0.6f, 0.5f, 1500f, ProceduralSounds.Filtered(0.25f, t => Burst(t, 0.6f)));
+        public static AudioClip Hiss => ProceduralSounds.Ensure(ref hiss, () => ProceduralSounds.Soft("tracker_hiss", 0.6f, 0.5f, 1500f, ProceduralSounds.Filtered(0.25f, t => Burst(t, 0.6f))));
 
-        public static AudioClip Hit => hit ??= ProceduralSounds.Soft("tracker_hit", 0.5f, 0.85f, 600f, ProceduralSounds.Filtered(0.20f,
-            t => Mathf.Exp(-t * 24f) * 1.4f, t => Mathf.Sin(Tau * (78f - 60f * t) * t) * Mathf.Exp(-t * 10f)));
+        public static AudioClip Hit => ProceduralSounds.Ensure(ref hit, () => ProceduralSounds.Soft("tracker_hit", 0.5f, 0.85f, 600f, ProceduralSounds.Filtered(0.20f,
+            t => Mathf.Exp(-t * 24f) * 1.4f, t => Mathf.Sin(Tau * (78f - 60f * t) * t) * Mathf.Exp(-t * 10f))));
 
         /// <summary>Golpe contra una puerta cerrada: sordo, de cuerpo.</summary>
-        public static AudioClip Bang => bang ??= ProceduralSounds.Soft("tracker_bang", 0.9f, 0.8f, 520f, ProceduralSounds.Filtered(0.15f,
+        public static AudioClip Bang => ProceduralSounds.Ensure(ref bang, () => ProceduralSounds.Soft("tracker_bang", 0.9f, 0.8f, 520f, ProceduralSounds.Filtered(0.15f,
             t => Mathf.Exp(-t * 30f) * 1.6f,
-            t => (Mathf.Sin(Tau * 58f * t) * 0.8f + Mathf.Sin(Tau * 131f * t) * 0.2f) * Mathf.Exp(-t * 7f)));
+            t => (Mathf.Sin(Tau * 58f * t) * 0.8f + Mathf.Sin(Tau * 131f * t) * 0.2f) * Mathf.Exp(-t * 7f))));
 
-        public static AudioClip Step => step ??= ProceduralSounds.Soft("tracker_step", 0.22f, 0.5f, 360f, ProceduralSounds.Filtered(0.10f,
-            t => Mathf.Exp(-t * 32f), t => Mathf.Sin(Tau * 47f * t) * Mathf.Exp(-t * 26f) * 0.5f));
+        public static AudioClip Step => ProceduralSounds.Ensure(ref step, () => ProceduralSounds.Soft("tracker_step", 0.22f, 0.5f, 360f, ProceduralSounds.Filtered(0.10f,
+            t => Mathf.Exp(-t * 32f), t => Mathf.Sin(Tau * 47f * t) * Mathf.Exp(-t * 26f) * 0.5f)));
 
-        public static AudioClip Claws => claws ??= ProceduralSounds.Soft("tracker_claws", 0.10f, 0.35f, 2200f, (t, i) =>
+        public static AudioClip Claws => ProceduralSounds.Ensure(ref claws, () => ProceduralSounds.Soft("tracker_claws", 0.10f, 0.35f, 2200f, (t, i) =>
         {
             float a = 0f;
             foreach (float s in new[] { 0f, 0.021f, 0.037f, 0.060f })
                 if (t >= s) a += Mathf.Exp(-(t - s) * 260f) * (ProceduralSounds.Noise(i) * 0.5f + Mathf.Sin(Tau * (1100f + s * 5000f) * t) * 0.3f);
             return a;
-        }, 0.001f);
+        }, 0.001f));
 
         /// <summary>Se arrastra por dentro de los conductos.</summary>
-        public static AudioClip Duct => duct ??= ProceduralSounds.Soft("tracker_duct", 2.4f, 0.65f, 700f, ProceduralSounds.Filtered(0.10f,
+        public static AudioClip Duct => ProceduralSounds.Ensure(ref duct, () => ProceduralSounds.Soft("tracker_duct", 2.4f, 0.65f, 700f, ProceduralSounds.Filtered(0.10f,
             t => Burst(Mathf.Repeat(t, 0.8f), 0.8f) * 1.2f,
-            t => Mathf.Sin(Tau * (104f + 9f * Mathf.Sin(t * 5f)) * t) * 0.22f * Burst(Mathf.Repeat(t + 0.2f, 0.8f), 0.5f)), 0.05f);
+            t => Mathf.Sin(Tau * (104f + 9f * Mathf.Sin(t * 5f)) * t) * 0.22f * Burst(Mathf.Repeat(t + 0.2f, 0.8f), 0.5f)), 0.05f));
 
         /// <summary>Las luces ceden: zumbido eléctrico que se hunde.</summary>
-        public static AudioClip Surge => surge ??= ProceduralSounds.Soft("tracker_surge", 1.6f, 0.55f, 800f, (t, i) =>
-            (Saw(t * (100f - 26f * t)) * 0.4f + ProceduralSounds.Noise(i) * 0.25f * (Mathf.Sin(Tau * 31f * t) > 0.4f ? 1f : 0.1f)) * Mathf.Min(1f, t * 8f) * Mathf.Pow(1f - t / 1.6f, 1.5f), 0.03f);
+        public static AudioClip Surge => ProceduralSounds.Ensure(ref surge, () => ProceduralSounds.Soft("tracker_surge", 1.6f, 0.55f, 800f, (t, i) =>
+            (Saw(t * (100f - 26f * t)) * 0.4f + ProceduralSounds.Noise(i) * 0.25f * (Mathf.Sin(Tau * 31f * t) > 0.4f ? 1f : 0.1f)) * Mathf.Min(1f, t * 8f) * Mathf.Pow(1f - t / 1.6f, 1.5f), 0.03f));
 
         /// <summary>Al alcanzarte, justo antes del negro.</summary>
         public static AudioClip Roar => SoundFiles.Get("rastreador_captura_golpe");

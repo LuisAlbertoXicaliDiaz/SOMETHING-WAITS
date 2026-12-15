@@ -33,9 +33,15 @@ MonoBehaviour:
     Intensity: 5
   - Type: 10
     Intensity: 6
+  - Type: 11
+    Intensity: 42
+  - Type: 12
+    Intensity: 30
   WalkStepInterval: 0.5
   RunStepInterval: 0.35
   CrouchStepInterval: 0.8
   MinStepSpeed: 0.5
+  DebrisWalkFactor: 0.7
+  DebrisCrouchFactor: 0.1
   LogCapacity: 256
   RangePerIntensityPoint: 0.6

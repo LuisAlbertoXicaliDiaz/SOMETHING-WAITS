@@ -521,7 +521,7 @@ namespace SomethingWaits.UI
         /// Entrada de menú de terror sin cajas ni recuadros: solo tipografía Special Elite sobre la oscuridad,
         /// con resplandor cálido suave al seleccionar o pasar el ratón.
         /// </summary>
-        public static bool MenuItem(Rect r, string text, bool selected = false, bool enabled = true)
+        public static bool MenuItem(Rect r, string text, bool selected = false, bool enabled = true, float size = 27f)
         {
             int index = menuIndex++;
             bool focused = menuCount > 0 && index == menuFocus;
@@ -553,7 +553,7 @@ namespace SomethingWaits.UI
                 ? TextMuted
                 : Color.Lerp(new Color(Text.r, Text.g, Text.b, 0.76f), new Color(1f, 0.87f, 0.62f, 1f), blend);
             float indent = S(8f + 10f * blend);
-            Shadowed(new Rect(r.x + indent, r.y, r.width - indent, r.height), text, Label(27f, c, TextAnchor.MiddleLeft, Weight.Display));
+            Shadowed(new Rect(r.x + indent, r.y, r.width - indent, r.height), text, Label(size, c, TextAnchor.MiddleLeft, Weight.Display));
 
             bool clicked = enabled && GUI.Button(r, GUIContent.none, GUIStyle.none);
             bool submit = (ControlInput.SubmitPressed || (Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter))) && submitFrame != Time.frameCount;

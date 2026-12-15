@@ -13,6 +13,8 @@ namespace SomethingWaits.Creatures.Core
 
         /// <summary>Corre en línea recta y tiene una pared o un hueco justo delante.</summary>
         public bool Blocked;
+        /// <summary>Ve a la presa, pero hay un mueble, un hueco o una puerta cerrada entre las dos: en línea recta no llega.</summary>
+        public bool LaneBlocked;
         /// <summary>Hay corriente en el edificio: la nota en las paredes.</summary>
         public bool Powered;
 
@@ -25,6 +27,8 @@ namespace SomethingWaits.Creatures.Core
         public float PreyDistance;
         /// <summary>Una linterna la está alumbrando: sabe que la han visto.</summary>
         public bool InLight;
+        /// <summary>De dónde viene esa luz. No dice quién la lleva.</summary>
+        public Vector3? LightFrom;
         /// <summary>Alguien la tiene a la vista. Solo lo notan las criaturas a las que les importa.</summary>
         public bool Observed;
         public float ObserverDistance;

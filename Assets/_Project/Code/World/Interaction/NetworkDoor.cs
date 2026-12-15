@@ -33,7 +33,7 @@ namespace SomethingWaits.World
         private Vector3 firstClosed, secondClosed;
         private float openness;
         private ILockPromptProvider lockPrompt;
-        private static readonly Collider[] OverlapBuffer = new Collider[8];
+        private static readonly Collider[] OverlapBuffer = new Collider[32];
         private static readonly List<NetworkDoor> Spawned = new();
 
         /// <summary>Puertas activas en la partida.</summary>
@@ -45,10 +45,15 @@ namespace SomethingWaits.World
         public bool CreatureCanClose => !remoteControlled && HasPower && !IsLocked;
 
         public bool IsOpen => isOpen.Value;
+        /// <summary>Abierta y con la hoja ya quieta.</summary>
+        public bool IsFullyOpen => isOpen.Value && openness >= 1f;
         /// <summary>El último movimiento fue cuidadoso (agachado): giro lento y estímulo "puerta lenta".</summary>
         public bool MovedSlowly => movedSlowly.Value;
         public override bool IsLocked => isLocked.Value;
         public Vector2 DoorSize => doorSize;
+        /// <summary>Bisagra de la hoja (puertas batientes) y cuánto gira al abrirse; 0 si es corredera.</summary>
+        public Transform Hinge => hinge;
+        public float SwingAngle => slideDistance > 0f ? 0f : openAngle;
 
         protected override void Awake()
         {
@@ -147,7 +152,7 @@ namespace SomethingWaits.World
         public bool IsDoorwayOccupied()
         {
             Vector3 center = transform.TransformPoint(new Vector3(doorSize.x * 0.5f, doorSize.y * 0.5f, 0f));
-            Vector3 half = new Vector3(doorSize.x * 0.5f, doorSize.y * 0.5f, 0.45f);
+            Vector3 half = new Vector3(doorSize.x * 0.5f + 0.1f, doorSize.y * 0.5f, 0.65f);
             int n = Physics.OverlapBoxNonAlloc(center, half, OverlapBuffer, transform.rotation, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {

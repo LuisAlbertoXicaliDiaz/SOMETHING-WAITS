@@ -438,6 +438,7 @@ namespace SomethingWaits.DebugTools.Editor
             {
                 var mesh = ToMesh(go.name, out var materials);
                 AssetDatabase.AddObjectToAsset(mesh, container);
+                EditorUtility.SetDirty(container);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 go.AddComponent<MeshRenderer>().sharedMaterials = materials;
             }

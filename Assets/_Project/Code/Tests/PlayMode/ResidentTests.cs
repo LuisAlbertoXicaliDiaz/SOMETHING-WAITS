@@ -1,8 +1,10 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using SomethingWaits.Creatures.Core;
 using SomethingWaits.Creatures.Resident;
+using SomethingWaits.Missions;
 using SomethingWaits.Players;
 using SomethingWaits.World;
 using UnityEngine;
@@ -51,6 +53,78 @@ namespace SomethingWaits.Tests.PlayMode
             yield return Until(() => agent.State == CreatureState.Retreat, 3f, "Se vuelve a su sitio");
         }
 
+        private IEnumerator StartMissionWithFuse()
+        {
+            var mission = LabMission.Instance;
+            yield return TeleportLocal(new Vector3(2.5f, 0.05f, -25.6f));
+            Assert.AreEqual(InteractionResult.Ok, mission.EntryConsole.ServerTryInteract(LocalClientId));
+            mission.Generator.ServerInstallFuse();
+            yield return Frames(3);
+        }
+
+        private static NetworkGenerator[] Chosen() => LabMission.Instance.GeneratorCandidates.Where(g => g.IsCandidateActive).ToArray();
+
+        [UnityTest]
+        public IEnumerator OnlyTheWholeMissionPowerCalmsIt()
+        {
+            yield return WaitGrounded();
+            yield return StartMissionWithFuse();
+            yield return TeleportLocal(new Vector3(3f, 0.05f, -31f));
+            var agent = Spawn(new Vector3(0f, 0f, 2f), 0f);
+            var brain = (ResidentBrain)agent.Brain;
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsFalse(agent.NoticesPower);
+            var chosen = Chosen();
+            Assert.AreEqual(3, chosen.Length);
+            for (int i = 0; i < 2; i++)
+            {
+                chosen[i].ServerForcePowered();
+                yield return new WaitForSeconds(0.4f);
+                Assert.IsTrue(chosen[i].IsPowered);
+                Assert.IsFalse(agent.NoticesPower, $"Con {i + 1} de 3 generadores aún no hay luz");
+            }
+            float before = brain.Radius;
+            chosen[2].ServerForcePowered();
+            yield return Until(() => LabMission.Instance.IsPowered, 2f, "La misión restaura la luz");
+            yield return Until(() => agent.NoticesPower, 1f, "El Residente nota la luz de la misión");
+            Assert.Less(brain.Radius, before * 0.8f, "Con luz, su zona encoge");
+        }
+
+        [UnityTest]
+        public IEnumerator ItsBodyShowsFromSpawnToAttack([Values(false, true)] bool powered)
+        {
+            yield return WaitGrounded();
+            yield return StartMissionWithFuse();
+            if (powered)
+            {
+                foreach (var g in Chosen()) g.ServerForcePowered();
+                yield return Until(() => LabMission.Instance.IsPowered, 2f, "La misión restaura la luz");
+            }
+            yield return TeleportLocal(new Vector3(3f, 0.05f, -31f));
+            var agent = Spawn(new Vector3(0f, 0f, -6f), 0f);
+            var seen = new HashSet<CreatureState>();
+            void Check()
+            {
+                seen.Add(agent.State);
+                var skin = agent.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                string when = $"{agent.State}, {(powered ? "con" : "sin")} luz";
+                Assert.IsTrue(skin.sharedMesh != null && skin.sharedMesh.vertexCount > 1000, $"Tiene malla ({when})");
+                Assert.IsTrue(skin.enabled && skin.gameObject.activeInHierarchy && !skin.forceRenderingOff, $"Se dibuja ({when})");
+                Assert.IsTrue(skin.sharedMaterials.Length > 0 && skin.sharedMaterials.All(m => m != null), $"Tiene materiales ({when})");
+                Assert.AreNotEqual(0, player.GetComponent<PlayerCameraRig>().PlayerCamera.cullingMask & (1 << skin.gameObject.layer), $"La cámara ve su capa ({when})");
+                Assert.Less(Vector3.Distance(skin.bounds.center, agent.transform.position), 2.5f, $"El cuerpo está donde está la criatura ({when})");
+            }
+            float end = Time.time + 1f;
+            while (Time.time < end) { Check(); yield return null; }
+            Assert.AreEqual(powered, agent.NoticesPower);
+            yield return TeleportLocal(new Vector3(0f, 0.05f, 1f));
+            var vitals = player.GetComponent<PlayerVitals>();
+            end = Time.time + 20f;
+            while (!vitals.IsDowned && Time.time < end) { Check(); yield return null; }
+            Assert.IsTrue(vitals.IsDowned, agent.Brain.Reason);
+            CollectionAssert.IsSubsetOf(new[] { CreatureState.Alert, CreatureState.Chase, CreatureState.Attack }, seen);
+        }
+
         [UnityTest]
         public IEnumerator SteppingBackAvoidsTheBlow()
         {
@@ -66,6 +140,20 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.AreEqual(CreatureState.Recover, agent.State, "El puño se le queda clavado");
         }
 
+        /// <summary>Partida del usuario (2026-12-14): lo tenía delante, alumbrándolo, y no hacía nada.</summary>
+        [UnityTest]
+        public IEnumerator ATorchOnItsBackWakesIt()
+        {
+            yield return WaitGrounded();
+            yield return TeleportLocal(new Vector3(0f, 0.05f, 1f));
+            var agent = Spawn(new Vector3(0f, 0f, -5f), 180f);
+            player.transform.rotation = Quaternion.LookRotation(Vector3.back);
+            yield return new WaitForSeconds(0.5f);
+            agent.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            if (!player.GetComponent<PlayerFlashlight>().IsOn) player.GetComponent<PlayerFlashlight>().ServerUse();
+            yield return Until(() => agent.State is CreatureState.Alert or CreatureState.Chase or CreatureState.Attack, 6f, "Se vuelve hacia la luz y lo ve. " + agent.Brain.Reason);
+        }
+
         [UnityTest]
         public IEnumerator ItsZoneShowsOnTheWalls()
         {
@@ -74,6 +162,20 @@ namespace SomethingWaits.Tests.PlayMode
             var agent = Spawn(new Vector3(0f, 0f, 2f), 0f);
             var presence = agent.GetComponent<ResidentPresence>();
             yield return Until(() => agent.Lair.w > 1f && presence.Visible > 2, 3f, "Crecen raíces dentro de su zona");
+            // Ninguna asoma por un hueco de puerta ni por una esquina: en todo su borde hay pared.
+            int planted = 0;
+            foreach (var (body, radius) in presence.Planted)
+            {
+                planted++;
+                for (int i = 0; i < 16; i++)
+                {
+                    float a = i * Mathf.PI / 8f;
+                    Vector3 edge = body.position + (body.right * Mathf.Cos(a) + body.up * Mathf.Sin(a)) * radius;
+                    Assert.IsTrue(Physics.Raycast(edge + body.forward * 0.2f, -body.forward, out var wall, 0.25f, ~0, QueryTriggerInteraction.Ignore), $"La raíz de {body.position} sobresale de la pared");
+                    Assert.IsNull(wall.collider.GetComponentInParent<NetworkDoor>());
+                }
+            }
+            Assert.Greater(planted, 4);
         }
 
         [UnityTest]

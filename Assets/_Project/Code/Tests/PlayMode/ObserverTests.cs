@@ -90,7 +90,9 @@ namespace SomethingWaits.Tests.PlayMode
             Face(0f);
             var agent = Spawn(new Vector3(0f, 0f, -8f), 0f);
             float start = Time.time;
-            yield return Until(() => player.GetComponent<PlayerVitals>().IsDowned, 14f, "Llega por detrás. " + agent.Brain.Reason);
+            // Un golpe del jugador: sin él, la ronda (sorteada) puede llevárselo hacia el otro lado antes de fijarse.
+            SomethingWaits.World.StimulusService.TryEmit(SomethingWaits.World.StimulusType.StructureHit, player.transform.position, LocalClientId);
+            yield return Until(() => player.GetComponent<PlayerVitals>().IsDowned, 14f, "Llega por detrás");
             Assert.Greater(Time.time - start, 3f);
             Assert.AreEqual(CreatureState.Retreat, agent.State);
         }

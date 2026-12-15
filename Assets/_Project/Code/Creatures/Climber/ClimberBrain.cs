@@ -30,7 +30,7 @@ namespace SomethingWaits.Creatures.Climber
             Acceleration = 12f;
             Braking = 20f;
             nextDuct = d.DuctCooldown * 0.5f;
-            InitAdaptation(d, habitat);
+            InitAdaptation(d, habitat, seed);
         }
 
         /// <summary>A quién no puede atacar todavía (pruebas y depuración).</summary>
@@ -96,7 +96,10 @@ namespace SomethingWaits.Creatures.Climber
             {
                 unseenFor += dt;
                 Goal = p.Heard ? p.NoisePosition : lastSeenAt + Vector3.ClampMagnitude(heading, 3f) * 0.8f;
-                if (unseenFor >= d.LoseSightSeconds) Perch(p, "la pierde: espera donde la vio");
+                if (unseenFor < d.LoseSightSeconds) return;
+                // Si ya sabe por dónde salen, va a colgarse encima.
+                if (Patterns.Choose(lastSeenAt, 0f, out var where) is HuntTactic.CutOff or HuntTactic.Ambush) Investigate(where, "va a esperarla donde suele pasar");
+                else Perch(p, "la pierde: espera donde la vio");
                 return;
             }
             unseenFor = 0f;
@@ -236,7 +239,7 @@ namespace SomethingWaits.Creatures.Climber
             {
                 if (i == roamIndex && habitat.Rounds.Count > 1) continue;
                 Vector3 at = habitat.Rounds[i];
-                float score = Mathf.Min(120f, clock - lastVisit[i]) - Vector3.Distance(at, p.Self) * 1.4f + (float)random.NextDouble() * 25f;
+                float score = Mathf.Min(120f, clock - lastVisit[i]) - Vector3.Distance(at, p.Self) * 1.4f + (float)random.NextDouble() * 25f + Patterns.RoamBonus(at);
                 if (warm) score -= Vector3.Distance(at, rumor) * 3f;
                 if (score <= bestScore) continue;
                 bestScore = score;

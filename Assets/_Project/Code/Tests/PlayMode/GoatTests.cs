@@ -44,7 +44,7 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator SteppingAsideMakesItMissAndCrash()
+        public IEnumerator SteppingAsideMakesItMiss()
         {
             yield return WaitGrounded();
             yield return TeleportLocal(new Vector3(0f, 0.05f, 1f));
@@ -59,8 +59,64 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.Greater(Vector3.Distance(at, agent.transform.position), 3f, "Pasa de largo");
             Assert.Less(Mathf.Abs(agent.transform.position.x), 0.6f, "En línea recta");
             yield return new WaitForSeconds(0.2f);
-            Debug.Log($"[Cabrío] {agent.Brain.Reason} en {agent.transform.position}, choca={crashed}");
+            Assert.IsFalse(crashed, "No se estampa ni se aturde");
             Assert.IsTrue(UnityEngine.AI.NavMesh.SamplePosition(agent.transform.position, out _, 0.5f, UnityEngine.AI.NavMesh.AllAreas), "No atraviesa la pared");
+        }
+
+        /// <summary>
+        /// Partida del usuario (2026-12-14): se chocaba con cualquier cosa y se quedaba aturdido. En salas con muebles en medio
+        /// debe rodearlos y acabar corneando a quien no se mueve, sin choques y sin quedarse clavado.
+        /// </summary>
+        public static readonly string[] FurnitureRooms = { "Laboratorio", "Laboratorio 2", "Almacén", "Bombas", "Archivo", "Dormitorios", "Quirófano", "Observación" };
+
+        private static (Vector3 prey, Vector3 goat) FurnitureCase(string room) => room switch
+        {
+            "Laboratorio" => (new(-16f, 0f, 3.2f), new(-5f, 0f, -2.6f)),
+            "Laboratorio 2" => (new(-9.8f, 0f, 7.6f), new(-15.6f, 0f, -2.6f)),
+            "Almacén" => (new(12.6f, 0f, -9.8f), new(5.6f, 0f, -5.4f)),
+            "Bombas" => (new(27.4f, 0f, -5f), new(18.4f, 0f, -8.6f)),
+            "Archivo" => (new(26.4f, 0f, 6.8f), new(18.4f, 0f, 6.4f)),
+            "Dormitorios" => (new(-16.4f, 0f, -11.6f), new(-9.2f, 0f, -11.6f)),
+            "Quirófano" => (new(26.8f, 4f, -17f), new(22.4f, 4f, -21f)),
+            _ => (new(8.4f, 4f, 2f), new(15f, 4f, 4.2f)),
+        };
+
+        /// <summary>
+        /// Partida del usuario (2026-12-14): se chocaba con cualquier cosa y se quedaba aturdido. En salas con muebles en medio
+        /// debe rodearlos y acabar corneando a quien no se mueve, sin choques y sin quedarse clavado.
+        /// Una partida por sala: a la tercera cornada el jugador ya no se levanta.
+        /// </summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator FindsItsWayAroundFurniture([ValueSource(nameof(FurnitureRooms))] string room)
+        {
+            yield return WaitGrounded();
+            var vitals = player.GetComponent<PlayerVitals>();
+            var (prey, goat) = FurnitureCase(room);
+            yield return TeleportLocal(prey + Vector3.up * 0.05f);
+            Assert.IsFalse(vitals.IsDowned);
+            var agent = Spawn(goat, Quaternion.LookRotation(prey - goat).eulerAngles.y);
+            int crashes = 0, charges = 0;
+            agent.Acted += a => { if (a == CreatureAction.Crash) crashes++; if (a == CreatureAction.Leap) charges++; };
+            float start = Time.time, still = 0f, worst = 0f, noise = 0f;
+            Vector3 last = agent.transform.position;
+            while (!vitals.IsDowned && Time.time - start < 30f)
+            {
+                if (Time.time >= noise)
+                {
+                    noise = Time.time + 2f;
+                    SomethingWaits.World.StimulusService.TryEmit(SomethingWaits.World.StimulusType.StructureHit, player.transform.position, LocalClientId);
+                }
+                yield return null;
+                bool should = agent.State is CreatureState.Chase or CreatureState.Investigate && agent.Brain.Speed > 0.1f && !agent.IsForcingDoor;
+                still = should && Vector3.Distance(last, agent.transform.position) < 0.2f * Time.deltaTime ? still + Time.deltaTime : 0f;
+                last = agent.transform.position;
+                worst = Mathf.Max(worst, still);
+            }
+            string line = $"{room}: {(vitals.IsDowned ? "cornea" : "NO LLEGA")} en {Time.time - start:0.0} s, embestidas {charges}, choques {crashes}, parado {worst:0.0} s, {agent.State}/{agent.Brain.Reason} en {agent.transform.position}";
+            Debug.Log("[Cabrío] " + line);
+            Assert.Zero(crashes, line);
+            Assert.Less(worst, 1f, line);
+            Assert.IsTrue(vitals.IsDowned, line);
         }
 
         private static SomethingWaits.World.HidingSpot FindPasilloLocker()

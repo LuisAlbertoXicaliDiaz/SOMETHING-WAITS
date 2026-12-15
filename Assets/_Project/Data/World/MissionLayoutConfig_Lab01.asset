@@ -19,5 +19,10 @@ MonoBehaviour:
   requireDistinctMandatoryZones: 1
   requireDistinctCredentialZones: 1
   requireFuseInFinalZone: 1
+  zoneRequirements:
+  - Zone: Criogenia
+    Access: 5
+  unusedSpots:
+  - Bombas_04
   fallbackItemSpotIndices: 
   fallbackGeneratorIndices: 

@@ -25,6 +25,8 @@ namespace SomethingWaits.DebugTools.Editor
             }
             foreach (var sub in AssetDatabase.LoadAllAssetsAtPath(path))
                 if (sub != null && sub != main) Object.DestroyImmediate(sub, true);
+            // No se guarda todavía: si la generación se corta a medias, en disco sigue la malla anterior y no un archivo vacío.
+            EditorUtility.SetDirty(main);
             return main;
         }
 
@@ -100,6 +102,23 @@ namespace SomethingWaits.DebugTools.Editor
             badge.Box(M.GlowCyan, new Vector3(0.022f, 0.0042f, -0.030f), new Vector3(0.034f, 0.001f, 0.012f), 0f);
             var badgeFloor = SaveModel(badge, "Model_Credencial", meshes, new Vector3(0f, 0.015f, 0f), Quaternion.Euler(0f, -15f, 0f), 1.45f);
 
+            // Lanzadardos de CO2 (referencia del usuario, 2026-12-14): cañón largo y fino, bombona paralela debajo,
+            // cuerpo con cilindro trasero, mira de punto rojo, guardamonte y empuñadura inclinada.
+            // Espacio del arma: origen en el centro de la empuñadura (donde cierra el puño), cañón hacia +Z, arriba +Y.
+            var gun = BuildDartGunMesh(out var gunSight);
+            var gunLying = Quaternion.Euler(0f, 0f, 90f);
+            var gunLift = new Vector3(0f, 0.027f, 0f);
+            var gunFloor = SaveModel(gun, "Model_Lanzadardos", meshes, gunLift, gunLying, 1.0f);
+            SetModel(dartGunItem, gunFloor, null);
+            // En la mano: el puño (eje Z de la palma) sigue la empuñadura y el arma apunta al frente. El modelo es el del
+            // suelo, que va tumbado: el giro de la mano lo deshace.
+            var fist = Quaternion.Euler(-(90f - DartGunRake), 0f, 0f);
+            var gunInHand = Quaternion.Inverse(fist) * Quaternion.Inverse(gunLying);
+            const float gunHeld = 0.9f;
+            SetHeld(dartGunItem, new Vector3(0f, 0f, -0.035f) - gunInHand * gunLift * gunHeld, gunInHand.eulerAngles, gunHeld);
+            SetHand(dartGunItem, new Vector3(0.05f, 0.03f, 0.02f), fist.eulerAngles, new Vector3(-12f, 0f, 0f));
+            SetAim(dartGunItem, gunLift + gunLying * gunSight, gunLying * Vector3.forward, gunLying * Vector3.up);
+
             SetModel(flashlightItem, torchFloor, "icon_linterna");
             SetModel(batteryItem, batteryFloor, "icon_bateria");
             SetModel(keyItem, keyFloor, "icon_llave");
@@ -113,8 +132,10 @@ namespace SomethingWaits.DebugTools.Editor
             SetHeld(batteryItem, new Vector3(0f, 0.005f, 0.01f), new Vector3(0f, 165f, 0f), 0.62f);
             SetHeld(keyItem, new Vector3(0f, 0.02f, 0.055f), new Vector3(-55f, 20f, 0f), 0.72f);
             SetHeld(fuseItem, new Vector3(0f, 0.0f, -0.02f), new Vector3(62f, 8f, 0f), 0.62f);
-            SetHeld(screwdriverItem, new Vector3(0f, -0.018f, 0.045f), Vector3.zero, 1.0f);
-            SetHeld(crowbarItem, new Vector3(-0.0175f, 0f, 0.09f), new Vector3(0f, 0f, -90f), 0.88f);
+            SetHeld(screwdriverItem, new Vector3(0.006f, -0.022f, 0.045f), Vector3.zero, 1.0f);
+            SetHand(screwdriverItem, new Vector3(0.045f, 0.055f, 0f), new Vector3(-16f, 26f, 0f), new Vector3(0f, -6f, -70f)); // gira como al desatornillar
+            SetHeld(crowbarItem, new Vector3(-0.007f, -0.010f, 0.02f), new Vector3(0f, 0f, -90f), 0.88f);
+            SetHand(crowbarItem, new Vector3(0.04f, 0.045f, 0.02f), new Vector3(-36f, 24f, 0f), new Vector3(34f, 0f, 0f)); // hace palanca
             SetHeld(blackKeyItem, new Vector3(0f, 0.02f, 0.055f), new Vector3(-55f, 20f, 0f), 0.72f);
             SetHeld(credentialItem, new Vector3(0f, 0.02f, 0.055f), new Vector3(-55f, 20f, 0f), 0.72f);
         }
@@ -125,8 +146,43 @@ namespace SomethingWaits.DebugTools.Editor
             LabMaterials.Build();
             catalog = GetOrCreateCatalog();
             BuildItemModels();
+            var pickup = BuildPickupPrefab();
+            RegisterNetworkPrefab(pickup);
+            BuildPlayerPrefab(GetOrCreateMovementSettings(), pickup);
             AssetDatabase.SaveAssets();
-            Debug.Log("[PrototypeAssetBuilder] Modelos de objetos regenerados.");
+            Debug.Log("[PrototypeAssetBuilder] Modelos de objetos y manos del jugador regenerados.");
+        }
+
+        /// <summary>
+        /// Repara de forma atómica los contenedores de mallas y prefabs (objetos, jugador y criaturas)
+        /// sin regenerar ni modificar ninguna escena .unity.
+        /// </summary>
+        [MenuItem("SOMETHING WAITS/Prototipo/Reparar mallas y prefabs (sin escenas)")]
+        public static void RepairPrefabsWithoutScenes()
+        {
+            EnsureFolder(DataFolder);
+            EnsureFolder(PrefabFolder);
+            EnsureFolder(ItemFolder);
+            EnsureFolder(ItemPrefabFolder);
+            EnsureFolder("Assets/_Project/Data/World");
+
+            var settings = GetOrCreateMovementSettings();
+            LabMaterials.Build();
+            catalog = GetOrCreateCatalog();
+            BuildItemModels();
+            var pickup = BuildPickupPrefab();
+            RegisterNetworkPrefab(pickup);
+            BuildPlayerPrefab(settings, pickup);
+            var tracker = BuildTrackerPrefab();
+            BuildRoster(
+                ("rastreador", tracker),
+                ("huesped", BuildGuestPrefab()),
+                ("observador", BuildObserverPrefab()),
+                ("trepador", BuildClimberPrefab()),
+                ("residente", BuildResidentPrefab()),
+                ("cabrio", BuildGoatPrefab()));
+            AssetDatabase.SaveAssets();
+            Debug.Log("[PrototypeAssetBuilder] Contenedores de mallas y prefabs sincronizados (escenas intactas).");
         }
 
         /// <summary>
@@ -404,6 +460,96 @@ namespace SomethingWaits.DebugTools.Editor
             EditorUtility.SetDirty(item);
         }
 
+        private static void SetAim(ItemDefinition item, Vector3 sight, Vector3 forward, Vector3 up)
+        {
+            var so = new SerializedObject(item);
+            so.FindProperty("canAim").boolValue = true;
+            so.FindProperty("sightPoint").vector3Value = sight;
+            so.FindProperty("sightForward").vector3Value = forward;
+            so.FindProperty("sightUp").vector3Value = up;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(item);
+        }
+
+        /// <summary>Inclinación de la empuñadura del lanzadardos hacia atrás (grados).</summary>
+        private const float DartGunRake = 22f;
+
+        /// <summary>Lanzadardos de CO2. Origen en el centro de la empuñadura; devuelve el punto rojo de la mira.</summary>
+        private static PropMesh BuildDartGunMesh(out Vector3 sight)
+        {
+            var m = new PropMesh();
+            var rake = Quaternion.Euler(DartGunRake, 0f, 0f);
+            Vector3 up = rake * Vector3.up;
+
+            // Empuñadura inclinada, algo más ancha abajo, con estrías y talón.
+            m.Box(M.Rubber, Vector3.zero, new Vector3(0.030f, 0.110f, 0.040f), 0.010f, rake);
+            for (int i = 0; i < 5; i++)
+                m.Box(M.MetalDark, up * (-0.035f + i * 0.016f) + rake * new Vector3(0f, 0f, -0.0205f), new Vector3(0.026f, 0.005f, 0.004f), 0.001f, rake);
+            m.Box(M.MetalDark, up * -0.056f + rake * new Vector3(0f, 0f, -0.002f), new Vector3(0.034f, 0.010f, 0.046f), 0.004f, rake);
+
+            // Cuerpo, cilindro trasero (cámara de aire) y botones laterales.
+            m.Box(M.MetalDark, new Vector3(0f, 0.078f, 0.020f), new Vector3(0.032f, 0.056f, 0.160f), 0.006f);
+            m.Box(M.MetalGrey, new Vector3(0f, 0.078f, 0.020f), new Vector3(0.0335f, 0.010f, 0.120f), 0.002f);
+            m.Cylinder(M.MetalDark, new Vector3(0f, 0.084f, -0.105f), new Vector3(0f, 0.084f, -0.050f), 0.025f, 24, 0.005f);
+            m.Cylinder(M.MetalGrey, new Vector3(0f, 0.084f, -0.110f), new Vector3(0f, 0.084f, -0.103f), 0.021f, 24, 0.002f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                m.Cylinder(M.MetalBare, new Vector3(side * 0.016f, 0.094f, -0.020f), new Vector3(side * 0.021f, 0.094f, -0.020f), 0.008f, 16, 0.001f);
+                m.Cylinder(M.MetalBare, new Vector3(side * 0.016f, 0.066f, 0.045f), new Vector3(side * 0.020f, 0.066f, 0.045f), 0.005f, 12, 0.001f);
+            }
+
+            // Bloque delantero que sujeta el cañón y la bombona.
+            m.Box(M.MetalDark, new Vector3(0f, 0.076f, 0.112f), new Vector3(0.030f, 0.052f, 0.030f), 0.005f);
+
+            // Cañón largo y fino con collarín y boca hueca.
+            m.Cylinder(M.MetalDark, new Vector3(0f, 0.092f, 0.095f), new Vector3(0f, 0.092f, 0.135f), 0.0115f, 20, 0.002f);
+            m.Cylinder(M.MetalGrey, new Vector3(0f, 0.092f, 0.130f), new Vector3(0f, 0.092f, 0.380f), 0.0075f, 20, 0.001f);
+            m.Lathe(M.MetalDark, new Vector3(0f, 0.092f, 0.370f), Vector3.forward, new[]
+            {
+                new Vector2(0.0045f, 0.016f), new Vector2(0.0045f, 0f), new Vector2(0.0098f, 0f), new Vector2(0.0098f, 0.016f), new Vector2(0.0045f, 0.016f),
+            }, 20);
+            m.Cylinder(M.Rubber, new Vector3(0f, 0.092f, 0.362f), new Vector3(0f, 0.092f, 0.384f), 0.0046f, 12, 0f);
+
+            // Bombona de CO2 paralela bajo el cañón, con punta redonda y una anilla.
+            m.Cylinder(M.MetalBare, new Vector3(0f, 0.058f, 0.125f), new Vector3(0f, 0.058f, 0.245f), 0.0125f, 20, 0.001f);
+            m.Sphere(M.MetalBare, new Vector3(0f, 0.058f, 0.245f), 0.0125f, 16);
+            m.Cylinder(M.MetalDark, new Vector3(0f, 0.058f, 0.150f), new Vector3(0f, 0.058f, 0.158f), 0.0135f, 20, 0.001f);
+
+            // Guardamonte y gatillo.
+            var guard = new System.Collections.Generic.List<Vector3>();
+            var center = new Vector3(0f, 0.032f, 0.050f);
+            for (int i = 0; i <= 10; i++)
+            {
+                float a = Mathf.Lerp(75f, -160f, i / 10f) * Mathf.Deg2Rad;
+                guard.Add(center + new Vector3(0f, Mathf.Sin(a), Mathf.Cos(a)) * 0.021f);
+            }
+            m.Pipe(M.MetalDark, 0.0032f, guard.ToArray());
+            m.Box(M.MetalBare, new Vector3(0f, 0.036f, 0.044f), new Vector3(0.006f, 0.024f, 0.006f), 0.002f, Quaternion.Euler(12f, 0f, 0f));
+
+            // Mira de punto rojo: raíl, soporte, tubo hueco, cristal y el punto.
+            m.Box(M.MetalGrey, new Vector3(0f, 0.110f, 0.010f), new Vector3(0.020f, 0.008f, 0.110f), 0.002f);
+            m.Box(M.MetalDark, new Vector3(0f, 0.120f, 0.018f), new Vector3(0.024f, 0.014f, 0.040f), 0.003f);
+            var tube = new Vector3(0f, 0.142f, 0.000f);
+            m.Lathe(M.MetalDark, tube, Vector3.forward, new[]
+            {
+                new Vector2(0.0125f, 0.036f), new Vector2(0.0125f, 0f), new Vector2(0.0160f, 0f), new Vector2(0.0160f, 0.036f), new Vector2(0.0125f, 0.036f),
+            }, 24);
+            m.Cylinder(M.Glass, tube + new Vector3(0f, 0f, 0.030f), tube + new Vector3(0f, 0f, 0.031f), 0.0125f, 24, 0f);
+            sight = tube + new Vector3(0f, 0f, 0.031f);
+            m.Sphere(M.GlowRed, sight, 0.0014f, 10);
+            return m;
+        }
+
+        private static void SetHand(ItemDefinition item, Vector3 position, Vector3 euler, Vector3 use)
+        {
+            var so = new SerializedObject(item);
+            so.FindProperty("handPosition").vector3Value = position;
+            so.FindProperty("handEuler").vector3Value = euler;
+            so.FindProperty("useEuler").vector3Value = use;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(item);
+        }
+
         private static GameObject SaveModel(PropMesh mesh, string name, Object container, Vector3 position, Quaternion rotation, float scale = 1f)
         {
             var root = new GameObject(name);
@@ -413,6 +559,7 @@ namespace SomethingWaits.DebugTools.Editor
                 part.transform.localPosition = position;
                 part.transform.localRotation = rotation;
                 part.transform.localScale = Vector3.one * scale;
+                AssetDatabase.SaveAssetIfDirty(container);
                 return PrefabUtility.SaveAsPrefabAsset(root, $"{ItemModelFolder}/{name}.prefab");
             }
             finally

@@ -31,7 +31,7 @@ namespace SomethingWaits.Creatures.Observer
             Braking = 400f; // al mirarlo se para en seco
             Acceleration = 22f;
             nextSmother = d.SmotherCooldown * 0.5f;
-            InitAdaptation(d, habitat);
+            InitAdaptation(d, habitat, seed);
         }
 
         public override bool IsVeiled => clock < veiledUntil;
@@ -167,7 +167,17 @@ namespace SomethingWaits.Creatures.Observer
             Goal = p.Heard ? p.NoisePosition : lastSeenAt;
             if (p.Heard) lastSeenAt = p.NoisePosition;
             Speed = Mathf.Lerp(d.ApproachSpeed.x, d.ApproachSpeed.y, hunger);
-            if (p.Arrived && SecondsInState > 0.5f) Search(p.Self, "la pierde de vista");
+            if (!p.Arrived || SecondsInState <= 0.5f) return;
+            if (Patterns.Choose(p.Self, 0f, out var where) is HuntTactic.CutOff or HuntTactic.Ambush)
+            {
+                // No busca a ciegas: va a mirar donde suelen aparecer.
+                Enter(CreatureState.Investigate, "va a donde suelen aparecer");
+                hasPrey = false;
+                Goal = where;
+                Facing = null;
+                Speed = d.InvestigateSpeed;
+            }
+            else Search(p.Self, "la pierde de vista");
         }
 
         private void ThinkSearch(float dt, in Percepts p)
@@ -274,7 +284,7 @@ namespace SomethingWaits.Creatures.Observer
             for (int i = 0; i < habitat.Rounds.Count; i++)
             {
                 if (i == roamIndex && habitat.Rounds.Count > 1) continue;
-                float score = Mathf.Min(120f, clock - lastVisit[i]) - Vector3.Distance(habitat.Rounds[i], p.Self) + (float)random.NextDouble() * 50f;
+                float score = Mathf.Min(120f, clock - lastVisit[i]) - Vector3.Distance(habitat.Rounds[i], p.Self) + (float)random.NextDouble() * 50f + Patterns.RoamBonus(habitat.Rounds[i]);
                 if (score <= bestScore) continue;
                 bestScore = score;
                 best = i;

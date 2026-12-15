@@ -12,7 +12,7 @@ namespace SomethingWaits.Creatures.Core
     /// (NetworkTransform) y estado, y con eso la dibujan. Ningún cliente puede ordenarle nada.
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
-    public sealed class CreatureAgent : NetworkBehaviour, IBlocksDoors
+    public sealed class CreatureAgent : NetworkBehaviour, IBlocksDoors, IDartTarget
     {
         private const float SenseInterval = 0.1f, StrikeInterval = 0.02f; // al atacar cuenta cada centésima
 
@@ -50,6 +50,9 @@ namespace SomethingWaits.Creatures.Core
         private Collider[] bodies;
         private NetworkGenerator power;
         private bool blocked;
+        private float swerve = 1f;
+        private float speedScale = 1f;
+        private bool unreachableGoal;
         private NavMeshPath interceptProbePath;
         private int lastLoggedLoopCount;
         private int lastLoggedInterceptCount;
@@ -57,6 +60,8 @@ namespace SomethingWaits.Creatures.Core
         public static IReadOnlyList<CreatureAgent> All => Active;
 
         public CreatureState State => state.Value;
+        /// <summary>Solo host: nota que ha vuelto la luz (pruebas).</summary>
+        public bool NoticesPower => percepts.Powered;
         public CreatureDefinition Definition => definition;
         /// <summary>Solo host (depuración y pruebas).</summary>
         public CreatureBrain Brain { get; private set; }
@@ -89,10 +94,12 @@ namespace SomethingWaits.Creatures.Core
         }
 
         /// <summary>Solo host, antes de aparecer en la red.</summary>
-        public void ServerSetup(CreatureHabitat known, int randomSeed)
+        /// <param name="speedScale">De la dificultad de la partida (1 = normal).</param>
+        public void ServerSetup(CreatureHabitat known, int randomSeed, float speedScale = 1f)
         {
             habitat = known;
             seed = randomSeed;
+            this.speedScale = speedScale;
         }
 
         public override void OnNetworkSpawn()
@@ -106,7 +113,6 @@ namespace SomethingWaits.Creatures.Core
             lastLoggedLoopCount = 0;
             lastLoggedInterceptCount = 0;
             senses = new CreatureSenses(definition, transform, senseOrigin);
-            power = FindAnyObjectByType<NetworkGenerator>();
             StimulusService.Emitted += OnStimulus;
         }
 
@@ -123,10 +129,33 @@ namespace SomethingWaits.Creatures.Core
             if (StimulusService.Instance != null) senses.Hear(s, StimulusService.Instance.Attenuation);
         }
 
+        private float dartedUntil;
+
+        /// <summary>Dormida por un dardo (solo host).</summary>
+        public bool IsDarted => Time.time < dartedUntil;
+
+        /// <summary>Un dardo la deja quieta unos segundos: ni piensa, ni anda, ni ataca. Dentro de un conducto no le llega.</summary>
+        public bool ServerDart(DartSettings settings)
+        {
+            if (!IsServer || inDuct.Value) return false;
+            dartedUntil = Time.time + settings.CreatureSeconds;
+            if (nav.isOnNavMesh) nav.ResetPath();
+            nav.velocity = Vector3.zero;
+            state.Value = CreatureState.Recover;
+            return true;
+        }
+
         private void Update()
         {
             if (!IsSpawned || !IsServer || !nav.isOnNavMesh) return;
             float dt = Time.deltaTime;
+            if (IsDarted)
+            {
+                if (nav.hasPath) nav.ResetPath();
+                nav.velocity = Vector3.zero;
+                if (state.Value != CreatureState.Recover) state.Value = CreatureState.Recover;
+                return;
+            }
 
             senseTimer += dt;
             // Que la miren se comprueba en cada fotograma: reacciona al instante, no en el siguiente turno de pensar.
@@ -139,6 +168,8 @@ namespace SomethingWaits.Creatures.Core
                 percepts.Observed = observed;
                 percepts.ObserverDistance = observer;
                 percepts.Blocked = blocked;
+                percepts.LaneBlocked = percepts.SeesPrey && IsLaneBlocked(percepts.PreyPosition);
+                if (power == null || !power.IsFuseHub) power = NetworkGenerator.FindMain(); // la misión puede elegir el panel después
                 percepts.Powered = power != null && power.IsPowered;
                 Brain.Tick(senseTimer, percepts);
                 LogDiscreteAdaptationTransitions();
@@ -175,6 +206,7 @@ namespace SomethingWaits.Creatures.Core
 
         private void Move(float dt)
         {
+            EvictFromBlockedDoorway();
             if (Brain.Rush.HasValue)
             {
                 RunStraight(Brain.Rush.Value, dt);
@@ -188,14 +220,17 @@ namespace SomethingWaits.Creatures.Core
                 return;
             }
 
-            nav.speed = Brain.Speed;
+            nav.speed = Brain.Speed * speedScale;
             nav.acceleration = Brain.Acceleration;
             nav.isStopped = Brain.Speed <= 0.01f;
             if (nav.isStopped) nav.velocity = Vector3.MoveTowards(nav.velocity, Vector3.zero, Brain.Braking * dt);
+
+            bool patrolLike = Brain.State is CreatureState.Roam or CreatureState.Search or CreatureState.Retreat;
             if (!SameAsRequested())
             {
                 requestedGoal = Brain.Goal;
                 stuckFor = 0f;
+                unreachableGoal = false;
                 bool sampled = NavMesh.SamplePosition(requestedGoal, out var hit, 2.5f, NavMesh.AllAreas);
                 Vector3 targetPos = sampled ? hit.position : requestedGoal;
 
@@ -217,9 +252,33 @@ namespace SomethingWaits.Creatures.Core
                         return;
                     }
                 }
+                else if (patrolLike)
+                {
+                    // Si el destino de ronda/búsqueda queda tras una puerta bloqueada (con llave/tarjeta o sin energía),
+                    // no camina hasta quedarse pegada a la puerta: descarta el punto y elige otro accesible.
+                    bool reachable = sampled &&
+                                     nav.CalculatePath(targetPos, interceptProbePath) &&
+                                     interceptProbePath.status == NavMeshPathStatus.PathComplete;
+                    // Al retirarse no vale quedarse quieta: estaría encima de quien acaba de derribar (D-08).
+                    if (!reachable && Brain.State == CreatureState.Retreat) reachable = TryFindRetreat(requestedGoal, out targetPos);
+                    if (!reachable)
+                    {
+                        unreachableGoal = true;
+                        nav.ResetPath();
+                        return;
+                    }
+                }
 
                 nav.SetDestination(targetPos);
             }
+            else if (patrolLike && !unreachableGoal && !nav.pathPending && nav.hasPath && nav.pathStatus != NavMeshPathStatus.PathComplete)
+            {
+                // Una puerta se bloqueó mientras iba en camino: recalcula hacia el lado accesible.
+                nav.ResetPath();
+                if (Brain.State == CreatureState.Retreat) requestedGoal = Vector3.positiveInfinity; // en el siguiente fotograma busca otra salida
+                else unreachableGoal = true;
+            }
+
             if (Brain.Facing.HasValue)
             {
                 Vector3 to = Brain.Facing.Value - transform.position;
@@ -228,7 +287,110 @@ namespace SomethingWaits.Creatures.Core
             }
         }
 
-        /// <summary>Embestida: no rodea nada. Contra una puerta cerrada la abre de golpe, pero se queda ahí.</summary>
+        /// <summary>
+        /// La sala a la que quería huir está cerrada: de los puntos de ronda a los que sí puede llegar, el más cercano a esa sala
+        /// que la aleje de aquí. Si ninguno la aleja lo bastante, el más lejano.
+        /// </summary>
+        private bool TryFindRetreat(Vector3 wanted, out Vector3 found)
+        {
+            const float Away = 10f;
+            found = default;
+            float best = float.PositiveInfinity;
+            foreach (var round in habitat.Rounds)
+            {
+                float away = Vector3.Distance(round, transform.position);
+                float score = away >= Away ? Vector3.Distance(round, wanted) : 1000f - away;
+                if (score >= best || !NavMesh.SamplePosition(round, out var hit, 2.5f, NavMesh.AllAreas)) continue;
+                if (!nav.CalculatePath(hit.position, interceptProbePath) || interceptProbePath.status != NavMeshPathStatus.PathComplete) continue;
+                best = score;
+                found = hit.position;
+            }
+            return !float.IsPositiveInfinity(best);
+        }
+
+        /// <summary>
+        /// Si una puerta cerrada e infranqueable (tarjeta/herramienta/sin energía) talla el NavMesh sobre el agente,
+        /// lo retira suavemente hacia su propio lado accesible sin cruzar nunca la puerta bloqueada.
+        /// </summary>
+        private void EvictFromBlockedDoorway()
+        {
+            var doors = NetworkDoor.All;
+            for (int i = 0; i < doors.Count; i++)
+            {
+                var door = doors[i];
+                if (door == null || door.IsOpen || door.CreatureCanPass) continue;
+                Vector3 local = door.transform.InverseTransformPoint(transform.position);
+                if (local.y is < -0.6f or > 2.4f) continue;
+                if (local.x < -0.35f || local.x > door.DoorSize.x + 0.35f) continue;
+                if (Mathf.Abs(local.z) >= 0.52f) continue;
+
+                float side = Mathf.Abs(local.z) > 0.001f
+                    ? Mathf.Sign(local.z)
+                    : (Vector3.Dot(transform.forward, door.transform.forward) >= 0f ? -1f : 1f);
+                Vector3 doorBase = door.DoorwayCenter;
+                doorBase.y = transform.position.y;
+                Vector3 desired = doorBase + door.transform.forward * (side * 0.95f);
+                if (NavMesh.SamplePosition(desired, out var hit, 1.4f, NavMesh.AllAreas))
+                {
+                    Vector3 hitLocal = door.transform.InverseTransformPoint(hit.position);
+                    if (hitLocal.z * side > 0.25f)
+                    {
+                        nav.Warp(hit.position);
+                        nav.ResetPath();
+                        requestedGoal = Vector3.positiveInfinity;
+                        unreachableGoal = true;
+                    }
+                }
+            }
+        }
+
+        /// <summary>¿Hay algo en el suelo entre ella y ese punto? A una presa arrimada a un mueble se la considera alcanzable.</summary>
+        private bool IsLaneBlocked(Vector3 to)
+        {
+            Vector3 from = transform.position;
+            if (NavMesh.SamplePosition(to, out var near, 1.2f, NavMesh.AllAreas)) to = near.position;
+            if (NavMesh.Raycast(from, to, out var hit, NavMesh.AllAreas) && Vector3.Distance(hit.position, to) > 1f) return true;
+            Vector3 line = to - from;
+            line.y = 0f;
+            float length = line.magnitude;
+            return length > 0.1f && ClosedDoorAhead(from, line / length, length) != null;
+        }
+
+        private static NetworkDoor ClosedDoorAhead(Vector3 from, Vector3 direction, float reach)
+        {
+            foreach (var door in NetworkDoor.All)
+            {
+                if (door.IsOpen) continue;
+                Vector3 to = door.DoorwayCenter - from;
+                if (to.y is < -0.5f or > 2.5f) continue;
+                to.y = 0f;
+                float along = Vector3.Dot(to, direction);
+                if (along >= -0.1f && along <= reach && (to - direction * along).magnitude <= door.DoorSize.x * 0.5f + 0.15f) return door;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Esquiva lo que se pueda rodear sin dejar la embestida (un mueble, una esquina, el roce con una pared): el menor giro
+        /// tras el que puede volver a su rumbo. Ante una pared de frente no hay giro que valga y devuelve el rumbo original.
+        /// </summary>
+        private Vector3 SteerAround(Vector3 from, Vector3 direction)
+        {
+            const float Look = 1.8f;
+            if (!NavMesh.Raycast(from, from + direction * Look, out _, NavMesh.AllAreas)) return direction;
+            for (int degrees = 12; degrees <= 60; degrees += 12)
+                for (int i = 0; i < 2; i++)
+                {
+                    float sign = i == 0 ? swerve : -swerve;
+                    Vector3 turned = Quaternion.Euler(0f, degrees * sign, 0f) * direction, beside = from + turned * Look;
+                    if (NavMesh.Raycast(from, beside, out _, NavMesh.AllAreas) || NavMesh.Raycast(beside, beside + direction, out _, NavMesh.AllAreas)) continue;
+                    swerve = sign;
+                    return turned;
+                }
+            return direction;
+        }
+
+        /// <summary>Embestida: rodea lo pequeño y frena ante una pared. Contra una puerta cerrada la abre de golpe, pero se queda ahí.</summary>
         private void RunStraight(Vector3 direction, float dt)
         {
             direction.y = 0f;
@@ -237,23 +399,23 @@ namespace SomethingWaits.Creatures.Core
             nav.isStopped = true;
             nav.velocity = Vector3.zero;
             requestedGoal = Vector3.positiveInfinity;
+            if (blocked) return; // ya se ha parado: falta que el cerebro se entere
+            Vector3 from = transform.position;
+            direction = SteerAround(from, direction);
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), 500f * dt);
-            if (blocked) return; // ya ha chocado: falta que el cerebro se entere
-            Vector3 from = transform.position, ahead = from + direction * (0.35f + Brain.Speed * dt);
-            blocked = NavMesh.Raycast(from, ahead, out _, NavMesh.AllAreas);
-            foreach (var door in NetworkDoor.All)
+            // Ve venir la pared y frena, en vez de estamparse.
+            const float Braking = 1.5f;
+            float speed = Brain.Speed * speedScale;
+            if (NavMesh.Raycast(from, from + direction * Braking, out var wall, NavMesh.AllAreas)) speed *= Mathf.Clamp(wall.distance / Braking, 0.3f, 1f);
+            blocked = NavMesh.Raycast(from, from + direction * (0.2f + speed * dt), out _, NavMesh.AllAreas);
+            var door = ClosedDoorAhead(from, direction, 0.75f);
+            if (door != null)
             {
-                if (door.IsOpen) continue;
-                Vector3 to = door.DoorwayCenter - from;
-                if (to.y is < -0.5f or > 2.5f) continue;
-                to.y = 0f;
-                float along = Vector3.Dot(to, direction);
-                if (along < -0.1f || along > 0.75f || (to - direction * along).magnitude > door.DoorSize.x * 0.5f + 0.15f) continue;
                 blocked = true;
                 DoorHitRpc();
                 if (door.CreatureCanPass) door.ServerSetOpen(true);
             }
-            if (!blocked) nav.Move(direction * (Brain.Speed * dt));
+            if (!blocked) nav.Move(direction * (speed * dt));
         }
 
         /// <summary>Cierra de golpe las puertas cercanas. Nunca sobre alguien: se pueden volver a abrir con normalidad.</summary>
@@ -288,6 +450,7 @@ namespace SomethingWaits.Creatures.Core
         private bool HasArrived(float dt)
         {
             if (!SameAsRequested() || nav.pathPending) return false;
+            if (unreachableGoal) return true;
             if (nav.remainingDistance <= 0.7f) return true;
             // Camino imposible (puerta que se cerró, objetivo inalcanzable): cuenta como llegada para no quedarse clavada.
             stuckFor = !nav.isStopped && forcing == null && nav.velocity.magnitude < 0.15f ? stuckFor + dt : 0f;
@@ -311,6 +474,7 @@ namespace SomethingWaits.Creatures.Core
                 if (forceLeft > 0f) return true;
                 forcing.ServerSetOpen(true);
                 forcing = null;
+                requestedGoal = Vector3.positiveInfinity; // el camino se calculó con la puerta cerrada
                 return false;
             }
 

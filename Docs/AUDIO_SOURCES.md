@@ -26,3 +26,16 @@ Los `_golpe` y `_grito` anteriores ya no suenan en el juego, pero siguen en el r
 - `trepador_*` y `residente_*` mezclan las mismas fuentes: **mismos permisos pendientes**.
 - `cabrio_balido` y `cabrio_aviso` son sintéticos, sin grabaciones: no tienen permisos de terceros.
 - `cabrio_captura_golpe` usa síntesis y 99Sounds. `cabrio_captura_grito` añade una capa de sonidosKMD: **sin confirmar**.
+
+## Grabaciones con licencia libre (2026-12-14)
+
+Descargadas por Antigravity; licencias anotadas en `C:\Users\Luiyi0\Downloads\Sonidos\Licenciados\LICENCIAS.md` (sin comprobar una por una por Claude). Las CC-BY obligan a citar al autor en los créditos.
+
+| Archivo en el juego | Origen | Autor | Licencia |
+|---|---|---|---|
+| `pisada_cristal_1..3` | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | rubberduck | CC0 1.0 |
+| `pisada_agua_1..4` | https://opengameart.org/content/footsteps-on-different-surfaces | congusbongus | **CC-BY 3.0** |
+| `lata_1`, `lata_2` | https://opengameart.org/content/27-metal-audio-samples-sfx | blacklodgegames | CC0 1.0 |
+| `lata_3`, `lata_4` | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | rubberduck | CC0 1.0 |
+| `dardo_disparo` | https://opengameart.org/content/silencers-by-emopreben | EmoPreben | CC0 1.0 |
+| `dardo_impacto` | https://opengameart.org/content/super-foley-pack | dklon | **CC-BY 3.0** |

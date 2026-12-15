@@ -9,85 +9,150 @@ namespace SomethingWaits.World
     public static class ProceduralSounds
     {
         private const int Rate = 44100;
-        private static AudioClip click, thunk, generatorStart, generatorHum;
+        private static AudioClip click, thunk, metalPanelHit, generatorStart, generatorHum;
 
-        public static AudioClip Click => click ??= Make("proto_click", 0.05f, (t, i) => Mathf.Sin(2f * Mathf.PI * 1800f * t) * Mathf.Exp(-t * 90f));
-        public static AudioClip Thunk => thunk ??= Make("proto_thunk", 0.18f, (t, i) => (Noise(i) * 0.6f + Mathf.Sin(2f * Mathf.PI * 90f * t)) * Mathf.Exp(-t * 22f));
-        public static AudioClip GeneratorStart => generatorStart ??= Make("proto_gen_start", 1.2f,
-            (t, i) => Mathf.Sin(2f * Mathf.PI * (30f + 40f * t) * t) * Mathf.Min(1f, t * 3f) * 0.8f + Noise(i) * 0.15f);
-        public static AudioClip GeneratorHum => generatorHum ??= Make("proto_gen_hum", 1f,
-            (t, i) => (Mathf.Sin(2f * Mathf.PI * 60f * t) * 0.6f + Mathf.Sin(2f * Mathf.PI * 120f * t) * 0.3f + Noise(i) * 0.05f) * 0.7f);
+        /// <summary>
+        /// Usa la comparación sobrecargada de Unity (<c>slot != null</c>) en lugar de <c>??=</c> de C#.
+        /// Con Domain Reload desactivado, un <see cref="AudioClip"/> destruido al salir de PlayMode sigue siendo
+        /// no nulo en CLR pero nulo para Unity; este helper lo regenera siempre que haga falta.
+        /// </summary>
+        public static AudioClip Ensure(ref AudioClip slot, System.Func<AudioClip> build) =>
+            slot != null ? slot : (slot = build());
+
+        public static AudioClip Click => Ensure(ref click, () => Make("proto_click", 0.05f, (t, i) => Mathf.Sin(2f * Mathf.PI * 1800f * t) * Mathf.Exp(-t * 90f)));
+        public static AudioClip Thunk => Ensure(ref thunk, () => Make("proto_thunk", 0.18f, (t, i) => (Noise(i) * 0.6f + Mathf.Sin(2f * Mathf.PI * 90f * t)) * Mathf.Exp(-t * 22f)));
+        /// <summary>Golpe seco y resonante contra una chapa metálica hueca (señuelo sonoro de almacén).</summary>
+        public static AudioClip MetalPanelHit => Ensure(ref metalPanelHit, () => Soft("metal_panel_hit", 0.62f, 0.92f, 3400f, (t, i) =>
+            (Noise(i) * 0.95f + Mathf.Sin(Tau * 760f * t) * 0.55f) * Mathf.Exp(-t * 68f)
+            + (Mathf.Sin(Tau * 184f * t) * 0.85f + Mathf.Sin(Tau * 312f * t) * 0.52f + Mathf.Sin(Tau * 529f * t) * 0.30f) * Mathf.Exp(-t * 7.5f), 0.001f));
+        public static AudioClip GeneratorStart => Ensure(ref generatorStart, () => Make("proto_gen_start", 1.2f,
+            (t, i) => Mathf.Sin(2f * Mathf.PI * (30f + 40f * t) * t) * Mathf.Min(1f, t * 3f) * 0.8f + Noise(i) * 0.15f));
+        public static AudioClip GeneratorHum => Ensure(ref generatorHum, () => Make("proto_gen_hum", 1f,
+            (t, i) => (Mathf.Sin(2f * Mathf.PI * 60f * t) * 0.6f + Mathf.Sin(2f * Mathf.PI * 120f * t) * 0.3f + Noise(i) * 0.05f) * 0.7f));
 
         // ---------------- Laboratorio ----------------
         private const float Tau = 2f * Mathf.PI;
         private static AudioClip doorSwing, doorSlide, consoleBeep, bell, rumble, ambience, clang;
         private static AudioClip[] steps;
 
-        public static AudioClip DoorSwing => doorSwing ??= Make("door_swing", 0.75f, (t, i) =>
+        public static AudioClip DoorSwing => Ensure(ref doorSwing, () => Make("door_swing", 0.75f, (t, i) =>
             Mathf.Sin(Tau * (210f + 60f * Mathf.Sin(t * 9f)) * t) * 0.10f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.6f))
             + (t > 0.55f ? (Noise(i) * 0.5f + Mathf.Sin(Tau * 75f * t)) * Mathf.Exp(-(t - 0.55f) * 26f) * 0.8f : 0f)
-            + Noise(i) * Mathf.Exp(-t * 60f) * 0.5f);
+            + Noise(i) * Mathf.Exp(-t * 60f) * 0.5f));
 
-        public static AudioClip DoorSlide => doorSlide ??= Make("door_slide", 1.1f, Filtered(0.12f, t =>
-            Mathf.Sin(Mathf.PI * Mathf.Clamp01(t)) * 1.6f + (t > 0.95f ? Mathf.Exp(-(t - 0.95f) * 40f) * 3f : 0f)));
+        public static AudioClip DoorSlide => Ensure(ref doorSlide, () => Make("door_slide", 1.1f, Filtered(0.12f, t =>
+            Mathf.Sin(Mathf.PI * Mathf.Clamp01(t)) * 1.6f + (t > 0.95f ? Mathf.Exp(-(t - 0.95f) * 40f) * 3f : 0f))));
 
-        public static AudioClip ConsoleBeep => consoleBeep ??= Make("console", 0.5f, (t, i) =>
-            Mathf.Sin(Tau * (t < 0.14f ? 660f : t < 0.2f ? 0f : 990f) * t) * 0.35f * Mathf.Exp(-Mathf.Repeat(t, 0.2f) * 6f));
+        public static AudioClip ConsoleBeep => Ensure(ref consoleBeep, () => Make("console", 0.5f, (t, i) =>
+            Mathf.Sin(Tau * (t < 0.14f ? 660f : t < 0.2f ? 0f : 990f) * t) * 0.35f * Mathf.Exp(-Mathf.Repeat(t, 0.2f) * 6f)));
 
-        public static AudioClip ElevatorBell => bell ??= Make("elevator_bell", 1.8f, (t, i) =>
-            (Mathf.Sin(Tau * 880f * t) + 0.5f * Mathf.Sin(Tau * 1764f * t) + 0.25f * Mathf.Sin(Tau * 2640f * t)) * 0.3f * Mathf.Exp(-t * 2.6f));
+        public static AudioClip ElevatorBell => Ensure(ref bell, () => Make("elevator_bell", 1.8f, (t, i) =>
+            (Mathf.Sin(Tau * 880f * t) + 0.5f * Mathf.Sin(Tau * 1764f * t) + 0.25f * Mathf.Sin(Tau * 2640f * t)) * 0.3f * Mathf.Exp(-t * 2.6f)));
 
-        public static AudioClip ElevatorRumble => rumble ??= Make("elevator_rumble", 6f, (t, i) =>
-            (Mathf.Sin(Tau * 42f * t) * 0.5f + Mathf.Sin(Tau * 63.5f * t) * 0.25f + Noise(i / 24) * 0.15f) * Mathf.Sin(Mathf.PI * t / 6f));
+        public static AudioClip ElevatorRumble => Ensure(ref rumble, () => Make("elevator_rumble", 6f, (t, i) =>
+            (Mathf.Sin(Tau * 42f * t) * 0.5f + Mathf.Sin(Tau * 63.5f * t) * 0.25f + Noise(i / 24) * 0.15f) * Mathf.Sin(Mathf.PI * t / 6f)));
 
         /// <summary>Bucle de 8 s: ciclos enteros para que no se note el corte.</summary>
-        public static AudioClip Ambience => ambience ??= Make("ambience", 8f, (t, i) =>
+        public static AudioClip Ambience => Ensure(ref ambience, () => Make("ambience", 8f, (t, i) =>
             Mathf.Sin(Tau * 41f * t) * (0.32f + 0.1f * Mathf.Sin(Tau * t / 8f))
             + Mathf.Sin(Tau * 61.5f * t) * 0.16f
-            + Mathf.Sin(Tau * 123.25f * t) * 0.04f * (1f + Mathf.Sin(Tau * t / 4f)));
+            + Mathf.Sin(Tau * 123.25f * t) * 0.04f * (1f + Mathf.Sin(Tau * t / 4f))));
 
-        public static AudioClip DistantClang => clang ??= Make("distant_clang", 3f, (t, i) =>
+        public static AudioClip DistantClang => Ensure(ref clang, () => Make("distant_clang", 3f, (t, i) =>
             (Mathf.Sin(Tau * 173f * t) + Mathf.Sin(Tau * 241f * t) * 0.7f + Mathf.Sin(Tau * 397f * t) * 0.3f)
-            * 0.2f * Mathf.Exp(-t * 1.7f) * Mathf.Min(1f, t * 60f));
+            * 0.2f * Mathf.Exp(-t * 1.7f) * Mathf.Min(1f, t * 60f)));
 
         private static AudioClip heartbeat, drip, hatch, bandage, gasp;
         /// <summary>Tela que se tensa y manos que aprietan. Bucle.</summary>
-        public static AudioClip Bandage => bandage ??= Soft("bandage", 1.6f, 0.4f, 1600f, Filtered(0.25f, t =>
-            Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t / 0.8f * Mathf.PI * 2f)), 2f) * 0.9f + Mathf.Exp(-Mathf.Abs(Mathf.Repeat(t, 0.8f) - 0.55f) * 30f) * 0.6f), 0.02f);
+        public static AudioClip Bandage => Ensure(ref bandage, () => Soft("bandage", 1.6f, 0.4f, 1600f, Filtered(0.25f, t =>
+            Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t / 0.8f * Mathf.PI * 2f)), 2f) * 0.9f + Mathf.Exp(-Mathf.Abs(Mathf.Repeat(t, 0.8f) - 0.55f) * 30f) * 0.6f), 0.02f));
         /// <summary>Aire que entra de golpe al recuperarse.</summary>
-        public static AudioClip Gasp => gasp ??= Soft("gasp", 0.9f, 0.5f, 1400f, Filtered(0.20f, t =>
-            t < 0.45f ? Mathf.Pow(t / 0.45f, 0.6f) : Mathf.Exp(-(t - 0.45f) * 7f) * 0.5f), 0.02f);
+        public static AudioClip Gasp => Ensure(ref gasp, () => Soft("gasp", 0.9f, 0.5f, 1400f, Filtered(0.20f, t =>
+            t < 0.45f ? Mathf.Pow(t / 0.45f, 0.6f) : Mathf.Exp(-(t - 0.45f) * 7f) * 0.5f), 0.02f));
         /// <summary>Chapa de taquilla o tapa de contenedor.</summary>
-        public static AudioClip Hatch => hatch ??= Soft("hatch", 0.6f, 0.5f, 1500f, (t, i) =>
+        public static AudioClip Hatch => Ensure(ref hatch, () => Soft("hatch", 0.6f, 0.5f, 1500f, (t, i) =>
             (Mathf.Sin(Tau * 310f * t) * 0.25f + Mathf.Sin(Tau * 487f * t) * 0.16f + Noise(i) * 0.35f) * Mathf.Exp(-t * 18f)
-            + (t > 0.28f ? (Mathf.Sin(Tau * 142f * t) * 0.6f + Noise(i) * 0.3f) * Mathf.Exp(-(t - 0.28f) * 24f) : 0f));
-        public static AudioClip Drip => drip ??= Make("drip", 0.22f, (t, i) =>
-            Mathf.Sin(Tau * (620f + 2600f * t) * t) * Mathf.Exp(-t * 32f) * 0.5f + (t < 0.006f ? Noise(i) * 0.3f : 0f));
-        public static AudioClip Heartbeat => heartbeat ??= Make("heartbeat", 0.42f, (t, i) =>
-            Mathf.Sin(Tau * (54f - 30f * t) * t) * (Mathf.Exp(-t * 26f) + (t > 0.16f ? 0.7f * Mathf.Exp(-(t - 0.16f) * 24f) : 0f)));
+            + (t > 0.28f ? (Mathf.Sin(Tau * 142f * t) * 0.6f + Noise(i) * 0.3f) * Mathf.Exp(-(t - 0.28f) * 24f) : 0f)));
+        public static AudioClip Drip => Ensure(ref drip, () => Make("drip", 0.22f, (t, i) =>
+            Mathf.Sin(Tau * (620f + 2600f * t) * t) * Mathf.Exp(-t * 32f) * 0.5f + (t < 0.006f ? Noise(i) * 0.3f : 0f)));
+        public static AudioClip Heartbeat => Ensure(ref heartbeat, () => Make("heartbeat", 0.42f, (t, i) =>
+            Mathf.Sin(Tau * (54f - 30f * t) * t) * (Mathf.Exp(-t * 26f) + (t > 0.16f ? 0.7f * Mathf.Exp(-(t - 0.16f) * 24f) : 0f))));
+
+        private static AudioClip glassCrunch, canRattle, glassThud;
+        /// <summary>Cristal que cruje bajo la suela: muchos chasquidos cortos.</summary>
+        public static AudioClip GlassCrunch => Ensure(ref glassCrunch, () => Soft("glass_crunch", 0.34f, 0.7f, 7000f, (t, i) =>
+        {
+            float sum = 0f;
+            for (int k = 0; k < 9; k++)
+            {
+                float at = t - (k * 0.024f + (Noise(k * 31 + 5) + 1f) * 0.011f);
+                if (at > 0f) sum += (Noise(i) * 0.7f + Mathf.Sin(Tau * (2300f + 420f * (k * 5 % 7)) * at) * 0.5f) * Mathf.Exp(-at * 120f) * (1f - k * 0.07f);
+            }
+            return sum;
+        }, 0.001f));
+        /// <summary>Lata vacía que rueda y golpea dos veces.</summary>
+        public static AudioClip CanRattle => Ensure(ref canRattle, () => Soft("can_rattle", 0.55f, 0.6f, 4200f, (t, i) =>
+        {
+            float sum = 0f;
+            foreach (float start in CanHits)
+            {
+                float at = t - start;
+                if (at > 0f) sum += (Mathf.Sin(Tau * 1130f * at) + Mathf.Sin(Tau * 1870f * at) * 0.6f + Noise(i) * 0.5f) * Mathf.Exp(-at * 30f) * (1f - start * 1.4f);
+            }
+            return sum;
+        }, 0.001f));
+        private static readonly float[] CanHits = { 0f, 0.13f, 0.21f, 0.36f };
+        /// <summary>Puñetazo sordo contra el cristal grueso de una cápsula llena de líquido.</summary>
+        public static AudioClip GlassThud => Ensure(ref glassThud, () => Soft("glass_thud", 1.3f, 0.95f, 2600f, (t, i) =>
+            (Noise(i) * 0.9f + Mathf.Sin(Tau * 68f * t) * 1.2f) * Mathf.Exp(-t * 24f)
+            + (Mathf.Sin(Tau * 410f * t) * 0.5f + Mathf.Sin(Tau * 655f * t) * 0.3f) * Mathf.Exp(-t * 6f)
+            + (t > 0.3f ? (Noise(i) * 0.5f + Mathf.Sin(Tau * 60f * t)) * Mathf.Exp(-(t - 0.3f) * 26f) * 0.7f : 0f), 0.001f));
+
+        private static AudioClip paper, ductStep, splash, siren, steam;
+        /// <summary>Fuga de vapor: soplido que arranca de golpe y se apaga.</summary>
+        public static AudioClip Steam => Ensure(ref steam, () => Soft("steam", 2.6f, 0.4f, 6500f, Filtered(0.6f, t => Mathf.Min(1f, t * 14f) * Mathf.Exp(-t * 0.5f) * Mathf.Clamp01((2.6f - t) * 2.2f)), 0.02f));
+        /// <summary>Hoja que se roza con los dedos.</summary>
+        public static AudioClip Paper => Ensure(ref paper, () => Soft("paper", 0.32f, 0.35f, 5200f, Filtered(0.55f, t =>
+            Mathf.Exp(-Mathf.Pow((t - 0.07f) * 26f, 2f)) + Mathf.Exp(-Mathf.Pow((t - 0.20f) * 22f, 2f)) * 0.7f), 0.01f));
+        /// <summary>Rodilla o mano sobre la chapa de un conducto: golpe hueco con eco corto.</summary>
+        public static AudioClip DuctStep => Ensure(ref ductStep, () => Soft("duct_step", 0.7f, 0.6f, 1900f, (t, i) =>
+            Noise(i) * Mathf.Exp(-t * 70f) * 0.5f
+            + (Mathf.Sin(Tau * 118f * t) * 0.8f + Mathf.Sin(Tau * 203f * t) * 0.4f + Mathf.Sin(Tau * 347f * t) * 0.2f) * Mathf.Exp(-t * 13f)
+            + (t > 0.11f ? Mathf.Sin(Tau * 121f * (t - 0.11f)) * Mathf.Exp(-(t - 0.11f) * 11f) * 0.28f : 0f), 0.002f));
+        /// <summary>Pisada en agua poco profunda.</summary>
+        public static AudioClip Splash => Ensure(ref splash, () => Soft("splash", 0.42f, 0.5f, 3400f, Filtered(0.35f,
+            t => Mathf.Min(1f, t * 60f) * Mathf.Exp(-t * 15f) * 1.2f,
+            t => Mathf.Sin(Tau * (340f + 900f * t) * t) * Mathf.Exp(-Mathf.Pow((t - 0.12f) * 22f, 2f)) * 0.30f), 0.004f));
+        /// <summary>Sirena grave del ascensor. Bucle de 2,4 s con ciclos enteros.</summary>
+        public static AudioClip Siren => Ensure(ref siren, () => Make("siren", 2.4f, (t, i) =>
+        {
+            float phase = Tau * 400f * t - 90f * 2.4f * Mathf.Cos(Tau * t / 2.4f);
+            return (Mathf.Sin(phase) + Mathf.Sin(phase * 2f) * 0.35f + Mathf.Sin(phase * 3f) * 0.14f) * 0.42f;
+        }));
 
         /// <summary>Crea los sonidos del laboratorio al cargar, no en mitad de la partida (evita tirones).</summary>
         public static void Prewarm()
         {
-            _ = (Click, Thunk, GeneratorStart, GeneratorHum, DoorSwing, DoorSlide, ConsoleBeep);
+            _ = (Click, Thunk, MetalPanelHit, GeneratorStart, GeneratorHum, DoorSwing, DoorSlide, ConsoleBeep);
             _ = (ElevatorBell, ElevatorRumble, Ambience, DistantClang, Heartbeat, Drip, Hatch, Footstep(0));
+            _ = (GlassCrunch, CanRattle, GlassThud);
+            _ = (Paper, DuctStep, Splash, Siren, Steam);
         }
 
         /// <summary>Paso de suela blanda: un apoyo sordo y un roce leve, sin golpe ni agudos.</summary>
         public static AudioClip Footstep(int index)
         {
-            if (steps == null)
+            const int stepCount = 6;
+            if (steps == null || steps.Length != stepCount) steps = new AudioClip[stepCount];
+            int idx = ((index % stepCount) + stepCount) % stepCount;
+            if (steps[idx] == null)
             {
-                steps = new AudioClip[6];
-                for (int k = 0; k < steps.Length; k++)
-                {
-                    float pitch = 66f + k * 4f, roll = 0.075f + k * 0.006f;
-                    steps[k] = Soft("step_" + k, 0.26f, 0.5f, 620f + k * 45f, Filtered(0.10f,
-                        t => Mathf.Min(1f, t * 90f) * Mathf.Exp(-t * 26f) * 1.1f + Mathf.Exp(-Mathf.Pow((t - roll) * 34f, 2f)) * 0.55f,
-                        t => Mathf.Sin(Tau * pitch * t) * Mathf.Min(1f, t * 110f) * Mathf.Exp(-t * 32f) * 0.32f), 0.004f);
-                }
+                float pitch = 66f + idx * 4f, roll = 0.075f + idx * 0.006f;
+                steps[idx] = Soft("step_" + idx, 0.26f, 0.5f, 620f + idx * 45f, Filtered(0.10f,
+                    t => Mathf.Min(1f, t * 90f) * Mathf.Exp(-t * 26f) * 1.1f + Mathf.Exp(-Mathf.Pow((t - roll) * 34f, 2f)) * 0.55f,
+                    t => Mathf.Sin(Tau * pitch * t) * Mathf.Min(1f, t * 110f) * Mathf.Exp(-t * 32f) * 0.32f), 0.004f);
             }
-            return steps[((index % steps.Length) + steps.Length) % steps.Length];
+            return steps[idx];
         }
 
         /// <summary>Ruido con filtro paso bajo y una envolvente, más un tono opcional.</summary>
@@ -107,6 +172,7 @@ namespace SomethingWaits.World
             var data = new float[n];
             for (int i = 0; i < n; i++) data[i] = Mathf.Clamp(sample(i / (float)Rate, i), -1f, 1f);
             var clip = AudioClip.Create(name, n, 1, Rate, false);
+            clip.hideFlags = HideFlags.HideAndDontSave;
             clip.SetData(data, 0);
             return clip;
         }
@@ -130,6 +196,7 @@ namespace SomethingWaits.World
             int edge = Mathf.Max(1, (int)(fade * Rate));
             for (int i = 0; i < n; i++) data[i] *= peak / top * Mathf.Clamp01(Mathf.Min(i, n - 1 - i) / (float)edge);
             var clip = AudioClip.Create(name, n, 1, Rate, false);
+            clip.hideFlags = HideFlags.HideAndDontSave;
             clip.SetData(data, 0);
             return clip;
         }
@@ -150,6 +217,7 @@ namespace SomethingWaits.World
             float top = (float)System.Math.Tanh(drive);
             for (int i = 0; i < n; i++) data[i] = 0.98f * (float)System.Math.Tanh(data[i] / peak * drive) / top;
             var clip = AudioClip.Create(name, n, 1, Rate, false);
+            clip.hideFlags = HideFlags.HideAndDontSave;
             clip.SetData(data, 0);
             return clip;
         }

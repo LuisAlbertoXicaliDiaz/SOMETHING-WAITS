@@ -27,8 +27,13 @@ namespace SomethingWaits.Players
         public event System.Action RemoteUsed;
 
         private PlayerVitals vitals;
+        private IHeldItem held;
 
-        private void Awake() => vitals = GetComponent<PlayerVitals>();
+        private void Awake()
+        {
+            vitals = GetComponent<PlayerVitals>();
+            held = GetComponent<IHeldItem>();
+        }
 
         public override void OnNetworkSpawn()
         {
@@ -43,7 +48,11 @@ namespace SomethingWaits.Players
         }
 
         [Rpc(SendTo.NotOwner)]
-        private void UsedRpc() => RemoteUsed?.Invoke();
+        private void UsedRpc()
+        {
+            held?.PlayUse();
+            RemoteUsed?.Invoke();
+        }
 
         private void Update()
         {
@@ -61,6 +70,7 @@ namespace SomethingWaits.Players
         {
             if (Target == null) return false;
             Target.RequestInteract();
+            held?.PlayUse();
             return true;
         }
 

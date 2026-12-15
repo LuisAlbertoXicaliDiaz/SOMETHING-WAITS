@@ -19,6 +19,8 @@ namespace SomethingWaits.World
         private MaterialPropertyBlock block;
         private float[] full = System.Array.Empty<float>();
         private float shown = 1f, seed;
+        private const float SurgeSeconds = 1.6f;
+        private float litAt = float.NegativeInfinity;
         private bool managed; // otro componente (tubo averiado) ya mueve la intensidad
 
         public bool IsLit { get; private set; }
@@ -36,16 +38,28 @@ namespace SomethingWaits.World
             }
             power.PowerChanged += Apply;
             Apply(power.IsPowered);
+            litAt = float.NegativeInfinity; // ya estaban encendidas al cargar
         }
 
         private void Update()
         {
             if (managed || !IsLit || full.Length == 0) return;
-            float factor = Dread.LampFactor(transform.position, seed);
+            float factor = Dread.LampFactor(transform.position, seed) * Surge(Time.time - litAt);
             if (Mathf.Approximately(factor, shown)) return;
             shown = factor;
             for (int i = 0; i < full.Length; i++) if (lights[i] != null) lights[i].intensity = full[i] * factor;
             Tint(onColor * factor);
+        }
+
+        /// <summary>
+        /// Al volver la corriente la lámpara arranca, cae dos veces y se queda. Cada una a su ritmo.
+        /// Son dos caídas en más de un segundo a propósito: no es un destello rápido.
+        /// </summary>
+        private float Surge(float age)
+        {
+            if (invert || age > SurgeSeconds) return 1f;
+            age -= Mathf.Repeat(seed * 0.37f, 1f) * 0.3f;
+            return age is (> 0.14f and < 0.42f) or (> 0.72f and < 1.12f) ? 0.12f : 1f;
         }
 
         private void OnDestroy()
@@ -56,6 +70,7 @@ namespace SomethingWaits.World
         private void Apply(bool on)
         {
             on ^= invert;
+            if (on && !IsLit) litAt = Time.time;
             IsLit = on;
             if (lights != null) foreach (var l in lights) if (l != null) l.enabled = on;
             shown = 1f;

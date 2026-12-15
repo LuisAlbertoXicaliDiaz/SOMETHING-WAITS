@@ -12,6 +12,8 @@ namespace SomethingWaits.Inventory
         Flashlight = 4,
         Tool = 5,
         Credential = 6,
+        /// <summary>Lanzadardos de un solo dardo: se gasta al disparar.</summary>
+        DartGun = 7,
     }
 
     /// <summary>Datos de un tipo de objeto. El id lo asigna el catálogo y es lo que viaja por red.</summary>
@@ -34,6 +36,27 @@ namespace SomethingWaits.Inventory
         [SerializeField] private Vector3 heldEuler;
         [SerializeField, Min(0.01f)] private float heldScale = 0.6f;
 
+        [Tooltip("Cuánto se mueve y gira la mano entera, con el objeto dentro, para que se vea bien (prototipo).")]
+        [SerializeField] private Vector3 handPosition;
+        [SerializeField] private Vector3 handEuler;
+        [Tooltip("Giro de la mano en lo más alto del gesto de usar (prototipo).")]
+        [SerializeField] private Vector3 useEuler;
+
+        [Header("Apuntar (armas)")]
+        [Tooltip("Se puede llevar al centro de la vista y apuntar con la mira.")]
+        [SerializeField] private bool canAim;
+        [Tooltip("Punto de la mira, en el espacio del modelo en la mano: al apuntar queda en el centro de la vista.")]
+        [SerializeField] private Vector3 sightPoint;
+        [SerializeField] private Vector3 sightForward = Vector3.forward;
+        [SerializeField] private Vector3 sightUp = Vector3.up;
+
+        public bool CanAim => canAim;
+        public Vector3 SightPoint => sightPoint;
+        public Vector3 SightForward => sightForward;
+        public Vector3 SightUp => sightUp;
+        public Vector3 HandPosition => handPosition;
+        public Vector3 HandEuler => handEuler;
+        public Vector3 UseEuler => useEuler;
         public Vector3 HeldPosition => heldPosition;
         public Vector3 HeldEuler => heldEuler;
         public float HeldScale => heldScale;

@@ -296,6 +296,77 @@ def warning(name, title, lines):
     wear(img, sum(map(ord, name)), 0.7).save(f"{ROOT}/poster_{name}.png", optimize=True)
 
 
+def floor_plan(name, title, bounds, rooms, doors, crawls, stairs):
+    """Plano de evacuación. Medidas en metros del nivel (x, z); el norte, arriba. FloorPlan() del generador usa la misma escala."""
+    img = Image.new("RGB", (1024, 1280), (206, 200, 178))
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, 1023, 120), fill=(36, 72, 62))
+    centered(d, (30, 0, 994, 120), title, fit(d, title, 900, 66), (222, 222, 208))
+    x0, x1, z0, z1 = bounds
+    s = min(944 / (x1 - x0), 960 / (z1 - z0))
+    ox, oy = 512 - (x0 + x1) * 0.5 * s, 640 + (z0 + z1) * 0.5 * s
+    X, Z = (lambda x: ox + x * s), (lambda z: oy - z * s)
+    ink, paper = (32, 40, 38), (226, 221, 202)
+    for text, a, b, c, e in rooms:
+        d.rectangle((X(a), Z(e), X(b), Z(c)), fill=paper, outline=ink, width=7)
+    for a, b, c, e in stairs:
+        d.rectangle((X(a), Z(e), X(b), Z(c)), fill=(168, 178, 160), outline=ink, width=7)
+        steps = 9
+        for i in range(1, steps):
+            y = Z(c + (e - c) * i / steps)
+            d.line((X(a) + 5, y, X(b) - 5, y), fill=ink, width=2)
+    for pts in crawls:
+        for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+            n = max(2, int((abs(bx - ax) + abs(bz - az)) / 0.8))
+            for i in range(n):
+                k, j = i / n, (i + 0.55) / n
+                d.line((X(ax + (bx - ax) * k), Z(az + (bz - az) * k), X(ax + (bx - ax) * j), Z(az + (bz - az) * j)), fill=(150, 92, 24), width=9)
+    for x, z, w, along_x, locked in doors:
+        c = (172, 44, 34) if locked else paper
+        h = w * 0.5
+        d.line((X(x - h), Z(z), X(x + h), Z(z)) if along_x else (X(x), Z(z - h), X(x), Z(z + h)), fill=c, width=13)
+    for text, a, b, c, e in rooms:
+        lines = text.split("|")
+        size = min(30, *(fit(d, line, (b - a) * s - 18, 30).size for line in lines))
+        f = font(size)
+        my = (Z(c) + Z(e)) * 0.5
+        for i, line in enumerate(lines):
+            y = my + (i - (len(lines) - 1) * 0.5) * (size + 4)
+            centered(d, (X(a), y - size, X(b), y + size), line, f, ink)
+    y = 1176
+    f = font(27)
+    d.rectangle((44, y + 12, 92, y + 24), fill=(172, 44, 34)); d.text((104, y), "CERRADA", font=f, fill=ink)
+    for i in range(3): d.rectangle((300 + i * 18, y + 12, 310 + i * 18, y + 22), fill=(150, 92, 24))
+    d.text((362, y), "PASO DE MANTENIMIENTO", font=f, fill=ink)
+    d.ellipse((800, y + 4, 826, y + 30), fill=(206, 30, 22)); d.text((838, y), "USTED", font=f, fill=ink)
+    d.text((44, 1226), "EN CASO DE CIERRE, NO USE EL ASCENSOR SIN ENERGÍA", font=font(24), fill=(80, 78, 68))
+    d.rectangle((6, 6, 1017, 1273), outline=(60, 56, 46), width=6)
+    # Papel viejo y oscuro: de cerca, la linterna quema los tonos claros.
+    wear(img, sum(map(ord, name)), 0.35).point(lambda v: int(v * 0.42)).save(f"{ROOT}/plan_{name}.png", optimize=True)
+
+
+def floor_plans():
+    floor_plan("baja", "PLANTA BAJA", (-27, 37, -33, 30), [
+        ("ESCLUSA", -4, 4, -32, -24), ("SEGURIDAD", -6, 6, -24, -14), ("PASILLO", -2, 2, -14, 14), ("LABORATORIO", -20, -2, -6, 5),
+        ("", -13, -2, 5, 12), ("DESPACHO", -20, -13, 5, 12), ("ALMACÉN", 2, 16, -14, -2), ("GENERADOR", 2, 16, -2, 10), ("TALLER", 12, 22, -22, -14),
+        ("CONTENCIÓN", -12, 6, 14, 26), ("EXTRACCIÓN", 6, 16, 14, 26), ("ASC.", 9.5, 12.5, 26, 29),
+        ("VESTUARIOS", -20, -6, -24, -15), ("DORMITORIOS", -20, -6, -15, -6), ("SALA DE|BOMBAS", 16, 30, -14, -1), ("ARCHIVO", 16, 30, -1, 10),
+        ("INVERNADERO", 16, 30, 10, 24), ("CRIO-|GENIA", -20, -12, 12, 26)],
+        [(0, -24, 2.4, 1, 0), (-6, -22.4, 1.2, 0, 0), (6, -22.7, 1.2, 0, 0), (0, -14, 1.4, 1, 0), (4.2, -14, 1.2, 1, 0), (13.7, -14, 1.2, 1, 0),
+         (-2, -2, 1.2, 0, 0), (-2, 8, 1.2, 0, 0), (2, -6, 1.2, 0, 0), (2, 6, 1.4, 0, 0), (-10.75, -6, 1.2, 1, 0), (-16.9, 12, 1.2, 1, 1), (9, -2, 1.2, 1, 1),
+         (16, -8.95, 1.2, 0, 0), (16, 6.5, 1.4, 0, 0), (0, 14, 2.4, 1, 1), (11, 26, 1.9, 1, 1), (-12, 20, 2.0, 0, 1), (6, 20, 1.4, 0, 0), (16, 20, 2.0, 0, 1),
+         (-9, -15, 1.2, 1, 0), (26, -1, 1.2, 1, 0), (22, 10, 1.4, 1, 1), (30, 1.5, 1.2, 0, 0), (-15.5, 5, 1.2, 1, 1), (-7.5, 5, 10.2, 1, 0), (-20, 13, 1.2, 0, 1)],
+        [[(-4, -14), (-4, -6)], [(22, -18.5), (25, -18.5), (25, -14)]],
+        [(6, 12, -24, -14), (30, 36, 0, 10), (-26, -20, 12, 22)])
+    floor_plan("alta", "PLANTA SUPERIOR", (-27, 37, -25, 23), [
+        ("RECEPCIÓN", 12, 20, -24, -14), ("QUIRÓFANO", 20, 30, -24, -14), ("DEPÓSITO", 6, 18, -14, -4), ("OBSERVACIÓN", 6, 18, -4, 10),
+        ("PASILLO", 18, 22, -14, 10), ("ALA|TÉCNICA", 22, 30, -14, -2), ("CRUCE", 22, 30, -2, 3), ("DIRECCIÓN", 22, 30, 3, 10),
+        ("SUB-|ESTACIÓN", -4, 6, 2, 15), ("GALERÍA", -20, -4, 12, 15)],
+        [(12, -22.3, 1.2, 0, 0), (20, -19, 1.4, 0, 0), (19, -14, 1.2, 1, 0), (26, -14, 1.2, 1, 0), (18, -9, 1.4, 0, 0), (18, 3, 1.2, 0, 1), (9, -4, 1.2, 1, 1),
+         (22, -6, 1.8, 0, 0), (22, 0.5, 2.2, 0, 0), (22, 7.8, 1.2, 0, 1), (26, 3, 1.2, 1, 1), (30, 1.5, 1.2, 0, 0), (6, 3.7, 1.2, 0, 0), (-4, 13.5, 1.8, 0, 0), (-20, 13.5, 1.2, 0, 0)],
+        [], [(6, 12, -24, -14), (30, 36, 0, 10), (-26, -20, 12, 22)])
+
+
 def screen(name, draw_fn, tint):
     img = Image.new("RGB", (512, 320), tuple(int(c * 0.06) for c in tint))
     d = ImageDraw.Draw(img)
@@ -721,6 +792,7 @@ if __name__ == "__main__":
     sign("pasillo", "B", "PASILLO CENTRAL", B)
     sign("laboratorio", "C", "LABORATORIO", B)
     sign("almacen", "D", "ALMACÉN", A)
+    sign("taller", "T", "TALLER", A)
     sign("generador", "E", "GENERADOR", A)
     sign("contencion", "F", "CONTENCIÓN", R)
     sign("extraccion", "G", "EXTRACCIÓN", R)
@@ -734,8 +806,10 @@ if __name__ == "__main__":
     sign("morgue", "M", "DEPÓSITO", R)
     sign("observacion", "N", "OBSERVACIÓN", B)
     sign("direccion", "O", "DIRECCIÓN", A)
+    sign("subestacion", "P", "SUBESTACIÓN", A)
     sign("planta2", "2", "PLANTA SUPERIOR", B)
     sign("planta1", "1", "PLANTA BAJA", B)
+    floor_plans()
     warning("ruido", "SILENCIO", ["REDUZCA EL RUIDO", "EN TODO MOMENTO", "PROTOCOLO 7"])
     warning("tension", "PELIGRO", ["ALTA TENSIÓN", "SOLO PERSONAL", "AUTORIZADO"])
     warning("contencion", "ATENCIÓN", ["NO MIRE DIRECTAMENTE", "A LOS SUJETOS", "NIVEL 4"])

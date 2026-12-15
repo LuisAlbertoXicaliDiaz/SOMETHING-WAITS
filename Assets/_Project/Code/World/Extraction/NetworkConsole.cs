@@ -27,6 +27,11 @@ namespace SomethingWaits.World
         public string DisplayName => displayName;
         public bool IsPowered => activated.Value;
 
+        /// <summary>La misión de esta partida no la usa: no se apunta a ella ni acepta nada. Se decide igual en todos los equipos.</summary>
+        public bool OutOfService { get; set; }
+        /// <summary>Es de un solo uso: ya activada, no ofrece nada más.</summary>
+        public override bool IsAvailable => !OutOfService && !activated.Value;
+
         public override void OnNetworkSpawn()
         {
             activated.OnValueChanged += OnChanged;
@@ -44,7 +49,7 @@ namespace SomethingWaits.World
         public override string GetPrompt() => activated.Value ? activatedPrompt : !HasPower && unpoweredPrompt.Length > 0 ? unpoweredPrompt : prompt;
 
         protected override InteractionResult ServerCanInteract(ulong clientId) =>
-            activated.Value ? InteractionResult.Busy : InteractionResult.Ok;
+            OutOfService ? InteractionResult.NotAllowed : activated.Value ? InteractionResult.Busy : InteractionResult.Ok;
 
         protected override void ServerInteract(ulong clientId)
         {

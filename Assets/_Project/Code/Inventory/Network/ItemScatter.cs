@@ -101,9 +101,10 @@ namespace SomethingWaits.Inventory
 
             var itemSpecs = BuildItemSpecs();
             var candidates = BuildSpotCandidates();
+            var sources = WithRealAccess(generators);
             var fallback = layoutConfig != null ? layoutConfig.ToFallback() : null;
 
-            var result = MissionLayoutPlan.Generate(itemSpecs, candidates, generators ?? Array.Empty<GeneratorCandidateInfo>(), rules, activeSeed, fallback);
+            var result = MissionLayoutPlan.Generate(itemSpecs, candidates, sources, rules, activeSeed, fallback);
             layoutValid = result.IsValid;
             usedFallback = result.UsedFallback;
             activeGeneratorMask = result.ActiveGeneratorMask;
@@ -184,6 +185,24 @@ namespace SomethingWaits.Inventory
             return specs;
         }
 
+        /// <summary>Lo que de verdad hace falta para llegar a una zona, camino incluido.</summary>
+        public MissionAccessFlags AccessOf(string zone, MissionAccessFlags declared) => layoutConfig != null ? layoutConfig.AccessOf(zone, declared) : declared;
+
+        /// <summary>El punto existe en la escena pero no se sortea: el objeto no se alcanzaría.</summary>
+        public bool IsUnused(string spotId) => layoutConfig != null && layoutConfig.IsUnused(spotId);
+
+        private GeneratorCandidateInfo[] WithRealAccess(IReadOnlyList<GeneratorCandidateInfo> generators)
+        {
+            if (generators == null) return Array.Empty<GeneratorCandidateInfo>();
+            var real = new GeneratorCandidateInfo[generators.Count];
+            for (int i = 0; i < real.Length; i++)
+            {
+                var g = generators[i];
+                real[i] = new GeneratorCandidateInfo(g.Index, g.Id, g.Zone, g.Floor, g.Position, AccessOf(g.Zone, g.RequiredAccess));
+            }
+            return real;
+        }
+
         private SpotCandidate[] BuildSpotCandidates()
         {
             var candidates = new SpotCandidate[spots.Length];
@@ -196,7 +215,9 @@ namespace SomethingWaits.Inventory
                 var allowedRoles = s.AllowedRoles != MissionItemRole.None
                     ? s.AllowedRoles
                     : (MissionItemRole.MandatoryRoles | MissionItemRole.Battery);
+                requiredAccess = AccessOf(s.Zone, requiredAccess);
                 string id = string.IsNullOrEmpty(s.Id) ? $"{s.Zone}_{i}" : s.Id;
+                if (IsUnused(id)) allowedRoles = MissionItemRole.None; // se conserva el índice
                 candidates[i] = new SpotCandidate(id, s.Zone, s.Floor, s.Surface, s.Position, requiredAccess, allowedRoles, s.NearGenerator);
             }
             return candidates;

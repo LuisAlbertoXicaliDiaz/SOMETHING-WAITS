@@ -1,0 +1,114 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SomethingWaits.World
+{
+    public enum MatchDifficulty : byte { Facil = 0, Normal = 1, Dificil = 2 }
+
+    /// <summary>
+    /// Lo que el anfitrión elige al crear la partida: dificultad y, si quiere, qué criaturas (vacío = al azar).
+    /// Solo lo lee el host al hacer aparecer las criaturas; los clientes no lo necesitan.
+    /// Reglas: D-06 (máximo 2; en solitario o en Fácil, una) y D-14 (Residente + Trepador, nunca juntos).
+    /// </summary>
+    public static class MatchSetup
+    {
+        public const int MaxCreatures = 2; // D-06
+
+        /// <summary>Criaturas que se pueden elegir, con el nombre que ve el anfitrión.</summary>
+        public static readonly (string Id, string Name)[] Creatures =
+        {
+            ("rastreador", "El Rastreador"), ("huesped", "El Huésped"), ("observador", "El Observador"),
+            ("trepador", "El Trepador"), ("residente", "El Residente"), ("cabrio", "El Cabrío"),
+        };
+
+        private static readonly List<string> chosen = new();
+
+        public static MatchDifficulty Difficulty { get; set; } = MatchDifficulty.Normal;
+        /// <summary>Las elegidas, en el orden en que se eligieron. Vacío = al azar.</summary>
+        public static IReadOnlyList<string> Chosen => chosen;
+        public static bool IsRandom => chosen.Count == 0;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        public static void Reset()
+        {
+            chosen.Clear();
+            Difficulty = MatchDifficulty.Normal;
+        }
+
+        /// <summary>Cuántas pueden ir a la vez con esta dificultad y este número de jugadores (D-06).</summary>
+        public static int MaxFor(MatchDifficulty difficulty, int players) => difficulty == MatchDifficulty.Facil || players <= 1 ? 1 : MaxCreatures;
+
+        /// <summary>Al azar: una, salvo en Difícil con compañía, que son dos.</summary>
+        public static int RandomCount(MatchDifficulty difficulty, int players) => difficulty == MatchDifficulty.Dificil ? MaxFor(difficulty, players) : 1;
+
+        /// <summary>D-14: Residente y Trepador no pueden coincidir.</summary>
+        public static bool Forbidden(string a, string b) =>
+            Same(a, "residente") && Same(b, "trepador") || Same(a, "trepador") && Same(b, "residente");
+
+        public static bool IsChosen(string id) => chosen.Exists(c => Same(c, id));
+
+        /// <summary>Por qué no se puede añadir esa criatura ahora; null si se puede.</summary>
+        public static string WhyNot(string id)
+        {
+            if (IsChosen(id)) return null;
+            foreach (var c in chosen) if (Forbidden(c, id)) return "El Residente y el Trepador no pueden ir juntos.";
+            return null;
+        }
+
+        /// <summary>
+        /// Marca o desmarca una criatura. En Fácil solo cabe una: la nueva sustituye a la anterior.
+        /// Con dos ya elegidas, la nueva sustituye a la más antigua. Devuelve falso si las reglas no lo permiten.
+        /// </summary>
+        public static bool Toggle(string id)
+        {
+            int at = chosen.FindIndex(c => Same(c, id));
+            if (at >= 0)
+            {
+                chosen.RemoveAt(at);
+                return true;
+            }
+            if (WhyNot(id) != null) return false;
+            int room = Difficulty == MatchDifficulty.Facil ? 1 : MaxCreatures;
+            while (chosen.Count >= room) chosen.RemoveAt(0);
+            chosen.Add(id);
+            return true;
+        }
+
+        public static void ClearCreatures() => chosen.Clear();
+
+        /// <summary>Al bajar a Fácil sobra la segunda.</summary>
+        public static void SetDifficulty(MatchDifficulty difficulty)
+        {
+            Difficulty = difficulty;
+            if (difficulty == MatchDifficulty.Facil) while (chosen.Count > 1) chosen.RemoveAt(chosen.Count - 1);
+        }
+
+        /// <summary>
+        /// Las que salen de verdad: las elegidas, recortadas según los jugadores conectados, o vacío si es al azar.
+        /// </summary>
+        public static string[] Resolve(int players)
+        {
+            int max = MaxFor(Difficulty, players);
+            var result = new List<string>();
+            foreach (var c in chosen)
+                if (result.Count < max && !result.Exists(r => Forbidden(r, c))) result.Add(c);
+            return result.ToArray();
+        }
+
+        public static string NameOf(string id)
+        {
+            foreach (var (i, n) in Creatures) if (Same(i, id)) return n;
+            return id;
+        }
+
+        public static string NameOf(MatchDifficulty difficulty) => difficulty switch
+        {
+            MatchDifficulty.Facil => "Fácil",
+            MatchDifficulty.Dificil => "Difícil",
+            _ => "Normal",
+        };
+
+        private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    }
+}

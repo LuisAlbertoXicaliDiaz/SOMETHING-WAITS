@@ -84,6 +84,7 @@ namespace SomethingWaits.DebugTools
             if (float.TryParse(Value("-creaturedelay"), out float delay)) CreatureSpawner.DelayOverride = delay;
             CreatureSpawner.ForcedId = Value("-creature");
             CreatureSpawner.Enabled = !args.Contains("-nocreature");
+            IntroSequence.Enabled = false;
             Application.runInBackground = true;
         }
 

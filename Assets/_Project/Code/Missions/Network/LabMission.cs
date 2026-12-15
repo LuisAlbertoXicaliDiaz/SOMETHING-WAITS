@@ -53,6 +53,7 @@ namespace SomethingWaits.Missions
         private bool blackKeycardAcquired;
         private bool credentialAcquired;
         private string layoutErrorMessage = string.Empty;
+        private IntroSequence intro;
 
         public static LabMission Instance { get; private set; }
         /// <summary>En todos los equipos: cambia la etapa.</summary>
@@ -115,6 +116,9 @@ namespace SomethingWaits.Missions
         {
             Instance = this;
             stage.OnValueChanged += OnStage;
+            // En el flujo variable la luz vuelve con los generadores: las consolas del flujo clásico no hacen nada.
+            bool classic = generatorCandidates == null || generatorCandidates.Length == 0;
+            foreach (var s in systems) if (s != null) s.OutOfService = !classic;
             if (!IsServer) return;
 
             InitializeServerLayout();
@@ -127,6 +131,7 @@ namespace SomethingWaits.Missions
             stage.OnValueChanged -= OnStage;
             if (entryConsole != null) entryConsole.ServerActivated -= OnStarted;
             if (extractionConsole != null) extractionConsole.ServerActivated -= OnExtractionRequested;
+            if (intro != null) intro.ServerFinished -= Begin;
             if (Instance == this) Instance = null;
         }
 
@@ -289,10 +294,22 @@ namespace SomethingWaits.Missions
         private void OnStarted()
         {
             if (!layoutValid.Value) return;
-            startedAt = Time.time;
-            entryGate.ServerSetOpen(true);
             var session = NetworkManager.GetComponent<SessionService>();
             if (session != null) session.SetPhase(SessionPhase.InMatch);
+            // Ya están todos y no entra nadie más: la introducción se ve a la vez y, al acabar, se abre la compuerta.
+            if (IntroSequence.Enabled && TryGetComponent(out intro))
+            {
+                intro.ServerFinished += Begin;
+                intro.ServerPlay();
+            }
+            else Begin();
+        }
+
+        private void Begin()
+        {
+            if (intro != null) intro.ServerFinished -= Begin;
+            startedAt = Time.time;
+            entryGate.ServerSetOpen(true);
         }
 
         private void OnExtractionRequested()
@@ -353,7 +370,7 @@ namespace SomethingWaits.Missions
 
             var next = MissionModel.Evaluate(new MissionFacts
             {
-                Started = entryConsole.IsActivated,
+                Started = entryConsole.IsActivated && !IntroSequence.IsPlaying,
                 FuseCarried = fuse,
                 FuseInstalled = fuseInstalled,
                 Powered = variableFlowActive

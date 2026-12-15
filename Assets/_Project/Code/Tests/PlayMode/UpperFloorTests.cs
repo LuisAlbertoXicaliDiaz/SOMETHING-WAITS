@@ -37,12 +37,12 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator BothStairsCanBeClimbedAndDescended()
+        public IEnumerator EveryStairCanBeClimbedAndDescended()
         {
             yield return WaitGrounded();
             var guard = player.GetComponent<ServerMovementGuard>();
             int violations = guard.Violations;
-            foreach (var corner in new[] { new Vector3(6.15f, 0f, -23.85f), new Vector3(30.15f, 0f, 0.15f) })
+            foreach (var corner in new[] { new Vector3(6.15f, 0f, -23.85f), new Vector3(30.15f, 0f, 0.15f), new Vector3(-25.85f, 0f, 12.15f) })
             {
                 Vector3 foot = corner + new Vector3(1.4f, 0.05f, 1.6f), turn1 = corner + new Vector3(1.4f, 2f, 7.6f), turn2 = corner + new Vector3(4.3f, 2f, 7.6f), top = corner + new Vector3(4.3f, 4f, 1.6f);
                 yield return TeleportLocal(foot);
@@ -54,19 +54,50 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.AreEqual(violations, guard.Violations, "Las escaleras no son movimiento ilegal");
         }
 
+        /// <summary>La escalera noroeste cierra el bucle del oeste, pero no se salta la palanca del despacho.</summary>
         [UnityTest]
-        public IEnumerator TheSameKeyOpensBothRedDoorsAndIsKept()
+        public IEnumerator TheNorthwestStairsAskForTheCrowbarLikeTheOffice()
+        {
+            yield return WaitGrounded();
+            var bag = player.GetComponent<PlayerInventory>();
+            var below = Find<NetworkDoor>("Puerta_K-Escalera");
+            yield return TeleportLocal(new Vector3(-21.2f, 0.05f, 13f));
+            Assert.AreEqual(InteractionResult.Locked, below.ServerTryInteract(LocalClientId));
+            Vector3 ward = new Vector3(9f, 4f, 3.7f), cryo = new Vector3(-16f, 0f, 14f);
+            yield return new WaitForSeconds(0.5f);
+            Assert.IsFalse(Walkable(ward, cryo), "Sin palanca no se baja a criogenia");
+            int crowbar = Enumerable.Range(1, bag.Catalog.Count).First(id => bag.Catalog.Get(id).EffectiveRole == MissionItemRole.Crowbar);
+            bag.ServerTryAdd(crowbar);
+            yield return new WaitForSeconds(0.4f);
+            Assert.AreEqual(InteractionResult.Ok, below.ServerTryInteract(LocalClientId));
+            yield return new WaitForSeconds(1.2f);
+            Assert.IsTrue(Walkable(ward, cryo), "Observación, subestación, galería, escalera y criogenia");
+
+            static bool Walkable(Vector3 a, Vector3 b)
+            {
+                var path = new UnityEngine.AI.NavMeshPath();
+                return UnityEngine.AI.NavMesh.SamplePosition(a, out var from, 1f, -1) && UnityEngine.AI.NavMesh.SamplePosition(b, out var to, 1f, -1)
+                    && UnityEngine.AI.NavMesh.CalculatePath(from.position, to.position, -1, path) && path.status == UnityEngine.AI.NavMeshPathStatus.PathComplete;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheRedCardOpensItsDoorsIsKeptAndDoesNotOpenTheOffice()
         {
             yield return WaitGrounded();
             var bag = player.GetComponent<PlayerInventory>();
             var office = Find<NetworkDoor>("Puerta_Alta_Direccion");
-            yield return TeleportLocal(new Vector3(26f, 4.05f, 1.8f));
-            Assert.AreEqual(InteractionResult.Locked, office.ServerTryInteract(LocalClientId));
+            var watch = Find<NetworkDoor>("Puerta_Alta_Observacion");
+            Vector3 before = watch.DoorwayCenter + Vector3.right * 1.1f;
+            yield return TeleportLocal(new Vector3(before.x, 4.05f, before.z));
+            Assert.AreEqual(InteractionResult.Locked, watch.ServerTryInteract(LocalClientId));
             int key = Enumerable.Range(1, 8).First(id => bag.Catalog.Get(id) != null && bag.Catalog.Get(id).Kind == ItemKind.Key);
             bag.ServerTryAdd(key);
             yield return new WaitForSeconds(0.4f);
-            Assert.AreEqual(InteractionResult.Ok, office.ServerTryInteract(LocalClientId));
-            Assert.IsTrue(office.IsOpen);
+            Assert.AreEqual(InteractionResult.Ok, watch.ServerTryInteract(LocalClientId));
+            Assert.IsTrue(watch.IsOpen);
+            yield return TeleportLocal(new Vector3(26f, 4.05f, 1.8f));
+            Assert.AreEqual(InteractionResult.Locked, office.ServerTryInteract(LocalClientId), "Dirección pide tarjeta negra y credencial");
             Assert.IsTrue(bag.ServerHas(key), "No se gasta");
             yield return TeleportLocal(new Vector3(9f, 0.05f, -3.2f));
             yield return new WaitForSeconds(0.4f);
@@ -87,8 +118,10 @@ namespace SomethingWaits.Tests.PlayMode
         {
             yield return WaitGrounded();
             var scatter = Object.FindAnyObjectByType<ItemScatter>();
-            Assert.AreEqual(5, scatter.Items.Count);
-            Assert.AreEqual(5, scatter.Items.Select(i => Zone(scatter, i)).Distinct().Count());
+            Assert.AreEqual(9, scatter.Items.Count);
+            var needed = scatter.Items.Where(i => (i.InitialRole & MissionItemRole.MandatoryRoles) != 0).ToArray();
+            Assert.AreEqual(6, needed.Length);
+            Assert.AreEqual(6, needed.Select(i => Zone(scatter, i)).Distinct().Count(), "Cada objeto obligatorio, en una zona distinta");
             foreach (var i in scatter.Items) Assert.IsTrue(i.IsSpawned);
         }
 

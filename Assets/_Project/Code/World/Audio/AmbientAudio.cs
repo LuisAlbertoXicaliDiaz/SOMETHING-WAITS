@@ -59,7 +59,8 @@ namespace SomethingWaits.World
                 lastFar = pick;
                 far.panStereo = Random.Range(-0.85f, 0.85f);
                 far.pitch = Random.Range(0.85f, 1.05f);
-                far.PlayOneShot(SoundFiles.Get("lejos_" + pick), Random.Range(0.22f, 0.45f));
+                var farClip = SoundFiles.Get("lejos_" + pick);
+                if (farClip != null) far.PlayOneShot(farClip, Random.Range(0.22f, 0.45f));
             }
             Schedule();
         }

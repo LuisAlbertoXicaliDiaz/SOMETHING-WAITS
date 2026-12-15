@@ -202,9 +202,40 @@
           "processors": "",
           "interactions": "",
           "initialStateCheck": false
+        },
+        {
+          "name": "Aim",
+          "type": "Button",
+          "id": "d38c3dd7-d2d1-45f1-8a25-b917b70bf0c1",
+          "expectedControlType": "Button",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": false
         }
       ],
       "bindings": [
+        {
+          "name": "",
+          "id": "1dc3f646-1534-4dfd-b7b5-6bc2dde1cccb",
+          "path": "<Mouse>/rightButton",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Aim",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "1ac1e06c-1b38-4137-b93f-c2fafa66f377",
+          "path": "<Gamepad>/leftTrigger",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Aim",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
         {
           "name": "",
           "id": "978bfe49-cc26-4a3d-ab7b-7d7a29327403",

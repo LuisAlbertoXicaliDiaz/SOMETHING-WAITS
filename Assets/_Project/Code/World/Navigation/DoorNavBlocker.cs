@@ -31,7 +31,8 @@ namespace SomethingWaits.World
         {
             bool block = door.IsSpawned && !door.CreatureCanPass;
             if (obstacle.enabled != block) obstacle.enabled = block;
-            foreach (var leaf in openLeaves) if (leaf.enabled != door.IsOpen) leaf.enabled = door.IsOpen;
+            // Solo con la hoja quieta: si se activa al empezar a girar, recorta el hueco entero como si siguiera cerrada.
+            foreach (var leaf in openLeaves) if (leaf.enabled != door.IsFullyOpen) leaf.enabled = door.IsFullyOpen;
         }
     }
 }

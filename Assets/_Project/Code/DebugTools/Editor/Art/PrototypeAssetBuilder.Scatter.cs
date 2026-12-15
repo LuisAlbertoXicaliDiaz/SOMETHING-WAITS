@@ -67,6 +67,7 @@ namespace SomethingWaits.DebugTools.Editor
                 new ScatterZone("Laboratorio", -19.8f, -2.2f, -5.8f, 4.8f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
                 new ScatterZone("Almacen", 2.2f, 15.8f, -13.8f, -2.2f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
                 new ScatterZone("Generador", 2.2f, 15.8f, -1.8f, 9.8f, easy: true, requiredAccess: MissionAccessFlags.None, allowedRoles: MissionItemRole.Battery),
+                new ScatterZone("Taller", 12.2f, 21.8f, -21.8f, -14.2f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
                 new ScatterZone("Vestuarios", -19.8f, -6.2f, -23.8f, -15.2f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
                 new ScatterZone("Dormitorios", -19.8f, -6.2f, -14.8f, -6.2f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
                 new ScatterZone("Bombas", 16.2f, 29.8f, -13.8f, -1.2f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
@@ -75,7 +76,8 @@ namespace SomethingWaits.DebugTools.Editor
                 // Planta baja - Tier 1 (cerraduras por tarjeta roja / herramientas)
                 new ScatterZone("Despacho", -19.8f, -13.2f, 5.2f, 11.8f, locked: true, requiredAccess: MissionAccessFlags.Crowbar, allowedRoles: t1ToolRoles),
                 new ScatterZone("Invernadero", 16.2f, 29.8f, 10.2f, 23.8f, locked: true, requiredAccess: MissionAccessFlags.Screwdriver, allowedRoles: t1ToolRoles),
-                new ScatterZone("Criogenia", -19.8f, -12.2f, 12.2f, 25.8f, locked: true, requiredAccess: MissionAccessFlags.RedKeycard, allowedRoles: t1SecurityRoles),
+                new ScatterZone("Criogenia", -19.8f, -12.2f, 12.2f, 25.8f, locked: true, requiredAccess: MissionAccessFlags.RedKeycard | MissionAccessFlags.Crowbar, // se entra por el Despacho
+                    allowedRoles: t1SecurityRoles),
 
                 // Planta alta - Tier 0
                 new ScatterZone("Recepcion", 12.2f, 19.8f, -23.8f, -14.2f, Upper, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
@@ -85,19 +87,12 @@ namespace SomethingWaits.DebugTools.Editor
 
                 // Planta alta - Tier 1 (Tarjeta roja) y Zona final (Tarjeta negra + Credencial)
                 new ScatterZone("Observacion", 6.2f, 17.8f, -3.8f, 9.8f, Upper, locked: true, requiredAccess: MissionAccessFlags.RedKeycard, allowedRoles: t1SecurityRoles),
+                new ScatterZone("Subestacion", -3.8f, 5.8f, 2.2f, 14.8f, Upper, locked: true, requiredAccess: MissionAccessFlags.RedKeycard, allowedRoles: t1SecurityRoles),
                 new ScatterZone("Direccion", 22.2f, 29.8f, 3.2f, 9.8f, Upper, locked: true, requiredAccess: MissionAccessFlags.FinalZone, allowedRoles: finalRoles),
             };
 
             // Las colisiones de los muebles son cajas; para apoyar un objeto hace falta la forma que se ve.
-            var probes = new GameObject("Sondas").transform;
-            foreach (var filter in labStatic.GetComponentsInChildren<MeshFilter>())
-            {
-                var go = new GameObject(filter.name) { layer = ProbeLayer };
-                go.transform.SetParent(probes, false);
-                go.transform.SetPositionAndRotation(filter.transform.position, filter.transform.rotation);
-                go.AddComponent<MeshCollider>().sharedMesh = filter.sharedMesh;
-            }
-            Physics.SyncTransforms();
+            var probes = BuildProbes();
 
             var spots = new List<ItemScatter.Spot>();
             foreach (var zone in zones)
