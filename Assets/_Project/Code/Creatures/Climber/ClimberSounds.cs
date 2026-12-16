@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using SomethingWaits.Creatures.Core;
 using SomethingWaits.World;
 using UnityEngine;
 
@@ -62,6 +64,27 @@ namespace SomethingWaits.Creatures.Climber
         public static AudioClip Roar => SoundFiles.Get("trepador_captura_golpe");
         public static AudioClip Scream => SoundFiles.Get("trepador_captura_grito");
 
-        public static void Prewarm() => _ = (Claw, Clicks, Rattle, Dust, Breath, Grab, Vent, Flee, Roar, Scream);
+        /// <summary>Un sonido por paso, para generarlos poco a poco al cargar la partida (<see cref="CreatureSoundWarmup"/>).</summary>
+        public static IEnumerable<object> PrewarmSteps()
+        {
+            yield return Claw;
+            yield return Clicks;
+            yield return Rattle;
+            yield return Dust;
+            yield return Breath;
+            yield return Grab;
+            yield return Vent;
+            yield return Flee;
+            yield return Roar;
+            yield return Scream;
+        }
+
+        public static void Prewarm()
+        {
+            foreach (var _ in PrewarmSteps()) { }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void RegisterWarmup() => CreatureSoundWarmup.Register("Climber", PrewarmSteps);
     }
 }

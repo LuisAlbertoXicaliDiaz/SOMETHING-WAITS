@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53148e5d0d4784c4f9b69c346a6d2d9d, type: 3}
+  m_Name: Item_Mono
+  m_EditorClassIdentifier: SomethingWaits.Inventory::SomethingWaits.Inventory.ItemDefinition
+  displayName: Mono de cuerda
+  kind: 8
+  missionRole: 0
+  color: {r: 0.86, g: 0.62, b: 0.07, a: 1}
+  size: {x: 0.12, y: 0.25, z: 0.12}
+  model: {fileID: 9125409979751854560, guid: 2f3d86079e1a6564aae9e9993ee257a3, type: 3}
+  icon: {fileID: 0}
+  heldPosition: {x: 0, y: 0.005, z: 0.01}
+  heldEuler: {x: 0, y: 195, z: 0}
+  heldScale: 0.85
+  handPosition: {x: 0.07, y: 0.11, z: 0.06}
+  handEuler: {x: -14, y: 22, z: 0}
+  useEuler: {x: 0, y: 0, z: 30}
+  canAim: 0
+  sightPoint: {x: 0, y: 0, z: 0}
+  sightForward: {x: 0, y: 0, z: 1}
+  sightUp: {x: 0, y: 1, z: 0}

@@ -18,6 +18,7 @@ namespace SomethingWaits.UI
         private static readonly string[] QualityLabels = { "Bajo", "Medio", "Alto", "Personalizado" };
         private static readonly string[] ShadowLabels = { "Bajas", "Medias", "Altas" };
         private static readonly string[] AntiAliasingLabels = { "No", "FXAA", "SMAA" };
+        private static readonly string[] EffectsLabels = { "Bajos", "Medios", "Altos" };
         private static readonly string[] WindowLabels = { "Completa sin bordes", "Completa", "Ventana" };
 
         private static readonly (string Label, string Action, string SecondaryAction, string Description)[] BindingRows =
@@ -399,7 +400,7 @@ namespace SomethingWaits.UI
             row.Section("CALIDAD VISUAL");
             int level = (int)GraphicsPreferences.Level;
             int next = row.Step("Calidad", QualityLabels[level], level, level == 3 ? 4 : 3,
-                "Ajuste rápido de nitidez, sombras y suavizado de bordes.");
+                "Ajuste rápido de nitidez, sombras, suavizado y efectos. Usa Bajo en equipos modestos.");
             if (next != level) GraphicsPreferences.Level = (GraphicsLevel)Mathf.Min(next, 2);
 
             GraphicsPreferences.RenderScale = row.Slider("Nitidez", $"{GraphicsPreferences.RenderScale * 100f:0} %", GraphicsPreferences.RenderScale, 0.5f, 1f,
@@ -408,6 +409,8 @@ namespace SomethingWaits.UI
                 "Resolución de las sombras de linternas y lámparas del laboratorio.");
             GraphicsPreferences.Antialiasing = row.Step("Suavizado de bordes", AntiAliasingLabels[GraphicsPreferences.Antialiasing], GraphicsPreferences.Antialiasing, 3,
                 "Reduce los bordes dentados. FXAA es ligero; SMAA es más nítido.");
+            GraphicsPreferences.Effects = row.Step("Efectos", EffectsLabels[GraphicsPreferences.Effects], GraphicsPreferences.Effects, 3,
+                "Sombreado de rincones, resplandor, grano, polvo y lámparas con sombra. En Bajos el juego va mucho más fluido.");
 
             row.Section("IMAGEN Y CÁMARA");
             GraphicsPreferences.Brightness = row.Slider("Brillo", $"{GraphicsPreferences.Brightness:+0.0;-0.0;0.0}", GraphicsPreferences.Brightness, -1f, 1.5f,

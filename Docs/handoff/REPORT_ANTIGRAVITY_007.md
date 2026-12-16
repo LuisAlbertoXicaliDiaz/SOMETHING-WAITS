@@ -696,6 +696,63 @@ Mejoras propuestas, ordenadas por importancia:
 ### Git
 - Rama `gemini/pruebas`, sin commit ni push. Conservados los cambios de §19 y §20; todos los materiales de `Assets/_Project/Art/Materials/Lab/` ensuciados por `BuildLabOnly` y PlayMode restaurados a `HEAD` con `git show HEAD:<ruta>`.
 
+---
+
+## 22. Cinemática de inicio y mapa en grande (Antigravity, 2026-12-15)
+
+Se implementaron las 5 mejoras aprobadas de la cinemática de inicio (§21 B) y la mejora 6 (ver los 4 planos de pared en grande), conservando la autoridad del host, la votación unánime, la compatibilidad con 1 o varios jugadores (incluidos jugadores que entran tarde) y sin tocar criaturas, navegación, escondites ni chat de voz.
+
+### Qué cambié por mejora
+1. **Ritmo y textos (mejora 3)** — `Assets/_Project/Code/World/Intro/IntroSequence.cs`:
+   - Duración total reducida de 17 s a **11,2 s** (`firstLineAt = 0,6 s`, `secondsPerLine = 2,7 s`, `objectiveSeconds = 2,5 s`).
+   - Textos nuevos (registro de incidente):
+     1. *«INSTALACIÓN SUBTERRÁNEA 04 · ONCE DÍAS SIN CONTACTO.»* (`0,6–3,3 s`)
+     2. *«ENERGÍA CORTADA DESDE DENTRO. ACCESOS BLOQUEADOS. SIN SEÑAL DEL PERSONAL.»* (`3,3–6,0 s`)
+     3. *«ÚNICA SALIDA: EL ASCENSOR DEL SECTOR NORTE. REQUIERE ENERGÍA.»* (`6,0–8,7 s`)
+     - **Primer objetivo** (`8,7–11,2 s`): *«Encuentra la tarjeta roja de seguridad»*.
+2. **Sonido por compases (mejora 2)** — `Assets/_Project/Code/World/Interaction/ProceduralSounds.cs` (`PowerDown`) y `Assets/_Project/Code/World/Intro/IntroSequence.cs` (`SoundCueTimes`, `UpdateSoundCues`, `SyncLateJoinCues`):
+   - `audioSource.spatialBlend = 0f`, pasando por `AudioMix` (`AudioListener.volume`).
+   - 4 marcas sincronizadas con `IntroSequence.Elapsed` (con omisión de marcas pasadas si alguien entra tarde):
+     - `0,10 s` — `ProceduralSounds.PowerDown` (vol `0,55`, zumbido grave de energía cayendo).
+     - `3,30 s` — `ProceduralSounds.DistantClang` (vol `0,65`, golpe lejano al entrar la frase 2).
+     - `8,60 s` — `ProceduralSounds.ConsoleBeep` (vol `0,55`, pitido de autorización).
+     - `9,30 s` — `ProceduralSounds.DoorSlide` (vol `0,75`, apertura hidráulica de la compuerta).
+3. **Planos reales del laboratorio (mejora 1)** — nuevo `Assets/_Project/Code/World/Intro/IntroCamera.cs` (+ `.meta`) y `Assets/_Project/Code/UI/Prototype/IntroHud.cs`:
+   - Cámara local dedicada (`depth = 10`, sin `AudioListener`, sin desactivar `PlayerCameraRig`), guiada por `IntroSequence.Elapsed` con 3 travellings oscuros sin criaturas ni objetos sorteados:
+     - **Plano 1 (`0,0–4,0 s`):** Seguridad / acceso al pasillo central con luz roja de emergencia.
+     - **Plano 2 (`4,0–7,8 s`):** Criogenia con las tres cápsulas iluminadas en azul (incluida la cápsula rota).
+     - **Plano 3 (`7,8–11,2 s`):** Esclusa mirando a la compuerta `Puerta_Acceso`.
+   - `IntroHud` dibuja un velo oscuro suave (`0,38`) sobre los planos, una banda inferior más oscura detrás del texto y breves cortes a negro (`0,35 s`) entre planos.
+4. **Transición a la esclusa (mejora 4)** — `IntroCamera.cs`, `IntroSequence.cs` (`WasSkipped`) e `IntroHud.cs`:
+   - En los últimos **2,0 s** (`9,2–11,2 s`), `IntroCamera` enlaza suavemente posición, rotación y FOV hacia la cámara en primera persona del jugador local.
+   - Si el grupo omite por unanimidad, `skipped.Value = true` dispara un fundido rápido de `0,6 s` directo al control. No se alteró `LabMission.cs`.
+5. **Votación para saltar más clara (mejora 5)** — `IntroSequence.cs` e `IntroHud.cs`:
+   - Clic suave (`ProceduralSounds.Click`) al votar o cancelar; pulso ámbar en el segmento del jugador local; texto *«Omitiendo…»* al completarse los votos. Mantiene votación unánime del host (`Enter` / `B` / `○`).
+6. **Ver el mapa en grande (mejora 6)** — `Assets/_Project/Code/World/Lore/ReadableNote.cs`, `Assets/_Project/Code/UI/Prototype/NoteHud.cs` y `Assets/_Project/Code/DebugTools/Editor/Art/PrototypeAssetBuilder.Plans.cs`:
+   - Los 4 planos de pared (`Plano_Seguridad`, `Plano_Taller`, `Plano_Recepcion`, `Plano_CruceEste`) reutilizan `ReadableNote` (`NetworkInteractable`): al acercarse muestran *«Ver mapa»*, al pulsar `E` (o botón Interactuar del mando) se abren en grande localmente (`NoteHud.DrawMap`) mostrando la planta correcta (`plan_baja`/`plan_alta`) y el marcador rojo pulsante de *«USTED ESTÁ AQUÍ»* en `MapMarkerUv`, sin pausar la partida ni mostrar criaturas, jugadores u objetos de misión.
+   - Volver a pulsar `E` muestra/ejecuta *«Cerrar mapa»*, y también se cierra al alejarse, mirar fuera, esconderse o caer derribado.
+   - `Lab_01.unity` regenerado únicamente mediante `PrototypeAssetBuilder.BuildLabOnly`.
+
+### Resultados reales de las pruebas
+- **PlayMode `-Graphics` (`IntroTests|SkipVoteTests|NotesAndWorkshopTests|NavigationCoversTheLabAndRespectsLockedDoorsAndTheDuct`):** `Skipped:Ignored | total 11 | pasan 10 | fallan 0 | omitidos 1` (la 1 omitida es `CaptureIntroAndNote`, que exige editor con ventana).
+- **PlayMode `-Graphics` (`CaptureIntroShots`, tras pulir encuadre Plano 1):** `Passed | total 1 | pasan 1 | fallan 0 | omitidos 0`.
+- **EditMode (`SkipVoteTests`):** `Passed | total 3 | pasan 3 | fallan 0 | omitidos 0`.
+
+### Fotos revisadas
+- `BuildLogs/Captures/intro_1_seguridad.png` — pasillo de Seguridad con luz roja, puerta central al fondo, sin objetos de misión.
+- `BuildLogs/Captures/intro_2_criogenia.png` — las 3 cápsulas criogénicas iluminadas en azul (2 con sujetos y la 3.ª rota desde dentro).
+- `BuildLogs/Captures/intro_3_esclusa.png` — compuerta pesada de entrada con franja amarilla/negra.
+- `BuildLogs/Captures/mapa_planta_baja.png` — plano `PLANTA BAJA` en grande sobre fondo oscurecido, punto rojo exacto en Seguridad.
+- `BuildLogs/Captures/mapa_planta_alta.png` — plano `PLANTA SUPERIOR` en grande sobre fondo oscurecido, punto rojo exacto en Recepción.
+
+### Qué falta probar jugando
+- Partida real con **dos jugadores en red**: comprobar que ambos ven los 3 planos sincronizados, que el pulso ámbar y *«Omitiendo…»* se ven bien con 2 segmentos, que un jugador que entra tarde no queda atascado y que abrir un plano de pared no afecta a la pantalla del compañero.
+- Escuchar a oído el balance de volumen de las 4 marcas sonoras de la cinemática (`PowerDown`, `DistantClang`, `ConsoleBeep`, `DoorSlide`) y el clic de voto junto con `AudioMix`.
+- Comprobar con mando físico que `B` / `○` vota en la intro y el botón de interactuar abre y cierra los 4 planos.
+
+### Git
+- Rama `gemini/pruebas`, sin commit ni push. Materiales de `Assets/_Project/Art/Materials/Lab/` restaurados a `HEAD` con `git show HEAD:<ruta>`.
+
 ### 19.1 Revisión de Claude (2026-12-15)
 
 - Revisado el código: `CreatureBodyPose` conserva el aturdimiento sin cambios y calcula la mezcla de gateo en `Update`, antes de que la lean los animadores; el Trepador solo deja de colgarse mientras está dentro de un conducto.
@@ -723,3 +780,266 @@ Mejoras propuestas, ordenadas por importancia:
 - `Lab_01`, `Lab.asset` y `NavMesh_Lab.asset` se regeneraron con `BuildLabOnly`; la navegación del conducto sigue bien.
 - Pruebas repetidas por Claude, PlayMode con gráficos (`NotesAndWorkshopTests|NavigationCoversTheLabAndRespectsLockedDoorsAndTheDuct|EveryCreatureCanSeeAndStrikeInTheDuct|ItCrawlsThroughTheDuctAfterSomeone`): 13/13.
 - Propuesta de cinemática: pendiente de que el usuario elija.
+
+### 22.1 Revisión de Claude (2026-12-15)
+
+- Revisado el código, SIN ejecutar pruebas (el usuario pidió no hacerlo):
+  - `IntroSequence`: las marcas de sonido no se repiten si alguien entra tarde; `skipped` lo decide el host.
+  - `IntroCamera`: es local, sin AudioListener, y se apaga sola al terminar.
+  - Los planos reutilizan `ReadableNote` (`IsMap`).
+  - `ConnectionMenu.cs` tiene un solo cambio, que no figuraba en el informe: ocultar la mira con el mapa abierto. Es correcto.
+- `ObserverEye.mat` estaba ensuciado: devuelto a HEAD.
+- Fotos revisadas:
+  - El mapa en grande se lee bien. El punto rojo tapa el "SE" de SEGURIDAD; es un detalle menor.
+  - El plano de Criogenia es muy bueno.
+  - El plano 1 (Seguridad) está casi negro y encuadra una pared plana: hay que reencuadrarlo con más profundidad y luz roja visible.
+  - El plano 3 (esclusa) es una puerta plana y corta el cartel "ENTRADA": conviene más distancia o un poco de ángulo.
+- Planos 1 y 3 reencuadrados por Claude en `IntroCamera.Shots`:
+  - Seguridad: desde la esquina noreste, en diagonal hacia la mesa y el arco, con la luz roja de emergencia.
+  - Esclusa: de lado, por encima del banco, con la compuerta y el cartel ENTRADA enteros.
+  - Solo se ejecutó `CaptureIntroShots` para las fotos: 1/1. No se repitió ninguna otra prueba.
+  - En la foto de la esclusa sale a la derecha la mano del jugador de prueba, que está en la consola (lo hace `Authorize()`). En partida los jugadores esperan en la esclusa.
+- Pendiente conocido: Seguridad y Criogenia son zonas de reparto de objetos, así que en algún plano podría verse un objeto pequeño sorteado. Para evitarlo del todo habría que ocultar los `NetworkPickup` a la cámara de la cinemática.
+- Arreglo de Claude tras la prueba del usuario: en la cinemática se veía flotando el brazo del jugador local con la linterna. Ahora `IntroCamera` oculta a su propia cámara los renderers del jugador local (antes y después de cada render, con `RenderPipelineManager`). No toca los que ya estaban ocultos, por ejemplo en un escondite. Los demás jugadores se siguen viendo. Foto `intro_3_esclusa.png` repetida (solo `CaptureIntroShots`, 1/1): ya no sale el brazo. La bola que se ve sobre la consola es el pomo de su palanca.
+
+### 22.2 Cinemática rehecha como cámaras de vigilancia (Claude, 2026-12-15)
+
+Lo pidió el usuario tras probarla: seguía viéndose el brazo, y quería más lugares y una cinemática más distinta.
+
+- **El brazo:**
+  - `HandRig` ya no activa la linterna ni el brazo en primera persona del propietario mientras `IntroSequence.IsPlaying`.
+  - `IntroCamera` sigue ocultando además el cuerpo local en su render.
+  - Se quitó el enlace en movimiento con la cámara del jugador, que acercaba la toma a su cabeza: ahora es un corte.
+- **Estilo:** seis cámaras de seguridad fijas, altas, con barrido lento, de 1,9 s cada una. La duración total no cambia (11,2 s): no hace falta regenerar el laboratorio.
+  - CAM 07 Pasillo central
+  - CAM 12 Criogenia
+  - CAM 09 Contención
+  - CAM 15 Extracción: el ascensor, mientras se lee «ÚNICA SALIDA: EL ASCENSOR…»
+  - CAM 03 Seguridad
+  - CAM 01 Esclusa EN DIRECTO, con los jugadores esperando
+  - Se evitan Generador y Bombas, porque allí pueden estar los generadores que sortea la semilla.
+- **`IntroHud`:**
+  - tinte frío;
+  - grano que cambia unas 12 veces por segundo;
+  - líneas de barrido y marcas de encuadre;
+  - rótulo de la cámara y «● REC», que pasa a «● EN DIRECTO» en rojo en la última toma, con la hora;
+  - estática casi opaca 0,18 s tras cada corte.
+- **Sonido:** `ProceduralSounds.CctvStatic` suena en cada cambio de cámara. Si alguien entra tarde, no se le repiten los cortes pasados. Las cuatro marcas anteriores se mantienen.
+- **Comprobado:**
+  - Solo `CaptureIntroShots` (1/1); fotos `intro_1_pasillo` … `intro_6_esclusa` y `intro_camaras_todas.png` revisadas.
+  - El HUD (rótulos, grano, estática) no sale en esas fotos: falta verlo en el editor.
+  - No se repitieron las demás pruebas de la cinemática, por petición del usuario.
+- Corrección tras la prueba del usuario: la CAM 01 (esclusa) quedaba dentro del conducto del techo (x≈2,9, y≈2,9) y media imagen salía negra. Se movió a (1,5; 2,6; -24,6). Foto repetida (`CaptureIntroShots`, 1/1): se ve la esclusa entera, con el banco y las taquillas. Las demás cámaras no están dentro de conductos ni de tuberías.
+
+## 24. Mejoras visuales rápidas (Claude, 2026-12-15)
+
+A petición del usuario, antes de grabar clips para redes:
+
+1. **Suavizado de bordes.**
+   - SMAA en calidad alta por defecto y en el nivel «Alto» (antes FXAA).
+   - Quien ya tenía el ajuste guardado lo conserva.
+   - Archivo: `GraphicsPreferences`.
+2. **Tono de cine y color por sala.**
+   - `PostProcess_Lab` pasa de Neutral a ACES, con exposición de 0,25 a 0,55 para compensar.
+   - Nuevo `ZoneGrade` (World): volumen global cuyo peso sube al entrar la cámara activa en la caja de la sala, con 2,5 m de fundido. No usa colisionadores, así que no estorba a rayos ni disparadores.
+   - Tres perfiles en `Data/World/PostProcess_Ambiente_*`:
+     - Criogenia: fría;
+     - Contención: verdosa;
+     - Seguridad: rojiza.
+   - World referencia ahora `Unity.RenderPipelines.Core.Runtime`, un paquete ya instalado. No es un paquete nuevo.
+3. **Polvo del haz.**
+   - Segundo sistema `Polvo_Haz`: 200 motas por segundo en un prisma de 0,6 a 4,6 m por delante de la mirada, en espacio de mundo.
+   - Solo brilla donde le llega luz.
+   - `AirDust` admite `ahead` y `followView`.
+4. **Tubos que fallan.**
+   - Los `FlickerLight` con inestabilidad > 0 zumban en 3D (`ProceduralSounds.TubeBuzz`); el volumen sigue a la luz.
+   - Al cortarse, a veces (30 %, como mucho cada 5 s) chisporrotean (`ProceduralSounds.Spark`) y sueltan chispas naranjas que rebotan en el suelo (`Chispas`, material `Spark`).
+   - Todo es local, solo presentación.
+
+**Comprobado:**
+- Laboratorio regenerado con `BuildLabOnly` sin errores.
+- PlayMode `CaptureEveryZoneWithAndWithoutPower`, `OwnFlashlightMakesAClearDifference` (×2) y `CaptureIntroShots`: 4/4.
+- PlayMode `GraphicsPreferencesTests`, `IntroTests` y `CaptureIntroShots`: 4 pasan y 1 omitida.
+- Fotos de zonas revisadas: el color de Criogenia y Seguridad se nota.
+
+**Falta:**
+- **Polvo:** existe y sigue a la cámara (diagnóstico temporal, ya quitado: unas 590 motas). Las fotos automáticas teletransportan y capturan enseguida, así que no da tiempo a que se acumule. Falta verlo jugando.
+- **Chispas y zumbido:** no se ven ni se oyen en las fotos. Falta probarlo en el editor.
+
+## 25. Optimización para equipos modestos (Claude, 2026-12-15)
+
+- **Nuevo ajuste «Efectos»** en Opciones › Gráficos: Bajos, Medios o Altos. Va incluido en los niveles de calidad.
+- **Bajo** pasa a ser: nitidez 65 % (FSR), sombras de 512, FXAA y efectos bajos.
+  - Efectos bajos:
+    - sin oclusión ambiental (SSAO), sin resplandor, grano ni aberración;
+    - como mucho 3 lámparas con sombra, y duras;
+    - linterna propia con sombra dura;
+    - 35 % del polvo y sin polvo en el haz.
+  - Efectos medios: sin grano ni aberración; 5 lámparas con sombras duras; 65 % del polvo.
+- **Cómo se aplica:**
+  - Un volumen propio de prioridad 60 anula los efectos de imagen, sin tocar `PostProcess_Lab`.
+  - La SSAO se apaga en la pieza del renderizador y se deja como estaba al salir, para que el asset no quede cambiado en el editor.
+  - `World.EffectsQuality` es el nivel que leen `LampShadows`, `AirDust` y `PlayerFlashlight`.
+- **Primera vez que se abre el juego:** si no hay ajustes guardados, elige nivel según el equipo (`GraphicsPreferences.Recommended`).
+  - Bajo: gráfica con menos de 2 GB, menos de 6 GB de RAM o 2 núcleos.
+  - Medio: menos de 4 GB de gráfica, menos de 12 GB de RAM o 4 núcleos.
+  - Quien ya tenía ajustes los conserva.
+- **Comprobado:** PlayMode `GraphicsPreferencesTests` (ampliada con `ModestComputersStartOnALighterLevel`) y `PerformanceTests`: 4/4.
+  - Se omite `PowerDoesNotSinkTheFrameRate`, que necesita ventana.
+  - El asset del renderizador no quedó cambiado.
+- **Falta:** medir los FPS reales en Bajo frente a Alto, en un equipo modesto o en el editor.
+
+## 26. Agarre más seguro y sin tirón al aparecer (Claude, 2026-12-15)
+
+**Agarre**
+
+Petición del usuario: la criatura llegaba de frente y un paso atrás bastaba para librarse.
+
+- `LungeFraction` sube de 0,6 a 0,85: corrige y avanza durante casi todo el aviso.
+- `LungeSpeed` sube de 5 a 6,2 m/s, más que correr (5,2).
+- Alcance real (`StrikeReach`) un poco mayor:
+
+  | Criatura | Antes | Ahora |
+  |---|---|---|
+  | Huésped | 1,9 | 2,3 |
+  | Observador | 1,95 | 2,35 |
+  | Rastreador | 2,6 | 2,9 |
+  | Residente | 2,35 | 2,7 |
+
+- Residente: embestida de 2,2 a 4,2 m/s y aviso de 0,95 a 0,75 s.
+- El Cabrío y el Trepador no cambian: tienen sus propias mecánicas.
+- Los cambios están en los `.asset` de `Data/Creatures` y en los valores por defecto del código.
+- `ResidentTests.SteppingBackAvoidsTheBlow` espera ahora 0,7 s, el final de la parte del aviso en que corrige. Un salto largo atrás sigue librando.
+
+**Tirón al aparecer**
+
+- **Causa:** cada criatura sintetizaba todos sus sonidos en `Awake` al instanciarse. Medido: 85–210 ms por criatura, el 95 % del coste.
+- **Arreglo:** nuevo `CreatureSoundWarmup` (Creatures.Core).
+  - Cada `*Sounds` registra un paso por sonido (`PrewarmSteps`) al cargar el código.
+  - `CreatureSpawner.Awake` los genera en cada equipo al cargar la partida, con unos 8 ms por fotograma.
+  - `Prewarm()` completa lo que falte si una criatura aparece antes.
+- **Medido después:** instanciar cuesta 1–4 ms.
+  - La generación previa tiene algunos pasos de 30–65 ms en los primeros segundos de la partida, durante la cinemática.
+- Nueva prueba `CreatureTests.CreatureSoundsAreReadyBeforeAnyCreatureAppears`.
+
+**Comprobado**
+
+- EditMode `BrainTests|SenseRulesTests|CreatureDefinition`: 69/69.
+- PlayMode captura (`CreatureCaptureTests|ResidentTests|GuestTests|ObserverTests|TrackerTests|EveryCreatureCanSeeAndStrikeInTheDuct`): 26/26.
+- PlayMode criaturas (`CreatureTests|GoatTests|GuestTests|ObserverTests|ResidentTests|ClimberTests|TrackerTests`): 50/51 con la prueba nueva. Falló solo por un identificador mal puesto en la propia prueba; corregido, `CreatureTests` da 16/16.
+
+## 27. Más terror: cinco ideas (Claude, 2026-12-15)
+
+Elegidas por el usuario entre las propuestas. Todo es presentación local, salvo la 5, que es comportamiento del host con lo que la criatura percibe. Se respetan C-03 y C-06.
+
+1. **Silencio de golpe.**
+   - `ThreatSense.ReportDistance` + `ThreatSense.Silence`: con una criatura a menos de 7 m, fuera de los conductos, el ambiente, los goteos, el vapor y el zumbido de los tubos se cortan en unos 0,25 s y vuelven despacio (unos 3 s).
+   - La música de persecución no cambia.
+2. **Luces que mueren en cadena.**
+   - `Dread.LampFactor`: a menos de 5,5 m de la criatura la lámpara se apaga del todo; en el borde de 0,9 m titubea antes de morir.
+   - Al avanzar la criatura, caen una tras otra hacia el jugador.
+   - Cada lámpara que muere suena con un chasquido de relé (`ProceduralSounds.LampCut`, `Dread.Clunk`) en `PoweredLights` y `FlickerLight`.
+   - Efecto secundario: el Trepador agarrado al techo deja ahora una zona oscura mayor. Es una pista más clara para mirar arriba.
+3. **Rastro de captura** (`Players/Visuals/CaptureTrail`).
+   - Al derribar a alguien queda en el suelo, para todos:
+     - sangre arrastrada y un charco, con las calcas `Image_decal_smear` y `Image_decal_pool` que ya usa el laboratorio;
+     - una linterna caída encendida (foco con sombra dura) que parpadea cada vez más y muere a los 120 s.
+   - Como mucho 3 rastros a la vez.
+   - La linterna del suelo es decorativa: quien es reanimado conserva la suya.
+4. **Sustos falsos** (`World/Ambience/FalseScares`, construidos por `BuildFalseScares`).
+   - Uno cada 75–150 s, no antes de los 50 s, y solo:
+     - con calma (`ThreatSense.Level` < 0,08);
+     - fuera de la cinemática;
+     - con el jugador en pie.
+   - Tipos:
+     - tubería que revienta a un lado, con chorro de vapor y silbido;
+     - algo metálico que cae a la espalda (solo sonido);
+     - una rata hecha por código que cruza por delante chillando (`ProceduralSounds.Squeak`).
+   - Cada equipo tiene los suyos. No son estímulos: las criaturas no los oyen.
+5. **Te mira y se va** (`CreatureBrain.Watch`, campos `WatchChance`, `WatchAfterSeconds` y `WatchLeaveSpeed` en `CreatureDefinition`).
+   - Mientras ronda, al ver a alguien a 8–18 m, tira una vez por minuto: con la probabilidad `WatchChance` se planta mirándolo 2,5–4 s y se aleja hacia el punto de ronda más lejano.
+   - Si se le acercan a 5 m o la alumbran, vuelve a cazar.
+   - Activado solo en el Rastreador y el Huésped (0,5, desde los 45 s de vida). En los demás vale 0, porque tienen su propia forma de acechar.
+
+**Comprobado:**
+- EditMode `BrainTests|SenseRulesTests`: 72/72. Incluye las tres pruebas nuevas en `TrackerBrainTests`.
+- Laboratorio regenerado sin errores.
+- PlayMode `FrightTests` (nueva: los tres sustos caben en el pasillo y la captura deja sangre y una linterna encendida) más `CreatureTests|GuestTests|TrackerTests|CreatureCaptureTests|ResidentTests|ObserverTests`: 38/38. `FrightTests` repetida con la linterna: 2/2.
+
+**Falta probar jugando:**
+- el silencio;
+- las lámparas en cadena con su sonido;
+- la rata: es pequeña y oscura, en la foto apenas se distingue;
+- el vapor: sale a un lado, fuera de la vista;
+- cuántas veces mira y se va.
+
+## 28. Protagonistas: modelo y animación (Claude)
+
+- **Traje** (`CharacterFactory.cs`, material nuevo `Reflective`): cinta reflectante en antebrazos, espinillas y pecho; cremallera; bolsillo con solapa; puños de guante; lámpara frontal en el casco.
+- **Técnica**: cintura más estrecha y alta, caderas y glúteos marcados, busto más definido, cuello y brazos más finos, muslo lleno con rodilla y tobillo finos; pies algo más abiertos.
+- **Animación** (`CharacterAnimator.cs`): pies en dos carriles con arco hacia fuera al dar el paso (antes se cruzaban), brazos más pegados al cuerpo y con más balanceo al correr.
+- **Polvo del haz**: partículas más pequeñas y tenues (con mucha luz parecía nieve).
+- **Herramienta nueva**: `SOMETHING WAITS/Prototipo/Regenerar solo los personajes` (`CharacterRefresh.cs`) rehace las mallas del técnico y la técnica en el mismo asset y actualiza solo sus materiales en `Player.prefab`.
+- Pruebas: `CaptureCharacterPoses`, `CaptureFemaleCharacter`, `TorchArmStaysOutsideTheBodyWithSomeoneInFront`, `CaptureEveryZoneWithAndWithoutPower`: 4/4.
+- **Pies cruzados (corregido)**: al andar de lado cada pie se desplazaba 40 cm hacia el costado y pasaba al otro. Ahora el paso lateral es más corto y ningún pie cruza la línea central del cuerpo. Prueba nueva `FeetNeverCrossWhenWalkingSideways` (derecha, izquierda, corriendo y en diagonal): separación mínima 0,11 m, pasa. La foto de reposo de espaldas deja asentarse a la técnica antes de disparar.
+- **Coleta**: se veía azulada porque reflejaba la luz fría del laboratorio. Ahora el material es rubio mate, sin reflejos del ambiente, y la coleta tiene cinco mechones que se separan hacia la punta y dos sueltos en la nuca.
+- Pruebas tras estos cambios: `FeetNeverCrossWhenWalkingSideways`, `CaptureCharacterPoses`, `CaptureFemaleCharacter`, `TorchArmStaysOutsideTheBodyWithSomeoneInFront`: 4/4; `CaptureFemaleCharacter` otra vez tras el cambio de material: 1/1.
+
+### 28.1 Brazo pegado a un compañero, guardar, sacar y soltar (Claude)
+
+- **Brazo deforme** (`HandRig.cs`, `KeepArmOpen`): con un compañero justo delante la linterna se retiraba hacia el pecho y el codo se plegaba a 76°, 8 cm por detrás del hombro. Ahora, visto desde fuera, la muñeca nunca queda a menos del 80 % del largo del brazo: si no hay sitio, la linterna baja a la altura de la cintura. Medido a 0,70 y 0,85 m y de −50° a +50°: pliegue de 106° en todos los casos. Prueba nueva `TorchArmStaysNaturalPressedAgainstSomeone`.
+- **Cambiar de objeto** (`HeldItemVisuals.cs`): primero baja y se guarda lo que hay en la mano (0,16 s) y después sube lo nuevo (0,22 s). Nunca hay dos a la vez.
+- **Soltar**: si lo que había ya no está en el inventario (soltado o gastado), la mano se adelanta y baja girando la muñeca, el objeto desaparece a mitad del gesto y la mano vuelve vacía (0,34 s). Derribado, se cae al momento, como antes.
+- **Linterna** (`HandRig.cs`): al guardarla y al sacarla baja junto a la cadera en 0,18 s en vez de aparecer y desaparecer de golpe.
+- Pruebas: nueva `SwitchingStowsFirstAndDroppingReachesOut`. `HeldItemTests` y `FirstPersonHandsAndScrewdriverAreVisibleAndSwitchCleanly` ahora esperan 0,6 s a que acabe el gesto antes de comprobar. La cinta reflectante del pecho ahora sigue solo al tronco (`RaisingAnArmDoesNotDragTheSideOfTheBody` lo detectó). `HeldItemTests|PlaytestFixesTests|LabCaptureTests`: 24/24.
+
+### 28.2 Aleta de color de la técnica, agarre de la linterna, paso y reanimación (Claude)
+
+- **Aleta azul (o del color del jugador) en los hombros de la técnica**: la causaba `CharacterRefresh` («Regenerar solo los personajes»), no la escultura. `EditorUtility.CopySerialized` dejó en `AccentFemale` 3.923 triángulos que unían un brazalete con el otro (lado de hasta 0,63 m); al mover los brazos se estiraban. Esculpida de cero salía limpia (lado máximo 0,014 m). Ahora la malla se copia pieza a pieza. La herramienta además actualiza la pose de reposo de cada cuerpo en `PlayerAppearance`. Prueba nueva `NoPieceOfEitherBodyStretchesAcrossIt` (ningún triángulo de más de 6 cm en los cuatro cuerpos).
+- **Agarre de la linterna visto por otros** (`CharacterAnimator.GripTorch`): el puño esculpido rodea un mango que cruza la palma; la linterna iba a lo largo del antebrazo y lo atravesaba. Ahora el antebrazo sube desde abajo hacia la linterna, la muñeca gira para que el mango del puño quede a lo largo de la linterna y el puño se coloca sobre su eje. El guante va en dos piezas, la caña con el antebrazo y el puño con la mano, para que no se parta al girar. Sigue la regla del brazo abierto pegado a otro jugador.
+- **Paso** (`CharacterAnimator`): ciclo de 1,75 m en vez de 1,45 m (antes 4,4 pasos por segundo al andar), apoyo del 52 %, el pie apoyado recorre un 12 % menos y la cadera baja lo justo para que llegue al suelo con la pierna casi recta. La pierna que avanza dobla más la rodilla.
+- **Reanimar**: con una rodilla en el suelo y el otro pie delante, el tronco sobre el herido, las manos una sobre otra y compresiones de todo el cuerpo a unas 110 por minuto. El herido se sacude con cada compresión.
+- Prueba de fotos nueva `CaptureGripStrideAndRevive` (`agarre_*`, `tecnica_frente_linterna`, `zancada_0..7`, `reanimar_*`).
+- Pruebas: `LabCaptureTests|HeldItemTests|PlaytestFixesTests|VitalsTests|PlayerAppearanceTests`: 35/35; luego `NoPieceOfEitherBodyStretchesAcrossIt` y `RaisingAnArmDoesNotDragTheSideOfTheBody`: 2/2.
+
+## 29. Mono de cuerda con platillos (Claude)
+
+Pedido del usuario (2026-12-15): «tu haz el modelo e implementa lo del mono». Solo el mono; la bengala no.
+
+- **Modelo** (`DebugTools/Editor/Art/MonkeyFactory.cs`, esculpido desde cero): juguete antiguo de unos 25 cm con pelo pardo, cara y orejas claras, ojos saltones con párpados de pelo, una sonrisa con dos filas de dientes algo torcidos, chaleco amarillo con botones dorados, pantalón de rayas rojas y blancas, zapatos, cola enroscada, dos platillos de latón y llave de cuerda en la espalda. Cabeza, brazos y llave van en piezas aparte para animarlos. Materiales `Toy*` nuevos en `LabMaterials`.
+- **Objeto**: `ItemKind.Decoy`, `Item_Mono` («Mono de cuerda», id 10 del catálogo; los ids anteriores no cambian). Ocupa un hueco. Ayuda en el HUD: «Dar cuerda y lanzar». Icono propio.
+- **Uso** (`PlayerInventory.ServerThrowDecoy`, con autoridad del host): sale del inventario al darle cuerda (clic-clic, lo oyen todos) y a los 0,55 s se lanza en un arco corto. Si al jugador lo tumban mientras da cuerda, se le cae a los pies.
+- **Mono lanzado** (`Inventory/Network/NetworkDecoy.cs`, prefab `Prefabs/Items/Decoy.prefab` registrado en red con `NetworkTransform` del servidor): el host lo mueve con gravedad y choques de esfera; rebota en paredes y techo, y al tocar suelo se queda de pie. Toca los platillos 20 s, con engranaje en bucle, y se va parando en los últimos 2,5 s. Después se queda quieto en el suelo y no se puede recoger. Los brazos, la cabeza, la llave y los golpes de platillo se calculan en cada equipo a partir de la hora del servidor a la que cayó, así que todos lo ven y lo oyen igual.
+- **Criaturas**: mientras toca, cada 0,75 s emite el estímulo nuevo `StimulusType.Toy` (intensidad 40, provisional) en la posición del mono y **sin dueño** (`Stimulus.NoSource`). No se ha tocado ningún cerebro: cada criatura lo oye con sus propias reglas, igual que cualquier otro ruido (el Residente, solo en su zona o cerca). El ruido no dice dónde está ningún jugador.
+- **Datos**: `DecoySettings` (`Data/Items/DecoySettings.asset`): cuerda, fuerza del lanzamiento, rebote, 20 s, 2,5 s de parada, golpes por segundo, cada cuánto hace ruido, y cuántos aparecen (2 en Normal, 1 en Pesadilla).
+- **Reparto** (`DecoyScatter` en la escena y `DecoyPlan`, C# puro con semilla): al empezar la partida, el host pone los monos en sitios de objetos que el reparto de la misión ha dejado libres, cada uno en una zona distinta, con la semilla de la partida. Si las pruebas desactivan el reparto, no aparece ninguno.
+- **Sonidos** (`Tools/audio/make_decoy_sounds.py`, generados con código): `mono_cuerda`, `mono_platillos_1`, `mono_platillos_2`, `mono_engranaje`. Anotados en `Docs/AUDIO_SOURCES.md`. El juego no tiene mezclador de audio; suenan con fuentes 3D como el resto.
+- **Regenerado**: menú nuevo «Regenerar el mono de cuerda» (`BuildDecoyOnly`, crea el objeto, el modelo y el prefab, y enlaza solo dos campos del inventario del jugador) y después `BuildLabOnly` para el repartidor de la escena.
+- **Pruebas**:
+  - EditMode `DecoyTests`: 20 s y parada leídos del asset; golpes sin saltos; menos en Pesadilla; una zona por mono con la misma semilla; el objeto está en el catálogo.
+  - PlayMode `DecoyTests`: cae de pie sin atravesar paredes, el ruido no tiene dueño y está donde el mono, y se calla a los 20 s. Una criatura que lo oye va hacia él sin saber dónde está el jugador. También genera las fotos `mono_frente`, `mono_lado`, `mono_detras`, `mono_tocando` y `mono_mano`.
+  - PlayMode `DecoyScatterTests`: 2 monos en sitios distintos, sin caer encima de otro objeto.
+- **Sin probar**: con dos jugadores reales; que el cliente vea el vuelo y oiga los platillos a la vez que el host. No hay prueba automática con dos procesos.
+
+### 29.1 Más aterrador (Claude)
+
+El usuario: «el mono no se ve tan aterrador como el original». Sin copiar ningún diseño concreto de película o juego:
+- **Cara**: boca abierta de oreja a oreja con labios oscuros, encías, garganta negra y dos filas de dientes grandes, amarillentos y torcidos, con dos colmillos. Ceño fruncido de pelo.
+- **Ojos**: de cristal, saltones y de distinto tamaño, amarillentos, con venas rojas, iris ámbar y una pupila diminuta que mira fija. Párpados caídos.
+- **Desgaste**: calva en lo alto de la cabeza con una costura, una oreja mordida, pelo más oscuro y apelmazado, y colores desteñidos y sucios (cara, chaleco, rayas y latón sin brillo).
+- **Movimiento** (`NetworkDecoy.Watch`): la cabeza gira a tirones, como un mecanismo que se engancha, para mirar a quien está cerca (hasta 14 m). Cuando se para, se queda ladeada observando. Es solo imagen: cada jugador lo ve mirándole a él y las criaturas no reciben nada.
+- Pruebas: `DecoyTests|DecoyScatterTests` 4/4 y EditMode `DecoyTests|ItemCatalogTests` en verde. Foto nueva: `mono_cara`.
+
+## 30. Ascensor: aviso claro de la extracción (Claude)
+
+Punto 9 de `gemini-mejoras.md`. La lógica del ascensor y de la misión no cambia; solo se replican dos horas para el HUD.
+
+- `NetworkElevator.SecondsLeft`: cuenta atrás de la llegada y del cierre de puertas, con la hora del servidor (replicada).
+- `LabMission.SecondsUntilDoorsClose` (con todos dentro, cuánto falta para que empiecen a cerrarse) y `SecondsSinceReopened` (cuándo se reabrieron porque alguien salió).
+- `UI/Prototype/ExtractionHud.cs`: aviso centrado bajo la mira, solo en la fase final:
+  - mientras llega: «EL ASCENSOR LLEGA EN 0:06», con barra;
+  - fuera de la cabina: «ENTRA EN EL ASCENSOR», con cuántos hay dentro y hacia dónde queda («12 m a tu izquierda»). En rojo y parpadeando si las puertas ya se cierran;
+  - dentro: «ESTÁS DENTRO», más «Falta 1 jugador: las puertas no se cierran sin él» o «Las puertas se cierran en 2», y «CERRANDO PUERTAS»;
+  - si alguien sale mientras se cierran: «Alguien ha salido: las puertas se vuelven a abrir», durante 3,5 s.
+- Pruebas: EditMode `ExtractionHudTests` (textos de cada momento); PlayMode `ElevatorReopensIfSomeoneStepsOut` comprueba ahora también la cuenta atrás replicada, el «se cierran en» y el aviso de reapertura. `LabMissionTests` 12/12.
+- **Sin probar**: en partida real con varios jugadores, y cómo se ve el aviso en pantalla (no hay foto del HUD).

@@ -11,23 +11,25 @@ namespace SomethingWaits.DebugTools.Editor
         private static void BuildPlans()
         {
             var m = new PropMesh();
-            FloorPlan(m, false, V(-5.84f, 1.6f, -19.2f), Vector3.right);   // Seguridad
-            FloorPlan(m, false, V(12.16f, 1.6f, -16.9f), Vector3.right);   // Taller
-            FloorPlan(m, true, U(13.7f, 1.6f, -14.16f), Vector3.back);    // Recepción
-            FloorPlan(m, true, U(23.7f, 1.6f, 2.84f), Vector3.back);       // Cruce este
+            FloorPlan(m, "Seguridad", "Seguridad", false, V(-5.84f, 1.6f, -19.2f), Vector3.right);
+            FloorPlan(m, "Taller", "Taller", false, V(12.16f, 1.6f, -16.9f), Vector3.right);
+            FloorPlan(m, "Recepcion", "Recepción", true, U(13.7f, 1.6f, -14.16f), Vector3.back);
+            FloorPlan(m, "CruceEste", "Cruce este", true, U(23.7f, 1.6f, 2.84f), Vector3.back);
             m.Build("Planos", labStatic, labMeshes);
             SteamLeak("Vapor_Conducto_Taller", V(25.62f, 1.04f, -16.3f), new Vector3(-1f, -0.35f, 0.1f));
         }
 
-        /// <summary>Misma escala que floor_plan() en Tools/generate-textures.py. El punto rojo marca dónde cuelga el plano.</summary>
-        private static void FloorPlan(PropMesh m, bool upper, Vector3 position, Vector3 normal)
+        /// <summary>Misma escala que floor_plan() en Tools/generate-textures.py. El punto rojo marca dónde cuelga el plano; además se puede abrir en grande.</summary>
+        private static void FloorPlan(PropMesh m, string id, string label, bool upper, Vector3 position, Vector3 normal)
         {
             const float width = 0.96f, height = 1.2f;
             Vector2 center = upper ? new Vector2(5f, -1f) : new Vector2(5f, -1.5f);
             float metres = 944f / 64f * width / 1024f;
-            m.Panel(M.Image(upper ? "plan_alta" : "plan_baja"), position, normal, new Vector2(width, height));
+            string texName = upper ? "plan_alta" : "plan_baja";
+            m.Panel(M.Image(texName), position, normal, new Vector2(width, height));
             Vector3 right = Vector3.Cross(Vector3.up, -normal), stand = position + normal * 0.7f;
-            Vector3 dot = position + right * ((stand.x - center.x) * metres) + Vector3.up * ((stand.z - center.y) * metres);
+            float dx = (stand.x - center.x) * metres, dy = (stand.z - center.y) * metres;
+            Vector3 dot = position + right * dx + Vector3.up * dy;
             m.Cylinder(M.MetalRed, dot, dot + normal * 0.006f, 0.013f, 14);
             // Marco.
             foreach (float s in new[] { -1f, 1f })
@@ -35,6 +37,21 @@ namespace SomethingWaits.DebugTools.Editor
                 m.Box(M.MetalDark, position + right * (s * (width + 0.03f) * 0.5f), Vector3.Max(Abs(normal) * 0.03f, Vector3.Max(Abs(right) * 0.03f, Vector3.up * (height + 0.06f))), 0.004f);
                 m.Box(M.MetalDark, position + Vector3.up * (s * (height + 0.03f) * 0.5f), Vector3.Max(Abs(normal) * 0.03f, Vector3.Max(Abs(right) * (width + 0.06f), Vector3.up * 0.03f)), 0.004f);
             }
+
+            // Interactivo reutilizando ReadableNote: al pulsar Interactuar se abre en grande en el equipo local.
+            var root = Interactive("Plano_" + id, position, Quaternion.LookRotation(-normal).eulerAngles.y, out var audio);
+            audio.maxDistance = 8f;
+            var box = root.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.center = V(0f, 0f, -0.04f);
+            box.size = V(width, height, 0.08f);
+            var note = root.AddComponent<ReadableNote>();
+            SetRef(note, "audioSource", audio);
+            SetString(note, "title", (upper ? "Plano · Planta alta — " : "Plano · Planta baja — ") + label);
+            SetString(note, "body", upper ? "Planta alta. El punto rojo indica la ubicación de este plano." : "Planta baja. El punto rojo indica la ubicación de este plano.");
+            var tex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/_Project/Art/Textures/Lab/{texName}.png");
+            SetRef(note, "mapTexture", tex);
+            SetVector2(note, "mapMarkerUv", new Vector2(0.5f + dx / width, 0.5f + dy / height));
 
             static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
         }

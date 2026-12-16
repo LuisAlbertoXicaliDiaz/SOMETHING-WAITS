@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using SomethingWaits.Creatures.Core;
 using SomethingWaits.World;
 using UnityEngine;
 
@@ -60,6 +62,27 @@ namespace SomethingWaits.Creatures.Observer
             return a;
         }, 0.004f));
 
-        public static void Prewarm() => _ = (Creak, Stare, Step, Sizzle, Flee, Rip, Roar, Scream, Surge, Door);
+        /// <summary>Un sonido por paso, para generarlos poco a poco al cargar la partida (<see cref="CreatureSoundWarmup"/>).</summary>
+        public static IEnumerable<object> PrewarmSteps()
+        {
+            yield return Creak;
+            yield return Stare;
+            yield return Step;
+            yield return Sizzle;
+            yield return Flee;
+            yield return Rip;
+            yield return Roar;
+            yield return Scream;
+            yield return Surge;
+            yield return Door;
+        }
+
+        public static void Prewarm()
+        {
+            foreach (var _ in PrewarmSteps()) { }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void RegisterWarmup() => CreatureSoundWarmup.Register("Observer", PrewarmSteps);
     }
 }

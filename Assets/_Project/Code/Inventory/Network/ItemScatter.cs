@@ -67,6 +67,16 @@ namespace SomethingWaits.Inventory
         public int ActiveGeneratorMask => activeGeneratorMask;
         public int RequiredGeneratorCount => requiredGeneratorCount;
         public string LastLayoutError => lastLayoutError;
+        /// <summary>El host ya ha sorteado esta partida.</summary>
+        public bool IsPlanned => planned;
+
+        /// <summary>Hay un objeto de la misión sorteado a menos de <paramref name="radius"/> metros (para no ponerle otro encima).</summary>
+        public bool NearPlanned(Vector3 position, float radius)
+        {
+            foreach (var p in plan.Values)
+                if ((p - position).sqrMagnitude < radius * radius) return true;
+            return false;
+        }
 
         /// <summary>
         /// Solo host: asegura una única planificación determinista para la partida (objetos + generadores candidatos).

@@ -110,6 +110,7 @@ namespace SomethingWaits.DebugTools
             StimulusType.Switch => "Interruptor",
             StimulusType.BrokenGlass => "Cristales",
             StimulusType.LooseCans => "Latas",
+            StimulusType.Toy => "Mono de cuerda",
             _ => type.ToString(),
         };
 

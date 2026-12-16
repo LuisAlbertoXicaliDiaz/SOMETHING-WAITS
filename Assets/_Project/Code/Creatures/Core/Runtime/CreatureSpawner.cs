@@ -25,6 +25,9 @@ namespace SomethingWaits.Creatures.Core
         [Tooltip("Delante de cada rejilla por la que cabe la criatura.")]
         [SerializeField] private Transform[] ducts = System.Array.Empty<Transform>();
 
+        /// <summary>En cada equipo, al cargar la partida: los sonidos de las criaturas, antes de que aparezca ninguna.</summary>
+        private void Awake() => StartCoroutine(CreatureSoundWarmup.Run());
+
         /// <summary>Las pruebas de otros sistemas la desactivan para no depender de la criatura.</summary>
         public static bool Enabled { get; set; } = true;
 

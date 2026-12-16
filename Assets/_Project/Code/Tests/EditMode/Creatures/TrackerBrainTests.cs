@@ -294,5 +294,42 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             Assert.AreEqual(CreatureState.Chase, brain.State);
             brain.TakeAction();
         }
+
+        /// <summary>Idea del usuario (2026-12-15): a veces se queda mirando de lejos y se marcha sin atacar.</summary>
+        [Test]
+        public void SometimesStaresFromAfarAndLeaves()
+        {
+            d.WatchChance = 1f;
+            d.WatchAfterSeconds = 0f;
+            var watcher = new TrackerBrain(d, new CreatureHabitat(Territory, Hideouts, Ducts), 7);
+            watcher.Tick(Dt, Seen(12f));
+            Assert.IsTrue(watcher.IsWatching, watcher.Reason);
+            Assert.Zero(watcher.Speed, "Se queda quieta");
+            Assert.AreEqual(new Vector3(0, 0, 12f), watcher.Facing.Value, "Mirando a quien ve");
+            for (float t = 0f; t < 4.5f; t += Dt) watcher.Tick(Dt, Seen(12f));
+            Assert.IsTrue(watcher.IsLeaving, "Después se marcha");
+            Assert.AreEqual(d.WatchLeaveSpeed, watcher.Speed);
+            Assert.AreNotEqual(CreatureState.Chase, watcher.State, "Sin perseguir");
+            Assert.Greater(Vector3.Distance(watcher.Goal, new Vector3(0, 0, 12f)), 12f, "Hacia lejos de quien miraba");
+        }
+
+        [Test]
+        public void StaringStopsIfSomeoneComesClose()
+        {
+            d.WatchChance = 1f;
+            d.WatchAfterSeconds = 0f;
+            var watcher = new TrackerBrain(d, new CreatureHabitat(Territory, Hideouts, Ducts), 7);
+            watcher.Tick(Dt, Seen(12f));
+            Assert.IsTrue(watcher.IsWatching);
+            for (float t = 0f; t < 1f; t += Dt) watcher.Tick(Dt, Seen(4f));
+            Assert.IsFalse(watcher.IsWatching || watcher.IsLeaving, "De cerca vuelve a cazar");
+        }
+
+        [Test]
+        public void NeverStaresWhenDisabled()
+        {
+            Run(1f, Seen(12f));
+            Assert.IsFalse(brain.IsWatching, "Sin WatchChance no cambia nada");
+        }
     }
 }

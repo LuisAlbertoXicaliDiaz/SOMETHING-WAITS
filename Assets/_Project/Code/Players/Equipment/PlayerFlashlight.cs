@@ -66,13 +66,26 @@ namespace SomethingWaits.Players
                 isOn.Value = false;
                 rechargeRemaining.Value = 0f;
             }
-            // Todas con sombras para que la luz no atraviese paredes; las ajenas, duras (más baratas).
-            if (beam != null) beam.shadows = IsOwner ? LightShadows.Soft : LightShadows.Hard;
+            ApplyShadowQuality();
+            EffectsQuality.Changed += ApplyShadowQuality;
             isOn.OnValueChanged += OnToggled;
             ApplyLight();
         }
 
-        public override void OnNetworkDespawn() => isOn.OnValueChanged -= OnToggled;
+        public override void OnNetworkDespawn()
+        {
+            isOn.OnValueChanged -= OnToggled;
+            EffectsQuality.Changed -= ApplyShadowQuality;
+        }
+
+        /// <summary>
+        /// Todas con sombras para que la luz no atraviese paredes. Las ajenas, duras (más baratas);
+        /// la propia, blanda salvo con efectos bajos.
+        /// </summary>
+        private void ApplyShadowQuality()
+        {
+            if (beam != null) beam.shadows = IsOwner && EffectsQuality.Level >= 1 ? LightShadows.Soft : LightShadows.Hard;
+        }
 
         private void OnToggled(bool previous, bool current)
         {

@@ -5,7 +5,8 @@
         "SomethingWaits.Core",
         "SomethingWaits.Net",
         "Unity.Netcode.Runtime",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Core.Runtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

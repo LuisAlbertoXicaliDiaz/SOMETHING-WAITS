@@ -63,7 +63,7 @@ namespace SomethingWaits.World
         {
             rippled = Time.time;
             source.pitch = Random.Range(0.85f, 1.2f);
-            source.PlayOneShot(ProceduralSounds.Drip, Random.Range(0.5f, 1f));
+            source.PlayOneShot(ProceduralSounds.Drip, Random.Range(0.5f, 1f) * (1f - ThreatSense.Silence));
         }
     }
 }

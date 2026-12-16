@@ -12,25 +12,30 @@ namespace SomethingWaits.World
     [RequireComponent(typeof(NetworkObject))]
     public sealed class IntroSequence : NetworkBehaviour
     {
-        [Tooltip("Texto PROVISIONAL: el definitivo está pendiente (propuesta 001 §8.8).")]
+        [Tooltip("Texto PROVISIONAL de registro de incidente (sección 22).")]
         [SerializeField, TextArea] private string[] lines =
         {
-            "El laboratorio lleva once días sin responder.",
-            "Alguien cortó la energía desde dentro y cerró las puertas. Del personal no se sabe nada.",
-            "Solo queda una salida: el ascensor del fondo. Sin energía no se mueve.",
+            "INSTALACIÓN SUBTERRÁNEA 04 · ONCE DÍAS SIN CONTACTO.",
+            "ENERGÍA CORTADA DESDE DENTRO. ACCESOS BLOQUEADOS. SIN SEÑAL DEL PERSONAL.",
+            "ÚNICA SALIDA: EL ASCENSOR DEL SECTOR NORTE. REQUIERE ENERGÍA.",
         };
         [SerializeField] private string objective = "Encuentra la tarjeta roja de seguridad";
         [Header("Prototipo")]
-        [SerializeField, Min(0.1f)] private float firstLineAt = 1f;
-        [SerializeField, Min(0.5f)] private float secondsPerLine = 4f;
-        [SerializeField, Min(0.5f)] private float objectiveSeconds = 4f;
+        [SerializeField, Min(0.1f)] private float firstLineAt = 0.6f;
+        [SerializeField, Min(0.5f)] private float secondsPerLine = 2.7f;
+        [SerializeField, Min(0.5f)] private float objectiveSeconds = 2.5f;
         [SerializeField] private AudioSource audioSource;
 
+        /// <summary>Tiempos (s) de las 4 marcas sonoras sincronizadas con Elapsed.</summary>
+        public static readonly float[] SoundCueTimes = { 0.10f, 3.30f, 8.60f, 9.30f };
+
         private readonly NetworkVariable<bool> playing = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<bool> skipped = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<double> startedAt = new(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<int> players = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkList<ulong> voters = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly SkipVote vote = new();
+        private int nextCue, nextCut;
 
         /// <summary>Las pruebas de otros sistemas la desactivan para entrar directamente.</summary>
         public static bool Enabled { get; set; } = true;
@@ -57,15 +62,24 @@ namespace SomethingWaits.World
         public int Players => players.Value;
         public int Votes => voters.Count;
         public bool LocalVoted => NetworkManager != null && voters.Contains(NetworkManager.LocalClientId);
+        /// <summary>True si el grupo omitió la cinemática por unanimidad (fundido rápido al control).</summary>
+        public bool WasSkipped => skipped.Value;
         /// <summary>Segundos desde que acabó en este equipo: la pantalla se aclara poco a poco.</summary>
         public float SinceEnd => Time.unscaledTime - endedAt;
 
         private float endedAt = float.NegativeInfinity;
 
+        private void Awake()
+        {
+            if (GetComponent<IntroCamera>() == null) gameObject.AddComponent<IntroCamera>();
+        }
+
         public override void OnNetworkSpawn()
         {
             Instance = this;
+            if (audioSource != null) audioSource.spatialBlend = 0f;
             playing.OnValueChanged += OnPlaying;
+            if (playing.Value) SyncLateJoinCues();
         }
 
         public override void OnNetworkDespawn()
@@ -83,7 +97,48 @@ namespace SomethingWaits.World
         private void OnPlaying(bool previous, bool current)
         {
             if (!current) endedAt = Time.unscaledTime;
-            else if (audioSource != null) audioSource.PlayOneShot(ProceduralSounds.DistantClang, 0.6f);
+            else SyncLateJoinCues();
+        }
+
+        private void SyncLateJoinCues()
+        {
+            float elapsed = Elapsed;
+            nextCue = 0;
+            // Si un jugador entra tarde en mitad de la intro, no dispara en cascada los sonidos pasados.
+            while (nextCue < SoundCueTimes.Length && SoundCueTimes[nextCue] < elapsed - 0.35f) nextCue++;
+            nextCut = 1;
+            while (nextCut < IntroCamera.Shots.Length && IntroCamera.Shots[nextCut].Start < elapsed - 0.35f) nextCut++;
+        }
+
+        private void UpdateSoundCues()
+        {
+            if (!playing.Value || audioSource == null) return;
+            float t = Elapsed;
+            // Estática al saltar de una cámara de vigilancia a la siguiente.
+            while (nextCut < IntroCamera.Shots.Length && t >= IntroCamera.Shots[nextCut].Start)
+            {
+                audioSource.PlayOneShot(ProceduralSounds.CctvStatic, 0.35f);
+                nextCut++;
+            }
+            while (nextCue < SoundCueTimes.Length && t >= SoundCueTimes[nextCue])
+            {
+                PlayCue(nextCue);
+                nextCue++;
+            }
+        }
+
+        private void PlayCue(int index)
+        {
+            AudioClip clip = index switch
+            {
+                0 => ProceduralSounds.PowerDown,
+                1 => ProceduralSounds.DistantClang,
+                2 => ProceduralSounds.ConsoleBeep,
+                3 => ProceduralSounds.DoorSlide,
+                _ => null,
+            };
+            float vol = index switch { 0 => 0.55f, 1 => 0.65f, 2 => 0.55f, 3 => 0.75f, _ => 0.5f };
+            if (clip != null) audioSource.PlayOneShot(clip, vol);
         }
 
         public void ServerPlay()
@@ -91,6 +146,7 @@ namespace SomethingWaits.World
             if (!IsServer || playing.Value) return;
             vote.Clear();
             voters.Clear();
+            skipped.Value = false;
             players.Value = NetworkManager.ConnectedClientsIds.Count;
             startedAt.Value = NetworkManager.ServerTime.Time;
             playing.Value = true;
@@ -99,7 +155,9 @@ namespace SomethingWaits.World
         /// <summary>Jugador local: pone o retira su voto para omitirla.</summary>
         public void RequestToggleVote()
         {
-            if (IsSpawned && playing.Value) VoteRpc();
+            if (!IsSpawned || !playing.Value) return;
+            if (audioSource != null) audioSource.PlayOneShot(ProceduralSounds.Click, 0.5f);
+            VoteRpc();
         }
 
         [Rpc(SendTo.Server)]
@@ -115,7 +173,9 @@ namespace SomethingWaits.World
 
         private void Update()
         {
-            if (!IsSpawned || !IsServer || !playing.Value) return;
+            if (!IsSpawned) return;
+            UpdateSoundCues();
+            if (!IsServer || !playing.Value) return;
             var connected = NetworkManager.ConnectedClientsIds;
             if (players.Value != connected.Count) players.Value = connected.Count;
             if (voters.Count > 0)
@@ -123,7 +183,9 @@ namespace SomethingWaits.World
                 vote.KeepOnly(connected);
                 for (int i = voters.Count - 1; i >= 0; i--) if (!vote.Has(voters[i])) voters.RemoveAt(i);
             }
-            if (Elapsed < Duration && !vote.IsUnanimous(connected.Count)) return;
+            bool unanimous = vote.IsUnanimous(connected.Count);
+            if (Elapsed < Duration && !unanimous) return;
+            skipped.Value = unanimous && Elapsed < Duration;
             playing.Value = false;
             ServerFinished?.Invoke();
         }

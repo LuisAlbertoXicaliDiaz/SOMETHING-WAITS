@@ -14,6 +14,8 @@ namespace SomethingWaits.Inventory
         Credential = 6,
         /// <summary>Lanzadardos de un solo dardo: se gasta al disparar.</summary>
         DartGun = 7,
+        /// <summary>Mono de cuerda con platillos: se le da cuerda, se lanza y hace ruido 20 s. Un solo uso.</summary>
+        Decoy = 8,
     }
 
     /// <summary>Datos de un tipo de objeto. El id lo asigna el catálogo y es lo que viaja por red.</summary>

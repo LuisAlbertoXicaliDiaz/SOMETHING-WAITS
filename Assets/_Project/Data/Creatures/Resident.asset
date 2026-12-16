@@ -26,9 +26,9 @@ MonoBehaviour:
   BloodRadius: 0
   BloodSeconds: 90
   AttackDistance: 1.95
-  StrikeReach: 2.35
-  LungeSpeed: 2.2
-  LungeFraction: 0.6
+  StrikeReach: 2.7
+  LungeSpeed: 4.2
+  LungeFraction: 0.85
   MaxLatencyGrace: 0.15
   DoorSecondsCalm: 1.4
   DoorSecondsChasing: 1.1
@@ -52,7 +52,7 @@ MonoBehaviour:
   ChaseSpeed: 4.25
   OutsideSpeed: 3.3
   PoweredSpeed: 0.82
-  WindUpSeconds: 0.95
+  WindUpSeconds: 0.75
   HitRecoverSeconds: 1.1
   MissRecoverSeconds: 2.4
   AlertSeconds: 1.25

@@ -14,6 +14,11 @@ namespace SomethingWaits.UI
         {
             var note = ReadableNote.Open;
             if (note == null) return;
+            if (note.IsMap)
+            {
+                DrawMap(note);
+                return;
+            }
             float width = Mathf.Min(HudSkin.S(560f), Screen.width * 0.42f), pad = HudSkin.S(36f), inner = width - pad * 2f;
             var titleStyle = HudSkin.Label(22f, Ink, TextAnchor.UpperLeft, HudSkin.Weight.Display, wrap: true);
             float titleH = titleStyle.CalcHeight(new GUIContent(note.Title), inner);
@@ -28,6 +33,50 @@ namespace SomethingWaits.UI
             GUI.Label(new Rect(r.x + pad, r.y + pad, inner, titleH), note.Title, titleStyle);
             HudSkin.Rect(new Rect(r.x + pad, r.y + pad + titleH + HudSkin.S(12f), inner, Mathf.Max(1f, HudSkin.S(1.5f))), Edge);
             GUI.Label(new Rect(r.x + pad, r.y + pad + titleH + HudSkin.S(28f), inner, bodyH), note.Body, bodyStyle);
+        }
+
+        /// <summary>Plano de evacuación en grande: no pausa la partida, oscurece suavemente el fondo y marca «usted está aquí».</summary>
+        private static void DrawMap(ReadableNote note)
+        {
+            float w = Screen.width, h = Screen.height;
+            HudSkin.Rect(new Rect(0f, 0f, w, h), new Color(0.01f, 0.012f, 0.016f, 0.62f));
+
+            var tex = note.MapTexture;
+            float aspect = tex != null && tex.height > 0 ? (float)tex.width / tex.height : 0.8f;
+            float maxH = h * 0.80f, maxW = w * 0.84f;
+            float imgH = Mathf.Min(maxH, maxW / aspect);
+            float imgW = imgH * aspect;
+            float pad = HudSkin.S(14f), headerH = HudSkin.S(38f), footerH = HudSkin.S(44f);
+            float panelW = imgW + pad * 2f, panelH = imgH + pad * 2f + headerH + footerH;
+            var panel = new Rect((w - panelW) * 0.5f, (h - panelH) * 0.5f, panelW, panelH);
+
+            HudSkin.Rect(panel, new Color(0.04f, 0.045f, 0.055f, 0.94f));
+            HudSkin.Border(panel, Mathf.Max(1f, HudSkin.S(2f)), new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.45f));
+
+            GUI.Label(new Rect(panel.x + pad, panel.y + HudSkin.S(8f), imgW, headerH), note.Title.ToUpperInvariant(),
+                HudSkin.Label(18f, HudSkin.Text, TextAnchor.MiddleLeft, HudSkin.Weight.Display));
+
+            var imgRect = new Rect(panel.x + pad, panel.y + pad + headerH, imgW, imgH);
+            if (tex != null) GUI.DrawTexture(imgRect, tex, ScaleMode.StretchToFill);
+
+            // Marcador rojo de «usted está aquí» en la posición exacta de este plano (solo el dibujo del edificio).
+            float mx = imgRect.x + imgRect.width * Mathf.Clamp01(note.MapMarkerUv.x);
+            float my = imgRect.y + imgRect.height * (1f - Mathf.Clamp01(note.MapMarkerUv.y));
+            float pulse = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 5f);
+            float halo = HudSkin.S(18f + 6f * pulse), dot = HudSkin.S(11f);
+            HudSkin.Rect(new Rect(mx - halo * 0.5f, my - halo * 0.5f, halo, halo), new Color(0.95f, 0.16f, 0.14f, 0.38f * pulse));
+            HudSkin.Rect(new Rect(mx - dot * 0.5f, my - dot * 0.5f, dot, dot), new Color(0.95f, 0.14f, 0.12f, 1f));
+            HudSkin.Border(new Rect(mx - dot * 0.5f, my - dot * 0.5f, dot, dot), Mathf.Max(1f, HudSkin.S(1.5f)), Color.white);
+
+            float tagW = HudSkin.S(136f), tagH = HudSkin.S(22f);
+            float tagX = Mathf.Clamp(mx + HudSkin.S(12f), imgRect.x + HudSkin.S(6f), imgRect.xMax - tagW - HudSkin.S(6f));
+            float tagY = Mathf.Clamp(my - tagH * 0.5f, imgRect.y + HudSkin.S(6f), imgRect.yMax - tagH - HudSkin.S(6f));
+            HudSkin.Rect(new Rect(tagX, tagY, tagW, tagH), new Color(0.05f, 0.05f, 0.06f, 0.86f));
+            GUI.Label(new Rect(tagX + HudSkin.S(6f), tagY, tagW - HudSkin.S(10f), tagH), "USTED ESTÁ AQUÍ",
+                HudSkin.Label(12f, new Color(1f, 0.42f, 0.38f, 1f), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
+
+            float icon = HudSkin.S(30f), hint = InputPromptIcons.MeasureHint(icon, "Cerrar mapa", 16f);
+            InputPromptIcons.DrawHint(panel.xMax - pad - hint, panel.yMax - footerH * 0.5f, icon, "Interact", "Cerrar mapa", HudSkin.Accent, HudSkin.Text, 16f);
         }
     }
 }

@@ -47,6 +47,20 @@ namespace SomethingWaits.Tests.PlayMode
             : p.x is > 6f and < 18f && p.z is > -4f and < 10f || p.x < 6f && p.z > 2f; // Observación; subestación y galería, detrás de ella
 
         /// <summary>Usuario, 2026-12-15: entran en el conducto detrás de quien huye, más despacio y reptando por debajo del techo.</summary>
+        /// <summary>Partida del usuario (2026-12-15): al aparecer una criatura el juego daba un tirón generando sus sonidos.</summary>
+        [UnityTest]
+        public IEnumerator CreatureSoundsAreReadyBeforeAnyCreatureAppears()
+        {
+            Assert.AreEqual(6, CreatureSoundWarmup.Registered, "Las seis criaturas registran sus sonidos");
+            yield return new WaitForSeconds(4f); // la generación previa reparte el trabajo en fotogramas
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var agent = Object.FindAnyObjectByType<CreatureSpawner>().ServerSpawn(new Vector3(0f, 0f, -6f), 1, "huesped");
+            watch.Stop();
+            Assert.IsNotNull(agent);
+            Assert.Less(watch.ElapsedMilliseconds, 60, "Aparecer ya no genera sonidos en ese momento");
+            Object.Destroy(agent.gameObject);
+        }
+
         [UnityTest]
         public IEnumerator ItCrawlsThroughTheDuctAfterSomeone()
         {

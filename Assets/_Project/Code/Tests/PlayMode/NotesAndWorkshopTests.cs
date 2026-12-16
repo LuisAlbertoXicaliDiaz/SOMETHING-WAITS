@@ -32,7 +32,7 @@ namespace SomethingWaits.Tests.PlayMode
         {
             yield return WaitGrounded();
             yield return new WaitForSeconds(0.5f);
-            var notes = Object.FindObjectsByType<ReadableNote>();
+            var notes = Object.FindObjectsByType<ReadableNote>().Where(n => !n.IsMap).ToArray();
             Assert.AreEqual(19, notes.Length);
             var expectedCreatures = new[]
             {
@@ -95,6 +95,133 @@ namespace SomethingWaits.Tests.PlayMode
             last.RequestInteract();
             yield return Frames(3);
             Assert.IsNull(ReadableNote.Open);
+        }
+
+        [UnityTest]
+        public IEnumerator EveryFloorPlanCanBeOpenedClosedAndClearsDoors()
+        {
+            yield return WaitGrounded();
+            yield return new WaitForSeconds(0.4f);
+            var plans = Object.FindObjectsByType<ReadableNote>().Where(n => n.IsMap).ToArray();
+            Assert.AreEqual(4, plans.Length, "Deben existir los 4 planos de pared");
+            foreach (var name in new[] { "Plano_Seguridad", "Plano_Taller", "Plano_Recepcion", "Plano_CruceEste" })
+                Assert.IsTrue(plans.Any(p => p.name == name), $"Falta el plano interactuable: {name}");
+
+            var doors = NetworkDoor.All;
+            foreach (var plan in plans)
+            {
+                Assert.IsNotNull(plan.MapTexture, $"{plan.name}: debe tener textura de planta");
+                Vector3 outward = -plan.transform.forward, at = plan.transform.position;
+                float floor = at.y > 4f ? 4f : 0f;
+                Assert.IsTrue(Physics.Raycast(at + outward * 0.3f, -outward, out var wall, 0.6f, ~0, QueryTriggerInteraction.Ignore), $"{plan.name}: hay pared detrás");
+                Assert.Less(Mathf.Abs(Vector3.Dot(wall.point - at, outward)), 0.06f, $"{plan.name}: pegado a la pared");
+                Assert.IsFalse(Physics.CheckSphere(at + outward * 0.22f, 0.12f, ~0, QueryTriggerInteraction.Ignore), $"{plan.name}: el frente no debe quedar dentro de una pared");
+                foreach (var door in doors)
+                {
+                    if (door == null || Mathf.Abs(door.transform.position.y - floor) > 1.5f) continue;
+                    Vector2 d = new(door.DoorwayCenter.x - at.x, door.DoorwayCenter.z - at.z);
+                    Assert.GreaterOrEqual(d.magnitude, 1.0f, $"{plan.name}: no debe tapar la puerta {door.name}");
+                }
+
+                Vector3 stand = at + outward * 1.25f;
+                stand.y = floor;
+                Assert.IsTrue(NavMesh.SamplePosition(stand, out var near, 0.7f, NavMesh.AllAreas), $"{plan.name}: se llega andando");
+                yield return TeleportLocal(near.position + Vector3.up * 0.05f);
+                LookAt(at);
+                yield return Frames(3);
+                Assert.AreEqual(plan, player.GetComponent<PlayerInteractor>().FindTarget(), $"{plan.name}: se puede apuntar al plano");
+                Assert.AreEqual("Ver mapa", plan.GetPrompt(), plan.name);
+
+                plan.RequestInteract();
+                yield return Frames(3);
+                Assert.AreEqual(plan, ReadableNote.Open, $"{plan.name}: pulsar E abre el mapa");
+                Assert.AreEqual("Cerrar mapa", plan.GetPrompt(), plan.name);
+
+                if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null
+                    && (plan.name == "Plano_Seguridad" || plan.name == "Plano_Recepcion"))
+                {
+                    string file = plan.name == "Plano_Seguridad" ? "BuildLogs/Captures/mapa_planta_baja.png" : "BuildLogs/Captures/mapa_planta_alta.png";
+                    yield return CaptureMapPreview(plan, file);
+                }
+
+                yield return new WaitForSeconds(0.4f);
+                plan.RequestInteract();
+                yield return Frames(3);
+                Assert.IsNull(ReadableNote.Open, $"{plan.name}: volver a pulsar E cierra el mapa");
+            }
+
+            // Se cierra solo al alejarse.
+            var first = plans[0];
+            Vector3 front = first.transform.position - first.transform.forward * 1.25f;
+            front.y = (first.transform.position.y > 4f ? 4f : 0f) + 0.05f;
+            yield return TeleportLocal(front);
+            LookAt(first.transform.position);
+            yield return new WaitForSeconds(0.4f);
+            first.RequestInteract();
+            yield return Frames(3);
+            Assert.AreEqual(first, ReadableNote.Open);
+            yield return TeleportLocal(new Vector3(0f, 0.05f, 0f));
+            yield return Frames(3);
+            Assert.IsNull(ReadableNote.Open, "Al alejarse el mapa se cierra solo");
+        }
+
+        private IEnumerator CaptureMapPreview(ReadableNote plan, string file)
+        {
+            var cam = player.GetComponent<PlayerCameraRig>().PlayerCamera;
+            var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var late = cam.gameObject.AddComponent<RenderAfterPoses>();
+            late.Shot = () =>
+            {
+                cam.targetTexture = rt;
+                cam.Render();
+                cam.targetTexture = null;
+                RenderTexture.active = rt;
+                var shot = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+                shot.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+                RenderTexture.active = null;
+
+                // Oscurece el fondo y compone el plano en grande con el punto rojo de «usted está aquí» (equivalente visual a NoteHud.DrawMap).
+                var bg = shot.GetPixels32();
+                for (int i = 0; i < bg.Length; i++)
+                {
+                    bg[i].r = (byte)(bg[i].r * 0.35f);
+                    bg[i].g = (byte)(bg[i].g * 0.35f);
+                    bg[i].b = (byte)(bg[i].b * 0.35f);
+                }
+                shot.SetPixels32(bg);
+
+                var tex = plan.MapTexture;
+                int imgH = 576;
+                int imgW = Mathf.RoundToInt(imgH * ((float)tex.width / tex.height));
+                var mapRt = RenderTexture.GetTemporary(imgW, imgH, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                Graphics.Blit(tex, mapRt);
+                RenderTexture.active = mapRt;
+                var mapTex = new Texture2D(imgW, imgH, TextureFormat.RGB24, false);
+                mapTex.ReadPixels(new Rect(0, 0, imgW, imgH), 0, 0);
+                RenderTexture.active = null;
+                RenderTexture.ReleaseTemporary(mapRt);
+
+                int ox = (1280 - imgW) / 2, oy = (720 - imgH) / 2;
+                shot.SetPixels(ox, oy, imgW, imgH, mapTex.GetPixels());
+                int mx = ox + Mathf.RoundToInt(imgW * Mathf.Clamp01(plan.MapMarkerUv.x));
+                int my = oy + Mathf.RoundToInt(imgH * Mathf.Clamp01(plan.MapMarkerUv.y));
+                for (int dy = -9; dy <= 9; dy++)
+                    for (int dx = -9; dx <= 9; dx++)
+                        if (dx * dx + dy * dy <= 81)
+                            shot.SetPixel(Mathf.Clamp(mx + dx, 0, 1279), Mathf.Clamp(my + dy, 0, 719), dx * dx + dy * dy <= 49 ? new Color(0.95f, 0.14f, 0.12f) : Color.white);
+                shot.Apply();
+
+                System.IO.Directory.CreateDirectory("BuildLogs/Captures");
+                System.IO.File.WriteAllBytes(file, shot.EncodeToPNG());
+                Object.Destroy(mapTex);
+                Object.Destroy(shot);
+            };
+            yield return null;
+            yield return null;
+            Assert.IsNull(late.Shot, $"Foto {file} generada");
+            Object.Destroy(late);
+            rt.Release();
+            Object.Destroy(rt);
         }
 
         [UnityTest]
@@ -223,7 +350,7 @@ namespace SomethingWaits.Tests.PlayMode
             Save("conducto_vapor");
             player.GetComponent<PlayerInputReader>().Simulated = null;
             yield return new WaitForSeconds(0.5f);
-            foreach (var note in Object.FindObjectsByType<ReadableNote>())
+            foreach (var note in Object.FindObjectsByType<ReadableNote>().Where(n => !n.IsMap))
             {
                 Vector3 at = note.transform.position, from = at - note.transform.forward * 1.5f;
                 from.y = (at.y > 4f ? 4f : 0f) + 0.05f;

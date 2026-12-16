@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using SomethingWaits.Creatures.Core;
 using SomethingWaits.World;
 using UnityEngine;
 
@@ -65,7 +67,31 @@ namespace SomethingWaits.Creatures.Guest
         /// <summary>La cara: un grito de muchas gargantas.</summary>
         public static AudioClip Scream => SoundFiles.Get("huesped_captura_grito");
 
-        public static void Prewarm() => _ = (Lullaby, Noticed, Gone, Murmur, Wheeze, Calling, Shriek, Grab, Step, Cloth, Nails, Roar, Scream);
+        /// <summary>Un sonido por paso, para generarlos poco a poco al cargar la partida (<see cref="CreatureSoundWarmup"/>).</summary>
+        public static IEnumerable<object> PrewarmSteps()
+        {
+            yield return Lullaby;
+            yield return Noticed;
+            yield return Gone;
+            yield return Murmur;
+            yield return Wheeze;
+            yield return Calling;
+            yield return Shriek;
+            yield return Grab;
+            yield return Step;
+            yield return Cloth;
+            yield return Nails;
+            yield return Roar;
+            yield return Scream;
+        }
+
+        public static void Prewarm()
+        {
+            foreach (var _ in PrewarmSteps()) { }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void RegisterWarmup() => CreatureSoundWarmup.Register("Guest", PrewarmSteps);
 
         private static float Swell(float t, float length) => t <= 0f || t >= length ? 0f : Mathf.Pow(Mathf.Sin(t / length * Mathf.PI), 2f);
 

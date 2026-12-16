@@ -41,10 +41,15 @@ namespace SomethingWaits.World
             litAt = float.NegativeInfinity; // ya estaban encendidas al cargar
         }
 
+        private bool wasCut;
+
         private void Update()
         {
             if (managed || !IsLit || full.Length == 0) return;
             float factor = Dread.LampFactor(transform.position, seed) * Surge(Time.time - litAt);
+            bool cut = Dread.IsCut(transform.position);
+            if (cut && !wasCut) Dread.Clunk(transform.position);
+            wasCut = cut;
             if (Mathf.Approximately(factor, shown)) return;
             shown = factor;
             for (int i = 0; i < full.Length; i++) if (lights[i] != null) lights[i].intensity = full[i] * factor;

@@ -24,7 +24,7 @@ MonoBehaviour:
   WallTransmission: 0.6
   SmellRadius: 0
   AttackDistance: 1.5
-  StrikeReach: 1.95
+  StrikeReach: 2.35
   DoorSecondsCalm: 2.4
   DoorSecondsChasing: 2.4
   DoorSecondsRetreating: 0.6

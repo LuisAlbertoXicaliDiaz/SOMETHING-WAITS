@@ -38,7 +38,8 @@ namespace SomethingWaits.World
 
         /// <summary>Lámparas que están calculando sombras ahora mismo (pruebas).</summary>
         public int Casting { get; private set; }
-        public int Budget => budget;
+        /// <summary>Lámparas con sombra a la vez con el nivel de efectos actual.</summary>
+        public int Budget => EffectsQuality.LampShadowBudget(budget);
         public int Known => lamps.Count;
         /// <summary>Lámparas dentro de la vista descartadas porque una pared tapa todo lo que iluminan.</summary>
         public int Hidden { get; private set; }
@@ -128,11 +129,12 @@ namespace SomethingWaits.World
                 var lamp = lamps[i];
                 if (lamp.Light == null) continue;
                 int rank = lamp.Seen ? seen.IndexOf(lamp) : int.MaxValue;
-                bool wanted = rank < budget;
+                bool wanted = rank < Budget;
                 var l = lamp.Light;
                 float target = wanted ? lamp.Strength : 0f;
                 l.shadowStrength = wanted && l.shadowStrength <= 0f && lamp.Distance < l.range ? target : Mathf.MoveTowards(l.shadowStrength, target, step * lamp.Strength);
-                var kind = l.shadowStrength > 0f ? lamp.Kind : LightShadows.None;
+                // Con efectos bajos o medios, sombras duras: cuestan bastante menos que las blandas.
+                var kind = l.shadowStrength <= 0f ? LightShadows.None : EffectsQuality.SoftLampShadows ? lamp.Kind : LightShadows.Hard;
                 if (l.shadows != kind) l.shadows = kind;
                 if (kind != LightShadows.None && lamp.Seen)
                 {

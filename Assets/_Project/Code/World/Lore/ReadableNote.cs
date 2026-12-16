@@ -13,6 +13,9 @@ namespace SomethingWaits.World
 
         [SerializeField] private string title = "";
         [SerializeField, TextArea(3, 12)] private string body = "";
+        [Header("Plano de evacuación (opcional)")]
+        [SerializeField] private Texture2D mapTexture;
+        [SerializeField] private Vector2 mapMarkerUv = new Vector2(0.5f, 0.5f);
 
         /// <summary>La que está leyendo el jugador local, o null.</summary>
         public static ReadableNote Open { get; private set; }
@@ -22,8 +25,13 @@ namespace SomethingWaits.World
 
         public string Title => title;
         public string Body => body;
+        public bool IsMap => mapTexture != null;
+        public Texture2D MapTexture => mapTexture;
+        public Vector2 MapMarkerUv => mapMarkerUv;
 
-        public override string GetPrompt() => Open == this ? "Dejar de leer" : "Leer";
+        public override string GetPrompt() => IsMap
+            ? (Open == this ? "Cerrar mapa" : "Ver mapa")
+            : (Open == this ? "Dejar de leer" : "Leer");
 
         protected override void ServerInteract(ulong clientId) => ToggleRpc(RpcTarget.Single(clientId, RpcTargetUse.Temp));
 

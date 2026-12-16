@@ -37,6 +37,8 @@ MonoBehaviour:
     Intensity: 42
   - Type: 12
     Intensity: 30
+  - Type: 13
+    Intensity: 40
   WalkStepInterval: 0.5
   RunStepInterval: 0.35
   CrouchStepInterval: 0.8

@@ -227,13 +227,182 @@ namespace SomethingWaits.Tests.PlayMode
                 Save("personaje_" + name);
             }
             him.GetComponent<NetworkObject>().Despawn();
-            yield return Pose(her, "tecnica_reposo_espalda", 160f, 0f, 20);
-            yield return Pose(her, "tecnica_reposo_espalda_lado", 130f, 0f, 20);
+            // Viene de otro sitio: se le deja asentarse para que la foto sea de reposo y no del paso de llegada.
+            yield return Pose(her, "tecnica_reposo_espalda", 160f, 0f, 60);
+            yield return Pose(her, "tecnica_reposo_espalda_lado", 130f, 0f, 30);
             her.GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
             yield return Pose(her, "tecnica_linterna", 35f, 0f, 60);
             yield return Pose(her, "tecnica_andar", 90f, 3.2f, 45);
             yield return Pose(her, "tecnica_correr_frente", 30f, 5.2f, 44);
             her.GetComponent<NetworkObject>().Despawn();
+        }
+
+        /// <summary>
+        /// Fotos de lo que se ve de otro jugador: la mano cerrada sobre la linterna (de lado y de frente), la técnica de frente
+        /// con la linterna, una tira de un paso completo andando de perfil y la reanimación.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator CaptureGripStrideAndRevive()
+        {
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -26.4f));
+            var prefab = session.Network.NetworkConfig.PlayerPrefab;
+            GameObject Spawn(ulong owner, PlayerLook look, Vector3 at)
+            {
+                var g = Object.Instantiate(prefab, at, Quaternion.identity);
+                g.GetComponent<NetworkObject>().SpawnWithOwnership(owner, destroyWithScene: true);
+                g.GetComponent<Unity.Netcode.Components.NetworkTransform>().enabled = false;
+                g.GetComponent<PlayerAppearance>().ServerSetLook(look);
+                return g;
+            }
+            view.GetComponentInParent<HandRig>().enabled = false;
+            foreach (var t in view.GetComponentsInChildren<Renderer>()) t.enabled = false;
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+
+            // ---- Mano sobre la linterna ----
+            var him = Spawn(98, PlayerLook.Tecnico, new Vector3(0.5f, 0.02f, -29f));
+            var her = Spawn(99, PlayerLook.Tecnica, new Vector3(-0.6f, 0.02f, -29f));
+            him.GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
+            her.GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
+            yield return new WaitForSeconds(0.8f);
+            var hand = him.GetComponent<CharacterAnimator>().Bone(CharacterBone.RightHand);
+            view.fieldOfView = 30f;
+            view.transform.position = hand.position + him.transform.right * 0.55f + Vector3.up * 0.05f;
+            view.transform.LookAt(hand.position + him.transform.forward * 0.08f);
+            Save("agarre_lado");
+            view.transform.position = hand.position + him.transform.forward * 0.6f + him.transform.right * 0.25f + Vector3.up * 0.1f;
+            view.transform.LookAt(hand.position + him.transform.forward * 0.08f);
+            Save("agarre_frente");
+            view.fieldOfView = 40f;
+            view.transform.SetPositionAndRotation(her.transform.position + new Vector3(0f, 1.45f, 1.0f), Quaternion.Euler(8f, 180f, 0f));
+            Save("tecnica_frente_linterna");
+            her.GetComponent<NetworkObject>().Despawn();
+
+            // ---- Un paso completo de perfil, 8 fotos ----
+            Time.captureDeltaTime = 1f / 60f;
+            var rotation = Quaternion.Euler(0f, 90f, 0f);
+            // Termina en el centro, a la vista de la cámara fija; las 8 fotos cubren 32 fotogramas (algo más de un paso doble).
+            for (int i = 0; i < 90; i++)
+            {
+                him.transform.SetPositionAndRotation(new Vector3(-3.2f * (89 - i) / 60f + 0.6f, 0.02f, -29f), rotation);
+                view.fieldOfView = 46f;
+                view.transform.SetPositionAndRotation(new Vector3(0f, 1.1f, -26.0f), Quaternion.Euler(4f, 180f, 0f));
+                yield return null;
+                if (i < 58 || (i - 58) % 4 != 0 || (i - 58) / 4 >= 8) continue;
+                view.transform.SetPositionAndRotation(new Vector3(0f, 1.1f, -26.0f), Quaternion.Euler(4f, 180f, 0f)); // la cámara del jugador se recoloca sola en cada fotograma
+                Save($"zancada_{(i - 58) / 4}");
+            }
+            Time.captureDeltaTime = 0f;
+
+            // ---- Reanimación: la técnica en el suelo, el propio jugador (host) la atiende ----
+            var patient = Spawn(97, PlayerLook.Tecnica, player.transform.position + new Vector3(0f, -0.03f, -0.85f));
+            patient.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            yield return null;
+            var vitals = patient.GetComponent<PlayerVitals>();
+            vitals.ServerHit(Vector3.zero);
+            yield return new WaitForSeconds(1.2f);
+            Assert.IsTrue(vitals.IsDowned);
+            var body = player.GetComponent<PlayerCameraRig>();
+            player.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            Assert.IsTrue(vitals.ServerBeginRevive(player.GetComponent<NetworkObject>().OwnerClientId));
+            foreach (var r in player.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.enabled = true;
+            yield return new WaitForSeconds(1.0f);
+            foreach (var r in player.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.enabled = true;
+            Vector3 mid = (player.transform.position + patient.transform.position) * 0.5f;
+            view.fieldOfView = 46f;
+            view.transform.SetPositionAndRotation(mid + new Vector3(2.2f, 1.1f, 0f), Quaternion.Euler(14f, -90f, 0f));
+            Save("reanimar_lado");
+            yield return new WaitForSeconds(0.27f);
+            foreach (var r in player.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.enabled = true;
+            view.transform.SetPositionAndRotation(mid + new Vector3(2.2f, 1.1f, 0f), Quaternion.Euler(14f, -90f, 0f));
+            Save("reanimar_lado_empuje");
+            view.transform.SetPositionAndRotation(mid + new Vector3(1.4f, 1.3f, 1.6f), Quaternion.Euler(20f, -140f, 0f));
+            Save("reanimar_frente");
+            him.GetComponent<NetworkObject>().Despawn();
+            patient.GetComponent<NetworkObject>().Despawn();
+        }
+
+        /// <summary>Andar de lado, en los dos sentidos y en diagonal: en ningún momento un pie pasa al otro lado del cuerpo.</summary>
+        [UnityTest]
+        public IEnumerator FeetNeverCrossWhenWalkingSideways()
+        {
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -26.4f));
+            var go = Object.Instantiate(session.Network.NetworkConfig.PlayerPrefab, new Vector3(0f, 0.02f, -29f), Quaternion.identity);
+            go.GetComponent<NetworkObject>().SpawnWithOwnership(99, destroyWithScene: true);
+            go.GetComponent<Unity.Netcode.Components.NetworkTransform>().enabled = false;
+            go.GetComponent<PlayerAppearance>().ServerSetLook(PlayerLook.Tecnica);
+            var body = go.GetComponent<CharacterAnimator>();
+            Time.captureDeltaTime = 1f / 60f;
+            try
+            {
+                foreach (var (heading, speed) in new[] { (Vector3.right, 3.2f), (Vector3.left, 3.2f), (Vector3.right, 5f), (new Vector3(1f, 0f, 1f).normalized, 3.2f) })
+                {
+                    Vector3 start = new Vector3(-1.2f, 0.02f, -29f) - heading * 0.5f;
+                    float worst = 1f;
+                    for (int i = 0; i < 90; i++)
+                    {
+                        go.transform.SetPositionAndRotation(start + heading * (speed * i / 60f), Quaternion.identity);
+                        yield return null;
+                        if (i < 20) continue; // arranque
+                        float left = go.transform.InverseTransformPoint(body.Bone(CharacterBone.LeftFoot).position).x;
+                        float right = go.transform.InverseTransformPoint(body.Bone(CharacterBone.RightFoot).position).x;
+                        worst = Mathf.Min(worst, right - left);
+                    }
+                    Debug.Log($"[DE LADO] {heading} a {speed} m/s: separación mínima entre pies {worst:0.000} m");
+                    Assert.Greater(worst, 0.06f, $"Los pies se cruzan andando hacia {heading} a {speed} m/s");
+                }
+            }
+            finally
+            {
+                Time.captureDeltaTime = 0f;
+                go.GetComponent<NetworkObject>().Despawn();
+            }
+        }
+
+        /// <summary>
+        /// Pegado a un compañero desde cualquier lado (los cuerpos no se acercan a menos de 0,7 m): el brazo de la linterna
+        /// sigue abierto, con el codo por debajo del hombro y sin echarse hacia atrás.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TorchArmStaysNaturalPressedAgainstSomeone()
+        {
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -27.5f));
+            var go = Object.Instantiate(session.Network.NetworkConfig.PlayerPrefab, new Vector3(0f, 0.02f, -29f), Quaternion.identity);
+            go.GetComponent<NetworkObject>().SpawnWithOwnership(99, destroyWithScene: true);
+            go.GetComponent<Unity.Netcode.Components.NetworkTransform>().enabled = false;
+            go.GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
+            view.GetComponentInParent<HandRig>().enabled = false;
+            foreach (var t in view.GetComponentsInChildren<Renderer>()) t.enabled = false;
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+            var body = go.GetComponent<CharacterAnimator>();
+            float worstFold = 180f, worstBack = 1f;
+            string worst = "";
+            foreach (float gap in new[] { 0.70f, 0.85f })
+            foreach (float side in new[] { -50f, -25f, 0f, 25f, 50f })
+            {
+                // El compañero en «side» grados respecto a su mirada, a «gap» metros.
+                Vector3 toLocal = Quaternion.Euler(0f, side, 0f) * Vector3.forward;
+                go.transform.SetPositionAndRotation(player.transform.position - toLocal * gap, Quaternion.identity);
+                yield return new WaitForSeconds(0.6f);
+                Vector3 shoulder = go.transform.InverseTransformPoint(body.Bone(CharacterBone.RightUpperArm).position);
+                Vector3 elbow = go.transform.InverseTransformPoint(body.Bone(CharacterBone.RightLowerArm).position);
+                Vector3 hand = go.transform.InverseTransformPoint(body.Bone(CharacterBone.RightHand).position);
+                float fold = Vector3.Angle(shoulder - elbow, hand - elbow), back = elbow.z - shoulder.z;
+                Debug.Log($"[PEGADO] {gap:0.00} m a {side:+0;-0;0}°: pliegue {fold:0}°, codo {back:+0.00;-0.00} m respecto al hombro, mano z {hand.z:0.00}");
+                if (fold < worstFold) { worstFold = fold; worst = $"{gap} m a {side}°"; }
+                worstBack = Mathf.Min(worstBack, back);
+                if (gap < 0.75f && side == 0f)
+                {
+                    view.fieldOfView = 70f;
+                    view.transform.SetPositionAndRotation(go.transform.position + new Vector3(1.5f, 1.4f, 0.9f), Quaternion.Euler(6f, 238f, 0f));
+                    Save("pegado_lado");
+                    view.transform.SetPositionAndRotation(go.transform.position + new Vector3(-1.3f, 1.5f, -1.1f), Quaternion.Euler(10f, 50f, 0f));
+                    Save("pegado_detras");
+                }
+            }
+            go.GetComponent<NetworkObject>().Despawn();
+            Debug.Log($"[PEGADO] peor pliegue {worstFold:0}° ({worst}), codo más atrás {worstBack:+0.00;-0.00} m");
+            Assert.Greater(worstFold, 95f, $"El brazo se dobla demasiado ({worst})");
+            Assert.Greater(worstBack, -0.10f, "El codo se va hacia atrás");
         }
 
         /// <summary>Otro jugador a un paso: la linterna no se le mete en el cuerpo ni el brazo se pliega por detrás.</summary>

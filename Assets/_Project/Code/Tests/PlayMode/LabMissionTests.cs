@@ -7,6 +7,7 @@ using SomethingWaits.Inventory;
 using SomethingWaits.Missions;
 using SomethingWaits.Net;
 using SomethingWaits.Players;
+using SomethingWaits.UI;
 using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
@@ -393,9 +394,22 @@ namespace SomethingWaits.Tests.PlayMode
             yield return WaitGrounded();
             yield return TeleportLocal(new Vector3(11f, 0.05f, 27.5f));
             Mission.Elevator.ServerCall();
-            yield return Until(() => Mission.Elevator.State == ElevatorState.Closing, Mission.Elevator.ArrivalSeconds + 6f);
+            yield return Frames(2);
+            // El aviso del HUD lee una cuenta atrás replicada (hora del servidor), no la del host.
+            Assert.That(Mission.Elevator.SecondsLeft, Is.InRange(Mission.Elevator.ArrivalSeconds - 1f, Mission.Elevator.ArrivalSeconds));
+            yield return Until(() => Mission.Elevator.State == ElevatorState.Open, Mission.Elevator.ArrivalSeconds + 2f);
+            yield return Until(() => Mission.SecondsUntilDoorsClose >= 0f, 2f);
+            var facts = ExtractionHud.Gather(Mission, player.transform, null);
+            Assert.IsTrue(facts.Inside, "Dentro de la cabina");
+            Assert.That(facts.CloseIn, Is.InRange(0f, 3.01f));
+            StringAssert.Contains("se cierran en", ExtractionHud.Describe(facts).Detail);
+            yield return Until(() => Mission.Elevator.State == ElevatorState.Closing, 6f);
+            Assert.Less(Mission.SecondsUntilDoorsClose, 0f, "Ya cerrando: sin cuenta atrás de espera");
             yield return TeleportLocal(new Vector3(11f, 0.05f, 23f));
             yield return Until(() => Mission.Elevator.State == ElevatorState.Open, 2f);
+            facts = ExtractionHud.Gather(Mission, player.transform, null);
+            Assert.IsFalse(facts.Inside);
+            StringAssert.Contains("Alguien ha salido", ExtractionHud.Describe(facts).Alert, "Explica por qué se reabren");
             yield return new WaitForSeconds(4f);
             Assert.AreEqual(ElevatorState.Open, Mission.Elevator.State, "Con alguien fuera no se cierra");
         }

@@ -45,6 +45,10 @@ namespace SomethingWaits.Missions
 
         private float startedAt;
         private float insideSince = -1f;
+        /// <summary>Hora del servidor a la que se cerrarán las puertas si nadie sale (0 si no hay cuenta atrás).</summary>
+        private readonly NetworkVariable<double> closesAt = new(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        /// <summary>Hora del servidor de la última vez que las puertas se volvieron a abrir porque alguien salió.</summary>
+        private readonly NetworkVariable<double> reopenedAt = new(-100d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private bool escaped;
         private float allDownSince = -1f;
         private bool variableFlowActive;
@@ -69,6 +73,12 @@ namespace SomethingWaits.Missions
         public MissionStage Stage => stage.Value;
         public int PlayersInside => playersInside.Value;
         public int PlayersTotal => playersTotal.Value;
+
+        /// <summary>Con todos dentro y las puertas abiertas: segundos hasta que empiecen a cerrarse; -1 si no hay cuenta atrás.</summary>
+        public float SecondsUntilDoorsClose => IsSpawned && closesAt.Value > 0d ? Mathf.Max(0f, (float)(closesAt.Value - NetworkManager.ServerTime.Time)) : -1f;
+
+        /// <summary>Segundos desde que las puertas se reabrieron porque alguien salió (muy grande si nunca).</summary>
+        public float SecondsSinceReopened => IsSpawned ? (float)(NetworkManager.ServerTime.Time - reopenedAt.Value) : 999f;
         /// <summary>Duración final en segundos (válida al completar).</summary>
         public float ElapsedSeconds => elapsed.Value;
         /// <summary>Semilla elegida por el host para esta partida (reproducible para depuración).</summary>
@@ -438,14 +448,25 @@ namespace SomethingWaits.Missions
             if (elevator.State == ElevatorState.Open)
             {
                 if (!everyoneInside) insideSince = -1f;
-                else if (insideSince < 0f) insideSince = Time.time;
-                else if (Time.time - insideSince >= gatherSeconds) elevator.ServerClose();
+                else if (insideSince < 0f)
+                {
+                    insideSince = Time.time;
+                    closesAt.Value = NetworkManager.ServerTime.Time + gatherSeconds;
+                }
+                else if (Time.time - insideSince >= gatherSeconds)
+                {
+                    elevator.ServerClose();
+                    closesAt.Value = 0d;
+                }
+                if (insideSince < 0f && closesAt.Value != 0d) closesAt.Value = 0d;
             }
             else if (elevator.State == ElevatorState.Closing)
             {
+                if (closesAt.Value != 0d) closesAt.Value = 0d;
                 if (!everyoneInside)
                 {
                     insideSince = -1f;
+                    reopenedAt.Value = NetworkManager.ServerTime.Time;
                     elevator.ServerReopen();
                 }
                 else if (elevator.ServerDoorsClosed)

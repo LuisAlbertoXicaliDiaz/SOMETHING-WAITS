@@ -32,8 +32,61 @@ namespace SomethingWaits.World
 
         // ---------------- Laboratorio ----------------
         private const float Tau = 2f * Mathf.PI;
-        private static AudioClip doorSwing, doorSlide, consoleBeep, bell, rumble, ambience, clang;
+        private static AudioClip doorSwing, doorSlide, consoleBeep, bell, rumble, ambience, clang, powerDown, cctvStatic, tubeBuzz, spark, lampCut, squeak;
         private static AudioClip[] steps;
+
+        /// <summary>Zumbido grave de energía que cae (cinemática de inicio).</summary>
+        public static AudioClip PowerDown => Ensure(ref powerDown, () => Soft("power_down", 2.4f, 0.72f, 900f, (t, i) =>
+        {
+            float k = Mathf.Clamp01(t / 2.4f);
+            float freq = Mathf.Lerp(108f, 28f, k * k);
+            float hum = Mathf.Sin(Tau * freq * t) * 0.55f + Mathf.Sin(Tau * freq * 2f * t) * 0.25f + Noise(i / 8) * 0.14f;
+            float env = Mathf.Min(1f, t * 8f) * Mathf.Exp(-k * 1.9f);
+            float pop = t < 0.06f ? Noise(i) * Mathf.Exp(-t * 55f) * 0.5f : 0f;
+            return hum * env + pop;
+        }, 0.01f));
+
+        /// <summary>Chasquido de estática al cambiar de cámara de vigilancia en la cinemática.</summary>
+        public static AudioClip CctvStatic => Ensure(ref cctvStatic, () => Soft("cctv_static", 0.22f, 0.5f, 7000f,
+            (t, i) => Noise(i) * Mathf.Exp(-t * 9f) * (0.75f + 0.25f * Mathf.Sin(2f * Mathf.PI * 60f * t))));
+        /// <summary>Zumbido de un fluorescente averiado, en bucle: 120 Hz con armónicos ásperos. Dura 1 s exacto para que el bucle no salte.</summary>
+        public static AudioClip TubeBuzz => Ensure(ref tubeBuzz, () => Make("tube_buzz", 1f, (t, i) =>
+        {
+            float w = 2f * Mathf.PI * 120f * t;
+            float body = Mathf.Sin(w) * 0.5f + Mathf.Sin(2f * w) * 0.22f + Mathf.Sin(3f * w) * 0.14f + Mathf.Sign(Mathf.Sin(w)) * 0.06f;
+            float wobble = 0.85f + 0.15f * Mathf.Sin(2f * Mathf.PI * 3f * t);
+            return (body * wobble + Noise(i) * 0.03f) * 0.55f;
+        }));
+
+        /// <summary>Chisporroteo corto de un tubo que hace contacto: chasquidos secos que se apagan.</summary>
+        public static AudioClip Spark => Ensure(ref spark, () => Soft("spark", 0.55f, 0.75f, 9000f, (t, i) =>
+        {
+            float crackle = Mathf.PerlinNoise(t * 260f, 3.7f) > 0.62f ? Noise(i) : Noise(i) * 0.12f;
+            return crackle * Mathf.Exp(-t * 7f);
+        }));
+
+        /// <summary>Una lámpara que muere: chasquido seco de relé y el zumbido que cae de golpe.</summary>
+        public static AudioClip LampCut => Ensure(ref lampCut, () => Soft("lamp_cut", 0.5f, 0.7f, 5000f, (t, i) =>
+        {
+            float click = t < 0.03f ? Noise(i) * Mathf.Exp(-t * 160f) : 0f;
+            float hum = Mathf.Sin(2f * Mathf.PI * 120f * t * (1f - t * 0.8f)) * Mathf.Exp(-t * 9f) * 0.45f;
+            return click + hum;
+        }));
+
+        /// <summary>Chillidos agudos de rata y el roce de sus uñas al escapar.</summary>
+        public static AudioClip Squeak => Ensure(ref squeak, () => Soft("squeak", 0.9f, 0.6f, 9000f, (t, i) =>
+        {
+            float s = 0f;
+            foreach (float at in new[] { 0.02f, 0.16f, 0.27f })
+            {
+                float u = t - at;
+                if (u < 0f || u > 0.09f) continue;
+                float f = 3400f + 900f * Mathf.Sin(u * 70f);
+                s += Mathf.Sin(2f * Mathf.PI * f * u) * Mathf.Sin(Mathf.PI * u / 0.09f) * 0.6f;
+            }
+            float claws = Mathf.PerlinNoise(t * 90f, 1.3f) > 0.7f ? Noise(i) * 0.25f : 0f;
+            return s + claws * Mathf.Exp(-t * 2f);
+        }));
 
         public static AudioClip DoorSwing => Ensure(ref doorSwing, () => Make("door_swing", 0.75f, (t, i) =>
             Mathf.Sin(Tau * (210f + 60f * Mathf.Sin(t * 9f)) * t) * 0.10f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.6f))

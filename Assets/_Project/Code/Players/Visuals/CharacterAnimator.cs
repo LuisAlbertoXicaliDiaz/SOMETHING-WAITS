@@ -120,7 +120,8 @@ namespace SomethingWaits.Players
             carrying = Mathf.MoveTowards(carrying, handRig.ItemGrip != null && !fallen ? 1f : 0f, dt * 4f);
 
             float run = Mathf.InverseLerp(3.4f, 5f, speed);
-            float stride = Mathf.Lerp(Mathf.Lerp(1.45f, 2.5f, run), 1.0f, crouch); // metros por ciclo completo
+            // Metros por ciclo completo (dos pasos). Con 1,45 m andando a 3,2 m/s daba 4,4 pasos por segundo: parecía arrastrar los pies.
+            float stride = Mathf.Lerp(Mathf.Lerp(1.75f, 2.6f, run), 1.0f, crouch);
             float before = phase;
             phase = Mathf.Repeat(phase + speed / stride * dt, 1f);
             if (move > 0.5f && (phase < before || (before < 0.5f && phase >= 0.5f))) Footstep(speed, run);
@@ -180,20 +181,60 @@ namespace SomethingWaits.Players
                 if (body is PlayerVitals other && other != vitals && other.ReviverId == vitals.OwnerClientId) patient = other;
         }
 
-        /// <summary>Arrodillado, con las dos manos sobre el herido, empujando a golpes.</summary>
+        /// <summary>Compresiones por segundo al reanimar (unas 110 por minuto), compartidas por quien ayuda y quien está en el suelo.</summary>
+        private const float PushRate = 1.85f;
+
+        /// <summary>Fuerza de la compresión ahora mismo: sube rápido y se suelta más despacio.</summary>
+        private static float Push(float time)
+        {
+            float t = Mathf.Repeat(time * PushRate, 1f);
+            return t < 0.35f ? Mathf.SmoothStep(0f, 1f, t / 0.35f) : 1f - Mathf.SmoothStep(0f, 1f, (t - 0.35f) / 0.65f);
+        }
+
+        /// <summary>
+        /// Con una rodilla en el suelo y el otro pie delante, el tronco sobre el herido y los brazos rectos:
+        /// cada compresión baja todo el cuerpo y no solo los codos.
+        /// </summary>
         private void PoseHelping(float k)
         {
-            Vector3 body = transform.InverseTransformPoint(patient.transform.position + Vector3.up * 0.24f);
-            body = Vector3.ClampMagnitude(new Vector3(body.x, 0f, body.z), 0.62f) + Vector3.up * (0.34f + 0.05f * Mathf.Sin(Time.time * 7.8f));
-            Rotate(CharacterBone.Head, Quaternion.Slerp(Quaternion.Inverse(transform.rotation) * Bone(CharacterBone.Head).rotation, Quaternion.Euler(38f, Mathf.Atan2(body.x, body.z) * Mathf.Rad2Deg * 0.5f, 0f), k));
-            Solve(CharacterBone.LeftUpperArm, Vector3.Lerp(Local(CharacterBone.LeftHand), body + new Vector3(-0.09f, 0f, 0f), k), new Vector3(-0.7f, -0.2f, -0.5f));
-            Solve(CharacterBone.RightUpperArm, Vector3.Lerp(Local(CharacterBone.RightHand), body + new Vector3(0.09f, 0.02f, 0f), k), new Vector3(0.7f, -0.2f, -0.5f));
+            float push = Push(Time.time);
+            Vector3 at = transform.InverseTransformPoint(patient.transform.position + Vector3.up * 0.22f);
+            Vector3 flat = Vector3.ClampMagnitude(new Vector3(at.x, 0f, at.z), 0.62f);
+            Vector3 toward = flat.sqrMagnitude > 1e-4f ? flat.normalized : Vector3.forward;
+            float yaw = Mathf.Atan2(toward.x, toward.z) * Mathf.Rad2Deg * 0.6f;
+            Vector3 chest = flat + Vector3.up * (0.30f - 0.035f * push);
+
+            // Cadera baja, sobre la rodilla apoyada, y algo hacia el herido al empujar.
+            Vector3 hips = rest[0] + new Vector3(0.02f, -0.44f, -0.06f) + toward * (0.04f * push) + Vector3.down * (0.02f * push);
+            Set(CharacterBone.Hips, Vector3.Lerp(Local(CharacterBone.Hips), hips, k), Blend(CharacterBone.Hips, Quaternion.Euler(14f + 4f * push, yaw * 0.5f, 0f), k));
+            Rotate(CharacterBone.Spine, Blend(CharacterBone.Spine, Quaternion.Euler(30f + 6f * push, yaw * 0.8f, 0f), k));
+            Rotate(CharacterBone.Chest, Blend(CharacterBone.Chest, Quaternion.Euler(44f + 10f * push, yaw, 0f), k));
+            Rotate(CharacterBone.Neck, Blend(CharacterBone.Neck, Quaternion.Euler(30f, yaw, 0f), k));
+            Rotate(CharacterBone.Head, Blend(CharacterBone.Head, Quaternion.Euler(42f - 6f * push, yaw, 0f), k));
+
+            // Rodilla derecha en el suelo con el empeine detrás; pie izquierdo plantado delante.
+            Vector3 hip = Local(CharacterBone.Hips);
+            Vector3 back = new Vector3(hip.x + 0.11f, 0.09f, hip.z - 0.40f);
+            Vector3 front = new Vector3(hip.x - 0.13f, FootHeight, hip.z + 0.36f);
+            Solve(CharacterBone.RightUpperLeg, Vector3.Lerp(Local(CharacterBone.RightFoot), back, k), new Vector3(0.1f, -0.6f, 1f));
+            bones[(int)CharacterBone.RightFoot].rotation = transform.rotation * Blend(CharacterBone.RightFoot, Quaternion.Euler(70f, 0f, 0f), k);
+            Solve(CharacterBone.LeftUpperLeg, Vector3.Lerp(Local(CharacterBone.LeftFoot), front, k), new Vector3(-0.15f, 0.3f, 1f));
+            bones[(int)CharacterBone.LeftFoot].rotation = transform.rotation * Blend(CharacterBone.LeftFoot, Quaternion.Euler(0f, -8f, 0f), k);
+
+            // Manos una sobre otra en el pecho del herido: los brazos casi rectos.
+            Solve(CharacterBone.LeftUpperArm, Vector3.Lerp(Local(CharacterBone.LeftHand), chest + new Vector3(-0.035f, 0.03f, 0f), k), new Vector3(-1f, -0.2f, -0.3f));
+            Solve(CharacterBone.RightUpperArm, Vector3.Lerp(Local(CharacterBone.RightHand), chest + new Vector3(0.035f, 0f, 0f), k), new Vector3(1f, -0.2f, -0.3f));
+
+            Quaternion Blend(CharacterBone bone, Quaternion target, float t) =>
+                Quaternion.Slerp(Quaternion.Inverse(transform.rotation) * bones[(int)bone].rotation, target, t);
         }
 
         /// <summary>Boca abajo, apoyado en los antebrazos; al arrastrarse tira alternando los brazos.</summary>
         private void PoseDowned(float k)
         {
             float pull = Mathf.Sin(phase * Mathf.PI * 2f) * move, breathe = vitals != null && vitals.IsDead ? 0f : Mathf.Sin(Time.time * 2.6f) * 1.5f;
+            // Mientras otro le reanima, cada compresión le hunde el pecho y le mueve la cabeza.
+            if (vitals != null && vitals.IsBeingRevived && vitals.ReviverId != vitals.OwnerClientId) breathe += Push(Time.time) * 6f;
             Vector3 from = Local(CharacterBone.Hips);
             Set(CharacterBone.Hips, Vector3.Lerp(from, new Vector3(0f, 0.17f, -0.30f), k), Blend(CharacterBone.Hips, Quaternion.Euler(84f, pull * 7f, 0f), k));
             Rotate(CharacterBone.Spine, Blend(CharacterBone.Spine, Quaternion.Euler(76f, pull * 4f, 0f), k));
@@ -226,6 +267,21 @@ namespace SomethingWaits.Players
             Vector3 dir = speed > 0.05f ? new Vector3(velocity.x, 0f, velocity.z) / speed : Vector3.forward;
             float drop = 0.60f * crouch + Mathf.Lerp(0.02f, 0.06f, run) * move + 0.012f;
             Vector3 hips = rest[0] + new Vector3(wave * 0.018f * move + shift * 0.035f, -drop - bob + breathe * 0.003f, -0.14f * crouch);
+            // Los pies primero: la cadera baja lo justo para que el pie apoyado llegue al suelo con la pierna casi recta.
+            var leftFoot = FootTarget(CharacterBone.LeftUpperLeg, phase, dir, stride, run, -1f, out float leftToe, out bool leftDown);
+            var rightFoot = FootTarget(CharacterBone.RightUpperLeg, Mathf.Repeat(phase + 0.5f, 1f), dir, stride, run, 1f, out float rightToe, out bool rightDown);
+            if (move > 0.01f && crouch < 0.99f)
+            {
+                float reachHeight = float.MaxValue;
+                foreach (var (foot, upper, planted) in new[] { (leftFoot, CharacterBone.LeftUpperLeg, leftDown), (rightFoot, CharacterBone.RightUpperLeg, rightDown) })
+                {
+                    if (!planted) continue;
+                    Vector3 root = hips + rest[(int)upper] - rest[0];
+                    float flat = new Vector2(foot.x - root.x, foot.z - root.z).magnitude, leg = LegLength((int)upper) * 0.975f;
+                    if (flat < leg) reachHeight = Mathf.Min(reachHeight, foot.y + Mathf.Sqrt(leg * leg - flat * flat) - (rest[(int)upper].y - rest[0].y));
+                }
+                if (reachHeight < hips.y) hips.y = Mathf.Lerp(hips.y, reachHeight, move * (1f - crouch));
+            }
             float lean = Mathf.Lerp(3f, 13f, run) * move + 34f * crouch;
             float hipYaw = wave * Mathf.Lerp(5f, 9f, run) * move * Mathf.Abs(dir.z);
             Set(CharacterBone.Hips, hips, Quaternion.Euler(lean * 0.35f + sway.x * 0.4f, hipYaw + sway.y * 0.35f, -dir.x * 4f * move + sway.z * 0.5f - shift * 2.5f));
@@ -239,11 +295,11 @@ namespace SomethingWaits.Players
             Rotate(CharacterBone.Head, Quaternion.Euler(pitch * 0.85f - sway.x * 0.35f, -sway.y * 0.5f + (Mathf.PerlinNoise(Time.time * 0.22f, 7f + transform.position.x) - 0.5f) * 16f * idle, -sway.z * 0.4f));
 
             // ---- Piernas ----
-            Leg(CharacterBone.LeftUpperLeg, phase, dir, stride, run, -1f);
-            Leg(CharacterBone.RightUpperLeg, Mathf.Repeat(phase + 0.5f, 1f), dir, stride, run, 1f);
+            Leg(CharacterBone.LeftUpperLeg, leftFoot, leftToe, -1f);
+            Leg(CharacterBone.RightUpperLeg, rightFoot, rightToe, 1f);
 
             // ---- Brazos ----
-            float swing = wave * Mathf.Lerp(0.16f, 0.30f, run) * move;
+            float swing = wave * Mathf.Lerp(0.16f, 0.36f, run) * move; // al correr los brazos bombean más
             Vector3 left = ArmTarget(-1f, swing, run, breathe);
             Vector3 right = ArmTarget(1f, -swing, run, breathe);
             Vector3 grip = transform.InverseTransformPoint(handRig.Grip.position);
@@ -269,22 +325,77 @@ namespace SomethingWaits.Players
 
             Solve(CharacterBone.LeftUpperArm, left, new Vector3(-0.7f, -0.55f, -0.8f));
             Solve(CharacterBone.RightUpperArm, right, new Vector3(0.7f, -0.8f, -0.55f));
+            if (armed > 0f) GripTorch(Mathf.SmoothStep(0f, 1f, armed));
         }
+
+        /// <summary>
+        /// El puño esculpido rodea un mango que cruza la palma (perpendicular al antebrazo en reposo). Para que rodee de verdad
+        /// la linterna, la muñeca gira hasta que ese mango quede a lo largo de la linterna y el puño se coloca sobre su eje.
+        /// Sin esto la linterna salía por el dorso o atravesaba los dedos.
+        /// </summary>
+        private void GripTorch(float k)
+        {
+            Transform torch = handRig.Grip.parent;
+            Vector3 along = transform.InverseTransformDirection(torch.forward);
+            Vector3 handle = transform.InverseTransformPoint(torch.TransformPoint(0f, 0f, handRig.Grip.localPosition.z));
+            Vector3 restDown = (rest[(int)CharacterBone.RightHand] - rest[(int)CharacterBone.RightLowerArm]).normalized;
+            Vector3 restSide = Vector3.Cross(Vector3.forward, restDown).normalized;
+            Vector3 restFront = Vector3.Cross(restDown, restSide).normalized;
+            if (restFront.z < 0f) restFront = -restFront;
+            // Dos pasadas: la muñeca se pone a un palmo del eje, del lado del que llega el antebrazo.
+            for (int pass = 0; pass < 2; pass++)
+            {
+                Vector3 forearm = (Local(CharacterBone.RightHand) - Local(CharacterBone.RightLowerArm)).normalized;
+                // La primera vez se busca que el antebrazo suba desde abajo hacia la linterna (muñeca casi recta);
+                // la segunda, el puño se ajusta al antebrazo que ha salido.
+                Vector3 down = Vector3.ProjectOnPlane(pass == 0 ? Vector3.up + forearm * 0.5f : forearm, along);
+                if (down.sqrMagnitude < 1e-4f) down = Vector3.ProjectOnPlane(Vector3.down, along);
+                down.Normalize();
+                Vector3 wrist = Vector3.Lerp(Local(CharacterBone.RightHand), handle - down * FistReach, k);
+                // Como en HandRig: la muñeca nunca tan cerca del hombro que el codo se pliegue hacia atrás.
+                Vector3 shoulder = Local(CharacterBone.RightUpperArm);
+                float need = LegLength((int)CharacterBone.RightUpperArm) * 0.80f;
+                Vector2 flat = new Vector2(wrist.x - shoulder.x, wrist.z - shoulder.z);
+                if ((wrist - shoulder).magnitude < need && flat.magnitude < need)
+                    wrist.y = Mathf.Min(wrist.y, shoulder.y - Mathf.Sqrt(need * need - flat.sqrMagnitude));
+                Solve(CharacterBone.RightUpperArm, wrist, new Vector3(0.7f, -0.8f, -0.55f));
+                if (pass == 0) continue;
+                var turn = Quaternion.LookRotation(along, -down) * Quaternion.Inverse(Quaternion.LookRotation(restFront, -restDown));
+                var now = Quaternion.Inverse(transform.rotation) * bones[(int)CharacterBone.RightHand].rotation;
+                bones[(int)CharacterBone.RightHand].rotation = transform.rotation * Quaternion.Slerp(now, turn, k);
+            }
+        }
+
+        /// <summary>De la muñeca al centro del puño, donde pasa el mango (medido en el guante esculpido).</summary>
+        private const float FistReach = 0.065f;
 
         private Vector3 ArmTarget(float side, float swing, float run, float breathe)
         {
             Vector3 shoulder = Local(side < 0f ? CharacterBone.LeftUpperArm : CharacterBone.RightUpperArm);
             float bend = Mathf.Max(run * move, crouch * 0.7f);
             return shoulder + new Vector3(
-                side * Mathf.Lerp(0.10f, 0.03f, bend),
-                Mathf.Lerp(-0.485f, -0.26f, bend) + breathe * 0.004f + Mathf.Abs(swing) * 0.12f,
+                side * Mathf.Lerp(0.07f, 0.02f, bend), // brazos más pegados al cuerpo: menos de muñeco
+                Mathf.Lerp(-0.49f, -0.24f, bend) + breathe * 0.004f + Mathf.Abs(swing) * 0.16f,
                 Mathf.Lerp(0.05f, 0.22f, bend) + swing);
         }
 
-        private void Leg(CharacterBone upper, float p, Vector3 dir, float stride, float run, float side)
+        /// <summary>Largo de una extremidad de dos huesos (pierna o brazo) en reposo.</summary>
+        private float LegLength(int upper) => Vector3.Distance(rest[upper], rest[upper + 1]) + Vector3.Distance(rest[upper + 1], rest[upper + 2]);
+
+        private void Leg(CharacterBone upper, Vector3 foot, float toe, float side)
         {
-            float duty = Mathf.Lerp(0.60f, 0.42f, run); // parte del ciclo con el pie apoyado
-            float reach = stride * duty * 0.5f;
+            Solve(upper, foot, new Vector3(side * (0.10f + 0.35f * crouch), 0.1f, 1f));
+            bones[(int)upper + 2].rotation = transform.rotation * Quaternion.Euler(toe, side * Mathf.Lerp(6f, 14f, crouch), 0f);
+        }
+
+        /// <summary>Dónde va el tobillo en este momento del paso y cuánto rueda el pie; <paramref name="planted"/> si está apoyado.</summary>
+        private Vector3 FootTarget(CharacterBone upper, float p, Vector3 dir, float stride, float run, float side, out float toe, out bool planted)
+        {
+            float duty = Mathf.Lerp(0.52f, 0.40f, run); // parte del ciclo con el pie apoyado
+            planted = p < duty;
+            // El pie apoyado recorre un 12 % menos de lo que avanza el cuerpo: no se nota y evita que la cadera suba y baje
+            // diez centímetros en cada paso a la velocidad de andar del juego.
+            float reach = stride * duty * 0.5f * 0.88f;
             float along, lift = 0f, roll;
             if (p < duty)
             {
@@ -296,17 +407,23 @@ namespace SomethingWaits.Players
             {
                 float t = (p - duty) / (1f - duty), s = t * t * (3f - 2f * t);
                 along = Mathf.Lerp(-reach, reach, s);
-                lift = Mathf.Sin(t * Mathf.PI) * Mathf.Lerp(0.10f, 0.26f, run) * Mathf.Lerp(1f, 0.6f, crouch);
+                lift = Mathf.Sin(t * Mathf.PI) * Mathf.Lerp(0.13f, 0.26f, run) * Mathf.Lerp(1f, 0.6f, crouch);
                 roll = Mathf.Lerp(42f, -14f, s);
             }
 
-            Vector3 stand = rest[(int)upper + 2] + new Vector3(side * 0.035f * crouch, 0f, side * -0.11f * crouch + 0.02f);
-            Vector3 foot = stand + (dir * along + Vector3.up * lift) * move + Vector3.up * (lift * 0.55f * turnStep * (1f - move));
-            float toe = roll * move * Mathf.Sign(dir.z + 0.01f);
+            // En marcha los pies pisan en dos carriles algo abiertos y la pierna que avanza describe un arco hacia fuera:
+            // sin esto, vistos de perfil o de espaldas, los tobillos se cruzaban.
+            float lane = side * (0.025f + 0.015f * run) * move;
+            float arc = side * lift * 0.18f;
+            Vector3 stand = rest[(int)upper + 2] + new Vector3(side * 0.035f * crouch + lane, 0f, side * -0.11f * crouch + 0.02f);
+            // De lado el paso es más corto y ningún pie pasa al otro lado del cuerpo: antes, al ir de lado, se cruzaban.
+            Vector3 step = dir * along;
+            step.x *= 0.55f;
+            Vector3 foot = stand + (step + Vector3.up * lift + Vector3.right * arc) * move + Vector3.up * (lift * 0.55f * turnStep * (1f - move));
+            foot.x = side * Mathf.Max(side * foot.x, 0.055f);
+            toe = roll * move * Mathf.Sign(dir.z + 0.01f);
             foot.y += Mathf.Max(0f, Mathf.Sin(toe * Mathf.Deg2Rad)) * 0.11f; // el talón sube al rodar sobre la punta
-
-            Solve(upper, foot, new Vector3(side * (0.10f + 0.35f * crouch), 0.1f, 1f));
-            bones[(int)upper + 2].rotation = transform.rotation * Quaternion.Euler(toe, side * Mathf.Lerp(6f, 14f, crouch), 0f);
+            return foot;
         }
 
         // ---------------- Utilidades ----------------

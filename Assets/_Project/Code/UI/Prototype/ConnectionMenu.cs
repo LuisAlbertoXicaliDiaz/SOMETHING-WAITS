@@ -631,6 +631,11 @@ namespace SomethingWaits.UI
             if (vitals != null && vitals.IsDarted && !vitals.IsDowned) DrawDarted(vitals.DartedSeconds);
             DrawSessionInfo(nm, identity);
             if (LabMission.Instance != null) DrawObjective(LabMission.Instance, downed);
+            if (LabMission.Instance != null && local != null)
+            {
+                var rig = local.GetComponent<PlayerCameraRig>();
+                ExtractionHud.Draw(LabMission.Instance, local.transform, rig != null && rig.PlayerCamera != null ? rig.PlayerCamera.transform : null);
+            }
 
             if (!hidden)
             {
@@ -638,7 +643,7 @@ namespace SomethingWaits.UI
                 if (inventory != null) DrawInventory(inventory);
                 if (flashlight != null && flashlight.IsEquipped) DrawFlashlight(flashlight, inventory);
                 NoteHud.Draw();
-                if (IsPlaying) DrawCrosshair(interactor);
+                if (IsPlaying && !(ReadableNote.Open != null && ReadableNote.Open.IsMap)) DrawCrosshair(interactor);
             }
             else if (IsPlaying)
             {
@@ -874,7 +879,7 @@ namespace SomethingWaits.UI
             {
                 var nameStyle = HudSkin.Label(15f, textCol, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold);
                 float nameW = HudSkin.MeasureWidth(selectedItem.DisplayName, nameStyle);
-                string useLabel = selectedItem.CanAim ? "Disparar" : "Usar";
+                string useLabel = selectedItem.CanAim ? "Disparar" : selectedItem.Kind == ItemKind.Decoy ? "Dar cuerda y lanzar" : "Usar";
                 float useW = InputPromptIcons.MeasureHint(iconS, useLabel, 14f);
                 float dropW = InputPromptIcons.MeasureHint(iconS, "Soltar", 14f);
                 float sep = HudSkin.S(20f);

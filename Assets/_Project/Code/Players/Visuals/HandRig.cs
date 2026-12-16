@@ -31,11 +31,14 @@ namespace SomethingWaits.Players
         private float bobTime;
         private float lowered;
         private float retract;
+        private float torchUp = 1f; // 0 guardada junto a la cadera, 1 en la mano
+        private const float TorchStowSeconds = 0.18f;
         private Vector2 lag;
         private Vector3 kick, kickVelocity; // muelle: frenazos, giros y pisadas fuertes
         private float lastSpeed;
         private Quaternion lastLook;
         private IHeldItem held;
+        private CharacterAnimator body;
 
         public Transform Pivot => pivot;
         public Transform Grip => grip;
@@ -44,12 +47,17 @@ namespace SomethingWaits.Players
         /// <summary>Muñeca del objeto de la mano izquierda, o null si va vacía.</summary>
         public Transform ItemGrip => held != null && held.ShowsItem ? held.ItemGrip : null;
 
-        private void Awake() => held = GetComponent<IHeldItem>();
+        private void Awake()
+        {
+            held = GetComponent<IHeldItem>();
+            body = GetComponent<CharacterAnimator>();
+        }
 
         public override void OnNetworkSpawn()
         {
             lastPosition = transform.position;
             lastLook = pivot.rotation;
+            torchUp = flashlight.IsEquipped ? 1f : 0f;
             firstPersonArm.SetActive(false);
         }
 
@@ -59,9 +67,16 @@ namespace SomethingWaits.Players
             if (!IsSpawned || dt <= 0f) return;
 
             // Guardada si se ha elegido otra cosa y no se está usando: encendida o cambiando la batería, sigue en la mano.
-            bool equipped = ShowsTorch = flashlight.IsEquipped && (held == null || held.EquipmentSelected || flashlight.IsOn || flashlight.IsRecharging);
-            if (torch.activeSelf != equipped) torch.SetActive(equipped);
-            bool arm = equipped && IsOwner && !(TryGetComponent(out PlayerVitals vitals) && vitals.IsDowned);
+            bool equipped = flashlight.IsEquipped && (held == null || held.EquipmentSelected || flashlight.IsOn || flashlight.IsRecharging);
+            // Se saca y se guarda bajando la mano; derribado o sin linterna, desaparece al momento.
+            bool stowable = flashlight.IsEquipped && !(TryGetComponent(out PlayerVitals fallen) && fallen.IsDowned);
+            torchUp = stowable ? Mathf.MoveTowards(torchUp, equipped ? 1f : 0f, dt / TorchStowSeconds) : (equipped ? 1f : 0f);
+            ShowsTorch = equipped || torchUp > 0f;
+            // Durante la cinemática de inicio el propio jugador no ve su brazo ni su linterna: la cámara está fuera de su cabeza.
+            bool inIntro = IsOwner && IntroSequence.IsPlaying;
+            bool torchShown = ShowsTorch && !inIntro;
+            if (torch.activeSelf != torchShown) torch.SetActive(torchShown);
+            bool arm = torchShown && IsOwner && !(TryGetComponent(out PlayerVitals vitals) && vitals.IsDowned);
             if (firstPersonArm.activeSelf != arm) firstPersonArm.SetActive(arm);
 
             bounce.enabled = flashlight.Beam.enabled;
@@ -102,8 +117,28 @@ namespace SomethingWaits.Players
             if (!IsOwner) offset += new Vector3(0.07f, -0.20f, 0f) * Mathf.Clamp01(retract / BodyRetract);
             // Mirando hacia abajo, la mano ajena se adelanta: si no, la linterna quedaría dentro del cuerpo.
             if (!IsOwner) offset.y += 0.34f * Mathf.Max(0f, -pivot.forward.y);
-            rig.localPosition = holdPosition + offset + kick + new Vector3(0.015f * running, breath - 0.03f * running, -0.03f * running) + new Vector3(-0.08f, -0.06f, -0.06f) * down;
-            rig.localRotation = Quaternion.Euler(Mathf.Sin(bobTime * 2f) * amount * 30f + 38f * down + breath * 180f + 3f * running, -30f * down + lag.x * 120f, kick.x * 260f - 5f * running * Mathf.Sin(bobTime));
+            float stowed = 1f - Mathf.SmoothStep(0f, 1f, torchUp);
+            rig.localPosition = holdPosition + offset + kick + new Vector3(0.015f * running, breath - 0.03f * running, -0.03f * running) + new Vector3(-0.08f, -0.06f, -0.06f) * down + new Vector3(0.03f, -0.22f, -0.08f) * stowed;
+            rig.localRotation = Quaternion.Euler(Mathf.Sin(bobTime * 2f) * amount * 30f + 38f * down + breath * 180f + 3f * running + 35f * stowed, -30f * down + lag.x * 120f, kick.x * 260f - 5f * running * Mathf.Sin(bobTime));
+            if (!IsOwner) KeepArmOpen();
+        }
+
+        /// <summary>
+        /// Visto desde fuera, la muñeca nunca queda tan cerca del hombro que el codo tenga que plegarse hacia atrás:
+        /// si no hay sitio delante (un compañero pegado), la linterna baja junto al costado en vez de meterse en el pecho.
+        /// </summary>
+        private void KeepArmOpen()
+        {
+            if (body == null) return;
+            Vector3 shoulder = body.Bone(CharacterBone.RightUpperArm).position, elbow = body.Bone(CharacterBone.RightLowerArm).position;
+            float reach = Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, body.Bone(CharacterBone.RightHand).position);
+            if (reach < 0.2f) return;
+            Vector3 s = transform.InverseTransformPoint(shoulder), g = transform.InverseTransformPoint(grip.position);
+            float need = reach * 0.80f; // con el brazo al 80 % el codo queda abierto (unos 105°)
+            Vector2 flat = new Vector2(g.x - s.x, g.z - s.z);
+            if ((g - s).magnitude >= need || flat.magnitude >= need) return;
+            float y = s.y - Mathf.Sqrt(need * need - flat.sqrMagnitude);
+            if (y < g.y) rig.position += transform.TransformVector(new Vector3(0f, y - g.y, 0f));
         }
     }
 }

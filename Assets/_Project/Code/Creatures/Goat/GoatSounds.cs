@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using SomethingWaits.Creatures.Core;
 using SomethingWaits.World;
 using UnityEngine;
 
@@ -122,6 +124,32 @@ namespace SomethingWaits.Creatures.Goat
             doorLooked = false;
         }
 
-        public static void Prewarm() => _ = (Hoof, HoofHeavy, Scrape, Chew, Snort, Crash, DemonicGrowl, Bleat, Warning, Roar, Scream, RecordedBleat, RecordedSnort, Ram, DoorRam);
+        /// <summary>Un sonido por paso, para generarlos poco a poco al cargar la partida (<see cref="CreatureSoundWarmup"/>).</summary>
+        public static IEnumerable<object> PrewarmSteps()
+        {
+            yield return Hoof;
+            yield return HoofHeavy;
+            yield return Scrape;
+            yield return Chew;
+            yield return Snort;
+            yield return Crash;
+            yield return DemonicGrowl;
+            yield return Bleat;
+            yield return Warning;
+            yield return Roar;
+            yield return Scream;
+            yield return RecordedBleat;
+            yield return RecordedSnort;
+            yield return Ram;
+            yield return DoorRam;
+        }
+
+        public static void Prewarm()
+        {
+            foreach (var _ in PrewarmSteps()) { }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void RegisterWarmup() => CreatureSoundWarmup.Register("Goat", PrewarmSteps);
     }
 }

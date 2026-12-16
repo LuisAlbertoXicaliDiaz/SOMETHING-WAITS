@@ -16,7 +16,9 @@ namespace SomethingWaits.DebugTools.Editor
         public static Material MetalDark, MetalGrey, MetalTeal, MetalYellow, MetalRed, MetalWhite, MetalBare;
         public static Material ToolBlue, ToolYellow, Chrome, ToolTipDark;
         public static Material Rubber, Plastic, Cardboard, Paper, Glass, GlassGreen, Copper, Ceramic;
-        public static Material Suit, SuitDark, Glove, Helmet, Visor, Accent, Hair;
+        public static Material Suit, SuitDark, Glove, Helmet, Visor, Accent, Hair, Reflective;
+        public static Material ToyFur, ToyFace, ToyVest, ToyRed, ToyWhite, ToyBrass, ToyEye, ToyPupil, ToyTooth, ToyShoe;
+        public static Material ToyIris, ToyVein, ToyGum, ToyLip, ToyThroat, ToyBald, ToyStitch;
         public static Material TubeOn, TubeOff, GlowRed, GlowGreen, GlowAmber, GlowCyan;
 
         public static Material CreatureSkin, CreatureMouth, CreatureClaw, CreatureEye, Water;
@@ -24,7 +26,7 @@ namespace SomethingWaits.DebugTools.Editor
         public static Material ObserverSkin, ObserverFlesh, ObserverEye, ObserverTooth, ObserverNail;
         public static Material GuestSkin, GuestGown, GuestHair, GuestEye, GuestPupil, GuestTooth, GuestLip, GuestBruise, GuestThroat, GuestFace, GuestRobe, GuestHand, GuestNail, GuestStrand;
         public static Material ClimberEye, ClimberTooth, ClimberClaw, ClimberDrool, ResidentIron, ResidentCopper, GoatFur, GoatMane, GoatBlood;
-        public static Material DecalPool, DecalSmear, DecalSplat, DecalHands, DecalClaws, Dust;
+        public static Material DecalPool, DecalSmear, DecalSplat, DecalHands, DecalClaws, Dust, Spark;
         public static Material Leaf, LeafDry, Fern, FernDry, Stem, StemDry, Soil, SoilDry, GlowViolet;
 
         private static readonly Dictionary<string, Material> Images = new();
@@ -79,7 +81,35 @@ namespace SomethingWaits.DebugTools.Editor
             SuitDark = Lit("SuitDark", "fabric", new Color(0.13f, 0.14f, 0.15f), 0.4f);
             Glove = Lit("Glove", "fabric", new Color(0.09f, 0.09f, 0.10f), 0.2f);
             // Coleta de la técnica: rubia, con los mechones del relieve de pelo (su color base es casi negro).
-            Hair = Plain("Hair", new Color(0.92f, 0.76f, 0.45f), 0.42f);
+            // Con color liso y brillo alto reflejaba la luz fría del laboratorio y se veía azulada: textura de mechones y tono cálido.
+            Hair = Plain("Hair", new Color(0.95f, 0.74f, 0.40f), 0.12f);
+            Hair.SetFloat("_EnvironmentReflections", 0f);  // sin reflejos del ambiente, que la teñían de azul
+            Hair.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            Hair.SetFloat("_SpecularHighlights", 0f);
+            Hair.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            foreach (var map in new[] { "_BaseMap", "_BumpMap", "_MetallicGlossMap", "_OcclusionMap" }) Hair.SetTexture(map, null);
+            foreach (var key in new[] { "_NORMALMAP", "_METALLICSPECGLOSSMAP", "_OCCLUSIONMAP" }) Hair.DisableKeyword(key);
+            // Cinta reflectante: gris claro y muy pulida, salta a la vista en cuanto la toca una linterna.
+            Reflective = Plain("Reflective", new Color(0.78f, 0.80f, 0.78f), 0.88f);
+            // Mono de cuerda (2026-12-15): pelo y fieltro mates, pintura de lata algo brillante, platillos de latón.
+            // Viejo y sucio: pelo apelmazado, fieltro desteñido, latón sin brillo, ojos amarillentos.
+            ToyFur = Plain("ToyFur", new Color(0.15f, 0.090f, 0.050f), 0.05f);
+            ToyFace = Plain("ToyFace", new Color(0.40f, 0.30f, 0.21f), 0.18f);
+            ToyVest = Plain("ToyVest", new Color(0.58f, 0.43f, 0.08f), 0.15f);
+            ToyRed = Plain("ToyRed", new Color(0.40f, 0.045f, 0.035f), 0.30f);
+            ToyWhite = Plain("ToyWhite", new Color(0.66f, 0.60f, 0.48f), 0.25f);
+            ToyBrass = Metallic("ToyBrass", new Color(0.62f, 0.46f, 0.20f), 1f, 0.48f);
+            ToyEye = Plain("ToyEye", new Color(0.80f, 0.72f, 0.56f), 0.92f);
+            ToyPupil = Plain("ToyPupil", new Color(0.01f, 0.008f, 0.006f), 0.97f);
+            ToyTooth = Plain("ToyTooth", new Color(0.72f, 0.62f, 0.38f), 0.55f);
+            ToyIris = Plain("ToyIris", new Color(0.36f, 0.22f, 0.03f), 0.95f);
+            ToyVein = Plain("ToyVein", new Color(0.55f, 0.04f, 0.03f), 0.6f);
+            ToyGum = Plain("ToyGum", new Color(0.30f, 0.05f, 0.05f), 0.8f);
+            ToyLip = Plain("ToyLip", new Color(0.16f, 0.035f, 0.03f), 0.6f);
+            ToyThroat = Plain("ToyThroat", new Color(0.03f, 0.008f, 0.008f), 0.4f);
+            ToyBald = Plain("ToyBald", new Color(0.30f, 0.22f, 0.16f), 0.35f);
+            ToyStitch = Plain("ToyStitch", new Color(0.05f, 0.04f, 0.03f), 0.2f);
+            ToyShoe = Plain("ToyShoe", new Color(0.07f, 0.04f, 0.028f), 0.35f);
             Hair.SetTexture("_BumpMap", Texture("hair_normal"));
             Hair.SetTextureScale("_BumpMap", Vector2.one / 0.12f);
             Hair.SetFloat("_BumpScale", 1f);
@@ -159,6 +189,18 @@ namespace SomethingWaits.DebugTools.Editor
             Dust.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             Dust.renderQueue = (int)RenderQueue.Transparent;
             EditorUtility.SetDirty(Dust);
+            // Chispas: sin luz propia que recibir, se suman a lo que haya detrás (aditivo) en naranja muy brillante.
+            Spark = Asset("Spark", "Universal Render Pipeline/Particles/Unlit");
+            Spark.SetTexture("_BaseMap", Texture("decal_dust"));
+            Spark.SetColor("_BaseColor", new Color(6f, 3.2f, 1.1f, 1f));
+            Spark.SetFloat("_Surface", 1f);
+            Spark.SetFloat("_Blend", 2f);
+            Spark.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            Spark.SetFloat("_DstBlend", (float)BlendMode.One);
+            Spark.SetFloat("_ZWrite", 0f);
+            Spark.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            Spark.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(Spark);
             Water = Transparent("Water", new Color(0.10f, 0.20f, 0.18f, 0.55f));
 
             GlowCyan = Glow("GlowCyan", new Color(0.35f, 2.2f, 2.8f));

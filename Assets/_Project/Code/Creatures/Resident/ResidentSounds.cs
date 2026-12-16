@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using SomethingWaits.Creatures.Core;
 using SomethingWaits.World;
 using UnityEngine;
 
@@ -54,6 +56,27 @@ namespace SomethingWaits.Creatures.Resident
         public static AudioClip Roar => SoundFiles.Get("residente_captura_golpe");
         public static AudioClip Scream => SoundFiles.Get("residente_captura_grito");
 
-        public static void Prewarm() => _ = (Step, Fist, Slam, Creak, Breath, Hum, Seal, Bellow, Roar, Scream);
+        /// <summary>Un sonido por paso, para generarlos poco a poco al cargar la partida (<see cref="CreatureSoundWarmup"/>).</summary>
+        public static IEnumerable<object> PrewarmSteps()
+        {
+            yield return Step;
+            yield return Fist;
+            yield return Slam;
+            yield return Creak;
+            yield return Breath;
+            yield return Hum;
+            yield return Seal;
+            yield return Bellow;
+            yield return Roar;
+            yield return Scream;
+        }
+
+        public static void Prewarm()
+        {
+            foreach (var _ in PrewarmSteps()) { }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void RegisterWarmup() => CreatureSoundWarmup.Register("Resident", PrewarmSteps);
     }
 }

@@ -37,6 +37,7 @@ namespace SomethingWaits.Creatures.Core
             Vector3 apart = body.transform.position - transform.position;
             apart.y *= 2.2f; // en otra planta
             float near = agent.IsInDuct ? 0f : 1f - Mathf.Clamp01(apart.magnitude / reach);
+            if (!agent.IsInDuct) ThreatSense.ReportDistance(apart.magnitude);
             ThreatSense.Report(hunting ? Mathf.Clamp01(near * 1.4f) : near * (agent.State is CreatureState.Inspect or CreatureState.Frozen ? 0.95f : 0.6f));
         }
     }

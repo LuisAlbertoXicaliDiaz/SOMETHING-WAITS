@@ -11,7 +11,7 @@ namespace SomethingWaits.UI
     {
         public const int Size = 128;
 
-        private static Texture2D torchOn, torchOff, battery, crouch, warning, key, blackKeycard, fuse, tool, crowbar, screwdriver, credential, genericItem, dartGun;
+        private static Texture2D torchOn, torchOff, battery, crouch, warning, key, blackKeycard, fuse, tool, crowbar, screwdriver, credential, genericItem, dartGun, decoy;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetCache()
@@ -32,6 +32,7 @@ namespace SomethingWaits.UI
         public static Texture2D Screwdriver => screwdriver ??= BuildScrewdriver();
         public static Texture2D Credential => credential ??= BuildCredential();
         public static Texture2D DartGun => dartGun ??= BuildDartGun();
+        public static Texture2D Decoy => decoy ??= BuildDecoy();
         public static Texture2D GenericItem => genericItem ??= BuildGenericItem();
 
         public static Texture2D ForItemKind(ItemKind kind) => kind switch
@@ -43,6 +44,7 @@ namespace SomethingWaits.UI
             ItemKind.Tool => Tool,
             ItemKind.Credential => Credential,
             ItemKind.DartGun => DartGun,
+            ItemKind.Decoy => Decoy,
             _ => GenericItem,
         };
 
@@ -337,6 +339,21 @@ namespace SomethingWaits.UI
             Line(p, new Vector2(52, 62), new Vector2(54, 46), 2.4f);
             Line(p, new Vector2(54, 46), new Vector2(44, 44), 2.4f);
             Line(p, new Vector2(48, 60), new Vector2(50, 52), 1.6f);
+        });
+
+        private static Texture2D BuildDecoy() => Create("ui_decoy", p =>
+        {
+            // Mono de cuerda de frente: cabeza con orejas, cuerpo, piernas y un platillo en cada mano.
+            Disc(p, new Vector2(64, 88), 17f);
+            Disc(p, new Vector2(43, 92), 7.5f);
+            Disc(p, new Vector2(85, 92), 7.5f);
+            Disc(p, new Vector2(64, 57), 15f);
+            Line(p, new Vector2(57, 44), new Vector2(55, 22), 5.5f);
+            Line(p, new Vector2(71, 44), new Vector2(73, 22), 5.5f);
+            Line(p, new Vector2(52, 64), new Vector2(36, 58), 4.2f);
+            Line(p, new Vector2(76, 64), new Vector2(92, 58), 4.2f);
+            Line(p, new Vector2(30, 44), new Vector2(30, 72), 4f);
+            Line(p, new Vector2(98, 44), new Vector2(98, 72), 4f);
         });
 
         private static Texture2D BuildGenericItem() => Create("ui_item", p =>

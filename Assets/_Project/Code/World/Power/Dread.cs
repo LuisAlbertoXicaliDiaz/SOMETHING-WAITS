@@ -9,6 +9,9 @@ namespace SomethingWaits.World
     public static class Dread
     {
         private const float AuraRadius = 8.5f;
+        /// <summary>Más cerca que esto, la lámpara se apaga del todo: al avanzar la criatura, caen una tras otra hacia ti.</summary>
+        public const float CutRadius = 5.5f;
+        private const float CutEdge = 0.9f;
         private static Vector3 source, center;
         private static float sourceAt = -10f, radius, from = -10f, until = -10f;
 
@@ -50,11 +53,25 @@ namespace SomethingWaits.World
             return 1f - Mathf.Clamp01(d.magnitude / AuraRadius);
         }
 
+        /// <summary>Distancia a la criatura (otra planta cuenta como lejos); infinito si no hay ninguna fuera de los conductos.</summary>
+        private static float Apart(Vector3 position)
+        {
+            if (Time.time - sourceAt > 0.3f) return float.PositiveInfinity;
+            Vector3 d = position - source;
+            d.y *= 2.2f;
+            return d.magnitude;
+        }
+
+        /// <summary>La lámpara de este punto está apagada por la cercanía de algo (no por falta de energía).</summary>
+        public static bool IsCut(Vector3 position) => Apart(position) < CutRadius - CutEdge * 0.5f;
+
         /// <summary>Factor de una luz del edificio.</summary>
         public static float LampFactor(Vector3 position, float seed)
         {
-            float factor = 1f, near = Near(position);
-            if (near > 0f && Mathf.PerlinNoise(Time.time * 13f, seed) < 0.22f + near * 0.30f) factor = 0.22f;
+            float factor = 1f, near = Near(position), apart = Apart(position);
+            if (apart < CutRadius - CutEdge) factor = 0.03f; // apagada del todo
+            else if (apart < CutRadius) factor = Mathf.PerlinNoise(Time.time * 24f, seed) < 0.6f ? 0.03f : 0.7f; // titubea justo antes de morir
+            else if (near > 0f && Mathf.PerlinNoise(Time.time * 13f, seed) < 0.22f + near * 0.30f) factor = 0.22f;
             if (Time.time - coverAt < 0.3f) factor *= Mathf.Lerp(0.05f, 1f, Mathf.SmoothStep(0f, 1f, Vector3.Distance(position, cover) / CoverRadius - 0.35f));
             if (!IsSmothering) return factor;
             Vector3 d = position - center;
@@ -73,6 +90,16 @@ namespace SomethingWaits.World
             if (near <= 0.12f) return 1f;
             return Mathf.PerlinNoise(Time.time * 11f, seed + 31f) < 0.16f + near * 0.22f ? 0.28f : 1f - near * 0.18f;
         }
+
+        /// <summary>Chasquido del relé al morir una lámpara: suena aunque el resto del edificio calle.</summary>
+        public static void Clunk(Vector3 position)
+        {
+            if (Time.time - lastClunk < 0.12f) return; // varias a la vez: uno basta
+            lastClunk = Time.time;
+            AudioSource.PlayClipAtPoint(ProceduralSounds.LampCut, position, 0.6f);
+        }
+
+        private static float lastClunk = -10f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset() => sourceAt = coverAt = from = until = -10f;

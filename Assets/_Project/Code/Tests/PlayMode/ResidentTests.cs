@@ -132,7 +132,8 @@ namespace SomethingWaits.Tests.PlayMode
             yield return TeleportLocal(new Vector3(0f, 0.05f, 1f));
             var agent = Spawn(new Vector3(0f, 0f, -4f), 0f);
             yield return Until(() => agent.State == CreatureState.Attack, 12f, agent.Brain.Reason);
-            yield return new WaitForSeconds(0.65f);
+            // Tras la parte del aviso en que aún corrige (0,75 s × 0,85): un salto largo atrás sí lo libra.
+            yield return new WaitForSeconds(0.7f);
             yield return TeleportLocal(new Vector3(0f, 0.05f, agent.transform.position.z + 4.2f));
             yield return Until(() => agent.State == CreatureState.Recover, 2f, agent.Brain.Reason);
             yield return new WaitForSeconds(1f);

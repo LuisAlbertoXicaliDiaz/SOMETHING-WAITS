@@ -29,7 +29,7 @@ namespace SomethingWaits.World
             if (IsBlowing)
             {
                 steam.Play();
-                audioSource.PlayOneShot(ProceduralSounds.Steam, 0.5f);
+                audioSource.PlayOneShot(ProceduralSounds.Steam, 0.5f * (1f - ThreatSense.Silence));
             }
             else steam.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         }

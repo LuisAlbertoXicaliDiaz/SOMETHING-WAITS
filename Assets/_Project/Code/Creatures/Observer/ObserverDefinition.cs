@@ -20,7 +20,7 @@ namespace SomethingWaits.Creatures.Observer
             HearingThreshold = 4f;
             SmellRadius = 0f;
             AttackDistance = 1.5f;
-            StrikeReach = 1.95f;
+            StrikeReach = 2.35f;
             DoorSecondsCalm = DoorSecondsChasing = 2.4f;
             LitDistance = 15f;
             ObservedDistance = 17f;

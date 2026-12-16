@@ -38,6 +38,7 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.IsFalse(gate.IsOpen, "La compuerta espera a la introducción");
             Assert.AreEqual(MissionStage.Briefing, LabMission.Instance.Stage);
             Assert.IsTrue(ControlInput.GameplayMenuOpen, "Nadie se mueve a ciegas");
+            Assert.IsTrue(IntroCamera.IsActive, "La cámara de la cinemática debe estar activa");
             Assert.IsNull(Object.FindAnyObjectByType<CreatureSpawner>().Current, "La criatura no gana ventaja durante el texto");
             Assert.AreEqual(1, intro.Players);
 
@@ -53,6 +54,10 @@ namespace SomethingWaits.Tests.PlayMode
             intro.RequestToggleVote(); // por la red, como al pulsar Enter
             for (float end = Time.time + 2f; IntroSequence.IsPlaying && Time.time < end;) yield return null;
             Assert.IsFalse(IntroSequence.IsPlaying, "Con todos los votos se omite");
+            Assert.IsTrue(intro.WasSkipped, "Debe marcarse como omitida para el fundido rápido");
+            yield return Frames(2);
+            Assert.IsFalse(IntroCamera.IsActive, "Al saltar, la cámara de la cinemática se desactiva");
+            Assert.IsTrue(player.GetComponent<PlayerCameraRig>().PlayerCamera.enabled, "La cámara vuelve al jugador");
             yield return new WaitForSeconds(0.3f);
             Assert.IsTrue(gate.IsOpen);
             Assert.AreNotEqual(MissionStage.Briefing, LabMission.Instance.Stage);
@@ -66,13 +71,66 @@ namespace SomethingWaits.Tests.PlayMode
         {
             yield return Authorize();
             var intro = IntroSequence.Instance;
-            Assert.Less(intro.Duration, 25f);
+            Assert.That(intro.Duration, Is.InRange(10f, 12f), "La cinemática debe durar entre 10 y 12 s");
+            yield return Frames(2);
+            Assert.IsTrue(IntroCamera.IsActive, "La cámara de la cinemática debe estar activa");
             Time.timeScale = 4f;
             for (float end = Time.realtimeSinceStartup + 30f; IntroSequence.IsPlaying && Time.realtimeSinceStartup < end;) yield return null;
             Time.timeScale = 1f;
             Assert.IsFalse(IntroSequence.IsPlaying, "Nadie se queda bloqueado");
-            yield return null;
+            Assert.IsFalse(intro.WasSkipped, "No se omitió por votación");
+            yield return Frames(2);
+            Assert.IsFalse(IntroCamera.IsActive, "Al terminar, la cámara vuelve al jugador");
+            Assert.IsTrue(player.GetComponent<PlayerCameraRig>().PlayerCamera.enabled, "La cámara del jugador queda activa");
             Assert.IsTrue(Find<NetworkDoor>("Puerta_Acceso").IsOpen);
+        }
+
+        /// <summary>Fotos de los 3 planos de la cinemática en batchmode con -Graphics (sin WaitForEndOfFrame).</summary>
+        [UnityTest]
+        public IEnumerator CaptureIntroShots()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica (-Graphics).");
+            yield return Authorize();
+            yield return Frames(2);
+            var intro = IntroSequence.Instance;
+            var introCamComp = intro.GetComponent<IntroCamera>();
+            var cam = IntroCamera.ActiveCamera;
+            Assert.IsNotNull(cam, "Debe existir IntroCamera activa");
+            var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            try
+            {
+                for (int i = 0; i < IntroCamera.Shots.Length; i++)
+                {
+                    var s = IntroCamera.Shots[i];
+                    float mid = (s.Start + s.End) * 0.5f;
+                    var late = cam.gameObject.AddComponent<RenderAfterPoses>();
+                    string file = $"BuildLogs/Captures/intro_{i + 1}_{s.Name}.png";
+                    late.Shot = () =>
+                    {
+                        // Orden 500: corre después de IntroCamera.LateUpdate (95) para fotografiar el plano exacto.
+                        introCamComp.ApplyPose(mid, intro.Duration);
+                        cam.targetTexture = rt;
+                        cam.Render();
+                        cam.targetTexture = null;
+                        RenderTexture.active = rt;
+                        var shot = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                        shot.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                        RenderTexture.active = null;
+                        System.IO.Directory.CreateDirectory("BuildLogs/Captures");
+                        System.IO.File.WriteAllBytes(file, shot.EncodeToPNG());
+                        Object.Destroy(shot);
+                    };
+                    yield return null;
+                    yield return null;
+                    Assert.IsNull(late.Shot, $"Foto {file} generada");
+                    Object.Destroy(late);
+                }
+            }
+            finally
+            {
+                rt.Release();
+                Object.Destroy(rt);
+            }
         }
 
         /// <summary>Textos a la vista. Necesita el editor con ventana: en batch se omite.</summary>

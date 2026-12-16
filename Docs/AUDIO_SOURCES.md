@@ -61,3 +61,10 @@ Generados con código (`Tools/audio/make_stun_sounds.py`, numpy), sin grabacione
 `aturdido_quejido_1`, `aturdido_quejido_2` (quejido grave, ronco, con eco) y `aturdido_respiracion` (respiración pesada en bucle).
 Cada criatura los toca con su propio tono (`CreatureBodyPose`): más grave el Residente y el Cabrío, más agudo el Trepador.
 Si faltan los archivos, la criatura se aturde igual, sin sonido.
+
+## Mono de cuerda con platillos (2026-12-15)
+
+Generados con código (`Tools/audio/make_decoy_sounds.py`, numpy), sin grabaciones ni licencias de terceros:
+`mono_cuerda` (clic-clic de trinquete al dar cuerda), `mono_platillos_1` y `mono_platillos_2` (choque de platillos pequeños de lata,
+se alternan) y `mono_engranaje` (engranajes en bucle mientras toca). El juego no tiene mezclador de audio: suenan con fuentes 3D
+normales, como el resto de efectos. Si faltan los archivos, el mono funciona igual (y las criaturas lo oyen), sin sonido.

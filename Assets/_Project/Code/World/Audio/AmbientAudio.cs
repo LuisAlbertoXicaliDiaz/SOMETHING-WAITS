@@ -45,11 +45,12 @@ namespace SomethingWaits.World
         private void Update()
         {
             // En el susto todo lo demás calla: el grito llega desde el silencio.
-            float quiet = ThreatSense.IsScaring ? 0f : 1f;
+            // Y con algo muy cerca, el edificio entero contiene la respiración.
+            float quiet = ThreatSense.IsScaring ? 0f : 1f - ThreatSense.Silence;
             source.volume = volume * quiet;
             far.volume = quiet;
             air.volume = Mathf.MoveTowards(air.volume, airVolume * AudioMix.Music * quiet, quiet > 0f ? Time.deltaTime * 0.15f : 1f);
-            if (Time.time < nextDistant) return;
+            if (Time.time < nextDistant || quiet < 0.5f) return;
             if (Random.value < 0.3f) source.PlayOneShot(ProceduralSounds.DistantClang, Random.Range(0.8f, 1.6f));
             else
             {

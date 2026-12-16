@@ -22,7 +22,10 @@ MonoBehaviour:
   WallTransmission: 0.6
   SmellRadius: 3.2
   AttackDistance: 2.3
-  StrikeReach: 2.6
+  StrikeReach: 2.9
+  WatchChance: 0.5
+  WatchAfterSeconds: 45
+  WatchLeaveSpeed: 2.2
   DoorSecondsCalm: 2.6
   DoorSecondsChasing: 1.7
   RoamSpeed: 1.5

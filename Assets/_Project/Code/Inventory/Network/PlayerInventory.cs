@@ -19,6 +19,9 @@ namespace SomethingWaits.Inventory
         [SerializeField] private NetworkObject pickupPrefab;
         [SerializeField] private Transform dropOrigin;
         [SerializeField] private DartSettings darts;
+        [Tooltip("Mono de cuerda lanzado (objeto de red).")]
+        [SerializeField] private NetworkObject decoyPrefab;
+        [SerializeField] private DecoySettings decoys;
         [SerializeField] private float dropDistance = 0.9f;
         [Tooltip("Objetos con los que aparece el jugador (handoff 003: linterna y una batería de repuesto).")]
         [SerializeField] private ItemDefinition[] startingItems = new ItemDefinition[0];
@@ -209,6 +212,7 @@ namespace SomethingWaits.Inventory
             if (!IsSpawned || GetItem(selectedSlot) == InventoryModel.Empty) return;
             var item = catalog != null ? catalog.Get(GetItem(selectedSlot)) : null;
             if (item != null && item.Kind == ItemKind.DartGun && dropOrigin != null) FireDartRpc(selectedSlot, dropOrigin.forward);
+            else if (item != null && item.Kind == ItemKind.Decoy && dropOrigin != null) ThrowDecoyRpc(selectedSlot, dropOrigin.forward);
             else UseSlotRpc(selectedSlot);
         }
 
@@ -269,6 +273,50 @@ namespace SomethingWaits.Inventory
             return struck ? ItemUseResult.DartHit : ItemUseResult.DartMissed;
         }
 
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void ThrowDecoyRpc(int slot, Vector3 direction, RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsIncapacitated || HidingSpot.Of(OwnerClientId) != null) return;
+            Reply(ServerThrowDecoy(slot, direction));
+        }
+
+        /// <summary>
+        /// Solo host: da cuerda al mono del hueco (clic-clic, lo oyen todos) y, al cabo de un momento, lo lanza hacia donde mira el
+        /// jugador (la dirección la manda él). Sale del inventario en cuanto se le da cuerda: es de un solo uso.
+        /// </summary>
+        public ItemUseResult ServerThrowDecoy(int slot, Vector3 direction)
+        {
+            if (!IsServer || IsIncapacitated || HidingSpot.Of(OwnerClientId) != null || !model.IsValidSlot(slot)) return ItemUseResult.Nothing;
+            var item = catalog != null ? catalog.Get(model[slot]) : null;
+            if (item == null || item.Kind != ItemKind.Decoy || decoyPrefab == null || !IsFinite(direction) || direction.sqrMagnitude < 0.01f) return ItemUseResult.Nothing;
+            model.TryRemoveAt(slot);
+            slots[slot] = InventoryModel.Empty;
+            WindDecoyRpc();
+            StartCoroutine(ThrowAfterWinding(direction.normalized));
+            return ItemUseResult.DecoyThrown;
+        }
+
+        private System.Collections.IEnumerator ThrowAfterWinding(Vector3 direction)
+        {
+            var settings = DecoySettings.Or(decoys);
+            if (settings.WindSeconds > 0f) yield return new WaitForSeconds(settings.WindSeconds);
+            if (!IsSpawned) yield break;
+            Vector3 origin = dropOrigin != null ? dropOrigin.position : transform.position + Vector3.up * 1.5f;
+            // Si mientras daba cuerda lo han tumbado, se le cae a los pies en vez de lanzarlo.
+            Vector3 velocity = IsIncapacitated ? Vector3.down : direction * settings.ThrowSpeed + Vector3.up * settings.ThrowLift;
+            var instance = Instantiate(decoyPrefab, origin + direction * 0.25f, Quaternion.Euler(0f, transform.eulerAngles.y, 0f));
+            instance.Spawn(destroyWithScene: true);
+            if (instance.TryGetComponent(out NetworkDecoy decoy)) decoy.ServerLaunch(velocity, transform);
+        }
+
+        [Rpc(SendTo.Everyone)]
+        private void WindDecoyRpc()
+        {
+            var clip = SoundFiles.Get("mono_cuerda");
+            Vector3 at = dropOrigin != null ? dropOrigin.position : transform.position + Vector3.up * 1.4f;
+            if (clip != null) AudioSource.PlayClipAtPoint(clip, at, 0.9f);
+        }
+
         [Rpc(SendTo.Everyone)]
         private void DartShotRpc(Vector3 origin, Vector3 end, bool struck)
         {
@@ -307,6 +355,7 @@ namespace SomethingWaits.Inventory
             ItemUseResult.UseOnTarget => $"Llévalo a su sitio y pulsa {ControlInput.Prompt("Interact")}",
             ItemUseResult.DartHit => "Dardo en el blanco",
             ItemUseResult.DartMissed => "El dardo se ha perdido",
+            ItemUseResult.DecoyThrown => null,
             _ => null,
         };
 
@@ -465,5 +514,6 @@ namespace SomethingWaits.Inventory
         UseOnTarget = 8,
         DartHit = 9,
         DartMissed = 10,
+        DecoyThrown = 11,
     }
 }

@@ -1635,11 +1635,11 @@ MonoBehaviour:
   - {x: 0.34776, y: 1.167075, z: -0.00945}
   - {x: 0.48006, y: 0.98279995, z: 0.00945}
   - {x: -0.0945, y: 0.87885, z: 0}
-  - {x: -0.092609994, y: 0.4725, z: 0.01134}
-  - {x: -0.0945, y: 0.0945, z: -0.0189}
+  - {x: -0.09828, y: 0.4725, z: 0.01134}
+  - {x: -0.105840005, y: 0.0945, z: -0.0189}
   - {x: 0.0945, y: 0.87885, z: 0}
-  - {x: 0.092609994, y: 0.4725, z: 0.01134}
-  - {x: 0.0945, y: 0.0945, z: -0.0189}
+  - {x: 0.09828, y: 0.4725, z: 0.01134}
+  - {x: 0.105840005, y: 0.0945, z: -0.0189}
 --- !u!114 &670654706648992473
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1658,6 +1658,8 @@ MonoBehaviour:
   pickupPrefab: {fileID: 6036851699373425464, guid: d6d970521bb8bb740b8cac2d4044961e, type: 3}
   dropOrigin: {fileID: 5846045849705200605}
   darts: {fileID: 11400000, guid: 58eaf4a98be05734883deb0bb02e51de, type: 2}
+  decoyPrefab: {fileID: 1194302436748724187, guid: ce673dc51ffe9944abd1b176acaff9cf, type: 3}
+  decoys: {fileID: 11400000, guid: 624fde5713f91a244b31cd66a0ea055a, type: 2}
   dropDistance: 0.9
   startingItems:
   - {fileID: 11400000, guid: 3a807b8a9c059e4499d2f53140c9a2e1, type: 2}
@@ -2563,6 +2565,8 @@ SkinnedMeshRenderer:
   - {fileID: 2100000, guid: 3b8df4f4894f5554d8ad2ce1e03ded49, type: 2}
   - {fileID: 2100000, guid: 4f029547474ab8e49a7cfb34ef2fc3d9, type: 2}
   - {fileID: 2100000, guid: 4819dc4935aae744e8bdb1e7d3badea6, type: 2}
+  - {fileID: 2100000, guid: f72cb263c83c0f043aa2d56598799988, type: 2}
+  - {fileID: 2100000, guid: 4bf89738cff09f8488dd4f7a6693132d, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2853,6 +2857,8 @@ SkinnedMeshRenderer:
   - {fileID: 2100000, guid: 352c14353d0d2c2419a8d85796083834, type: 2}
   - {fileID: 2100000, guid: 3b8df4f4894f5554d8ad2ce1e03ded49, type: 2}
   - {fileID: 2100000, guid: 4f029547474ab8e49a7cfb34ef2fc3d9, type: 2}
+  - {fileID: 2100000, guid: f72cb263c83c0f043aa2d56598799988, type: 2}
+  - {fileID: 2100000, guid: 4bf89738cff09f8488dd4f7a6693132d, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

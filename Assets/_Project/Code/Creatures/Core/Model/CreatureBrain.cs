@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SomethingWaits.Creatures.Core
@@ -52,6 +53,19 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Costumbres que va aprendiendo de esta gente (D-10: nace vacío con cada cerebro).</summary>
         public PreyPatterns Patterns { get; private set; }
 
+        // Te mira y se va (solo en el host, con lo que percibe: verla mirando no le da información nueva).
+        private const float WatchNear = 8f, WatchFar = 18f, WatchBreak = 5f, LeaveSeconds = 9f;
+        private float watchChance, watchLeaveSpeed, lifeClock, nextWatchRoll, watchUntil = -1f, leaveUntil = -1f;
+        private ulong watched;
+        private uint watchRng = 1u;
+        private Vector3 leaveTo;
+        private IReadOnlyList<Vector3> rounds;
+
+        /// <summary>Plantada mirando a alguien de lejos, sin atacar.</summary>
+        public bool IsWatching => lifeClock < watchUntil;
+        /// <summary>Se marcha tras haber mirado.</summary>
+        public bool IsLeaving => !IsWatching && lifeClock < leaveUntil;
+
         private bool striking, hasPendingDodge;
         private float pendingDodge;
         private Vector3 strikeLine, strikeAt;
@@ -62,6 +76,12 @@ namespace SomethingWaits.Creatures.Core
             Patterns = new PreyPatterns(definition != null ? definition.Patterns : PatternSettings.Default, habitat, seed);
             var settings = definition != null ? definition.Adaptation : AdaptationSettings.Default;
             Adaptation = new CreatureAdaptationMemory(settings, habitat);
+            if (definition == null) return;
+            watchChance = definition.WatchChance;
+            watchLeaveSpeed = definition.WatchLeaveSpeed;
+            nextWatchRoll = definition.WatchAfterSeconds;
+            watchRng = (uint)seed * 2654435761u + 0x9E3779B9u;
+            rounds = habitat?.Rounds;
         }
 
         /// <summary>Reinicia la memoria aprendida durante la partida.</summary>
@@ -106,10 +126,84 @@ namespace SomethingWaits.Creatures.Core
         public void Tick(float dt, in Percepts percepts)
         {
             SecondsInState += dt;
+            lifeClock += dt;
             Adaptation?.Observe(dt, percepts);
             Patterns?.Observe(dt, percepts);
+            if (Watch(percepts)) return;
             Think(dt, percepts);
             LearnFrom(percepts);
+        }
+
+        /// <summary>
+        /// A veces, rondando, ve a alguien de lejos, se queda quieta mirándolo unos segundos y se marcha.
+        /// Si se le acercan mucho o la alumbran, deja de mirar y vuelve a ser ella. Devuelve true mientras manda esto.
+        /// </summary>
+        private bool Watch(in Percepts p)
+        {
+            if (IsWatching)
+            {
+                if (p.SeesPrey && p.PreyId == watched && p.PreyDistance > WatchBreak && !p.InLight)
+                {
+                    Speed = 0f;
+                    Rush = null;
+                    Goal = p.Self;
+                    Facing = p.PreyPosition;
+                    return true;
+                }
+                watchUntil = leaveUntil = -1f; // demasiado cerca o la alumbran: se acabó la contemplación
+                Facing = null;
+                return false;
+            }
+            if (IsLeaving)
+            {
+                bool provoked = p.SeesPrey && (p.PreyDistance <= WatchBreak || p.InLight);
+                Vector3 flat = leaveTo - p.Self;
+                flat.y = 0f;
+                if (!provoked && flat.magnitude > 1.2f)
+                {
+                    Goal = leaveTo;
+                    Speed = watchLeaveSpeed;
+                    Facing = null;
+                    Rush = null;
+                    return true;
+                }
+                leaveUntil = -1f;
+                return false;
+            }
+            if (watchChance <= 0f || lifeClock < nextWatchRoll) return false;
+            if (State is not (CreatureState.Roam or CreatureState.Investigate or CreatureState.Search or CreatureState.Listen)) return false;
+            if (!p.SeesPrey || p.PreyDistance < WatchNear || p.PreyDistance > WatchFar || p.InLight) return false;
+            nextWatchRoll = lifeClock + 60f; // una tirada por minuto como mucho
+            if (Next01() > watchChance) return false;
+            watched = p.PreyId;
+            watchUntil = lifeClock + 2.5f + Next01() * 1.5f;
+            leaveUntil = watchUntil + LeaveSeconds;
+            ChooseWayOut(p);
+            Speed = 0f;
+            Goal = p.Self;
+            Facing = p.PreyPosition;
+            return true;
+        }
+
+        /// <summary>Se va al punto de ronda más alejado de quien miraba.</summary>
+        private void ChooseWayOut(in Percepts p)
+        {
+            leaveTo = p.Self;
+            float best = -1f;
+            if (rounds != null)
+                foreach (var r in rounds)
+                {
+                    float score = Vector3.Distance(r, p.PreyPosition) - Vector3.Distance(r, p.Self) * 0.3f;
+                    if (score > best) { best = score; leaveTo = r; }
+                }
+        }
+
+        private float Next01()
+        {
+            watchRng ^= watchRng << 13;
+            watchRng ^= watchRng >> 17;
+            watchRng ^= watchRng << 5;
+            return (watchRng & 0xFFFFFF) / 16777216f;
         }
 
         /// <summary>De sus propios ataques: a quién ha sacado de un escondite y hacia qué lado se le han apartado.</summary>

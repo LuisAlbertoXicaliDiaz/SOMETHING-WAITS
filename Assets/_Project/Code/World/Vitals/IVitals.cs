@@ -87,6 +87,39 @@ namespace SomethingWaits.World
             level = 0f;
             writtenAt = -1f;
             writtenFrame = -1;
+            nearest = float.MaxValue;
+            nearestAt = -10f;
+            silence = 0f;
+            silenceAt = 0f;
+            nearestFrame = -1;
+        }
+
+        private const float HushDistance = 7f;
+        private static float nearest = float.MaxValue, nearestAt = -10f, silence, silenceAt;
+        private static int nearestFrame = -1;
+
+        /// <summary>A cuántos metros está la criatura más cercana del jugador local en este fotograma.</summary>
+        public static void ReportDistance(float meters)
+        {
+            nearest = nearestFrame == Time.frameCount ? Mathf.Min(nearest, meters) : meters;
+            nearestFrame = Time.frameCount;
+            nearestAt = Time.unscaledTime;
+        }
+
+        /// <summary>
+        /// 0–1: cuánto calla el edificio. Con algo a menos de 7 m, el zumbido, los goteos y el ambiente
+        /// se cortan de golpe (en un cuarto de segundo) y vuelven despacio cuando se va. El silencio es la pista.
+        /// </summary>
+        public static float Silence
+        {
+            get
+            {
+                float dt = Time.unscaledTime - silenceAt;
+                silenceAt = Time.unscaledTime;
+                bool near = Time.unscaledTime - nearestAt < 0.5f && nearest < HushDistance;
+                silence = Mathf.MoveTowards(silence, near ? 1f : 0f, dt * (near ? 4f : 0.3f));
+                return silence;
+            }
         }
 
         public static void Report(float value)

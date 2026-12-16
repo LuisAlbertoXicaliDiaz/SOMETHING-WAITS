@@ -33,6 +33,8 @@ namespace SomethingWaits.World
         [SerializeField] private AudioSource siren;
 
         private readonly NetworkVariable<ElevatorState> state = new(ElevatorState.Away, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        /// <summary>Hora del servidor a la que acaba la fase en curso (llegada o cierre de puertas): para la cuenta atrás de todos.</summary>
+        private readonly NetworkVariable<double> phaseEndsAt = new(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private Vector3 leftClosed, rightClosed;
         private float openness;
@@ -43,6 +45,16 @@ namespace SomethingWaits.World
         public Bounds Cabin => cabin;
         public float ArrivalSeconds => arrivalSeconds;
         public float DoorSeconds => doorSeconds;
+
+        /// <summary>Segundos que faltan para que llegue (Arriving) o para que acaben de cerrarse las puertas (Closing); 0 en otro caso.</summary>
+        public float SecondsLeft
+        {
+            get
+            {
+                if (!IsSpawned || state.Value is not (ElevatorState.Arriving or ElevatorState.Closing)) return 0f;
+                return Mathf.Max(0f, (float)(phaseEndsAt.Value - NetworkManager.ServerTime.Time));
+            }
+        }
         /// <summary>En este equipo suena la sirena y giran las balizas.</summary>
         public bool AlarmOn { get; private set; }
         private float beaconFull;
@@ -82,6 +94,7 @@ namespace SomethingWaits.World
             if (!IsServer || state.Value != ElevatorState.Away) return;
             state.Value = ElevatorState.Arriving;
             phaseEnds = Time.time + arrivalSeconds;
+            phaseEndsAt.Value = NetworkManager.ServerTime.Time + arrivalSeconds;
             nextArrivalNoise = Time.time + arrivalNoiseInterval;
             StimulusService.TryEmit(StimulusType.Machinery, transform.position);
         }
@@ -91,6 +104,7 @@ namespace SomethingWaits.World
             if (!IsServer || state.Value != ElevatorState.Open) return;
             state.Value = ElevatorState.Closing;
             phaseEnds = Time.time + doorSeconds;
+            phaseEndsAt.Value = NetworkManager.ServerTime.Time + doorSeconds;
         }
 
         public void ServerReopen()

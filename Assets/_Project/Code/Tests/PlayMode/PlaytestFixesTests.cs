@@ -125,7 +125,7 @@ namespace SomethingWaits.Tests.PlayMode
 
             // Cambia a Palanca: el desarmador se oculta y aparece la palanca con malla válida.
             bag.Select(crowbarSlot);
-            yield return Frames(3);
+            yield return new WaitForSeconds(0.6f); // primero se guarda el desarmador
             Assert.AreEqual(CrowbarId, held.ShownId);
             Assert.AreEqual(1, held.ActiveModels);
             Assert.IsFalse(driverHeld.gameObject.activeSelf, "El desarmador debe ocultarse al cambiar de hueco");
@@ -139,7 +139,7 @@ namespace SomethingWaits.Tests.PlayMode
 
             // Vuelve a Linterna (hueco 0): se guarda el objeto de la mano izquierda.
             bag.Select(0);
-            yield return Frames(3);
+            yield return new WaitForSeconds(0.6f); // tras bajarlo
             Assert.Zero(held.ShownId);
             Assert.Zero(held.ActiveModels);
         }

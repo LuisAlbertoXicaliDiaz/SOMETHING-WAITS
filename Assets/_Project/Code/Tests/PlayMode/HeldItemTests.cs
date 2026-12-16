@@ -33,6 +33,33 @@ namespace SomethingWaits.Tests.PlayMode
             yield return Frames(2);
         }
 
+        /// <summary>
+        /// Ninguna pieza de los dos cuerpos tiene triángulos que crucen de un lado a otro: así se veía la «aleta» de color
+        /// de la técnica (un brazalete unido al otro), que se estiraba al mover los brazos.
+        /// </summary>
+        [Test]
+        public void NoPieceOfEitherBodyStretchesAcrossIt()
+        {
+            int checkedMeshes = 0;
+            foreach (var skin in player.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var mesh = skin.sharedMesh;
+                if (mesh == null || !(mesh.name.StartsWith("Body") || mesh.name.StartsWith("Accent"))) continue;
+                checkedMeshes++;
+                var v = mesh.vertices;
+                for (int sub = 0; sub < mesh.subMeshCount; sub++)
+                {
+                    var t = mesh.GetTriangles(sub);
+                    for (int i = 0; i < t.Length; i += 3)
+                    {
+                        float edge = Mathf.Max(Vector3.Distance(v[t[i]], v[t[i + 1]]), Mathf.Max(Vector3.Distance(v[t[i + 1]], v[t[i + 2]]), Vector3.Distance(v[t[i]], v[t[i + 2]])));
+                        Assert.Less(edge, 0.06f, $"{mesh.name} (pieza {sub}) tiene un triángulo de {edge:0.00} m");
+                    }
+                }
+            }
+            Assert.AreEqual(4, checkedMeshes, "Técnico y técnica, cuerpo y color");
+        }
+
         [Test]
         public void RaisingAnArmDoesNotDragTheSideOfTheBody()
         {
@@ -54,6 +81,9 @@ namespace SomethingWaits.Tests.PlayMode
             static float Arm(int bone, float weight) => bone >= (int)CharacterBone.LeftUpperArm && bone <= (int)CharacterBone.RightHand ? weight : 0f;
         }
 
+        /// <summary>Tiempo de guardar lo que había y sacar lo nuevo (o de soltarlo), con margen.</summary>
+        private const float Swap = 0.6f;
+
         private static int[] Contents(PlayerInventory b) => Enumerable.Range(0, b.SlotCount()).Select(b.GetItem).ToArray();
 
         [UnityTest]
@@ -66,7 +96,7 @@ namespace SomethingWaits.Tests.PlayMode
             foreach (int slot in new[] { 1, 2, 3, 0, 3, 1, 2, 0 })
             {
                 bag.Select(slot);
-                yield return Frames(2);
+                yield return new WaitForSeconds(Swap);
                 int item = before[slot];
                 Assert.AreEqual(slot, bag.ReplicatedSlot, "El host lo ha validado y lo replica");
                 Assert.AreEqual(slot == 0 ? 0 : item, hand.ShownId);
@@ -79,16 +109,57 @@ namespace SomethingWaits.Tests.PlayMode
             bag.Select(1);
             bag.Select(2);
             bag.Select(3);
-            yield return Frames(2);
+            yield return new WaitForSeconds(Swap);
             Assert.AreEqual(Fuse, hand.ShownId);
             Assert.AreEqual(3, bag.ReplicatedSlot);
+        }
+
+        /// <summary>
+        /// Cambiar de objeto: primero baja y se guarda lo que había, luego sale lo nuevo; nunca dos a la vez.
+        /// Soltar: la mano se adelanta, lo deja y vuelve vacía.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SwitchingStowsFirstAndDroppingReachesOut()
+        {
+            bag.Select(2);
+            yield return new WaitForSeconds(Swap);
+            Assert.AreEqual(Key, hand.ShownId);
+            Vector3 Wrist() => rig.Pivot.InverseTransformPoint(hand.ItemGrip.position);
+            Vector3 rest = Wrist();
+
+            bag.Select(3);
+            var seen = new System.Collections.Generic.List<int>();
+            float lowest = rest.y;
+            for (float t = 0f; t < Swap; t += Time.deltaTime)
+            {
+                yield return null;
+                if (seen.Count == 0 || seen[^1] != hand.ShownId) seen.Add(hand.ShownId);
+                if (hand.ShownId == Key) lowest = Mathf.Min(lowest, Wrist().y);
+                Assert.LessOrEqual(hand.ActiveModels, 1, "Nunca dos objetos a la vez");
+            }
+            CollectionAssert.AreEqual(new[] { Key, Fuse }, seen, "Primero la llave, luego el fusible");
+            Assert.Less(lowest, rest.y - 0.06f, "La llave baja al guardarla");
+
+            rest = Wrist();
+            bag.RequestDrop(3);
+            float farthest = rest.z;
+            bool hidden = false;
+            for (float t = 0f; t < Swap; t += Time.deltaTime)
+            {
+                yield return null;
+                if (hand.ShownId == Fuse) farthest = Mathf.Max(farthest, Wrist().z);
+                if (hand.ShownId == Fuse && hand.ActiveModels == 0) hidden = true;
+            }
+            Assert.Greater(farthest, rest.z + 0.06f, "La mano se adelanta para soltarlo");
+            Assert.IsTrue(hidden, "Lo deja antes de retirar la mano");
+            Assert.Zero(hand.ShownId);
         }
 
         [UnityTest]
         public IEnumerator ALitTorchStaysInTheOtherHand()
         {
             bag.Select(1);
-            yield return Frames(2);
+            yield return new WaitForSeconds(Swap);
             Assert.IsFalse(rig.ShowsTorch);
             torch.RequestToggle();
             yield return Frames(3);
@@ -101,13 +172,13 @@ namespace SomethingWaits.Tests.PlayMode
         public IEnumerator DroppingOrFallingEmptiesTheHand()
         {
             bag.Select(3);
-            yield return Frames(2);
+            yield return new WaitForSeconds(Swap);
             bag.RequestDrop(3);
-            yield return Frames(3);
+            yield return new WaitForSeconds(Swap);
             Assert.Zero(hand.ShownId);
             Assert.Zero(hand.ActiveModels);
             bag.Select(2);
-            yield return Frames(2);
+            yield return new WaitForSeconds(Swap);
             Assert.AreEqual(Key, hand.ShownId);
             player.GetComponent<PlayerVitals>().ServerHit(Vector3.zero);
             yield return Frames(3);
@@ -130,11 +201,11 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.IsFalse(other.ServerSelect(4), "Ese hueco no existe");
             Assert.IsFalse(other.ServerSelect(-1));
             Assert.IsTrue(other.ServerSelect(2));
-            yield return Frames(3);
+            yield return new WaitForSeconds(Swap);
             Assert.AreEqual(Fuse, seen.ShownId);
             Assert.Zero(OnBody(go), "No se repite colgado del cuerpo");
             other.ServerSelect(0);
-            yield return Frames(3);
+            yield return new WaitForSeconds(Swap);
             Assert.Zero(seen.ShownId);
             Assert.NotZero(OnBody(go), "Guardado, vuelve al cinturón");
         }

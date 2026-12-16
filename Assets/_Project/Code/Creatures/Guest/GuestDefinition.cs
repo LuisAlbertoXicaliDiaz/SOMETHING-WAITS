@@ -20,7 +20,7 @@ namespace SomethingWaits.Creatures.Guest
             WallTransmission = 0.8f;
             SmellRadius = 0f; // no huele: lo suyo es el oído
             AttackDistance = 1.35f;
-            StrikeReach = 1.9f;
+            StrikeReach = 2.3f;
             DoorSecondsCalm = 2.2f;
             DoorSecondsChasing = 1.4f;
             SmotherRadius = 0f;

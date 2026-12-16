@@ -30,6 +30,10 @@ namespace SomethingWaits.Inventory
         private Quaternion palmTurn;
         private float drawn, used = 9f;
         private const float DrawSeconds = 0.22f, UseSeconds = 0.45f;
+        /// <summary>Guardar lo que lleva antes de sacar otra cosa, y alargar la mano para dejarlo en el suelo.</summary>
+        public const float StowSeconds = 0.16f, ReleaseSeconds = 0.34f;
+        private float leaving = -1f;  // tiempo desde que empezó a guardar o soltar; negativo si no
+        private bool releasing;       // ya no está en el inventario: se suelta, no se guarda
         /// <summary>Apuntar: tiempo en llevar el arma al centro, distancia de la mira al ojo (m) y cuánto se cierra la vista.</summary>
         private const float AimSeconds = 0.16f, AimDistance = 0.26f, AimZoom = 0.82f;
         private float aim, baseFov;
@@ -77,8 +81,31 @@ namespace SomethingWaits.Inventory
 
         private void LateUpdate()
         {
-            var item = inventory.IsSpawned && !(vitals != null && vitals.IsDowned) ? Selected() : null;
+            bool fallen = vitals != null && vitals.IsDowned;
+            var item = inventory.IsSpawned && !fallen ? Selected() : null;
             int wanted = item != null && item.Kind != ItemKind.Flashlight ? item.Id : InventoryModel.Empty;
+            // Primero se guarda (o se suelta) lo que hay en la mano y solo después sale lo nuevo. Derribado, se cae al momento.
+            if (wanted != shown && shown != InventoryModel.Empty && !fallen && inventory.IsSpawned)
+            {
+                if (leaving < 0f)
+                {
+                    leaving = 0f;
+                    releasing = !Carries(shown);
+                }
+                leaving += Time.deltaTime;
+                if (leaving < (releasing ? ReleaseSeconds : StowSeconds))
+                {
+                    var held = inventory.Catalog != null ? inventory.Catalog.Get(shown) : null;
+                    if (held != null)
+                    {
+                        Pose(held);
+                        if (releasing && leaving > ReleaseSeconds * 0.55f && models.TryGetValue(shown, out var gone) && gone != null) gone.SetActive(false);
+                        Finish(null);
+                        return;
+                    }
+                }
+            }
+            leaving = -1f;
             if (wanted != shown)
             {
                 if (models.TryGetValue(shown, out var old) && old != null) old.SetActive(false);
@@ -88,6 +115,17 @@ namespace SomethingWaits.Inventory
                 used = 9f;
             }
             Pose(item);
+            Finish(item);
+        }
+
+        private bool Carries(int id)
+        {
+            for (int i = 0; i < inventory.Capacity; i++) if (inventory.GetItem(i) == id) return true;
+            return false;
+        }
+
+        private void Finish(ItemDefinition item)
+        {
             bool aiming = item != null && item.CanAim && inventory.IsOwner && view != null && (AimForTests || ControlInput.Held("Aim"));
             aim = Mathf.MoveTowards(aim, aiming ? 1f : 0f, Time.deltaTime / AimSeconds);
             Zoom();
@@ -157,8 +195,15 @@ namespace SomethingWaits.Inventory
             }
             float away = 1f - Mathf.SmoothStep(0f, 1f, drawn), t = used / UseSeconds;
             float use = t < 1f ? Mathf.SmoothStep(0f, 1f, t / 0.3f) * (1f - Mathf.SmoothStep(0f, 1f, (t - 0.45f) / 0.55f)) : 0f;
-            palm.localPosition = palmRest + item.HandPosition + UseReach * use + new Vector3(0f, -0.16f, -0.04f) * away;
-            palm.localRotation = palmTurn * Quaternion.Euler(item.HandEuler) * Quaternion.Euler(item.UseEuler * use + new Vector3(22f, 0f, 0f) * away);
+            // Soltar: la mano se adelanta y baja, se abre girando la muñeca y vuelve vacía.
+            float release = 0f;
+            if (leaving >= 0f)
+            {
+                if (releasing) release = Mathf.Sin(Mathf.Clamp01(leaving / ReleaseSeconds) * Mathf.PI);
+                else away = Mathf.SmoothStep(0f, 1f, leaving / StowSeconds); // guardar es sacar al revés
+            }
+            palm.localPosition = palmRest + item.HandPosition + UseReach * use + new Vector3(0f, -0.16f, -0.04f) * away + new Vector3(0.02f, -0.07f, 0.13f) * release;
+            palm.localRotation = palmTurn * Quaternion.Euler(item.HandEuler) * Quaternion.Euler(item.UseEuler * use + new Vector3(22f, 0f, 0f) * away + new Vector3(28f, 0f, -35f) * release);
         }
 
         private GameObject ModelOf(ItemDefinition item)

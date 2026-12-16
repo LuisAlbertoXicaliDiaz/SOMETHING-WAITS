@@ -1,4 +1,5 @@
 using System.Linq;
+using SomethingWaits.World;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -20,10 +21,13 @@ namespace SomethingWaits.UI
         private static RenderPipelineAsset original;
         private static UniversalRenderPipelineAsset copy;
         private static ColorAdjustments exposure;
+        private static Volume lightEffects;
+        private static ScriptableRendererFeature ambientOcclusion;
+        private static bool ambientOcclusionWasActive;
         private static bool loaded;
 
         private static float renderScale = 1f, brightness;
-        private static int shadows = 2, antialiasing = 1, frameLimit;
+        private static int shadows = 2, antialiasing = 2, effects = 2, frameLimit;
         private static bool vsync = true, showFps;
 
         /// <summary>Nitidez: parte de la resolución a la que se dibuja la escena.</summary>
@@ -32,6 +36,11 @@ namespace SomethingWaits.UI
         public static int Shadows { get { Load(); return shadows; } set => Store(ref shadows, Mathf.Clamp(value, 0, 2), "shadows"); }
         /// <summary>0 = no, 1 = FXAA, 2 = SMAA.</summary>
         public static int Antialiasing { get { Load(); return antialiasing; } set => Store(ref antialiasing, Mathf.Clamp(value, 0, 2), "aa"); }
+        /// <summary>
+        /// 0 bajos, 1 medios, 2 altos: oclusión ambiental, resplandor, grano, aberración, polvo y cuántas lámparas dan sombra.
+        /// Es lo que más pesa en equipos modestos después de la resolución.
+        /// </summary>
+        public static int Effects { get { Load(); return effects; } set => Store(ref effects, Mathf.Clamp(value, 0, 2), "fx"); }
         /// <summary>Exposición añadida, en pasos de luz.</summary>
         public static float Brightness { get { Load(); return brightness; } set => Store(ref brightness, Mathf.Clamp(value, -1f, 1.5f), "bright"); }
         public static bool VSync { get { Load(); return vsync; } set => Store(ref vsync, value, "vsync"); }
@@ -45,22 +54,33 @@ namespace SomethingWaits.UI
             {
                 Load();
                 foreach (var l in new[] { GraphicsLevel.Low, GraphicsLevel.Medium, GraphicsLevel.High })
-                    if (Preset(l) == (renderScale, shadows, antialiasing)) return l;
+                    if (Preset(l) == (renderScale, shadows, antialiasing, effects)) return l;
                 return GraphicsLevel.Custom;
             }
             set
             {
                 if (value == GraphicsLevel.Custom) return;
-                (RenderScale, Shadows, Antialiasing) = Preset(value);
+                (RenderScale, Shadows, Antialiasing, Effects) = Preset(value);
             }
         }
 
-        private static (float, int, int) Preset(GraphicsLevel level) => level switch
+        private static (float, int, int, int) Preset(GraphicsLevel level) => level switch
         {
-            GraphicsLevel.Low => (0.65f, 0, 0),
-            GraphicsLevel.Medium => (0.85f, 1, 1),
-            _ => (1f, 2, 1),
+            GraphicsLevel.Low => (0.65f, 0, 1, 0), // FXAA casi no cuesta y a baja resolución hace falta
+            GraphicsLevel.Medium => (0.85f, 1, 1, 1),
+            _ => (1f, 2, 2, 2), // Alta: SMAA, bordes limpios en grabaciones
         };
+
+        /// <summary>
+        /// Nivel para la primera vez que se abre el juego, según la tarjeta gráfica, la memoria y los núcleos.
+        /// Las gráficas integradas declaran poca memoria propia: caen en Bajo o Medio.
+        /// </summary>
+        public static GraphicsLevel Recommended(int videoMb, int systemMb, int cores)
+        {
+            if (videoMb < 2048 || systemMb < 6000 || cores <= 2) return GraphicsLevel.Low;
+            if (videoMb < 4096 || systemMb < 12000 || cores <= 4) return GraphicsLevel.Medium;
+            return GraphicsLevel.High;
+        }
 
         /// <summary>Resoluciones del monitor, sin repetir por frecuencia.</summary>
         public static Vector2Int[] Resolutions =>
@@ -70,7 +90,8 @@ namespace SomethingWaits.UI
         {
             RenderScale = 1f;
             Shadows = 2;
-            Antialiasing = 1;
+            Antialiasing = 2;
+            Effects = 2;
             Brightness = 0f;
             VSync = true;
             FrameLimit = 0;
@@ -86,6 +107,8 @@ namespace SomethingWaits.UI
             copy = null;
             original = null;
             exposure = null;
+            lightEffects = null;
+            ambientOcclusion = null;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -101,13 +124,31 @@ namespace SomethingWaits.UI
         {
             if (loaded) return;
             loaded = true;
+            ChooseForThisComputer();
             renderScale = Mathf.Clamp(PlayerPrefs.GetFloat(Prefix + "scale", 1f), 0.5f, 1f);
             shadows = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "shadows", 2), 0, 2);
-            antialiasing = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "aa", 1), 0, 2);
+            antialiasing = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "aa", 2), 0, 2);
+            effects = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "fx", 2), 0, 2);
             brightness = Mathf.Clamp(PlayerPrefs.GetFloat(Prefix + "bright", 0f), -1f, 1.5f);
             vsync = PlayerPrefs.GetInt(Prefix + "vsync", 1) == 1;
             frameLimit = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "limit", 0), 0, FrameLimits.Length - 1);
             showFps = PlayerPrefs.GetInt(Prefix + "fps", 0) == 1;
+        }
+
+        /// <summary>
+        /// La primera vez, sin nada guardado, elige el nivel según el equipo y lo guarda como si lo hubiera elegido la persona.
+        /// Quien ya tenía ajustes los conserva.
+        /// </summary>
+        private static void ChooseForThisComputer()
+        {
+            if (PlayerPrefs.HasKey(Prefix + "auto")) return;
+            PlayerPrefs.SetInt(Prefix + "auto", 1);
+            if (PlayerPrefs.HasKey(Prefix + "scale") || PlayerPrefs.HasKey(Prefix + "shadows") || PlayerPrefs.HasKey(Prefix + "aa")) return;
+            var (scale, shadowLevel, aa, fx) = Preset(Recommended(SystemInfo.graphicsMemorySize, SystemInfo.systemMemorySize, SystemInfo.processorCount));
+            PlayerPrefs.SetFloat(Prefix + "scale", scale);
+            PlayerPrefs.SetInt(Prefix + "shadows", shadowLevel);
+            PlayerPrefs.SetInt(Prefix + "aa", aa);
+            PlayerPrefs.SetInt(Prefix + "fx", fx);
         }
 
         private static void Store<T>(ref T field, T value, string key)
@@ -126,6 +167,7 @@ namespace SomethingWaits.UI
             Application.targetFrameRate = FrameLimits[frameLimit] == 0 ? -1 : FrameLimits[frameLimit];
             ApplyPipeline();
             ApplyBrightness();
+            ApplyEffects();
             foreach (var cam in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include)) ApplyTo(cam);
         }
 
@@ -133,12 +175,14 @@ namespace SomethingWaits.UI
         public static void ApplyTo(Camera cam)
         {
             Load();
-            cam.GetUniversalAdditionalCameraData().antialiasing = antialiasing switch
+            var data = cam.GetUniversalAdditionalCameraData();
+            data.antialiasing = antialiasing switch
             {
                 0 => AntialiasingMode.None,
                 1 => AntialiasingMode.FastApproximateAntialiasing,
                 _ => AntialiasingMode.SubpixelMorphologicalAntiAliasing,
             };
+            data.antialiasingQuality = AntialiasingQuality.High;
         }
 
         private static void ApplyPipeline()
@@ -157,6 +201,62 @@ namespace SomethingWaits.UI
             copy.upscalingFilter = renderScale < 1f ? UpscalingFilterSelection.FSR : UpscalingFilterSelection.Auto;
             copy.additionalLightsShadowmapResolution = ShadowSizes[shadows];
             copy.mainLightShadowmapResolution = ShadowSizes[shadows];
+        }
+
+        /// <summary>
+        /// Efectos bajos: sin oclusión ambiental, resplandor, grano ni aberración. Medios: sin grano ni aberración.
+        /// Se hace con un volumen propio de prioridad alta, sin tocar el perfil del laboratorio.
+        /// </summary>
+        private static void ApplyEffects()
+        {
+            EffectsQuality.Level = effects;
+            SetAmbientOcclusion(effects >= 1);
+            if (lightEffects == null)
+            {
+                if (effects >= 2) return;
+                var go = new GameObject("Efectos (ajustes)") { hideFlags = HideFlags.DontSave };
+                Object.DontDestroyOnLoad(go);
+                lightEffects = go.AddComponent<Volume>();
+                lightEffects.isGlobal = true;
+                lightEffects.priority = 60f;
+                lightEffects.profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                lightEffects.profile.Add<Bloom>();
+                lightEffects.profile.Add<FilmGrain>();
+                lightEffects.profile.Add<ChromaticAberration>();
+            }
+            var profile = lightEffects.profile;
+            profile.TryGet<Bloom>(out var bloom);
+            profile.TryGet<FilmGrain>(out var grain);
+            profile.TryGet<ChromaticAberration>(out var lens);
+            bloom.active = effects == 0;
+            bloom.intensity.Override(0f);
+            grain.active = effects <= 1;
+            grain.intensity.Override(0f);
+            lens.active = effects <= 1;
+            lens.intensity.Override(0f);
+            lightEffects.enabled = effects < 2;
+        }
+
+        /// <summary>
+        /// La oclusión ambiental es una pieza del renderizador del proyecto: se apaga en este equipo y se deja
+        /// como estaba al salir (en el editor, el asset no debe quedar cambiado).
+        /// </summary>
+        private static void SetAmbientOcclusion(bool on)
+        {
+            if (ambientOcclusion == null)
+            {
+                if (on) return;
+                if (QualitySettings.renderPipeline is not UniversalRenderPipelineAsset asset) return;
+                foreach (var data in asset.rendererDataList)
+                {
+                    if (data == null) continue;
+                    foreach (var feature in data.rendererFeatures)
+                        if (feature != null && feature.GetType().Name == "ScreenSpaceAmbientOcclusion") ambientOcclusion = feature;
+                }
+                if (ambientOcclusion == null) return;
+                ambientOcclusionWasActive = ambientOcclusion.isActive;
+            }
+            ambientOcclusion.SetActive(on && ambientOcclusionWasActive);
         }
 
         private static void ApplyBrightness()
@@ -180,6 +280,8 @@ namespace SomethingWaits.UI
         private static void Restore()
         {
             PlayerPrefs.Save();
+            if (ambientOcclusion != null) ambientOcclusion.SetActive(ambientOcclusionWasActive);
+            ambientOcclusion = null;
             if (original != null) QualitySettings.renderPipeline = original;
             if (copy != null) Object.Destroy(copy);
             copy = null;

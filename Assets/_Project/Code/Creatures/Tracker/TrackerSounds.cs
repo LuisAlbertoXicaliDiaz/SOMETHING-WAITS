@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using SomethingWaits.Creatures.Core;
 using SomethingWaits.World;
 using UnityEngine;
 
@@ -72,7 +74,32 @@ namespace SomethingWaits.Creatures.Tracker
         /// <summary>La cara: rugido y grito a la vez, con un golpe grave debajo.</summary>
         public static AudioClip Scare => SoundFiles.Get("rastreador_captura_grito");
 
-        public static void Prewarm() => _ = (Sniff, Breath, Rattle, Growl, Screech, Hiss, Hit, Bang, Step, Claws, Roar, Scare, Duct, Surge);
+        /// <summary>Un sonido por paso, para generarlos poco a poco al cargar la partida (<see cref="CreatureSoundWarmup"/>).</summary>
+        public static IEnumerable<object> PrewarmSteps()
+        {
+            yield return Sniff;
+            yield return Breath;
+            yield return Rattle;
+            yield return Growl;
+            yield return Screech;
+            yield return Hiss;
+            yield return Hit;
+            yield return Bang;
+            yield return Step;
+            yield return Claws;
+            yield return Roar;
+            yield return Scare;
+            yield return Duct;
+            yield return Surge;
+        }
+
+        public static void Prewarm()
+        {
+            foreach (var _ in PrewarmSteps()) { }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void RegisterWarmup() => CreatureSoundWarmup.Register("Tracker", PrewarmSteps);
 
         private static float Burst(float t, float length) => t <= 0f || t >= length ? 0f : Mathf.Sin(t / length * Mathf.PI) * Mathf.Sin(t / length * Mathf.PI);
         /// <summary>Chasquido de garganta que se repite con cierta irregularidad, con la resonancia de un pecho grande.</summary>

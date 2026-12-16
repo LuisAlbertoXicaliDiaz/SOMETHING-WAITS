@@ -21,8 +21,8 @@ namespace SomethingWaits.Creatures.Resident
             WallTransmission = 0.92f; // está conectado a las paredes
             SmellRadius = 0f;
             AttackDistance = 1.95f;
-            StrikeReach = 2.35f;
-            LungeSpeed = 2.2f;
+            StrikeReach = 2.7f;
+            LungeSpeed = 4.2f;
             DoorSecondsCalm = 1.4f; // en su casa las puertas ceden
             DoorSecondsChasing = 1.1f;
             DoorSecondsRetreating = 0.5f;
@@ -69,7 +69,7 @@ namespace SomethingWaits.Creatures.Resident
         [Range(0.2f, 1f)] public float PoweredSpeed = 0.82f;
 
         [Header("Golpe con el brazo grande")]
-        [Min(0f)] public float WindUpSeconds = 0.95f;
+        [Min(0f)] public float WindUpSeconds = 0.75f;
         [Min(0f)] public float HitRecoverSeconds = 1.1f;
         [Tooltip("Al fallar, el puño se le queda clavado.")]
         [Min(0f)] public float MissRecoverSeconds = 2.4f;

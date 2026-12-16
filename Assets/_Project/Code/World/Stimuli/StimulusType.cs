@@ -21,5 +21,7 @@ namespace SomethingWaits.World
         // Propuesta 001 §7.3, provisional: pisar cristales o latas.
         BrokenGlass = 11,
         LooseCans = 12,
+        // Mono de cuerda con platillos (2026-12-15, provisional): ruido sin dueño mientras toca.
+        Toy = 13,
     }
 }

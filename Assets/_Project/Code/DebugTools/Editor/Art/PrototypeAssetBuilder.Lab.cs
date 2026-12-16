@@ -158,6 +158,7 @@ namespace SomethingWaits.DebugTools.Editor
             BuildItemScatter(items);
             // Lanzadardos (fuera del reparto de la misión): en la estantería de Seguridad, donde se empieza.
             Pickup(pickups, pickupPrefab, "Lanzadardos", dartGunItem, new Vector3(-2.63f, 1.08f, -19.72f));
+            BuildDecoyScatter(pickupPrefab);
             bakedNavigation.Remove();
             BuildLabSession(playerPrefab);
 
@@ -725,7 +726,53 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(f, "tube", renderer);
                 SetColor(f, "tubeColor", tubeColor);
                 SetFloat(f, "instability", flicker);
+                if (flicker > 0f) SetRef(f, "sparks", BuildSparks(root.transform));
             }
+        }
+
+        /// <summary>Chispas que caen del tubo: solo se emiten a ráfagas desde <see cref="FlickerLight"/>.</summary>
+        private static ParticleSystem BuildSparks(Transform lamp)
+        {
+            var go = new GameObject("Chispas");
+            go.transform.SetParent(lamp, false);
+            go.transform.localPosition = new Vector3(0f, -0.12f, 0f);
+            var system = go.AddComponent<ParticleSystem>();
+            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = system.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.9f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 2.4f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.03f);
+            main.gravityModifier = 1.1f;
+            main.maxParticles = 80;
+            var emission = system.emission;
+            emission.enabled = false;
+            var shape = system.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(1.1f, 0.02f, 0.12f);
+            shape.randomDirectionAmount = 1f;
+            var collision = system.collision;
+            collision.enabled = true;
+            collision.type = ParticleSystemCollisionType.World;
+            collision.bounce = 0.35f;
+            collision.lifetimeLoss = 0.35f;
+            collision.collidesWith = 1; // solo la capa por defecto: suelo y paredes
+            var fade = system.colorOverLifetime;
+            fade.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(1f, 0.45f, 0.15f), 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.8f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            fade.color = gradient;
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = M.Spark;
+            renderer.renderMode = ParticleSystemRenderMode.Stretch;
+            renderer.velocityScale = 0.04f;
+            renderer.lengthScale = 1.5f;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            return system;
         }
 
         /// <summary>Piloto de emergencia rojo. Con fuente: se apaga al volver la energía.</summary>
@@ -1070,6 +1117,10 @@ namespace SomethingWaits.DebugTools.Editor
             RenderSettings.fogColor = new Color(0.016f, 0.022f, 0.023f);
             RenderSettings.fogDensity = 0.034f;
             Object.FindAnyObjectByType<Volume>().sharedProfile = LabPostProcess();
+            // Cada sala con su propio aire: frío en Criogenia, enfermizo en Contención, rojo de alarma en Seguridad.
+            ZoneGradeVolume("Ambiente_Criogenia", new Vector3(-16f, 1.6f, 19f), new Vector3(8f, 3.2f, 14f), new Color(0.80f, 0.94f, 1.12f), -8f, 4f, new Vector4(0.86f, 0.97f, 1.10f, 0f));
+            ZoneGradeVolume("Ambiente_Contencion", new Vector3(-3f, 1.6f, 20f), new Vector3(18f, 3.2f, 12f), new Color(0.96f, 1.06f, 0.86f), -6f, 6f, new Vector4(0.94f, 1.06f, 0.92f, 0f));
+            ZoneGradeVolume("Ambiente_Seguridad", new Vector3(0f, 1.6f, -19f), new Vector3(12f, 3.2f, 10f), new Color(1.10f, 0.90f, 0.88f), 4f, 6f, new Vector4(1.08f, 0.92f, 0.92f, 0f));
 
             var ambience = new GameObject("Ambiente");
             ambience.AddComponent<AudioSource>().playOnAwake = false;
@@ -1078,6 +1129,82 @@ namespace SomethingWaits.DebugTools.Editor
             new GameObject("Musica").AddComponent<TensionMusic>();
             new GameObject("Sombras").AddComponent<LampShadows>();
             BuildAirDust();
+            BuildFalseScares();
+        }
+
+        /// <summary>Sustos sin daño de cada equipo: vapor, caída y una rata hecha por código.</summary>
+        private static void BuildFalseScares()
+        {
+            var go = new GameObject("SustosFalsos");
+            var scares = go.AddComponent<FalseScares>();
+
+            var steam = new GameObject("Reventon");
+            steam.transform.SetParent(go.transform, false);
+            var system = steam.AddComponent<ParticleSystem>();
+            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = system.main;
+            main.playOnAwake = false;
+            main.loop = true;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.4f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(2.4f, 4f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.25f, 0.45f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startColor = new Color(0.85f, 0.88f, 0.9f, 0.4f);
+            main.gravityModifier = -0.05f;
+            main.maxParticles = 260;
+            var emission = system.emission;
+            emission.rateOverTime = 180f;
+            var shape = system.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 12f;
+            shape.radius = 0.03f;
+            var drag = system.limitVelocityOverLifetime;
+            drag.enabled = true;
+            drag.dampen = 0.12f;
+            drag.limit = 0.4f;
+            var size = system.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.5f, 1f, 3.6f));
+            var fade = system.colorOverLifetime;
+            fade.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f) }, new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.1f), new GradientAlphaKey(0.45f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            fade.color = gradient;
+            var steamRenderer = steam.GetComponent<ParticleSystemRenderer>();
+            steamRenderer.sharedMaterial = M.Dust;
+            steamRenderer.shadowCastingMode = ShadowCastingMode.Off;
+
+            // Rata: cuerpo alargado, cabeza en punta, orejas, patas y cola. Mira hacia +Z.
+            var r = new PropMesh();
+            r.Sphere(M.Rubber, new Vector3(0f, 0.045f, 0f), 0.05f, 12);
+            r.Sphere(M.Rubber, new Vector3(0f, 0.045f, -0.05f), 0.048f, 12);
+            r.Sphere(M.Rubber, new Vector3(0f, 0.05f, 0.075f), 0.032f, 10);
+            r.Cylinder(M.Rubber, new Vector3(0f, 0.045f, 0.095f), new Vector3(0f, 0.035f, 0.135f), 0.014f, 8);
+            foreach (float x in new[] { -0.02f, 0.02f })
+            {
+                r.Sphere(M.Glove, new Vector3(x, 0.08f, 0.07f), 0.012f, 8);
+                r.Cylinder(M.Glove, new Vector3(x * 1.6f, 0.03f, 0.04f), new Vector3(x * 1.8f, 0.002f, 0.05f), 0.006f, 6);
+                r.Cylinder(M.Glove, new Vector3(x * 1.6f, 0.03f, -0.06f), new Vector3(x * 1.8f, 0.002f, -0.07f), 0.006f, 6);
+            }
+            r.Pipe(M.Glove, 0.006f, new Vector3(0f, 0.04f, -0.095f), new Vector3(0.02f, 0.025f, -0.17f), new Vector3(-0.015f, 0.012f, -0.25f), new Vector3(0.01f, 0.006f, -0.31f));
+            var rat = r.Build("Rata", go.transform, labMeshes, isStatic: false);
+            foreach (var rr in rat.GetComponentsInChildren<Renderer>()) rr.shadowCastingMode = ShadowCastingMode.Off;
+
+            var voice = new GameObject("Voz");
+            voice.transform.SetParent(go.transform, false);
+            var audio = voice.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+            audio.spatialBlend = 1f;
+            audio.rolloffMode = AudioRolloffMode.Linear;
+            audio.minDistance = 1f;
+            audio.maxDistance = 14f;
+            audio.dopplerLevel = 0f;
+            voice.SetActive(false);
+
+            SetRef(scares, "steam", system);
+            SetRef(scares, "rat", rat.transform);
+            SetRef(scares, "voice", audio);
         }
 
         private static VolumeProfile LabPostProcess()
@@ -1097,7 +1224,7 @@ namespace SomethingWaits.DebugTools.Editor
                 return c;
             }
             var tone = Get<Tonemapping>();
-            tone.mode.Override(TonemappingMode.Neutral);
+            tone.mode.Override(TonemappingMode.ACES); // curva de cine: negros más densos y luces que se queman con suavidad
             var bloom = Get<Bloom>();
             bloom.threshold.Override(1.1f);
             bloom.intensity.Override(0.55f);
@@ -1111,7 +1238,7 @@ namespace SomethingWaits.DebugTools.Editor
             grain.response.Override(0.75f);
             var color = Get<ColorAdjustments>();
             color.contrast.Override(9f);
-            color.postExposure.Override(0.25f);
+            color.postExposure.Override(0.55f); // ACES oscurece: se compensa para no perder legibilidad
             color.saturation.Override(-24f);
             // Sombras verdosas y frías, luces enfermizas.
             var grade = Get<ShadowsMidtonesHighlights>();
@@ -1122,6 +1249,45 @@ namespace SomethingWaits.DebugTools.Editor
             EditorUtility.SetDirty(profile);
             AssetDatabase.SaveAssets();
             return profile;
+        }
+
+        /// <summary>Volumen de color de una sala; <see cref="ZoneGrade"/> lo funde según dónde esté la cámara.</summary>
+        private static void ZoneGradeVolume(string name, Vector3 center, Vector3 size, Color filter, float saturation, float contrast, Vector4 shadows)
+        {
+            string path = $"Assets/_Project/Data/World/PostProcess_{name}.asset";
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, path);
+            }
+            T Get<T>() where T : VolumeComponent
+            {
+                if (profile.TryGet<T>(out var c)) return c;
+                c = profile.Add<T>();
+                AssetDatabase.AddObjectToAsset(c, profile);
+                return c;
+            }
+            var color = Get<ColorAdjustments>();
+            color.colorFilter.Override(filter);
+            color.saturation.Override(-24f + saturation);
+            color.contrast.Override(9f + contrast);
+            var grade = Get<ShadowsMidtonesHighlights>();
+            grade.shadows.Override(shadows);
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
+
+            var go = new GameObject(name);
+            go.transform.position = center;
+            var volume = go.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.priority = 10f;
+            volume.weight = 0f;
+            volume.sharedProfile = profile;
+            var zone = go.AddComponent<ZoneGrade>();
+            var so = new SerializedObject(zone);
+            so.FindProperty("size").vector3Value = size;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>Polvo en suspensión alrededor de quien mira: se ve al cruzar un haz de luz.</summary>
@@ -1157,6 +1323,51 @@ namespace SomethingWaits.DebugTools.Editor
             renderer.sharedMaterial = M.Dust;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             go.AddComponent<AirDust>();
+            BuildBeamDust();
+        }
+
+        /// <summary>
+        /// Polvo denso justo delante de la mirada: es donde apunta la linterna, así que brilla en el haz
+        /// y en la oscuridad no se ve (el material solo refleja la luz que le llega).
+        /// </summary>
+        private static void BuildBeamDust()
+        {
+            var go = new GameObject("Polvo_Haz");
+            var system = go.AddComponent<ParticleSystem>();
+            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = system.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.5f, 5f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.007f, 0.018f);
+            main.startColor = new Color(1.1f, 1.07f, 1f, 0.6f); // con mucha luz parecía nieve
+            main.maxParticles = 900;
+            main.prewarm = true;
+            main.loop = true;
+            var emission = system.emission;
+            emission.rateOverTime = 200f; // se rellena rápido al girar la cabeza
+            var shape = system.shape;
+            shape.shapeType = ParticleSystemShapeType.Box; // un prisma a lo largo de la mirada: de 0,6 a 4,6 m
+            shape.scale = new Vector3(2.4f, 1.8f, 4f);
+            var noise = system.noise;
+            noise.enabled = true;
+            noise.strength = 0.05f;
+            noise.frequency = 0.5f;
+            noise.scrollSpeed = 0.15f;
+            var fade = system.colorOverLifetime;
+            fade.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f) }, new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.3f), new GradientAlphaKey(1f, 0.7f), new GradientAlphaKey(0f, 1f) });
+            fade.color = gradient;
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = M.Dust;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            var dust = go.AddComponent<AirDust>();
+            var so = new SerializedObject(dust);
+            so.FindProperty("ahead").floatValue = 2.6f;
+            so.FindProperty("followView").boolValue = true;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void BuildLabSession(GameObject playerPrefab)

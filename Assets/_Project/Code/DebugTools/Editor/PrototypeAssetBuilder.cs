@@ -117,6 +117,7 @@ namespace SomethingWaits.DebugTools.Editor
             credentialItem = WriteItem("Item_Credencial", "Credencial", ItemKind.Credential, new Color(0.26f, 0.58f, 0.82f), new Vector3(0.24f, 0.06f, 0.30f), MissionItemRole.Credential);
 
             dartGunItem = WriteItem("Item_Lanzadardos", "Lanzadardos", ItemKind.DartGun, new Color(0.20f, 0.42f, 0.30f), new Vector3(0.08f, 0.16f, 0.30f), MissionItemRole.None);
+            decoyItem = WriteItem("Item_Mono", "Mono de cuerda", ItemKind.Decoy, new Color(0.86f, 0.62f, 0.07f), new Vector3(0.12f, 0.25f, 0.12f), MissionItemRole.None);
 
             var cat = AssetDatabase.LoadAssetAtPath<ItemCatalog>(CatalogPath);
             if (cat == null)
@@ -127,7 +128,7 @@ namespace SomethingWaits.DebugTools.Editor
             SetArray(cat, "items", new Object[]
             {
                 flashlightItem, batteryItem, keyItem, fuseItem,
-                screwdriverItem, crowbarItem, blackKeyItem, credentialItem, dartGunItem,
+                screwdriverItem, crowbarItem, blackKeyItem, credentialItem, dartGunItem, decoyItem,
             });
             cat.AssignIds();
             EditorUtility.SetDirty(cat);
@@ -343,6 +344,9 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(inventory, "pickupPrefab", pickupPrefab.GetComponent<NetworkObject>());
                 SetRef(inventory, "dropOrigin", pivot.transform);
                 SetRef(inventory, "darts", GetOrCreate<DartSettings>("Assets/_Project/Data/Items/DartSettings.asset"));
+                var decoyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(DecoyPrefabPath);
+                if (decoyPrefab != null) SetRef(inventory, "decoyPrefab", decoyPrefab.GetComponent<NetworkObject>());
+                SetRef(inventory, "decoys", GetOrCreate<DecoySettings>(DecoySettingsPath));
                 SetArray(inventory, "startingItems", new Object[] { flashlightItem, batteryItem }); // handoff 003: linterna + 1 batería de repuesto
 
                 // Mano izquierda: el objeto del hueco elegido. Es la derecha reflejada y se mueve con ella.
