@@ -89,9 +89,23 @@ namespace SomethingWaits.Tests.EditMode.UI
                 ProceduralUiIcons.Key,
                 ProceduralUiIcons.Fuse,
                 ProceduralUiIcons.GenericItem,
+                ProceduralUiIcons.RedKeycard,
+                ProceduralUiIcons.BlueKeycard,
+                ProceduralUiIcons.GreenKeycard,
+                ProceduralUiIcons.YellowKeycard,
+                ProceduralUiIcons.BlackKeycard,
+                ProceduralUiIcons.BoltCutter,
+                ProceduralUiIcons.Crank,
+                ProceduralUiIcons.Vial,
+                ProceduralUiIcons.CodeNote,
+                ProceduralUiIcons.Decoy,
+                ProceduralUiIcons.Crowbar,
+                ProceduralUiIcons.Screwdriver,
             };
+            System.IO.Directory.CreateDirectory("BuildLogs/Captures/iconos");
             foreach (var icon in icons)
             {
+                System.IO.File.WriteAllBytes($"BuildLogs/Captures/iconos/{icon.name}.png", icon.EncodeToPNG());
                 Assert.That(icon, Is.Not.Null);
                 Assert.That(icon.width, Is.EqualTo(ProceduralUiIcons.Size));
                 Assert.That(icon.height, Is.EqualTo(ProceduralUiIcons.Size));
@@ -102,6 +116,17 @@ namespace SomethingWaits.Tests.EditMode.UI
                 }
                 Assert.That(hasInk, Is.True, $"El icono procedural {icon.name} salió vacío");
             }
+        }
+
+        /// <summary>Usuario, 2026-12-17: en el inventario no se sabía qué tarjeta era cuál.</summary>
+        [Test]
+        public void EveryKeycardHasItsOwnColouredIcon()
+        {
+            var roles = new[] { SomethingWaits.World.MissionItemRole.RedKeycard, SomethingWaits.World.MissionItemRole.BlueKeycard, SomethingWaits.World.MissionItemRole.GreenKeycard, SomethingWaits.World.MissionItemRole.YellowKeycard, SomethingWaits.World.MissionItemRole.BlackKeycard };
+            var icons = new System.Collections.Generic.HashSet<Texture2D>();
+            foreach (var role in roles) Assert.IsTrue(icons.Add(ProceduralUiIcons.ForRole(role)), $"{role} comparte icono");
+            foreach (var role in new[] { SomethingWaits.World.MissionItemRole.BoltCutter, SomethingWaits.World.MissionItemRole.Crank, SomethingWaits.World.MissionItemRole.Vial, SomethingWaits.World.MissionItemRole.CodeNote })
+                Assert.IsNotNull(ProceduralUiIcons.ForRole(role), $"{role} sin icono propio");
         }
 
         [Test]

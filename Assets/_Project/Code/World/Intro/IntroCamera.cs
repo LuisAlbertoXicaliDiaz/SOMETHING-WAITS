@@ -50,12 +50,37 @@ namespace SomethingWaits.World
             new("seguridad",  "CAM 03 · SEGURIDAD",       10.2f, 12.4f, new Vector3(5.4f, 2.95f, -14.6f), new Vector3(-2.6f, 0.8f, -19.6f), new Vector3(-1.4f, 0.8f, -21.0f)),
             new("esclusa",    "CAM 01 · ESCLUSA",         12.4f, 14.2f, new Vector3(1.5f, 2.6f, -24.6f), new Vector3(-0.4f, 0.8f, -29.6f), new Vector3(-1.0f, 0.8f, -29.9f)),
             new("grupo",  14.2f, 18.6f, new Vector3(-3.1f, 2.2f, -31.45f), new Vector3(-2.55f, 2.0f, -30.8f), new Vector3(0.3f, 1.05f, -25.4f), new Vector3(0.5f, 1.15f, -25.0f), 56f),
-            new("avance", 18.6f, 24.3f, new Vector3(0.35f, 1.6f, -12.9f), new Vector3(0.0f, 1.52f, -3.8f), new Vector3(0.1f, 1.4f, 10f), new Vector3(0f, 1.3f, 12f), 58f),
+            new("avance", 18.6f, 24.3f, new Vector3(0.35f, 1.6f, -7.4f), new Vector3(0.0f, 1.5f, 1.2f), new Vector3(0.1f, 1.4f, 10f), new Vector3(0f, 1.3f, 12f), 58f),
         };
 
         /// <summary>Cuándo cruza la criatura al fondo del pasillo (plano «avance») y por dónde.</summary>
-        public const float GlimpseFrom = 20.5f, GlimpseTo = 21.3f;
-        public static readonly Vector3 GlimpseStart = new(-2.8f, 0f, -1.8f), GlimpseEnd = new(2.8f, 0f, -6.2f);
+        /// <summary>
+        /// Las luces del pasillo parpadean y, al volver, la criatura está ahí: avanza despacio, se lanza corriendo hacia la
+        /// cámara y otro apagón se la lleva. Nunca cruza puertas. Las patas las mueve su animación según la velocidad.
+        /// </summary>
+        public const float GlimpseFrom = 19.8f, GlimpseStop = 20.5f, GlimpseBolt = 20.85f, GlimpseTo = 21.5f;
+        public static readonly Vector3 GlimpseStart = new(0.25f, 0f, 9.6f), GlimpseHalt = new(0.05f, 0f, 8.9f), GlimpseEnd = new(-0.2f, 0f, 4.6f);
+
+        /// <summary>Dónde está y hacia dónde mira la criatura en ese instante de la cinemática.</summary>
+        public static (Vector3 position, Quaternion rotation) GlimpsePose(float elapsed)
+        {
+            var toward = Quaternion.LookRotation(Vector3.back);
+            if (elapsed < GlimpseStop) // un par de pasos lentos hacia la cámara
+                return (Vector3.Lerp(GlimpseStart, GlimpseHalt, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(GlimpseFrom, GlimpseStop, elapsed))), toward);
+            if (elapsed < GlimpseBolt) return (GlimpseHalt, toward); // quieta, mirando
+            float b = Mathf.InverseLerp(GlimpseBolt, GlimpseTo, elapsed);
+            return (Vector3.Lerp(GlimpseHalt, GlimpseEnd, b * b * (1.5f - 0.5f * b)), Quaternion.LookRotation((GlimpseEnd - GlimpseHalt).normalized));
+        }
+
+        /// <summary>Negro del apagón (0–1): las luces fallan justo antes de que aparezca y justo cuando se lanza.</summary>
+        public static float Blackout(float elapsed) => Mathf.Max(Flicker(elapsed, GlimpseFrom), Flicker(elapsed, GlimpseTo));
+
+        private static float Flicker(float t, float at)
+        {
+            if (t < at - 0.2f || t > at + 0.14f) return 0f;
+            if (t > at - 0.1f && t < at - 0.06f) return 0.35f; // un destello a medias
+            return 1f;
+        }
 
         /// <summary>La esclusa en directo, con los jugadores esperando.</summary>
         public static bool IsLive(float elapsed) => Shots[ShotAt(elapsed)].Name == "esclusa";
@@ -162,8 +187,11 @@ namespace SomethingWaits.World
             }
             if (!cam.enabled) cam.enabled = true;
             ActiveCamera = cam;
-            ApplyPose(IntroSequence.Instance.Elapsed, IntroSequence.Instance.Duration);
+            ApplyPose(PreviewTime ?? IntroSequence.Instance.Elapsed, IntroSequence.Instance.Duration);
         }
+
+        /// <summary>Solo pruebas: fija el instante de la cinemática en lugar del reloj real.</summary>
+        public static float? PreviewTime;
 
         /// <summary>Coloca la cámara en la toma que corresponde a <paramref name="elapsed"/> (público para pruebas/capturas).</summary>
         public void ApplyPose(float elapsed, float duration)
@@ -178,16 +206,15 @@ namespace SomethingWaits.World
             cam.fieldOfView = shot.Fov;
             cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation((look - pos).normalized, Vector3.up));
 
-            // La criatura cruza al fondo del pasillo un instante, sin detenerse.
+            // La criatura asoma al fondo del pasillo, mira y huye.
             if (glimpse != null)
             {
                 bool show = elapsed >= GlimpseFrom && elapsed < GlimpseTo;
                 if (glimpse.gameObject.activeSelf != show) glimpse.gameObject.SetActive(show);
                 if (show)
                 {
-                    float g = Mathf.InverseLerp(GlimpseFrom, GlimpseTo, elapsed);
-                    glimpse.position = Vector3.Lerp(GlimpseStart, GlimpseEnd, g);
-                    glimpse.rotation = Quaternion.LookRotation(GlimpseEnd - GlimpseStart);
+                    var (at, facing) = GlimpsePose(elapsed);
+                    glimpse.SetPositionAndRotation(at, facing);
                 }
             }
         }

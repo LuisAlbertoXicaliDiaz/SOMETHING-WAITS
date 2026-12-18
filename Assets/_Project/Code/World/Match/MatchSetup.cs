@@ -21,11 +21,11 @@ namespace SomethingWaits.World
     {
         public const int MaxCreatures = 2; // D-06
 
-        /// <summary>Criaturas que se pueden elegir, con el nombre que ve el anfitrión.</summary>
+        /// <summary>Criaturas que se pueden elegir, con el nombre que ve el anfitrión en el menú (en inglés, a petición del usuario, 2026-12-17).</summary>
         public static readonly (string Id, string Name)[] Creatures =
         {
-            ("rastreador", "El Rastreador"), ("huesped", "El Huésped"), ("observador", "El Observador"),
-            ("trepador", "El Trepador"), ("residente", "El Residente"), ("cabrio", "El Cabrío"),
+            ("rastreador", "The Stalker"), ("huesped", "The Guest"), ("observador", "The Watcher"),
+            ("trepador", "The Crawler"), ("residente", "The Dweller"), ("cabrio", "The Ram"),
         };
 
         private static readonly List<string> chosen = new();
@@ -64,7 +64,7 @@ namespace SomethingWaits.World
         public static string WhyNot(string id)
         {
             if (IsChosen(id)) return null;
-            foreach (var c in chosen) if (Forbidden(c, id)) return "El Residente y el Trepador no pueden ir juntos.";
+            foreach (var c in chosen) if (Forbidden(c, id)) return "The Dweller y The Crawler no pueden ir juntos.";
             return null;
         }
 

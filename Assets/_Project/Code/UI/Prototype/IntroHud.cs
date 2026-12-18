@@ -45,6 +45,8 @@ namespace SomethingWaits.UI
                 HudSkin.Rect(new Rect(0, h - band, w, band), Color.black);
                 float sinceCut = t - shot.Start;
                 if (sinceCut < 0.25f) HudSkin.Rect(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, 1f - sinceCut / 0.25f));
+                float dark = IntroCamera.Blackout(t);
+                if (dark > 0f) HudSkin.Rect(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, dark));
             }
             else HudSkin.Rect(new Rect(0, 0, w, h), new Color(0.004f, 0.005f, 0.007f, 0.96f));
             if (openFade > 0f) HudSkin.Rect(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, openFade));

@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using SomethingWaits.Inventory;
 using SomethingWaits.Missions;
@@ -87,7 +88,12 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(missionGo.AddComponent<IntroSequence>(), "audioSource", introAudio);
             // D-20: lo que cruza el pasillo al final de la cinemática inicial.
             var glimpse = CreatureModel("Intro_Criatura", missionGo.transform, IntroCamera.GlimpseStart, Quaternion.identity);
-            PointLight(glimpse, new Vector3(0f, 2.1f, 1.2f), new Color(1f, 0.35f, 0.3f), 0.9f, 4f).name = "Luz_Silueta";
+            // Con su animación de patas: la calcula con lo que se mueve la raíz, igual que en partida pero sin agente.
+            var glimpseAnimator = glimpse.gameObject.AddComponent<SomethingWaits.Creatures.Tracker.TrackerAnimator>();
+            SetRef(glimpseAnimator, "root", glimpse);
+            SetArray(glimpseAnimator, "bones", System.Enum.GetNames(typeof(SomethingWaits.Creatures.Tracker.TrackerBone))
+                .Select(n => glimpse.GetComponentsInChildren<Transform>(true).First(t => t.name == n)).ToArray());
+            PointLight(glimpse, new Vector3(0f, 2.3f, 1.4f), new Color(1f, 0.62f, 0.5f), 2.4f, 5f).name = "Luz_Silueta";
             glimpse.gameObject.SetActive(false);
             SetRef(introCamera, "glimpse", glimpse);
             missionGo.AddComponent<EscapeSequence>();

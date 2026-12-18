@@ -1,4 +1,5 @@
 using SomethingWaits.Inventory;
+using SomethingWaits.World;
 using UnityEngine;
 
 namespace SomethingWaits.UI
@@ -12,11 +13,13 @@ namespace SomethingWaits.UI
         public const int Size = 128;
 
         private static Texture2D torchOn, torchOff, battery, crouch, warning, key, blackKeycard, fuse, tool, crowbar, screwdriver, credential, genericItem, dartGun, decoy;
+        private static Texture2D redKeycard, blueKeycard, greenKeycard, yellowKeycard, boltCutter, vial, crank, codeNote;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetCache()
         {
-            torchOn = torchOff = battery = crouch = warning = key = blackKeycard = fuse = tool = crowbar = screwdriver = credential = genericItem = dartGun = null;
+            torchOn = torchOff = battery = crouch = warning = key = blackKeycard = fuse = tool = crowbar = screwdriver = credential = genericItem = dartGun = decoy = null;
+            redKeycard = blueKeycard = greenKeycard = yellowKeycard = boltCutter = vial = crank = codeNote = null;
         }
 
         public static Texture2D TorchOn => torchOn ??= BuildTorch(lit: true);
@@ -25,7 +28,32 @@ namespace SomethingWaits.UI
         public static Texture2D Crouch => crouch ??= BuildCrouch();
         public static Texture2D Warning => warning ??= BuildWarning();
         public static Texture2D Key => key ??= BuildKey();
-        public static Texture2D BlackKeycard => blackKeycard ??= BuildBlackKeycard();
+        public static Texture2D BlackKeycard => blackKeycard ??= BuildKeycard("ui_black_keycard", new Color(0.13f, 0.14f, 0.17f), new Color(0.86f, 0.68f, 0.22f));
+        public static Texture2D RedKeycard => redKeycard ??= BuildKeycard("ui_red_keycard", new Color(0.78f, 0.13f, 0.11f), new Color(1f, 0.55f, 0.45f));
+        public static Texture2D BlueKeycard => blueKeycard ??= BuildKeycard("ui_blue_keycard", new Color(0.13f, 0.34f, 0.86f), new Color(0.55f, 0.78f, 1f));
+        public static Texture2D GreenKeycard => greenKeycard ??= BuildKeycard("ui_green_keycard", new Color(0.12f, 0.62f, 0.26f), new Color(0.6f, 1f, 0.62f));
+        public static Texture2D YellowKeycard => yellowKeycard ??= BuildKeycard("ui_yellow_keycard", new Color(0.95f, 0.76f, 0.10f), new Color(1f, 0.95f, 0.6f));
+        public static Texture2D BoltCutter => boltCutter ??= BuildBoltCutter();
+        public static Texture2D Vial => vial ??= BuildVial();
+        public static Texture2D Crank => crank ??= BuildCrank();
+        public static Texture2D CodeNote => codeNote ??= BuildCodeNote();
+
+        /// <summary>Icono a color según el papel del objeto en la misión; null si no tiene uno propio.</summary>
+        public static Texture2D ForRole(MissionItemRole role)
+        {
+            if ((role & MissionItemRole.RedKeycard) != 0) return RedKeycard;
+            if ((role & MissionItemRole.BlueKeycard) != 0) return BlueKeycard;
+            if ((role & MissionItemRole.GreenKeycard) != 0) return GreenKeycard;
+            if ((role & MissionItemRole.YellowKeycard) != 0) return YellowKeycard;
+            if ((role & MissionItemRole.BlackKeycard) != 0) return BlackKeycard;
+            if ((role & MissionItemRole.Crowbar) != 0) return Crowbar;
+            if ((role & MissionItemRole.Screwdriver) != 0) return Screwdriver;
+            if ((role & MissionItemRole.BoltCutter) != 0) return BoltCutter;
+            if ((role & MissionItemRole.Crank) != 0) return Crank;
+            if ((role & MissionItemRole.Vial) != 0) return Vial;
+            if ((role & MissionItemRole.CodeNote) != 0) return CodeNote;
+            return null;
+        }
         public static Texture2D Fuse => fuse ??= BuildFuse();
         public static Texture2D Tool => tool ??= BuildTool();
         public static Texture2D Crowbar => crowbar ??= BuildCrowbar();
@@ -175,14 +203,150 @@ namespace SomethingWaits.UI
             FillRect(p, 68, 52, 96, 58, 0.68f);
         });
 
-        private static Texture2D BuildBlackKeycard() => Create("ui_black_keycard", p =>
+        /// <summary>Tarjeta de acceso a color: el color llena casi todo el icono para distinguirlas de un vistazo.</summary>
+        private static Texture2D BuildKeycard(string name, Color body, Color accent) => Create(name, p =>
         {
-            // Tarjeta negra con borde metálico gris, banda dorada y chip ámbar para distinguirla al instante de la roja.
-            FillRectColor(p, 18, 34, 110, 94, new Color(0.11f, 0.12f, 0.15f, 1f));
-            StrokeRectColor(p, 18, 34, 110, 94, 4.2f, new Color(0.55f, 0.58f, 0.64f, 1f));
-            FillRectColor(p, 22, 72, 106, 84, new Color(0.86f, 0.68f, 0.22f, 1f));
-            FillRectColor(p, 32, 46, 54, 62, new Color(0.98f, 0.78f, 0.26f, 1f));
-            FillRectColor(p, 64, 52, 98, 58, new Color(0.52f, 0.54f, 0.58f, 0.9f));
+            var edge = new Color(body.r * 0.45f, body.g * 0.45f, body.b * 0.45f, 1f);
+            var hi = Color.Lerp(body, Color.white, 0.28f);
+            var white = new Color(0.94f, 0.95f, 0.97f, 1f);
+            var gold = new Color(0.98f, 0.80f, 0.30f, 1f);
+            // Cuerpo con esquinas redondeadas y borde oscuro.
+            RoundRectColor(p, 10, 24, 118, 104, 9f, edge);
+            RoundRectColor(p, 14, 28, 114, 100, 6f, body);
+            FillRectColor(p, 18, 88, 110, 96, hi);
+            // Ranura del cordón, foto, chip y líneas de texto.
+            RoundRectColor(p, 54, 90, 74, 95, 2.4f, edge);
+            RoundRectColor(p, 20, 38, 50, 76, 3f, white);
+            DiscColor(p, new Vector2(35, 63), 7f, new Color(0.45f, 0.48f, 0.55f, 1f));
+            RoundRectColor(p, 24, 40, 46, 54, 5f, new Color(0.45f, 0.48f, 0.55f, 1f));
+            RoundRectColor(p, 58, 58, 78, 74, 3f, gold);
+            FillRectColor(p, 67, 58, 69, 74, new Color(0.75f, 0.58f, 0.18f, 1f));
+            FillRectColor(p, 58, 65, 78, 67, new Color(0.75f, 0.58f, 0.18f, 1f));
+            FillRectColor(p, 84, 68, 108, 72, white);
+            FillRectColor(p, 84, 58, 102, 61, accent);
+            FillRectColor(p, 58, 40, 108, 48, accent);
+        });
+
+        private static void RoundRectColor(Color[] p, float x0, float y0, float x1, float y1, float r, Color c)
+        {
+            for (int y = Mathf.Max(0, (int)y0 - 1); y <= Mathf.Min(Size - 1, (int)y1 + 1); y++)
+                for (int x = Mathf.Max(0, (int)x0 - 1); x <= Mathf.Min(Size - 1, (int)x1 + 1); x++)
+                {
+                    float px = x + 0.5f, py = y + 0.5f;
+                    float qx = Mathf.Max(Mathf.Abs(px - (x0 + x1) * 0.5f) - ((x1 - x0) * 0.5f - r), 0f);
+                    float qy = Mathf.Max(Mathf.Abs(py - (y0 + y1) * 0.5f) - ((y1 - y0) * 0.5f - r), 0f);
+                    float cov = Mathf.Clamp01(r + 0.5f - Mathf.Sqrt(qx * qx + qy * qy));
+                    if (cov > 0f) BlendColor(p, x, y, c, cov);
+                }
+        }
+
+        private static void DiscColor(Color[] p, Vector2 center, float radius, Color c)
+        {
+            for (int y = Mathf.Max(0, (int)(center.y - radius - 2)); y <= Mathf.Min(Size - 1, (int)(center.y + radius + 2)); y++)
+                for (int x = Mathf.Max(0, (int)(center.x - radius - 2)); x <= Mathf.Min(Size - 1, (int)(center.x + radius + 2)); x++)
+                {
+                    float cov = Mathf.Clamp01(radius + 0.75f - (new Vector2(x + 0.5f, y + 0.5f) - center).magnitude);
+                    if (cov > 0f) BlendColor(p, x, y, c, cov);
+                }
+        }
+
+        private static void PolyLine(Color[] p, float radius, Color c, params Vector2[] pts)
+        {
+            for (int i = 0; i < pts.Length - 1; i++) LineColor(p, pts[i], pts[i + 1], radius, c);
+        }
+
+        private static Texture2D BuildBoltCutter() => Create("ui_bolt_cutter", p =>
+        {
+            // Cizalla en diagonal: mandíbulas de acero arriba a la derecha, brazos rojos con puños negros abajo.
+            var steel = new Color(0.80f, 0.83f, 0.88f, 1f);
+            var steelDark = new Color(0.40f, 0.43f, 0.48f, 1f);
+            var red = new Color(0.84f, 0.16f, 0.12f, 1f);
+            var grip = new Color(0.10f, 0.10f, 0.12f, 1f);
+            PolyLine(p, 4.4f, red, new Vector2(78, 76), new Vector2(40, 30), new Vector2(26, 12));
+            PolyLine(p, 4.4f, red, new Vector2(80, 72), new Vector2(54, 26), new Vector2(46, 8));
+            LineColor(p, new Vector2(36, 24), new Vector2(25, 10), 6.2f, grip);
+            LineColor(p, new Vector2(52, 20), new Vector2(46, 6), 6.2f, grip);
+            // Placas y mandíbulas.
+            RoundRectColor(p, 72, 66, 92, 86, 4f, steelDark);
+            PolyLine(p, 5.2f, steel, new Vector2(84, 80), new Vector2(102, 106), new Vector2(110, 112));
+            PolyLine(p, 5.2f, steel, new Vector2(86, 78), new Vector2(110, 98), new Vector2(117, 103));
+            LineColor(p, new Vector2(104, 106), new Vector2(112, 100), 1.6f, steelDark);
+            DiscColor(p, new Vector2(78, 72), 3.2f, steel);
+            DiscColor(p, new Vector2(88, 82), 3.2f, steel);
+        });
+
+        private static Texture2D BuildVial() => Create("ui_vial", p =>
+        {
+            // Vial de muestra: tubo de cristal con líquido verde que brilla, tapón rojo y etiqueta.
+            var glass = new Color(0.78f, 0.88f, 0.95f, 0.55f);
+            var glassEdge = new Color(0.85f, 0.93f, 1f, 1f);
+            var liquid = new Color(0.30f, 1f, 0.42f, 1f);
+            var liquidDeep = new Color(0.10f, 0.62f, 0.22f, 1f);
+            var cap = new Color(0.82f, 0.16f, 0.14f, 1f);
+            DiscColor(p, new Vector2(64, 60), 34f, new Color(0.3f, 1f, 0.45f, 0.10f)); // halo
+            RoundRectColor(p, 46, 12, 82, 100, 17f, glassEdge);
+            RoundRectColor(p, 50, 16, 78, 98, 13f, glass);
+            RoundRectColor(p, 51, 17, 77, 70, 12f, liquidDeep);
+            RoundRectColor(p, 54, 20, 74, 68, 10f, liquid);
+            FillRectColor(p, 51, 64, 77, 70, liquid);
+            DiscColor(p, new Vector2(60, 40), 3f, new Color(0.85f, 1f, 0.88f, 1f));
+            DiscColor(p, new Vector2(68, 52), 2.2f, new Color(0.85f, 1f, 0.88f, 1f));
+            FillRectColor(p, 55, 74, 58, 94, new Color(1f, 1f, 1f, 0.55f)); // brillo del cristal
+            RoundRectColor(p, 50, 76, 78, 88, 2f, new Color(0.95f, 0.93f, 0.86f, 1f)); // etiqueta
+            FillRectColor(p, 54, 81, 72, 83, new Color(0.25f, 0.25f, 0.3f, 1f));
+            RoundRectColor(p, 42, 98, 86, 118, 4f, cap);
+            for (int x = 47; x <= 81; x += 6) FillRectColor(p, x, 100, x + 2, 116, new Color(0.6f, 0.1f, 0.08f, 1f));
+        });
+
+        private static Texture2D BuildCrank() => Create("ui_crank", p =>
+        {
+            // Manivela en L: cubo cuadrado de acero, brazo y empuñadura de goma negra.
+            var steel = new Color(0.78f, 0.81f, 0.86f, 1f);
+            var steelDark = new Color(0.38f, 0.41f, 0.46f, 1f);
+            var rubber = new Color(0.12f, 0.12f, 0.14f, 1f);
+            var orange = new Color(0.95f, 0.55f, 0.12f, 1f);
+            RoundRectColor(p, 14, 74, 42, 102, 4f, steelDark);
+            RoundRectColor(p, 18, 78, 38, 98, 3f, steel);
+            RoundRectColor(p, 23, 83, 33, 93, 1.5f, steelDark); // encaje cuadrado
+            LineColor(p, new Vector2(36, 84), new Vector2(92, 44), 6f, steel);
+            LineColor(p, new Vector2(38, 88), new Vector2(92, 49), 1.6f, new Color(1f, 1f, 1f, 0.6f));
+            DiscColor(p, new Vector2(92, 44), 9f, steelDark);
+            LineColor(p, new Vector2(92, 44), new Vector2(104, 14), 8.5f, rubber);
+            LineColor(p, new Vector2(95, 38), new Vector2(98, 30), 9f, orange);
+        });
+
+        private static Texture2D BuildCodeNote() => Create("ui_code_note", p =>
+        {
+            // Hoja arrancada con renglones y cuatro cifras en rojo, la última rodeada.
+            var paper = new Color(0.95f, 0.92f, 0.82f, 1f);
+            var shade = new Color(0.72f, 0.68f, 0.56f, 1f);
+            var ink = new Color(0.25f, 0.3f, 0.5f, 1f);
+            var red = new Color(0.85f, 0.15f, 0.12f, 1f);
+            RoundRectColor(p, 24, 12, 106, 114, 3f, shade);
+            RoundRectColor(p, 22, 14, 102, 116, 3f, paper);
+            for (int x = 22; x < 102; x += 8) DiscColor(p, new Vector2(x + 4, 116), 3.6f, shade); // borde arrancado
+            for (int y = 26; y <= 98; y += 12) FillRectColor(p, 30, y, 94, y + 1, new Color(0.55f, 0.65f, 0.85f, 0.6f));
+            FillRectColor(p, 32, 88, 76, 91, ink);
+            FillRectColor(p, 32, 76, 64, 79, ink);
+            // Cifras rojas a trazos.
+            float bx = 32f, by = 40f;
+            // «4 7 1 8» en siete segmentos: a arriba, b/c derecha, d abajo, e/f izquierda, g centro.
+            foreach (string segs in new[] { "fgbc", "abc", "bc", "abcdefg" })
+            {
+                Vector2 tl = new(bx, by + 18), tr = new(bx + 9, by + 18), ml = new(bx, by + 9), mr = new(bx + 9, by + 9), bl = new(bx, by), br = new(bx + 9, by);
+                foreach (char c in segs)
+                {
+                    var (a, b) = c switch { 'a' => (tl, tr), 'b' => (tr, mr), 'c' => (mr, br), 'd' => (bl, br), 'e' => (ml, bl), 'f' => (tl, ml), _ => (ml, mr) };
+                    LineColor(p, a, b, 2.1f, red);
+                }
+                bx += 15f;
+            }
+            for (int a = 0; a < 40; a++)
+            {
+                float t0 = a / 40f * Mathf.PI * 2f, t1 = (a + 1) / 40f * Mathf.PI * 2f;
+                LineColor(p, new Vector2(82 + Mathf.Cos(t0) * 12f, 49 + Mathf.Sin(t0) * 15f), new Vector2(82 + Mathf.Cos(t1) * 12f, 49 + Mathf.Sin(t1) * 15f), 1.6f, red);
+            }
+            RoundRectColor(p, 52, 106, 76, 120, 1f, new Color(0.9f, 0.85f, 0.6f, 0.7f)); // celo
         });
 
         private static void FillRectColor(Color[] p, float x0, float y0, float x1, float y1, Color c)
@@ -343,17 +507,53 @@ namespace SomethingWaits.UI
 
         private static Texture2D BuildDecoy() => Create("ui_decoy", p =>
         {
-            // Mono de cuerda de frente: cabeza con orejas, cuerpo, piernas y un platillo en cada mano.
-            Disc(p, new Vector2(64, 88), 17f);
-            Disc(p, new Vector2(43, 92), 7.5f);
-            Disc(p, new Vector2(85, 92), 7.5f);
-            Disc(p, new Vector2(64, 57), 15f);
-            Line(p, new Vector2(57, 44), new Vector2(55, 22), 5.5f);
-            Line(p, new Vector2(71, 44), new Vector2(73, 22), 5.5f);
-            Line(p, new Vector2(52, 64), new Vector2(36, 58), 4.2f);
-            Line(p, new Vector2(76, 64), new Vector2(92, 58), 4.2f);
-            Line(p, new Vector2(30, 44), new Vector2(30, 72), 4f);
-            Line(p, new Vector2(98, 44), new Vector2(98, 72), 4f);
+            // Mono de cuerda de frente: pelo marrón, cara clara, chaleco rojo, platillos dorados y la llave a un lado.
+            var fur = new Color(0.50f, 0.30f, 0.16f, 1f);
+            var furDark = new Color(0.30f, 0.17f, 0.09f, 1f);
+            var face = new Color(0.93f, 0.78f, 0.58f, 1f);
+            var vest = new Color(0.82f, 0.14f, 0.14f, 1f);
+            var gold = new Color(0.98f, 0.80f, 0.28f, 1f);
+            var goldDark = new Color(0.70f, 0.52f, 0.12f, 1f);
+            var steel = new Color(0.78f, 0.80f, 0.85f, 1f);
+            // Llave de cuerda detrás.
+            LineColor(p, new Vector2(64, 60), new Vector2(110, 60), 2.6f, steel);
+            DiscColor(p, new Vector2(112, 66), 6f, steel);
+            DiscColor(p, new Vector2(112, 54), 6f, steel);
+            // Piernas y pies.
+            LineColor(p, new Vector2(56, 44), new Vector2(52, 20), 6f, fur);
+            LineColor(p, new Vector2(72, 44), new Vector2(76, 20), 6f, fur);
+            RoundRectColor(p, 42, 12, 58, 20, 3f, furDark);
+            RoundRectColor(p, 70, 12, 86, 20, 3f, furDark);
+            // Cuerpo con chaleco y botones.
+            DiscColor(p, new Vector2(64, 56), 17f, fur);
+            RoundRectColor(p, 50, 40, 78, 70, 8f, vest);
+            FillRectColor(p, 63, 42, 65, 68, new Color(0.55f, 0.08f, 0.08f, 1f));
+            DiscColor(p, new Vector2(60, 52), 1.8f, gold);
+            DiscColor(p, new Vector2(60, 60), 1.8f, gold);
+            // Brazos y platillos.
+            LineColor(p, new Vector2(50, 62), new Vector2(30, 60), 5f, fur);
+            LineColor(p, new Vector2(78, 62), new Vector2(98, 60), 5f, fur);
+            DiscColor(p, new Vector2(24, 60), 14f, goldDark);
+            DiscColor(p, new Vector2(24, 60), 11.5f, gold);
+            DiscColor(p, new Vector2(24, 60), 3f, goldDark);
+            DiscColor(p, new Vector2(104, 60), 14f, goldDark);
+            DiscColor(p, new Vector2(104, 60), 11.5f, gold);
+            DiscColor(p, new Vector2(104, 60), 3f, goldDark);
+            // Cabeza: orejas, cara, ojos, boca y gorro.
+            DiscColor(p, new Vector2(42, 92), 9f, fur);
+            DiscColor(p, new Vector2(42, 92), 5f, face);
+            DiscColor(p, new Vector2(86, 92), 9f, fur);
+            DiscColor(p, new Vector2(86, 92), 5f, face);
+            DiscColor(p, new Vector2(64, 90), 19f, fur);
+            DiscColor(p, new Vector2(64, 86), 13f, face);
+            DiscColor(p, new Vector2(57, 92), 3.4f, Color.white);
+            DiscColor(p, new Vector2(71, 92), 3.4f, Color.white);
+            DiscColor(p, new Vector2(57, 92), 1.8f, furDark);
+            DiscColor(p, new Vector2(71, 92), 1.8f, furDark);
+            RoundRectColor(p, 56, 77, 72, 83, 3f, new Color(0.55f, 0.12f, 0.12f, 1f));
+            FillRectColor(p, 58, 81, 70, 83, Color.white);
+            RoundRectColor(p, 56, 106, 72, 120, 2f, vest);
+            FillRectColor(p, 52, 105, 76, 108, gold);
         });
 
         private static Texture2D BuildGenericItem() => Create("ui_item", p =>

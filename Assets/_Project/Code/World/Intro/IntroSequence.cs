@@ -29,7 +29,7 @@ namespace SomethingWaits.World
         [SerializeField] private AudioSource audioSource;
 
         /// <summary>Tiempos (s) de las 4 marcas sonoras sincronizadas con Elapsed.</summary>
-        public static readonly float[] SoundCueTimes = { 0.10f, 3.30f, IntroCamera.GlimpseFrom + 0.05f, 23.9f };
+        public static readonly float[] SoundCueTimes = { 0.10f, 3.30f, IntroCamera.GlimpseBolt + 0.05f, 23.9f };
 
         private readonly NetworkVariable<bool> playing = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> skipped = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);

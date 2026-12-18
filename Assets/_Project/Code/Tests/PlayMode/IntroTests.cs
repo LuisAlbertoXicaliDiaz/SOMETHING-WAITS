@@ -103,9 +103,21 @@ namespace SomethingWaits.Tests.PlayMode
                 var takes = new System.Collections.Generic.List<(string name, float at)>();
                 for (int i = 0; i < IntroCamera.Shots.Length; i++)
                     takes.Add(($"{i + 1}_{IntroCamera.Shots[i].Name}", (IntroCamera.Shots[i].Start + IntroCamera.Shots[i].End) * 0.5f));
-                takes.Add(("9_silueta", (IntroCamera.GlimpseFrom + IntroCamera.GlimpseTo) * 0.5f));
+                takes.Add(("9_silueta_avanza", (IntroCamera.GlimpseFrom + IntroCamera.GlimpseStop) * 0.5f));
+                takes.Add(("9_silueta_mira", (IntroCamera.GlimpseStop + IntroCamera.GlimpseBolt) * 0.5f));
+                takes.Add(("9_silueta_se_lanza", IntroCamera.GlimpseBolt + 0.4f));
                 foreach (var (name, mid) in takes)
                 {
+                    // Para la silueta, medio segundo de movimiento antes: su animación sale de la velocidad.
+                    if (name.StartsWith("9_"))
+                    {
+                        for (float t = mid - 0.5f; t < mid; t += Time.deltaTime)
+                        {
+                            IntroCamera.PreviewTime = t;
+                            yield return null;
+                        }
+                        IntroCamera.PreviewTime = mid;
+                    }
                     var late = cam.gameObject.AddComponent<RenderAfterPoses>();
                     string file = $"BuildLogs/Captures/intro_{name}.png";
                     late.Shot = () =>
@@ -131,6 +143,7 @@ namespace SomethingWaits.Tests.PlayMode
             }
             finally
             {
+                IntroCamera.PreviewTime = null;
                 rt.Release();
                 Object.Destroy(rt);
             }

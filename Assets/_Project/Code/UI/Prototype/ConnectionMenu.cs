@@ -543,7 +543,7 @@ namespace SomethingWaits.UI
             y += row * Mathf.Ceil((MatchSetup.Creatures.Length + 1) * 0.5f) + HudSkin.S(4f);
             string note = nightmare ? "Todas salen juntas, una tras otra en pocos segundos."
                 : MatchSetup.IsChosen("residente") || MatchSetup.IsChosen("trepador")
-                ? "El Residente y el Trepador no pueden ir juntos."
+                ? "The Dweller y The Crawler no pueden ir juntos."
                 : MatchSetup.Chosen.Count > 1 ? "Si juegas en solitario, sale solo la primera." : string.Empty;
             HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(20f)), note, HudSkin.Label(12f, dim, TextAnchor.MiddleLeft, HudSkin.Weight.Regular));
             y += HudSkin.S(30f);
@@ -855,13 +855,8 @@ namespace SomethingWaits.UI
 
                 float pad = HudSkin.S(11f);
                 var iconRect = new Rect(r.x + pad, r.y + pad, size - pad * 2f, size - pad * 2f);
-                Texture2D roleIcon = item.EffectiveRole switch
-                {
-                    MissionItemRole.BlackKeycard => ProceduralUiIcons.BlackKeycard,
-                    MissionItemRole.Crowbar => ProceduralUiIcons.Crowbar,
-                    MissionItemRole.Screwdriver => ProceduralUiIcons.Screwdriver,
-                    _ => null,
-                };
+                Texture2D roleIcon = ProceduralUiIcons.ForRole(item.EffectiveRole)
+                    ?? (item.Kind == ItemKind.Decoy ? ProceduralUiIcons.Decoy : null);
                 var tex = roleIcon != null
                     ? roleIcon
                     : (item.Icon != null ? item.Icon : ProceduralUiIcons.ForItemKind(item.Kind));
