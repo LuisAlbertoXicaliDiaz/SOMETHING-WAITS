@@ -103,8 +103,8 @@ namespace SomethingWaits.Tests.PlayMode
             yield return WaitGrounded();
             yield return new WaitForSeconds(0.4f);
             var plans = Object.FindObjectsByType<ReadableNote>().Where(n => n.IsMap).ToArray();
-            Assert.AreEqual(4, plans.Length, "Deben existir los 4 planos de pared");
-            foreach (var name in new[] { "Plano_Seguridad", "Plano_Taller", "Plano_Recepcion", "Plano_CruceEste" })
+            Assert.AreEqual(5, plans.Length, "Deben existir los 5 planos de pared (con el del muelle)");
+            foreach (var name in new[] { "Plano_Seguridad", "Plano_Taller", "Plano_Recepcion", "Plano_CruceEste", "Plano_Muelle" })
                 Assert.IsTrue(plans.Any(p => p.name == name), $"Falta el plano interactuable: {name}");
 
             var doors = NetworkDoor.All;

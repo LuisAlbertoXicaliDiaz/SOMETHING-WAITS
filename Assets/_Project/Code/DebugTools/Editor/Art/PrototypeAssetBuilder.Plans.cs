@@ -15,6 +15,7 @@ namespace SomethingWaits.DebugTools.Editor
             FloorPlan(m, "Taller", "Taller", false, V(12.16f, 1.6f, -16.9f), Vector3.right);
             FloorPlan(m, "Recepcion", "Recepción", true, U(13.7f, 1.6f, -14.16f), Vector3.back);
             FloorPlan(m, "CruceEste", "Cruce este", true, U(23.7f, 1.6f, 2.84f), Vector3.back);
+            FloorPlan(m, "Muelle", "Muelle de carga", false, V(DockX0 + 0.16f, 1.6f, -5.5f), Vector3.right);
             m.Build("Planos", labStatic, labMeshes);
             SteamLeak("Vapor_Conducto_Taller", V(25.62f, 1.04f, -16.3f), new Vector3(-1f, -0.35f, 0.1f));
         }
@@ -23,8 +24,9 @@ namespace SomethingWaits.DebugTools.Editor
         private static void FloorPlan(PropMesh m, string id, string label, bool upper, Vector3 position, Vector3 normal)
         {
             const float width = 0.96f, height = 1.2f;
-            Vector2 center = upper ? new Vector2(5f, -1f) : new Vector2(5f, -1.5f);
-            float metres = 944f / 64f * width / 1024f;
+            // Límites de cada planta en floor_plans(): baja x -27…67 (con el muelle), z -33…30; alta x -27…37, z -25…23.
+            Vector2 center = upper ? new Vector2(8f, -1f) : new Vector2(20f, -1.5f);
+            float metres = (upper ? 944f / 70f : 944f / 94f) * width / 1024f;
             string texName = upper ? "plan_alta" : "plan_baja";
             m.Panel(M.Image(texName), position, normal, new Vector2(width, height));
             Vector3 right = Vector3.Cross(Vector3.up, -normal), stand = position + normal * 0.7f;

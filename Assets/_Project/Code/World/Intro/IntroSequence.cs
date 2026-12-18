@@ -15,19 +15,21 @@ namespace SomethingWaits.World
         [Tooltip("Texto PROVISIONAL de registro de incidente (sección 22).")]
         [SerializeField, TextArea] private string[] lines =
         {
-            "INSTALACIÓN SUBTERRÁNEA 04 · ONCE DÍAS SIN CONTACTO.",
-            "ENERGÍA CORTADA DESDE DENTRO. ACCESOS BLOQUEADOS. SIN SEÑAL DEL PERSONAL.",
-            "ÚNICA SALIDA: EL ASCENSOR DEL SECTOR NORTE. REQUIERE ENERGÍA.",
+            "CENTRAL: Equipo de recuperación, aquí Central. Instalación 04, once días sin contacto.",
+            "CENTRAL: La energía se cortó desde dentro. Los accesos están bloqueados y no responde nadie del personal.",
+            "CENTRAL: La única salida es el ascensor del sector norte. Necesita energía… y una muestra analizada.",
+            "CENTRAL: Las cámaras de dentro siguen grabando. Hay algo moviéndose que no es del personal.",
+            "CENTRAL: No os separéis. Os abrimos la compuerta.",
         };
         [SerializeField] private string objective = "Encuentra la tarjeta roja de seguridad";
         [Header("Prototipo")]
         [SerializeField, Min(0.1f)] private float firstLineAt = 0.6f;
-        [SerializeField, Min(0.5f)] private float secondsPerLine = 2.7f;
+        [SerializeField, Min(0.5f)] private float secondsPerLine = 4.2f;
         [SerializeField, Min(0.5f)] private float objectiveSeconds = 2.5f;
         [SerializeField] private AudioSource audioSource;
 
         /// <summary>Tiempos (s) de las 4 marcas sonoras sincronizadas con Elapsed.</summary>
-        public static readonly float[] SoundCueTimes = { 0.10f, 3.30f, 8.60f, 9.30f };
+        public static readonly float[] SoundCueTimes = { 0.10f, 3.30f, IntroCamera.GlimpseFrom + 0.05f, 23.9f };
 
         private readonly NetworkVariable<bool> playing = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> skipped = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -117,7 +119,7 @@ namespace SomethingWaits.World
             // Estática al saltar de una cámara de vigilancia a la siguiente.
             while (nextCut < IntroCamera.Shots.Length && t >= IntroCamera.Shots[nextCut].Start)
             {
-                audioSource.PlayOneShot(ProceduralSounds.CctvStatic, 0.35f);
+                if (!IntroCamera.Shots[nextCut].Cinema) audioSource.PlayOneShot(ProceduralSounds.CctvStatic, 0.35f);
                 nextCut++;
             }
             while (nextCue < SoundCueTimes.Length && t >= SoundCueTimes[nextCue])
@@ -133,11 +135,11 @@ namespace SomethingWaits.World
             {
                 0 => ProceduralSounds.PowerDown,
                 1 => ProceduralSounds.DistantClang,
-                2 => ProceduralSounds.ConsoleBeep,
+                2 => ProceduralSounds.MetalPanelHit, // golpe seco al ver la silueta
                 3 => ProceduralSounds.DoorSlide,
                 _ => null,
             };
-            float vol = index switch { 0 => 0.55f, 1 => 0.65f, 2 => 0.55f, 3 => 0.75f, _ => 0.5f };
+            float vol = index switch { 0 => 0.55f, 1 => 0.65f, 2 => 0.8f, 3 => 0.75f, _ => 0.5f };
             if (clip != null) audioSource.PlayOneShot(clip, vol);
         }
 

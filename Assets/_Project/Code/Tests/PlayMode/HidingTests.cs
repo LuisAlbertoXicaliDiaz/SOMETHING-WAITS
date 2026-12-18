@@ -179,7 +179,8 @@ namespace SomethingWaits.Tests.PlayMode
             yield return Until(() => scare.IsPlaying, 0.5f, "Al atraparte, susto");
             var cam = player.GetComponent<PlayerCameraRig>().PlayerCamera;
             float fov = 0f;
-            yield return new WaitForSeconds(0.4f);
+            // La cara aparece tras el golpe y el negro (0,46 s): antes, la cabeza todavía no está delante.
+            yield return new WaitForSeconds(CreatureJumpscare.JoltSeconds + CreatureJumpscare.BlackSeconds + 0.12f);
             // La criatura ocupa la salida y puede apartarlo un poco: lo que importa es que está fuera y al lado.
             Assert.Greater(Vector3.Distance(player.transform.position, spot.transform.position), 0.5f, "Lo ha sacado fuera");
             Assert.Less(Vector3.Distance(player.transform.position, spot.ExitPosition), 1.8f);

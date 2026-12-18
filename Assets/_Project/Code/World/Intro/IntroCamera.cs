@@ -19,31 +19,46 @@ namespace SomethingWaits.World
         public readonly struct Shot
         {
             public readonly string Name, Label;
-            public readonly float Start, End;
+            public readonly float Start, End, Fov;
             public readonly Vector3 FromPos, ToPos, FromLook, ToLook;
+            /// <summary>Plano de cine (D-20), no de cámara de vigilancia: se mueve, sin rótulos ni grano, y se ve al propio jugador.</summary>
+            public readonly bool Cinema;
             public Shot(string name, string label, float start, float end, Vector3 pos, Vector3 fromLook, Vector3 toLook)
             {
-                Name = name; Label = label; Start = start; End = end;
+                Name = name; Label = label; Start = start; End = end; Fov = CctvFov; Cinema = false;
                 FromPos = ToPos = pos; FromLook = fromLook; ToLook = toLook;
+            }
+            public Shot(string name, float start, float end, Vector3 fromPos, Vector3 toPos, Vector3 fromLook, Vector3 toLook, float fov)
+            {
+                Name = name; Label = ""; Start = start; End = end; Fov = fov; Cinema = true;
+                FromPos = fromPos; ToPos = toPos; FromLook = fromLook; ToLook = toLook;
             }
         }
 
         /// <summary>
-        /// Seis cámaras de seguridad en salas sin criaturas a la vista. Se evitan Generador y Bombas: ahí pueden caer
-        /// los generadores que sortea la semilla. Extracción (el ascensor) sale mientras se lee «ÚNICA SALIDA: EL ASCENSOR…».
+        /// D-20, unos 24 s. Primero las cámaras de seguridad en salas sin criaturas a la vista (se evitan Generador y Bombas: ahí
+        /// pueden caer los generadores que sortea la semilla); Extracción sale mientras la radio habla del ascensor. Después,
+        /// en plano de cine: el grupo ante la compuerta, visto desde el fondo de la esclusa con los personajes reales, y la cámara
+        /// avanzando por el pasillo central, donde algo cruza un instante al fondo. Luego, primera persona.
         /// </summary>
         public static readonly Shot[] Shots =
         {
-            new("pasillo",    "CAM 07 · PASILLO CENTRAL", 0.0f, 1.9f, new Vector3(1.2f, 2.85f, -13.2f), new Vector3(-0.5f, 0.8f, 4.0f), new Vector3(0.3f, 0.8f, 4.0f)),
-            new("criogenia",  "CAM 12 · CRIOGENIA",       1.9f, 3.8f, new Vector3(-14.3f, 2.75f, 25.2f), new Vector3(-18.7f, 1.0f, 18.4f), new Vector3(-18.7f, 1.0f, 15.8f)),
-            new("contencion", "CAM 09 · CONTENCIÓN",      3.8f, 5.6f, new Vector3(-0.6f, 2.8f, 15.2f), new Vector3(-4.0f, 1.1f, 24.2f), new Vector3(-5.8f, 1.1f, 24.2f)),
-            new("extraccion", "CAM 15 · EXTRACCIÓN",      5.6f, 7.4f, new Vector3(8.6f, 2.6f, 20.2f), new Vector3(11.0f, 1.3f, 25.8f), new Vector3(12.6f, 1.3f, 25.6f)),
-            new("seguridad",  "CAM 03 · SEGURIDAD",       7.4f, 9.3f, new Vector3(5.4f, 2.95f, -14.6f), new Vector3(-2.6f, 0.8f, -19.6f), new Vector3(-1.4f, 0.8f, -21.0f)),
-            new("esclusa",    "CAM 01 · ESCLUSA",         9.3f, 11.2f, new Vector3(1.5f, 2.6f, -24.6f), new Vector3(-0.4f, 0.8f, -29.6f), new Vector3(-1.0f, 0.8f, -29.9f)),
+            new("pasillo",    "CAM 07 · PASILLO CENTRAL", 0.0f, 2.4f, new Vector3(1.2f, 2.85f, -13.2f), new Vector3(-0.5f, 0.8f, 4.0f), new Vector3(0.3f, 0.8f, 4.0f)),
+            new("criogenia",  "CAM 12 · CRIOGENIA",       2.4f, 4.8f, new Vector3(-14.3f, 2.75f, 25.2f), new Vector3(-18.7f, 1.0f, 18.4f), new Vector3(-18.7f, 1.0f, 15.8f)),
+            new("contencion", "CAM 09 · CONTENCIÓN",      4.8f, 7.0f, new Vector3(-0.6f, 2.8f, 15.2f), new Vector3(-4.0f, 1.1f, 24.2f), new Vector3(-5.8f, 1.1f, 24.2f)),
+            new("extraccion", "CAM 15 · EXTRACCIÓN",      7.0f, 10.2f, new Vector3(8.6f, 2.6f, 20.2f), new Vector3(11.0f, 1.3f, 25.8f), new Vector3(12.6f, 1.3f, 25.6f)),
+            new("seguridad",  "CAM 03 · SEGURIDAD",       10.2f, 12.4f, new Vector3(5.4f, 2.95f, -14.6f), new Vector3(-2.6f, 0.8f, -19.6f), new Vector3(-1.4f, 0.8f, -21.0f)),
+            new("esclusa",    "CAM 01 · ESCLUSA",         12.4f, 14.2f, new Vector3(1.5f, 2.6f, -24.6f), new Vector3(-0.4f, 0.8f, -29.6f), new Vector3(-1.0f, 0.8f, -29.9f)),
+            new("grupo",  14.2f, 18.6f, new Vector3(-3.1f, 2.2f, -31.45f), new Vector3(-2.55f, 2.0f, -30.8f), new Vector3(0.3f, 1.05f, -25.4f), new Vector3(0.5f, 1.15f, -25.0f), 56f),
+            new("avance", 18.6f, 24.3f, new Vector3(0.35f, 1.6f, -12.9f), new Vector3(0.0f, 1.52f, -3.8f), new Vector3(0.1f, 1.4f, 10f), new Vector3(0f, 1.3f, 12f), 58f),
         };
 
-        /// <summary>La última toma es la esclusa en directo, con los jugadores esperando.</summary>
-        public static bool IsLive(float elapsed) => elapsed >= Shots[Shots.Length - 1].Start;
+        /// <summary>Cuándo cruza la criatura al fondo del pasillo (plano «avance») y por dónde.</summary>
+        public const float GlimpseFrom = 20.5f, GlimpseTo = 21.3f;
+        public static readonly Vector3 GlimpseStart = new(-2.8f, 0f, -1.8f), GlimpseEnd = new(2.8f, 0f, -6.2f);
+
+        /// <summary>La esclusa en directo, con los jugadores esperando.</summary>
+        public static bool IsLive(float elapsed) => Shots[ShotAt(elapsed)].Name == "esclusa";
 
         /// <summary>Toma que corresponde a <paramref name="elapsed"/>.</summary>
         public static int ShotAt(float elapsed)
@@ -52,12 +67,17 @@ namespace SomethingWaits.World
             return Shots.Length - 1;
         }
 
-        private const float Fov = 70f; // gran angular de cámara de vigilancia
+        private const float CctvFov = 70f; // gran angular de cámara de vigilancia
+
+        [Tooltip("Lo que cruza el pasillo al final (copia quieta del modelo de la criatura; inactiva fuera de ese instante).")]
+        [SerializeField] private Transform glimpse;
 
         private Camera cam;
         // El cuerpo del jugador local (sobre todo el brazo con linterna pegado a su vista) se oculta a esta cámara:
         // visto desde fuera saldría flotando delante de los planos.
         private readonly List<Renderer> hidden = new();
+        private readonly List<Renderer> shown = new();
+        private bool cinemaPose;
         public static Camera ActiveCamera { get; private set; }
         public static bool IsActive => ActiveCamera != null && ActiveCamera.enabled;
 
@@ -71,7 +91,7 @@ namespace SomethingWaits.World
             cam = go.AddComponent<Camera>();
             cam.enabled = false;
             cam.depth = 10f;
-            cam.fieldOfView = Fov;
+            cam.fieldOfView = CctvFov;
             cam.nearClipPlane = 0.08f;
             cam.farClipPlane = 60f;
             cam.clearFlags = CameraClearFlags.SolidColor;
@@ -103,9 +123,16 @@ namespace SomethingWaits.World
             var nm = NetworkManager.Singleton;
             var local = nm != null && nm.LocalClient != null ? nm.LocalClient.PlayerObject : null;
             if (local == null) return;
-            foreach (var r in local.GetComponentsInChildren<Renderer>(false))
+            // En los planos de cine sí sale el propio personaje (con el grupo); el brazo y la linterna de primera persona, nunca.
+            var body = cinemaPose ? local.transform.Find("Character") : null;
+            foreach (var r in local.GetComponentsInChildren<Renderer>(true))
             {
-                if (r.forceRenderingOff) continue; // ya oculto por otro motivo (escondite): no lo tocamos
+                if (body != null && r.transform.IsChildOf(body))
+                {
+                    if (!r.enabled && r.gameObject.activeInHierarchy) { r.enabled = true; shown.Add(r); }
+                    continue;
+                }
+                if (!r.enabled || !r.gameObject.activeInHierarchy || r.forceRenderingOff) continue; // ya oculto por otro motivo (escondite): no lo tocamos
                 r.forceRenderingOff = true;
                 hidden.Add(r);
             }
@@ -120,6 +147,8 @@ namespace SomethingWaits.World
         {
             foreach (var r in hidden) if (r != null) r.forceRenderingOff = false;
             hidden.Clear();
+            foreach (var r in shown) if (r != null) r.enabled = false;
+            shown.Clear();
         }
 
         private void LateUpdate()
@@ -128,6 +157,7 @@ namespace SomethingWaits.World
             {
                 if (cam.enabled) cam.enabled = false;
                 if (ActiveCamera == cam) ActiveCamera = null;
+                if (glimpse != null && glimpse.gameObject.activeSelf) glimpse.gameObject.SetActive(false);
                 return;
             }
             if (!cam.enabled) cam.enabled = true;
@@ -139,10 +169,27 @@ namespace SomethingWaits.World
         public void ApplyPose(float elapsed, float duration)
         {
             Shot shot = Shots[ShotAt(elapsed)];
+            cinemaPose = shot.Cinema;
             float u = Mathf.Clamp01((elapsed - shot.Start) / Mathf.Max(0.01f, shot.End - shot.Start));
+            float ease = shot.Cinema ? u : Mathf.SmoothStep(0f, 1f, u); // el avance va a paso constante
             Vector3 look = Vector3.Lerp(shot.FromLook, shot.ToLook, Mathf.SmoothStep(0f, 1f, u));
-            cam.fieldOfView = Fov;
-            cam.transform.SetPositionAndRotation(shot.FromPos, Quaternion.LookRotation((look - shot.FromPos).normalized, Vector3.up));
+            Vector3 pos = Vector3.Lerp(shot.FromPos, shot.ToPos, ease);
+            if (shot.Cinema) pos += new Vector3(Mathf.PerlinNoise(elapsed * 0.7f, 0f) - 0.5f, Mathf.PerlinNoise(0f, elapsed * 0.9f) - 0.5f, 0f) * 0.04f; // cámara en mano, apenas
+            cam.fieldOfView = shot.Fov;
+            cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation((look - pos).normalized, Vector3.up));
+
+            // La criatura cruza al fondo del pasillo un instante, sin detenerse.
+            if (glimpse != null)
+            {
+                bool show = elapsed >= GlimpseFrom && elapsed < GlimpseTo;
+                if (glimpse.gameObject.activeSelf != show) glimpse.gameObject.SetActive(show);
+                if (show)
+                {
+                    float g = Mathf.InverseLerp(GlimpseFrom, GlimpseTo, elapsed);
+                    glimpse.position = Vector3.Lerp(GlimpseStart, GlimpseEnd, g);
+                    glimpse.rotation = Quaternion.LookRotation(GlimpseEnd - GlimpseStart);
+                }
+            }
         }
     }
 }

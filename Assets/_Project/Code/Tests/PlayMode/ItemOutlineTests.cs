@@ -12,13 +12,13 @@ namespace SomethingWaits.Tests.PlayMode
         protected override string SceneToLoad => LabCaptureTests.LabScene;
 
         [UnityTest]
-        public IEnumerator OnlyMissionItemsHaveAnOutline()
+        public IEnumerator EveryPickupHasAnOutline()
         {
             yield return WaitGrounded();
             int outlined = 0;
             foreach (var item in Object.FindObjectsByType<NetworkPickup>())
             {
-                bool mission = (item.InitialRole & MissionItemRole.MandatoryRoles) != 0, has = false;
+                bool has = false;
                 foreach (var r in item.GetComponentsInChildren<MeshRenderer>())
                 {
                     if (r.name != "Contorno") continue;
@@ -26,10 +26,10 @@ namespace SomethingWaits.Tests.PlayMode
                     Assert.AreEqual("SOMETHING WAITS/Item Outline", r.sharedMaterial.shader.name);
                     Assert.Greater(r.GetComponent<MeshFilter>().sharedMesh.vertexCount, 8);
                 }
-                Assert.AreEqual(mission, has, item.name);
-                if (has) outlined++;
+                Assert.IsTrue(has, item.name + " sin contorno");
+                outlined++;
             }
-            Assert.AreEqual(6, outlined, "Tarjeta roja, tarjeta negra, credencial, desarmador, palanca y fusible");
+            Assert.Greater(outlined, 6, "Los de la misión y también baterías, linternas y demás");
         }
     }
 }

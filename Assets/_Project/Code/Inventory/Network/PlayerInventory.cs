@@ -474,6 +474,17 @@ namespace SomethingWaits.Inventory
             return pickup;
         }
 
+        /// <summary>Solo host: deja un objeto en el suelo en un sitio concreto (herramientas de prueba, F4).</summary>
+        public NetworkPickup ServerSpawnItemAt(int itemId, Vector3 position)
+        {
+            if (!IsServer || pickupPrefab == null || catalog == null || catalog.Get(itemId) == null) return null;
+            var instance = Instantiate(pickupPrefab, position, Quaternion.Euler(0f, transform.eulerAngles.y, 0f));
+            var pickup = instance.GetComponent<NetworkPickup>();
+            pickup.ServerSetItem(itemId);
+            instance.Spawn(destroyWithScene: true);
+            return pickup;
+        }
+
         private NetworkPickup ServerSpawnPickup(int itemId)
         {
             var instance = Instantiate(pickupPrefab, DropPosition(), Quaternion.Euler(0f, transform.eulerAngles.y, 0f));

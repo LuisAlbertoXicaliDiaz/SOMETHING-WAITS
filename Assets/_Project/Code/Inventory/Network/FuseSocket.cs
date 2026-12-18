@@ -20,7 +20,9 @@ namespace SomethingWaits.Inventory
             var network = NetworkManager.Singleton;
             var local = network != null && network.LocalClient != null ? network.LocalClient.PlayerObject : null;
             bool carries = local != null && local.TryGetComponent(out PlayerInventory bag) && bag.CarriesObjective;
-            return carries ? "Colocar fusible" : $"Requiere: {fuse.DisplayName}";
+            var generator = GetComponent<NetworkGenerator>();
+            string count = generator != null && generator.FusesRequired > 1 ? $" ({generator.FusesPlaced}/{generator.FusesRequired})" : "";
+            return carries ? $"Colocar fusible{count}" : $"Requiere: {fuse.DisplayName}{count}";
         }
 
         public InteractionResult ServerBeforeInteract(NetworkInteractable target, ulong clientId)

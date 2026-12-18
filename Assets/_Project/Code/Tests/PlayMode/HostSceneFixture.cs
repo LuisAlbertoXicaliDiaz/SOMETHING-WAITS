@@ -106,8 +106,9 @@ namespace SomethingWaits.Tests.PlayMode
             var mission = LabMission.Instance;
             yield return TeleportLocal(new Vector3(2.5f, 0.05f, -25.6f));
             Assert.AreEqual(SomethingWaits.World.InteractionResult.Ok, mission.EntryConsole.ServerTryInteract(LocalClientId));
-            mission.Generator.ServerInstallFuse();
+            for (int f = 0; f < 4 && !mission.Generator.HasFuse; f++) mission.Generator.ServerInstallFuse();
             foreach (var g in mission.GeneratorCandidates.Where(g => g.IsCandidateActive)) g.ServerForcePowered();
+            if (mission.Scanner != null) mission.Scanner.ServerSetLocked(false); // D-20: la muestra, ya analizada
             for (float left = 3f; !mission.IsPowered && left > 0f; left -= Time.deltaTime) yield return null;
             Assert.IsTrue(mission.IsPowered, "La misión restaura la energía");
             yield return new WaitForSeconds(0.5f);

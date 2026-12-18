@@ -54,6 +54,8 @@ namespace SomethingWaits.DebugTools.Editor
         private static ItemCatalog catalog;
         private static ItemDefinition flashlightItem, batteryItem, keyItem, fuseItem;
         private static ItemDefinition screwdriverItem, crowbarItem, blackKeyItem, credentialItem, dartGunItem;
+        // D-20 (usuario, 2026-12-17).
+        private static ItemDefinition blueKeyItem, greenKeyItem, yellowKeyItem, boltCutterItem, vialItem, crankItem, codeNoteItem;
 
         [MenuItem("SOMETHING WAITS/Prototipo/Regenerar assets")]
         public static void BuildAll()
@@ -118,6 +120,14 @@ namespace SomethingWaits.DebugTools.Editor
 
             dartGunItem = WriteItem("Item_Lanzadardos", "Lanzadardos", ItemKind.DartGun, new Color(0.20f, 0.42f, 0.30f), new Vector3(0.08f, 0.16f, 0.30f), MissionItemRole.None);
             decoyItem = WriteItem("Item_Mono", "Mono de cuerda", ItemKind.Decoy, new Color(0.86f, 0.62f, 0.07f), new Vector3(0.12f, 0.25f, 0.12f), MissionItemRole.None);
+            // D-20: van al final para no cambiar los ids de los demás.
+            blueKeyItem = WriteItem("Item_TarjetaAzul", "Tarjeta azul", ItemKind.Key, new Color(0.16f, 0.32f, 0.85f), new Vector3(0.32f, 0.07f, 0.14f), MissionItemRole.BlueKeycard);
+            greenKeyItem = WriteItem("Item_TarjetaVerde", "Tarjeta verde", ItemKind.Key, new Color(0.18f, 0.66f, 0.28f), new Vector3(0.32f, 0.07f, 0.14f), MissionItemRole.GreenKeycard);
+            yellowKeyItem = WriteItem("Item_TarjetaAmarilla", "Tarjeta amarilla", ItemKind.Key, new Color(0.92f, 0.74f, 0.14f), new Vector3(0.32f, 0.07f, 0.14f), MissionItemRole.YellowKeycard);
+            boltCutterItem = WriteItem("Item_Cizalla", "Cizalla", ItemKind.Tool, new Color(0.80f, 0.20f, 0.14f), new Vector3(0.14f, 0.06f, 0.62f), MissionItemRole.BoltCutter);
+            vialItem = WriteItem("Item_Vial", "Vial de muestra", ItemKind.Generic, new Color(0.40f, 0.95f, 0.55f), new Vector3(0.05f, 0.16f, 0.05f), MissionItemRole.Vial);
+            crankItem = WriteItem("Item_Manivela", "Manivela", ItemKind.Tool, new Color(0.55f, 0.56f, 0.58f), new Vector3(0.10f, 0.08f, 0.42f), MissionItemRole.Crank);
+            codeNoteItem = WriteItem("Item_NotaCodigo", "Nota con un código", ItemKind.Generic, new Color(0.85f, 0.82f, 0.70f), new Vector3(0.16f, 0.02f, 0.22f), MissionItemRole.CodeNote);
 
             var cat = AssetDatabase.LoadAssetAtPath<ItemCatalog>(CatalogPath);
             if (cat == null)
@@ -129,6 +139,7 @@ namespace SomethingWaits.DebugTools.Editor
             {
                 flashlightItem, batteryItem, keyItem, fuseItem,
                 screwdriverItem, crowbarItem, blackKeyItem, credentialItem, dartGunItem, decoyItem,
+                blueKeyItem, greenKeyItem, yellowKeyItem, boltCutterItem, vialItem, crankItem, codeNoteItem,
             });
             cat.AssignIds();
             EditorUtility.SetDirty(cat);

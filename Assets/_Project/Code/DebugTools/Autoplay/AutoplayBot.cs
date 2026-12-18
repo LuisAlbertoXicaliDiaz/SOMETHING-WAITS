@@ -27,7 +27,7 @@ namespace SomethingWaits.DebugTools
     /// </summary>
     public sealed class AutoplayBot : MonoBehaviour
     {
-        private static readonly Rect LabArea = new Rect(-21f, -33f, 58f, 63f);
+        private static readonly Rect LabArea = new Rect(-21f, -33f, 88f, 63f); // hasta x 67: incluye el muelle
         private static readonly Vector3 StairFoot = new Vector3(7.5f, 0f, -22.4f);
 
         private bool host;

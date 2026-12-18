@@ -294,5 +294,63 @@ namespace SomethingWaits.Tests.EditMode
         {
             typeof(PlayerInputReader).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(reader, action);
         }
+
+        [Test]
+        public void EveryGamepadLayoutGivesEachActionItsOwnButton()
+        {
+            for (int layout = 0; layout < GamepadLayouts.All.Length; layout++)
+            {
+                GamepadLayouts.Apply(actions, layout);
+                var used = new System.Collections.Generic.Dictionary<string, string>();
+                foreach (var kv in GamepadLayouts.All[layout].Controls)
+                {
+                    var action = player.FindAction(kv.Key, true);
+                    string path = null;
+                    foreach (var b in action.bindings)
+                        if (b.path != null && b.path.StartsWith("<Gamepad>/")) { path = b.effectivePath; break; }
+                    Assert.That(path, Is.EqualTo("<Gamepad>/" + kv.Value), $"{GamepadLayouts.All[layout].Name}: {kv.Key}");
+                    string key = kv.Key.Replace("Spectator", ""); // el espectador comparte botones con cambiar de objeto
+                    if (used.TryGetValue(path, out var other) && other != key)
+                        Assert.Fail($"{GamepadLayouts.All[layout].Name}: {kv.Key} y {other} comparten {path}");
+                    used[path] = key;
+                }
+            }
+            GamepadLayouts.Apply(actions, 0);
+        }
+
+        [Test]
+        public void ButtonNamesFollowTheChosenLayoutButMenusKeepAAndB()
+        {
+            int before = GamepadLayouts.Current;
+            try
+            {
+                GamepadLayouts.Current = 1; // Táctica
+                Assert.That(ControlInput.ButtonFor("Crouch", ControlInput.DeviceKind.Xbox), Is.EqualTo("R3"));
+                Assert.That(ControlInput.ButtonFor("Flashlight", ControlInput.DeviceKind.PlayStation), Is.EqualTo("○"));
+                Assert.That(ControlInput.MenuButton(false, ControlInput.DeviceKind.Xbox), Is.EqualTo("B"), "Volver sigue en B");
+                GamepadLayouts.Current = 3; // Zurda
+                Assert.That(ControlInput.ButtonFor("UseSelected", ControlInput.DeviceKind.Xbox), Is.EqualTo("LT"));
+                Assert.That(InputPromptIcons.ResourceNameFor("Move", ControlInput.DeviceKind.Xbox), Is.EqualTo("xbox_stick_r"));
+            }
+            finally { GamepadLayouts.Current = before; }
+        }
+
+        [Test]
+        public void TheCreatureGridMovesByRowsAndColumns()
+        {
+            // Crear partida: 0-3 menú, 4 personaje, 5 dificultad, 6-12 criaturas en dos columnas, 13 entrar.
+            int Move(int focus, int v, int h) => HudSkin.MoveFocus(focus, 14, 6, 7, 2, v, h);
+            Assert.That(Move(5, 1, 0), Is.EqualTo(6), "De dificultad baja a «Al azar»");
+            Assert.That(Move(6, 1, 0), Is.EqualTo(8), "Abajo: misma columna");
+            Assert.That(Move(6, 0, 1), Is.EqualTo(7), "Derecha: otra columna");
+            Assert.That(Move(7, 0, 1), Is.EqualTo(7), "No sale por la derecha");
+            Assert.That(Move(8, -1, 0), Is.EqualTo(6));
+            Assert.That(Move(6, -1, 0), Is.EqualTo(5), "Arriba desde la primera fila: dificultad");
+            Assert.That(Move(11, 1, 0), Is.EqualTo(12), "A la última fila, aunque esté incompleta");
+            Assert.That(Move(12, 1, 0), Is.EqualTo(13), "De la última criatura a «Entrar»");
+            Assert.That(Move(13, -1, 0), Is.EqualTo(12), "Y vuelve");
+            Assert.That(Move(4, 0, 1), Is.EqualTo(4), "Fuera de la cuadrícula, izquierda/derecha no mueven el foco");
+            Assert.That(HudSkin.MoveFocus(2, 4, -1, 0, 1, 1, 0), Is.EqualTo(3), "Sin cuadrícula, igual que antes");
+        }
     }
 }

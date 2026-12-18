@@ -34,32 +34,50 @@ namespace SomethingWaits.UI
 
             float t = intro.Elapsed;
             float openFade = 1f - Mathf.Clamp01(t / FadeIn);
-            if (IntroCamera.IsActive) DrawSurveillance(t, w, h);
+            var shot = IntroCamera.Shots[IntroCamera.ShotAt(t)];
+            float band = 0f;
+            if (IntroCamera.IsActive && !shot.Cinema) DrawSurveillance(t, w, h);
+            else if (IntroCamera.IsActive)
+            {
+                // Plano de cine: bandas negras y un corte seco a negro al entrar.
+                band = h * 0.1f;
+                HudSkin.Rect(new Rect(0, 0, w, band), Color.black);
+                HudSkin.Rect(new Rect(0, h - band, w, band), Color.black);
+                float sinceCut = t - shot.Start;
+                if (sinceCut < 0.25f) HudSkin.Rect(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, 1f - sinceCut / 0.25f));
+            }
             else HudSkin.Rect(new Rect(0, 0, w, h), new Color(0.004f, 0.005f, 0.007f, 0.96f));
             if (openFade > 0f) HudSkin.Rect(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, openFade));
 
-            // Banda más oscura detrás del bloque de texto para asegurar contraste sin tapar el centro del plano.
-            float column = Mathf.Min(HudSkin.S(920f), w * 0.78f), x = HudSkin.S(76f), y = h * 0.52f;
-            HudSkin.Rect(new Rect(0f, h * 0.44f, w, h * 0.56f), new Color(0.004f, 0.005f, 0.007f, 0.42f));
-
+            // La radio, como subtítulos: la frase actual abajo, en el centro; la anterior se apaga.
+            float column = Mathf.Min(HudSkin.S(1100f), w * 0.8f), x = (w - column) * 0.5f;
             for (int i = 0; i < intro.Lines.Length; i++)
             {
                 float age = t - intro.FirstLineAt - i * intro.SecondsPerLine;
                 if (age <= 0f) break;
-                // La frase actual destaca; las anteriores se quedan, más tenues.
-                float a = Mathf.Clamp01(age / LineFade) * Mathf.Lerp(1f, 0.48f, Mathf.Clamp01((age - intro.SecondsPerLine) / LineFade));
-                var style = HudSkin.Label(24f, WithAlpha(HudSkin.Text, a), TextAnchor.UpperLeft, HudSkin.Weight.Display, wrap: true);
-                float lineH = style.CalcHeight(new GUIContent(intro.Lines[i]), column);
-                GUI.Label(new Rect(x, y, column, lineH), intro.Lines[i], style);
-                y += lineH + HudSkin.S(16f);
+                float a = Mathf.Clamp01(age / LineFade) * (1f - Mathf.Clamp01((age - intro.SecondsPerLine + LineFade * 0.5f) / (LineFade * 0.5f)));
+                if (i == intro.Lines.Length - 1) a = Mathf.Clamp01(age / LineFade) * (1f - Mathf.Clamp01((t - intro.ObjectiveAt) / LineFade));
+                if (a <= 0f) continue;
+                string text = intro.Lines[i];
+                int colon = text.IndexOf(':');
+                string speaker = colon > 0 ? text.Substring(0, colon) : "";
+                string said = colon > 0 ? text.Substring(colon + 1).Trim() : text;
+                var style = HudSkin.Label(22f, WithAlpha(HudSkin.Text, a), TextAnchor.UpperCenter, HudSkin.Weight.Medium, wrap: true);
+                float lineH = style.CalcHeight(new GUIContent(said), column);
+                float y = h - Mathf.Max(band, HudSkin.S(40f)) - lineH - HudSkin.S(36f);
+                HudSkin.Rect(new Rect(x - HudSkin.S(18f), y - HudSkin.S(30f), column + HudSkin.S(36f), lineH + HudSkin.S(42f)), new Color(0f, 0f, 0f, 0.45f * a));
+                if (speaker.Length > 0)
+                    GUI.Label(new Rect(x, y - HudSkin.S(24f), column, HudSkin.S(20f)), "RADIO · " + speaker.ToUpperInvariant(),
+                        HudSkin.Label(13f, WithAlpha(HudSkin.Accent, a), TextAnchor.UpperCenter, HudSkin.Weight.SemiBold));
+                GUI.Label(new Rect(x, y, column, lineH), said, style);
             }
 
             float objective = Mathf.Clamp01((t - intro.ObjectiveAt) / LineFade);
             if (objective > 0f)
             {
-                y += HudSkin.S(12f);
-                GUI.Label(new Rect(x, y, column, HudSkin.S(22f)), "PRIMER OBJETIVO", HudSkin.Label(13f, WithAlpha(HudSkin.TextDim, objective), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
-                GUI.Label(new Rect(x, y + HudSkin.S(24f), column, HudSkin.S(40f)), intro.Objective, HudSkin.Label(30f, WithAlpha(HudSkin.Accent, objective), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
+                float y = h * 0.62f;
+                GUI.Label(new Rect(x, y, column, HudSkin.S(22f)), "PRIMER OBJETIVO", HudSkin.Label(13f, WithAlpha(HudSkin.TextDim, objective), TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
+                GUI.Label(new Rect(x, y + HudSkin.S(24f), column, HudSkin.S(40f)), intro.Objective, HudSkin.Label(30f, WithAlpha(HudSkin.Accent, objective), TextAnchor.MiddleCenter, HudSkin.Weight.Display));
             }
 
             DrawVote(intro, w, h);

@@ -54,6 +54,15 @@ namespace SomethingWaits.Tests.EditMode.Inventory
         }
 
         [Test]
+        public void AFavoredZoneAlwaysGetsAMonkey()
+        {
+            var zones = new[] { "A", "A", "B", "C", "C", "Muelle", "D", "E" };
+            for (int seed = 0; seed < 200; seed++)
+                CollectionAssert.Contains(System.Array.ConvertAll(DecoyPlan.Choose(zones, 2, seed, new[] { "Muelle" }), i => zones[i]), "Muelle", $"semilla {seed}");
+            Assert.IsEmpty(DecoyPlan.Choose(zones, 0, 1, new[] { "Muelle" }));
+        }
+
+        [Test]
         public void EachMonkeyGoesToADifferentZoneAndTheSeedRepeatsIt()
         {
             var zones = new[] { "A", "A", "B", "C", "C", "C", "D" };

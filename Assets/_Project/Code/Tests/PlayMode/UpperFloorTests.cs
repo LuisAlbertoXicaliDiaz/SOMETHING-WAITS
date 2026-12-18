@@ -118,10 +118,11 @@ namespace SomethingWaits.Tests.PlayMode
         {
             yield return WaitGrounded();
             var scatter = Object.FindAnyObjectByType<ItemScatter>();
-            Assert.AreEqual(9, scatter.Items.Count);
+            Assert.AreEqual(17, scatter.Items.Count, "D-20: 9 de antes y 8 nuevos");
             var needed = scatter.Items.Where(i => (i.InitialRole & MissionItemRole.MandatoryRoles) != 0).ToArray();
-            Assert.AreEqual(6, needed.Length);
-            Assert.AreEqual(6, needed.Select(i => Zone(scatter, i)).Distinct().Count(), "Cada objeto obligatorio, en una zona distinta");
+            Assert.AreEqual(12, needed.Length, "En Normal");
+            // D-20: varios muebles comparten zona, así que ya no hay una zona por objeto; sí deben quedar repartidos.
+            Assert.GreaterOrEqual(needed.Select(i => Zone(scatter, i)).Distinct().Count(), 8, "Los obligatorios, repartidos por el mapa");
             foreach (var i in scatter.Items) Assert.IsTrue(i.IsSpawned);
         }
 
@@ -153,6 +154,10 @@ namespace SomethingWaits.Tests.PlayMode
         public IEnumerator EverySpotIsSolidAndCanBePickedUpStandingNextToIt()
         {
             yield return WaitGrounded();
+            // D-20: dentro de un mueble se coge con él abierto.
+            foreach (var box in NetworkContainer.All) box.ServerSetOpen(true);
+            yield return new WaitForSeconds(1.2f);
+            Physics.SyncTransforms();
             var scatter = Object.FindAnyObjectByType<ItemScatter>();
             Assert.Greater(scatter.Spots.Count, 90);
             Assert.GreaterOrEqual(scatter.Spots.Select(s => s.Zone).Distinct().Count(), 16);
@@ -160,7 +165,8 @@ namespace SomethingWaits.Tests.PlayMode
             var interactor = player.GetComponent<PlayerInteractor>();
             var eyes = (Transform)typeof(PlayerInteractor).GetField("viewPoint", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(interactor);
             // Los demás, fuera: el reparto es al azar y podrían ocupar el sitio que se prueba.
-            foreach (var other in scatter.Items) if (other != item) other.transform.position = new Vector3(0f, -50f, 0f);
+            // También los señuelos y cualquier otro objeto suelto: no son del reparto, pero ocupan sitios igual.
+            foreach (var other in Object.FindObjectsByType<NetworkPickup>()) if (other != item) other.transform.position = new Vector3(0f, -50f, 0f);
             var bad = new List<string>();
             foreach (var spot in scatter.Spots)
             {

@@ -18,7 +18,7 @@ namespace SomethingWaits.DebugTools.Editor
         {
             var con = M.WallConcrete;
             var m = new PropMesh();
-            Wall(m, true, -22f, 12f, 22f, con, con);
+            Wall(m, true, -22f, 12f, 22f, con, con, new Opening(WorkshopSouthDoorX, 1.2f)); // pasillo al muelle
             Wall(m, false, 22f, -22f, -14f, con, con, new Opening(-18.5f, CrawlWidth, CrawlHeight));
             Slab(m, 12f, 22f, -22f, -14f, M.FloorConcrete, M.WallConcrete);
             m.Build("Muros_Taller", labStatic, labMeshes);

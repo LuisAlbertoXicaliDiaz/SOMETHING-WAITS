@@ -214,6 +214,32 @@ namespace SomethingWaits.Creatures.Core
 
         private static float Lunge(float t) => t <= 0f ? 0f : Mathf.Clamp01(t / 0.05f) * Mathf.Exp(-t * 7f);
 
+        // Gestos para que la cara no se quede quieta con la boca abierta: cada criatura los combina a su manera.
+
+        /// <summary>Tic: sale de golpe hacia 1 y vuelve en <paramref name="length"/> segundos. 0 antes de <paramref name="at"/>.</summary>
+        protected static float Twitch(float t, float at, float length = 0.14f)
+        {
+            float k = (t - at) / length;
+            return k <= 0f || k >= 1f ? 0f : Mathf.Sin(Mathf.Pow(k, 0.45f) * Mathf.PI);
+        }
+
+        /// <summary>Paso seco de 0 a 1 en unas centésimas, sin vuelta.</summary>
+        protected static float Snap(float t, float at, float length = 0.06f) => Mathf.SmoothStep(0f, 1f, (t - at) / length);
+
+        /// <summary>Mordiscos: 1 con la boca cerrando, 0 abierta. Rápidos y secos, cada vez más espaciados.</summary>
+        protected static float Bites(float t, float from, float perSecond)
+        {
+            if (t < from) return 0f;
+            float s = (t - from) * perSecond * Mathf.Lerp(1f, 0.6f, Mathf.Clamp01((t - from) / 1.2f));
+            return Mathf.Pow(Mathf.Max(0f, Mathf.Sin(s * Mathf.PI * 2f)), 3f);
+        }
+
+        /// <summary>El tiempo a saltos, como fotogramas que faltan: movimiento entrecortado.</summary>
+        protected static float Stutter(float t, float framesPerSecond) => Mathf.Floor(t * framesPerSecond) / framesPerSecond;
+
+        /// <summary>Respira pegado a ti: 0→1→0 despacio.</summary>
+        protected static float Breath(float t, float rate = 2.6f) => Mathf.Sin(t * rate * Mathf.PI * 2f) * 0.5f + 0.5f;
+
         /// <summary>Temblor común: pequeño, rápido y decreciente.</summary>
         protected static Vector3 Jitter(float t, float press)
         {

@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 namespace SomethingWaits.Inventory
 {
     /// <summary>
-    /// Contorno de un objeto de la misión en el suelo, para que se distinga a oscuras. Solo presentación, en cada equipo:
+    /// Contorno de cualquier objeto que se puede recoger del suelo, para que se distinga a oscuras. Solo presentación, en cada equipo:
     /// no marca el objetivo ni se ve a través de paredes o muebles. El grosor, el color y la distancia están en el material.
     /// </summary>
     public static class ItemOutline

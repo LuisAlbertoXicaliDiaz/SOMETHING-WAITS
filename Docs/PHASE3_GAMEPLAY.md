@@ -84,7 +84,7 @@ Orden: el del handoff. Se adelantan dos cambios pequeños: linterna solo con F y
 Al morir se suelta todo lo que se llevaba. El muerto mira 3 s su final y pasa a seguir a un compañero vivo; con clic cambia. La misión sigue con los vivos y se pierde si no queda nadie en pie.
 
 ### 4.4 Linterna
-Solo F la enciende y la apaga. Batería: 13 minutos seguidos.
+Solo F la enciende y la apaga. Batería: 5 minutos seguidos (antes 13; cambiado a petición del usuario el 2026-12-15 porque duraba toda la partida).
 
 ## 5. Pruebas
 

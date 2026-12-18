@@ -9,7 +9,7 @@ namespace SomethingWaits.World
     /// cada equipo anima la hoja localmente a partir de ese estado.
     /// Estructura: raíz en la bisagra (este componente) → "Hinge" (gira) → hoja con collider.
     /// </summary>
-    public sealed class NetworkDoor : NetworkInteractable
+    public sealed class NetworkDoor : NetworkInteractable, ILockable
     {
         [SerializeField] private Transform hinge;
         [SerializeField] private Vector2 doorSize = new Vector2(1.2f, 2.2f);
@@ -22,6 +22,14 @@ namespace SomethingWaits.World
         [Tooltip("Mayor que 0: las hojas se deslizan esta distancia en lugar de girar.")]
         [SerializeField, Min(0f)] private float slideDistance;
         [SerializeField] private Transform secondLeaf;
+        [Tooltip("Hacia dónde se desliza la hoja (local). Una persiana sube: (0, 1, 0).")]
+        [SerializeField] private Vector3 slideAxis = Vector3.left;
+        [Tooltip("Ruido al moverla. Vacío (0) = el de una puerta, según se abra con cuidado o no.")]
+        [SerializeField] private StimulusType moveStimulus;
+        [Tooltip("Persiana enrollable: la hoja (con el pivote arriba) se recoge hacia arriba en vez de girar.")]
+        [SerializeField] private bool rollUp;
+        [Tooltip("Texto de la acción (p. ej. «persiana»). Vacío = puerta.")]
+        [SerializeField] private string noun = "";
         [Tooltip("Solo la abre la misión o una consola, no los jugadores.")]
         [SerializeField] private bool remoteControlled;
 
@@ -56,7 +64,7 @@ namespace SomethingWaits.World
         public Vector2 DoorSize => doorSize;
         /// <summary>Bisagra de la hoja (puertas batientes) y cuánto gira al abrirse; 0 si es corredera.</summary>
         public Transform Hinge => hinge;
-        public float SwingAngle => slideDistance > 0f ? 0f : openAngle;
+        public float SwingAngle => slideDistance > 0f || rollUp ? 0f : openAngle;
 
         protected override void Awake()
         {
@@ -84,7 +92,7 @@ namespace SomethingWaits.World
         }
 
         private void OnOpenChanged(bool previous, bool current) => 
-            PlaySound(slideDistance > 0f ? ProceduralSounds.DoorSlide : ProceduralSounds.DoorSwing, movedSlowly.Value ? 0.35f : 1f);
+            PlaySound(slideDistance > 0f || rollUp ? ProceduralSounds.DoorSlide : ProceduralSounds.DoorSwing, movedSlowly.Value ? 0.35f : 1f);
 
         private void Update()
         {
@@ -98,20 +106,26 @@ namespace SomethingWaits.World
         private void ApplyPose()
         {
             float eased = Mathf.SmoothStep(0f, 1f, openness);
+            if (rollUp)
+            {
+                hinge.localScale = new Vector3(1f, Mathf.Lerp(1f, 0.05f, eased), 1f);
+                return;
+            }
             if (slideDistance <= 0f)
             {
                 hinge.localRotation = closedRotation * Quaternion.Euler(0f, openAngle * eased, 0f);
                 return;
             }
-            hinge.localPosition = firstClosed + Vector3.left * (slideDistance * eased);
-            if (secondLeaf != null) secondLeaf.localPosition = secondClosed + Vector3.right * (slideDistance * eased);
+            hinge.localPosition = firstClosed + slideAxis * (slideDistance * eased);
+            if (secondLeaf != null) secondLeaf.localPosition = secondClosed - slideAxis * (slideDistance * eased);
         }
 
         public override string GetPrompt()
         {
             if (remoteControlled) return isOpen.Value ? null : "Control de acceso";
-            if (IsLocked) return lockPrompt != null ? lockPrompt.GetLockedPrompt() : "Puerta cerrada con llave";
-            return isOpen.Value ? "Cerrar puerta" : "Abrir puerta";
+            string what = string.IsNullOrEmpty(noun) ? "puerta" : noun;
+            if (IsLocked) return lockPrompt != null ? lockPrompt.GetLockedPrompt() : $"{char.ToUpper(what[0])}{what.Substring(1)} cerrada con llave";
+            return isOpen.Value ? $"Cerrar {what}" : $"Abrir {what}";
         }
 
         protected override InteractionResult ServerCanInteract(ulong clientId)
@@ -128,7 +142,8 @@ namespace SomethingWaits.World
             bool slow = IsSneaking(clientId);
             movedSlowly.Value = slow;
             isOpen.Value = !isOpen.Value;
-            StimulusService.TryEmit(slow ? StimulusType.DoorSlow : StimulusType.DoorFast, DoorwayCenter, clientId);
+            var noise = moveStimulus != 0 ? moveStimulus : slow ? StimulusType.DoorSlow : StimulusType.DoorFast;
+            StimulusService.TryEmit(noise, DoorwayCenter, clientId);
         }
 
         private bool IsSneaking(ulong clientId)

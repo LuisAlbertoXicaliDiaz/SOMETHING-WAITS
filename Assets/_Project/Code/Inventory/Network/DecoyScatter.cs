@@ -56,7 +56,7 @@ namespace SomethingWaits.Inventory
                 free.Add(spot.Position);
                 zones.Add(spot.Zone);
             }
-            foreach (int index in DecoyPlan.Choose(zones, count, scatter.ActiveSeed ^ 0x4D6F6E6F))
+            foreach (int index in DecoyPlan.Choose(zones, count, scatter.ActiveSeed ^ 0x4D6F6E6F, scatter.FavoredZones))
             {
                 var instance = Instantiate(pickupPrefab, free[index], Quaternion.Euler(0f, (index * 137) % 360, 0f));
                 var pickup = instance.GetComponent<NetworkPickup>();

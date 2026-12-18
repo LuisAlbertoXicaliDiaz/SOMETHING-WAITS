@@ -20,6 +20,14 @@ namespace SomethingWaits.World
         FinalZone = BlackKeycard | Credential,
         FuseInstalled = 1u << 5,
         PowerRestored = 1u << 6,
+        // D-20 (usuario, 2026-12-17): tarjetas de colores, cizalla y caja fuerte.
+        BlueKeycard = 1u << 7,
+        GreenKeycard = 1u << 8,
+        YellowKeycard = 1u << 9,
+        BoltCutter = 1u << 10,
+        SafeCode = 1u << 11,
+        /// <summary>Persiana del Muelle: atajo, nunca la única ruta.</summary>
+        Crank = 1u << 12,
     }
 
     /// <summary>
@@ -37,8 +45,65 @@ namespace SomethingWaits.World
         Credential = 1u << 4,
         Fuse = 1u << 5,
         Battery = 1u << 6,
+        // D-20 (usuario, 2026-12-17).
+        BlueKeycard = 1u << 7,
+        GreenKeycard = 1u << 8,
+        YellowKeycard = 1u << 9,
+        BoltCutter = 1u << 10,
+        /// <summary>Vial de muestra: se analiza en el escáner de Dirección y sin él el ascensor no arranca.</summary>
+        Vial = 1u << 11,
+        /// <summary>Manivela de la persiana del muelle: atajo opcional.</summary>
+        Crank = 1u << 12,
+        /// <summary>Nota con el código de la caja fuerte (cambia en cada partida).</summary>
+        CodeNote = 1u << 13,
         AnyTool = Screwdriver | Crowbar,
-        MandatoryRoles = RedKeycard | Screwdriver | Crowbar | BlackKeycard | Credential | Fuse,
+        ColorKeycards = BlueKeycard | GreenKeycard | YellowKeycard,
+        MandatoryRoles = RedKeycard | Screwdriver | Crowbar | BlackKeycard | Credential | Fuse | ColorKeycards | BoltCutter | Vial,
+    }
+
+    /// <summary>
+    /// Algo que se cierra con llave: puertas, contenedores, escáner. Lo usan las cerraduras de Inventario
+    /// sin que World dependa de Inventario.
+    /// </summary>
+    public interface ILockable
+    {
+        bool IsLocked { get; }
+        /// <summary>Solo host.</summary>
+        void ServerSetLocked(bool locked);
+    }
+
+    /// <summary>
+    /// Código de la caja fuerte de esta partida (D-20). Sale de la semilla que el host replica, así que todos los equipos
+    /// ven el mismo número sin mandarlo aparte. Solo se ve al leer la nota.
+    /// </summary>
+    public static class SafeCombination
+    {
+        private static int seed;
+        private static bool known;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() { seed = 0; known = false; }
+
+        /// <summary>Lo llama la misión en cada equipo cuando llega la semilla.</summary>
+        public static void SetSeed(int matchSeed) { seed = matchSeed; known = true; }
+
+        public static bool Known => known;
+        public static int Code => CodeFor(seed);
+
+        /// <summary>Cuatro cifras (1000–9999) a partir de la semilla; nunca empieza por cero para leerse bien.</summary>
+        public static int CodeFor(int matchSeed)
+        {
+            unchecked
+            {
+                uint h = (uint)matchSeed * 0x9E3779B1u;
+                h ^= h >> 15;
+                h *= 0x85EBCA77u;
+                h ^= h >> 13;
+                return 1000 + (int)(h % 9000u);
+            }
+        }
+
+        public static string Spaced(int code) => string.Join(" ", code.ToString().ToCharArray());
     }
 
     /// <summary>
@@ -86,6 +151,8 @@ namespace SomethingWaits.World
         int ActiveGeneratorMask { get; }
         int RequiredGeneratorCount { get; }
         string LastLayoutError { get; }
+        /// <summary>Fusibles que pide el panel central en esta partida (D-20: según la dificultad).</summary>
+        int RequiredFuses { get; }
 
         bool ServerEnsureLayout(IReadOnlyList<GeneratorCandidateInfo> generators, int? seedOverride = null);
     }

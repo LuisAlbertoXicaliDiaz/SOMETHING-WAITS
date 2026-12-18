@@ -183,6 +183,7 @@ namespace SomethingWaits.UI
             if (!IsConnected) return;
             if (!IsPlaying || MissionOver || intro) ControlInput.BlockGameplayThisFrame();
             if (intro && IsPlaying && ControlInput.SkipVotePressed) IntroSequence.Instance.RequestToggleVote();
+            if (MissionOver && EscapeSequence.IsPlaying && ControlInput.SkipVotePressed) EscapeSequence.Instance.RequestToggleVote();
             if (ControlInput.Pressed("Pause") && !MissionOver)
             {
                 ControlInput.BlockGameplayThisFrame();
@@ -333,6 +334,8 @@ namespace SomethingWaits.UI
 
         private void DrawMenu()
         {
+            // Crear partida: 4 del menú, personaje, dificultad, y las criaturas en dos columnas (6…12).
+            if (page == Page.Host) HudSkin.MenuGrid(6, HostChoices - 1, 2);
             HudSkin.BeginMenu(page == Page.Options ? 0 : page == Page.Host ? 6 + HostChoices : page == Page.Join ? 6 : 4);
             float w = Screen.width, h = Screen.height;
             DrawMenuBackdrop(w, h);
@@ -478,7 +481,8 @@ namespace SomethingWaits.UI
             HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(18f)), "PERSONAJE", HudSkin.Label(11f, accent, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
             y += HudSkin.S(20f);
             var look = PlayerAppearance.Chosen;
-            if (HudSkin.MenuItem(new Rect(x - HudSkin.S(8f), y, w, HudSkin.S(38f)), $"<  {PlayerAppearance.NameOf(look)}  >", false, true, 21f))
+            bool pick = HudSkin.MenuItem(new Rect(x - HudSkin.S(8f), y, w, HudSkin.S(38f)), $"<  {PlayerAppearance.NameOf(look)}  >", false, true, 21f);
+            if (pick || (HudSkin.LastItemFocused && HudSkin.MenuHorizontal != 0)) // con el mando, también izquierda/derecha
                 PlayerAppearance.Chosen = look == PlayerLook.Tecnico ? PlayerLook.Tecnica : PlayerLook.Tecnico;
             y += HudSkin.S(46f);
         }
@@ -494,8 +498,10 @@ namespace SomethingWaits.UI
             HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(18f)), "DIFICULTAD", HudSkin.Label(11f, accent, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
             y += HudSkin.S(20f);
             var difficulty = MatchSetup.Difficulty;
-            if (HudSkin.MenuItem(new Rect(x - HudSkin.S(8f), y, w, HudSkin.S(38f)), $"<  {MatchSetup.NameOf(difficulty)}  >", false, true, 21f))
-                MatchSetup.SetDifficulty((MatchDifficulty)(((int)difficulty + 1) % MatchSetup.DifficultyCount));
+            bool next = HudSkin.MenuItem(new Rect(x - HudSkin.S(8f), y, w, HudSkin.S(38f)), $"<  {MatchSetup.NameOf(difficulty)}  >", false, true, 21f);
+            int step = next ? 1 : HudSkin.LastItemFocused ? HudSkin.MenuHorizontal : 0; // con el mando, izquierda baja y derecha sube
+            if (step != 0)
+                MatchSetup.SetDifficulty((MatchDifficulty)(((int)difficulty + step + MatchSetup.DifficultyCount) % MatchSetup.DifficultyCount));
             y += HudSkin.S(38f);
             string about = difficulty switch
             {
@@ -595,6 +601,7 @@ namespace SomethingWaits.UI
 
             if (MissionOver)
             {
+                if (EscapeHud.Draw()) return;
                 DrawEnding(LabMission.Instance);
                 return;
             }
@@ -727,7 +734,9 @@ namespace SomethingWaits.UI
         {
             HudSkin.BeginMenu(1);
             bool won = mission.Stage == MissionStage.Completed;
-            float k = Mathf.Clamp01((Time.unscaledTime - stageChangedAt) / 2.2f);
+            float since = Time.unscaledTime - stageChangedAt;
+            if (EscapeSequence.Instance != null && EscapeSequence.Instance.HasFinished) since = Mathf.Min(since, EscapeSequence.Instance.SinceEnd);
+            float k = Mathf.Clamp01(since / 2.2f);
             float w = Screen.width, h = Screen.height;
             HudSkin.Rect(new Rect(0, 0, w, h), new Color(0.004f, 0.006f, 0.008f, 0.94f * k));
             if (k < 0.55f) return;
@@ -878,7 +887,10 @@ namespace SomethingWaits.UI
             if (selectedItem != null)
             {
                 var nameStyle = HudSkin.Label(15f, textCol, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold);
-                float nameW = HudSkin.MeasureWidth(selectedItem.DisplayName, nameStyle);
+                // La nota de la caja fuerte se lee en la mano (D-20).
+                string itemName = selectedItem.EffectiveRole == MissionItemRole.CodeNote && SafeCombination.Known
+                    ? $"{selectedItem.DisplayName}: {SafeCombination.Spaced(SafeCombination.Code)}" : selectedItem.DisplayName;
+                float nameW = HudSkin.MeasureWidth(itemName, nameStyle);
                 string useLabel = selectedItem.CanAim ? "Disparar" : selectedItem.Kind == ItemKind.Decoy ? "Dar cuerda y lanzar" : "Usar";
                 float useW = InputPromptIcons.MeasureHint(iconS, useLabel, 14f);
                 float dropW = InputPromptIcons.MeasureHint(iconS, "Soltar", 14f);
@@ -887,7 +899,7 @@ namespace SomethingWaits.UI
                 float totalW = nameW + sep + aimW + useW + HudSkin.S(16f) + dropW;
                 float sx = (Screen.width - totalW) * 0.5f;
 
-                HudSkin.Shadowed(new Rect(sx, rowY - HudSkin.S(11f), nameW + 4f, HudSkin.S(22f)), selectedItem.DisplayName, nameStyle);
+                HudSkin.Shadowed(new Rect(sx, rowY - HudSkin.S(11f), nameW + 4f, HudSkin.S(22f)), itemName, nameStyle);
                 sx += nameW + sep;
                 if (selectedItem.CanAim) sx += InputPromptIcons.DrawHint(sx, rowY, iconS, "Aim", "Apuntar", textCol, dimCol, 14f) + HudSkin.S(16f);
                 sx += InputPromptIcons.DrawHint(sx, rowY, iconS, "UseSelected", useLabel, accentCol, textCol, 14f);

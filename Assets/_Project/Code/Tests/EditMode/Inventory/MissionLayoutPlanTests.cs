@@ -66,6 +66,25 @@ namespace SomethingWaits.Tests.EditMode.Inventory
         };
 
         [Test]
+        public void AFavoredZoneAlwaysGetsAnOptionalItemWithoutAddingMore()
+        {
+            var items = StandardItems();
+            var spots = StandardSpots();
+            var t0Roles = MissionItemRole.RedKeycard | MissionItemRole.AnyTool | MissionItemRole.Battery;
+            spots.Add(new SpotCandidate("muelle_1", "Muelle", 0, "Palé", new Vector3(50, 0.2f, -5), MissionAccessFlags.None, t0Roles));
+            spots.Add(new SpotCandidate("muelle_2", "Muelle", 0, "Mesa", new Vector3(40, 0.8f, 18), MissionAccessFlags.None, t0Roles));
+            var rules = MissionLayoutRules.Default;
+            rules.FavoredZones = new[] { "Muelle" };
+            for (int seed = 0; seed < 200; seed++)
+            {
+                var result = MissionLayoutPlan.Generate(items, spots, StandardGenerators(), rules, seed);
+                Assert.IsTrue(result.IsValid, $"semilla {seed}: {result.ErrorMessage}");
+                Assert.IsTrue(System.Array.Exists(result.ItemSpotIndices, i => i >= 0 && spots[i].Zone == "Muelle"), $"semilla {seed}: nada en el muelle");
+                Assert.AreEqual(items.Count, System.Array.FindAll(result.ItemSpotIndices, i => i >= 0).Length, "Ni uno más ni uno menos");
+            }
+        }
+
+        [Test]
         public void RedKeycardToolsCredentialsFuseAndGeneratorsAlwaysReachableAcrossManySeeds()
         {
             var items = StandardItems();

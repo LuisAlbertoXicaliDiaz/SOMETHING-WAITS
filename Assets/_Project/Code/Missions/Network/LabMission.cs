@@ -26,6 +26,8 @@ namespace SomethingWaits.Missions
         [SerializeField, Min(1)] private int requiredGenerators = 3;
         [SerializeField] private NetworkConsole extractionConsole;
         [SerializeField] private NetworkElevator elevator;
+        [Tooltip("D-20: escáner del vial. Sin muestra analizada no hay extracción. Vacío = no hace falta.")]
+        [SerializeField] private NetworkScanner scanner;
         [Tooltip("Segundos que todos deben permanecer dentro antes de cerrar (prototipo, Claude Code).")]
         [SerializeField, Min(0f)] private float gatherSeconds = 3f;
         [Tooltip("Segundos con todos derribados antes de perder (prototipo, Claude Code).")]
@@ -99,6 +101,8 @@ namespace SomethingWaits.Missions
                 string.Join(", ", systems.Where(s => !s.IsActivated).Select(s => s.DisplayName))),
             MissionStage.FindCredentials => DescribeMissingCredentials(credentialsMask.Value),
             MissionStage.ActivateGenerators => DescribeActiveGenerators(generatorsRunning.Value, generatorsRequired.Value, pendingFloorSummary.Value),
+            MissionStage.FindFuse or MissionStage.DeliverFuse when generator != null && generator.FusesRequired > 1 =>
+                $"Encuentra y coloca los fusibles en el panel central ({generator.FusesPlaced}/{generator.FusesRequired}) · uno está en la zona final y otro en un cuadro eléctrico",
             _ => MissionModel.Describe(stage.Value, playersInside.Value, playersTotal.Value),
         };
 
@@ -122,7 +126,8 @@ namespace SomethingWaits.Missions
         public NetworkGenerator[] GeneratorCandidates => generatorCandidates;
 
         /// <summary>IPowerSource para la consola de extracción y luces: solo responde con energía validada.</summary>
-        public bool IsPowered => layoutValid.Value && stage.Value is MissionStage.ActivateExtraction or MissionStage.WaitForElevator or MissionStage.Gather or MissionStage.Completed;
+        public bool IsPowered => layoutValid.Value && stage.Value is MissionStage.ScanSample or MissionStage.ActivateExtraction or MissionStage.WaitForElevator or MissionStage.Gather or MissionStage.Completed;
+        public NetworkScanner Scanner => scanner;
         public event Action<bool> PowerChanged;
         public NetworkGenerator Generator => generator;
         public NetworkConsole EntryConsole => entryConsole;
@@ -133,6 +138,8 @@ namespace SomethingWaits.Missions
         {
             Instance = this;
             stage.OnValueChanged += OnStage;
+            matchSeed.OnValueChanged += OnSeed;
+            SafeCombination.SetSeed(matchSeed.Value);
             // En el flujo variable la luz vuelve con los generadores: las consolas del flujo clásico no hacen nada.
             bool classic = generatorCandidates == null || generatorCandidates.Length == 0;
             foreach (var s in systems) if (s != null) s.OutOfService = !classic;
@@ -146,6 +153,7 @@ namespace SomethingWaits.Missions
         public override void OnNetworkDespawn()
         {
             stage.OnValueChanged -= OnStage;
+            matchSeed.OnValueChanged -= OnSeed;
             if (entryConsole != null) entryConsole.ServerActivated -= OnStarted;
             if (extractionConsole != null) extractionConsole.ServerActivated -= OnExtractionRequested;
             if (intro != null) intro.ServerFinished -= Begin;
@@ -233,6 +241,8 @@ namespace SomethingWaits.Missions
             {
                 bool ok = layoutProvider.ServerEnsureLayout(infos);
                 matchSeed.Value = layoutProvider.ActiveSeed;
+                SafeCombination.SetSeed(matchSeed.Value);
+                if (generator != null) generator.ServerSetFusesRequired(layoutProvider.RequiredFuses);
                 int expected = ok ? Math.Max(1, layoutProvider.RequiredGeneratorCount) : requiredGenerators;
                 int mask = ok ? layoutProvider.ActiveGeneratorMask : 0;
                 bool maskConsistent = ok && MaskMatchesNonNullCandidates(generatorCandidates, mask, expected);
@@ -301,6 +311,8 @@ namespace SomethingWaits.Missions
             for (int i = 0; i < count; i++) result.Add(pool[i]);
             return result;
         }
+
+        private static void OnSeed(int previous, int current) => SafeCombination.SetSeed(current);
 
         private void OnStage(MissionStage previous, MissionStage current)
         {
@@ -405,6 +417,7 @@ namespace SomethingWaits.Missions
                 CredentialAcquired = credentialAcquired,
                 ActiveGeneratorsRunning = runningCount,
                 RequiredGenerators = generatorsRequired.Value,
+                SampleMissing = scanner != null && !scanner.IsScanned,
             });
             if (next == stage.Value) return;
             if (MissionModel.IsOver(next)) elapsed.Value = Time.time - startedAt;
@@ -473,6 +486,14 @@ namespace SomethingWaits.Missions
                 {
                     escaped = true;
                     elevator.ServerDepart();
+                    // D-20: cinemática final con quienes iban dentro.
+                    if (TryGetComponent(out EscapeSequence escape))
+                    {
+                        var inside = new System.Collections.Generic.List<ulong>();
+                        foreach (var client in NetworkManager.ConnectedClientsList)
+                            if (client.PlayerObject != null && elevator.Contains(client.PlayerObject.transform.position)) inside.Add(client.ClientId);
+                        escape.ServerPlay(inside);
+                    }
                 }
             }
         }

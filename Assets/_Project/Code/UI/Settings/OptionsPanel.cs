@@ -526,6 +526,10 @@ namespace SomethingWaits.UI
                 PlayerPreferences.InvertY = false;
             }
 
+            row.Section("DISTRIBUCIÓN DEL MANDO");
+            var layout = GamepadLayouts.All[GamepadLayouts.Current];
+            GamepadLayouts.Current = row.Step("Distribución", layout.Name, GamepadLayouts.Current, GamepadLayouts.All.Length, layout.Description);
+
             row.Section("ASIGNACIÓN DE CONTROLES");
             for (int i = 0; i < BindingRows.Length; i++)
             {

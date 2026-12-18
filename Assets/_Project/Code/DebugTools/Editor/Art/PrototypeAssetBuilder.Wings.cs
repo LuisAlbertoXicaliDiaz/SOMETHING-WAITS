@@ -32,7 +32,7 @@ namespace SomethingWaits.DebugTools.Editor
             Wall(m, true, 10f, 16f, 30f, con, con, new Opening(22f, 1.4f));
             Wall(m, true, 24f, 16f, 30f, con, con);
             wallTop = Upper;
-            Wall(m, false, 30f, -14f, 24f, con, con, new Opening(1.5f, 1.2f));
+            Wall(m, false, 30f, -14f, 24f, con, con, new Opening(DockPumpsDoorZ, 1.2f), new Opening(1.5f, 1.2f)); // muelle y escalera este
             wallTop = WallHeight;
             Wall(m, false, 16f, 10f, 14f, con, con);
             m.Build("Muros_Ala_Este", labStatic, labMeshes);

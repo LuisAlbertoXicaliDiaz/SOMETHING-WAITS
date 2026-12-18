@@ -71,7 +71,7 @@ namespace SomethingWaits.Tests.PlayMode
         {
             yield return Authorize();
             var intro = IntroSequence.Instance;
-            Assert.That(intro.Duration, Is.InRange(10f, 12f), "La cinemática debe durar entre 10 y 12 s");
+            Assert.That(intro.Duration, Is.InRange(22f, 27f), "La cinemática dura unos 25 s (D-20)");
             yield return Frames(2);
             Assert.IsTrue(IntroCamera.IsActive, "La cámara de la cinemática debe estar activa");
             Time.timeScale = 4f;
@@ -91,6 +91,7 @@ namespace SomethingWaits.Tests.PlayMode
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica (-Graphics).");
             yield return Authorize();
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -28.4f)); // con el grupo, ante la compuerta
             yield return Frames(2);
             var intro = IntroSequence.Instance;
             var introCamComp = intro.GetComponent<IntroCamera>();
@@ -99,12 +100,14 @@ namespace SomethingWaits.Tests.PlayMode
             var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             try
             {
+                var takes = new System.Collections.Generic.List<(string name, float at)>();
                 for (int i = 0; i < IntroCamera.Shots.Length; i++)
+                    takes.Add(($"{i + 1}_{IntroCamera.Shots[i].Name}", (IntroCamera.Shots[i].Start + IntroCamera.Shots[i].End) * 0.5f));
+                takes.Add(("9_silueta", (IntroCamera.GlimpseFrom + IntroCamera.GlimpseTo) * 0.5f));
+                foreach (var (name, mid) in takes)
                 {
-                    var s = IntroCamera.Shots[i];
-                    float mid = (s.Start + s.End) * 0.5f;
                     var late = cam.gameObject.AddComponent<RenderAfterPoses>();
-                    string file = $"BuildLogs/Captures/intro_{i + 1}_{s.Name}.png";
+                    string file = $"BuildLogs/Captures/intro_{name}.png";
                     late.Shot = () =>
                     {
                         // Orden 500: corre después de IntroCamera.LateUpdate (95) para fotografiar el plano exacto.

@@ -2,7 +2,7 @@
 
 > **Fuente única de verdad.** Si una decisión no aparece aquí como **Aprobada**, no es definitiva.
 > Las decisiones técnicas de arquitectura tienen además su ADR en [`decisions/`](decisions/).
-> Última actualización: 2026-12-10.
+> Última actualización: 2026-12-17.
 
 Estados: **Aprobada** · **Pendiente** · **Propuesta** (recomendación técnica aún no confirmada) · **Rechazada** · **Sustituida**
 
@@ -27,6 +27,8 @@ Numeración tomada de [`handoff/PROMPT_CHATGPT_001.md`](handoff/PROMPT_CHATGPT_0
 | D-13 | Trepador en el mapa forestal | **Aprobada** | **Limitado a interiores.** Sin escalada en árboles inicialmente; usa estructuras diseñadas para su navegación vertical. |
 | D-14 | Residente + Trepador | **Aprobada** | **Combinación prohibida** en la selección de criaturas de v1.0. Puede reconsiderarse tras pruebas de balance. **Excepción (usuario, 2026-12-15):** en **Pesadilla** salen juntos, porque salen todas. |
 | D-15 | Greybox del laboratorio | **Aprobada** | El greybox del laboratorio es la **base del mapa definitivo**: se reutiliza su distribución como punto de partida. El greybox **no** es el mapa comercial terminado. |
+| D-19 | Ampliación del laboratorio para 6 jugadores | **Aprobada** (usuario, 2026-12-17) | Tres alas nuevas: **Muelle de carga** (este), **Bioterio** (norte) y **Sótano inundado** (planta −1), cada una con dos entradas. Unos 8.400 m² en total. **Todo el mapa está abierto siempre, también con un solo jugador**: no se cierran alas según el número de jugadores. Orden: Muelle → Bioterio → Sótano, con prueba del usuario entre fases. Pendiente: una criatura más con 5–6 jugadores. Ver [`PROPUESTA_MAPA_6_JUGADORES.md`](PROPUESTA_MAPA_6_JUGADORES.md). |
+| D-20 | Más objetos, tarjetas de colores y contenedores que se abren | **Aprobada** (usuario, 2026-12-17) e **implementada** el mismo día (sin commit; falta la prueba del usuario en partida) | Nuevas tarjetas **azul, verde y amarilla** con puertas y contenedores de su color. **Contenedores** que se abren (taquillas, cajones, archivadores, nichos, armarios, nevera, cuadros eléctricos, jaula, contenedor de carga, caja fuerte): unos libres y otros con tarjeta o herramienta; abrir hace ruido. Objetos nuevos: **cizalla, manivela con persiana, segundo fusible, vial con escáner en Dirección, nota con código para la caja fuerte**. Pasan de 6 a unos 12 objetos obligatorios. Por dificultad (en `MissionLayoutConfig`, editable): Fácil 1 fusible y sin amarilla; Normal 2 fusibles y amarilla; Difícil y Pesadilla, además, la tarjeta negra en la caja fuerte (era la propuesta «pendiente de confirmar»; se implementó así al pedir «implementa todo»). La amarilla abre los cuadros eléctricos. Incluye las cinemáticas inicial (unos 24 s) y final del ascensor (30 s). Ver [`PROPUESTA_OBJETOS_Y_CONTENEDORES.md`](PROPUESTA_OBJETOS_Y_CONTENEDORES.md). |
 
 ## B. Reglas de audio y comunicación (confirmadas por el usuario)
 

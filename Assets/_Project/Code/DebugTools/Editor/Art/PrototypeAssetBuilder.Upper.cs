@@ -37,7 +37,7 @@ namespace SomethingWaits.DebugTools.Editor
             m = new PropMesh();
             Wall(m, true, 0f, 30f, 36f, con, con);
             Wall(m, true, 10f, 30f, 36f, con, con);
-            Wall(m, false, 36f, 0f, 10f, con, con);
+            Wall(m, false, 36f, 0f, 10f, con, con, new Opening(ShutterZ, ShutterWidth, ShutterHeight, frame: false)); // D-20: persiana al Muelle
             m.Solid(M.FloorConcrete, V(33f, -0.1f, 5f), V(6f, 0.2f, 10f), 0f);
             Stairs(m, V(30.15f, 0f, 0.15f));
             m.Build("Escalera_Este", labStatic, labMeshes);
@@ -49,7 +49,9 @@ namespace SomethingWaits.DebugTools.Editor
             Wall(m, true, -14f, 6f, 30f, lab, lab, new Opening(19f, 1.2f), new Opening(26f, 1.2f));
             Wall(m, true, 10f, 6f, 30f, lab, con);
             Wall(m, false, 6f, -24f, 10f, con, lab, new Opening(3.7f, 1.2f));
-            Wall(m, false, 30f, -24f, 10f, lab, con, new Opening(1.5f, 1.2f));
+            Wall(m, false, 30f, -24f, SamplesZ0, lab, con);
+            Wall(m, false, 30f, SamplesZ0, 0f, lab, lab, new Opening(SamplesNestDoorZ, 1.2f)); // Ala técnica → Muestras
+            Wall(m, false, 30f, 0f, 10f, lab, con, new Opening(1.5f, 1.2f));
             Wall(m, false, 12f, -24f, -14f, con, lab, new Opening(-22.3f, 1.2f));
             Wall(m, false, 20f, -24f, -14f, lab, lab, new Opening(-19f, 1.4f));
             m.Build("Muros_Alta_1", labStatic, labMeshes);
@@ -60,9 +62,10 @@ namespace SomethingWaits.DebugTools.Editor
             Wall(m, true, -4f, 6f, 18f, lab, lab, new Opening(9f, 1.2f));
             Wall(m, true, -2f, 22f, 30f, con, lab);
             Wall(m, true, 3f, 22f, 30f, lab, lab, new Opening(26f, 1.2f));
-            Wall(m, true, 0f, 30f, 36f, con, con);
+            Wall(m, true, 0f, 30f, 36f, lab, con, new Opening(SamplesLandingDoorX, 1.2f)); // rellano → Muestras
             Wall(m, true, 10f, 30f, 36f, con, con);
-            Wall(m, false, 36f, 0f, 10f, con, con);
+            Wall(m, false, 36f, 0f, 10f, con, con, new Opening(MezzDoorZ, 1.2f)); // rellano → Entreplanta del Muelle
+            BuildSamplesShell(m);
             m.Build("Muros_Alta_2", labStatic, labMeshes);
 
             m = new PropMesh();
@@ -151,6 +154,7 @@ namespace SomethingWaits.DebugTools.Editor
             BuildUpperCorridors(generator);
             BuildNest(generator);
             BuildDirector(generator);
+            BuildSamples(generator);
 
             Hide("Contenedor_Escalera_Este", HidingKind.Bin, V(34.5f, 0f, 5.35f), 0f);
             Hide("Taquilla_Recepcion", HidingKind.Locker, U(12.5f, -17.2f), -90f);
@@ -167,7 +171,7 @@ namespace SomethingWaits.DebugTools.Editor
         private static void WithKey(NetworkDoor door) => WithLock(door, keyItem, consume: false);
 
         /// <summary>Añade cerradura simple o compuesta (tarjeta, herramienta o tarjeta negra + credencial).</summary>
-        private static void WithLock(NetworkDoor door, ItemDefinition primary, bool consume, params ItemDefinition[] additional)
+        private static void WithLock(Component door, ItemDefinition primary, bool consume, params ItemDefinition[] additional)
         {
             var keyLock = door.gameObject.AddComponent<KeyLock>();
             SetRef(keyLock, "catalog", catalog);
@@ -291,19 +295,24 @@ namespace SomethingWaits.DebugTools.Editor
             H.MorgueDrawers(m.At(U(9.2f, -13.47f), 180f), 3);
             H.Sheeted(m.At(U(9.2f + 0.84f * -1f - 0.03f, -12.45f), 90f), 1.0f);
             H.MorgueDrawers(m.At(U(14.2f, -13.47f), 180f), -1);
+            // En piezas: todo en una sola malla (175.000 vértices) se dibujaba roto en el juego.
+            m.Build("Alta_Deposito_Nichos", labStatic, labMeshes); m = new PropMesh();
             foreach (var (x, z, yaw) in new[] { (9.4f, -8.0f, 88f), (11.8f, -7.8f, 94f) })
             {
                 P.Gurney(m.At(U(x, z), yaw));
                 H.Sheeted(m.At(U(x, z), yaw), 0.85f);
             }
+            m.Build("Alta_Deposito_Camillas", labStatic, labMeshes); m = new PropMesh();
             H.OperatingTable(m.At(U(14.4f, -8.0f), 90f));
             H.InstrumentTray(m.At(U(15.5f, -8.6f), 70f), 12);
             P.Bench(m.At(U(14.2f, -4.55f), 0f), 3.2f, sink: true);
             P.Glassware(m.At(U(13.4f, -4.6f)), 0.925f, 33);
+            m.Build("Alta_Deposito_Mesa", labStatic, labMeshes); m = new PropMesh();
             H.BodyBag(m.At(U(7.2f, -5.0f), 0f), 0f);
             H.BodyBag(m.At(U(7.3f, -5.7f), 4f), 0f);
             H.BodyBag(m.At(U(7.2f, -5.3f), -3f), 0.24f);
             H.BodyBag(m.At(U(6.9f, -7.0f), 80f), 0f);
+            m.Build("Alta_Deposito_Bolsas", labStatic, labMeshes); m = new PropMesh();
             H.Floor(m, M.DecalPool, U(8.4f, -10.7f), 0f, 1.5f, 1.3f);
             H.Floor(m, M.DecalSmear, U(10.6f, -9.9f), 75f, 1.2f, 3.2f);
             H.Floor(m, M.DecalSmear, U(13.6f, -10.0f), 98f, 1.2f, 3.2f);

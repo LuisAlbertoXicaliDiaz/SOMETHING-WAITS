@@ -32,6 +32,10 @@ namespace SomethingWaits.Inventory
         [SerializeField] private Spot[] spots = Array.Empty<Spot>();
         [Tooltip("Opcional: activa el reparto variable con validación anti-bloqueo, reintentos y respaldo.")]
         [SerializeField] private MissionLayoutConfig layoutConfig;
+        [Tooltip("Zonas grandes que siempre reciben algún objeto opcional y un señuelo (p. ej. el muelle).")]
+        [SerializeField] private string[] favoredZones = Array.Empty<string>();
+
+        public IReadOnlyList<string> FavoredZones => favoredZones;
 
         private readonly Dictionary<NetworkPickup, Vector3> plan = new();
         private readonly HashSet<NetworkPickup> placedPickups = new();
@@ -67,6 +71,8 @@ namespace SomethingWaits.Inventory
         public int ActiveGeneratorMask => activeGeneratorMask;
         public int RequiredGeneratorCount => requiredGeneratorCount;
         public string LastLayoutError => lastLayoutError;
+        public int RequiredFuses => requiredFuses;
+        private int requiredFuses = 1;
         /// <summary>El host ya ha sorteado esta partida.</summary>
         public bool IsPlanned => planned;
 
@@ -107,6 +113,7 @@ namespace SomethingWaits.Inventory
             var rules = layoutConfig != null ? layoutConfig.ToRules() : MissionLayoutRules.Default;
             if (!hasGenerators)
                 rules.RequiredGenerators = 0;
+            rules.FavoredZones = favoredZones;
             requiredGeneratorCount = rules.RequiredGenerators;
 
             var itemSpecs = BuildItemSpecs();
@@ -183,17 +190,65 @@ namespace SomethingWaits.Inventory
 
         private MissionItemSpec[] BuildItemSpecs()
         {
-            var specs = new MissionItemSpec[items.Length];
-            for (int i = 0; i < items.Length; i++)
+            var roles = new MissionItemRole[items.Length];
+            for (int i = 0; i < items.Length; i++) roles[i] = items[i] != null ? items[i].InitialRole : MissionItemRole.None;
+            var rules = layoutConfig != null ? layoutConfig.ItemsFor(MatchSetup.Difficulty) : MissionLayoutConfig.DefaultItems(MatchSetup.Difficulty);
+            var specs = SpecsFor(roles, rules, out requiredFuses);
+            return specs;
+        }
+
+        /// <summary>
+        /// Qué es obligatorio y dónde puede ir cada objeto (D-20). Público y puro para probarlo en EditMode:
+        /// las tarjetas de color siempre van dentro de un mueble, el vial en la nevera, el segundo fusible en un cuadro
+        /// eléctrico y, si la dificultad lo pide, la tarjeta negra en la caja fuerte.
+        /// </summary>
+        public static MissionItemSpec[] SpecsFor(IReadOnlyList<MissionItemRole> roles, MissionLayoutConfig.DifficultyItems rules, out int fuses)
+        {
+            int fuseItems = 0;
+            foreach (var r in roles) if (r == MissionItemRole.Fuse) fuseItems++;
+            fuses = Mathf.Clamp(rules.Fuses, 1, Mathf.Max(1, fuseItems));
+            var specs = new MissionItemSpec[roles.Count];
+            int fuseIndex = 0;
+            for (int i = 0; i < roles.Count; i++)
             {
-                var pickup = items[i];
-                var role = pickup != null ? pickup.InitialRole : MissionItemRole.None;
+                var role = roles[i];
                 bool mandatory = (role & MissionItemRole.MandatoryRoles) != 0;
-                var grants = MissionItemSpec.DefaultGrants(role);
-                specs[i] = new MissionItemSpec(i, role, mandatory, grants);
+                string surface = null;
+                switch (role)
+                {
+                    case MissionItemRole.BlueKeycard:
+                    case MissionItemRole.GreenKeycard:
+                        surface = SurfaceContainer;
+                        break;
+                    case MissionItemRole.YellowKeycard:
+                        surface = SurfaceContainer;
+                        mandatory = rules.YellowRequired;
+                        break;
+                    case MissionItemRole.Vial:
+                        surface = SurfaceFridge;
+                        break;
+                    case MissionItemRole.Fuse:
+                        if (fuseIndex > 0) surface = SurfacePanel;
+                        mandatory = fuseIndex < fuses;
+                        fuseIndex++;
+                        break;
+                    case MissionItemRole.BlackKeycard:
+                        if (rules.BlackKeyInSafe) surface = SurfaceSafe;
+                        break;
+                    case MissionItemRole.CodeNote:
+                        mandatory = rules.BlackKeyInSafe;
+                        break;
+                }
+                specs[i] = new MissionItemSpec(i, role, mandatory, MissionItemSpec.DefaultGrants(role), surface);
             }
             return specs;
         }
+
+        // Superficies de los sitios dentro de muebles (las pone el generador del laboratorio).
+        public const string SurfaceContainer = "Contenedor";
+        public const string SurfaceFridge = "Contenedor/Nevera";
+        public const string SurfacePanel = "Contenedor/Cuadro";
+        public const string SurfaceSafe = "Contenedor/CajaFuerte";
 
         /// <summary>Lo que de verdad hace falta para llegar a una zona, camino incluido.</summary>
         public MissionAccessFlags AccessOf(string zone, MissionAccessFlags declared) => layoutConfig != null ? layoutConfig.AccessOf(zone, declared) : declared;

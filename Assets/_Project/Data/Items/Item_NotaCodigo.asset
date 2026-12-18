@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53148e5d0d4784c4f9b69c346a6d2d9d, type: 3}
+  m_Name: Item_NotaCodigo
+  m_EditorClassIdentifier: SomethingWaits.Inventory::SomethingWaits.Inventory.ItemDefinition
+  displayName: "Nota con un c\xF3digo"
+  kind: 0
+  missionRole: 8192
+  color: {r: 0.85, g: 0.82, b: 0.7, a: 1}
+  size: {x: 0.16, y: 0.02, z: 0.22}
+  model: {fileID: 5729338735912060806, guid: 48883b93abe40964eba354cf2b2a018f, type: 3}
+  icon: {fileID: 0}
+  heldPosition: {x: 0, y: 0.02, z: 0.055}
+  heldEuler: {x: -55, y: 20, z: 0}
+  heldScale: 0.8
+  handPosition: {x: 0, y: 0, z: 0}
+  handEuler: {x: 0, y: 0, z: 0}
+  useEuler: {x: 0, y: 0, z: 0}
+  canAim: 0
+  sightPoint: {x: 0, y: 0, z: 0}
+  sightForward: {x: 0, y: 0, z: 1}
+  sightUp: {x: 0, y: 1, z: 0}

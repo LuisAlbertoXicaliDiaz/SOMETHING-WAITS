@@ -74,6 +74,7 @@ Para generar un ejecutable en `Builds/Windows/`: **SOMETHING WAITS → Compilar 
 | Esc | Pausa y opciones: gráficos, sonido y controles |
 | Clic | Usar el objeto elegido |
 | F2 · F3 | Ver los ruidos · ver qué percibe la criatura (solo el host) |
+| F4 | Prueba: uno de cada objeto en el suelo delante de ti (solo el host; editor y versiones de desarrollo) |
 
 ## Requisitos
 - Unity 6000.6.2f1

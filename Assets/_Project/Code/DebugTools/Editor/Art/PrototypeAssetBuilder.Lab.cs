@@ -83,12 +83,20 @@ namespace SomethingWaits.DebugTools.Editor
             var mission = missionGo.AddComponent<LabMission>();
             var introAudio = AddAudio(missionGo);
             introAudio.spatialBlend = 0f;
+            var introCamera = missionGo.AddComponent<IntroCamera>();
             SetRef(missionGo.AddComponent<IntroSequence>(), "audioSource", introAudio);
+            // D-20: lo que cruza el pasillo al final de la cinemática inicial.
+            var glimpse = CreatureModel("Intro_Criatura", missionGo.transform, IntroCamera.GlimpseStart, Quaternion.identity);
+            PointLight(glimpse, new Vector3(0f, 2.1f, 1.2f), new Color(1f, 0.35f, 0.3f), 0.9f, 4f).name = "Luz_Silueta";
+            glimpse.gameObject.SetActive(false);
+            SetRef(introCamera, "glimpse", glimpse);
+            missionGo.AddComponent<EscapeSequence>();
+            BuildEscapeSet(missionGo); // D-20: cinemática final
 
             var generator = BuildLabGenerator(new Vector3(10.5f, 0f, 8.3f));
             var entry = BuildConsole("Consola_Entrada", new Vector3(2.5f, 0f, -24.75f), 0f, "screen_access", "Autorizar entrada", "Entrada autorizada", null);
             var extraction = BuildConsole("Consola_Extraccion", new Vector3(14.0f, 0f, 25.3f), 0f, "screen_lift", "Llamar al ascensor", "Ascensor en camino", null);
-            SetString(extraction, "unpoweredPrompt", "Sin respuesta: activa los 3 generadores");
+            SetString(extraction, "unpoweredPrompt", "Sin respuesta: activa los 3 generadores y analiza la muestra");
             var elevator = BuildElevator(new Vector3(11f, 0f, 26f));
 
             // ---- Puertas ----
@@ -121,12 +129,18 @@ namespace SomethingWaits.DebugTools.Editor
             BuildDebris();
             BuildWorkshop(mission);
             BuildSubstation(mission);
+            BuildDock(mission);
+            BuildD20Doors();
             BuildNotes();
             BuildPlans();
             var vents = BuildVents();
 
             // ---- Consolas de generador: el host elige tres por semilla ----
             var candidates = BuildGeneratorCandidates();
+
+            // ---- D-20: muebles que se abren y escáner del vial ----
+            BuildContainers(vents);
+            var scanner = BuildScanner(mission);
 
             // ---- Objetos de la misión variable ----
             var pickups = new GameObject("Objetos").transform;
@@ -141,6 +155,15 @@ namespace SomethingWaits.DebugTools.Editor
                 Pickup(pickups, pickupPrefab, "Bateria_Laboratorio", batteryItem, new Vector3(-13.6f, 0.925f, -5.35f)),
                 Pickup(pickups, pickupPrefab, "Bateria_Archivo", batteryItem, new Vector3(27.4f, 0.765f, 2.2f)),
                 Pickup(pickups, pickupPrefab, "Bateria_Recepcion", batteryItem, U(16.9f, 0.765f, -18.4f)),
+                // D-20: el reparto los mete en muebles (las tarjetas de color, el vial, el segundo fusible).
+                Pickup(pickups, pickupPrefab, "Fusible_2", fuseItem, new Vector3(10.2f, 0.925f, -9.0f)),
+                Pickup(pickups, pickupPrefab, "TarjetaAzul", blueKeyItem, new Vector3(-6.2f, 0.925f, 3.0f)),
+                Pickup(pickups, pickupPrefab, "TarjetaVerde", greenKeyItem, new Vector3(-13.0f, 0.925f, -9.8f)),
+                Pickup(pickups, pickupPrefab, "TarjetaAmarilla", yellowKeyItem, new Vector3(11.4f, 0.925f, -9.0f)),
+                Pickup(pickups, pickupPrefab, "Cizalla", boltCutterItem, new Vector3(-14.0f, 0.925f, -5.35f)),
+                Pickup(pickups, pickupPrefab, "Vial", vialItem, new Vector3(-15.4f, 0.925f, 19.6f)),
+                Pickup(pickups, pickupPrefab, "Manivela", crankItem, new Vector3(27.0f, 0.765f, 2.2f)),
+                Pickup(pickups, pickupPrefab, "NotaCodigo", codeNoteItem, U(16.5f, 0.765f, -18.4f)),
             };
 
             // ---- Misión ----
@@ -151,7 +174,8 @@ namespace SomethingWaits.DebugTools.Editor
             SetArray(mission, "systems", systems);
             SetArray(mission, "generatorCandidates", candidates);
             SetInt(mission, "requiredGenerators", 3);
-            SetRef(extraction, "requiredPower", mission);
+            SetRef(extraction, "requiredPower", scanner); // la misión y, además, la muestra analizada
+            SetRef(mission, "scanner", scanner);
             SetRef(mission, "elevator", elevator);
 
             BuildLabCreature(entry, vents);
@@ -219,6 +243,7 @@ namespace SomethingWaits.DebugTools.Editor
             BuildWingShell();
             BuildUpperShell();
             BuildWorkshopShell();
+            BuildDockShell();
             BuildSubstationShell();
 
             // Conducto de mantenimiento (agachado): A ↔ C.
@@ -681,7 +706,7 @@ namespace SomethingWaits.DebugTools.Editor
         // ---------------- Luces ----------------
 
         /// <summary>Luminaria de techo con dos tubos. Sin fuente: encendida siempre.</summary>
-        private static void CeilingLamp(string name, Vector3 ceiling, float yaw, MonoBehaviour source, Color color, float intensity, bool shadows, float flicker = 0f, float angle = 146f)
+        private static void CeilingLamp(string name, Vector3 ceiling, float yaw, MonoBehaviour source, Color color, float intensity, bool shadows, float flicker = 0f, float angle = 146f, float range = 8f)
         {
             var m = new PropMesh();
             m.Box(M.MetalWhite, new Vector3(0f, -0.04f, 0f), new Vector3(1.30f, 0.08f, 0.30f), 0.012f);
@@ -702,7 +727,7 @@ namespace SomethingWaits.DebugTools.Editor
             light.type = LightType.Spot;
             light.spotAngle = angle;
             light.innerSpotAngle = angle * 0.55f;
-            light.range = 8f;
+            light.range = range;
             light.intensity = intensity * 2.4f;
             light.color = color;
             light.shadows = shadows ? LightShadows.Soft : LightShadows.None;
@@ -846,14 +871,15 @@ namespace SomethingWaits.DebugTools.Editor
             return root;
         }
 
-        private static NetworkDoor LabDoor(string name, Vector3 hingePos, float yaw, float width, float openAngle, bool locked = false)
+        private static NetworkDoor LabDoor(string name, Vector3 hingePos, float yaw, float width, float openAngle, bool locked = false, Material paint = null, Material light = null)
         {
             var root = Interactive(name, hingePos, yaw, out var audio);
             var hinge = new GameObject("Hinge").transform;
             hinge.SetParent(root.transform, false);
             hinge.localPosition = new Vector3(0.05f, 0f, 0f);
             float w = width - 0.10f, h = DoorHeight - 0.05f;
-            var paint = locked ? M.MetalRed : M.MetalTeal;
+            paint ??= locked ? M.MetalRed : M.MetalTeal;
+            light ??= M.GlowRed;
 
             var m = new PropMesh();
             m.Solid(paint, new Vector3(w * 0.5f, h * 0.5f + 0.01f, 0f), new Vector3(w, h, 0.055f), 0.01f);
@@ -866,7 +892,7 @@ namespace SomethingWaits.DebugTools.Editor
                 m.Box(M.MetalDark, new Vector3(w - 0.12f, 1.02f, z), new Vector3(0.07f, 0.22f, 0.014f), 0.004f);
                 m.Cylinder(M.MetalBare, new Vector3(w - 0.12f, 1.04f, z), new Vector3(w - 0.12f, 1.04f, z + s * 0.055f), 0.012f, 12);
                 m.Box(M.MetalBare, new Vector3(w - 0.17f, 1.04f, z + s * 0.055f), new Vector3(0.14f, 0.022f, 0.020f), 0.007f);
-                if (locked) m.Box(M.GlowRed, new Vector3(w - 0.12f, 0.95f, z + s * 0.008f), new Vector3(0.03f, 0.015f, 0.004f), 0f);
+                if (locked) m.Box(light, new Vector3(w - 0.12f, 0.95f, z + s * 0.008f), new Vector3(0.03f, 0.015f, 0.004f), 0f);
             }
             foreach (float y in new[] { 0.3f, 1.1f, 1.95f }) m.Cylinder(M.MetalBare, new Vector3(0f, y - 0.06f, 0f), new Vector3(0f, y + 0.06f, 0f), 0.036f, 12);
             var leaf = new GameObject("Leaf");
@@ -1419,6 +1445,11 @@ namespace SomethingWaits.DebugTools.Editor
         private static void SetColor(Object target, string field, Color value) => SetProperty(target, field, p => p.colorValue = value);
         private static void SetVector2(Object target, string field, Vector2 value) => SetProperty(target, field, p => p.vector2Value = value);
         private static void SetString(Object target, string field, string value) => SetProperty(target, field, p => p.stringValue = value);
+        private static void SetStrings(Object target, string field, params string[] values) => SetProperty(target, field, p =>
+        {
+            p.arraySize = values.Length;
+            for (int i = 0; i < values.Length; i++) p.GetArrayElementAtIndex(i).stringValue = values[i];
+        });
 
         private static void SetProperty(Object target, string field, System.Action<SerializedProperty> set)
         {

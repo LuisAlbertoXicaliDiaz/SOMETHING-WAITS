@@ -13,15 +13,15 @@ namespace SomethingWaits.DebugTools.Editor
         private const string Folder = "Assets/_Project/Art/Materials/Lab";
 
         public static Material FloorTile, FloorConcrete, WallLab, WallConcrete, Ceiling, Grate, Hazard;
-        public static Material MetalDark, MetalGrey, MetalTeal, MetalYellow, MetalRed, MetalWhite, MetalBare;
+        public static Material MetalDark, MetalGrey, MetalTeal, MetalYellow, MetalRed, MetalWhite, MetalBare, MetalBlue, MetalGreen;
         public static Material ToolBlue, ToolYellow, Chrome, ToolTipDark;
         public static Material Rubber, Plastic, Cardboard, Paper, Glass, GlassGreen, Copper, Ceramic;
         public static Material Suit, SuitDark, Glove, Helmet, Visor, Accent, Hair, Reflective;
         public static Material ToyFur, ToyFace, ToyVest, ToyRed, ToyWhite, ToyBrass, ToyEye, ToyPupil, ToyTooth, ToyShoe;
         public static Material ToyIris, ToyVein, ToyGum, ToyLip, ToyThroat, ToyBald, ToyStitch;
-        public static Material TubeOn, TubeOff, GlowRed, GlowGreen, GlowAmber, GlowCyan;
+        public static Material TubeOn, TubeOff, GlowRed, GlowGreen, GlowAmber, GlowCyan, GlowMoon, GlowBlue;
 
-        public static Material CreatureSkin, CreatureMouth, CreatureClaw, CreatureEye, Water;
+        public static Material CreatureSkin, CreatureMouth, CreatureClaw, CreatureEye, Water, Rain;
         public static Material CreatureTooth, CorpseSkin, Flesh, Sheet, BodyBag;
         public static Material ObserverSkin, ObserverFlesh, ObserverEye, ObserverTooth, ObserverNail;
         public static Material GuestSkin, GuestGown, GuestHair, GuestEye, GuestPupil, GuestTooth, GuestLip, GuestBruise, GuestThroat, GuestFace, GuestRobe, GuestHand, GuestNail, GuestStrand;
@@ -53,6 +53,9 @@ namespace SomethingWaits.DebugTools.Editor
             MetalRed = Lit("MetalRed", "metal_painted", new Color(0.50f, 0.12f, 0.09f), 1.1f);
             MetalWhite = Lit("MetalWhite", "metal_painted", new Color(0.80f, 0.81f, 0.78f), 1.1f);
             MetalBare = Lit("MetalBare", "metal_bare", new Color(0.62f, 0.63f, 0.64f), 0.9f);
+            // D-20: tarjetas y lectores de color.
+            MetalBlue = Lit("MetalBlue", "metal_painted", new Color(0.10f, 0.20f, 0.52f), 1.1f);
+            MetalGreen = Lit("MetalGreen", "metal_painted", new Color(0.12f, 0.40f, 0.18f), 1.1f);
             ToolBlue = Plain("ToolBlue", new Color(0.12f, 0.15f, 0.58f), 0.36f);
             ToolYellow = Plain("ToolYellow", new Color(0.84f, 0.82f, 0.12f), 0.44f);
             Chrome = Metallic("Chrome", new Color(0.86f, 0.88f, 0.91f), 0.92f, 0.92f);
@@ -124,6 +127,8 @@ namespace SomethingWaits.DebugTools.Editor
             GlowRed = Glow("GlowRed", new Color(4.5f, 0.35f, 0.2f));
             GlowGreen = Glow("GlowGreen", new Color(0.3f, 3.2f, 1.1f));
             GlowAmber = Glow("GlowAmber", new Color(4f, 1.9f, 0.4f));
+            GlowBlue = Glow("GlowBlue", new Color(0.35f, 0.9f, 4.2f));
+            GlowMoon = Glow("GlowMoon", new Color(0.11f, 0.15f, 0.24f)); // cielo nocturno tras el cristal sucio de una claraboya
             CreatureSkin = Lit("CreatureSkin", "creature_skin", new Color(0.40f, 0.335f, 0.325f), 0.5f);
             CreatureMouth = Plain("CreatureMouth", new Color(0.26f, 0.045f, 0.04f), 0.88f);
             CreatureClaw = Plain("CreatureClaw", new Color(0.19f, 0.165f, 0.12f), 0.65f);
@@ -202,6 +207,7 @@ namespace SomethingWaits.DebugTools.Editor
             Spark.renderQueue = (int)RenderQueue.Transparent;
             EditorUtility.SetDirty(Spark);
             Water = Transparent("Water", new Color(0.10f, 0.20f, 0.18f, 0.55f));
+            Rain = Transparent("Rain", new Color(0.82f, 0.88f, 0.96f, 0.5f));
 
             GlowCyan = Glow("GlowCyan", new Color(0.35f, 2.2f, 2.8f));
         }

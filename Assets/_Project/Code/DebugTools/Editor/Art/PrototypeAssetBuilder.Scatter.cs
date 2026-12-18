@@ -51,7 +51,7 @@ namespace SomethingWaits.DebugTools.Editor
             }
         }
 
-        private static void BuildItemScatter(NetworkPickup[] items)
+        private static ScatterZone[] LabScatterZones()
         {
             var t0Roles = MissionItemRole.RedKeycard | MissionItemRole.AnyTool | MissionItemRole.Battery;
             var t1SecurityRoles = MissionItemRole.AnyTool | MissionItemRole.BlackKeycard | MissionItemRole.Credential | MissionItemRole.Battery;
@@ -59,7 +59,7 @@ namespace SomethingWaits.DebugTools.Editor
             var finalRoles = MissionItemRole.Fuse | MissionItemRole.Battery;
 
             // Contención y extracción no: sin energía no se puede entrar.
-            var zones = new[]
+            return new[]
             {
                 // Planta baja - Tier 0
                 new ScatterZone("Seguridad", -5.8f, 5.8f, -20.8f, -14.2f, easy: true, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
@@ -72,6 +72,7 @@ namespace SomethingWaits.DebugTools.Editor
                 new ScatterZone("Dormitorios", -19.8f, -6.2f, -14.8f, -6.2f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
                 new ScatterZone("Bombas", 16.2f, 29.8f, -13.8f, -1.2f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
                 new ScatterZone("Archivo", 16.2f, 29.8f, -0.8f, 9.8f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+                new ScatterZone("Muelle", DockX0 + 0.2f, DockX1 - 0.2f, DockZ0 + 0.2f, DockZ1 - 0.2f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
 
                 // Planta baja - Tier 1 (cerraduras por tarjeta roja / herramientas)
                 new ScatterZone("Despacho", -19.8f, -13.2f, 5.2f, 11.8f, locked: true, requiredAccess: MissionAccessFlags.Crowbar, allowedRoles: t1ToolRoles),
@@ -88,8 +89,27 @@ namespace SomethingWaits.DebugTools.Editor
                 // Planta alta - Tier 1 (Tarjeta roja) y Zona final (Tarjeta negra + Credencial)
                 new ScatterZone("Observacion", 6.2f, 17.8f, -3.8f, 9.8f, Upper, locked: true, requiredAccess: MissionAccessFlags.RedKeycard, allowedRoles: t1SecurityRoles),
                 new ScatterZone("Subestacion", -3.8f, 5.8f, 2.2f, 14.8f, Upper, locked: true, requiredAccess: MissionAccessFlags.RedKeycard, allowedRoles: t1SecurityRoles),
+                new ScatterZone("Muestras", 30.2f, SamplesEastX - 0.2f, SamplesZ0 + 0.2f, -0.2f, Upper, locked: true, requiredAccess: MissionAccessFlags.BlueKeycard, allowedRoles: t0Roles), // D-20: tarjeta azul
+                new ScatterZone("Entreplanta", DockX0 + 0.2f, MezzX1 - 0.2f, MezzZ0 + 0.2f, MezzZ1 - 0.2f, Upper, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
                 new ScatterZone("Direccion", 22.2f, 29.8f, 3.2f, 9.8f, Upper, locked: true, requiredAccess: MissionAccessFlags.FinalZone, allowedRoles: finalRoles),
+
+                // D-20: salas con puerta de tarjeta de color (recortadas de la zona que las rodea).
+                new ScatterZone("OficinaMuelle", DockX0 + 0.2f, 43.8f, 14.2f, DockZ1 - 0.2f, locked: true, requiredAccess: MissionAccessFlags.GreenKeycard, allowedRoles: t0Roles),
+                new ScatterZone("CasetaEntreplanta", DockX0 + 0.2f, BoothX - 0.2f, BoothZ + 0.2f, MezzZ1 - 0.2f, Upper, locked: true, requiredAccess: MissionAccessFlags.GreenKeycard, allowedRoles: t0Roles),
             };
+        }
+
+        /// <summary>Partes de una zona que son otra sala con su propia puerta (D-20).</summary>
+        private static bool Carved(string zone, float x, float z) => zone switch
+        {
+            "Muelle" => x < 44f && z > 14f,
+            "Entreplanta" => x < BoothX && z > BoothZ,
+            _ => false,
+        };
+
+        private static void BuildItemScatter(NetworkPickup[] items)
+        {
+            var zones = LabScatterZones();
 
             // Las colisiones de los muebles son cajas; para apoyar un objeto hace falta la forma que se ve.
             var probes = BuildProbes();
@@ -101,7 +121,7 @@ namespace SomethingWaits.DebugTools.Editor
                 var low = new List<Vector3>();
                 for (float x = zone.Area.xMin + 0.2f; x < zone.Area.xMax; x += 0.22f)
                     for (float z = zone.Area.yMin + 0.2f; z < zone.Area.yMax; z += 0.22f)
-                        if (Rests(x, z, zone.Floor, out var at)) (at.y - zone.Floor > 0.3f ? raised : low).Add(at);
+                        if (!Carved(zone.Name, x, z) && Rests(x, z, zone.Floor, out var at)) (at.y - zone.Floor > 0.3f ? raised : low).Add(at);
                 var chosen = Spread(raised, 7, 0.9f);
                 chosen.AddRange(Spread(low, chosen.Count < 5 ? 5 : 3, 1.6f));
                 if (chosen.Count < 3) Debug.LogWarning($"[PrototypeAssetBuilder] Pocos sitios para objetos en {zone.Name}: {chosen.Count}");
@@ -124,12 +144,14 @@ namespace SomethingWaits.DebugTools.Editor
                 }
             }
             Object.DestroyImmediate(probes.gameObject);
+            spots.AddRange(ContainerSpots(zones.ToDictionary(z => z.Name)));
 
             var layoutConfig = GetOrCreate<MissionLayoutConfig>(MissionLayoutConfigPath);
             EditorUtility.SetDirty(layoutConfig);
 
             var scatter = new GameObject("Reparto").AddComponent<ItemScatter>();
             SetArray(scatter, "items", items);
+            SetStrings(scatter, "favoredZones", "Muelle"); // D-19: el ala grande siempre tiene algo que encontrar
             SetRef(scatter, "layoutConfig", layoutConfig);
             SetProperty(scatter, "spots", p =>
             {

@@ -228,7 +228,7 @@ namespace SomethingWaits.Tests.PlayMode
             bag.ServerUseSlot(slot);
             yield return Frames(3);
             Assert.IsTrue(torch.IsOn);
-            Assert.That(torch.Settings.DurationSeconds, Is.InRange(720f, 900f));
+            Assert.That(torch.Settings.DurationSeconds, Is.InRange(240f, 360f));
         }
     }
 }

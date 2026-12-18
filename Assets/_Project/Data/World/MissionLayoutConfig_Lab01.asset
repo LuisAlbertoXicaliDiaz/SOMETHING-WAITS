@@ -24,5 +24,18 @@ MonoBehaviour:
     Access: 5
   unusedSpots:
   - Bombas_04
+  byDifficulty:
+  - Fuses: 1
+    YellowRequired: 0
+    BlackKeyInSafe: 0
+  - Fuses: 2
+    YellowRequired: 1
+    BlackKeyInSafe: 0
+  - Fuses: 2
+    YellowRequired: 1
+    BlackKeyInSafe: 1
+  - Fuses: 2
+    YellowRequired: 1
+    BlackKeyInSafe: 1
   fallbackItemSpotIndices: 
   fallbackGeneratorIndices: 

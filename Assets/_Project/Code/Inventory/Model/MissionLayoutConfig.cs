@@ -53,6 +53,37 @@ namespace SomethingWaits.Inventory
             return declared;
         }
 
+        /// <summary>Lo que pide cada dificultad (D-20). Índice = <see cref="MatchDifficulty"/>.</summary>
+        [Serializable]
+        public struct DifficultyItems
+        {
+            [Tooltip("Fusibles que pide el panel central. El segundo aparece en un cuadro eléctrico (tarjeta amarilla).")]
+            [Min(1)] public int Fuses;
+            [Tooltip("La tarjeta amarilla es obligatoria. Sin ella solo hace falta un fusible.")]
+            public bool YellowRequired;
+            [Tooltip("La tarjeta negra está en la caja fuerte: hace falta la nota con el código.")]
+            public bool BlackKeyInSafe;
+        }
+
+        [Header("Objetos según la dificultad (D-20): Fácil, Normal, Difícil, Pesadilla")]
+        [SerializeField] private DifficultyItems[] byDifficulty =
+        {
+            new() { Fuses = 1, YellowRequired = false, BlackKeyInSafe = false },
+            new() { Fuses = 2, YellowRequired = true, BlackKeyInSafe = false },
+            new() { Fuses = 2, YellowRequired = true, BlackKeyInSafe = true },
+            new() { Fuses = 2, YellowRequired = true, BlackKeyInSafe = true },
+        };
+
+        public static DifficultyItems DefaultItems(MatchDifficulty difficulty) => difficulty switch
+        {
+            MatchDifficulty.Facil => new DifficultyItems { Fuses = 1 },
+            MatchDifficulty.Normal => new DifficultyItems { Fuses = 2, YellowRequired = true },
+            _ => new DifficultyItems { Fuses = 2, YellowRequired = true, BlackKeyInSafe = true },
+        };
+
+        public DifficultyItems ItemsFor(MatchDifficulty difficulty) =>
+            byDifficulty != null && (int)difficulty < byDifficulty.Length ? byDifficulty[(int)difficulty] : DefaultItems(difficulty);
+
         [Header("Distribución de respaldo (opcional)")]
         [Tooltip("Índices de punto de respaldo por objeto (mismo orden que ItemScatter.items). Vacío = sin respaldo.")]
         [SerializeField] private int[] fallbackItemSpotIndices = Array.Empty<int>();

@@ -57,6 +57,12 @@ namespace SomethingWaits.Tests.PlayMode
             ("U_observacion", new Vector3(13.2f, 4f, 1.8f), -60f), ("U_observacion_cama", new Vector3(7.2f, 4f, 2.6f), 50f), ("U_observacion_cabina", new Vector3(17.2f, 4f, 0.4f), -100f),
             ("K_escalera", new Vector3(-15.4f, 0f, 13.1f), -90f), ("S_escalera_noroeste", new Vector3(-21.4f, 0f, 12.9f), -35f), ("U_galeria", new Vector3(-18.6f, 4f, 13.4f), 92f), ("U_subestacion", new Vector3(4.6f, 4f, 4.2f), -40f), ("U_subestacion_fondo", new Vector3(-2.8f, 4f, 13.4f), 130f),
             ("U_nido", new Vector3(22.8f, 4f, -6.6f), 80f), ("U_nido_puerta", new Vector3(26f, 4f, -13f), 5f), ("U_cruce", new Vector3(22.8f, 4f, 0.6f), 88f), ("U_direccion", new Vector3(26f, 4f, 3.8f), 10f),
+            ("M_pasillo_bombas", new Vector3(30.8f, 0f, -7.75f), 90f), ("M_pasillo_taller", new Vector3(20f, 0f, -23f), 180f), ("M_pasillo_sur", new Vector3(21f, 0f, -27f), 90f),
+            ("M_nave", new Vector3(37.2f, 0f, -7.2f), 70f), ("M_pasillos", new Vector3(51f, 0f, -5f), 0f), ("M_andenes", new Vector3(44f, 0f, -24f), 110f),
+            ("M_oficina", new Vector3(41.5f, 0f, 12.6f), -20f), ("M_grua", new Vector3(62f, 0f, 2f), -40f),
+            ("U_muestras", new Vector3(34.4f, 4f, -0.6f), 200f), ("U_muestras_nido", new Vector3(30.8f, 4f, -12.7f), 60f),
+            ("U_entreplanta", new Vector3(36.6f, 4f, 1.5f), 120f), ("U_caseta", new Vector3(40.4f, 4f, 2f), -20f),
+            ("M_bajo_entreplanta", new Vector3(40.2f, 0f, -12.5f), 0f),
         };
 
         /// <summary>Todo el mapa visto sin techo, para comprobar la distribución.</summary>
@@ -118,6 +124,88 @@ namespace SomethingWaits.Tests.PlayMode
                 player.transform.rotation = Quaternion.identity;
                 yield return Frames(25);
                 Save($"contorno_{away:0}m");
+            }
+        }
+
+        /// <summary>D-20: los objetos nuevos de cerca, uno a uno, sobre la mesa del laboratorio y en la mano.</summary>
+        [UnityTest]
+        public IEnumerator CaptureNewItemsUpClose()
+        {
+            var fill = new GameObject("Relleno").AddComponent<Light>();
+            fill.type = LightType.Point;
+            fill.range = 3f;
+            fill.intensity = 1.6f;
+            fill.shadows = LightShadows.None;
+            var roles = new[] { SomethingWaits.World.MissionItemRole.BlueKeycard, SomethingWaits.World.MissionItemRole.GreenKeycard, SomethingWaits.World.MissionItemRole.YellowKeycard,
+                SomethingWaits.World.MissionItemRole.BoltCutter, SomethingWaits.World.MissionItemRole.Vial, SomethingWaits.World.MissionItemRole.Crank, SomethingWaits.World.MissionItemRole.CodeNote };
+            var items = Object.FindObjectsByType<SomethingWaits.Inventory.NetworkPickup>();
+            foreach (var p in items) p.ServerSetPlace(new Vector3(0f, -50f, 0f));
+            var spot = new Vector3(-0.2f, 0.9f, -6f);
+            foreach (var role in roles)
+            {
+                var item = System.Array.Find(items, p => p.InitialRole == role);
+                Assert.IsNotNull(item, role.ToString());
+                item.ServerSetPlace(spot);
+                yield return TeleportLocal(new Vector3(-0.2f, 0.05f, -6.75f));
+                player.transform.rotation = Quaternion.identity;
+                yield return Frames(20);
+                fill.transform.position = spot + new Vector3(0.25f, 0.45f, -0.35f);
+                view.transform.position = spot + new Vector3(0.12f, 0.30f, -0.34f);
+                view.transform.rotation = Quaternion.LookRotation(spot + Vector3.up * 0.03f - view.transform.position);
+                float fov = view.fieldOfView;
+                view.fieldOfView = role == SomethingWaits.World.MissionItemRole.BoltCutter ? 70f : 34f;
+                Save($"objeto_{role}");
+                view.fieldOfView = fov;
+                item.ServerSetPlace(new Vector3(0f, -50f, 0f));
+            }
+        }
+
+        /// <summary>D-20: cada mueble que se abre, de frente, cerrado y abierto; y las puertas de color, la persiana y el escáner.</summary>
+        [UnityTest]
+        public IEnumerator CaptureEveryContainerClosedAndOpen()
+        {
+            yield return RestoreMissionPower();
+            var fill = new GameObject("Relleno").AddComponent<Light>(); // solo para ver bien la captura
+            fill.type = LightType.Point;
+            fill.range = 6f;
+            fill.intensity = 2.2f;
+            fill.shadows = LightShadows.None;
+            fill.transform.SetParent(view.transform, false);
+            fill.transform.localPosition = new Vector3(0.4f, 0.3f, 0f);
+            foreach (var c in Object.FindObjectsByType<SomethingWaits.World.NetworkContainer>())
+            {
+                var t = c.transform;
+                float floor = t.position.y < 2f ? 0f : 4f;
+                var stand = t.position + t.forward * 1.5f + t.right * 0.35f;
+                stand.y = floor + 0.05f;
+                yield return TeleportLocal(stand);
+                player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(t.position - stand, Vector3.up));
+                yield return Frames(25);
+                var look = c.Inside + Vector3.up * 0.25f;
+                view.transform.rotation = Quaternion.LookRotation(look - view.transform.position);
+                Save("mueble_" + c.name + "_cerrado");
+                c.ServerSetLocked(false);
+                c.ServerSetOpen(true);
+                yield return Frames(70);
+                view.transform.rotation = Quaternion.LookRotation(look - view.transform.position);
+                Save("mueble_" + c.name + "_abierto");
+            }
+            foreach (var name in new[] { "Puerta_Alta_Muestras_Rellano", "Puerta_Alta_Muestras_Nido", "Puerta_Oficina_Muelle", "Puerta_Alta_Caseta_Entreplanta", "Persiana_Escalera_Este-Muelle", "Puerta_Muelle_Bombas", "Escaner_Muestras" })
+            {
+                var go = GameObject.Find(name);
+                Assert.IsNotNull(go, name);
+                var r = go.GetComponentInChildren<Renderer>();
+                var center = r != null ? r.bounds.center : go.transform.position;
+                float floor = center.y < 3f ? 0f : 4f;
+                foreach (float side in new[] { 1f, -1f })
+                {
+                    var stand = center + go.transform.forward * (2.2f * side) + go.transform.right * 0.3f;
+                    stand.y = floor + 0.05f;
+                    yield return TeleportLocal(stand);
+                    player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(center - stand, Vector3.up));
+                    yield return Frames(25);
+                    Save($"d20_{name}_{(side > 0 ? "a" : "b")}");
+                }
             }
         }
 

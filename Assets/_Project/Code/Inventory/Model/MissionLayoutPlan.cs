@@ -50,14 +50,20 @@ namespace SomethingWaits.Inventory
         public readonly MissionItemRole Role;
         public readonly bool Mandatory;
         public readonly MissionAccessFlags GrantsAccess;
+        /// <summary>Solo en sitios cuya superficie empieza así (p. ej. «Contenedor», «Nevera»). Vacío = cualquiera (D-20).</summary>
+        public readonly string Surface;
 
-        public MissionItemSpec(int itemIndex, MissionItemRole role, bool mandatory, MissionAccessFlags grantsAccess)
+        public MissionItemSpec(int itemIndex, MissionItemRole role, bool mandatory, MissionAccessFlags grantsAccess, string surface = null)
         {
             ItemIndex = itemIndex;
             Role = role;
             Mandatory = mandatory;
             GrantsAccess = grantsAccess;
+            Surface = surface ?? string.Empty;
         }
+
+        public bool Fits(in SpotCandidate spot) =>
+            (spot.AllowedRoles & Role) != 0 && (Surface.Length == 0 || (spot.Surface ?? string.Empty).StartsWith(Surface, StringComparison.OrdinalIgnoreCase));
 
         public static MissionAccessFlags DefaultGrants(MissionItemRole role) => role switch
         {
@@ -67,6 +73,12 @@ namespace SomethingWaits.Inventory
             MissionItemRole.BlackKeycard => MissionAccessFlags.BlackKeycard,
             MissionItemRole.Credential => MissionAccessFlags.Credential,
             MissionItemRole.Fuse => MissionAccessFlags.FuseInstalled,
+            MissionItemRole.BlueKeycard => MissionAccessFlags.BlueKeycard,
+            MissionItemRole.GreenKeycard => MissionAccessFlags.GreenKeycard,
+            MissionItemRole.YellowKeycard => MissionAccessFlags.YellowKeycard,
+            MissionItemRole.BoltCutter => MissionAccessFlags.BoltCutter,
+            MissionItemRole.CodeNote => MissionAccessFlags.SafeCode,
+            MissionItemRole.Crank => MissionAccessFlags.Crank,
             _ => MissionAccessFlags.None,
         };
     }
@@ -83,6 +95,8 @@ namespace SomethingWaits.Inventory
         public bool PreferMultiFloorGenerators;
         public bool RequireDistinctCredentialZones;
         public bool RequireFuseInFinalZone;
+        /// <summary>Zonas grandes que no deben quedarse vacías: cada una recibe al menos un objeto opcional si hay sitio libre.</summary>
+        public string[] FavoredZones;
 
         public static MissionLayoutRules Default => new()
         {
@@ -273,20 +287,20 @@ namespace SomethingWaits.Inventory
                 }
 
                 var spot = spots[spotIndex];
-                if ((spot.AllowedRoles & item.Role) == 0)
+                if (!item.Fits(spot))
                 {
-                    error = $"El punto {spot.Id} no admite el rol {item.Role}.";
+                    error = $"El punto {spot.Id} ({spot.Surface}) no admite el rol {item.Role}.";
                     return false;
                 }
 
-                if (item.Role == MissionItemRole.Fuse)
+                if (item.Role == MissionItemRole.Fuse && item.Surface.Length == 0)
                 {
                     if (spot.NearFuseSocket)
                     {
                         error = "El fusible no puede aparecer junto al propio zócalo del fusible.";
                         return false;
                     }
-                    if (rules.RequireFuseInFinalZone && hasFinalZoneSpots && (spot.RequiredAccess & MissionAccessFlags.FinalZone) != MissionAccessFlags.FinalZone)
+                    if (item.Mandatory && rules.RequireFuseInFinalZone && hasFinalZoneSpots && (spot.RequiredAccess & MissionAccessFlags.FinalZone) != MissionAccessFlags.FinalZone)
                     {
                         error = "El fusible debe aparecer dentro de la zona final protegida por tarjeta negra y credencial.";
                         return false;
@@ -517,8 +531,33 @@ namespace SomethingWaits.Inventory
                 }
             }
 
+            // Zonas favorecidas: un objeto opcional (p. ej. una batería) en cada una, sin cambiar cuántos hay en total.
+            if (rules.FavoredZones != null)
+                foreach (string zone in rules.FavoredZones)
+                {
+                    if (string.IsNullOrEmpty(zone)) continue;
+                    bool covered = false;
+                    for (int i = 0; i < result.Length && !covered; i++)
+                        covered = result[i] >= 0 && string.Equals(spots[result[i]].Zone, zone, StringComparison.OrdinalIgnoreCase);
+                    if (covered) continue;
+                    foreach (int i in optionalOrder)
+                    {
+                        if (result[i] >= 0) continue;
+                        var free = new List<int>();
+                        for (int s = 0; s < spots.Count; s++)
+                            if (!usedSpots.Contains(s) && string.Equals(spots[s].Zone, zone, StringComparison.OrdinalIgnoreCase)
+                                && items[i].Fits(spots[s]) && (spots[s].RequiredAccess & ~unlockedSoFar) == MissionAccessFlags.None)
+                                free.Add(s);
+                        if (free.Count == 0) continue;
+                        result[i] = free[rng.Next(free.Count)];
+                        usedSpots.Add(result[i]);
+                        break;
+                    }
+                }
+
             foreach (int i in optionalOrder)
             {
+                if (result[i] >= 0) continue;
                 if (!TryPickSpot(items[i], spots, rules, hasFinalZoneSpots, unlockedSoFar, usedSpots, usedMandatoryZones, rng, out int pickedSpot))
                     continue;
                 result[i] = pickedSpot;
@@ -546,7 +585,7 @@ namespace SomethingWaits.Inventory
             {
                 if (usedSpots.Contains(s)) continue;
                 var spot = spots[s];
-                if ((spot.AllowedRoles & item.Role) == 0) continue;
+                if (!item.Fits(spot)) continue;
                 if (item.Mandatory && rules.RequireDistinctMandatoryZones && !string.IsNullOrEmpty(spot.Zone) && usedMandatoryZones.Contains(spot.Zone))
                     continue;
 
@@ -556,10 +595,10 @@ namespace SomethingWaits.Inventory
                 if (item.GrantsAccess != MissionAccessFlags.None && (spot.RequiredAccess & item.GrantsAccess) == item.GrantsAccess)
                     continue;
 
-                if (item.Role == MissionItemRole.Fuse)
+                if (item.Role == MissionItemRole.Fuse && item.Surface.Length == 0)
                 {
                     if (spot.NearFuseSocket) continue;
-                    if (rules.RequireFuseInFinalZone && hasFinalZoneSpots && (spot.RequiredAccess & MissionAccessFlags.FinalZone) != MissionAccessFlags.FinalZone)
+                    if (item.Mandatory && rules.RequireFuseInFinalZone && hasFinalZoneSpots && (spot.RequiredAccess & MissionAccessFlags.FinalZone) != MissionAccessFlags.FinalZone)
                         continue;
                 }
 
@@ -653,12 +692,18 @@ namespace SomethingWaits.Inventory
             return item.Role switch
             {
                 MissionItemRole.RedKeycard => 0,
-                MissionItemRole.Screwdriver => 1,
-                MissionItemRole.Crowbar => 2,
-                MissionItemRole.BlackKeycard => 3,
-                MissionItemRole.Credential => 4,
-                MissionItemRole.Fuse => 5,
-                _ => 10,
+                MissionItemRole.BlueKeycard => 1,
+                MissionItemRole.Screwdriver => 2,
+                MissionItemRole.Crowbar => 3,
+                MissionItemRole.BoltCutter => 4,
+                MissionItemRole.GreenKeycard => 5,
+                MissionItemRole.CodeNote => 6,
+                MissionItemRole.YellowKeycard => 7,
+                MissionItemRole.BlackKeycard => 8,
+                MissionItemRole.Credential => 9,
+                MissionItemRole.Fuse => 10,
+                MissionItemRole.Vial => 11,
+                _ => 20,
             };
         }
     }

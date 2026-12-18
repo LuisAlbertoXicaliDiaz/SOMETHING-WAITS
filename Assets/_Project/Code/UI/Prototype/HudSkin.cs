@@ -49,8 +49,25 @@ namespace SomethingWaits.UI
 
         // ---------------- Navegación de menú ----------------
         private static int menuFocus, menuIndex, menuCount, submitFrame = -1;
-        private static float nextRepeat;
-        private static int lastDirection;
+        private static float nextRepeat, nextRepeatX;
+        private static int lastDirection, lastDirectionX;
+        private static int gridStart = -1, gridCount, gridColumns = 1;
+
+        /// <summary>Izquierda/derecha de este fotograma (-1, 0, 1) cuando el foco no está en una cuadrícula: para los selectores «‹ ›».</summary>
+        public static int MenuHorizontal { get; private set; }
+        /// <summary>El último <see cref="MenuItem"/> dibujado tenía el foco.</summary>
+        public static bool LastItemFocused { get; private set; }
+
+        /// <summary>
+        /// Los elementos <paramref name="start"/>…start+count-1 del próximo menú forman una cuadrícula de <paramref name="columns"/> columnas:
+        /// arriba/abajo cambian de fila y izquierda/derecha de columna. Llamar antes de <see cref="BeginMenu"/> en cada dibujado.
+        /// </summary>
+        public static void MenuGrid(int start, int count, int columns)
+        {
+            gridStart = start;
+            gridCount = Mathf.Max(0, count);
+            gridColumns = Mathf.Max(1, columns);
+        }
         private static readonly float[] ItemBlend = new float[16];
         internal static int FocusIndex => menuFocus;
 
@@ -95,7 +112,49 @@ namespace SomethingWaits.UI
                 nextRepeat = now + (axisDirection == lastDirection ? 0.12f : 0.35f);
             }
             lastDirection = axisDirection;
-            if (direction != 0) menuFocus = (menuFocus + direction + menuCount) % menuCount;
+
+            float x = ControlInput.Navigate.x;
+            int axisX = x > 0.55f ? 1 : x < -0.55f ? -1 : 0, horizontal = 0;
+            if (axisX != 0 && (axisX != lastDirectionX || now >= nextRepeatX))
+            {
+                horizontal = axisX;
+                nextRepeatX = now + (axisX == lastDirectionX ? 0.16f : 0.35f);
+            }
+            lastDirectionX = axisX;
+
+            bool inGrid = gridStart >= 0 && menuFocus >= gridStart && menuFocus < gridStart + gridCount;
+            MenuHorizontal = inGrid ? 0 : horizontal;
+            menuFocus = MoveFocus(menuFocus, menuCount, gridStart, gridCount, gridColumns, direction, horizontal);
+            gridStart = -1; // la cuadrícula se declara en cada dibujado
+        }
+
+        /// <summary>
+        /// Siguiente foco de un menú vertical con una cuadrícula opcional (<paramref name="gridStart"/> &lt; 0: sin cuadrícula).
+        /// Dentro de la cuadrícula, arriba/abajo cambian de fila y izquierda/derecha de columna; fuera, izquierda/derecha no mueven el foco.
+        /// </summary>
+        public static int MoveFocus(int focus, int count, int gridStart, int gridCount, int columns, int vertical, int horizontal)
+        {
+            if (count <= 0) return 0;
+            bool grid = gridStart >= 0 && gridCount > 0 && gridStart + gridCount <= count;
+            columns = Mathf.Max(1, columns);
+            bool inGrid = grid && focus >= gridStart && focus < gridStart + gridCount;
+            if (inGrid && horizontal != 0)
+            {
+                int local = focus - gridStart, column = local % columns, target = local + horizontal;
+                if (column + horizontal >= 0 && column + horizontal < columns && target >= 0 && target < gridCount) focus = gridStart + target;
+            }
+            if (vertical == 0) return focus;
+            if (inGrid)
+            {
+                int local = focus - gridStart, target = local + vertical * columns;
+                focus = target < 0 ? gridStart - 1
+                    : target >= gridCount ? (local / columns < (gridCount - 1) / columns ? gridStart + gridCount - 1 : gridStart + gridCount)
+                    : gridStart + target;
+                return (focus + count) % count;
+            }
+            if (grid && vertical < 0 && focus == gridStart + gridCount)
+                return gridStart + (gridCount - 1) / columns * columns; // al subir, primera columna de la última fila
+            return (focus + vertical + count) % count;
         }
 
         public static void ResetFocus(int index = 0)
@@ -525,6 +584,7 @@ namespace SomethingWaits.UI
         {
             int index = menuIndex++;
             bool focused = menuCount > 0 && index == menuFocus;
+            LastItemFocused = focused;
             bool over = enabled && r.Contains(Event.current.mousePosition);
             bool pressed = over && Event.current.type == EventType.MouseDown;
             if (pressed) { menuFocus = index; focused = true; }

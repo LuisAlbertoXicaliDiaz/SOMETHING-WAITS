@@ -49,6 +49,9 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.AreEqual(SessionPhase.Lobby, session.Phase);
                 Assert.IsTrue(Mission.LayoutValid, $"Distribución inválida: {Mission.LayoutErrorMessage}");
                 Assert.AreEqual(3, Mission.GeneratorsRequired);
+                // Un fusible, como en Fácil: el panel de dos fusibles se prueba aparte (ContainerTests).
+                Mission.Generator.ServerSetFusesRequired(1);
+                yield return null;
 
                 PromptsMatchActions("al empezar");
                 yield return Use(new Vector3(2.5f, 0.05f, -25.6f), Mission.EntryConsole);
@@ -122,6 +125,16 @@ namespace SomethingWaits.Tests.PlayMode
                     yield return Use(NearInteractable(activeGens[i]), activeGens[i]);
                     Assert.IsFalse(activeGens[i].IsAvailable, "Arrancado, no ofrece nada");
                 }
+                // D-20: con la luz de vuelta falta analizar el vial; sin él, el ascensor no responde.
+                yield return Until(() => Mission.Stage == MissionStage.ScanSample, 8f);
+                Assert.IsTrue(Mission.IsPowered, "La luz ya ha vuelto");
+                Assert.IsFalse(Mission.Scanner.IsPowered, "Sin la muestra analizada no hay extracción");
+                DropNonObjectiveIfFull();
+                var vial = FindPickupByRole(MissionItemRole.Vial);
+                Assert.IsNotNull(vial, "Debe existir el vial");
+                yield return PickupItem(vial);
+                yield return Use(NearInteractable(Mission.Scanner), Mission.Scanner);
+                Assert.IsTrue(Mission.Scanner.IsScanned, "El escáner analiza el vial");
                 yield return Until(() => Mission.Stage == MissionStage.ActivateExtraction, 8f);
                 Assert.IsTrue(Mission.IsPowered, "La luz y la energía se restauran al activar los 3 generadores");
 
@@ -144,7 +157,7 @@ namespace SomethingWaits.Tests.PlayMode
                 CollectionAssert.AreEqual(new[]
                 {
                     MissionStage.FindRedKeycard, MissionStage.FindCredentials, MissionStage.FindFuse,
-                    MissionStage.DeliverFuse, MissionStage.ActivateGenerators, MissionStage.ActivateExtraction,
+                    MissionStage.DeliverFuse, MissionStage.ActivateGenerators, MissionStage.ScanSample, MissionStage.ActivateExtraction,
                     MissionStage.WaitForElevator, MissionStage.Gather, MissionStage.Completed,
                 }, changes);
             }
@@ -166,13 +179,8 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.Zero(nulls);
             Assert.GreaterOrEqual(candidates.Select(c => c.Zone).Distinct().Count(), 12, "Salas donde puede tocar un generador");
 
-            var itemSpecs = new List<MissionItemSpec>();
-            for (int i = 0; i < scatter.Items.Count; i++)
-            {
-                var p = scatter.Items[i];
-                var role = p.InitialRole;
-                itemSpecs.Add(new MissionItemSpec(i, role, (role & MissionItemRole.MandatoryRoles) != 0, MissionItemSpec.DefaultGrants(role)));
-            }
+            // D-20: lo mismo que pide el host en Normal (tarjetas de color en muebles, dos fusibles, vial...).
+            var itemSpecs = ItemScatter.SpecsFor(scatter.Items.Select(p => p.InitialRole).ToList(), MissionLayoutConfig.DefaultItems(MatchDifficulty.Normal), out _).ToList();
             var spotCandidates = scatter.Spots.Select((s, i) => new SpotCandidate(
                 string.IsNullOrEmpty(s.Id) ? $"{s.Zone}_{i}" : s.Id,
                 s.Zone, s.Floor, s.Surface, s.Position, scatter.AccessOf(s.Zone, s.RequiredAccess), s.AllowedRoles, s.NearGenerator)).ToList();
@@ -233,7 +241,7 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.AreEqual("Sin energía: arranca el generador", g.GetPrompt());
                 Assert.AreEqual(InteractionResult.MissingFuse, g.ServerTryInteract(LocalClientId), g.name);
             }
-            Mission.Generator.ServerInstallFuse();
+            for (int f = 0; f < 4 && !Mission.Generator.HasFuse; f++) Mission.Generator.ServerInstallFuse();
             foreach (var g in Mission.GeneratorCandidates) g.ServerEnableByExternalFuse();
             foreach (var g in Mission.GeneratorCandidates)
             {
@@ -292,7 +300,11 @@ namespace SomethingWaits.Tests.PlayMode
         public IEnumerator RealDoorsMatchTheAccessThePlanAssumes()
         {
             yield return WaitGrounded();
-            var area = new Rect(-21f, -33f, 58f, 63f);
+            // D-20: el cierre de cada mueble ya va en el acceso de su sitio; aquí se mira si se llega hasta él.
+            foreach (var box in NetworkContainer.All) box.ServerSetOpen(true);
+            yield return new WaitForSeconds(1.2f);
+            Physics.SyncTransforms();
+            var area = new Rect(-21f, -33f, 88f, 63f); // hasta x 67: incluye el muelle
             Vector3 spawn = new(0f, 0f, -28.4f), south = new(10.4f, 4f, -22.3f);
             var scatter = Object.FindAnyObjectByType<ItemScatter>();
             var places = scatter.Spots.Where(s => !scatter.IsUnused(s.Id)).Select(s => (s.Zone, s.Position, Access: scatter.AccessOf(s.Zone, s.RequiredAccess)))
@@ -323,7 +335,7 @@ namespace SomethingWaits.Tests.PlayMode
         public IEnumerator EveryZoneAndObjectIsReachable()
         {
             yield return WaitGrounded();
-            var area = new Rect(-21f, -33f, 58f, 63f);
+            var area = new Rect(-21f, -33f, 88f, 63f); // hasta x 67: incluye el muelle
             Vector3 spawn = new Vector3(0f, 0f, -28.4f);
             var open = new GridNavigator(area);
             var zones = new (string name, Vector3 at)[]
@@ -336,7 +348,12 @@ namespace SomethingWaits.Tests.PlayMode
             };
             foreach (var (name, at) in zones) Assert.IsTrue(open.CanReach(spawn, at, 0.6f), $"No se llega a la zona {name}");
             foreach (var target in Object.FindObjectsByType<NetworkInteractable>())
-                if (target is not NetworkDoor && target.transform.position.y < 1.9f) Assert.IsTrue(open.CanReach(spawn, target.transform.position, 1.6f), $"No se llega a {target.name}");
+                if (target is not NetworkDoor && target.transform.position.y < 1.9f)
+                {
+                    // Un mueble se usa desde su frente (D-20): la jaula es más honda que el margen.
+                    var at = target is NetworkContainer ? target.transform.position + target.transform.forward * 0.9f : target.transform.position;
+                    Assert.IsTrue(open.CanReach(spawn, at, 1.6f), $"No se llega a {target.name}");
+                }
 
             // Planta alta: se entra por cualquiera de las dos escaleras y se llega a todo.
             var above = new GridNavigator(area, null, 4f);
@@ -347,7 +364,7 @@ namespace SomethingWaits.Tests.PlayMode
             foreach (var (name, at) in new[] { ("Quirófano", new Vector3(27f, 4f, -18.2f)), ("Depósito", new Vector3(10.6f, 4f, -6f)), ("Observación", new Vector3(8.4f, 4f, 2.4f)), ("Nido", new Vector3(24.4f, 4f, -8.6f)), ("Dirección", new Vector3(25f, 4f, 5.4f)), ("Fondo", new Vector3(20f, 4f, 8f)) })
                 Assert.IsTrue(above.CanReach(south, at, 0.6f), $"No se llega a {name}");
             foreach (var target in Object.FindObjectsByType<NetworkInteractable>())
-                if (target is not NetworkDoor && target.transform.position.y > 3.9f) Assert.IsTrue(above.CanReach(south, target.transform.position, 1.6f), $"No se llega a {target.name}");
+                if (target is not NetworkDoor && target.transform.position.y > 3.9f) Assert.IsTrue(above.CanReach(south, target is NetworkContainer ? target.transform.position + target.transform.forward * 0.9f : target.transform.position, 1.6f), $"No se llega a {target.name}");
             Assert.IsFalse(new GridNavigator(area, d => !d.name.StartsWith("Puerta_Alta_Direccion"), 4f).CanReach(south, new Vector3(25f, 4f, 5.4f), 0.6f), "Dirección solo se abre con la llave");
 
             // Sin energía, contención está cerrada; el resto tiene rutas alternativas.

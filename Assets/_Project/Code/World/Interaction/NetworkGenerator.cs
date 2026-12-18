@@ -44,6 +44,11 @@ namespace SomethingWaits.World
         private readonly NetworkVariable<bool> fuseInstalled = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> candidateActive = new(true, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> fuseHubMode = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        // D-20: el panel central puede pedir más de un fusible (2 en Normal y Difícil).
+        private readonly NetworkVariable<int> fusesPlaced = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<int> fusesRequired = new(1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private int pendingFusesRequired;
+        private bool partialFuseJustPlaced;
         private bool hasPendingCandidateActive, pendingCandidateActive;
         private bool hasPendingFuseHubMode, pendingFuseHubMode;
         private bool pendingExternalFuse, pendingForcePowered;
@@ -57,6 +62,8 @@ namespace SomethingWaits.World
         public bool IsPowered => IsCandidateActive && state.Value == GeneratorState.Running;
         public float StartupSeconds => startupSeconds;
         public bool HasFuse => !requiresFuse || fuseInstalled.Value || pendingExternalFuse;
+        public int FusesPlaced => fusesPlaced.Value;
+        public int FusesRequired => Mathf.Max(1, fusesRequired.Value);
         public bool IsCandidateActive => !IsSpawned && hasPendingCandidateActive ? pendingCandidateActive : candidateActive.Value;
         public bool IsFuseHub => !IsSpawned && hasPendingFuseHubMode ? pendingFuseHubMode : fuseHubMode.Value;
         /// <summary>Se apunta a él si pulsar hace algo (colocar el fusible, arrancar, apagar) o, sin fusible, para avisar de que no hay energía.</summary>
@@ -105,6 +112,11 @@ namespace SomethingWaits.World
                     candidateActive.Value = pendingCandidateActive;
                     if (!pendingCandidateActive) state.Value = GeneratorState.Off;
                     hasPendingCandidateActive = false;
+                }
+                if (pendingFusesRequired > 0)
+                {
+                    fusesRequired.Value = pendingFusesRequired;
+                    pendingFusesRequired = 0;
                 }
                 if (pendingExternalFuse)
                 {
@@ -265,8 +277,23 @@ namespace SomethingWaits.World
         public void ServerInstallFuse()
         {
             if (!IsServer || fuseInstalled.Value) return;
+            fusesPlaced.Value++;
+            if (fusesPlaced.Value < FusesRequired)
+            {
+                partialFuseJustPlaced = true; // falta otro: se nota, pero aún no hay corriente
+                PlaySound(ProceduralSounds.Thunk);
+                return;
+            }
             fuseInstalled.Value = true;
             fuseJustInstalled = true;
+        }
+
+        /// <summary>Solo host, antes o después de aparecer: cuántos fusibles pide (según la dificultad).</summary>
+        public void ServerSetFusesRequired(int count)
+        {
+            count = Mathf.Max(1, count);
+            if (!IsSpawned) { pendingFusesRequired = count; return; }
+            if (IsServer) fusesRequired.Value = count;
         }
 
         private void OnStateChanged(GeneratorState previous, GeneratorState current)
@@ -321,16 +348,17 @@ namespace SomethingWaits.World
 
         protected override InteractionResult ServerCanInteract(ulong clientId) =>
             !candidateActive.Value ? InteractionResult.NotAllowed
-            : !HasFuse ? InteractionResult.MissingFuse
+            : !HasFuse ? (partialFuseJustPlaced ? InteractionResult.Ok : InteractionResult.MissingFuse)
             : fuseHubMode.Value && !fuseJustInstalled ? InteractionResult.Busy
             : state.Value == GeneratorState.Starting || (state.Value == GeneratorState.Running && !canTurnOff) ? InteractionResult.Busy
             : InteractionResult.Ok;
 
         protected override void ServerInteract(ulong clientId)
         {
-            if (fuseJustInstalled)
+            if (fuseJustInstalled || partialFuseJustPlaced)
             {
                 fuseJustInstalled = false;
+                partialFuseJustPlaced = false;
                 return;
             }
             if (state.Value == GeneratorState.Off)

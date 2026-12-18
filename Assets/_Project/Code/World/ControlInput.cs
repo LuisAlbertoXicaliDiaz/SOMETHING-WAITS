@@ -116,17 +116,13 @@ namespace SomethingWaits.World
 
         public static string ButtonFor(string action, DeviceKind device)
         {
-            bool ps = device == DeviceKind.PlayStation;
-            return action switch
-            {
-                "Interact" => ps ? "X" : "A", "Crouch" => ps ? "○" : "B",
-                "UseSelected" => ps ? "R2" : "RT", "Flashlight" => ps ? "△" : "Y",
-                "Battery" => ps ? "□" : "X", "Drop" => "↓", "Previous" => ps ? "L1" : "LB",
-                "Next" => ps ? "R1" : "RB", "Pause" => ps ? "Options" : "Menu",
-                "SpectatorPrevious" => ps ? "L1" : "LB", "Aim" => ps ? "L2" : "LT", "SpectatorNext" => ps ? "R1" : "RB",
-                _ => action,
-            };
+            // Sale de la distribución de mando elegida (Opciones → Controles): el icono siempre es el botón que de verdad lo hace.
+            string control = GamepadLayouts.ControlFor(action);
+            return control != null ? GamepadLayouts.LabelFor(control, device == DeviceKind.PlayStation) : action;
         }
+
+        /// <summary>Aceptar y volver en los menús: siempre el botón inferior y el derecho, sea cual sea la distribución.</summary>
+        public static string MenuButton(bool submit, DeviceKind device) => GamepadLayouts.LabelFor(submit ? "buttonSouth" : "buttonEast", device == DeviceKind.PlayStation);
 
         public static string Prompt(string action) => PromptFor(action, lastDevice);
 

@@ -34,32 +34,19 @@ namespace SomethingWaits.UI
                 case "Submit":
                     return device == ControlInput.DeviceKind.KeyboardMouse
                         ? "keyboard_enter_outline"
-                        : FromGamepadButton(ControlInput.ButtonFor("Interact", device), device);
+                        : FromGamepadButton(ControlInput.MenuButton(true, device), device);
                 case "Cancel":
                     return device == ControlInput.DeviceKind.KeyboardMouse
                         ? "keyboard_escape_outline"
-                        : FromGamepadButton(ControlInput.ButtonFor("Crouch", device), device);
+                        : FromGamepadButton(ControlInput.MenuButton(false, device), device);
                 case "Move":
-                    return device switch
-                    {
-                        ControlInput.DeviceKind.Xbox => "xbox_stick_l",
-                        ControlInput.DeviceKind.PlayStation => "playstation_stick_l",
-                        _ => "keyboard_w_outline",
-                    };
                 case "Look":
-                    return device switch
-                    {
-                        ControlInput.DeviceKind.Xbox => "xbox_stick_r",
-                        ControlInput.DeviceKind.PlayStation => "playstation_stick_r",
-                        _ => "mouse_move",
-                    };
+                    if (device == ControlInput.DeviceKind.KeyboardMouse) return action == "Move" ? "keyboard_w_outline" : "mouse_move";
+                    bool left = GamepadLayouts.ControlFor(action) == "leftStick"; // en la zurda se cambian
+                    return (device == ControlInput.DeviceKind.PlayStation ? "playstation_stick_" : "xbox_stick_") + (left ? "l" : "r");
                 case "Sprint":
-                    return device switch
-                    {
-                        ControlInput.DeviceKind.Xbox => "xbox_stick_l_press",
-                        ControlInput.DeviceKind.PlayStation => "playstation_button_l3_outline",
-                        _ => "keyboard_shift_outline",
-                    };
+                    return device == ControlInput.DeviceKind.KeyboardMouse ? "keyboard_shift_outline"
+                        : FromGamepadButton(ControlInput.ButtonFor("SprintToggle", device), device);
                 case "Navigate":
                     return device switch
                     {
@@ -98,6 +85,7 @@ namespace SomethingWaits.UI
                     "L2" => "playstation_trigger_l2_outline",
                     "R2" => "playstation_trigger_r2_outline",
                     "L3" => "playstation_button_l3_outline",
+                    "R3" => "playstation_stick_r",
                     "↓" => "playstation_dpad_down_outline",
                     "Options" => "playstation5_button_options_outline",
                     _ => null,
@@ -115,6 +103,7 @@ namespace SomethingWaits.UI
                 "LT" => "xbox_lt_outline",
                 "RT" => "xbox_rt_outline",
                 "L3" => "xbox_stick_l_press",
+                "R3" => "xbox_stick_r",
                 "↓" => "xbox_dpad_down_outline",
                 "Menu" => "xbox_button_menu_outline",
                 _ => null,
@@ -164,8 +153,8 @@ namespace SomethingWaits.UI
                 return;
             }
             // Respaldo legible si la textura no estuviese disponible.
-            string fallback = action == "Submit" ? (ControlInput.IsGamepad ? ControlInput.Button("Interact") : "Enter")
-                : action == "Cancel" ? (ControlInput.IsGamepad ? ControlInput.Button("Crouch") : "Esc")
+            string fallback = action == "Submit" ? (ControlInput.IsGamepad ? ControlInput.MenuButton(true, ControlInput.LastDevice) : "Enter")
+                : action == "Cancel" ? (ControlInput.IsGamepad ? ControlInput.MenuButton(false, ControlInput.LastDevice) : "Esc")
                 : ControlInput.Prompt(action);
             HudSkin.Rect(rect, new Color(0.04f, 0.05f, 0.06f, 0.85f * tint.a));
             HudSkin.Border(rect, Mathf.Max(1f, HudSkin.S(1f)), tint);

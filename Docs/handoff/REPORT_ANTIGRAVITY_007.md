@@ -1043,3 +1043,131 @@ Punto 9 de `gemini-mejoras.md`. La lógica del ascensor y de la misión no cambi
   - si alguien sale mientras se cierran: «Alguien ha salido: las puertas se vuelven a abrir», durante 3,5 s.
 - Pruebas: EditMode `ExtractionHudTests` (textos de cada momento); PlayMode `ElevatorReopensIfSomeoneStepsOut` comprueba ahora también la cuenta atrás replicada, el «se cierran en» y el aviso de reapertura. `LabMissionTests` 12/12.
 - **Sin probar**: en partida real con varios jugadores, y cómo se ve el aviso en pantalla (no hay foto del HUD).
+
+## 31. F4: todos los objetos para probar (Claude)
+
+Pedido del usuario (2026-12-15) para probar sin jugar la partida entera.
+- `DebugTools/Items/AllItemsCheat.cs`: F4 deja en el suelo, en un semicírculo delante del host, uno de cada objeto del catálogo (hoy 10). No atraviesa paredes; si hay un mueble, el objeto queda encima.
+- Solo el host (un cliente ve «F4 solo funciona en el host») y solo en el editor o en versiones de desarrollo (`Debug.isDebugBuild`): no existe en la versión final. Se instala sola al cargar; no toca escenas ni prefabs.
+- `PlayerInventory.ServerSpawnItemAt` (solo host) para dejar un objeto en un sitio.
+- Prueba PlayMode `AllItemsCheatTests`: 1/1. README actualizado.
+
+## 32. Contorno en todos los objetos (Claude, 2026-12-15)
+
+Pedido del usuario: el contorno ya no se limita a los seis objetos de la misión. Cambia lo decidido en §10 («No las baterías»).
+- `NetworkPickup.ShowModel` añade `ItemOutline` a cualquier objeto del suelo: baterías, linternas, lanzadardos, mono de cuerda, etc. Mismo material, misma distancia (entero hasta 2,5 m, desaparece a 4 m) y sigue sin verse a través de paredes.
+- El mono lanzado (`NetworkDecoy`) no es un objeto del suelo y no lleva contorno.
+- Pruebas PlayMode `ItemOutlineTests` (ahora `EveryPickupHasAnOutline`), `AllItemsCheatTests` (comprueba los 10 tipos) e `InventoryTests`: 11/11.
+
+## 33. Batería de la linterna: 5 minutos (Claude, 2026-12-15)
+
+Pedido del usuario: con 13 minutos duraba toda la partida sin recargar.
+- `FlashlightSettings_Prototype.asset`: `DurationSeconds` 780 → 300 (5 min encendida). Recarga igual (3 s, batería completa).
+- Contradice el handoff 004 §15 (12-15 min) y `PHASE3_GAMEPLAY.md` §4.4, que se actualizó. Las pruebas que exigían 720-900 s ahora exigen 240-360 s.
+
+## 34. Sustos con gestos (Claude, 2026-12-17)
+
+Pedido del usuario: las caras de los sustos se veían estáticas (llegaban, abrían la boca y se quedaban así).
+- `CreatureJumpscare` añade gestos comunes: `Twitch` (tic de ida y vuelta), `Snap` (paso seco), `Bites` (mordiscos), `Stutter` (movimiento a saltos) y `Breath`.
+- Cada criatura los usa a su manera en `ShowFace`, sin cambiar duración, distancias ni sonidos:
+  - Residente: tic de cabeza, sacudida mientras brama, se echa hacia ti dos veces y la mandíbula muerde.
+  - Huésped: la cabeza chasquea hacia el otro lado a mitad del ladeo, cabeceos, y la mandíbula cae un trozo más al final.
+  - Cabrío: bala sacudiendo la cabeza y la echa hacia atrás de golpe; la boca abre y cierra con el balido.
+  - Trepador: se mueve a saltos (como si faltaran fotogramas), el cuello cruje dos veces y la boca muerde.
+  - Observador: ladea la cabeza con curiosidad, gira de un tic, y la cara abierta aletea.
+  - Rastreador: sacude la cabeza como un perro con una presa, muerde el aire y abre del todo al final.
+- Sin huesos nuevos: ojos y párpados no se mueven (los modelos no los tienen; haría falta regenerar los prefabs).
+- Pruebas PlayMode `CapturePoses|CaptureJumpscare|JumpscareCameraTests|HidingTests`: 16/16. Las capturas (`BuildLogs/Captures/*_susto_*`) muestran la cara en encuadre en todos los momentos. Falta verlo en movimiento en el juego.
+
+## 35. Muelle de carga, primera ala de D-19 (Claude, 2026-12-17)
+
+Pedido del usuario: un mapa más grande para 6 jugadores (plano en `Docs/PROPUESTA_MAPA_6_JUGADORES.md`, aprobado con un cambio: todo abierto siempre, aunque juegue una sola persona).
+- `PrototypeAssetBuilder.Dock.cs` (nuevo): nave de 30 × 54 m y 7 m de alto al este (x 36…66, z −32…22), unos 1.600 m².
+  - Cuatro filas de estanterías de palés de 4,4 m con un pasillo transversal en medio, para poder rodear a una criatura. Tapan la vista como paredes, con huecos al azar.
+  - Oficina de envíos acristalada (noroeste), andenes con persianas bajadas (sureste), carretilla, palés, grúa puente y tres claraboyas.
+  - Dos entradas, sin cerraduras: un pasillo desde la sala de bombas (puerta nueva en su pared este) y otro desde el taller (puerta nueva en su pared sur). Se puede dar la vuelta bombas → muelle → taller sin volver por el laboratorio.
+  - Luces: 6 lámparas colgadas (alcance 14 m, solo con energía), lámpara en la oficina y en los pasillos, 3 luces de emergencia rojas sin energía y luz de luna fría en las claraboyas.
+  - 4 escondites (2 taquillas, 2 contenedores), 10 sitios de reparto de objetos, 2 sitios posibles de consola de generador, 14 puntos de ronda, 2 de aparición, un charco y un plano de pared.
+- Navegación: los límites del horneado llegan ahora a x 67. Encima de las estanterías, de la grúa y de la oficina no hay suelo navegable.
+- Plano del juego: `plan_baja.png` se regeneró con el muelle (límites x −27…67) y `FloorPlan` usa la escala nueva. El cartel `sign_muelle` es nuevo.
+- `CeilingLamp` acepta un alcance opcional (por defecto 8 m, como antes). Hay un material nuevo, `GlowMoon`.
+- Pruebas nuevas `DockTests` (3): se llega desde Seguridad, por cada entrada y dando la vuelta; puertas, escondites, rondas, consola y plano existen; no hay suelo navegable encima de las estanterías.
+- Se corrigieron dos pruebas:
+  - `NotesAndWorkshopTests`: espera 5 planos de pared.
+  - `HidingInFrontOfItDoesNotWork`: miraba la cabeza a los 0,43 s, antes de que acabe el negro del susto (0,46 s desde f7aaa4d). Pasaba o fallaba según la velocidad de los fotogramas. Ahora espera a esas constantes.
+- La batería PlayMode completa dio 223/235 (8 fallos, 4 omitidas). Se arreglaron los del muelle:
+  - La rejilla de alcance de `LabMissionTests` y `AutoplayBot` llegaba solo a x 37. Ahora llega a x 67.
+  - `CreatureTests` daba por cerrado todo el noreste (invernadero). Ahora excluye el muelle.
+  - `Puerta_Muelle_Taller` abre 90° en vez de 100°, porque chocaba con la pared del pasillo.
+  - Las 9 pruebas afectadas pasan. `TheTorchDrivesItAway` (8,993 m frente a 9) pasó al repetirla.
+- Sin resolver, y no viene del muelle (falla igual con el laboratorio regenerado sin él): `TheBlowIsQuickButFair(*, AndandoYCorre)`. f925b4f hizo la embestida más rápida que correr (6,2 m/s, 85 % del aviso, alcance 2,9 m; su nota dice que retroceder no basta para librarse), pero la prueba sigue exigiendo que quien anda y echa a correr se libre. Decide el usuario cuál manda.
+- Pendiente:
+  - Probarlo en el juego: escala, si da miedo o solo cansa, cuánto se tarda en cruzarlo y si las criaturas lo patrullan bien.
+  - Sin energía, la luz de luna apenas se nota.
+  - Siguientes alas: Bioterio y Sótano, después de la prueba del usuario.
+
+## 36. Arreglos pedidos tras probar el Muelle (2026-12-17, sin commit)
+
+- **Depósito de la planta alta roto:** la sala era una sola malla de 175.000 vértices y se dibujaba mal en el juego. Ahora son cinco piezas (`Alta_Deposito_*`) y se ve bien.
+- **Objetos en el Muelle:** se añaden las «zonas favorecidas» (`ItemScatter.favoredZones`, `MissionLayoutRules.FavoredZones`, `DecoyPlan`). El Muelle siempre recibe un objeto opcional y un señuelo, sin aumentar el total de objetos.
+- **Luz y decoración del Muelle:**
+  - más alcance en las lámparas colgadas y claraboyas con luz de luna;
+  - un contenedor abierto, palés envueltos, una transpaleta, una oficina más completa, una estantería caída con un cuerpo, una lona y extintores.
+- **Mando en el menú de crear partida:**
+  - las criaturas forman una cuadrícula de 2 columnas (`HudSkin.MenuGrid`/`MoveFocus`);
+  - izquierda/derecha cambia el personaje y la dificultad.
+- **Distribuciones del mando** (`World/GamepadLayouts.cs`, en Opciones › Controles):
+  - las cuatro distribuciones son Clásica, Táctica, Gatillos invertidos y Zurda;
+  - solo cambian los enlaces del mando y la elección se guarda en `sw.padLayout`;
+  - los textos e iconos de los botones salen de la distribución activa;
+  - aceptar y volver siguen siempre en A/B (Cruz/Círculo en PlayStation).
+- **Planta alta ampliada:**
+  - **Muestras** (x 30…36, z -14…0): se entra desde el ala técnica y desde el rellano de la escalera este. Tiene tanques de especímenes, una mesa de laboratorio y una taquilla para esconderse.
+  - **Entreplanta del Muelle:** rejilla a 4 m sobre la franja oeste de la nave, con una caseta de cristal, una taquilla y una escalera propia hasta la nave.
+  - Ambas tienen zonas de reparto, puntos de ronda, carteles y aparecen en el plano de la planta alta.
+- **Pruebas:**
+  - Ejecutadas: EditMode, 297/297.
+  - Ejecutadas: PlayMode de mapa, misión, escondites y notas, 37/37, más la nueva `TheUpperFloorExtensionConnectsTheNestTheLandingAndTheDock`.
+  - `UpperFloorTests.EverySpotIs…` ahora aparta también los señuelos.
+  - Se corrigió un palé que tapaba la vista del `Contenedor_Muelle_1`.
+- **Sin probar:**
+  - con mando real y en partida;
+  - la batería PlayMode completa (unos 45 minutos);
+  - sigue pendiente la decisión sobre la embestida (`TheBlowIsQuickButFair`, §35).
+
+## 37. D-20: muebles, tarjetas de color, objetos nuevos y cinemáticas (Claude, 2026-12-17, sin commit)
+
+- **Muebles** (`NetworkContainer`, `PrototypeAssetBuilder.Containers.cs`):
+  - 31 muebles que se abren, colocados solos contra paredes libres;
+  - unos se abren libres y otros con tarjeta azul, verde o amarilla, palanca, cizalla o código (`KeyLock`, `CodeLock`);
+  - abrir hace ruido;
+  - lo que hay dentro no se apunta ni se coge hasta abrir (`NetworkContainer.Hides`).
+- **Puertas:**
+  - azules en Muestras y verdes en la oficina del Muelle y la caseta;
+  - cadena en Muelle–Bombas (se corta con la cizalla);
+  - persiana con manivela entre la escalera este y el Muelle (`NetworkDoor.rollUp`).
+- **Objetos nuevos:**
+  - tarjetas azul, verde y amarilla, cizalla, vial, manivela y nota con código;
+  - modelos detallados hechos en código (`BuildD20ItemModels`).
+- **Misión:**
+  - segundo fusible (`NetworkGenerator.fusesRequired`);
+  - etapa `ScanSample` con `NetworkScanner` en Dirección;
+  - código de la caja fuerte distinto en cada partida (`SafeCombination`);
+  - reparto por superficie y por dificultad (`MissionItemSpec.Surface`, `MissionLayoutConfig.ItemsFor`).
+- **Cinemáticas:**
+  - inicial (`IntroCamera`/`IntroHud`): unos 24 s de cámaras de vigilancia y radio en subtítulos, el grupo ante la compuerta y el avance por el pasillo con la criatura cruzando;
+  - final (`EscapeSequence`, `EscapeCamera`, `EscapeHud`, decorado `Escenario_Escape` inactivo en x=300): 30 s; en la cabina van copias de los personajes de quienes escaparon;
+  - las dos se omiten si votan todos.
+- **Pruebas:**
+  - nuevas: `ContainerTests` (7), `ContainerItemsTests` (5), `EscapeTests` (2) y las capturas de muebles, objetos e intro;
+  - adaptadas: misión completa, Muelle, accesos, catálogo e intro de 25 s;
+  - EditMode: 309/309.
+  - PlayMode completo: 237/247. Después se corrigieron los fallos propios y las 39 afectadas pasan (38 y 1 omitida a propósito).
+    - Una caja tapaba la salida de un conducto: ahora los muebles las dejan libres.
+    - El objeto de la caja fuerte no se alcanzaba de pie: ahora está junto a la puerta.
+    - Rondas tras puertas de color: las pruebas las tratan como salas cerradas.
+    - El número de objetos del reparto se actualizó.
+  - Siguen fallando las 3 de la embestida (`TheBlowIsQuickButFair(*, AndandoYCorre)`): ya fallaban antes de D-20 y esperan decisión (§35).
+- **Sin probar:**
+  - el usuario en partida, con varios jugadores y con mando;
+  - el reparto por dificultad lo propuse yo y estaba «pendiente de confirmar».

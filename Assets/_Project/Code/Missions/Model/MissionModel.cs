@@ -22,6 +22,8 @@ namespace SomethingWaits.Missions
         ActivateGenerators = 12,
         /// <summary>Error visible del host: distribución imposible, la partida no puede comenzar.</summary>
         LayoutError = 13,
+        /// <summary>D-20: con la luz devuelta, hay que meter el vial en el escáner de Dirección antes de llamar al ascensor.</summary>
+        ScanSample = 14,
     }
 
     /// <summary>Hechos del mundo que el host observa; de ellos se deduce la etapa.</summary>
@@ -45,6 +47,8 @@ namespace SomethingWaits.Missions
         public bool CredentialAcquired;
         public int ActiveGeneratorsRunning;
         public int RequiredGenerators;
+        /// <summary>D-20: el laboratorio tiene escáner de muestras y aún no se ha analizado el vial.</summary>
+        public bool SampleMissing;
     }
 
     /// <summary>
@@ -73,7 +77,7 @@ namespace SomethingWaits.Missions
             if (f.Escaped && allGeneratorsRunning && f.ExtractionActivated) return MissionStage.Completed;
             if (f.EveryoneDowned) return MissionStage.Failed;
             if (allGeneratorsRunning && f.ExtractionActivated) return f.ElevatorOpen ? MissionStage.Gather : MissionStage.WaitForElevator;
-            if (allGeneratorsRunning) return MissionStage.ActivateExtraction;
+            if (allGeneratorsRunning) return f.SampleMissing ? MissionStage.ScanSample : MissionStage.ActivateExtraction;
             if (f.FuseInstalled) return MissionStage.ActivateGenerators;
             if (f.FuseCarried) return MissionStage.DeliverFuse;
             if (f.BlackKeycardAcquired && f.CredentialAcquired) return MissionStage.FindFuse;
@@ -104,6 +108,7 @@ namespace SomethingWaits.Missions
             MissionStage.StartGenerator => "Arranca el generador",
             MissionStage.ActivateGenerators => "Activa los generadores para devolver la luz",
             MissionStage.RestoreSystems => "Restablece los sistemas del laboratorio",
+            MissionStage.ScanSample => "Analiza el vial de muestra en el escáner de Dirección",
             MissionStage.ActivateExtraction => "Llama al ascensor de extracción",
             MissionStage.WaitForElevator => "Sobrevive mientras llega el ascensor",
             MissionStage.Gather => $"Reuníos en el ascensor ({inside}/{connected})",

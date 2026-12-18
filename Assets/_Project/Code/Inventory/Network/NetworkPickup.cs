@@ -138,18 +138,24 @@ namespace SomethingWaits.Inventory
             shownModel = prefab;
             if (modelInstance != null) Destroy(modelInstance);
             modelInstance = Instantiate(prefab, transform);
-            if ((Item.EffectiveRole & MissionItemRole.MandatoryRoles) != 0) ItemOutline.Add(modelInstance, catalog.Outline);
+            ItemOutline.Add(modelInstance, catalog.Outline);
             if (visual != null) visual.gameObject.SetActive(false);
         }
 
         public override string GetPrompt()
         {
             var item = Item;
+            if (item != null && item.EffectiveRole == MissionItemRole.CodeNote && SafeCombination.Known)
+                return $"Recoger {item.DisplayName} · pone «{SafeCombination.Spaced(SafeCombination.Code)}»";
             return item != null ? $"Recoger {item.DisplayName}" : "Recoger";
         }
 
+        /// <summary>Dentro de un mueble cerrado no se apunta ni se coge (D-20).</summary>
+        public override bool IsAvailable => !NetworkContainer.Hides(transform.position);
+
         protected override InteractionResult ServerCanInteract(ulong clientId)
         {
+            if (NetworkContainer.Hides(transform.position)) return InteractionResult.NotAllowed;
             if (taken || itemId.Value == InventoryModel.Empty) return InteractionResult.Busy;
             var inventory = InventoryOf(clientId);
             if (inventory == null) return InteractionResult.NotAllowed;

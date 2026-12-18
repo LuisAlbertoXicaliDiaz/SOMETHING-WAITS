@@ -27,6 +27,7 @@ namespace SomethingWaits.DebugTools.Editor
                 ("Dormitorios", Rect.MinMaxRect(-20f, -15f, -6f, -6f), 0f, fuse),
                 ("Archivo", Rect.MinMaxRect(16f, -1f, 30f, 10f), 0f, fuse),
                 ("Taller", Rect.MinMaxRect(12f, -22f, 22f, -14f), 0f, fuse),
+                ("Muelle", Rect.MinMaxRect(DockX0, DockZ0, DockX1, DockZ1), 0f, fuse),
                 ("Recepcion", Rect.MinMaxRect(12f, -24f, 20f, -14f), Upper, fuse),
                 ("Quirofano", Rect.MinMaxRect(20f, -24f, 30f, -14f), Upper, fuse),
                 ("Observacion", Rect.MinMaxRect(6f, -4f, 18f, 10f), Upper, fuse | MissionAccessFlags.RedKeycard),
@@ -47,7 +48,7 @@ namespace SomethingWaits.DebugTools.Editor
                     float length = Mathf.Abs(Vector3.Dot(along, new Vector3(room.area.width, 0f, room.area.height))) * 0.5f;
                     float depth = Mathf.Abs(Vector3.Dot(back, new Vector3(room.area.width, 0f, room.area.height))) * 0.5f;
                     for (float t = -length + 0.7f; t <= length - 0.7f; t += 0.2f)
-                        if (ConsoleFits(center + along * t + back * depth, yaw, out var at)) fits[at] = yaw;
+                        if (ConsoleFits(center + along * t + back * depth, yaw, out var at) && !Carved(room.zone, at.x, at.z)) fits[at] = yaw; // D-20: no en la oficina verde
                 }
                 var chosen = Spread(fits.Keys.ToList(), ConsolesPerRoom, 2.5f);
                 if (chosen.Count == 0) Debug.LogWarning($"[PrototypeAssetBuilder] Ninguna pared libre para una consola en {room.zone}");

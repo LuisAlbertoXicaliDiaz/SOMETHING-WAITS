@@ -6,11 +6,10 @@ using UnityEngine;
 namespace SomethingWaits.Inventory
 {
     /// <summary>
-    /// Va junto a una <see cref="NetworkDoor"/> con llave o herramienta: si quien interactúa lleva todos los objetos
-    /// requeridos (por ejemplo tarjeta roja, herramienta reutilizable o tarjeta negra + credencial),
-    /// el host abre la cerradura y la puerta se abre en esa misma acción.
+    /// Va junto a algo que se cierra con llave (<see cref="ILockable"/>: puerta, contenedor, escáner): si quien interactúa
+    /// lleva todos los objetos requeridos (por ejemplo tarjeta roja, herramienta reutilizable o tarjeta negra + credencial),
+    /// el host abre la cerradura y se abre en esa misma acción.
     /// </summary>
-    [RequireComponent(typeof(NetworkDoor))]
     public sealed class KeyLock : MonoBehaviour, IServerInteractionHook, ILockPromptProvider
     {
         [SerializeField] private ItemCatalog catalog;
@@ -40,15 +39,14 @@ namespace SomethingWaits.Inventory
                 }
             }
             cachedLockedPrompt = names.Count == 0
-                ? "Puerta cerrada con llave"
+                ? "Cerrado con llave"
                 : $"Requiere: {string.Join(" y ", names)}";
             return cachedLockedPrompt;
         }
 
         public InteractionResult ServerBeforeInteract(NetworkInteractable target, ulong clientId)
         {
-            var door = (NetworkDoor)target;
-            if (!door.IsLocked || catalog == null) return InteractionResult.Ok;
+            if (target is not ILockable door || !door.IsLocked || catalog == null) return InteractionResult.Ok;
             if (key == null && (additionalKeys == null || additionalKeys.Length == 0)) return InteractionResult.Ok;
             if (!target.NetworkManager.ConnectedClients.TryGetValue(clientId, out var client) || client.PlayerObject == null)
                 return InteractionResult.Ok;

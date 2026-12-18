@@ -43,8 +43,10 @@ namespace SomethingWaits.Tests.PlayMode
 
         /// <summary>Salas que empiezan cerradas con palanca, desarmador o tarjeta roja: despacho, invernadero, criogenia y observación (arriba).</summary>
         private static bool InLockedRoom(Vector3 p) => p.y < 2f
-            ? (p.x < -13.2f && p.z is > 5f and < 12f) || (p.x > 16f && p.z > 10f) || (p.x < -12f && p.z > 12f)
-            : p.x is > 6f and < 18f && p.z is > -4f and < 10f || p.x < 6f && p.z > 2f; // Observación; subestación y galería, detrás de ella
+            ? (p.x < -13.2f && p.z is > 5f and < 12f) || (p.x is > 16f and < 30f && p.z > 10f) || (p.x < -12f && p.z > 12f) // invernadero sin el muelle (x > 36), que está abierto
+            : p.x is > 6f and < 18f && p.z is > -4f and < 10f || p.x < 6f && p.z > 2f // Observación; subestación y galería, detrás de ella
+              || p.x is > 30f and < 36.5f && p.z is > -14f and < 0f // D-20: Muestras, tras las puertas azules
+              || p.x is > 35.5f and < 39.6f && p.z is > 6.4f and < 13.5f; // D-20: la caseta de la entreplanta, tras la verde
 
         /// <summary>Usuario, 2026-12-15: entran en el conducto detrás de quien huye, más despacio y reptando por debajo del techo.</summary>
         /// <summary>Partida del usuario (2026-12-15): al aparecer una criatura el juego daba un tirón generando sus sonidos.</summary>
@@ -198,7 +200,7 @@ namespace SomethingWaits.Tests.PlayMode
             var mission = LabMission.Instance;
             yield return TeleportLocal(new Vector3(2.5f, 0.05f, -25.6f));
             Assert.AreEqual(InteractionResult.Ok, mission.EntryConsole.ServerTryInteract(LocalClientId));
-            mission.Generator.ServerInstallFuse();
+            for (int f = 0; f < 4 && !mission.Generator.HasFuse; f++) mission.Generator.ServerInstallFuse();
             foreach (var g in mission.GeneratorCandidates) if (g.IsCandidateActive) g.ServerForcePowered();
             yield return Until(() => mission.IsPowered, 3f, "La misión restaura la energía");
             yield return Until(() => Reaches(corridor, containment), 3f, "Con energía puede entrar en contención");

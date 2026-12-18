@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SomethingWaits.Inventory;
 using SomethingWaits.World;
 using UnityEditor;
@@ -138,6 +139,278 @@ namespace SomethingWaits.DebugTools.Editor
             SetHand(crowbarItem, new Vector3(0.04f, 0.045f, 0.02f), new Vector3(-36f, 24f, 0f), new Vector3(34f, 0f, 0f)); // hace palanca
             SetHeld(blackKeyItem, new Vector3(0f, 0.02f, 0.055f), new Vector3(-55f, 20f, 0f), 0.72f);
             SetHeld(credentialItem, new Vector3(0f, 0.02f, 0.055f), new Vector3(-55f, 20f, 0f), 0.72f);
+            BuildD20ItemModels(meshes);
+        }
+
+        /// <summary>Objetos de D-20: tarjetas de color, cizalla, vial, manivela y nota con código. Con el detalle de la palanca y el desarmador.</summary>
+        private static void BuildD20ItemModels(Object meshes)
+        {
+            var cardHeld = new Vector3(0f, 0.02f, 0.055f);
+            var cardEuler = new Vector3(-55f, 20f, 0f);
+            (ItemDefinition item, Material body, Material light, string name, float yaw, int seed)[] cards =
+            {
+                (blueKeyItem, M.MetalBlue, M.GlowBlue, "Model_TarjetaAzul", 25f, 1),
+                (greenKeyItem, M.MetalGreen, M.GlowGreen, "Model_TarjetaVerde", -30f, 2),
+                (yellowKeyItem, M.MetalYellow, M.GlowAmber, "Model_TarjetaAmarilla", 10f, 3),
+            };
+            foreach (var (item, body, light, name, yaw, seed) in cards)
+            {
+                SetModel(item, SaveModel(BuildColorCardMesh(body, light, seed), name, meshes, new Vector3(0f, 0.012f, 0f), Quaternion.Euler(0f, yaw, 0f), 1.5f), null);
+                SetHeld(item, cardHeld, cardEuler, 0.72f);
+            }
+
+            SetModel(boltCutterItem, SaveModel(BuildBoltCutterMesh(), "Model_Cizalla", meshes, new Vector3(0f, 0.016f, 0f), Quaternion.Euler(0f, 30f, 0f), 1.0f), null);
+            SetHeld(boltCutterItem, new Vector3(-0.007f, -0.010f, 0.06f), new Vector3(0f, 0f, -90f), 0.75f);
+            SetHand(boltCutterItem, new Vector3(0.04f, 0.045f, 0.02f), new Vector3(-30f, 24f, 0f), new Vector3(20f, 0f, 0f));
+
+            SetModel(vialItem, SaveModel(BuildVialMesh(), "Model_Vial", meshes, new Vector3(0f, 0.021f, 0f), Quaternion.Euler(0f, 20f, 90f), 1.4f), null);
+            SetHeld(vialItem, new Vector3(0f, 0.0f, 0.02f), Vector3.zero, 0.85f);
+
+            SetModel(crankItem, SaveModel(BuildCrankMesh(), "Model_Manivela", meshes, new Vector3(-0.05f, 0.017f, -0.05f), Quaternion.Euler(0f, 25f, 0f), 1.0f), null);
+            SetHeld(crankItem, new Vector3(0f, -0.01f, 0.03f), Vector3.zero, 0.8f);
+
+            SetModel(codeNoteItem, SaveModel(BuildCodeNoteMesh(), "Model_NotaCodigo", meshes, new Vector3(0f, 0.004f, 0f), Quaternion.Euler(0f, -12f, 0f), 1.4f), null);
+            SetHeld(codeNoteItem, cardHeld, cardEuler, 0.8f);
+        }
+
+        /// <summary>
+        /// Tarjeta de acceso de color: cuerpo de PVC con borde biselado, banda blanca con texto en relieve, foto del titular,
+        /// chip de contactos, holograma, piloto, banda magnética por detrás y una pinza con un trozo de cordón.
+        /// </summary>
+        private static PropMesh BuildColorCardMesh(Material body, Material light, int seed)
+        {
+            var m = new PropMesh();
+            var random = new System.Random(seed * 97);
+            const float w = 0.054f, l = 0.086f, t = 0.0022f;
+            m.Box(body, Vector3.zero, new Vector3(w, t, l), 0.0009f);
+            m.Box(M.MetalWhite, new Vector3(0f, t * 0.5f + 0.0002f, -0.012f), new Vector3(w - 0.004f, 0.0004f, 0.046f), 0f);
+            // Foto del titular: fondo gris, cabeza y hombros.
+            m.Box(M.MetalGrey, new Vector3(-0.013f, t * 0.5f + 0.0005f, -0.014f), new Vector3(0.019f, 0.0003f, 0.024f), 0f);
+            m.Sphere(M.Cardboard, new Vector3(-0.013f, t * 0.5f + 0.0007f, -0.010f), 0.0048f, 10);
+            m.Box(M.SuitDark, new Vector3(-0.013f, t * 0.5f + 0.0007f, -0.022f), new Vector3(0.014f, 0.0004f, 0.007f), 0.001f);
+            // Texto en relieve (nombre, cargo, número).
+            for (int i = 0; i < 4; i++)
+            {
+                float len = 0.012f + (float)random.NextDouble() * 0.010f;
+                m.Box(M.MetalDark, new Vector3(0.006f + len * 0.5f, t * 0.5f + 0.0006f, -0.003f - i * 0.0055f), new Vector3(len, 0.0002f, 0.0016f), 0f);
+            }
+            // Chip de contactos dorado con sus pistas.
+            m.Box(M.Copper, new Vector3(-0.012f, t * 0.5f + 0.0004f, 0.018f), new Vector3(0.012f, 0.0004f, 0.010f), 0.0006f);
+            m.Box(M.MetalDark, new Vector3(-0.012f, t * 0.5f + 0.0007f, 0.018f), new Vector3(0.0004f, 0.0002f, 0.010f), 0f);
+            m.Box(M.MetalDark, new Vector3(-0.012f, t * 0.5f + 0.0007f, 0.018f), new Vector3(0.012f, 0.0002f, 0.0004f), 0f);
+            // Holograma y piloto.
+            m.Box(M.Chrome, new Vector3(0.014f, t * 0.5f + 0.0004f, 0.018f), new Vector3(0.012f, 0.0003f, 0.012f), 0.002f);
+            m.Box(light, new Vector3(0.020f, t * 0.5f + 0.0005f, 0.032f), new Vector3(0.005f, 0.0005f, 0.003f), 0f);
+            // Banda de color superior con ranura para el cordón.
+            m.Box(M.MetalDark, new Vector3(0f, t * 0.5f + 0.0003f, 0.0365f), new Vector3(0.014f, 0.0004f, 0.004f), 0.0005f);
+            // Banda magnética por detrás.
+            m.Box(M.Rubber, new Vector3(0f, -t * 0.5f - 0.0002f, 0.012f), new Vector3(w, 0.0003f, 0.010f), 0f);
+            m.Box(M.Paper, new Vector3(0f, -t * 0.5f - 0.0002f, -0.015f), new Vector3(0.036f, 0.0003f, 0.008f), 0f);
+            // Pinza metálica y cordón corto.
+            m.Box(M.Chrome, new Vector3(0f, 0.0005f, 0.047f), new Vector3(0.011f, 0.0035f, 0.010f), 0.0012f);
+            m.Cylinder(M.Chrome, new Vector3(-0.005f, 0.0005f, 0.054f), new Vector3(0.005f, 0.0005f, 0.054f), 0.0022f, 10);
+            m.Pipe(light == M.GlowBlue ? M.ToolBlue : M.Rubber, 0.0026f,
+                new Vector3(0f, 0.0005f, 0.056f), new Vector3(0.004f, 0.0012f, 0.070f), new Vector3(0.012f, 0.0014f, 0.082f), new Vector3(0.024f, 0.0012f, 0.088f));
+            return m;
+        }
+
+        /// <summary>
+        /// Cizalla de cortar candados: cabezal de doble palanca con placas laterales atornilladas, mordazas cromadas biseladas,
+        /// tornillo de ajuste, brazos tubulares rojos que se abren un poco y empuñaduras de goma con estrías.
+        /// Origen en el pivote de los brazos; las mordazas hacia +Z.
+        /// </summary>
+        private static PropMesh BuildBoltCutterMesh()
+        {
+            var m = new PropMesh();
+            // Mordazas: cuña cromada con filo, una a cada lado del eje.
+            foreach (float s in new[] { -1f, 1f })
+            {
+                m.Box(M.MetalBare, new Vector3(s * 0.0085f, 0f, 0.160f), new Vector3(0.016f, 0.014f, 0.062f), 0.003f);
+                m.Box(M.Chrome, new Vector3(s * 0.0035f, 0f, 0.196f), new Vector3(0.008f, 0.012f, 0.024f), 0.002f, Quaternion.Euler(0f, s * -8f, 0f));
+                m.Box(M.MetalDark, new Vector3(s * 0.0012f, 0f, 0.207f), new Vector3(0.002f, 0.010f, 0.010f), 0.0005f);
+                // Placas laterales del cabezal, por arriba y por abajo.
+                foreach (float y in new[] { -0.0095f, 0.0095f })
+                    m.Box(M.MetalDark, new Vector3(s * 0.010f, y, 0.122f), new Vector3(0.024f, 0.004f, 0.070f), 0.002f);
+            }
+            // Tornillos del cabezal (cabeza hexagonal y tuerca).
+            foreach (float z in new[] { 0.098f, 0.130f, 0.152f })
+                foreach (float x in new[] { -0.012f, 0.012f })
+                {
+                    m.Cylinder(M.Chrome, new Vector3(x, -0.014f, z), new Vector3(x, 0.014f, z), 0.0042f, 6, 0.0006f);
+                    m.Cylinder(M.MetalBare, new Vector3(x, -0.0125f, z), new Vector3(x, 0.0125f, z), 0.0025f, 10);
+                }
+            // Tornillo de ajuste entre los brazos.
+            m.Cylinder(M.MetalBare, new Vector3(-0.014f, 0f, 0.090f), new Vector3(0.014f, 0f, 0.090f), 0.0028f, 10);
+            m.Cylinder(M.Chrome, new Vector3(0.014f, 0f, 0.090f), new Vector3(0.019f, 0f, 0.090f), 0.0055f, 6, 0.0008f);
+            // Brazos: tubo rojo que sale del cabezal, se abre en las empuñaduras y vuelve un poco hacia dentro al final.
+            foreach (float s in new[] { -1f, 1f })
+            {
+                var a = new Vector3(s * 0.012f, 0f, 0.092f);
+                var b = new Vector3(s * 0.022f, 0f, 0.020f);
+                var c = new Vector3(s * 0.048f, 0f, -0.160f);
+                var d = new Vector3(s * 0.054f, 0f, -0.300f);
+                m.Box(M.MetalDark, new Vector3(s * 0.015f, 0f, 0.070f), new Vector3(0.016f, 0.016f, 0.050f), 0.003f, Quaternion.Euler(0f, s * 8f, 0f));
+                m.Pipe(M.MetalRed, 0.0105f, a, b, c, d);
+                // Empuñadura de goma con estrías, de c-algo hasta el final.
+                Vector3 axis = (d - c).normalized;
+                var grip = new List<Vector2> { new(0f, 0f), new(0.0135f, 0f), new(0.0150f, 0.004f) };
+                for (int i = 0; i < 9; i++)
+                {
+                    float h = 0.012f + i * 0.013f;
+                    grip.Add(new Vector2(0.0150f, h - 0.004f));
+                    grip.Add(new Vector2(0.0162f, h));
+                    grip.Add(new Vector2(0.0150f, h + 0.004f));
+                }
+                grip.Add(new Vector2(0.0158f, 0.128f));
+                grip.Add(new Vector2(0.0170f, 0.134f));
+                grip.Add(new Vector2(0.0120f, 0.142f));
+                grip.Add(new Vector2(0f, 0.144f));
+                m.Lathe(M.Rubber, c + axis * 0.004f, axis, grip.ToArray(), 16, smooth: true);
+                m.Cylinder(M.MetalYellow, c - axis * 0.004f, c + axis * 0.004f, 0.0158f, 16, 0.001f); // virola
+            }
+            return m;
+        }
+
+        /// <summary>
+        /// Vial de muestra: tubo de vidrio con fondo redondo y líquido verde con menisco, tapón de rosca estriado,
+        /// etiqueta con código de barras y franja de riesgo biológico, y una gota seca por fuera. Eje en +Y.
+        /// </summary>
+        private static PropMesh BuildVialMesh()
+        {
+            var m = new PropMesh();
+            m.Lathe(M.Glass, Vector3.zero, Vector3.up, new[]
+            {
+                new Vector2(0f, 0f), new Vector2(0.008f, 0.0015f), new Vector2(0.0135f, 0.006f), new Vector2(0.0155f, 0.014f),
+                new Vector2(0.0155f, 0.112f), new Vector2(0.0138f, 0.118f), new Vector2(0.0138f, 0.126f), new Vector2(0f, 0.126f),
+            }, 24, smooth: true);
+            m.Cylinder(M.GlowGreen, new Vector3(0f, 0.010f, 0f), new Vector3(0f, 0.068f, 0f), 0.0055f, 12); // brillo de dentro
+            m.Lathe(M.GlassGreen, new Vector3(0f, 0.002f, 0f), Vector3.up, new[]
+            {
+                new Vector2(0f, 0f), new Vector2(0.007f, 0.0015f), new Vector2(0.0118f, 0.005f), new Vector2(0.0135f, 0.012f),
+                new Vector2(0.0135f, 0.072f), new Vector2(0.0128f, 0.075f), new Vector2(0.006f, 0.074f), new Vector2(0f, 0.0735f),
+            }, 20, smooth: true);
+            // Burbujas en suspensión.
+            foreach (var (x, y, z, r) in new[] { (0.004f, 0.030f, 0.003f, 0.0016f), (-0.005f, 0.048f, -0.002f, 0.0012f), (0.001f, 0.061f, -0.006f, 0.0010f) })
+                m.Sphere(M.Glass, new Vector3(x, y, z), r, 8);
+            // Tapón de rosca rojo con estrías.
+            m.Lathe(M.MetalRed, new Vector3(0f, 0.118f, 0f), Vector3.up, new[]
+            {
+                new Vector2(0f, 0f), new Vector2(0.0170f, 0f), new Vector2(0.0174f, 0.002f), new Vector2(0.0174f, 0.026f),
+                new Vector2(0.0160f, 0.030f), new Vector2(0f, 0.030f),
+            }, 24, smooth: false);
+            for (int i = 0; i < 24; i++)
+            {
+                float a = i * Mathf.PI * 2f / 24f;
+                m.Box(M.MetalRed, new Vector3(Mathf.Cos(a) * 0.0177f, 0.132f, Mathf.Sin(a) * 0.0177f), new Vector3(0.0012f, 0.022f, 0.0018f), 0f, Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f));
+            }
+            m.Cylinder(M.MetalWhite, new Vector3(0f, 0.148f, 0f), new Vector3(0f, 0.1495f, 0f), 0.009f, 16, 0.0004f);
+            // Etiqueta que rodea medio tubo, con código de barras, número y franja amarilla.
+            for (int i = 0; i < 12; i++)
+            {
+                float a = Mathf.Lerp(-80f, 80f, i / 11f) * Mathf.Deg2Rad;
+                var n = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
+                var rot = Quaternion.LookRotation(n);
+                m.Box(M.Paper, n * 0.0160f + Vector3.up * 0.060f, new Vector3(0.0045f, 0.040f, 0.0006f), 0f, rot);
+                if (i >= 2 && i <= 8 && i % 2 == 0) m.Box(M.MetalDark, n * 0.0165f + Vector3.up * 0.052f, new Vector3(0.0012f + (i % 4) * 0.0005f, 0.012f, 0.0004f), 0f, rot);
+                if (i is >= 3 and <= 9) m.Box(M.MetalYellow, n * 0.0165f + Vector3.up * 0.075f, new Vector3(0.0047f, 0.006f, 0.0004f), 0f, rot);
+            }
+            m.Box(M.MetalDark, new Vector3(0f, 0.066f, 0.0166f), new Vector3(0.012f, 0.0016f, 0.0004f), 0f);
+            m.Box(M.MetalRed, new Vector3(0f, 0.0755f, 0.0168f), new Vector3(0.006f, 0.0045f, 0.0004f), 0f);
+            m.Sphere(M.GlowGreen, new Vector3(-0.012f, 0.096f, 0.010f), 0.0022f, 8); // gota seca
+            return m;
+        }
+
+        /// <summary>
+        /// Manivela de persiana: boca cuadrada hueca para el eje, barra con collarín y pasador, brazo plano soldado
+        /// con cordones de soldadura y puño giratorio de goma con estrías y tapa. Barra a lo largo de +Z, brazo hacia +X.
+        /// </summary>
+        private static PropMesh BuildCrankMesh()
+        {
+            var m = new PropMesh();
+            // Boca cuadrada (hueca: cuatro caras y fondo oscuro).
+            foreach (var (c, s) in new[] { (new Vector3(0f, 0.0095f, 0.214f), new Vector3(0.024f, 0.005f, 0.036f)), (new Vector3(0f, -0.0095f, 0.214f), new Vector3(0.024f, 0.005f, 0.036f)), (new Vector3(0.0095f, 0f, 0.214f), new Vector3(0.005f, 0.024f, 0.036f)), (new Vector3(-0.0095f, 0f, 0.214f), new Vector3(0.005f, 0.024f, 0.036f)) })
+                m.Box(M.MetalDark, c, s, 0.0015f);
+            m.Box(M.Rubber, new Vector3(0f, 0f, 0.226f), new Vector3(0.014f, 0.014f, 0.004f), 0f);
+            m.Cylinder(M.MetalBare, new Vector3(0f, 0.0125f, 0.205f), new Vector3(0f, 0.0145f, 0.205f), 0.0035f, 8); // pasador
+            // Barra redonda con collarín.
+            m.Cylinder(M.MetalBare, new Vector3(0f, 0f, 0.012f), new Vector3(0f, 0f, 0.196f), 0.0085f, 14);
+            m.Lathe(M.MetalDark, new Vector3(0f, 0f, 0.180f), Vector3.forward, new[] { new Vector2(0f, 0f), new Vector2(0.0125f, 0f), new Vector2(0.0130f, 0.003f), new Vector2(0.0130f, 0.010f), new Vector2(0.0110f, 0.014f), new Vector2(0f, 0.014f) }, 16);
+            // Codo soldado y brazo plano.
+            m.Box(M.MetalBare, new Vector3(0.006f, 0f, 0f), new Vector3(0.030f, 0.022f, 0.026f), 0.004f);
+            m.Box(M.MetalBare, new Vector3(0.085f, 0f, 0f), new Vector3(0.150f, 0.010f, 0.024f), 0.003f);
+            m.Box(M.MetalDark, new Vector3(0.085f, 0.0055f, 0f), new Vector3(0.120f, 0.0006f, 0.004f), 0f);
+            for (int i = 0; i < 7; i++)
+                m.Sphere(M.MetalDark, new Vector3(0.019f + i * 0.0012f, 0.006f, -0.012f + i * 0.004f), 0.0028f, 6); // cordón de soldadura
+            // Puño giratorio de goma con estrías, arandela y tapa.
+            m.Cylinder(M.Chrome, new Vector3(0.155f, 0f, 0f), new Vector3(0.155f, 0f, -0.010f), 0.011f, 14, 0.001f);
+            var grip = new List<Vector2> { new(0f, 0f), new(0.012f, 0f) };
+            for (int i = 0; i < 8; i++)
+            {
+                float h = 0.008f + i * 0.011f;
+                grip.Add(new Vector2(0.0140f, h - 0.003f));
+                grip.Add(new Vector2(0.0152f, h));
+                grip.Add(new Vector2(0.0140f, h + 0.003f));
+            }
+            grip.Add(new Vector2(0.0140f, 0.094f));
+            grip.Add(new Vector2(0f, 0.096f));
+            m.Lathe(M.Rubber, new Vector3(0.155f, 0f, -0.010f), Vector3.back, grip.ToArray(), 16, smooth: true);
+            m.Cylinder(M.MetalBare, new Vector3(0.155f, 0f, -0.106f), new Vector3(0.155f, 0f, -0.112f), 0.0075f, 6, 0.0008f);
+            return m;
+        }
+
+        /// <summary>
+        /// Nota con el código: hoja de libreta arrancada (borde con dientes), doblada en tres y medio abierta,
+        /// renglones, escritura a mano, un número rodeado en rojo, una mancha y un trozo de cinta adhesiva.
+        /// El número de verdad cambia en cada partida: se lee al mirarla o al tenerla en la mano.
+        /// </summary>
+        private static PropMesh BuildCodeNoteMesh()
+        {
+            var m = new PropMesh();
+            var random = new System.Random(4071);
+            const float w = 0.105f, part = 0.050f, t = 0.0006f;
+            Quaternion[] folds = { Quaternion.Euler(-8f, 0f, 0f), Quaternion.identity, Quaternion.Euler(14f, 0f, 0f) };
+            Vector3[] centers = { new(0f, 0.0034f, 0.0495f), Vector3.zero, new(0f, 0.0060f, -0.0490f) };
+            for (int p = 0; p < 3; p++)
+            {
+                var r = folds[p];
+                var c = centers[p];
+                m.Box(M.Paper, c, new Vector3(w, t, part), 0f, r);
+                // Renglones azulados y margen rojo.
+                for (int i = 0; i < 5; i++)
+                    m.Box(M.MetalTeal, c + r * new Vector3(0f, t * 0.5f + 0.0001f, -0.020f + i * 0.0095f), new Vector3(w - 0.004f, 0.0001f, 0.0005f), 0f, r);
+                m.Box(M.MetalRed, c + r * new Vector3(-0.040f, t * 0.5f + 0.0001f, 0f), new Vector3(0.0005f, 0.0001f, part), 0f, r);
+                // Escritura: trazos cortos inclinados a lo largo de cada renglón.
+                for (int i = 0; i < 4; i++)
+                {
+                    float x = -0.035f, end = 0.044f - (float)random.NextDouble() * 0.03f;
+                    while (x < end)
+                    {
+                        float len = 0.002f + (float)random.NextDouble() * 0.004f;
+                        m.Box(M.MetalDark, c + r * new Vector3(x + len * 0.5f, t * 0.5f + 0.0002f, -0.016f + i * 0.0095f), new Vector3(len, 0.0001f, 0.0009f), 0f, r * Quaternion.Euler(0f, (float)random.NextDouble() * 50f - 25f, 0f));
+                        x += len + 0.0012f + (float)random.NextDouble() * 0.0025f;
+                    }
+                }
+            }
+            // Borde arrancado de la libreta: dientes de papel.
+            for (float x = -w * 0.5f; x < w * 0.5f; x += 0.006f)
+                m.Box(M.Paper, centers[0] + folds[0] * new Vector3(x + 0.003f, 0f, part * 0.5f + 0.0015f), new Vector3(0.0045f, t, 0.003f + (float)random.NextDouble() * 0.002f), 0f, folds[0] * Quaternion.Euler(0f, (float)random.NextDouble() * 20f - 10f, 0f));
+            // Cuatro cifras grandes rodeadas en rojo en la parte central.
+            for (int d = 0; d < 4; d++)
+            {
+                float x = -0.024f + d * 0.016f;
+                m.Box(M.MetalDark, new Vector3(x, t * 0.5f + 0.0003f, 0.002f), new Vector3(0.0016f, 0.0001f, 0.012f), 0f, Quaternion.Euler(0f, 8f, 0f));
+                m.Box(M.MetalDark, new Vector3(x + 0.003f, t * 0.5f + 0.0003f, 0.008f), new Vector3(0.007f, 0.0001f, 0.0016f), 0f);
+                if (d % 2 == 0) m.Box(M.MetalDark, new Vector3(x + 0.003f, t * 0.5f + 0.0003f, -0.004f), new Vector3(0.007f, 0.0001f, 0.0016f), 0f);
+            }
+            for (int i = 0; i < 20; i++)
+            {
+                float a = i * Mathf.PI * 2f / 20f;
+                m.Box(M.MetalRed, new Vector3(Mathf.Cos(a) * 0.040f, t * 0.5f + 0.0004f, 0.002f + Mathf.Sin(a) * 0.014f), new Vector3(0.0075f, 0.0001f, 0.0013f), 0f, Quaternion.Euler(0f, -a * Mathf.Rad2Deg + 90f, 0f));
+            }
+            // Mancha de café o algo peor, y cinta adhesiva que la sujetaba a la pared.
+            m.Cylinder(M.Cardboard, new Vector3(0.032f, t * 0.5f, -0.040f), new Vector3(0.032f, t * 0.5f + 0.0002f, -0.040f), 0.011f, 18, 0f);
+            m.Box(M.GlassGreen, centers[0] + folds[0] * new Vector3(0f, t + 0.0003f, 0.018f), new Vector3(0.030f, 0.0003f, 0.012f), 0f, folds[0] * Quaternion.Euler(0f, 6f, 0f));
+            return m;
         }
 
         [MenuItem("SOMETHING WAITS/Prototipo/Regenerar modelos de objetos")]
