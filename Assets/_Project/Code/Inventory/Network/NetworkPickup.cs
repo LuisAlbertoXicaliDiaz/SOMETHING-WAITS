@@ -145,8 +145,6 @@ namespace SomethingWaits.Inventory
         public override string GetPrompt()
         {
             var item = Item;
-            if (item != null && item.EffectiveRole == MissionItemRole.CodeNote && SafeCombination.Known)
-                return $"Recoger {item.DisplayName} · pone «{SafeCombination.Spaced(SafeCombination.Code)}»";
             return item != null ? $"Recoger {item.DisplayName}" : "Recoger";
         }
 

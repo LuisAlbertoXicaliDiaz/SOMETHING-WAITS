@@ -227,7 +227,7 @@ namespace SomethingWaits.Tests.PlayMode
                 bool resting = below.Length > 0 || Physics.OverlapSphere(p.transform.position, 0.04f, ~0, QueryTriggerInteraction.Ignore).Any(c => !c.transform.IsChildOf(p.transform));
                 Assert.IsTrue(resting, $"{p.name} flota en {p.transform.position}");
             }
-            Assert.AreEqual(3, pickups.Count(p => p.Item != null && p.Item.Kind == ItemKind.Battery));
+            Assert.AreEqual(6, pickups.Count(p => p.Item != null && p.Item.Kind == ItemKind.Battery));
         }
 
         [Test]

@@ -14,12 +14,14 @@ namespace SomethingWaits.UI
 
         private static Texture2D torchOn, torchOff, battery, crouch, warning, key, blackKeycard, fuse, tool, crowbar, screwdriver, credential, genericItem, dartGun, decoy;
         private static Texture2D redKeycard, blueKeycard, greenKeycard, yellowKeycard, boltCutter, vial, crank, codeNote;
+        private static Texture2D badgeColor, dartGunColor, fuseColor, batteryColor, torchColor;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetCache()
         {
             torchOn = torchOff = battery = crouch = warning = key = blackKeycard = fuse = tool = crowbar = screwdriver = credential = genericItem = dartGun = decoy = null;
             redKeycard = blueKeycard = greenKeycard = yellowKeycard = boltCutter = vial = crank = codeNote = null;
+            badgeColor = dartGunColor = fuseColor = batteryColor = torchColor = null;
         }
 
         public static Texture2D TorchOn => torchOn ??= BuildTorch(lit: true);
@@ -37,6 +39,25 @@ namespace SomethingWaits.UI
         public static Texture2D Vial => vial ??= BuildVial();
         public static Texture2D Crank => crank ??= BuildCrank();
         public static Texture2D CodeNote => codeNote ??= BuildCodeNote();
+        // Versiones a color para el inventario; las blancas siguen sirviendo para el HUD tintado (linterna, pila).
+        public static Texture2D CredentialColor => badgeColor ??= BuildBadgeColor();
+        public static Texture2D DartGunColor => dartGunColor ??= BuildDartGunColor();
+        public static Texture2D FuseColor => fuseColor ??= BuildFuseColor();
+        public static Texture2D BatteryColor => batteryColor ??= BuildBatteryColor();
+        public static Texture2D TorchColor => torchColor ??= BuildTorchColor();
+
+        /// <summary>Icono a color para una casilla del inventario: por papel en la misión y, si no, por tipo.</summary>
+        public static Texture2D ForInventory(MissionItemRole role, ItemKind kind) => ForRole(role) ?? kind switch
+        {
+            ItemKind.Decoy => Decoy,
+            ItemKind.DartGun => DartGunColor,
+            ItemKind.Credential => CredentialColor,
+            ItemKind.Objective => FuseColor,
+            ItemKind.Battery => BatteryColor,
+            ItemKind.Flashlight => TorchColor,
+            ItemKind.Key => RedKeycard,
+            _ => null,
+        };
 
         /// <summary>Icono a color según el papel del objeto en la misión; null si no tiene uno propio.</summary>
         public static Texture2D ForRole(MissionItemRole role)
@@ -554,6 +575,109 @@ namespace SomethingWaits.UI
             FillRectColor(p, 58, 81, 70, 83, Color.white);
             RoundRectColor(p, 56, 106, 72, 120, 2f, vest);
             FillRectColor(p, 52, 105, 76, 108, gold);
+        });
+
+        private static Texture2D BuildBadgeColor() => Create("ui_badge_color", p =>
+        {
+            // Credencial colgada: cinta azul, pinza metálica, tarjeta blanca con cabecera naranja, foto y código de barras.
+            var strap = new Color(0.16f, 0.36f, 0.82f, 1f);
+            var clip = new Color(0.78f, 0.80f, 0.86f, 1f);
+            var card = new Color(0.95f, 0.95f, 0.93f, 1f);
+            var edge = new Color(0.42f, 0.44f, 0.50f, 1f);
+            var head = new Color(0.95f, 0.50f, 0.12f, 1f);
+            var ink = new Color(0.16f, 0.17f, 0.20f, 1f);
+            LineColor(p, new Vector2(40, 124), new Vector2(58, 98), 5f, strap);
+            LineColor(p, new Vector2(88, 124), new Vector2(70, 98), 5f, strap);
+            RoundRectColor(p, 56, 90, 72, 102, 3f, clip);
+            RoundRectColor(p, 28, 10, 100, 94, 7f, edge);
+            RoundRectColor(p, 31, 13, 97, 91, 5f, card);
+            RoundRectColor(p, 31, 72, 97, 91, 5f, head);
+            FillRectColor(p, 31, 72, 97, 78, head);
+            RoundRectColor(p, 58, 83, 70, 87, 2f, edge); // ranura
+            RoundRectColor(p, 38, 40, 60, 66, 3f, new Color(0.62f, 0.68f, 0.76f, 1f));
+            DiscColor(p, new Vector2(49, 58), 5.5f, new Color(0.35f, 0.38f, 0.45f, 1f));
+            RoundRectColor(p, 41, 41, 57, 51, 5f, new Color(0.35f, 0.38f, 0.45f, 1f));
+            FillRectColor(p, 66, 60, 92, 63, ink);
+            FillRectColor(p, 66, 52, 86, 54, new Color(0.5f, 0.52f, 0.56f, 1f));
+            FillRectColor(p, 66, 45, 90, 47, new Color(0.5f, 0.52f, 0.56f, 1f));
+            for (int k = 0; k < 15; k++) FillRectColor(p, 38 + k * 3.6f, 20, 38 + k * 3.6f + (k % 3 == 0 ? 2.2f : 1.1f), 32, ink);
+        });
+
+        private static Texture2D BuildDartGunColor() => Create("ui_dart_gun_color", p =>
+        {
+            // Lanzadardos de perfil: cuerpo gris oscuro, bombona naranja, cañón de acero, empuñadura de goma y un dardo de plumas rojas.
+            var body = new Color(0.30f, 0.32f, 0.36f, 1f);
+            var bodyHi = new Color(0.48f, 0.50f, 0.56f, 1f);
+            var steel = new Color(0.80f, 0.83f, 0.88f, 1f);
+            var grip = new Color(0.12f, 0.12f, 0.14f, 1f);
+            var tank = new Color(0.95f, 0.50f, 0.12f, 1f);
+            var red = new Color(0.86f, 0.16f, 0.14f, 1f);
+            LineColor(p, new Vector2(62, 76), new Vector2(112, 76), 3.2f, steel);
+            RoundRectColor(p, 108, 71, 116, 81, 1.5f, body);
+            LineColor(p, new Vector2(64, 62), new Vector2(96, 62), 5.5f, tank);
+            DiscColor(p, new Vector2(97, 62), 5.5f, new Color(0.75f, 0.36f, 0.08f, 1f));
+            RoundRectColor(p, 24, 64, 70, 86, 5f, body);
+            FillRectColor(p, 28, 80, 66, 83, bodyHi);
+            RoundRectColor(p, 40, 86, 60, 92, 2f, grip); // mira
+            LineColor(p, new Vector2(44, 64), new Vector2(34, 30), 8f, grip);
+            StrokeRectColor(p, 48, 50, 62, 64, 2.6f, body); // guardamonte
+            LineColor(p, new Vector2(54, 62), new Vector2(56, 54), 1.8f, steel);
+            // Dardo saliendo.
+            LineColor(p, new Vector2(116, 76), new Vector2(124, 76), 1.4f, steel);
+            DiscColor(p, new Vector2(120, 76), 2.6f, red);
+        });
+
+        private static Texture2D BuildFuseColor() => Create("ui_fuse_color", p =>
+        {
+            // Fusible de cartucho: casquillos de latón, cuerpo cerámico blanco con banda roja y lámina a la vista.
+            var brass = new Color(0.90f, 0.70f, 0.26f, 1f);
+            var brassDark = new Color(0.62f, 0.44f, 0.12f, 1f);
+            var ceramic = new Color(0.93f, 0.92f, 0.88f, 1f);
+            var red = new Color(0.84f, 0.16f, 0.13f, 1f);
+            RoundRectColor(p, 36, 26, 92, 102, 8f, new Color(0.55f, 0.55f, 0.52f, 1f));
+            RoundRectColor(p, 39, 28, 89, 100, 6f, ceramic);
+            FillRectColor(p, 39, 58, 89, 70, red);
+            RoundRectColor(p, 50, 40, 78, 54, 3f, new Color(0.18f, 0.2f, 0.24f, 1f)); // ventana
+            LineColor(p, new Vector2(52, 47), new Vector2(76, 47), 1.4f, new Color(0.95f, 0.85f, 0.5f, 1f));
+            RoundRectColor(p, 32, 98, 96, 116, 4f, brassDark);
+            RoundRectColor(p, 34, 100, 94, 114, 3f, brass);
+            RoundRectColor(p, 32, 12, 96, 30, 4f, brassDark);
+            RoundRectColor(p, 34, 14, 94, 28, 3f, brass);
+            FillRectColor(p, 40, 106, 88, 108, new Color(1f, 0.9f, 0.6f, 1f));
+        });
+
+        private static Texture2D BuildBatteryColor() => Create("ui_battery_color", p =>
+        {
+            // Pila grande: cuerpo negro, franja naranja con el rayo y polo de acero.
+            var black = new Color(0.26f, 0.27f, 0.31f, 1f);
+            var orange = new Color(0.98f, 0.55f, 0.10f, 1f);
+            var steel = new Color(0.80f, 0.83f, 0.88f, 1f);
+            RoundRectColor(p, 34, 14, 94, 104, 9f, black);
+            RoundRectColor(p, 34, 62, 94, 104, 9f, orange);
+            FillRectColor(p, 34, 62, 94, 70, orange);
+            RoundRectColor(p, 52, 104, 76, 114, 3f, steel);
+            LineColor(p, new Vector2(70, 98), new Vector2(58, 82), 3f, black);
+            LineColor(p, new Vector2(58, 82), new Vector2(70, 80), 3f, black);
+            LineColor(p, new Vector2(70, 80), new Vector2(60, 66), 3f, black);
+            FillRectColor(p, 40, 24, 46, 54, new Color(1f, 1f, 1f, 0.25f));
+        });
+
+        private static Texture2D BuildTorchColor() => Create("ui_torch_color", p =>
+        {
+            // Linterna en diagonal: cuerpo negro, anillo amarillo, cristal encendido y haz de luz.
+            var body = new Color(0.40f, 0.43f, 0.50f, 1f);
+            var yellow = new Color(0.98f, 0.78f, 0.15f, 1f);
+            var lens = new Color(1f, 0.97f, 0.80f, 1f);
+            for (int k = 0; k < 6; k++) LineColor(p, new Vector2(82, 82), new Vector2(122 - k * 3, 106 + k * 4), 6f - k * 0.6f, new Color(1f, 0.95f, 0.7f, 0.10f));
+            LineColor(p, new Vector2(20, 20), new Vector2(66, 66), 10f, body);
+            LineColor(p, new Vector2(30, 30), new Vector2(52, 52), 10.5f, new Color(0.16f, 0.16f, 0.19f, 1f)); // goma
+            for (int k = 0; k < 4; k++) LineColor(p, new Vector2(30 + k * 6, 36 + k * 6), new Vector2(36 + k * 6, 30 + k * 6), 1.3f, body);
+            LineColor(p, new Vector2(58, 64), new Vector2(76, 82), 2f, new Color(0.75f, 0.78f, 0.85f, 1f)); // brillo del metal
+            LineColor(p, new Vector2(64, 64), new Vector2(84, 84), 15f, body);
+            LineColor(p, new Vector2(80, 80), new Vector2(86, 86), 16f, yellow);
+            DiscColor(p, new Vector2(88, 88), 12.5f, lens);
+            DiscColor(p, new Vector2(85, 91), 4f, Color.white);
+            RoundRectColor(p, 40, 40, 48, 48, 2f, yellow); // botón
         });
 
         private static Texture2D BuildGenericItem() => Create("ui_item", p =>

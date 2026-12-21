@@ -102,11 +102,11 @@ namespace SomethingWaits.DebugTools.Editor
             P.Crate(m.At(V(13.1f, 0f, -21.2f), -18f), 0.6f, 1.0f);
             P.Barrel(m.At(V(21.4f, 0f, -14.8f)), M.MetalYellow);
             P.Barrel(m.At(V(21.3f, 0f, -15.5f), 40f), M.MetalRed);
-            // La rejilla del conducto, quitada y apoyada en la pared.
+            // La rejilla del conducto, arrancada y tirada en el suelo (apoyada en la pared se cruzaba con el cuadro eléctrico).
             m.At(Vector3.zero);
-            var lean = Quaternion.Euler(0f, 0f, 12f);
-            m.Box(M.MetalDark, V(21.66f, 0.64f, -16.95f), V(0.03f, 1.25f, 1.1f), 0.006f, lean);
-            for (int i = 0; i < 9; i++) m.Box(M.MetalBare, V(21.64f, 0.64f, -17.39f + i * 0.11f), V(0.02f, 1.16f, 0.03f), 0.002f, lean);
+            var fallen = Quaternion.Euler(0f, 20f, 2f);
+            m.Box(M.MetalDark, V(20.5f, 0.03f, -16.3f), V(1.25f, 0.03f, 1.1f), 0.006f, fallen);
+            for (int i = 0; i < 9; i++) m.Box(M.MetalBare, V(20.5f, 0.05f, -16.3f) + Quaternion.Euler(0f, 20f, 0f) * V(0f, 0f, -0.44f + i * 0.11f), V(1.2f, 0.02f, 0.03f), 0.002f, fallen);
             H.Floor(m, M.DecalSmear, V(20.6f, 0f, -18.5f), 88f, 1.1f, 2.6f);
             H.Wall(m, M.DecalClaws, V(21.84f, 1.75f, -18.5f), Vector3.left, 1.5f, 0.8f);
             H.Floor(m, M.DecalSplat, V(14.6f, 0f, -19.2f), 35f, 1.3f, 1.3f);

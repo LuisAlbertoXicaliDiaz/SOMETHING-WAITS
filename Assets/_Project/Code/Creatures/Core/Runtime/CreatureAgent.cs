@@ -64,6 +64,7 @@ namespace SomethingWaits.Creatures.Core
         private bool blocked;
         private float swerve = 1f;
         private float speedScale = 1f;
+        private MatchDifficultySettings.Level? difficulty;
         private bool fullStrength;
         private bool unreachableGoal;
         private NavMeshPath interceptProbePath;
@@ -116,12 +117,13 @@ namespace SomethingWaits.Creatures.Core
 
         /// <summary>Solo host, antes de aparecer en la red.</summary>
         /// <param name="speedScale">De la dificultad de la partida (1 = normal).</param>
-        public void ServerSetup(CreatureHabitat known, int randomSeed, float speedScale = 1f, bool fullStrength = false)
+        public void ServerSetup(CreatureHabitat known, int randomSeed, float speedScale = 1f, bool fullStrength = false, MatchDifficultySettings.Level? difficulty = null)
         {
             this.fullStrength = fullStrength;
             habitat = known;
             seed = randomSeed;
             this.speedScale = speedScale;
+            this.difficulty = difficulty;
         }
 
         public override void OnNetworkSpawn()
@@ -136,6 +138,7 @@ namespace SomethingWaits.Creatures.Core
             nav.SetAreaCost(MetalCrawlway.NavArea, MetalCrawlway.NavCost);
             Brain = definition.CreateBrain(habitat, seed);
             if (fullStrength) Brain.StartAtFullStrength();
+            if (difficulty.HasValue) Brain.SetDifficulty(difficulty.Value);
             lastLoggedLoopCount = 0;
             lastLoggedInterceptCount = 0;
             senses = new CreatureSenses(definition, transform, senseOrigin);

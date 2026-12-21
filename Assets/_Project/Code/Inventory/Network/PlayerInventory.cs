@@ -151,8 +151,22 @@ namespace SomethingWaits.Inventory
 
         // ---------------- Propietario ----------------
 
+        /// <summary>D-20: el jugador local está leyendo la nota de la caja fuerte que lleva en la mano (solo en su equipo).</summary>
+        public static bool ReadingCodeNote { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetReading() => ReadingCodeNote = false;
+
+        private bool HoldsCodeNote()
+        {
+            var item = catalog != null ? catalog.Get(GetItem(selectedSlot)) : null;
+            return item != null && item.EffectiveRole == MissionItemRole.CodeNote;
+        }
+
         private void Update()
         {
+            // Se deja de leer al cambiar de objeto, soltarla o caer.
+            if (IsSpawned && IsOwner && ReadingCodeNote && (!HoldsCodeNote() || IsIncapacitated)) ReadingCodeNote = false;
             if (!IsSpawned || !IsOwner || Cursor.lockState != CursorLockMode.Locked) return;
             if (TryGetComponent(out IVitals vitals) && vitals.IsDead) return;
             if (ControlInput.GameplayBlocked) return;
@@ -211,6 +225,12 @@ namespace SomethingWaits.Inventory
         {
             if (!IsSpawned || GetItem(selectedSlot) == InventoryModel.Empty) return;
             var item = catalog != null ? catalog.Get(GetItem(selectedSlot)) : null;
+            if (item != null && item.EffectiveRole == MissionItemRole.CodeNote)
+            {
+                // Leerla no toca nada de la partida: se abre solo aquí, sin pasar por el host.
+                ReadingCodeNote = !ReadingCodeNote;
+                return;
+            }
             if (item != null && item.Kind == ItemKind.DartGun && dropOrigin != null) FireDartRpc(selectedSlot, dropOrigin.forward);
             else if (item != null && item.Kind == ItemKind.Decoy && dropOrigin != null) ThrowDecoyRpc(selectedSlot, dropOrigin.forward);
             else UseSlotRpc(selectedSlot);

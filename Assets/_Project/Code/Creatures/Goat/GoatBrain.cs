@@ -7,7 +7,8 @@ namespace SomethingWaits.Creatures.Goat
     /// <summary>
     /// Cabrío: acecha, avisa, embiste en línea recta cuando tiene el camino libre y tras el ataque corre para reposicionarse antes de volver a cazar.
     /// Si ve entrar a alguien en un escondite lo recuerda y va directo a registrarlo; si no, solo inspecciona escondites
-    /// con evidencia perceptible cercana (ruido, rastro, pérdida de vista o luz filtrada).
+    /// con evidencia perceptible cercana (ruido, rastro, pérdida de vista o luz filtrada). Haberte visto o la luz son seguros;
+    /// con las demás pistas puede que no dé contigo.
     /// </summary>
     public sealed class GoatBrain : CreatureBrain
     {
@@ -18,7 +19,7 @@ namespace SomethingWaits.Creatures.Goat
 
         private float clock, feedFor, unseenFor, recoverFor, bloodSince, inspectTimer, retreatFor;
         private int charges, spot = -1;
-        private bool settled, hit, bloody, visited, inspectArrived, inspectWitnessed, inspectJustified;
+        private bool settled, hit, bloody, visited, inspectArrived, inspectWitnessed, inspectJustified, wokeCalm;
         private Vector3 lastSeenAt, aim, started, blood;
         private float ambushLeft;
 
@@ -91,7 +92,13 @@ namespace SomethingWaits.Creatures.Goat
                 case CreatureState.Recover:
                     Speed = 0f;
                     if (SecondsInState < recoverFor) break;
-                    if (hit) Leave(p, "se retira tras embestir", d.PostAttackRetreatSeconds);
+                    if (wokeCalm)
+                    {
+                        // No iba detrás de nadie: no hay último sitio donde buscar.
+                        wokeCalm = false;
+                        if (!Notices(p)) Wander("se despierta y sigue a lo suyo");
+                    }
+                    else if (hit) Leave(p, "se retira tras embestir", d.PostAttackRetreatSeconds);
                     else if (charges >= d.MaxCharges) Leave(p, "está agotado y se reposiciona", d.RestSeconds);
                     else if (TryWitnessedHideoutIntercept(p)) break;
                     else if (p.SeesPrey) Chase("se revuelve");
@@ -194,10 +201,11 @@ namespace SomethingWaits.Creatures.Goat
             float needed = inspectWitnessed ? 0.55f : d.InspectSeconds;
             if (inspectTimer < needed) return;
 
-            bool hadEvidence = inspectJustified || inspectWitnessed || p.HiddenShowsLight || Patterns.Suspects(Goal) || (Adaptation != null && Adaptation.HasHideoutEvidence(Goal));
+            bool hadEvidence = inspectJustified || Patterns.Suspects(Goal) || (Adaptation != null && Adaptation.HasHideoutEvidence(Goal));
             Adaptation?.MarkHideoutInspected(Goal);
 
-            if (p.SmellsHidden && hadEvidence)
+            bool sure = inspectWitnessed || p.HiddenShowsLight || (p.SeesPrey && p.PreyId == p.HiddenId);
+            if (p.SmellsHidden && (sure || (hadEvidence && RollHideout(Goal, Difficulty.HideoutFindChance, random))))
             {
                 TargetId = p.HiddenId;
                 Unmasked = p.HiddenId;
@@ -306,6 +314,8 @@ namespace SomethingWaits.Creatures.Goat
 
         public override void OnStunned()
         {
+            if (State != CreatureState.Recover) // un segundo dardo no cambia lo que estaba haciendo
+                wokeCalm = State is CreatureState.Feed or CreatureState.Roam or CreatureState.Investigate or CreatureState.Inspect or CreatureState.Retreat;
             hit = false;
             recoverFor = 0f;
             base.OnStunned();

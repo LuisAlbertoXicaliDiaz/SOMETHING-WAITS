@@ -95,6 +95,8 @@ namespace SomethingWaits.Inventory
         public bool PreferMultiFloorGenerators;
         public bool RequireDistinctCredentialZones;
         public bool RequireFuseInFinalZone;
+        /// <summary>Cuántas pilas van seguro a sitios que no piden tarjeta ni herramienta.</summary>
+        public int FreeBatteries;
         /// <summary>Zonas grandes que no deben quedarse vacías: cada una recibe al menos un objeto opcional si hay sitio libre.</summary>
         public string[] FavoredZones;
 
@@ -107,6 +109,7 @@ namespace SomethingWaits.Inventory
             PreferMultiFloorGenerators = true,
             RequireDistinctCredentialZones = true,
             RequireFuseInFinalZone = true,
+            FreeBatteries = 4,
         };
     }
 
@@ -531,6 +534,8 @@ namespace SomethingWaits.Inventory
                 }
             }
 
+            PlaceBatteries(items, spots, optionalOrder, rules, usedSpots, result, rng);
+
             // Zonas favorecidas: un objeto opcional (p. ej. una batería) en cada una, sin cambiar cuántos hay en total.
             if (rules.FavoredZones != null)
                 foreach (string zone in rules.FavoredZones)
@@ -565,6 +570,58 @@ namespace SomethingWaits.Inventory
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Las pilas, antes que el resto de opcionales: las primeras en sitios libres y cada una en una zona distinta.
+        /// Una zona favorecida que siga vacía tiene preferencia.
+        /// </summary>
+        private static void PlaceBatteries(
+            IReadOnlyList<MissionItemSpec> items,
+            IReadOnlyList<SpotCandidate> spots,
+            List<int> optionalOrder,
+            in MissionLayoutRules rules,
+            HashSet<int> usedSpots,
+            int[] result,
+            System.Random rng)
+        {
+            var batteryZones = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var emptyFavored = new HashSet<string>(rules.FavoredZones ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+            foreach (int s in usedSpots) emptyFavored.Remove(spots[s].Zone);
+            int free = 0;
+
+            foreach (int i in optionalOrder)
+            {
+                if (items[i].Role != MissionItemRole.Battery) continue;
+                var candidates = new List<int>();
+                for (int s = 0; s < spots.Count; s++)
+                    if (!usedSpots.Contains(s) && items[i].Fits(spots[s])) candidates.Add(s);
+
+                if (free < rules.FreeBatteries) Prefer(s => spots[s].RequiredAccess == MissionAccessFlags.None);
+                Prefer(s => !batteryZones.Contains(spots[s].Zone));
+                Prefer(s => emptyFavored.Contains(spots[s].Zone));
+                if (candidates.Count == 0) continue;
+
+                // Primero la zona y luego el punto, como el resto: una sala con muchos sitios no acapara.
+                var zones = new List<string>();
+                foreach (int s in candidates)
+                    if (!zones.Contains(spots[s].Zone)) zones.Add(spots[s].Zone);
+                string zone = zones[rng.Next(zones.Count)];
+                Prefer(s => spots[s].Zone == zone);
+
+                int picked = candidates[rng.Next(candidates.Count)];
+                result[i] = picked;
+                usedSpots.Add(picked);
+                batteryZones.Add(spots[picked].Zone);
+                emptyFavored.Remove(spots[picked].Zone);
+                if (spots[picked].RequiredAccess == MissionAccessFlags.None) free++;
+
+                // Se queda con los que cumplen; si no cumple ninguno, deja la lista como estaba.
+                void Prefer(Predicate<int> wanted)
+                {
+                    if (candidates.Exists(wanted)) candidates.RemoveAll(s => !wanted(s));
+                }
+            }
         }
 
         private static bool TryPickSpot(

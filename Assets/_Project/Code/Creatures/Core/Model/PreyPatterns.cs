@@ -125,6 +125,7 @@ namespace SomethingWaits.Creatures.Core
             clock += dt;
             float keep = Mathf.Pow(0.5f, dt / settings.ForgetHalfLife);
             for (int i = 0; i < heat.Length; i++) heat[i] *= keep;
+            for (int i = 0; i < hides.Length; i++) hides[i] *= keep;
 
             if (p.SeesPrey)
             {

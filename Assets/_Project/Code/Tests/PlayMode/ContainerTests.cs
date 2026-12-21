@@ -174,8 +174,18 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.AreEqual(InteractionResult.Ok, safe.ServerTryInteract(LocalClientId));
             Assert.IsTrue(safe.IsOpen);
             Assert.IsTrue(Inventory.ServerHas(IdOf(MissionItemRole.CodeNote)), "La nota no se gasta");
+            // Usuario, 2026-12-17: el código se lee en la propia hoja, con la nota en la mano; no en el aviso de recogerla.
             var note = Object.FindObjectsByType<NetworkPickup>().First(p => p.InitialRole == MissionItemRole.CodeNote);
-            StringAssert.Contains(SafeCombination.Spaced(SafeCombination.Code), note.GetPrompt(), "La nota dice el código al mirarla");
+            StringAssert.DoesNotContain(SafeCombination.Spaced(SafeCombination.Code), note.GetPrompt());
+            int slot = Enumerable.Range(0, Inventory.Capacity).First(i => Inventory.GetItem(i) == IdOf(MissionItemRole.CodeNote));
+            Inventory.Select(slot);
+            yield return null;
+            Assert.IsFalse(PlayerInventory.ReadingCodeNote);
+            Inventory.RequestUseSelected();
+            Assert.IsTrue(PlayerInventory.ReadingCodeNote, "Usar la nota la abre para leerla");
+            Inventory.Select((slot + 1) % Inventory.Capacity);
+            yield return null;
+            Assert.IsFalse(PlayerInventory.ReadingCodeNote, "Cambiar de objeto la cierra");
         }
 
         [UnityTest]

@@ -129,6 +129,32 @@ namespace SomethingWaits.Tests.EditMode.Inventory
         }
 
         [Test]
+        public void SixBatteriesAlwaysFitInDifferentZonesAndFourNeedNothing()
+        {
+            var spots = ToyLab();
+            var roles = LabRoles.Concat(new[] { R.Battery, R.Battery, R.Battery }).ToArray();
+            var rules = MissionLayoutRules.Default;
+            rules.RequiredGenerators = 0;
+            rules.FavoredZones = new[] { "Muelle" };
+            foreach (MatchDifficulty difficulty in System.Enum.GetValues(typeof(MatchDifficulty)))
+            {
+                var specs = ItemScatter.SpecsFor(roles, Rules(difficulty), out _);
+                for (int seed = 0; seed < 500; seed++)
+                {
+                    var result = MissionLayoutPlan.Generate(specs, spots, new List<GeneratorCandidateInfo>(), rules, seed);
+                    Assert.IsTrue(result.IsValid, $"{difficulty}, semilla {seed}: {result.ErrorMessage}");
+                    var used = result.ItemSpotIndices.Where(i => i >= 0).ToArray();
+                    Assert.AreEqual(used.Length, used.Distinct().Count(), $"{difficulty}/{seed}: sitio repetido");
+                    var batteries = Enumerable.Range(0, roles.Length).Where(i => roles[i] == R.Battery).Select(i => result.ItemSpotIndices[i]).ToArray();
+                    Assert.AreEqual(6, batteries.Count(i => i >= 0), $"{difficulty}/{seed}: falta una pila");
+                    Assert.AreEqual(6, batteries.Select(i => spots[i].Zone).Distinct().Count(), $"{difficulty}/{seed}: dos pilas en la misma zona");
+                    Assert.GreaterOrEqual(batteries.Count(i => spots[i].RequiredAccess == A.None), 4, $"{difficulty}/{seed}: pocas pilas a mano");
+                    Assert.IsTrue(used.Any(i => spots[i].Zone == "Muelle"), $"{difficulty}/{seed}: nada en el muelle");
+                }
+            }
+        }
+
+        [Test]
         public void TheSafeCodeHasFourDigitsAndChangesWithTheMatch()
         {
             var codes = new HashSet<int>();

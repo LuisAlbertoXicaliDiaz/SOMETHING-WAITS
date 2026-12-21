@@ -19,6 +19,7 @@ MonoBehaviour:
   requireDistinctMandatoryZones: 1
   requireDistinctCredentialZones: 1
   requireFuseInFinalZone: 1
+  freeBatteries: 4
   zoneRequirements:
   - Zone: Criogenia
     Access: 5

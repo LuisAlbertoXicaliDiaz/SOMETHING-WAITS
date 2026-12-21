@@ -277,7 +277,8 @@ namespace SomethingWaits.DebugTools.Editor
                     m.Box(M.Paper, center + V(-0.18f, 0.12f, -0.027f), V(0.14f, 0.09f, 0.004f), 0f);
                 }
             m.Collider(V(0f, 1.1f, 0f), V(5f * w + 0.08f, 2.2f, d));
-            m.Collider(V(x0 + (openColumn + 0.5f) * w, 0.95f, -d * 0.5f - 0.65f), V(0.86f, 0.75f, 1.45f));
+            if (openColumn >= 0) // sin cajón abierto, este bloque quedaba invisible junto al mueble
+                m.Collider(V(x0 + (openColumn + 0.5f) * w, 0.95f, -d * 0.5f - 0.65f), V(0.86f, 0.75f, 1.45f));
         }
 
         public static void OperatingTable(PropMesh m)

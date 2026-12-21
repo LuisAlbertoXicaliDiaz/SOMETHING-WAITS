@@ -706,28 +706,33 @@ namespace SomethingWaits.UI
             float age = Time.unscaledTime - stageChangedAt;
             float pulse = Mathf.Clamp01(1f - age / 3.8f);
 
-            var objStyle = HudSkin.Label(17f, Color.Lerp(HudSkin.Text, HudSkin.Accent, pulse), TextAnchor.MiddleLeft, HudSkin.Weight.Medium);
+            // El texto largo baja de línea en vez de cortarse: la banda crece hacia abajo con él.
+            var objStyle = HudSkin.Label(17f, Color.Lerp(HudSkin.Text, HudSkin.Accent, pulse), TextAnchor.UpperLeft, HudSkin.Weight.Medium, wrap: true);
             float textW = HudSkin.MeasureWidth(objective, objStyle);
-            float bandW = Mathf.Clamp(textW + HudSkin.S(84f), HudSkin.S(260f), Screen.width * 0.48f);
+            float bandW = Mathf.Clamp(textW + HudSkin.S(84f), HudSkin.S(260f), Screen.width * 0.46f);
+            float lineW = bandW - HudSkin.S(40f);
+            float textH = Mathf.Max(HudSkin.S(24f), objStyle.CalcHeight(new GUIContent(objective), lineW));
 
             // Sin caja: sombra suave difuminada hacia la derecha y leve acento vertical ámbar.
-            HudSkin.FadeRect(new Rect(m - HudSkin.S(12f), y - HudSkin.S(4f), bandW, HudSkin.S(54f)), new Color(0.008f, 0.010f, 0.012f, 0.62f));
-            HudSkin.Rect(new Rect(m, y + HudSkin.S(3f), Mathf.Max(2f, HudSkin.S(2f)), HudSkin.S(40f)), Color.Lerp(HudSkin.TextDim, HudSkin.Accent, 0.50f + pulse * 0.50f));
+            HudSkin.FadeRect(new Rect(m - HudSkin.S(12f), y - HudSkin.S(4f), bandW, textH + HudSkin.S(30f)), new Color(0.008f, 0.010f, 0.012f, 0.62f));
+            HudSkin.Rect(new Rect(m, y + HudSkin.S(3f), Mathf.Max(2f, HudSkin.S(2f)), textH + HudSkin.S(16f)), Color.Lerp(HudSkin.TextDim, HudSkin.Accent, 0.50f + pulse * 0.50f));
 
             HudSkin.Shadowed(new Rect(m + HudSkin.S(14f), y + HudSkin.S(2f), bandW, HudSkin.S(16f)),
                 "OBJETIVO", HudSkin.Label(11f, HudSkin.Accent, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
-            HudSkin.Shadowed(new Rect(m + HudSkin.S(14f), y + HudSkin.S(20f), bandW, HudSkin.S(24f)),
+            HudSkin.Shadowed(new Rect(m + HudSkin.S(14f), y + HudSkin.S(22f), lineW, textH),
                 objective, objStyle);
 
             if (age > 4f || downed) return;
 
             float a = Mathf.Clamp01(age * 3f) * Mathf.Clamp01((4f - age) / 0.8f);
-            float bannerW = Mathf.Min(Screen.width * 0.65f, textW + HudSkin.S(120f));
-            var banner = new Rect((Screen.width - bannerW) * 0.5f, Screen.height * 0.21f, bannerW, HudSkin.S(46f));
-            HudSkin.SoftStrip(banner, a * 0.85f, danger: false, underline: true);
             var c = HudSkin.Text;
             c.a = a;
-            HudSkin.Shadowed(banner, objective, HudSkin.Label(22f, c, TextAnchor.MiddleCenter, HudSkin.Weight.Display));
+            var bannerStyle = HudSkin.Label(22f, c, TextAnchor.MiddleCenter, HudSkin.Weight.Display, wrap: true);
+            float bannerW = Mathf.Min(Screen.width * 0.65f, HudSkin.MeasureWidth(objective, bannerStyle) + HudSkin.S(120f));
+            float bannerH = Mathf.Max(HudSkin.S(46f), bannerStyle.CalcHeight(new GUIContent(objective), bannerW - HudSkin.S(60f)) + HudSkin.S(18f));
+            var banner = new Rect((Screen.width - bannerW) * 0.5f, Screen.height * 0.21f, bannerW, bannerH);
+            HudSkin.SoftStrip(banner, a * 0.85f, danger: false, underline: true);
+            HudSkin.Shadowed(new Rect(banner.x + HudSkin.S(30f), banner.y, banner.width - HudSkin.S(60f), banner.height), objective, bannerStyle);
         }
 
         private void DrawEnding(LabMission mission)
@@ -855,8 +860,7 @@ namespace SomethingWaits.UI
 
                 float pad = HudSkin.S(11f);
                 var iconRect = new Rect(r.x + pad, r.y + pad, size - pad * 2f, size - pad * 2f);
-                Texture2D roleIcon = ProceduralUiIcons.ForRole(item.EffectiveRole)
-                    ?? (item.Kind == ItemKind.Decoy ? ProceduralUiIcons.Decoy : null);
+                Texture2D roleIcon = ProceduralUiIcons.ForInventory(item.EffectiveRole, item.Kind);
                 var tex = roleIcon != null
                     ? roleIcon
                     : (item.Icon != null ? item.Icon : ProceduralUiIcons.ForItemKind(item.Kind));
@@ -882,11 +886,10 @@ namespace SomethingWaits.UI
             if (selectedItem != null)
             {
                 var nameStyle = HudSkin.Label(15f, textCol, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold);
-                // La nota de la caja fuerte se lee en la mano (D-20).
-                string itemName = selectedItem.EffectiveRole == MissionItemRole.CodeNote && SafeCombination.Known
-                    ? $"{selectedItem.DisplayName}: {SafeCombination.Spaced(SafeCombination.Code)}" : selectedItem.DisplayName;
+                string itemName = selectedItem.DisplayName;
                 float nameW = HudSkin.MeasureWidth(itemName, nameStyle);
-                string useLabel = selectedItem.CanAim ? "Disparar" : selectedItem.Kind == ItemKind.Decoy ? "Dar cuerda y lanzar" : "Usar";
+                string useLabel = selectedItem.CanAim ? "Disparar" : selectedItem.Kind == ItemKind.Decoy ? "Dar cuerda y lanzar"
+                    : selectedItem.EffectiveRole == MissionItemRole.CodeNote ? (PlayerInventory.ReadingCodeNote ? "Dejar de leer" : "Leer") : "Usar";
                 float useW = InputPromptIcons.MeasureHint(iconS, useLabel, 14f);
                 float dropW = InputPromptIcons.MeasureHint(iconS, "Soltar", 14f);
                 float sep = HudSkin.S(20f);

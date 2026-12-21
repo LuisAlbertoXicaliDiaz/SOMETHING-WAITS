@@ -7,7 +7,8 @@ namespace SomethingWaits.Creatures.Guest
     /// <summary>
     /// El Huésped: recorre la casa tarareando → oye algo, calla y escucha → va → registra sala por sala → si te ve, te mira →
     /// viene, cada vez más deprisa. Al perderte calcula por dónde has seguido y te corta el paso.
-    /// Solo abre un escondite si tiene un motivo: un ruido junto a él, luz por la rendija o haberte visto entrar.
+    /// Solo abre un escondite si tiene un motivo: haberte visto entrar o luz por la rendija (seguro), o una pista
+    /// como un ruido junto a él (puede que no dé contigo).
     /// </summary>
     public sealed class GuestBrain : CreatureBrain
     {
@@ -48,6 +49,8 @@ namespace SomethingWaits.Creatures.Guest
         {
             foreach (var n in noises)
                 if (clock - n.time <= d.NoiseMemorySeconds && (n.at - spot).sqrMagnitude <= d.ClueRadius * d.ClueRadius) return true;
+            // Recién revisado, solo cuenta una señal nueva.
+            if (Adaptation != null && Adaptation.IsHideoutOnCooldown(spot)) return false;
             return Patterns.Suspects(spot) || (Adaptation != null && Adaptation.HasHideoutEvidence(spot));
         }
 
@@ -178,13 +181,16 @@ namespace SomethingWaits.Creatures.Guest
             if (looking > 0f) return;
             bool clueBeforeCooldown = HasClue(Goal);
             Adaptation?.MarkHideoutInspected(Goal);
-            if (p.SmellsHidden && (p.HiddenShowsLight || clueBeforeCooldown))
+            if (p.SmellsHidden && (p.HiddenShowsLight || (clueBeforeCooldown && RollHideout(Goal, Difficulty.HideoutFindChance, random))))
             {
                 TargetId = p.HiddenId;
                 Unmasked = p.HiddenId;
                 Strike(p.HiddenShowsLight ? "ve luz dentro" : "el ruido venía de aquí");
                 return;
             }
+            // La pista queda gastada: no vuelve a probar suerte con lo mismo.
+            Vector3 spot = Goal;
+            noises.RemoveAll(n => (n.at - spot).sqrMagnitude <= d.ClueRadius * d.ClueRadius);
             Patterns.NoteEmpty(Goal);
             NextPlace(p);
         }

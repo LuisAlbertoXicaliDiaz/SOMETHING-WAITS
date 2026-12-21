@@ -133,6 +133,7 @@ namespace SomethingWaits.DebugTools.Editor
             var notes = Object.FindObjectsByType<Transform>().Where(t => t.name.StartsWith("Nota_")).Select(t => t.position).ToList();
             var parent = new GameObject("Contenedores").transform;
             parent.SetParent(labDynamic, false);
+            var probes = BuildProbes(); // la forma que se ve: muchos decorados no tienen colisión
 
             foreach (var spec in LabContainers())
             {
@@ -152,7 +153,18 @@ namespace SomethingWaits.DebugTools.Editor
                 container.transform.SetParent(parent, true);
                 builtContainers.Add((spec, container));
                 Physics.SyncTransforms();
+                WarnIfCrossed(spec, at, yaw);
             }
+            Object.DestroyImmediate(probes.gameObject);
+        }
+
+        /// <summary>Avisa si algún triángulo del decorado entra en el mueble. Encogido 3 cm: la pared de detrás y el suelo no cuentan.</summary>
+        private static void WarnIfCrossed(ContainerSpec spec, Vector3 at, float yaw)
+        {
+            var (size, mount) = FurnitureSize(spec.Kind);
+            var center = at + Vector3.up * (mount + size.y * 0.5f);
+            foreach (var hit in Physics.OverlapBox(center, size * 0.5f - Vector3.one * 0.03f, Quaternion.Euler(0f, yaw, 0f), 1 << ProbeLayer, QueryTriggerInteraction.Ignore))
+                Debug.LogWarning($"[PrototypeAssetBuilder] {spec.Name} se cruza con {hit.name}");
         }
 
         private static Bounds Bounds(GameObject go)

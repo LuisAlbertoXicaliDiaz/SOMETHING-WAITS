@@ -87,6 +87,16 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         }
 
         [Test]
+        public void ForgetsTheHideoutOverTime()
+        {
+            mind.NoteHidden(Hideouts[0]);
+            mind.NoteHidden(Hideouts[0]);
+            Assert.IsTrue(mind.Suspects(Hideouts[0]));
+            Blind(mind, mind.Settings.ForgetHalfLife);
+            Assert.IsFalse(mind.Suspects(Hideouts[0]));
+        }
+
+        [Test]
         public void PatrolsWhereItNoticesThemAndForgets()
         {
             for (float t = 0f; t < 10f; t += Dt) mind.Observe(Dt, Seen(Rooms[2]));

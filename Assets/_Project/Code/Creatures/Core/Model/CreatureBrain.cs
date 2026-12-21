@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SomethingWaits.World;
 using UnityEngine;
 
 namespace SomethingWaits.Creatures.Core
@@ -35,6 +36,17 @@ namespace SomethingWaits.Creatures.Core
 
         /// <summary>Modo Pesadilla: empieza con todo lo que aprendería durante la partida. Por defecto no cambia nada.</summary>
         public virtual void StartAtFullStrength() { }
+
+        /// <summary>Lo que la dificultad dice sobre los escondites. Sin asignar, Normal.</summary>
+        protected MatchDifficultySettings.Level Difficulty { get; private set; } = MatchDifficultySettings.DefaultNormal;
+        public void SetDifficulty(MatchDifficultySettings.Level level) => Difficulty = level;
+
+        /// <summary>
+        /// La única tirada al terminar de revisar un escondite con alguien dentro. Si ya les ha visto usarlo, algo más.
+        /// Verlos entrar o ver su luz no pasa por aquí: eso es seguro.
+        /// </summary>
+        protected bool RollHideout(Vector3 spot, float chance, System.Random random) =>
+            random.NextDouble() < chance + (Patterns.Suspects(spot) ? Difficulty.HideoutRepeatBonus : 0f);
         /// <summary>Carrera en línea recta, sin rodear nada (null = anda por donde puede). La velocidad es <see cref="Speed"/>.</summary>
         public Vector3? Rush { get; protected set; }
         /// <summary>Zona que ocupa: centro y radio (w). Radio 0 = no tiene.</summary>
@@ -103,9 +115,10 @@ namespace SomethingWaits.Creatures.Core
             Facing = null;
             Speed = 0f;
             Unmasked = null;
+            watchUntil = leaveUntil = -1f;
             TakeAction();
-            if (State is CreatureState.Attack or CreatureState.Pounce)
-                Enter(CreatureState.Recover, "aturdida por un dardo");
+            // Desde cualquier estado: Recover es quien decide hacia dónde tirar y con qué velocidad al despertar.
+            Enter(CreatureState.Recover, "aturdida por un dardo");
         }
 
         /// <summary>

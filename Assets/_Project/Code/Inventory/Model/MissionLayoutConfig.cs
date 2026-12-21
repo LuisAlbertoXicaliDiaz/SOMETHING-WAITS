@@ -29,6 +29,10 @@ namespace SomethingWaits.Inventory
         [Tooltip("El fusible debe aparecer dentro de la zona final (tarjeta negra + credencial) si existen puntos allí.")]
         [SerializeField] private bool requireFuseInFinalZone = true;
 
+        [Header("Pilas")]
+        [Tooltip("Cuántas pilas van seguro a sitios que no piden tarjeta ni herramienta.")]
+        [SerializeField, Min(0)] private int freeBatteries = 4;
+
         [Serializable]
         private struct ZoneRequirement
         {
@@ -102,6 +106,7 @@ namespace SomethingWaits.Inventory
             PreferMultiFloorGenerators = preferMultiFloorGenerators,
             RequireDistinctCredentialZones = requireDistinctCredentialZones,
             RequireFuseInFinalZone = requireFuseInFinalZone,
+            FreeBatteries = freeBatteries,
         };
 
         public FallbackLayoutSpec? ToFallback()

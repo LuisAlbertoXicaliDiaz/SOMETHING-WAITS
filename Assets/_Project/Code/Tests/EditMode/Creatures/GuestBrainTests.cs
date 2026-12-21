@@ -77,7 +77,10 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             }
             Assert.IsFalse(brain.HasClue(Hideouts[0]));
 
-            // Con un ruido justo al lado, lo abre.
+            // Con un ruido justo al lado, lo abre y puede dar con él.
+            var sure = SomethingWaits.World.MatchDifficultySettings.DefaultNormal;
+            sure.HideoutFindChance = 1f; // la probabilidad se prueba en HideoutOddsTests
+            brain.SetDifficulty(sure);
             brain.Tick(Dt, Noise(Hideouts[0] + Vector3.right * 0.8f));
             Assert.IsTrue(brain.HasClue(Hideouts[0]));
             bool found = false;

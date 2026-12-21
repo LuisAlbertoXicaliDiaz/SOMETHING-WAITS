@@ -101,6 +101,11 @@ namespace SomethingWaits.Tests.EditMode.UI
                 ProceduralUiIcons.Decoy,
                 ProceduralUiIcons.Crowbar,
                 ProceduralUiIcons.Screwdriver,
+                ProceduralUiIcons.CredentialColor,
+                ProceduralUiIcons.DartGunColor,
+                ProceduralUiIcons.FuseColor,
+                ProceduralUiIcons.BatteryColor,
+                ProceduralUiIcons.TorchColor,
             };
             System.IO.Directory.CreateDirectory("BuildLogs/Captures/iconos");
             foreach (var icon in icons)

@@ -15,7 +15,7 @@ namespace SomethingWaits.Creatures.Resident
 
         private float clock, grown, pause, unseenFor, nextSeal, quietFor, nextLook, noiseGrowth, outsideFor;
         private Vector3 home, lastSeenAt;
-        private bool settled, powered, hit, sealPending;
+        private bool settled, powered, hit, sealPending, wokeCalm;
 
         public ResidentBrain(ResidentDefinition definition, CreatureHabitat habitat, int seed)
         {
@@ -95,7 +95,13 @@ namespace SomethingWaits.Creatures.Resident
                 case CreatureState.Recover:
                     Speed = 0f;
                     if (SecondsInState < (hit ? d.HitRecoverSeconds : d.MissRecoverSeconds)) break;
-                    if (hit) GoHome("ya tiene lo suyo"); // D-08: no remata
+                    if (wokeCalm)
+                    {
+                        // No iba detrás de nadie: no hay último sitio que registrar, y no sale de su zona.
+                        wokeCalm = false;
+                        if (!Notices(p)) GoHome("se despierta y vuelve a su sitio");
+                    }
+                    else if (hit) GoHome("ya tiene lo suyo"); // D-08: no remata
                     else if (p.SeesPrey) Chase("otra vez");
                     else Search(lastSeenAt, "desencaja el puño y busca");
                     break;
@@ -178,6 +184,8 @@ namespace SomethingWaits.Creatures.Resident
 
         public override void OnStunned()
         {
+            if (State != CreatureState.Recover) // un segundo dardo no cambia lo que estaba haciendo
+                wokeCalm = State is not (CreatureState.Alert or CreatureState.Chase or CreatureState.Attack or CreatureState.Search);
             hit = false;
             base.OnStunned();
         }

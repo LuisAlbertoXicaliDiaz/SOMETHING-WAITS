@@ -154,6 +154,7 @@ namespace SomethingWaits.Creatures.Tracker
                     }
                     toInspect.Remove(where);
                     toInspect.Insert(0, where);
+                    while (toInspect.Count > Difficulty.HideoutsPerSearch) toInspect.RemoveAt(toInspect.Count - 1);
                     Search(p.Self, "recuerda dónde se esconden");
                     break;
                 case HuntTactic.Ambush:
@@ -361,8 +362,8 @@ namespace SomethingWaits.Creatures.Tracker
         private void PlanInspection(Vector3 around)
         {
             toInspect.Clear();
-            // Registra varios muebles, uno tras otro (usuario, 2026-12-15): al menos dos, más cuanto más aprende.
-            int count = Mathf.Min(2 + Level, Adaptation != null ? Mathf.Max(3, Adaptation.Settings.MaxHideoutsPerSearch) : 3);
+            // Cuántos registra lo dice la dificultad.
+            int count = Difficulty.HideoutsPerSearch;
             if (Adaptation != null)
                 Adaptation.GetSuspiciousHideouts(around, d.InspectRadius, toInspect, count);
 
@@ -418,9 +419,9 @@ namespace SomethingWaits.Creatures.Tracker
             inspected += dt;
             if (inspected < d.InspectSeconds) return;
             Adaptation?.MarkHideoutInspected(Goal);
-            float chance = Mathf.Min(d.FindChanceMax, d.FindChance + d.FindChancePerEscape * escapes);
-            bool usual = Patterns.Suspects(Goal); // ya los ha visto usar este
-            if (p.SmellsHidden && (p.HiddenShowsLight || random.NextDouble() < chance || usual))
+            // Aprende a registrar, pero sin pasar del tope de la dificultad.
+            float chance = Mathf.Min(Difficulty.HideoutFindChance, d.FindChanceMax, d.FindChance + d.FindChancePerEscape * escapes);
+            if (p.SmellsHidden && (p.HiddenShowsLight || RollHideout(Goal, chance, random)))
             {
                 TargetId = p.HiddenId;
                 Unmasked = p.HiddenId;

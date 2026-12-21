@@ -218,6 +218,10 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             var b = new GoatBrain(d, new CreatureHabitat(Rooms, new[] { hideout }), 7);
             b.Tick(Dt, default);
 
+            var sure = SomethingWaits.World.MatchDifficultySettings.DefaultNormal;
+            sure.HideoutFindChance = 1f; // la probabilidad se prueba en HideoutOddsTests
+            b.SetDifficulty(sure);
+
             // Sin pistas cerca del escondite: un ruido lejano no hace que inspeccione el escondite.
             b.Tick(Dt, new Percepts { Heard = true, NoisePosition = new Vector3(0f, 0f, 2f), NoiseLoudness = 12f });
             b.Tick(Dt, new Percepts { Self = new Vector3(0f, 0f, 2f), Arrived = true });

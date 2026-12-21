@@ -16,11 +16,27 @@ MonoBehaviour:
     FirstDelay: 40
     SecondDelay: 0
     CreatureSpeed: 0.9
+    HideoutFindChance: 0.15
+    HideoutRepeatBonus: 0.1
+    HideoutsPerSearch: 1
   Normal:
     FirstDelay: 20
     SecondDelay: 60
     CreatureSpeed: 1
+    HideoutFindChance: 0.25
+    HideoutRepeatBonus: 0.1
+    HideoutsPerSearch: 1
   Hard:
     FirstDelay: 10
     SecondDelay: 40
     CreatureSpeed: 1.1
+    HideoutFindChance: 0.35
+    HideoutRepeatBonus: 0.1
+    HideoutsPerSearch: 2
+  Nightmare:
+    FirstDelay: 8
+    SecondDelay: 10
+    CreatureSpeed: 1.2
+    HideoutFindChance: 0.5
+    HideoutRepeatBonus: 0.1
+    HideoutsPerSearch: 2

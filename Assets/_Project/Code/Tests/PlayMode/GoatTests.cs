@@ -176,6 +176,10 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.IsFalse(vitals.IsDowned, "Sin pistas junto al escondite no debe adivinar que el jugador está dentro");
 
             // Ahora se emite un ruido fuerte justo al lado de la taquilla: debe ir, inspeccionar y encontrarlo.
+            // Con pista solo hay una probabilidad de dar con él: aquí se fuerza para que la prueba no dependa del azar.
+            var sure = SomethingWaits.World.MatchDifficultySettings.DefaultNormal;
+            sure.HideoutFindChance = 1f;
+            agent.Brain.SetDifficulty(sure);
             SomethingWaits.World.StimulusService.TryEmit(SomethingWaits.World.StimulusType.StructureHit, spot.transform.position + Vector3.left * 0.5f, LocalClientId);
             yield return Until(() => agent.State == CreatureState.Inspect || vitals.IsDowned, 10f, "Con pista cercana debe revisar la taquilla: " + agent.Brain.Reason);
             yield return Until(() => vitals.IsDowned, 10f, "Al revisar con pista cercana debe descubrir al jugador: " + agent.Brain.Reason);

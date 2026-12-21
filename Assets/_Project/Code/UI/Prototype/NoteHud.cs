@@ -10,8 +10,20 @@ namespace SomethingWaits.UI
         private static readonly Color Ink = new Color(0.10f, 0.09f, 0.08f, 1f);
         private static readonly Color Edge = new Color(0.42f, 0.38f, 0.30f, 0.55f);
 
+        /// <summary>D-20: la hoja de la caja fuerte, con el código escrito a mano en mitad del texto.</summary>
+        public const string CodeNoteTitle = "Hoja arrancada de una agenda";
+        public const string CodeNoteBefore =
+            "Han vuelto a cambiar la combinación de la caja fuerte. Tercera vez este mes, y yo sigo sin acordarme. La apunto aquí y luego quemo la hoja, lo juro:";
+        public const string CodeNoteAfter =
+            "Dentro está lo que nos mandaron guardar antes del corte de luz. Si alguien encuentra esto, no abráis la contención. Ya no somos los únicos que respiran aquí abajo.\n\n— R.";
+
         public static void Draw()
         {
+            if (Inventory.PlayerInventory.ReadingCodeNote && ReadableNote.Open == null)
+            {
+                DrawCodeNote();
+                return;
+            }
             var note = ReadableNote.Open;
             if (note == null) return;
             if (note.IsMap)
@@ -33,6 +45,40 @@ namespace SomethingWaits.UI
             GUI.Label(new Rect(r.x + pad, r.y + pad, inner, titleH), note.Title, titleStyle);
             HudSkin.Rect(new Rect(r.x + pad, r.y + pad + titleH + HudSkin.S(12f), inner, Mathf.Max(1f, HudSkin.S(1.5f))), Edge);
             GUI.Label(new Rect(r.x + pad, r.y + pad + titleH + HudSkin.S(28f), inner, bodyH), note.Body, bodyStyle);
+        }
+
+        private static void DrawCodeNote()
+        {
+            string code = SafeCombination.Known ? SafeCombination.Spaced(SafeCombination.Code) : "? ? ? ?";
+            float width = Mathf.Min(HudSkin.S(560f), Screen.width * 0.42f), pad = HudSkin.S(36f), inner = width - pad * 2f;
+            var titleStyle = HudSkin.Label(22f, Ink, TextAnchor.UpperLeft, HudSkin.Weight.Display, wrap: true);
+            var bodyStyle = HudSkin.Label(18f, Ink, TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true);
+            var codeStyle = HudSkin.Label(40f, new Color(0.62f, 0.08f, 0.06f, 1f), TextAnchor.MiddleCenter, HudSkin.Weight.Display);
+            float titleH = titleStyle.CalcHeight(new GUIContent(CodeNoteTitle), inner);
+            float beforeH = bodyStyle.CalcHeight(new GUIContent(CodeNoteBefore), inner);
+            float afterH = bodyStyle.CalcHeight(new GUIContent(CodeNoteAfter), inner);
+            float codeH = HudSkin.S(64f);
+            float height = pad * 2f + titleH + HudSkin.S(28f) + beforeH + codeH + HudSkin.S(16f) + afterH;
+            var r = new Rect(Screen.width * 0.94f - width, Mathf.Clamp(Screen.height * 0.22f, HudSkin.S(40f), Mathf.Max(HudSkin.S(40f), Screen.height - height - HudSkin.S(180f))), width, height);
+
+            HudSkin.Rect(new Rect(r.x + HudSkin.S(8f), r.y + HudSkin.S(10f), r.width, r.height), new Color(0f, 0f, 0f, 0.45f));
+            HudSkin.Rect(r, Sheet);
+            HudSkin.Border(r, Mathf.Max(1f, HudSkin.S(2f)), Edge);
+            float y = r.y + pad;
+            GUI.Label(new Rect(r.x + pad, y, inner, titleH), CodeNoteTitle, titleStyle);
+            y += titleH + HudSkin.S(12f);
+            HudSkin.Rect(new Rect(r.x + pad, y, inner, Mathf.Max(1f, HudSkin.S(1.5f))), Edge);
+            y += HudSkin.S(16f);
+            GUI.Label(new Rect(r.x + pad, y, inner, beforeH), CodeNoteBefore, bodyStyle);
+            y += beforeH;
+            // El código, grande y en rojo, con un círculo a mano alrededor.
+            var codeRect = new Rect(r.x + pad, y + HudSkin.S(4f), inner, codeH - HudSkin.S(8f));
+            float ringW = Mathf.Min(inner, HudSkin.MeasureWidth(code, codeStyle) + HudSkin.S(56f));
+            var ring = new Rect(r.x + (r.width - ringW) * 0.5f, codeRect.y, ringW, codeRect.height);
+            HudSkin.Border(ring, Mathf.Max(1f, HudSkin.S(2.5f)), new Color(0.62f, 0.08f, 0.06f, 0.75f));
+            GUI.Label(codeRect, code, codeStyle);
+            y += codeH + HudSkin.S(16f);
+            GUI.Label(new Rect(r.x + pad, y, inner, afterH), CodeNoteAfter, bodyStyle);
         }
 
         /// <summary>Plano de evacuación en grande: no pausa la partida, oscurece suavemente el fondo y marca «usted está aquí».</summary>

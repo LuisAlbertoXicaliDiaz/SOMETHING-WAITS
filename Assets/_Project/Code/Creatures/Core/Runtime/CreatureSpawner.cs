@@ -210,7 +210,7 @@ namespace SomethingWaits.Creatures.Core
             if (entry == null) return null;
             var instance = Instantiate(entry.Value.Prefab, position, Quaternion.Euler(0f, seed % 360, 0f));
             var agent = instance.GetComponent<CreatureAgent>();
-            agent.ServerSetup(new CreatureHabitat(territory.Select(t => t.position).ToArray(), HidingSpot.All.Select(h => h.ExitPosition).ToArray(), ducts.Select(d => d.position).ToArray(), CrawlMouths()), seed, Level.CreatureSpeed, MatchSetup.IsNightmare);
+            agent.ServerSetup(new CreatureHabitat(territory.Select(t => t.position).ToArray(), HidingSpot.All.Select(h => h.ExitPosition).ToArray(), ducts.Select(d => d.position).ToArray(), CrawlMouths()), seed, Level.CreatureSpeed, MatchSetup.IsNightmare, Level);
             instance.Spawn(destroyWithScene: true);
             spawned.Add(agent);
             if (Current == null) Current = agent;

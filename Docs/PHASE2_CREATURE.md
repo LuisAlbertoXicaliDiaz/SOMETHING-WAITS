@@ -25,7 +25,7 @@ El juego nunca dice qué criatura es (D-07).
 | Sigue tu rastro | Pisar un charco corta el olor unos 10 s |
 | Te ve | Romper la línea de visión; apagar la linterna (encendida se te ve a 1.5 veces más distancia); agacharse |
 | Te persigue | Correr (5.2 m/s frente a 4.6 m/s, mientras dure la resistencia), cerrar puertas, meterse en el conducto A–C: cabe, pero dentro repta despacio (desde el 2026-12-15, antes era un refugio) |
-| Va a por ti y hay cerca un escondite | Taquillas, contenedores y catres: si **no te ve entrar**, no te encuentra. Si te ve, va y te saca |
+| Va a por ti y hay cerca un escondite | Taquillas, contenedores y catres: si te ve entrar o ve tu luz, te saca. Si no, puede revisar y acertar o no, según la dificultad (D-21) |
 | Va a golpear | Se alza medio segundo antes: apartarse evita el golpe |
 | Se encoge a unos metros | Va a saltar: muévete de lado. Si falla, queda vendida 2 s |
 | Registra un escondite contigo dentro | Apaga la linterna: la luz que se escapa te delata |

@@ -170,6 +170,9 @@ namespace SomethingWaits.DebugTools.Editor
                 Pickup(pickups, pickupPrefab, "Vial", vialItem, new Vector3(-15.4f, 0.925f, 19.6f)),
                 Pickup(pickups, pickupPrefab, "Manivela", crankItem, new Vector3(27.0f, 0.765f, 2.2f)),
                 Pickup(pickups, pickupPrefab, "NotaCodigo", codeNoteItem, U(16.5f, 0.765f, -18.4f)),
+                Pickup(pickups, pickupPrefab, "Bateria_4", batteryItem, new Vector3(-7.8f, 0.925f, 3.0f)),
+                Pickup(pickups, pickupPrefab, "Bateria_5", batteryItem, new Vector3(-12.0f, 0.925f, -0.4f)),
+                Pickup(pickups, pickupPrefab, "Bateria_6", batteryItem, new Vector3(-7.4f, 0.925f, 11.4f)),
             };
 
             // ---- Misión ----

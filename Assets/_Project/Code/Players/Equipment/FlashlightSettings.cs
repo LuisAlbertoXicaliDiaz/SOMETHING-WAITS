@@ -10,7 +10,7 @@ namespace SomethingWaits.Players
     public sealed class FlashlightSettings : ScriptableObject
     {
         [Header("Batería")]
-        [Min(1f)] public float DurationSeconds = 300f;
+        [Min(1f)] public float DurationSeconds = 330f;
         [Min(0f)] public float RechargeSeconds = 3f;
         [Range(0f, 1f)] public float LowThreshold = 0.2f;
         [Range(0f, 1f)] public float CriticalThreshold = 0.08f;

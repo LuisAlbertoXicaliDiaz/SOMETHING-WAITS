@@ -118,7 +118,7 @@ namespace SomethingWaits.Tests.PlayMode
         {
             yield return WaitGrounded();
             var scatter = Object.FindAnyObjectByType<ItemScatter>();
-            Assert.AreEqual(17, scatter.Items.Count, "D-20: 9 de antes y 8 nuevos");
+            Assert.AreEqual(20, scatter.Items.Count, "D-20 (9 de antes y 8 nuevos) y 3 pilas más (2026-12-21)");
             var needed = scatter.Items.Where(i => (i.InitialRole & MissionItemRole.MandatoryRoles) != 0).ToArray();
             Assert.AreEqual(12, needed.Length, "En Normal");
             // D-20: varios muebles comparten zona, así que ya no hay una zona por objeto; sí deben quedar repartidos.
