@@ -122,6 +122,7 @@ namespace SomethingWaits.DebugTools.Editor
             var go = new GameObject("Criatura");
             var spawner = go.AddComponent<CreatureSpawner>();
             SetRef(spawner, "difficulty", GetOrCreate<MatchDifficultySettings>("Assets/_Project/Data/World/MatchDifficulty.asset"));
+            SetRef(spawner, "historySettings", GetOrCreate<CreatureHistorySettings>("Assets/_Project/Data/Creatures/CreatureHistorySettings.asset"));
             SetRef(spawner, "roster", AssetDatabase.LoadAssetAtPath<CreatureRoster>(RosterPath)); // al crear la escena Unity descarga la copia en memoria
             SetRef(spawner, "trigger", entry);
             SetFloat(spawner, "delaySeconds", 25f);

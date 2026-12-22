@@ -70,6 +70,32 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.AreNotEqual(ids[0], ids[1]);
             Assert.IsFalse(MatchSetup.Forbidden(ids[0], ids[1]));
         }
+
+        [UnityTest]
+        public IEnumerator RandomStaysConsistentAcrossConsecutiveMatchesWithoutStuckChoices()
+        {
+            yield return WaitGrounded();
+            MatchSetup.Reset();
+            MatchSetup.SetDifficulty(MatchDifficulty.Dificil);
+            Assert.IsTrue(MatchSetup.IsRandom, "Al empezar, Al azar está activo");
+            Assert.IsEmpty(MatchSetup.Resolve(2), "En Al azar, Resolve devuelve vacío");
+
+            var spawner = Object.FindAnyObjectByType<CreatureSpawner>();
+            var history = new CreatureMatchHistory();
+            var rules = CreatureHistoryRules.Default;
+            string prevPair = null;
+            for (int match = 0; match < 6; match++)
+            {
+                var ids = spawner.Roster.PickWithHistory(2, 100 + match * 13, history, rules);
+                Assert.AreEqual(2, ids.Length);
+                Assert.IsFalse(MatchSetup.Forbidden(ids[0], ids[1]));
+                string pair = string.Compare(ids[0], ids[1], System.StringComparison.OrdinalIgnoreCase) <= 0
+                    ? $"{ids[0]}+{ids[1]}" : $"{ids[1]}+{ids[0]}";
+                Assert.AreNotEqual(prevPair, pair, $"Partida {match}: no repite la pareja anterior");
+                prevPair = pair;
+                history.Record(ids, rules.MaxHistoryEntries);
+            }
+        }
     }
 
     /// <summary>Partida del usuario (2026-12-14): durante el susto la cámara se movía y el suelo cortaba la cara.</summary>

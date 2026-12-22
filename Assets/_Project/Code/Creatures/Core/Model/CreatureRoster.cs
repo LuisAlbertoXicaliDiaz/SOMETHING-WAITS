@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -55,6 +56,21 @@ namespace SomethingWaits.Creatures.Core
                 if (at < 0f) return i;
             }
             return last;
+        }
+
+        /// <summary>
+        /// Elige <paramref name="count"/> criaturas con semilla respetando pesos del asset, D-14 y memoria de partidas.
+        /// </summary>
+        public string[] PickWithHistory(int count, int seed, CreatureMatchHistory history, CreatureHistoryRules rules)
+        {
+            var candidates = new List<CreatureCandidate>(Entries.Length);
+            for (int i = 0; i < Entries.Length; i++)
+            {
+                var e = Entries[i];
+                if (e.Prefab != null && e.Weight > 0f && !string.IsNullOrWhiteSpace(e.Id))
+                    candidates.Add(new CreatureCandidate(e.Id, e.Weight));
+            }
+            return CreatureSelectionLogic.Select(candidates, count, seed, history, rules, MatchSetup.Forbidden);
         }
     }
 }

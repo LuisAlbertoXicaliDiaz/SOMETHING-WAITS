@@ -20,6 +20,8 @@ namespace SomethingWaits.Creatures.Core
         [SerializeField, Min(0f)] private float delaySeconds = 20f;
         [Tooltip("Margen, segunda criatura y velocidad de cada dificultad. Sin asignar, valores por defecto.")]
         [SerializeField] private MatchDifficultySettings difficulty;
+        [Tooltip("Reglas de memoria entre partidas para evitar repetir parejas (solo host, D-07).")]
+        [SerializeField] private CreatureHistorySettings historySettings;
         [SerializeField] private Transform[] spawnPoints;
         [SerializeField] private Transform[] territory;
         [Tooltip("Delante de cada rejilla por la que cabe la criatura.")]
@@ -37,6 +39,9 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Pruebas y depuración: criatura concreta en vez de al azar (null = al azar).</summary>
         public static string ForcedId { get; set; }
 
+        /// <summary>Solo host: guarda la memoria de sorteos aleatorios en disco. Las pruebas lo desactivan.</summary>
+        public static bool PersistHistory { get; set; } = true;
+
         /// <summary>
         /// El editor no recarga los scripts al darle a Play: sin esto, lo que dejan las pruebas
         /// (criatura desactivada) seguiría vigente al jugar después.
@@ -47,6 +52,7 @@ namespace SomethingWaits.Creatures.Core
             Enabled = true;
             DelayOverride = null;
             ForcedId = null;
+            PersistHistory = true;
         }
 
         public Transform[] SpawnPoints => spawnPoints;
@@ -161,7 +167,7 @@ namespace SomethingWaits.Creatures.Core
 
         /// <summary>
         /// Solo host: fija las criaturas de esta partida. Las elegidas en el menú (recortadas por D-06 según los jugadores)
-        /// o, si no hay, al azar según los pesos, sin repetir y sin juntar Residente y Trepador (D-14).
+        /// o, si no hay, al azar según los pesos, la memoria del anfitrión, sin repetir y sin juntar Residente y Trepador (D-14).
         /// </summary>
         public IReadOnlyList<string> ServerChooseAll(int seed, int players)
         {
@@ -174,20 +180,18 @@ namespace SomethingWaits.Creatures.Core
             foreach (var id in MatchSetup.Resolve(players))
                 if (roster.Find(id) is { } e) chosen.Add(e.Id);
             if (chosen.Count > 0) return chosen;
+
             int count = MatchSetup.RandomCount(MatchSetup.Difficulty, players);
-            var random = new System.Random(seed);
-            for (int n = 0; n < count; n++)
+            var rules = CreatureHistorySettings.Or(historySettings).ToRules();
+            var history = PersistHistory ? CreatureHistoryStore.Load(maxEntries: rules.MaxHistoryEntries) : null;
+            var picked = roster.PickWithHistory(count, seed, history, rules);
+            for (int i = 0; i < picked.Length; i++)
+                if (roster.Find(picked[i]) is { } e) chosen.Add(e.Id);
+
+            if (PersistHistory && history != null && chosen.Count > 0 && MatchSetup.IsRandom && !MatchSetup.IsNightmare)
             {
-                var weights = new float[roster.Entries.Length];
-                for (int i = 0; i < weights.Length; i++)
-                {
-                    var e = roster.Entries[i];
-                    bool clash = chosen.Any(c => string.Equals(c, e.Id, System.StringComparison.OrdinalIgnoreCase) || MatchSetup.Forbidden(c, e.Id));
-                    weights[i] = e.Prefab != null && !clash ? e.Weight : 0f;
-                }
-                int pick = CreatureRoster.Pick(weights, random.Next(1, int.MaxValue));
-                if (pick < 0) break;
-                chosen.Add(roster.Entries[pick].Id);
+                history.Record(chosen, rules.MaxHistoryEntries);
+                CreatureHistoryStore.Save(history);
             }
             return chosen;
         }

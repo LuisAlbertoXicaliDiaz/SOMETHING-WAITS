@@ -45,6 +45,7 @@ namespace SomethingWaits.Tests.PlayMode
         {
             SomethingWaits.Creatures.Core.CreatureSpawner.Enabled = CreatureEnabled;
             SomethingWaits.Creatures.Core.CreatureSpawner.ForcedId = CreatureId;
+            SomethingWaits.Creatures.Core.CreatureSpawner.PersistHistory = false;
             SomethingWaits.Inventory.ItemScatter.Enabled = ScatterEnabled;
             SomethingWaits.World.IntroSequence.Enabled = IntroEnabled;
 #if UNITY_EDITOR
