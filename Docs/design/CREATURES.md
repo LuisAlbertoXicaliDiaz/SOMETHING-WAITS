@@ -49,6 +49,8 @@ Identidad y firma sonora · stats por capa · perfiles de sensores · perfil de 
 | Contrajuego | Separarse, variar rutas | Cobertura, vigilar en parejas | Recuperar zonas | Mirar arriba, iluminar, sellar rejillas |
 | Etiquetas | `pursuit, tracking, ground` | `stalker, long-range, light-weak` | `territorial, environment, power-control` | `ambush, vertical, close-range, light-averse` |
 
+> **Residente:** la columna de arriba describe la versión 1. Se rediseña para vivir dentro de la pared (D-22): [`RESIDENTE_V2.md`](RESIDENTE_V2.md).
+
 ### Trepador — reglas específicas
 - **Aprobado:** sin "arrastre" en v1.0 (D-12). Limitado a **interiores** en la Estación forestal (D-13), sobre estructuras diseñadas para su navegación vertical.
 - Propuesta: emboscada en caída que **derriba**, con aviso previo (polvo, goteo, chasquidos, sombra en la linterna) de duración superior a la latencia de red; no embosca dos veces seguidas al mismo jugador; el director concede cada emboscada; repliegue obligatorio tras atacar.
