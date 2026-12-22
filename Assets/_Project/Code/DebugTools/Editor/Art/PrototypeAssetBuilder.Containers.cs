@@ -727,6 +727,7 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(scanner, "upstream", upstream);
             SetRef(scanner, "vialVisual", vialGo);
             SetRef(scanner, "screen", screenGo.GetComponent<Renderer>());
+            SetRef(scanner, "settings", GetOrCreate<SampleVialSettings>("Assets/_Project/Data/Items/SampleVialSettings.asset"));
             WithLock(scanner, vialItem, consume: true);
             return scanner;
         }

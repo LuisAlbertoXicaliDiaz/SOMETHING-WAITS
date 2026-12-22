@@ -79,7 +79,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return WaitGrounded();
             var seq = EscapeSequence.Instance;
             var view = seq.GetComponent<EscapeCamera>();
-            SomethingWaits.Missions.LabMission.Instance.Scanner.ServerSetLocked(false);
+            SomethingWaits.Missions.LabMission.Instance.Scanner.ServerForceScanned();
 
             var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             try

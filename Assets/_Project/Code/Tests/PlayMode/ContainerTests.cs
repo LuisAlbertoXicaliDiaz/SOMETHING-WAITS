@@ -205,9 +205,19 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.AreEqual(InteractionResult.Locked, scanner.ServerTryInteract(LocalClientId));
             Give(MissionItemRole.Vial);
             yield return new WaitForSeconds(0.6f);
+            Assert.AreEqual("Analizar la muestra", scanner.GetPrompt(), "Con el vial en cualquier hueco ofrece analizar");
             Assert.AreEqual(InteractionResult.Ok, scanner.ServerTryInteract(LocalClientId));
-            Assert.IsTrue(scanner.IsScanned);
+            Assert.IsTrue(scanner.IsAnalyzing, "El análisis tarda 12 s antes de completarse");
+            Assert.IsFalse(scanner.IsScanned, "A mitad del análisis todavía no cuenta como analizado");
+            Assert.IsFalse(scanner.IsLocked, "Ya tiene el vial dentro");
             Assert.IsFalse(Inventory.ServerHas(IdOf(MissionItemRole.Vial)), "El vial se queda en el escáner");
+            Assert.AreEqual("Espera a que termine el análisis", Mission.Objective);
+            yield return TeleportLocal(new Vector3(14f, 0.05f, 24.4f));
+            Assert.AreEqual(InteractionResult.NoPower, Mission.ExtractionConsole.ServerTryInteract(LocalClientId), "A mitad del análisis el ascensor sigue sin responder");
+
+            float wait = scanner.AnalysisDuration + 2f;
+            while (!scanner.IsScanned && wait > 0f) { wait -= Time.deltaTime; yield return null; }
+            Assert.IsTrue(scanner.IsScanned, "Al completar los 12 s cuenta como analizado");
             yield return new WaitForSeconds(0.3f);
             Assert.AreEqual(MissionStage.ActivateExtraction, Mission.Stage);
             yield return TeleportLocal(new Vector3(14f, 0.05f, 24.4f));

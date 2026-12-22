@@ -134,7 +134,11 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.IsNotNull(vial, "Debe existir el vial");
                 yield return PickupItem(vial);
                 yield return Use(NearInteractable(Mission.Scanner), Mission.Scanner);
-                Assert.IsTrue(Mission.Scanner.IsScanned, "El escáner analiza el vial");
+                Assert.IsTrue(Mission.Scanner.IsAnalyzing, "El escáner empieza el análisis de 12 s");
+                Assert.IsFalse(Mission.Scanner.IsScanned, "Todavía no está completado");
+                Assert.AreEqual("Espera a que termine el análisis", Mission.Objective);
+                yield return Until(() => Mission.Scanner.IsScanned, Mission.Scanner.AnalysisDuration + 3f);
+                Assert.IsTrue(Mission.Scanner.IsScanned, "El escáner completa el análisis del vial");
                 yield return Until(() => Mission.Stage == MissionStage.ActivateExtraction, 8f);
                 Assert.IsTrue(Mission.IsPowered, "La luz y la energía se restauran al activar los 3 generadores");
 

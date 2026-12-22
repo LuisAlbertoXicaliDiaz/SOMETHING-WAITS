@@ -32,8 +32,19 @@ namespace SomethingWaits.Inventory
         private Material handFlareGlowMat;
         private ParticleSystem handFlareSparks;
         private ParticleSystem handFlareSmoke;
+        private GameObject handVialRig;
+        private Transform handVialLiquid;
+        private Material handVialLiquidMat;
+        private Light handVialLight;
+        private ParticleSystem handVialBubbles;
+        private AudioSource handVialAudio;
+        private float handVialSmoothLevel;
+        private float handVialNextClinkAt;
+        private Vector3 handVialBasePos;
+        private Quaternion handVialBaseRot;
         private static Material cachedHandSparkMat;
         private static Material cachedHandSmokeMat;
+        private static Material cachedHandBubbleMat;
         private static Texture2D cachedSoftParticleTex;
         private Vector3 palmRest;
         private Quaternion palmTurn;
@@ -111,6 +122,7 @@ namespace SomethingWaits.Inventory
                         if (releasing && leaving > ReleaseSeconds * 0.55f && models.TryGetValue(shown, out var gone) && gone != null) gone.SetActive(false);
                         Finish(null);
                         StopHandFlare();
+                        StopHandVial();
                         return;
                     }
                 }
@@ -127,6 +139,7 @@ namespace SomethingWaits.Inventory
             Pose(item);
             Finish(item);
             UpdateHandFlare(item);
+            UpdateHandVial(item);
         }
 
         /// <summary>Luz roja, brillo, chispas, humo y chisporroteo cuando el jugador lleva una bengala encendida en la mano.</summary>
@@ -216,6 +229,242 @@ namespace SomethingWaits.Inventory
             if (handFlareAudio != null && handFlareAudio.isPlaying) handFlareAudio.Stop();
             ToggleHandParticles(handFlareSparks, false);
             ToggleHandParticles(handFlareSmoke, false);
+        }
+
+        /// <summary>
+        /// Reacción viva del vial en mano (lejos / media / cerca) a partir del nivel replicado por el host.
+        /// No emite estímulos ni da dirección ni identidad; el brillo y el tintineo son solo presentación local.
+        /// </summary>
+        private void UpdateHandVial(ItemDefinition item)
+        {
+            GameObject go = null;
+            bool holding = item != null && item.EffectiveRole == MissionItemRole.Vial
+                && models.TryGetValue(shown, out go) && go != null && go.activeSelf;
+            if (!holding)
+            {
+                StopHandVial();
+                return;
+            }
+
+            Transform meshRoot = go.transform.childCount > 0 ? go.transform.GetChild(0) : go.transform;
+            if (handVialRig == null)
+            {
+                handVialRig = new GameObject("VialMano_Reaccion");
+                handVialRig.transform.SetParent(meshRoot, false);
+
+                var core = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                core.name = "LiquidoVivo";
+                if (core.TryGetComponent(out Collider c)) Destroy(c);
+                core.transform.SetParent(handVialRig.transform, false);
+                core.transform.localPosition = new Vector3(0f, 0.042f, 0f);
+                core.transform.localScale = new Vector3(0.0235f, 0.031f, 0.0235f);
+                var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+                if (shader != null)
+                {
+                    handVialLiquidMat = new Material(shader) { name = "HandVialLiquid_Runtime", hideFlags = HideFlags.HideAndDontSave };
+                    handVialLiquidMat.color = new Color(0.14f, 0.38f, 0.22f, 1f);
+                    core.GetComponent<Renderer>().sharedMaterial = handVialLiquidMat;
+                }
+                core.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+                handVialLiquid = core.transform;
+
+                handVialLight = handVialRig.AddComponent<Light>();
+                handVialLight.type = LightType.Point;
+                handVialLight.shadows = LightShadows.None;
+                handVialLight.range = 0.85f;
+                handVialLight.intensity = 0.08f;
+                handVialLight.color = new Color(0.25f, 0.85f, 0.42f);
+
+                handVialAudio = handVialRig.AddComponent<AudioSource>();
+                handVialAudio.playOnAwake = false;
+                handVialAudio.spatialBlend = 1f;
+                handVialAudio.rolloffMode = AudioRolloffMode.Linear;
+                handVialAudio.minDistance = 0.5f;
+                handVialAudio.maxDistance = inventory.VialConfig.ClinkAudibleRange;
+                handVialAudio.loop = false;
+
+                handVialBubbles = CreateVialBubbles(handVialRig.transform, EnsureHandBubbleMaterial());
+                handVialBasePos = go.transform.localPosition;
+                handVialBaseRot = go.transform.localRotation;
+            }
+            else if (handVialRig.transform.parent != meshRoot)
+            {
+                handVialRig.transform.SetParent(meshRoot, false);
+                handVialRig.transform.localPosition = Vector3.zero;
+                handVialRig.transform.localRotation = Quaternion.identity;
+            }
+
+            if (!handVialRig.activeSelf) handVialRig.SetActive(true);
+
+            var level = inventory.VialLevel;
+            bool calmMotion = AccessibilityPreferences.ReduceFlicker;
+            float target = (int)level;
+            float smoothRate = calmMotion ? 1.0f : 4.5f;
+            handVialSmoothLevel = Mathf.MoveTowards(handVialSmoothLevel, target, Time.deltaTime * smoothRate);
+
+            float t = Time.time;
+            float pulse = calmMotion
+                ? 0.92f + 0.08f * Mathf.Sin(t * 1.1f)
+                : level == VialReactionLevel.Agitated
+                    ? 0.72f + 0.28f * Mathf.Sin(t * 9.5f)
+                    : 0.85f + 0.15f * Mathf.Sin(t * 2.8f);
+
+            // Lejos (0): verde apagado quieto · Media (1): verde más luminoso con burbujas · Cerca (2): oscuro y agitado.
+            Color calmCol = new Color(0.14f, 0.36f, 0.21f, 1f);
+            Color medCol = new Color(0.28f, 0.92f, 0.48f, 1f);
+            Color nearCol = new Color(0.04f, 0.14f, 0.08f, 1f);
+            Color liquidColor = handVialSmoothLevel <= 1f
+                ? Color.Lerp(calmCol, medCol, handVialSmoothLevel)
+                : Color.Lerp(medCol, nearCol, handVialSmoothLevel - 1f);
+            if (handVialLiquidMat != null)
+            {
+                float mult = handVialSmoothLevel <= 1f
+                    ? Mathf.Lerp(0.75f, 1.35f, handVialSmoothLevel) * pulse
+                    : Mathf.Lerp(1.35f, 0.65f, handVialSmoothLevel - 1f) * pulse;
+                handVialLiquidMat.color = new Color(liquidColor.r * mult, liquidColor.g * mult, liquidColor.b * mult, 1f);
+            }
+
+            if (handVialLight != null)
+            {
+                handVialLight.enabled = true;
+                float baseIntensity = handVialSmoothLevel <= 1f
+                    ? Mathf.Lerp(0.05f, 0.32f, handVialSmoothLevel)
+                    : Mathf.Lerp(0.32f, 0.14f, handVialSmoothLevel - 1f);
+                handVialLight.intensity = baseIntensity * pulse;
+                handVialLight.color = handVialSmoothLevel <= 1f
+                    ? new Color(0.28f, 0.95f, 0.46f)
+                    : Color.Lerp(new Color(0.28f, 0.95f, 0.46f), new Color(0.12f, 0.42f, 0.18f), handVialSmoothLevel - 1f);
+            }
+
+            if (handVialLiquid != null)
+            {
+                float slosh = level == VialReactionLevel.Agitated ? (calmMotion ? 0.0012f : 0.0034f)
+                    : level == VialReactionLevel.Stirring ? (calmMotion ? 0.0005f : 0.0012f) : 0f;
+                float freq = level == VialReactionLevel.Agitated ? (calmMotion ? 4f : 22f) : 4.5f;
+                handVialLiquid.localPosition = new Vector3(Mathf.Sin(t * freq) * slosh, 0.042f + Mathf.Cos(t * freq * 0.8f) * slosh * 0.6f, Mathf.Cos(t * freq * 1.15f) * slosh);
+                float stretch = 1f + Mathf.Sin(t * freq * 1.3f) * (level == VialReactionLevel.Agitated ? 0.09f : level == VialReactionLevel.Stirring ? 0.03f : 0f);
+                handVialLiquid.localScale = new Vector3(0.0235f, 0.031f * stretch, 0.0235f);
+            }
+
+            // Ligero temblor del propio vial en mano al agitarse (cerca).
+            if (level == VialReactionLevel.Agitated)
+            {
+                float amp = calmMotion ? 0.0006f : 0.0026f;
+                float w = calmMotion ? 5f : 26f;
+                go.transform.localPosition = handVialBasePos + new Vector3(Mathf.Sin(t * w) * amp, Mathf.Cos(t * w * 1.17f) * amp * 0.6f, 0f);
+                go.transform.localRotation = handVialBaseRot * Quaternion.Euler(Mathf.Sin(t * w * 0.9f) * (calmMotion ? 1f : 4.5f), 0f, Mathf.Cos(t * w * 1.1f) * (calmMotion ? 1f : 5.5f));
+            }
+            else
+            {
+                go.transform.localPosition = Vector3.Lerp(go.transform.localPosition, handVialBasePos, Time.deltaTime * 12f);
+                go.transform.localRotation = Quaternion.Slerp(go.transform.localRotation, handVialBaseRot, Time.deltaTime * 12f);
+            }
+
+            if (handVialBubbles != null)
+            {
+                bool bubblesOn = level != VialReactionLevel.Calm;
+                var emission = handVialBubbles.emission;
+                emission.rateOverTime = level == VialReactionLevel.Agitated ? 24f : 7f;
+                var main = handVialBubbles.main;
+                main.startSpeed = level == VialReactionLevel.Agitated ? 0.085f : 0.032f;
+                main.startColor = level == VialReactionLevel.Agitated
+                    ? new Color(0.20f, 0.52f, 0.26f, 0.85f)
+                    : new Color(0.55f, 1f, 0.68f, 0.75f);
+                ToggleHandParticles(handVialBubbles, bubblesOn);
+            }
+
+            // Tintineo contra el cristal en nivel 2 (no emite estímulos; subtítulo solo para vivos al alcance).
+            if (level == VialReactionLevel.Agitated && handVialAudio != null)
+            {
+                float range = inventory.VialConfig.ClinkAudibleRange;
+                handVialAudio.maxDistance = range;
+                if (t >= handVialNextClinkAt)
+                {
+                    handVialNextClinkAt = t + (calmMotion ? 1.45f : Random.Range(0.92f, 1.35f));
+                    var clip = ProceduralSounds.VialClink;
+                    if (clip != null)
+                    {
+                        handVialAudio.pitch = Random.Range(0.94f, 1.07f);
+                        handVialAudio.PlayOneShot(clip, 0.58f);
+                    }
+                    if (LocalPlayerCanReceiveVialSubtitle())
+                        SoundSubtitles.ReportSpatial("Tintineo de cristal", handVialRig.transform.position, range);
+                }
+            }
+            else if (handVialNextClinkAt > t + 0.2f)
+            {
+                handVialNextClinkAt = t;
+            }
+        }
+
+        private static bool LocalPlayerCanReceiveVialSubtitle()
+        {
+            var nm = Unity.Netcode.NetworkManager.Singleton;
+            var local = nm != null && nm.LocalClient != null ? nm.LocalClient.PlayerObject : null;
+            if (local == null) return false;
+            return !(local.TryGetComponent(out IVitals v) && v.IsDead);
+        }
+
+        private void StopHandVial()
+        {
+            if (handVialRig != null && handVialRig.activeSelf) handVialRig.SetActive(false);
+            if (handVialLight != null) handVialLight.enabled = false;
+            if (handVialAudio != null && handVialAudio.isPlaying) handVialAudio.Stop();
+            ToggleHandParticles(handVialBubbles, false);
+            handVialSmoothLevel = 0f;
+        }
+
+        private static ParticleSystem CreateVialBubbles(Transform parent, Material mat)
+        {
+            var go = new GameObject("BurbujasVial");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, 0.016f, 0f);
+            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = true;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.startLifetime = 0.72f;
+            main.startSpeed = 0.035f;
+            main.startSize = 0.0042f;
+            main.startColor = new Color(0.55f, 1f, 0.68f, 0.75f);
+            main.gravityModifier = 0f;
+            main.maxParticles = 32;
+
+            var emission = ps.emission;
+            emission.enabled = false;
+            emission.rateOverTime = 7f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = 0.009f;
+
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            if (renderer != null && mat != null)
+            {
+                renderer.sharedMaterial = mat;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+            return ps;
+        }
+
+        private static Material EnsureHandBubbleMaterial()
+        {
+            if (cachedHandBubbleMat != null) return cachedHandBubbleMat;
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) return null;
+            var mat = new Material(shader) { name = "HandVialBubble_Runtime", hideFlags = HideFlags.HideAndDontSave };
+            mat.SetTexture("_BaseMap", EnsureSoftParticleTexture());
+            mat.SetColor("_BaseColor", new Color(0.65f, 1f, 0.75f, 0.85f));
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent;
+            return cachedHandBubbleMat = mat;
         }
 
         private static void ToggleHandParticles(ParticleSystem ps, bool on)
@@ -344,6 +593,7 @@ namespace SomethingWaits.Inventory
             zoomed = false;
             aim = 0f;
             StopHandFlare();
+            StopHandVial();
         }
 
         private void Zoom()

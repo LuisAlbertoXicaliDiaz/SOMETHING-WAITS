@@ -27,6 +27,7 @@ namespace SomethingWaits.Inventory
         [SerializeField] private FlareSettings flares;
         [SerializeField] private SyringeSettings syringes;
         [SerializeField] private DoorWedgeSettings doorWedges;
+        [SerializeField] private SampleVialSettings sampleVial;
         [SerializeField] private float dropDistance = 0.9f;
         [Tooltip("Objetos con los que aparece el jugador (handoff 003: linterna y una batería de repuesto).")]
         [SerializeField] private ItemDefinition[] startingItems = new ItemDefinition[0];
@@ -35,6 +36,9 @@ namespace SomethingWaits.Inventory
         private readonly NetworkVariable<byte> heldSlot = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<sbyte> litFlareSlot = new(-1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<double> litFlareStartedAt = new(-1d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<byte> vialReactionLevel = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly SampleVialDetectorModel vialDetector = new();
+        private VialReactionLevel? vialLevelTestOverride;
         private InventoryModel model;
         private int selectedSlot;
 
@@ -73,6 +77,20 @@ namespace SomethingWaits.Inventory
         public FlareSettings FlareConfig => FlareSettings.Or(flares);
         public SyringeSettings SyringeConfig => SyringeSettings.Or(syringes);
         public DoorWedgeSettings DoorWedgeConfig => DoorWedgeSettings.Or(doorWedges);
+        public SampleVialSettings VialConfig => SampleVialSettings.Or(sampleVial);
+        public bool IsHoldingVial
+        {
+            get
+            {
+                if (!IsSpawned || catalog == null || IsIncapacitated) return false;
+                var item = catalog.Get(HeldItemId);
+                return item != null && item.EffectiveRole == MissionItemRole.Vial;
+            }
+        }
+        /// <summary>Nivel replicado por el host (0 lejos, 1 media, 2 cerca). Guardado en inventario siempre es 0.</summary>
+        public VialReactionLevel VialLevel => IsHoldingVial ? (VialReactionLevel)vialReactionLevel.Value : VialReactionLevel.Calm;
+        /// <summary>Valor replicado bruto (pruebas).</summary>
+        public byte ReplicatedVialLevel => vialReactionLevel.Value;
         public int LitFlareSlot => litFlareSlot.Value;
         public float LitFlareElapsed => IsSpawned && litFlareStartedAt.Value >= 0d
             ? Mathf.Max(0f, (float)(NetworkManager.ServerTime.Time - litFlareStartedAt.Value))
@@ -105,6 +123,10 @@ namespace SomethingWaits.Inventory
                 heldSlot.Value = 0;
                 litFlareSlot.Value = -1;
                 litFlareStartedAt.Value = -1d;
+                vialReactionLevel.Value = 0;
+                vialDetector.Reset();
+                vialLevelTestOverride = null;
+                ServerCreatureProximity.EnsureSubscribed();
                 model.Clear();
                 slots.Clear();
                 for (int i = 0; i < model.Capacity; i++) slots.Add(InventoryModel.Empty);
@@ -210,6 +232,7 @@ namespace SomethingWaits.Inventory
             // Tampoco cabe encendida en un escondite: queda ardiendo fuera.
             if (IsSpawned && IsServer && litFlareSlot.Value >= 0 && HidingSpot.Of(OwnerClientId) is { } spot)
                 ServerLeaveLitFlareAt(spot.ExitPosition);
+            if (IsSpawned && IsServer) ServerTickVialDetector();
 
             // Se deja de leer al cambiar de objeto, soltarla o caer.
             if (IsSpawned && IsOwner && ReadingCodeNote && (!HoldsCodeNote() || IsIncapacitated)) ReadingCodeNote = false;
@@ -743,6 +766,47 @@ namespace SomethingWaits.Inventory
         }
 
         // ---------------- Host ----------------
+
+        /// <summary>Solo host: calcula el nivel de reacción del vial en mano (0, 1 o 2) y replica solo ese nivel.</summary>
+        private void ServerTickVialDetector()
+        {
+            bool dead = TryGetComponent(out IVitals vitals) && vitals.IsDead;
+            bool holdingVial = !dead && !IsIncapacitated && catalog != null
+                && model.IsValidSlot(heldSlot.Value)
+                && catalog.Get(model[heldSlot.Value]) is { EffectiveRole: MissionItemRole.Vial };
+
+            if (!holdingVial)
+            {
+                vialDetector.Reset();
+                vialLevelTestOverride = null;
+                if (vialReactionLevel.Value != 0) vialReactionLevel.Value = 0;
+                return;
+            }
+
+            if (vialLevelTestOverride.HasValue)
+            {
+                byte forced = (byte)vialLevelTestOverride.Value;
+                if (vialReactionLevel.Value != forced) vialReactionLevel.Value = forced;
+                return;
+            }
+
+            float dist = ServerCreatureProximity.NearestDistance(transform.position);
+            var level = vialDetector.Tick(dist, MatchSetup.Difficulty, Time.deltaTime, VialConfig);
+            if (vialReactionLevel.Value != (byte)level) vialReactionLevel.Value = (byte)level;
+        }
+
+        /// <summary>Solo host (pruebas y capturas): fija un nivel concreto mientras el vial está en la mano.</summary>
+        public void ServerSetVialLevelForTests(VialReactionLevel? level)
+        {
+            if (!IsServer) return;
+            vialLevelTestOverride = level;
+            if (level.HasValue) vialReactionLevel.Value = (byte)level.Value;
+            else
+            {
+                vialDetector.Reset();
+                vialReactionLevel.Value = 0;
+            }
+        }
 
         public bool ServerHas(int itemId) => IsServer && model.Contains(itemId);
 

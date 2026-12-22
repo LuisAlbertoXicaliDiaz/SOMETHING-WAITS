@@ -78,3 +78,10 @@ Generados íntegramente por código en `ProceduralSounds.cs`, sin grabaciones ni
 - `syringe_use`: clic mecánico breve y soplo presurizado al aplicar la jeringa de adrenalina.
 - `wedge_place`: roce corto y golpe sordo al encajar una cuña bajo la puerta.
 - `wedge_break`: chasquido seco cuando una criatura fuerza una puerta con cuña y la rompe.
+
+## Vial de muestra y escáner de Dirección (2026-12-22)
+
+Generados íntegramente por código en `ProceduralSounds.cs`, sin grabaciones ni licencias de terceros:
+- `vial_clink`: doble tintineo de cristal agudo cuando la muestra en mano se agita cerca de una criatura (no produce estímulos para las criaturas).
+- `scanner_hum`: zumbido mecánico-óptico en bucle (2 s exactos) durante los 12 s de análisis del escáner.
+- `scanner_complete`: confirmación limpia de dos tonos al completar el análisis en el escáner.

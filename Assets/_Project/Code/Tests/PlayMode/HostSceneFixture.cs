@@ -109,7 +109,7 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.AreEqual(SomethingWaits.World.InteractionResult.Ok, mission.EntryConsole.ServerTryInteract(LocalClientId));
             for (int f = 0; f < 4 && !mission.Generator.HasFuse; f++) mission.Generator.ServerInstallFuse();
             foreach (var g in mission.GeneratorCandidates.Where(g => g.IsCandidateActive)) g.ServerForcePowered();
-            if (mission.Scanner != null) mission.Scanner.ServerSetLocked(false); // D-20: la muestra, ya analizada
+            if (mission.Scanner != null) mission.Scanner.ServerForceScanned(); // D-20: la muestra, ya analizada
             for (float left = 3f; !mission.IsPowered && left > 0f; left -= Time.deltaTime) yield return null;
             Assert.IsTrue(mission.IsPowered, "La misión restaura la energía");
             yield return new WaitForSeconds(0.5f);

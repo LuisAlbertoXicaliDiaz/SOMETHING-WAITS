@@ -103,6 +103,7 @@ namespace SomethingWaits.Missions
             MissionStage.ActivateGenerators => DescribeActiveGenerators(generatorsRunning.Value, generatorsRequired.Value, pendingFloorSummary.Value),
             MissionStage.FindFuse or MissionStage.DeliverFuse when generator != null && generator.FusesRequired > 1 =>
                 $"Encuentra y coloca los fusibles en el panel central ({generator.FusesPlaced}/{generator.FusesRequired}) · uno está en la zona final y otro en un cuadro eléctrico",
+            MissionStage.ScanSample when scanner != null && scanner.IsAnalyzing => "Espera a que termine el análisis",
             _ => MissionModel.Describe(stage.Value, playersInside.Value, playersTotal.Value),
         };
 
