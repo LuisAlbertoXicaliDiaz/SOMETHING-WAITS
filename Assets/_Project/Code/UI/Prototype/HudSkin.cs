@@ -166,6 +166,8 @@ namespace SomethingWaits.UI
 
         public static float Scale => Mathf.Clamp(Screen.height / 1080f, 0.70f, 2f);
         public static float S(float px) => px * Scale;
+        public static float TextScale => AccessibilityPreferences.TextSizeMultiplier;
+        public static float TS(float px) => px * Scale * TextScale;
 
         public static Font FontFor(Weight weight)
         {
@@ -432,7 +434,7 @@ namespace SomethingWaits.UI
         public static GUIStyle Label(float size, Color color, TextAnchor anchor, Weight weight, bool wrap = false)
         {
             EnsureStyles();
-            int px = Mathf.Max(10, Mathf.RoundToInt(S(size)));
+            int px = Mathf.Max(10, Mathf.RoundToInt(S(size) * TextScale));
             var key = new StyleKey(px, anchor, weight, wrap);
             if (!LabelCache.TryGetValue(key, out var s))
             {

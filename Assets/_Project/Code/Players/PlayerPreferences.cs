@@ -8,14 +8,17 @@ namespace SomethingWaits.Players
     {
         private const string LookKey = "sw.look", VolumeKey = "sw.volume", FovKey = "sw.fov";
         private const string StickLookKey = "sw.stickLook", StickDeadzoneKey = "sw.stickDeadzone", StickCurveKey = "sw.stickCurve", InvertYKey = "sw.invertY";
+        private const string InvertMouseYKey = "sw.invertMouseY", CrouchToggleKey = "sw.crouchToggle";
         public const float DefaultFov = 70f;
         private static float? look, fov, stickLook, stickDeadzone, stickCurve;
-        private static bool? invertY;
+        private static bool? invertY, invertMouseY, crouchToggle;
 
         public static float StickLookSensitivity { get => stickLook ??= Mathf.Clamp(PlayerPrefs.GetFloat(StickLookKey, 180f), 60f, 360f); set { stickLook = Mathf.Clamp(value, 60f, 360f); PlayerPrefs.SetFloat(StickLookKey, stickLook.Value); } }
         public static float StickDeadzone { get => stickDeadzone ??= Mathf.Clamp(PlayerPrefs.GetFloat(StickDeadzoneKey, 0.18f), 0.05f, 0.4f); set { stickDeadzone = Mathf.Clamp(value, 0.05f, 0.4f); PlayerPrefs.SetFloat(StickDeadzoneKey, stickDeadzone.Value); } }
         public static float StickCurve { get => stickCurve ??= Mathf.Clamp(PlayerPrefs.GetFloat(StickCurveKey, 1.5f), 1f, 2.5f); set { stickCurve = Mathf.Clamp(value, 1f, 2.5f); PlayerPrefs.SetFloat(StickCurveKey, stickCurve.Value); } }
         public static bool InvertY { get => invertY ??= PlayerPrefs.GetInt(InvertYKey, 0) != 0; set { invertY = value; PlayerPrefs.SetInt(InvertYKey, value ? 1 : 0); } }
+        public static bool InvertMouseY { get => invertMouseY ??= PlayerPrefs.GetInt(InvertMouseYKey, 0) != 0; set { invertMouseY = value; PlayerPrefs.SetInt(InvertMouseYKey, value ? 1 : 0); } }
+        public static bool CrouchToggle { get => crouchToggle ??= PlayerPrefs.GetInt(CrouchToggleKey, 0) != 0; set { crouchToggle = value; PlayerPrefs.SetInt(CrouchToggleKey, value ? 1 : 0); } }
 
         public static Vector2 ProcessStickLook(Vector2 raw, float deltaTime)
         {
@@ -66,7 +69,7 @@ namespace SomethingWaits.Players
         private static void ResetCachedValues()
         {
             look = fov = stickLook = stickDeadzone = stickCurve = null;
-            invertY = null;
+            invertY = invertMouseY = crouchToggle = null;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]

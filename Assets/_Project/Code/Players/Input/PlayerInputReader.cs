@@ -11,6 +11,7 @@ namespace SomethingWaits.Players
         public Vector2 Look;
         public bool SprintHeld;
         public bool CrouchHeld;
+        public bool CrouchPressed;
         public bool InteractPressed;
         public bool LookFromStick;
     }
@@ -97,6 +98,7 @@ namespace SomethingWaits.Players
                 LookFromStick = look != null && ControlInput.IsGameplayActionAllowed(look) && look.activeControl != null && look.activeControl.device is Gamepad,
                 SprintHeld = (sprint != null && ControlInput.IsGameplayActionAllowed(sprint) && sprint.IsPressed()) || sprintLatched,
                 CrouchHeld = crouch != null && ControlInput.IsGameplayActionAllowed(crouch) && crouch.IsPressed(),
+                CrouchPressed = crouch != null && ControlInput.IsGameplayActionAllowed(crouch) && crouch.WasPressedThisFrame(),
                 InteractPressed = interact != null && ControlInput.IsGameplayActionAllowed(interact) && interact.WasPressedThisFrame(),
             });
         }

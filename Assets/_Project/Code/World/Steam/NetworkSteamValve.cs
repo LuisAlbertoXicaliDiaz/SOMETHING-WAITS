@@ -181,6 +181,7 @@ namespace SomethingWaits.World
         {
             nextSoundAt = Time.time + 2.2f;
             PlaySound(ProceduralSounds.Steam, 0.55f * (1f - ThreatSense.Silence));
+            SoundSubtitles.ReportSpatial("Escape de vapor", CloudCenter, audioSource != null ? audioSource.maxDistance : 24f);
         }
 
         private void EnsureParticles()

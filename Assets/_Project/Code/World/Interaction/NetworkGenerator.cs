@@ -298,7 +298,15 @@ namespace SomethingWaits.World
 
         private void OnStateChanged(GeneratorState previous, GeneratorState current)
         {
-            if (current == GeneratorState.Starting) PlaySound(ProceduralSounds.GeneratorStart);
+            if (current == GeneratorState.Starting)
+            {
+                PlaySound(ProceduralSounds.GeneratorStart);
+                SoundSubtitles.ReportSpatial("Generador arrancando", transform.position, audioSource != null ? audioSource.maxDistance : 24f);
+            }
+            else if (current == GeneratorState.Running)
+            {
+                SoundSubtitles.ReportSpatial("Generador en marcha", transform.position, audioSource != null ? audioSource.maxDistance : 24f);
+            }
             else if (current == GeneratorState.Off) PlaySound(ProceduralSounds.Thunk);
             ApplyHum();
             ApplyIndicator();

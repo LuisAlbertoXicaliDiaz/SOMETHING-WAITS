@@ -211,10 +211,15 @@ namespace SomethingWaits.World
             leftDoor.localRotation = leftRest * Quaternion.Euler(-dent * 0.5f - jolt * 1.5f, 0f, 0f);
             rightDoor.localRotation = rightRest * Quaternion.Euler(-dent * 0.4f - jolt * 1.2f, 0f, 0f);
 
-            // La luz de la cabina parpadea con los golpes y al arrancar.
+            // La luz de la cabina parpadea con los golpes y al arrancar (suave si ReduceFlicker).
             if (cabinLight != null)
             {
-                float flicker = jolt > 0.2f || (t > RiseFrom && t < RiseFrom + 0.6f) ? (Mathf.PerlinNoise(t * 30f, 0.3f) > 0.45f ? 1f : 0.15f) : 1f;
+                bool unsteady = jolt > 0.2f || (t > RiseFrom && t < RiseFrom + 0.6f);
+                float flicker = !unsteady
+                    ? 1f
+                    : AccessibilityPreferences.ReduceFlicker
+                        ? Mathf.Lerp(0.55f, 1f, 0.5f + 0.5f * Mathf.Sin(t * 2.2f))
+                        : (Mathf.PerlinNoise(t * 30f, 0.3f) > 0.45f ? 1f : 0.15f);
                 cabinLight.intensity = lightFull * flicker;
             }
 
@@ -295,7 +300,8 @@ namespace SomethingWaits.World
             pos = root.TransformPoint(pos);
             look = root.TransformPoint(look);
             var rot = Quaternion.LookRotation(look - pos, root.TransformDirection(up));
-            if (shake > 0f) rot *= Quaternion.Euler((Mathf.PerlinNoise(t * 25f, 1f) - 0.5f) * 3f * shake, (Mathf.PerlinNoise(1f, t * 25f) - 0.5f) * 3f * shake, 0f);
+            float effectiveShake = shake * AccessibilityPreferences.MotionScale;
+            if (effectiveShake > 0f) rot *= Quaternion.Euler((Mathf.PerlinNoise(t * 25f, 1f) - 0.5f) * 3f * effectiveShake, (Mathf.PerlinNoise(1f, t * 25f) - 0.5f) * 3f * effectiveShake, 0f);
             cam.transform.SetPositionAndRotation(pos, rot);
             cam.fieldOfView = fov;
         }

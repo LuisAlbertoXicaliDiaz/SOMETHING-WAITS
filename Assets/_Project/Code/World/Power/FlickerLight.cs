@@ -60,9 +60,19 @@ namespace SomethingWaits.World
 
         private void Update()
         {
-            float slow = Mathf.PerlinNoise(Time.time * 0.6f, seed);
-            float fast = Mathf.PerlinNoise(Time.time * 22f, seed + 9f);
-            float level = slow < instability && fast < 0.55f ? 0.08f : 1f;
+            float level;
+            if (AccessibilityPreferences.ReduceFlicker)
+            {
+                // Variación lenta y suave en lugar de destellos rápidos.
+                float wave = 0.5f + 0.5f * Mathf.Sin(Time.time * 1.4f + seed);
+                level = Mathf.Lerp(1f - instability * 0.55f, 1f, wave);
+            }
+            else
+            {
+                float slow = Mathf.PerlinNoise(Time.time * 0.6f, seed);
+                float fast = Mathf.PerlinNoise(Time.time * 22f, seed + 9f);
+                level = slow < instability && fast < 0.55f ? 0.08f : 1f;
+            }
             level *= Dread.LampFactor(target.transform.position, seed);
             bool cut = target.enabled && Dread.IsCut(target.transform.position);
             if (cut && !wasCut) Dread.Clunk(target.transform.position);

@@ -201,6 +201,7 @@ namespace SomethingWaits.World
         private void PlayAlarmRpc()
         {
             PlaySound(AlarmClip, 0.85f);
+            SoundSubtitles.ReportSpatial("Alarma de sensor", transform.position, audioSource != null ? audioSource.maxDistance : 30f);
         }
 
         private void ApplyIndicator(bool force)

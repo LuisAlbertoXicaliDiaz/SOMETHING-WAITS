@@ -64,7 +64,7 @@ namespace SomethingWaits.UI
             if (me.Downs > 0)
             {
                 bool last = me.IsLastChance;
-                float pw = HudSkin.S(last ? 280f : 200f), ph = HudSkin.S(44f);
+                float pw = HudSkin.TS(last ? 280f : 200f), ph = HudSkin.TS(46f);
                 var area = new Rect(m - HudSkin.S(8f), y, pw, ph);
                 if (last) HudSkin.GlowRect(new Rect(area.x - HudSkin.S(24f), area.y - HudSkin.S(16f), area.width, area.height + HudSkin.S(32f)), new Color(HudSkin.Danger.r, HudSkin.Danger.g, HudSkin.Danger.b, 0.22f));
                 HudSkin.FadeRect(area, new Color(0.012f, 0.015f, 0.017f, 0.72f));
@@ -80,7 +80,7 @@ namespace SomethingWaits.UI
 
                 string label = last ? "ÚLTIMA OPORTUNIDAD" : "HERIDO";
                 var color = last ? HudSkin.Danger : HudSkin.Accent;
-                HudSkin.Shadowed(new Rect(m, y + HudSkin.S(18f), pw - HudSkin.S(12f), HudSkin.S(22f)),
+                HudSkin.Shadowed(new Rect(m, y + HudSkin.S(16f), pw - HudSkin.S(12f), HudSkin.TS(24f)),
                     label, HudSkin.Label(14f, color, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
                 y -= ph + HudSkin.S(8f);
             }
@@ -89,22 +89,24 @@ namespace SomethingWaits.UI
             {
                 float iconS = HudSkin.S(22f);
                 float cy = y + HudSkin.S(26f);
-                HudSkin.FadeRect(new Rect(m - HudSkin.S(10f), cy - HudSkin.S(15f), HudSkin.S(150f), HudSkin.S(30f)), new Color(0.010f, 0.012f, 0.014f, 0.56f));
+                float crouchW = HudSkin.TS(156f);
+                HudSkin.FadeRect(new Rect(m - HudSkin.S(10f), cy - HudSkin.TS(15f), crouchW, HudSkin.TS(30f)), new Color(0.010f, 0.012f, 0.014f, 0.56f));
                 InputPromptIcons.DrawTexture(new Rect(m, cy - iconS * 0.5f, iconS, iconS), ProceduralUiIcons.Crouch, HudSkin.TextDim);
-                HudSkin.Shadowed(new Rect(m + iconS + HudSkin.S(8f), cy - HudSkin.S(11f), HudSkin.S(110f), HudSkin.S(22f)),
+                HudSkin.Shadowed(new Rect(m + iconS + HudSkin.S(8f), cy - HudSkin.TS(11f), crouchW - iconS, HudSkin.TS(22f)),
                     "AGACHADO", HudSkin.Label(13f, HudSkin.TextDim, TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
             }
         }
 
         private static void DrawDownedOverlay(PlayerVitals me)
         {
-            float w = HudSkin.S(560f), h = HudSkin.S(me.IsLastChance && !me.WillRecover ? 150f : 124f);
-            float y = Screen.height * 0.28f;
+            float w = Mathf.Min(Screen.width * 0.86f, HudSkin.TS(560f));
+            float h = HudSkin.TS(me.IsLastChance && !me.WillRecover ? 156f : 128f);
+            float y = Screen.height * 0.26f;
             var area = new Rect((Screen.width - w) * 0.5f, y, w, h);
             HudSkin.GlowRect(new Rect(area.x - HudSkin.S(40f), area.y - HudSkin.S(20f), area.width + HudSkin.S(80f), area.height + HudSkin.S(40f)), new Color(HudSkin.Danger.r, HudSkin.Danger.g, HudSkin.Danger.b, 0.16f));
             HudSkin.SoftStrip(area, 0.88f, danger: true, underline: true);
 
-            HudSkin.Shadowed(new Rect(area.x, area.y + HudSkin.S(12f), area.width, HudSkin.S(44f)),
+            HudSkin.Shadowed(new Rect(area.x, area.y + HudSkin.TS(10f), area.width, HudSkin.TS(46f)),
                 "DERRIBADO", HudSkin.Label(36f, HudSkin.Danger, TextAnchor.MiddleCenter, HudSkin.Weight.Display));
 
             string hint = me.WillRecover
@@ -112,34 +114,35 @@ namespace SomethingWaits.UI
                 : me.IsBeingRevived
                     ? "Te están reanimando"
                     : $"Arrástrate y espera ayuda · {me.BleedLeft:0} s";
-            HudSkin.Shadowed(new Rect(area.x + HudSkin.S(20f), area.y + HudSkin.S(58f), area.width - HudSkin.S(40f), HudSkin.S(24f)),
+            HudSkin.Shadowed(new Rect(area.x + HudSkin.S(20f), area.y + HudSkin.TS(58f), area.width - HudSkin.S(40f), HudSkin.TS(28f)),
                 hint, HudSkin.Label(15f, HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.Medium));
 
             if (me.IsBeingRevived)
             {
                 Progress(null, me.ReviveProgress);
             }
-            else if (!me.WillRecover && me.Settings.BleedOutSeconds > 0f)
+            else if (!me.WillRecover && me.Settings != null && me.Settings.BleedOutSeconds > 0f)
             {
                 float bw = HudSkin.S(320f), left = Mathf.Clamp01(me.BleedLeft / me.Settings.BleedOutSeconds);
-                var bar = new Rect((Screen.width - bw) * 0.5f, area.y + HudSkin.S(94f), bw, HudSkin.S(4f));
+                var bar = new Rect((Screen.width - bw) * 0.5f, area.y + HudSkin.TS(96f), bw, HudSkin.S(4f));
                 HudSkin.Rect(bar, new Color(1f, 1f, 1f, 0.12f));
                 HudSkin.Rect(new Rect(bar.x, bar.y, bar.width * left, bar.height), HudSkin.Danger);
             }
 
             if (me.IsLastChance && !me.WillRecover)
             {
-                HudSkin.Shadowed(new Rect(area.x, area.y + HudSkin.S(110f), area.width, HudSkin.S(24f)),
+                HudSkin.Shadowed(new Rect(area.x, area.y + HudSkin.TS(112f), area.width, HudSkin.TS(26f)),
                     "Si vuelven a capturarte, morirás", HudSkin.Label(14f, HudSkin.Danger, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
             }
         }
 
         private static void DrawSpectator(PlayerSpectator spectator)
         {
-            if (spectator == null || !spectator.IsSpectating)
+            var watched = spectator != null ? spectator.Watching : null;
+            if (spectator == null || watched == null || !watched.IsSpawned)
             {
                 Vignette(new Color(0.12f, 0f, 0f, 0.96f));
-                float w = HudSkin.S(420f), h = HudSkin.S(84f);
+                float w = Mathf.Min(Screen.width * 0.85f, HudSkin.TS(460f)), h = HudSkin.TS(84f);
                 var box = new Rect((Screen.width - w) * 0.5f, Screen.height * 0.36f, w, h);
                 HudSkin.GlowRect(new Rect(box.x - HudSkin.S(40f), box.y - HudSkin.S(20f), box.width + HudSkin.S(80f), box.height + HudSkin.S(40f)), new Color(HudSkin.Danger.r, HudSkin.Danger.g, HudSkin.Danger.b, 0.22f));
                 HudSkin.Shadowed(box, "HAS MUERTO", HudSkin.Label(44f, HudSkin.Danger, TextAnchor.MiddleCenter, HudSkin.Weight.Display));
@@ -147,18 +150,18 @@ namespace SomethingWaits.UI
             }
 
             Vignette(new Color(0f, 0f, 0f, 0.55f));
-            var identity = spectator.Watching != null ? spectator.Watching.GetComponent<PlayerIdentity>() : null;
+            var identity = watched.GetComponent<PlayerIdentity>();
             string watchedName = identity != null && !string.IsNullOrEmpty(identity.DisplayName) ? identity.DisplayName : "Compañero";
 
-            float pw = HudSkin.S(440f), ph = HudSkin.S(74f);
+            float pw = Mathf.Min(Screen.width * 0.82f, HudSkin.TS(460f)), ph = HudSkin.TS(76f);
             var area = new Rect((Screen.width - pw) * 0.5f, Screen.height - ph - HudSkin.S(34f), pw, ph);
             HudSkin.SoftStrip(area, 0.84f, danger: false, underline: false);
 
-            HudSkin.Shadowed(new Rect(area.x + HudSkin.S(16f), area.y + HudSkin.S(8f), area.width - HudSkin.S(32f), HudSkin.S(26f)),
+            HudSkin.Shadowed(new Rect(area.x + HudSkin.S(16f), area.y + HudSkin.S(8f), area.width - HudSkin.S(32f), HudSkin.TS(26f)),
                 $"OBSERVANDO A {watchedName.ToUpperInvariant()}", HudSkin.Label(16f, HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
 
             float iconS = HudSkin.S(32f);
-            float cy = area.y + HudSkin.S(50f);
+            float cy = area.y + HudSkin.TS(52f);
             var hintStyle = HudSkin.Label(14f, HudSkin.TextDim, TextAnchor.MiddleLeft, HudSkin.Weight.Medium);
             string label = "Cambiar de compañero";
             float labelW = HudSkin.MeasureWidth(label, hintStyle);
@@ -166,7 +169,7 @@ namespace SomethingWaits.UI
             float sx = area.center.x - totalW * 0.5f;
             InputPromptIcons.Draw(new Rect(sx, cy - iconS * 0.5f, iconS, iconS), "SpectatorPrevious", HudSkin.Accent);
             InputPromptIcons.Draw(new Rect(sx + iconS + HudSkin.S(4f), cy - iconS * 0.5f, iconS, iconS), "SpectatorNext", HudSkin.Accent);
-            HudSkin.Shadowed(new Rect(sx + iconS * 2f + HudSkin.S(14f), cy - HudSkin.S(11f), labelW + 4f, HudSkin.S(22f)), label, hintStyle);
+            HudSkin.Shadowed(new Rect(sx + iconS * 2f + HudSkin.S(14f), cy - HudSkin.TS(11f), labelW + 4f, HudSkin.TS(22f)), label, hintStyle);
         }
 
         private static void Marker(Camera cam, PlayerVitals v)

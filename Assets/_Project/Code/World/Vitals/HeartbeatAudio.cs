@@ -20,6 +20,7 @@ namespace SomethingWaits.World
             smooth = Mathf.MoveTowards(smooth, ThreatSense.Level, Time.deltaTime * (ThreatSense.Level > smooth ? 0.8f : 0.25f));
             if (smooth < 0.08f || Time.time < next) return;
             source.PlayOneShot(ProceduralSounds.Heartbeat, Mathf.Lerp(0.15f, 0.8f, smooth));
+            if (smooth >= 0.25f) SoundSubtitles.ReportLocal("Latido acelerado", 1.8f);
             next = Time.time + Mathf.Lerp(1.15f, 0.46f, smooth);
         }
     }

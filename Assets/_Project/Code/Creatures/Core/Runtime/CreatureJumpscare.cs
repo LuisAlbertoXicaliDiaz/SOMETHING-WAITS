@@ -204,11 +204,16 @@ namespace SomethingWaits.Creatures.Core
             foreach (var l in lights) if (l != null) l.intensity = 0f;
             float rush = 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 0.13f), 3f), press = Mathf.Clamp01((t - 0.13f) / (FaceSeconds - 0.13f));
             ShowFace(eye, rush, press, t);
-            // Dos embestidas más mientras grita, y la vista que no para quieta.
+            // Dos embestidas más mientras grita, y la vista que no para quieta (respeta opciones locales de sacudida y parpadeo).
             float lunge = Lunge(t - 0.55f) + Lunge(t - 1.10f), hard = Mathf.Lerp(1f, 0.45f, press) + lunge;
-            eye.localRotation *= Quaternion.Euler((Mathf.PerlinNoise(t * 24f, 1f) - 0.5f) * 5.5f * hard, (Mathf.PerlinNoise(t * 24f, 5f) - 0.5f) * 5.5f * hard, (Mathf.PerlinNoise(t * 17f, 9f) - 0.5f) * 12f * hard);
+            float motion = AccessibilityPreferences.MotionScale;
+            if (motion > 0f)
+                eye.localRotation *= Quaternion.Euler((Mathf.PerlinNoise(t * 24f, 1f) - 0.5f) * 5.5f * hard * motion, (Mathf.PerlinNoise(t * 24f, 5f) - 0.5f) * 5.5f * hard * motion, (Mathf.PerlinNoise(t * 17f, 9f) - 0.5f) * 12f * hard * motion);
             glare.transform.position = eye.TransformPoint(GlareAt);
-            glare.intensity = (1.05f + 0.5f * lunge) * (Mathf.PerlinNoise(t * 26f, 3f) > 0.34f ? 1f : 0.15f);
+            float glareFlicker = AccessibilityPreferences.ReduceFlicker
+                ? Mathf.Lerp(0.75f, 1f, 0.5f + 0.5f * Mathf.Sin(t * 2.4f))
+                : (Mathf.PerlinNoise(t * 26f, 3f) > 0.34f ? 1f : 0.15f);
+            glare.intensity = (1.05f + 0.5f * lunge) * glareFlicker;
             view.fieldOfView = baseFov - 14f * rush - 12f * lunge;
         }
 

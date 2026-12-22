@@ -11,6 +11,10 @@ namespace SomethingWaits.UI
     {
         private static readonly Color Solid = new Color(0.004f, 0.005f, 0.006f, 0.985f);
         private static readonly Color SolidEdge = new Color(0.055f, 0.075f, 0.075f, 0.95f);
+        private static float breathePhase;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => breathePhase = 0f;
 
         public static void Draw(HidingSpot spot, float depth, bool flashlightOn)
         {
@@ -22,7 +26,10 @@ namespace SomethingWaits.UI
             dark.a *= shut;
             edge.a *= shut;
             float w = Screen.width, h = Screen.height;
-            float breathe = Mathf.Sin(Time.unscaledTime * 1.5f) * h * 0.004f;
+            float threat = ThreatSense.Level;
+            if (Event.current.type == EventType.Repaint)
+                breathePhase += Time.unscaledDeltaTime * Mathf.Lerp(1.5f, 4.2f, threat);
+            float breathe = Mathf.Sin(breathePhase) * h * Mathf.Lerp(0.004f, 0.011f, threat) * AccessibilityPreferences.MotionScale;
 
             if (spot.Kind == HidingKind.Locker)
             {
@@ -50,16 +57,15 @@ namespace SomethingWaits.UI
             // Aviso de linterna encendida dentro del escondite (peligro: nunca se oculta, sin caja dura).
             if (flashlightOn)
             {
-                float warnW = HudSkin.S(450f), warnH = HudSkin.S(46f);
-                var warnRect = new Rect((w - warnW) * 0.5f, barY - warnH - HudSkin.S(10f), warnW, warnH);
-                HudSkin.GlowRect(new Rect(warnRect.x - HudSkin.S(30f), warnRect.y - HudSkin.S(14f), warnRect.width + HudSkin.S(60f), warnRect.height + HudSkin.S(28f)), new Color(HudSkin.Danger.r, HudSkin.Danger.g, HudSkin.Danger.b, 0.22f));
-                HudSkin.SoftStrip(warnRect, 0.92f, danger: true, underline: true);
-
                 var warnStyle = HudSkin.Label(15f, HudSkin.Danger, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold);
                 string warnText = "LINTERNA ENCENDIDA";
                 float warnTextW = HudSkin.MeasureWidth(warnText, warnStyle);
                 float hintW = InputPromptIcons.MeasureHint(iconSize, "Apagar", 15f);
                 float totalW = iconSize + HudSkin.S(8f) + warnTextW + HudSkin.S(26f) + hintW;
+                float warnW = Mathf.Max(HudSkin.TS(450f), totalW + HudSkin.S(64f)), warnH = HudSkin.TS(46f);
+                var warnRect = new Rect((w - warnW) * 0.5f, barY - warnH - HudSkin.S(10f), warnW, warnH);
+                HudSkin.GlowRect(new Rect(warnRect.x - HudSkin.S(30f), warnRect.y - HudSkin.S(14f), warnRect.width + HudSkin.S(60f), warnRect.height + HudSkin.S(28f)), new Color(HudSkin.Danger.r, HudSkin.Danger.g, HudSkin.Danger.b, 0.22f));
+                HudSkin.SoftStrip(warnRect, 0.92f, danger: true, underline: true);
                 float sx = (w - totalW) * 0.5f;
                 float cy = warnRect.center.y;
 

@@ -39,6 +39,9 @@ namespace SomethingWaits.Players
         private float currentHeight;
         private float lowered; // 1 = derribado, ojos a ras de suelo
         private const float DownedEyeHeight = 0.42f;
+        private CrouchToggleModel crouchToggle;
+        private bool wasExhausted;
+        private AudioSource breathAudio;
 
         // Agachado: lo escribe el propietario, lo leen todos (visual del resto).
         private readonly NetworkVariable<bool> crouching = new NetworkVariable<bool>(
@@ -75,6 +78,8 @@ namespace SomethingWaits.Players
         {
             // Solo el propietario simula; los demás reciben la posición por NetworkTransform.
             controller.enabled = IsOwner;
+            crouchToggle.Clear();
+            wasExhausted = false;
             crouching.OnValueChanged += OnCrouchChanged;
             ApplyHeight(crouching.Value ? settings.CrouchHeight : settings.StandingHeight);
         }
@@ -100,6 +105,8 @@ namespace SomethingWaits.Players
                 return;
             }
             UpdateHiding();
+            bool menuOpen = ControlInput.GameplayBlocked || ControlInput.PausePressed || (input != null && !input.InputEnabled);
+            if (menuOpen && crouchToggle.IsLatched) crouchToggle.Clear();
             var frame = input != null ? input.Read() : default;
             Simulate(frame, Time.deltaTime);
         }
@@ -132,6 +139,7 @@ namespace SomethingWaits.Players
             if (inside != null)
             {
                 // Escondido: solo puede mirar por la rendija.
+                crouchToggle.Clear();
                 horizontalVelocity = Vector3.zero;
                 stamina.Tick(deltaTime, false);
                 Mode = MovementMode.Idle;
@@ -139,15 +147,29 @@ namespace SomethingWaits.Players
                 cameraPivot.position = inside.View.position;
                 return;
             }
-            if (vitals != null && vitals.IsDowned)
+            bool isDowned = vitals != null && vitals.IsDowned;
+            if (isDowned)
             {
                 // Derribado: solo puede arrastrarse.
+                crouchToggle.Clear();
                 frame.Move *= vitals.Settings.CrawlFactor;
                 frame.SprintHeld = false;
                 frame.CrouchHeld = true;
             }
 
-            bool wantsCrouch = frame.CrouchHeld || (crouching.Value && !CanStandUp());
+            bool canStand = CanStandUp();
+            bool crouchDesired = isDowned
+                ? true
+                : crouchToggle.Resolve(
+                    PlayerPreferences.CrouchToggle,
+                    frame.CrouchPressed,
+                    frame.CrouchHeld,
+                    frame.SprintHeld,
+                    blockedOrMenu: false,
+                    isDownedOrDead: false,
+                    isHidden: false,
+                    canStandUp: canStand);
+            bool wantsCrouch = crouchDesired || (crouching.Value && !canStand);
             if (wantsCrouch != crouching.Value) crouching.Value = wantsCrouch;
 
             var intent = new MovementIntent
@@ -158,6 +180,8 @@ namespace SomethingWaits.Players
             };
             Mode = MovementModel.ResolveMode(intent, stamina.CanSprint);
             stamina.Tick(deltaTime, Mode == MovementMode.Run);
+            if (stamina.IsExhausted && !wasExhausted) PlayExhaustedGasp();
+            wasExhausted = stamina.IsExhausted;
 
             Vector3 wishDir = transform.right * frame.Move.x + transform.forward * frame.Move.y;
             if (wishDir.sqrMagnitude > 1f) wishDir.Normalize();
@@ -210,7 +234,7 @@ namespace SomethingWaits.Players
                 float yaw = Mathf.LerpAngle(yawFrom, facing, look) + 180f * turn;
                 transform.rotation = Quaternion.Euler(0f, yaw, 0f);
                 pitch = Mathf.Lerp(pitchFrom, kind == HidingKind.Locker ? 4f : 32f, look) * (1f - turn);
-                roll = Mathf.Sin(turn * Mathf.PI) * (kind == HidingKind.Bed ? 38f : 7f);
+                roll = Mathf.Sin(turn * Mathf.PI) * (kind == HidingKind.Bed ? 38f : 7f) * AccessibilityPreferences.MotionScale;
                 if (t > 0.35f && !crouching.Value && kind != HidingKind.Locker) crouching.Value = true;
                 cameraPivot.position = Vector3.Lerp(eyeFrom, inside.View.position, go) + hop * 0.5f;
             }
@@ -239,6 +263,7 @@ namespace SomethingWaits.Players
         public void TeleportOwner(Vector3 position)
         {
             if (!IsOwner) return;
+            crouchToggle.Clear();
             gliding = false;
             controller.enabled = false;
             transform.position = position;
@@ -262,16 +287,28 @@ namespace SomethingWaits.Players
         /// <summary>Vaivén leve de la vista al andar y al correr: peso, no mareo. Solo el propietario.</summary>
         private void Bob(float dt)
         {
+            float motion = AccessibilityPreferences.MotionScale;
             float speed = controller.isGrounded ? horizontalVelocity.magnitude : 0f;
             bobAmount = Mathf.Lerp(bobAmount, Mathf.Clamp01(speed / 5.2f), 1f - Mathf.Exp(-8f * dt));
             bobPhase += speed * dt * 2.15f;
-            float side = Mathf.Sin(bobPhase) * 0.022f * bobAmount, up = -Mathf.Abs(Mathf.Cos(bobPhase)) * 0.030f * bobAmount;
+            float side = Mathf.Sin(bobPhase) * 0.022f * bobAmount * motion, up = -Mathf.Abs(Mathf.Cos(bobPhase)) * 0.030f * bobAmount * motion;
             // La altura de los ojos la recalcula ApplyHeight en cada paso: aquí solo se desplaza.
             ApplyHeight(currentHeight);
             cameraPivot.localPosition = new Vector3(side, cameraPivot.localPosition.y + up, 0f);
             float lean = -transform.InverseTransformDirection(horizontalVelocity).x * 0.28f;
-            strideRoll = Mathf.Lerp(strideRoll, lean + Mathf.Sin(bobPhase) * 0.45f * bobAmount, 1f - Mathf.Exp(-9f * dt));
+            strideRoll = Mathf.Lerp(strideRoll, (lean + Mathf.Sin(bobPhase) * 0.45f * bobAmount) * motion, 1f - Mathf.Exp(-9f * dt));
             cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, strideRoll);
+        }
+
+        private void PlayExhaustedGasp()
+        {
+            if (breathAudio == null)
+            {
+                breathAudio = gameObject.AddComponent<AudioSource>();
+                breathAudio.playOnAwake = false;
+                breathAudio.spatialBlend = 0f;
+            }
+            breathAudio.PlayOneShot(ProceduralSounds.Gasp, 0.38f);
         }
 
         /// <summary>Grados por unidad de ratón, con la preferencia de esta persona.</summary>
@@ -281,9 +318,10 @@ namespace SomethingWaits.Players
         {
             if (look == Vector2.zero) return;
             float sens = alreadyDegrees ? 1f : LookSensitivity;
+            float lookY = !alreadyDegrees && PlayerPreferences.InvertMouseY ? -look.y : look.y;
             transform.Rotate(0f, look.x * sens, 0f, Space.Self);
             float limit = inside != null ? HiddenPitch : settings.MaxPitch;
-            pitch = Mathf.Clamp(pitch - look.y * sens, -limit, limit);
+            pitch = Mathf.Clamp(pitch - lookY * sens, -limit, limit);
             if (inside != null)
             {
                 float front = inside.View.eulerAngles.y;

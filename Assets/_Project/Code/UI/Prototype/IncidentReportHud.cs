@@ -50,15 +50,16 @@ namespace SomethingWaits.UI
             DrawData(report.CurrentReport, alpha);
         }
 
-        /// <summary>Calcula el rectángulo del informe en pantalla (testeable en 1280x720 y 1920x1080).</summary>
-        public static Rect ComputeCardRect(float screenWidth, float screenHeight, float scale)
+        /// <summary>Calcula el rectángulo del informe en pantalla (testeable en 1280x720 y 1920x1080 con los 3 tamaños de texto).</summary>
+        public static Rect ComputeCardRect(float screenWidth, float screenHeight, float scale, float textScale = 1f)
         {
-            float cardW = Mathf.Min(screenWidth * 0.56f, 640f * scale);
-            float cardH = 184f * scale;
+            float ts = Mathf.Max(1f, textScale);
+            float cardW = Mathf.Min(screenWidth * 0.72f, 640f * scale * ts);
+            float cardH = (56f + 4f * 30f * ts) * scale;
             float x = (screenWidth - cardW) * 0.5f;
-            float buttonBottom = screenHeight * 0.34f + 208f * scale;
-            float desiredTop = buttonBottom + 22f * scale;
-            float maxTop = screenHeight - cardH - 56f * scale;
+            float buttonBottom = screenHeight * 0.30f + (154f + 54f * ts) * scale;
+            float desiredTop = buttonBottom + 18f * scale;
+            float maxTop = screenHeight - cardH - 52f * scale;
             float top = Mathf.Max(buttonBottom + 10f * scale, Mathf.Min(desiredTop, maxTop));
             return new Rect(x, top, cardW, cardH);
         }
@@ -67,7 +68,7 @@ namespace SomethingWaits.UI
         {
             if (alpha <= 0.01f) return;
 
-            var panel = ComputeCardRect(Screen.width, Screen.height, HudSkin.Scale);
+            var panel = ComputeCardRect(Screen.width, Screen.height, HudSkin.Scale, HudSkin.TextScale);
             float x = panel.x, top = panel.y, cardW = panel.width;
 
             HudSkin.IndustrialPanel(panel, alpha * 0.92f, accentLeft: true, danger: false);
@@ -79,15 +80,16 @@ namespace SomethingWaits.UI
 
             float padX = HudSkin.S(22f);
             HudSkin.Shadowed(
-                new Rect(x + padX, top + HudSkin.S(12f), cardW - padX * 2f, HudSkin.S(24f)),
+                new Rect(x + padX, top + HudSkin.S(10f), cardW - padX * 2f, HudSkin.TS(24f)),
                 "INFORME DE INCIDENTE",
                 HudSkin.Label(15f, headerColor, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
 
-            HudSkin.Rect(new Rect(x + padX, top + HudSkin.S(40f), cardW - padX * 2f, 1f), lineColor);
+            float lineY = top + HudSkin.S(14f) + HudSkin.TS(24f);
+            HudSkin.Rect(new Rect(x + padX, lineY, cardW - padX * 2f, 1f), lineColor);
 
             var rows = FormatRows(in data);
-            float rowY = top + HudSkin.S(48f);
-            float rowH = HudSkin.S(30f);
+            float rowY = lineY + HudSkin.S(8f);
+            float rowH = HudSkin.TS(30f);
             float innerW = cardW - padX * 2f;
 
             var leftStyle = HudSkin.Label(14f, labelColor, TextAnchor.MiddleLeft, HudSkin.Weight.Regular);

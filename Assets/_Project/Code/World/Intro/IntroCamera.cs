@@ -78,6 +78,8 @@ namespace SomethingWaits.World
         private static float Flicker(float t, float at)
         {
             if (t < at - 0.2f || t > at + 0.14f) return 0f;
+            if (AccessibilityPreferences.ReduceFlicker)
+                return Mathf.SmoothStep(0f, 1f, Mathf.Sin(Mathf.InverseLerp(at - 0.2f, at + 0.14f, t) * Mathf.PI));
             if (t > at - 0.1f && t < at - 0.06f) return 0.35f; // un destello a medias
             return 1f;
         }
@@ -202,7 +204,8 @@ namespace SomethingWaits.World
             float ease = shot.Cinema ? u : Mathf.SmoothStep(0f, 1f, u); // el avance va a paso constante
             Vector3 look = Vector3.Lerp(shot.FromLook, shot.ToLook, Mathf.SmoothStep(0f, 1f, u));
             Vector3 pos = Vector3.Lerp(shot.FromPos, shot.ToPos, ease);
-            if (shot.Cinema) pos += new Vector3(Mathf.PerlinNoise(elapsed * 0.7f, 0f) - 0.5f, Mathf.PerlinNoise(0f, elapsed * 0.9f) - 0.5f, 0f) * 0.04f; // cámara en mano, apenas
+            if (shot.Cinema && AccessibilityPreferences.MotionScale > 0f)
+                pos += new Vector3(Mathf.PerlinNoise(elapsed * 0.7f, 0f) - 0.5f, Mathf.PerlinNoise(0f, elapsed * 0.9f) - 0.5f, 0f) * (0.04f * AccessibilityPreferences.MotionScale); // cámara en mano, apenas
             cam.fieldOfView = shot.Fov;
             cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation((look - pos).normalized, Vector3.up));
 

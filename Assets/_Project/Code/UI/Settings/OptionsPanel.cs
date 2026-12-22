@@ -20,6 +20,7 @@ namespace SomethingWaits.UI
         private static readonly string[] AntiAliasingLabels = { "No", "FXAA", "SMAA" };
         private static readonly string[] EffectsLabels = { "Bajos", "Medios", "Altos" };
         private static readonly string[] WindowLabels = { "Completa sin bordes", "Completa", "Ventana" };
+        private static readonly string[] TextSizeLabels = { "Normal", "Grande", "Muy grande" };
 
         private static readonly (string Label, string Action, string SecondaryAction, string Description)[] BindingRows =
         {
@@ -198,7 +199,7 @@ namespace SomethingWaits.UI
             y += tabH + Mathf.Round(HudSkin.S(16f));
 
             // Pie fijo para la descripción breve del ajuste seleccionado.
-            float descH = Mathf.Round(HudSkin.S(64f));
+            float descH = Mathf.Round(HudSkin.TS(64f));
             float viewH = Mathf.Round(Mathf.Max(HudSkin.S(140f), shifted.yMax - y - descH - HudSkin.S(10f)));
             lastViewportHeight = viewH;
 
@@ -428,11 +429,24 @@ namespace SomethingWaits.UI
             GraphicsPreferences.ShowFps = row.Toggle("Mostrar fotogramas", GraphicsPreferences.ShowFps,
                 "Muestra un contador discreto de FPS en la esquina superior derecha.");
 
+            row.Section("ACCESIBILIDAD");
+            int textSize = (int)AccessibilityPreferences.TextSize;
+            int nextTextSize = row.Step("Tamaño de texto", TextSizeLabels[textSize], textSize, TextSizeLabels.Length,
+                "Escala el tamaño de los textos de la interfaz y los menús.");
+            if (nextTextSize != textSize) AccessibilityPreferences.TextSize = (TextSizeOption)nextTextSize;
+            AccessibilityPreferences.ReduceCameraMotion = row.Toggle("Reducir movimiento de cámara", AccessibilityPreferences.ReduceCameraMotion,
+                "Quita el vaivén al andar, la inclinación en escondites, el movimiento del menú y las sacudidas de sustos y cinemáticas.");
+            AccessibilityPreferences.ReduceFlicker = row.Toggle("Reducir parpadeos", AccessibilityPreferences.ReduceFlicker,
+                "Sustituye los destellos rápidos de luces, linterna y sustos por variaciones lentas y suaves.");
+
             row.Space(14f);
             if (row.Link("Restablecer gráficos", "Devuelve únicamente los ajustes de esta pestaña a sus valores iniciales."))
             {
                 GraphicsPreferences.ResetToDefaults();
                 PlayerPreferences.FieldOfView = PlayerPreferences.DefaultFov;
+                AccessibilityPreferences.TextSize = TextSizeOption.Normal;
+                AccessibilityPreferences.ReduceCameraMotion = false;
+                AccessibilityPreferences.ReduceFlicker = false;
             }
         }
 
@@ -488,15 +502,20 @@ namespace SomethingWaits.UI
             AudioMix.Music = row.Slider("Música", $"{AudioMix.Music * 100f:0} %", AudioMix.Music, 0f, 1f,
                 "Ajusta la música de tensión y el ambiente de fondo sin silenciar pasos ni puertas.");
 
+            row.Section("ACCESIBILIDAD");
+            AccessibilityPreferences.SoundSubtitles = row.Toggle("Subtítulos de sonidos", AccessibilityPreferences.SoundSubtitles,
+                "Muestra avisos neutros con dirección de puertas, máquinas, alarmas y latido que puedas oír desde tu posición.");
+
             row.Section("NOTAS DE AUDIO");
             row.Note("Recomendado", "Auriculares: permiten ubicar el peligro");
             row.Note("Aviso", "Contiene sustos y sonidos repentinos");
 
             row.Space(14f);
-            if (row.Link("Restablecer sonido", "Devuelve el volumen general y la música a sus valores iniciales."))
+            if (row.Link("Restablecer sonido", "Devuelve el volumen general, la música y los subtítulos a sus valores iniciales."))
             {
                 PlayerPreferences.Volume = 1f;
                 AudioMix.Music = 0.8f;
+                AccessibilityPreferences.SoundSubtitles = false;
             }
         }
 
@@ -513,17 +532,23 @@ namespace SomethingWaits.UI
                 "Margen central ignorado del stick para evitar deriva involuntaria.");
             PlayerPreferences.StickCurve = row.Slider("Curva del stick", $"{PlayerPreferences.StickCurve:0.0}", PlayerPreferences.StickCurve, 1f, 2.5f,
                 "Suaviza los movimientos pequeños del stick y acelera al llevarlo al borde.");
+            PlayerPreferences.InvertMouseY = row.Toggle("Invertir eje vertical del ratón", PlayerPreferences.InvertMouseY,
+                "Invierte mirar arriba y abajo al mover el ratón, independiente del mando.");
             PlayerPreferences.InvertY = row.Toggle("Invertir eje vertical del stick", PlayerPreferences.InvertY,
                 "Invierte mirar arriba y abajo al usar el stick derecho del mando.");
+            PlayerPreferences.CrouchToggle = row.Toggle("Agacharse con un toque", PlayerPreferences.CrouchToggle,
+                "Alterna agacharse con una pulsación. Correr te levanta salvo bajo techo bajo.");
 
             row.Space(10f);
-            if (row.Link("Restablecer controles", "Devuelve la sensibilidad, zona muerta, curva e inversión a sus valores iniciales."))
+            if (row.Link("Restablecer controles", "Devuelve la sensibilidad, zona muerta, curva, inversión y agachado a sus valores iniciales."))
             {
                 PlayerPreferences.LookMultiplier = 1f;
                 PlayerPreferences.StickLookSensitivity = 180f;
                 PlayerPreferences.StickDeadzone = 0.18f;
                 PlayerPreferences.StickCurve = 1.5f;
+                PlayerPreferences.InvertMouseY = false;
                 PlayerPreferences.InvertY = false;
+                PlayerPreferences.CrouchToggle = false;
             }
 
             row.Section("DISTRIBUCIÓN DEL MANDO");
@@ -629,7 +654,7 @@ namespace SomethingWaits.UI
 
             private Rect Next(float height, bool interactive, string description, out int id, out float blend)
             {
-                var r = new Rect(x, y, w, Mathf.Round(HudSkin.S(height)));
+                var r = new Rect(x, y, w, Mathf.Round(HudSkin.TS(height)));
                 y += r.height;
                 id = -1;
                 blend = 0f;

@@ -87,6 +87,15 @@ namespace SomethingWaits.World
                 _ => null,
             };
             if (clip != null) audioSource.PlayOneShot(clip);
+            string subtitle = current switch
+            {
+                ElevatorState.Arriving => "Ascensor en marcha",
+                ElevatorState.Open => "Campana del ascensor",
+                ElevatorState.Closing => "Puertas del ascensor",
+                ElevatorState.Departed => "Ascensor en marcha",
+                _ => null,
+            };
+            if (subtitle != null) SoundSubtitles.ReportSpatial(subtitle, transform.position, audioSource != null ? audioSource.maxDistance : 28f);
         }
 
         public void ServerCall()

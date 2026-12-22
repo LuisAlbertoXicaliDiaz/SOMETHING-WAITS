@@ -69,9 +69,16 @@ namespace SomethingWaits.World
         public static float LampFactor(Vector3 position, float seed)
         {
             float factor = 1f, near = Near(position), apart = Apart(position);
+            bool calm = AccessibilityPreferences.ReduceFlicker;
             if (apart < CutRadius - CutEdge) factor = 0.03f; // apagada del todo
-            else if (apart < CutRadius) factor = Mathf.PerlinNoise(Time.time * 24f, seed) < 0.6f ? 0.03f : 0.7f; // titubea justo antes de morir
-            else if (near > 0f && Mathf.PerlinNoise(Time.time * 13f, seed) < 0.22f + near * 0.30f) factor = 0.22f;
+            else if (apart < CutRadius)
+                factor = calm
+                    ? Mathf.Lerp(0.14f, 0.68f, 0.5f + 0.5f * Mathf.Sin(Time.time * 1.8f + seed))
+                    : (Mathf.PerlinNoise(Time.time * 24f, seed) < 0.6f ? 0.03f : 0.7f);
+            else if (near > 0f)
+                factor = calm
+                    ? Mathf.Lerp(1f - near * 0.45f, 1f, 0.5f + 0.5f * Mathf.Sin(Time.time * 1.5f + seed))
+                    : (Mathf.PerlinNoise(Time.time * 13f, seed) < 0.22f + near * 0.30f ? 0.22f : 1f);
             if (Time.time - coverAt < 0.3f) factor *= Mathf.Lerp(0.05f, 1f, Mathf.SmoothStep(0f, 1f, Vector3.Distance(position, cover) / CoverRadius - 0.35f));
             if (!IsSmothering) return factor;
             Vector3 d = position - center;
@@ -79,7 +86,9 @@ namespace SomethingWaits.World
             if (d.magnitude > radius) return factor;
             float age = Time.time - from, left = until - Time.time;
             float dark = Mathf.Min(Mathf.Clamp01(age / 0.7f), Mathf.Clamp01(left / 0.9f));
-            float stutter = dark < 1f && Mathf.PerlinNoise(Time.time * 19f, seed + 5f) < 0.5f ? 0.4f : 1f;
+            float stutter = calm
+                ? 1f
+                : (dark < 1f && Mathf.PerlinNoise(Time.time * 19f, seed + 5f) < 0.5f ? 0.4f : 1f);
             return factor * Mathf.Lerp(1f, 0.03f, dark) * stutter;
         }
 
@@ -88,6 +97,8 @@ namespace SomethingWaits.World
         {
             float near = Near(position);
             if (near <= 0.12f) return 1f;
+            if (AccessibilityPreferences.ReduceFlicker)
+                return Mathf.Lerp(0.55f, 1f - near * 0.22f, 0.5f + 0.5f * Mathf.Sin(Time.time * 1.7f + seed));
             return Mathf.PerlinNoise(Time.time * 11f, seed + 31f) < 0.16f + near * 0.22f ? 0.28f : 1f - near * 0.18f;
         }
 

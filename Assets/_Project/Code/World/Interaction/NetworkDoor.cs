@@ -91,8 +91,13 @@ namespace SomethingWaits.World
             isOpen.OnValueChanged -= OnOpenChanged;
         }
 
-        private void OnOpenChanged(bool previous, bool current) => 
+        private void OnOpenChanged(bool previous, bool current)
+        {
             PlaySound(slideDistance > 0f || rollUp ? ProceduralSounds.DoorSlide : ProceduralSounds.DoorSwing, movedSlowly.Value ? 0.35f : 1f);
+            float range = audioSource != null ? audioSource.maxDistance : 16f;
+            if (movedSlowly.Value) range *= 0.55f;
+            SoundSubtitles.ReportSpatial(current ? "Puerta abriéndose" : "Puerta cerrándose", DoorwayCenter, range);
+        }
 
         private void Update()
         {

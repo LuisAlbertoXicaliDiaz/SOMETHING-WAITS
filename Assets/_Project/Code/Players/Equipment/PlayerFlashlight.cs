@@ -143,9 +143,17 @@ namespace SomethingWaits.Players
             float factor = FlashlightModel.IntensityFactor(Charge01, settings.LowThreshold, settings.DimmedIntensityFactor);
             if (IsCritical)
             {
-                // Parpadeo local (solo presentación): caídas breves e irregulares.
-                float n = Mathf.PerlinNoise(Time.time * 9f, flickerSeed);
-                if (n < 0.32f) factor *= 0.15f;
+                if (AccessibilityPreferences.ReduceFlicker)
+                {
+                    // Oscilación lenta para seguir avisando de batería crítica sin destellos rápidos.
+                    factor *= Mathf.Lerp(0.38f, 0.88f, 0.5f + 0.5f * Mathf.Sin(Time.time * 2.1f + flickerSeed));
+                }
+                else
+                {
+                    // Parpadeo local (solo presentación): caídas breves e irregulares.
+                    float n = Mathf.PerlinNoise(Time.time * 9f, flickerSeed);
+                    if (n < 0.32f) factor *= 0.15f;
+                }
             }
             factor *= Dread.TorchFactor(beam.transform.position, flickerSeed);
             Power01 = factor;

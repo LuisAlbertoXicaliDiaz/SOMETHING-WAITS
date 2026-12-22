@@ -23,6 +23,8 @@ namespace SomethingWaits.Players
         private Vector3 feet, feetVelocity;
         private float yaw, yawVelocity, room;
         private Vector3 home;
+        private readonly RaycastHit[] castHits = new RaycastHit[16];
+        private readonly List<PlayerVitals> aliveBuffer = new();
 
         /// <summary>A quién sigue, o null si todavía no observa o no queda nadie en pie.</summary>
         public PlayerVitals Watching { get; private set; }
@@ -57,10 +59,10 @@ namespace SomethingWaits.Players
         /// <summary>Pasa al siguiente vivo. Público para pruebas.</summary>
         public void Switch(int step)
         {
-            var alive = new List<PlayerVitals>();
-            foreach (var body in PreyRegistry.All) if (body is PlayerVitals v && v != vitals && v.IsSpawned && !v.IsDead) alive.Add(v);
+            aliveBuffer.Clear();
+            foreach (var body in PreyRegistry.All) if (body is PlayerVitals v && v != null && v != vitals && v.IsSpawned && !v.IsDead) aliveBuffer.Add(v);
             var before = Watching;
-            Watching = alive.Count == 0 ? null : alive[(Mathf.Max(0, alive.IndexOf(Watching)) + (Watching == null ? 0 : step) + alive.Count) % alive.Count];
+            Watching = aliveBuffer.Count == 0 ? null : aliveBuffer[(Mathf.Max(0, aliveBuffer.IndexOf(Watching)) + (Watching == null ? 0 : step) + aliveBuffer.Count) % aliveBuffer.Count];
             if (Watching == before || Watching == null) return;
             // Al cambiar de persona, corte limpio: sin barrer el mapa.
             feet = Watching.transform.position;
@@ -76,9 +78,11 @@ namespace SomethingWaits.Players
         /// </summary>
         private void Follow()
         {
+            if (rig == null || rig.PlayerCamera == null) return;
             var view = rig.PlayerCamera.transform;
-            if (Watching == null)
+            if (Watching == null || !Watching.IsSpawned)
             {
+                Watching = null;
                 view.localPosition = home;
                 return;
             }
@@ -87,12 +91,18 @@ namespace SomethingWaits.Players
             yaw = Mathf.SmoothDampAngle(yaw, Watching.transform.eulerAngles.y, ref yawVelocity, 0.30f);
             Vector3 chest = feet + Vector3.up * (Watching.IsDowned ? 0.5f : 1.35f);
             Vector3 to = feet + Quaternion.Euler(0f, yaw, 0f) * offset - chest;
+            float len = to.magnitude;
             // Con una pared detrás se acerca enseguida y se aleja despacio: sin saltos al pasar junto a un marco.
             float free = 1f;
-            foreach (var hit in Physics.SphereCastAll(chest, 0.18f, to.normalized, to.magnitude, ~0, QueryTriggerInteraction.Ignore))
+            if (len > 0.01f)
             {
-                if (hit.distance <= 0f || hit.collider is CharacterController || hit.transform.IsChildOf(Watching.transform) || hit.transform.IsChildOf(transform)) continue;
-                free = Mathf.Min(free, hit.distance / to.magnitude);
+                int hitCount = Physics.SphereCastNonAlloc(chest, 0.18f, to / len, castHits, len, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < hitCount; i++)
+                {
+                    var hit = castHits[i];
+                    if (hit.distance <= 0f || hit.collider is CharacterController || hit.transform.IsChildOf(Watching.transform) || hit.transform.IsChildOf(transform)) continue;
+                    free = Mathf.Min(free, hit.distance / len);
+                }
             }
             room = free < room ? Mathf.Lerp(room, free, 1f - Mathf.Exp(-18f * dt)) : Mathf.MoveTowards(room, free, dt * 0.7f);
             Vector3 place = chest + to * Mathf.Max(0.18f, room);

@@ -24,6 +24,7 @@ namespace SomethingWaits.Players
     {
         private const float FootHeight = 0.10f;
         private const float GestureSeconds = 0.7f;
+        private static readonly float[] Sides = { -1f, 1f };
 
         [SerializeField] private PlayerMotor motor;
         [SerializeField] private PlayerFlashlight flashlight;
@@ -165,8 +166,9 @@ namespace SomethingWaits.Players
             if (!bin) return;
             // Sube las rodillas para pasar por encima del borde.
             float climb = Mathf.Sin(Mathf.Clamp01(depth) * Mathf.PI);
-            foreach (float side in new[] { -1f, 1f })
+            for (int i = 0; i < Sides.Length; i++)
             {
+                float side = Sides[i];
                 var leg = side < 0f ? CharacterBone.LeftUpperLeg : CharacterBone.RightUpperLeg;
                 Solve(leg, Vector3.Lerp(Local(leg + 2), Local(CharacterBone.Hips) + new Vector3(side * 0.14f, -0.42f, 0.16f), climb), new Vector3(side * 0.2f, 0.1f, 1f));
             }
@@ -241,8 +243,9 @@ namespace SomethingWaits.Players
             Rotate(CharacterBone.Chest, Blend(CharacterBone.Chest, Quaternion.Euler(60f + breathe, -pull * 7f, 0f), k));
             Rotate(CharacterBone.Neck, Blend(CharacterBone.Neck, Quaternion.Euler(32f + breathe, 0f, 0f), k));
             Rotate(CharacterBone.Head, Blend(CharacterBone.Head, Quaternion.Euler(8f + breathe, pull * 5f, 0f), k));
-            foreach (float side in new[] { -1f, 1f })
+            for (int i = 0; i < Sides.Length; i++)
             {
+                float side = Sides[i];
                 var leg = side < 0f ? CharacterBone.LeftUpperLeg : CharacterBone.RightUpperLeg;
                 var arm = side < 0f ? CharacterBone.LeftUpperArm : CharacterBone.RightUpperArm;
                 Vector3 foot = Vector3.Lerp(Local(leg + 2), new Vector3(side * 0.15f, 0.10f, -1.08f + side * pull * 0.14f), k);
@@ -273,13 +276,8 @@ namespace SomethingWaits.Players
             if (move > 0.01f && crouch < 0.99f)
             {
                 float reachHeight = float.MaxValue;
-                foreach (var (foot, upper, planted) in new[] { (leftFoot, CharacterBone.LeftUpperLeg, leftDown), (rightFoot, CharacterBone.RightUpperLeg, rightDown) })
-                {
-                    if (!planted) continue;
-                    Vector3 root = hips + rest[(int)upper] - rest[0];
-                    float flat = new Vector2(foot.x - root.x, foot.z - root.z).magnitude, leg = LegLength((int)upper) * 0.975f;
-                    if (flat < leg) reachHeight = Mathf.Min(reachHeight, foot.y + Mathf.Sqrt(leg * leg - flat * flat) - (rest[(int)upper].y - rest[0].y));
-                }
+                if (leftDown) reachHeight = Mathf.Min(reachHeight, PlantedHipHeight(hips, leftFoot, CharacterBone.LeftUpperLeg));
+                if (rightDown) reachHeight = Mathf.Min(reachHeight, PlantedHipHeight(hips, rightFoot, CharacterBone.RightUpperLeg));
                 if (reachHeight < hips.y) hips.y = Mathf.Lerp(hips.y, reachHeight, move * (1f - crouch));
             }
             float lean = Mathf.Lerp(3f, 13f, run) * move + 34f * crouch;
@@ -381,6 +379,13 @@ namespace SomethingWaits.Players
 
         /// <summary>Largo de una extremidad de dos huesos (pierna o brazo) en reposo.</summary>
         private float LegLength(int upper) => Vector3.Distance(rest[upper], rest[upper + 1]) + Vector3.Distance(rest[upper + 1], rest[upper + 2]);
+
+        private float PlantedHipHeight(Vector3 hips, Vector3 foot, CharacterBone upper)
+        {
+            Vector3 root = hips + rest[(int)upper] - rest[0];
+            float flat = new Vector2(foot.x - root.x, foot.z - root.z).magnitude, leg = LegLength((int)upper) * 0.975f;
+            return flat < leg ? foot.y + Mathf.Sqrt(leg * leg - flat * flat) - (rest[(int)upper].y - rest[0].y) : float.MaxValue;
+        }
 
         private void Leg(CharacterBone upper, Vector3 foot, float toe, float side)
         {
