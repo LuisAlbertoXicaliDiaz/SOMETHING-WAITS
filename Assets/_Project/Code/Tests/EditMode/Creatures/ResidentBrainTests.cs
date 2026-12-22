@@ -171,5 +171,75 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             Run(d.OutsideChaseSeconds, outside);
             Assert.AreEqual(CreatureState.Retreat, brain.State, "Y luego vuelve a casa");
         }
+
+        // ---- Salida completa de la pared (D-22) ----
+
+        private static Percepts InWall(bool noise) => new()
+        {
+            InWalls = true, WallDoor = new Vector3(0.5f, 0, 0), Heard = noise, NoisePosition = new Vector3(0, 0, 4), NoiseLoudness = noise ? 5f : 0f,
+        };
+
+        private void MakeNoises(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                brain.Tick(Dt, InWall(true));
+                Run(d.FullExitNoiseGap + 0.2f, InWall(false));
+            }
+        }
+
+        [Test]
+        public void ThreeLoudNoisesBringItOutOfTheWallAfterAWarning()
+        {
+            MakeNoises(d.FullExitNoises - 1);
+            Assert.AreEqual(ResidentBrain.WallStage.Inside, brain.Stage, "Con dos aún no");
+            brain.Tick(Dt, InWall(true));
+            Assert.AreEqual(ResidentBrain.WallStage.Breaking, brain.Stage);
+            Assert.AreEqual(0f, brain.Speed, "Mientras revienta la pared no se mueve");
+            Run(d.FullExitWarnSeconds - 0.2f, InWall(false));
+            Assert.AreEqual(ResidentBrain.WallStage.Breaking, brain.Stage, "Con aviso");
+            Run(0.4f, InWall(false));
+            Assert.AreEqual(ResidentBrain.WallStage.Loose, brain.Stage);
+        }
+
+        [Test]
+        public void ConstantNoiseCountsAsOneAndSpacedNoisesAreForgotten()
+        {
+            Run(d.FullExitNoiseGap - 0.5f, InWall(true));
+            Assert.AreEqual(ResidentBrain.WallStage.Inside, brain.Stage, "Un ruido seguido es uno");
+            for (int i = 0; i < 4; i++)
+            {
+                Run(d.FullExitWindow * 0.6f, InWall(false));
+                brain.Tick(Dt, InWall(true));
+            }
+            Assert.AreEqual(ResidentBrain.WallStage.Inside, brain.Stage, "Muy separados no se acumulan");
+        }
+
+        [Test]
+        public void LooseItHuntsForAWhileThenGoesBackAndRests()
+        {
+            MakeNoises(d.FullExitNoises);
+            Run(d.FullExitWarnSeconds + 0.2f, InWall(false));
+            Assert.AreEqual(ResidentBrain.WallStage.Loose, brain.Stage);
+            var hunting = Seen(8f);
+            hunting.WallDoor = new Vector3(3, 0, 0);
+            Run(d.AlertSeconds + 1f, hunting);
+            Assert.AreEqual(CreatureState.Chase, brain.State);
+            Run(d.LooseSeconds, hunting);
+            Assert.AreEqual(CreatureState.Retreat, brain.State, "Se le acaba el rato aunque te vea: " + brain.Reason);
+            Assert.AreEqual(ResidentBrain.WallStage.Loose, brain.Stage, "Sigue fuera hasta llegar a la pared");
+            hunting.Self = new Vector3(3, 0, 0.3f);
+            brain.Tick(Dt, hunting);
+            Assert.AreEqual(ResidentBrain.WallStage.Inside, brain.Stage);
+            MakeNoises(d.FullExitNoises + 2);
+            Assert.AreEqual(ResidentBrain.WallStage.Inside, brain.Stage, "Descansa antes de repetirlo");
+        }
+
+        [Test]
+        public void TheOldOneThatWalksTheCorridorsNeverUsesWalls()
+        {
+            for (int i = 0; i < 8; i++) { brain.Tick(Dt, Noise(4f)); Run(5f, default); }
+            Assert.AreEqual(ResidentBrain.WallStage.Inside, brain.Stage);
+        }
     }
 }

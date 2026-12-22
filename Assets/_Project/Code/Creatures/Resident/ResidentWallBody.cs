@@ -2,7 +2,9 @@ using System.Collections.Generic;
 using SomethingWaits.Creatures.Core;
 using SomethingWaits.World;
 using Unity.Netcode;
+using Unity.Netcode.Components;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
@@ -16,9 +18,10 @@ namespace SomethingWaits.Creatures.Resident
     public sealed class ResidentWallBody : NetworkBehaviour, IWallDweller
     {
         private const int Chest = (int)ResidentBone.Chest, Head = (int)ResidentBone.Head, Left = (int)ResidentBone.LeftUpperArm, Right = (int)ResidentBone.RightUpperArm;
-        private const float SearchRadius = 4.5f, SinkSeconds = 0.35f, BackSeconds = 0.75f;
+        private const float SearchRadius = 4.5f, SinkSeconds = 0.35f, BackSeconds = 0.75f, RiseSeconds = 1.05f, ReturnSeconds = 1.1f, DoorStep = 0.75f;
 
-        private enum Phase { Inside, Push, Out, Back }
+        /// <summary>Medio cuerpo: Push, Out, Back. Salida completa: Burst, Rise, Loose, Return.</summary>
+        private enum Phase { Inside, Push, Out, Back, Burst, Rise, Loose, Return }
 
         [SerializeField] private CreatureAgent agent;
         [SerializeField] private ResidentAnimator animator;
@@ -32,6 +35,9 @@ namespace SomethingWaits.Creatures.Resident
         /// <summary>De dónde sale y hacia dónde: trozo de pared, desplazamiento, y punto al que apunta (x, z).</summary>
         private readonly NetworkVariable<Vector4> lunge = new(new Vector4(-1f, 0f, 0f, 0f), NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        /// <summary>Dentro, reventando la pared o suelta. Quien se conecta tarde la ve donde toca.</summary>
+        private readonly NetworkVariable<byte> stage = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         private ResidentDefinition d;
         private BoneRig rig;
         private Transform frame, hole, cracks;
@@ -42,7 +48,12 @@ namespace SomethingWaits.Creatures.Resident
         private AudioSource scrape, impact;
         private AudioLowPassFilter muffle;
         private Phase phase;
-        private float phaseTime, amount, crawl, way, nextSearch, faceTime, bodyRestY;
+        private float phaseTime, amount, crawl, way, nextSearch, faceTime, nextDoor, nextPass;
+        private byte shownStage;
+        private int door = -1;
+        private Vector3 bodyRest, doorAt;
+        private Transform[] bones;
+        private Quaternion[] walking, leaning;
         private int current = -1, wanted = -1;
         private float shift;
         private bool aimLocked;
@@ -55,7 +66,8 @@ namespace SomethingWaits.Creatures.Resident
         private static void ResetFlags() => ForceOff = false;
 
         public bool Active { get; private set; }
-        public bool IsInside => phase is Phase.Inside or Phase.Push;
+        public bool IsInside => phase is Phase.Inside or Phase.Push or Phase.Burst;
+        public bool IsLoose => Active && IsSpawned && stage.Value == (byte)ResidentBrain.WallStage.Loose;
         /// <summary>Pruebas y capturas.</summary>
         public float Bulge => bulge != null ? bulge.Peak : 0f;
         public bool HasWall => current >= 0;
@@ -72,9 +84,11 @@ namespace SomethingWaits.Creatures.Resident
             if (!Active) { enabled = false; return; }
             frame = new GameObject("Residente en la pared").transform;
             frame.SetPositionAndRotation(transform.position, transform.rotation);
-            var bones = new Transform[(int)ResidentBone.RightFoot + 1];
+            bones = new Transform[(int)ResidentBone.RightFoot + 1];
             for (int i = 0; i < bones.Length; i++) bones[i] = animator.Bone((ResidentBone)i);
             rig = new BoneRig(frame, bones);
+            walking = new Quaternion[bones.Length];
+            leaning = new Quaternion[bones.Length];
             animator.enabled = false;
             BuildFace(bones[Head]);
             bulge = new GameObject("Bulto", typeof(MeshFilter), typeof(MeshRenderer)).AddComponent<WallBulge>();
@@ -88,7 +102,7 @@ namespace SomethingWaits.Creatures.Resident
             agent.Acted += OnActed;
             skin.enabled = false;
             body.enabled = false;
-            bodyRestY = body.center.y;
+            bodyRest = body.center;
         }
 
         public override void OnDestroy()
@@ -112,6 +126,90 @@ namespace SomethingWaits.Creatures.Resident
             s.playOnAwake = false;
             s.loop = loop;
             return s;
+        }
+
+        // ---------------- Salida completa (host) ----------------
+
+        public bool TryGetDoor(out Vector3 at)
+        {
+            at = doorAt;
+            if (phase == Phase.Loose)
+            {
+                if (Time.time < nextDoor) return door >= 0;
+                nextDoor = Time.time + 0.25f;
+                door = Nearest(transform.position, 14f);
+                if (door >= 0 && !Doorway(door, 0f, out doorAt)) door = -1;
+                at = doorAt;
+                return door >= 0;
+            }
+            door = -1;
+            if (phase != Phase.Inside || current < 0 || current != wanted || amount < 0.6f || !Doorway(current, shift, out doorAt)) return false;
+            at = doorAt;
+            door = current;
+            return true;
+        }
+
+        private bool Doorway(int index, float along, out Vector3 at)
+        {
+            at = Spot(index, along) + patches.All[index].Out * DoorStep;
+            if (!NavMesh.SamplePosition(at, out var hit, 0.5f, NavMesh.AllAreas)) return false;
+            at = hit.position;
+            return true;
+        }
+
+        private void ServerStage(ResidentBrain.WallStage next)
+        {
+            if (next != ResidentBrain.WallStage.Loose && door >= 0)
+            {
+                // Sale por donde está el bulto; al volver, entra por la pared que tiene delante.
+                Vector3 to = Spot(door, 0f) + patches.All[door].Out * 1.5f;
+                lunge.Value = new Vector4(door, next == ResidentBrain.WallStage.Breaking ? shift : 0f, to.x, to.z);
+                if (next == ResidentBrain.WallStage.Breaking)
+                {
+                    var nav = GetComponent<NavMeshAgent>();
+                    nav.Warp(doorAt);
+                    transform.rotation = Quaternion.LookRotation(patches.All[door].Out);
+                    GetComponent<NetworkTransform>().Teleport(transform.position, transform.rotation, transform.localScale);
+                }
+            }
+            stage.Value = (byte)next;
+        }
+
+        /// <summary>En todos los equipos: pasa a la fase que toca cuando el host cambia de etapa.</summary>
+        private void FollowStage()
+        {
+            if (stage.Value == shownStage) return;
+            byte before = shownStage;
+            shownStage = stage.Value;
+            switch ((ResidentBrain.WallStage)shownStage)
+            {
+                case ResidentBrain.WallStage.Breaking:
+                    Go(Phase.Burst);
+                    impact.PlayOneShot(ResidentSounds.Crack, 1f);
+                    break;
+                case ResidentBrain.WallStage.Loose:
+                    Go(before == 0 ? Phase.Loose : Phase.Rise); // before 0: acaba de conectarse
+                    impact.PlayOneShot(ResidentSounds.Slam, 1f);
+                    animator.enabled = true;
+                    break;
+                default:
+                    Go(before == (byte)ResidentBrain.WallStage.Loose ? Phase.Return : Phase.Inside);
+                    impact.PlayOneShot(ResidentSounds.Crack, 0.8f);
+                    break;
+            }
+        }
+
+        /// <summary>De la postura en la pared a la de andar (k = 1), hueso a hueso.</summary>
+        private void Blend(float emerge, bool stunned, float k)
+        {
+            if (k >= 1f) return; // ya la ha puesto su animador
+            Vector3 hips = bones[0].position;
+            for (int i = 0; i < bones.Length; i++) walking[i] = bones[i].rotation;
+            Pose(emerge, stunned);
+            if (k <= 0f) return;
+            for (int i = 0; i < bones.Length; i++) leaning[i] = bones[i].rotation;
+            bones[0].position = Vector3.Lerp(bones[0].position, hips, k);
+            for (int i = 0; i < bones.Length; i++) bones[i].rotation = Quaternion.Slerp(leaning[i], walking[i], k);
         }
 
         // ---------------- Alcance (host) ----------------
@@ -142,6 +240,7 @@ namespace SomethingWaits.Creatures.Resident
 
         private void OnActed(CreatureAction action)
         {
+            if (phase >= Phase.Burst) return; // suelta golpea como cualquiera
             if (action == CreatureAction.WindUp)
             {
                 aimLocked = false;
@@ -167,6 +266,14 @@ namespace SomethingWaits.Creatures.Resident
             if (dt <= 0f || !IsSpawned) return;
             phaseTime += dt;
             var state = agent.State;
+            if (IsServer && agent.Brain is ResidentBrain brain && (byte)brain.Stage != stage.Value) ServerStage(brain.Stage);
+            FollowStage();
+            if (phase == Phase.Rise && phaseTime > RiseSeconds) Go(Phase.Loose);
+            if (phase == Phase.Return && phaseTime > ReturnSeconds)
+            {
+                Go(Phase.Inside);
+                animator.enabled = false;
+            }
             if (phase == Phase.Push)
             {
                 if (IsServer && !aimLocked)
@@ -190,10 +297,24 @@ namespace SomethingWaits.Creatures.Resident
 
             bool scaring = scare != null && scare.IsPlaying;
             float swell = state is CreatureState.Alert or CreatureState.Investigate or CreatureState.Chase ? 1.2f : 0.95f;
-            float goal = current >= 0 && current == wanted && phase is Phase.Inside or Phase.Push ? swell : 0f;
-            amount = Mathf.MoveTowards(amount, phase == Phase.Out ? 0f : goal, dt / (phase == Phase.Out ? 0.12f : SinkSeconds));
+            float goal = current >= 0 && current == wanted && phase is Phase.Inside or Phase.Push or Phase.Burst ? swell : 0f;
+            amount = Mathf.MoveTowards(amount, goal, dt / (phase is Phase.Out or Phase.Rise ? 0.12f : SinkSeconds));
             float push = phase == Phase.Push ? Mathf.SmoothStep(0f, 1f, phaseTime / (d.WallWindUpSeconds * 0.8f)) : 0f;
             float emerge = phase == Phase.Out ? 1f - Mathf.Pow(1f - Mathf.Clamp01(phaseTime / 0.16f), 3f) : phase == Phase.Back ? 1f - Mathf.SmoothStep(0f, 1f, phaseTime / BackSeconds) : 0f;
+            float open = emerge, upright = 0f;
+            if (phase == Phase.Burst) push = Mathf.SmoothStep(0f, 1f, phaseTime / d.FullExitWarnSeconds);
+            else if (phase == Phase.Rise)
+            {
+                open = emerge = 1f - Mathf.Pow(1f - Mathf.Clamp01(phaseTime / 0.22f), 3f);
+                upright = Mathf.SmoothStep(0f, 1f, (phaseTime - 0.3f) / (RiseSeconds - 0.3f));
+            }
+            else if (phase == Phase.Loose) open = emerge = upright = 1f; // el agujero se queda abierto mientras está fuera
+            else if (phase == Phase.Return)
+            {
+                emerge = 1f - Mathf.SmoothStep(0f, 1f, (phaseTime - 0.5f) / (ReturnSeconds - 0.5f));
+                upright = 1f - Mathf.SmoothStep(0f, 1f, phaseTime / 0.55f);
+                open = Mathf.Min(Mathf.Clamp01(phaseTime / 0.2f), emerge);
+            }
 
             skin.enabled = sealedSkin.enabled = openSkin.enabled = emerge > 0.01f || scaring;
             skin.updateWhenOffscreen = skin.enabled;
@@ -210,8 +331,8 @@ namespace SomethingWaits.Creatures.Resident
             Vector3 spot = WallPoint;
             frame.SetPositionAndRotation(spot, Quaternion.LookRotation(wall.Out));
             bulge.Shape(wall, shift, patches.Materials[wall.Material], amount, push, way, crawl, Time.time);
-            Break(push, emerge, patches.Materials[wall.Material]);
-            Pose(emerge, stunned); // el susto, que va después, solo lleva este mismo cuerpo delante de los ojos
+            Break(push, open, patches.Materials[wall.Material]);
+            Blend(emerge, stunned, upright); // el susto, que va después, solo lleva este mismo cuerpo delante de los ojos
 
             float moving = Mathf.Clamp01(Mathf.Abs(way)) * Mathf.Clamp01(amount);
             scrape.volume = Mathf.MoveTowards(scrape.volume, phase == Phase.Inside ? 0.7f * moving : 0f, dt * 2f);
@@ -220,12 +341,17 @@ namespace SomethingWaits.Creatures.Resident
             if (solid != body.enabled)
             {
                 body.enabled = solid;
-                if (solid) PassThroughPlayers();
+                nextPass = 0f;
             }
             if (solid)
             {
+                if (Time.time >= nextPass)
+                {
+                    nextPass = Time.time + 1f; // suelta mucho rato: puede entrar alguien nuevo en la partida
+                    PassThroughPlayers();
+                }
                 Vector3 c = transform.InverseTransformPoint(spot + wall.Out * 0.45f);
-                body.center = new Vector3(c.x, bodyRestY, c.z);
+                body.center = Vector3.Lerp(new Vector3(c.x, bodyRest.y, c.z), bodyRest, upright);
             }
         }
 
@@ -246,7 +372,7 @@ namespace SomethingWaits.Creatures.Resident
             if (Time.time >= nextSearch)
             {
                 nextSearch = Time.time + 0.12f;
-                wanted = Nearest(self);
+                wanted = Nearest(self, SearchRadius);
                 // Misma pared, siguiente trozo: sigue sin hundirse.
                 if (wanted >= 0 && current >= 0 && wanted != current && SameWall(wanted, current)) current = wanted;
             }
@@ -275,10 +401,9 @@ namespace SomethingWaits.Creatures.Resident
             return Vector3.Dot(x.Out, y.Out) > 0.99f && Mathf.Abs(Vector3.Dot(to, y.Out)) < 0.03f && Mathf.Abs(to.y) < 0.05f && to.magnitude < 0.9f && x.Material == y.Material;
         }
 
-        private int Nearest(Vector3 self)
+        private int Nearest(Vector3 self, float near)
         {
             int best = -1;
-            float near = SearchRadius;
             for (int i = 0; i < patches.All.Length; i++)
             {
                 Vector3 to = patches.All[i].Point - self;
@@ -351,7 +476,13 @@ namespace SomethingWaits.Creatures.Resident
 
         private void Face(float dt, bool scaring)
         {
-            faceTime = scaring ? (scare.ShowsFace ? faceTime + dt : 0f) : phase == Phase.Out ? phaseTime : phase == Phase.Back ? 9f : 0f;
+            if (!scaring && phase >= Phase.Rise)
+            {
+                // Suelta: rasgada mientras va a por alguien; si lo pierde, la piel se cierra poco a poco.
+                bool hunting = agent.State is CreatureState.Alert or CreatureState.Chase or CreatureState.Attack or CreatureState.Recover;
+                faceTime = Mathf.Clamp(faceTime + (hunting ? dt : -0.12f * dt), 0f, 0.4f);
+            }
+            else faceTime = scaring ? (scare.ShowsFace ? faceTime + dt : 0f) : phase == Phase.Out ? phaseTime : phase == Phase.Back ? 9f : 0f;
             float torn = Mathf.Clamp01((faceTime - (scaring ? 0.38f : 0.10f)) / (scaring ? 0.30f : 0.22f));
             tear.SetFloat(Cutoff, Mathf.Lerp(0.02f, 1.01f, torn));
             sealedSkin.SetPropertyBlock(tear);

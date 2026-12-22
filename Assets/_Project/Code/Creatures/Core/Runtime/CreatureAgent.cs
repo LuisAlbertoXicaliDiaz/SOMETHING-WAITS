@@ -161,7 +161,8 @@ namespace SomethingWaits.Creatures.Core
             if (StimulusService.Instance != null) senses.Hear(s, StimulusService.Instance.Attenuation);
         }
 
-        private bool InWalls => wall != null && wall.Active;
+        /// <summary>Vive en la pared y ahora mismo está en ella (D-22).</summary>
+        private bool InWalls => wall != null && wall.Active && !wall.IsLoose;
 
         private float dartedUntil;
 
@@ -249,6 +250,7 @@ namespace SomethingWaits.Creatures.Core
                 percepts.Blocked = blocked;
                 percepts.InWalls = InWalls;
                 percepts.WallReach = percepts.InWalls && percepts.SeesPrey && wall.CanReach(percepts.PreyPosition);
+                percepts.WallDoor = wall != null && wall.Active && wall.TryGetDoor(out Vector3 door) ? door : null;
                 percepts.LaneBlocked = percepts.SeesPrey && IsLaneBlocked(percepts.PreyPosition);
                 if (power == null || !power.IsFuseHub) power = NetworkGenerator.FindMain(); // la misión puede elegir el panel después
                 percepts.Powered = power != null && power.IsPowered;

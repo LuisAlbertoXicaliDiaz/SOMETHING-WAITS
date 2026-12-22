@@ -91,6 +91,8 @@ Arrastre, atravesar techo o suelo, voces, romper paredes de verdad y cambiar a l
 ## 10. Qué hay en la primera versión
 - **Hecho:** bulto que recorre la pared, aviso con cara y manos, agujero, medio cuerpo fuera con el brazo grande, vuelta a la pared, dardo solo con el cuerpo fuera y cara que se rasga en el susto. Código en `Creatures/Resident/ResidentWallBody.cs` y `WallBulge.cs`.
 - **Valores usados**, distintos de los del apartado 5: alcance 1,9 m, aviso 0,95 s (puntería fija a los 0,6 s), espera de 6 s entre ataques. Están en `Data/Creatures/Resident.asset`.
-- **Sin hacer:** salida completa, modelo definitivo con brazo y piernas de hormigón, y medir los pasillos sin centro seguro.
+- **Salida completa** (pedida por el usuario el 2026-12-21): 3 ruidos fuertes en 40 s, separados al menos 4 s; la pared revienta durante 1,7 s, sale entera, caza unos 15 s con el andar y el golpe de la versión 1 y vuelve a la pared más cercana. No la repite en 180 s. Si derriba a alguien, vuelve enseguida (D-08). El agujero se queda abierto mientras está fuera.
+- **El cuerpo no choca con los jugadores** al salir: en la primera prueba en red empujó a uno al vacío.
+- **Sin hacer:** modelo definitivo con brazo y piernas de hormigón, y medir los pasillos sin centro seguro.
 - **Paredes:** `Data/World/WallPatches_Lab.asset`. Hay que recalcularlas cada vez que se regenera el laboratorio: menú «SOMETHING WAITS/Residente/Preparar paredes del laboratorio».
 - **Volver al antiguo:** quitar `LivesInWall` en `Data/Creatures/Resident.asset`.

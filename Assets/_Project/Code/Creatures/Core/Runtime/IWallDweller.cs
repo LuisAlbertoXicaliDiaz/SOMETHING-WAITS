@@ -12,6 +12,10 @@ namespace SomethingWaits.Creatures.Core
         bool Active { get; }
         /// <summary>Entero dentro: ni se le toca ni se le puede dar.</summary>
         bool IsInside { get; }
+        /// <summary>Ha salido entera y anda por los pasillos como las demás.</summary>
+        bool IsLoose { get; }
+        /// <summary>Por dónde podría salir de la pared o volver a ella ahora mismo: el suelo que queda delante.</summary>
+        bool TryGetDoor(out Vector3 at);
         /// <summary>Desde donde está ahora llegaría con el brazo a ese punto.</summary>
         bool CanReach(Vector3 feet);
         /// <summary>El brazo, que ya no corrige, alcanza ese punto.</summary>
