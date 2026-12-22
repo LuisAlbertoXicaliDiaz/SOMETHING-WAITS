@@ -16,6 +16,7 @@ namespace SomethingWaits.DebugTools.Editor
         private const string SteamValveSettingsPath = "Assets/_Project/Data/World/SteamValveSettings.asset";
         private const string MotionSensorSettingsPath = "Assets/_Project/Data/World/MotionSensorSettings.asset";
         private const string IncidentReportSettingsPath = "Assets/_Project/Data/World/IncidentReportSettings.asset";
+        private const string MatchVariationConfigPath = "Assets/_Project/Data/World/MatchVariationConfig.asset";
 
         private static void BuildIncidentReport(GameObject missionGo)
         {
@@ -164,6 +165,214 @@ namespace SomethingWaits.DebugTools.Editor
             var so = new SerializedObject(target);
             so.FindProperty(name).vector3Value = value;
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// Paso 6: conecta NetworkMatchVariations en Lab_01 con candidatos secundarios seguros
+        /// (nunca escaleras del Sótano, entrada Muelle→Bioterio, accesos principales ni única salida de una sala)
+        /// y luces fundibles fuera de escaleras.
+        /// </summary>
+        private static void BuildMatchVariations(GameObject missionGo)
+        {
+            var config = EnsureAsset<MatchVariationConfig>(MatchVariationConfigPath);
+            var scatter = Object.FindAnyObjectByType<ItemScatter>();
+            var variations = missionGo.AddComponent<NetworkMatchVariations>();
+
+            var shortcutSpecs = new[]
+            {
+                ("Var_Puerta_B-C_Norte", "Var_Puerta_B-C_Norte", "Laboratorio", "Puerta_B-C_Norte"),
+                ("Var_Puerta_Sot_Taller-Archivo", "Var_Puerta_Sot_Taller-Archivo", "Sotano", "Puerta_Sot_Taller-Archivo"),
+                ("Var_Puerta_Sot_Galeria-Achique", "Var_Puerta_Sot_Galeria-Achique", "Sotano", "Puerta_Sot_Galeria-Achique"),
+                ("Var_Puerta_Viv_Galeria-Corrales_O", "Var_Puerta_Viv_Galeria-Corrales_O", "Bioterio", "Puerta_Viv_Galeria-Corrales_O"),
+                ("Var_Puerta_Viv_Recepcion-Frigorifica", "Var_Puerta_Viv_Recepcion-Frigorifica", "Bioterio", "Puerta_Viv_Recepcion-Frigorifica"),
+            };
+
+            var grateSpecs = new[]
+            {
+                ("Var_Puerta_B-D", "Var_Puerta_B-D", "Almacen", "Puerta_B-D"),
+                ("Var_Puerta_Viv_Frigorifica-Corrales", "Var_Puerta_Viv_Frigorifica-Corrales", "Bioterio", "Puerta_Viv_Frigorifica-Corrales"),
+                ("Var_Puerta_Sot_Cisterna-Galeria", "Var_Puerta_Sot_Cisterna-Galeria", "Sotano", "Puerta_Sot_Cisterna-Galeria"),
+                ("Var_Puerta_Alta_Quirofano-Nido", "Var_Puerta_Alta_Quirofano-Nido", "Nido", "Puerta_Alta_Quirofano-Nido"),
+            };
+
+            var doorSlots = new System.Collections.Generic.List<NetworkMatchVariations.DoorVariationSlot>();
+            foreach (var (id, edgeId, zone, doorName) in shortcutSpecs)
+            {
+                var go = GameObject.Find(doorName);
+                var door = go != null ? go.GetComponent<NetworkDoor>() : null;
+                if (door == null) { Debug.LogWarning($"[BuildMatchVariations] No se encontró puerta candidata {doorName}"); continue; }
+                ChainedDoor(door);
+                doorSlots.Add(new NetworkMatchVariations.DoorVariationSlot
+                {
+                    Id = id, Kind = VariationKind.ChainedShortcut, EdgeId = edgeId, Zone = zone, Door = door,
+                });
+            }
+
+            foreach (var (id, edgeId, zone, doorName) in grateSpecs)
+            {
+                var go = GameObject.Find(doorName);
+                var door = go != null ? go.GetComponent<NetworkDoor>() : null;
+                if (door == null) { Debug.LogWarning($"[BuildMatchVariations] No se encontró rejilla/puerta candidata {doorName}"); continue; }
+                BoltedVariationDoor(door);
+                doorSlots.Add(new NetworkMatchVariations.DoorVariationSlot
+                {
+                    Id = id, Kind = VariationKind.BoltedGrate, EdgeId = edgeId, Zone = zone, Door = door,
+                });
+            }
+
+            // Luces fundibles: SOLO luces secundarias de sala, nunca luces de escalera (Luz_Escalera_Sur / Luz_Escalera_Este).
+            var lightNames = new[]
+            {
+                ("Luz_Viv_Galeria_2", "Bioterio"),
+                ("Luz_Viv_Lavado", "Bioterio"),
+                ("Luz_Viv_Cuidador", "Bioterio"),
+                ("Luz_Sot_Taller", "Sotano"),
+                ("Luz_Alta_2", "Recepcion"),
+                ("Luz_Quirofano_2", "Quirofano"),
+                ("Luz_Deposito_2", "Deposito"),
+                ("Luz_Observacion_3", "Observacion"),
+            };
+            var lightSlots = new System.Collections.Generic.List<NetworkMatchVariations.LightVariationSlot>();
+            foreach (var (lampName, zone) in lightNames)
+            {
+                var go = GameObject.Find(lampName);
+                var pl = go != null ? go.GetComponent<PoweredLights>() : null;
+                if (pl == null) { Debug.LogWarning($"[BuildMatchVariations] No se encontró luz candidata {lampName}"); continue; }
+                lightSlots.Add(new NetworkMatchVariations.LightVariationSlot { Id = lampName, Zone = zone, Light = pl });
+            }
+
+            var allZones = new[]
+            {
+                "Seguridad", "Pasillo", "Laboratorio", "Almacen", "Generador", "Taller", "Vestuarios", "Dormitorios",
+                "Bombas", "Archivo", "Muelle", "Bioterio", "Sotano", "Despacho", "Invernadero", "Criogenia",
+                "Recepcion", "Quirofano", "Deposito", "Nido", "Observacion", "Subestacion", "Muestras",
+                "Entreplanta", "Direccion", "OficinaMuelle", "CasetaEntreplanta",
+            };
+            var goalZones = new[] { "Direccion", "Generador" };
+
+            var edges = new[]
+            {
+                // Accesos principales (nunca candidatos)
+                Edge("Main_Seguridad_Pasillo", "Seguridad", "Pasillo", main: true),
+                Edge("Main_Seguridad_Almacen", "Seguridad", "Almacen", main: true),
+                Edge("Main_Pasillo_Lab_Sur", "Pasillo", "Laboratorio", main: true),
+                Edge("Main_Pasillo_Generador", "Pasillo", "Generador", main: true),
+                Edge("Main_Lab_Dormitorios", "Laboratorio", "Dormitorios", main: true),
+                Edge("Main_Dormitorios_Vestuarios", "Dormitorios", "Vestuarios", main: true),
+                Edge("Main_Almacen_Taller", "Almacen", "Taller", main: true),
+                Edge("Main_Taller_Bombas", "Taller", "Bombas", main: true),
+                Edge("Main_Generador_Archivo", "Generador", "Archivo", main: true),
+                Edge("Main_Taller_Muelle", "Taller", "Muelle", main: true),
+                Edge("Main_Seguridad_Recepcion", "Seguridad", "Recepcion", main: true),
+                Edge("Main_Archivo_Entreplanta", "Archivo", "Entreplanta", main: true),
+                Edge("Main_Recepcion_Quirofano", "Recepcion", "Quirofano", main: true),
+                Edge("Main_Recepcion_Deposito", "Recepcion", "Deposito", main: true),
+                Edge("Main_Deposito_Nido", "Deposito", "Nido", main: true),
+                Edge("Main_Lab_Despacho", "Laboratorio", "Despacho", MissionAccessFlags.Crowbar, main: true),
+                Edge("Main_Archivo_Invernadero", "Archivo", "Invernadero", MissionAccessFlags.Screwdriver, main: true),
+                Edge("Main_Despacho_Criogenia", "Despacho", "Criogenia", MissionAccessFlags.RedKeycard, main: true),
+                Edge("Main_Deposito_Observacion", "Deposito", "Observacion", MissionAccessFlags.RedKeycard, main: true),
+                Edge("Main_Observacion_Subestacion", "Observacion", "Subestacion", MissionAccessFlags.RedKeycard, main: true),
+                Edge("Main_Nido_Muestras", "Nido", "Muestras", MissionAccessFlags.BlueKeycard, main: true),
+                Edge("Main_Nido_Direccion", "Nido", "Direccion", MissionAccessFlags.FinalZone, main: true),
+                Edge("Main_Muelle_OficinaMuelle", "Muelle", "OficinaMuelle", MissionAccessFlags.GreenKeycard, main: true),
+                Edge("Main_Entreplanta_Caseta", "Entreplanta", "CasetaEntreplanta", MissionAccessFlags.GreenKeycard, main: true),
+                // Protegidos D-19: entrada Muelle→Bioterio y las dos escaleras del Sótano (nunca candidatos)
+                Edge("D19_Muelle_Bioterio", "Muelle", "Bioterio", d19: true),
+                Edge("D19_Bombas_Sotano", "Bombas", "Sotano", d19: true),
+                Edge("D19_Dormitorios_Sotano", "Dormitorios", "Sotano", d19: true),
+                // Atajos y rejillas candidatas (secundarias, nunca única salida)
+                Edge("Var_Puerta_B-C_Norte", "Pasillo", "Laboratorio"),
+                Edge("Var_Puerta_Sot_Taller-Archivo", "Sotano", "Sotano"),
+                Edge("Var_Puerta_Sot_Galeria-Achique", "Sotano", "Sotano"),
+                Edge("Var_Puerta_Viv_Galeria-Corrales_O", "Bioterio", "Bioterio"),
+                Edge("Var_Puerta_Viv_Recepcion-Frigorifica", "Bioterio", "Bioterio"),
+                Edge("Var_Puerta_B-D", "Pasillo", "Almacen"),
+                Edge("Var_Puerta_Viv_Frigorifica-Corrales", "Bioterio", "Bioterio"),
+                Edge("Var_Puerta_Sot_Cisterna-Galeria", "Sotano", "Sotano"),
+                Edge("Var_Puerta_Alta_Quirofano-Nido", "Quirofano", "Nido"),
+            };
+
+            var so = new SerializedObject(variations);
+            so.FindProperty("config").objectReferenceValue = config;
+            so.FindProperty("scatter").objectReferenceValue = scatter;
+            so.FindProperty("startZone").stringValue = "Seguridad";
+            SetStringArray(so.FindProperty("allZones"), allZones);
+            SetStringArray(so.FindProperty("missionGoalZones"), goalZones);
+
+            var edgesProp = so.FindProperty("topologyEdges");
+            edgesProp.arraySize = edges.Length;
+            for (int i = 0; i < edges.Length; i++)
+            {
+                var p = edgesProp.GetArrayElementAtIndex(i);
+                p.FindPropertyRelative("Id").stringValue = edges[i].Id;
+                p.FindPropertyRelative("FromZone").stringValue = edges[i].FromZone;
+                p.FindPropertyRelative("ToZone").stringValue = edges[i].ToZone;
+                p.FindPropertyRelative("BaseRequiredAccess").intValue = (int)edges[i].BaseRequiredAccess;
+                p.FindPropertyRelative("IsMainAccess").boolValue = edges[i].IsMainAccess;
+                p.FindPropertyRelative("IsProtectedD19").boolValue = edges[i].IsProtectedD19;
+            }
+
+            var doorsProp = so.FindProperty("doorSlots");
+            doorsProp.arraySize = doorSlots.Count;
+            for (int i = 0; i < doorSlots.Count; i++)
+            {
+                var p = doorsProp.GetArrayElementAtIndex(i);
+                p.FindPropertyRelative("Id").stringValue = doorSlots[i].Id;
+                p.FindPropertyRelative("Kind").enumValueIndex = (int)doorSlots[i].Kind;
+                p.FindPropertyRelative("EdgeId").stringValue = doorSlots[i].EdgeId;
+                p.FindPropertyRelative("Zone").stringValue = doorSlots[i].Zone;
+                p.FindPropertyRelative("Door").objectReferenceValue = doorSlots[i].Door;
+            }
+
+            var lightsProp = so.FindProperty("lightSlots");
+            lightsProp.arraySize = lightSlots.Count;
+            for (int i = 0; i < lightSlots.Count; i++)
+            {
+                var p = lightsProp.GetArrayElementAtIndex(i);
+                p.FindPropertyRelative("Id").stringValue = lightSlots[i].Id;
+                p.FindPropertyRelative("Zone").stringValue = lightSlots[i].Zone;
+                p.FindPropertyRelative("Light").objectReferenceValue = lightSlots[i].Light;
+            }
+
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            static NetworkMatchVariations.SerializedEdge Edge(string id, string from, string to, MissionAccessFlags req = MissionAccessFlags.None, bool main = false, bool d19 = false) =>
+                new() { Id = id, FromZone = from, ToZone = to, BaseRequiredAccess = req, IsMainAccess = main, IsProtectedD19 = d19 };
+
+            static void SetStringArray(SerializedProperty prop, string[] values)
+            {
+                prop.arraySize = values.Length;
+                for (int i = 0; i < values.Length; i++) prop.GetArrayElementAtIndex(i).stringValue = values[i];
+            }
+        }
+
+        /// <summary>
+        /// Prepara una puerta/rejilla secundaria con cerradura de Desarmador (sin gastarlo) y placa atornillada visible
+        /// solo cuando el host la bloquea por variación de partida.
+        /// </summary>
+        private static void BoltedVariationDoor(NetworkDoor door)
+        {
+            WithLock(door, screwdriverItem, consume: false);
+            var hinge = door.transform.Find("Hinge");
+            float w = door.DoorSize.x > 0.5f ? door.DoorSize.x : 1.2f;
+            float x = w - 0.24f;
+            var plate = new PropMesh();
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float z = side * 0.056f;
+                plate.Box(M.MetalDark, V(x, 1.08f, z), V(0.32f, 0.24f, 0.018f), 0.005f);
+                plate.Box(M.Hazard, V(x, 1.08f, z + side * 0.011f), V(0.28f, 0.036f, 0.004f), 0f);
+                foreach (float sx in new[] { x - 0.12f, x + 0.12f })
+                    foreach (float sy in new[] { 0.99f, 1.17f })
+                        plate.Cylinder(M.MetalBare, V(sx, sy, z), V(sx, sy, z + side * 0.022f), 0.014f, 8);
+            }
+            var go = new GameObject("Placa_Tornillos");
+            go.transform.SetParent(hinge != null ? hinge : door.transform, false);
+            plate.Fill(go, labMeshes);
+            var visual = door.gameObject.AddComponent<LockedVisual>();
+            SetRef(visual, "owner", door);
+            SetArray(visual, "whileLocked", new Object[] { go });
         }
     }
 }

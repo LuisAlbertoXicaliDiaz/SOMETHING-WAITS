@@ -193,6 +193,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             BuildLabCreature(entry, vents);
             BuildItemScatter(items);
+            BuildMatchVariations(missionGo);
             // Lanzadardos (fuera del reparto de la misión): en la estantería de Seguridad, donde se empieza.
             Pickup(pickups, pickupPrefab, "Lanzadardos", dartGunItem, new Vector3(-2.63f, 1.08f, -19.72f));
             BuildDecoyScatter(pickupPrefab);

@@ -260,6 +260,11 @@ namespace SomethingWaits.Missions
                 layoutErrorMessage = maskConsistent
                     ? layoutProvider.LastLayoutError
                     : (!ok ? layoutProvider.LastLayoutError : "La máscara de generadores no coincide con índices válidos no nulos.");
+                if (maskConsistent)
+                {
+                    var variations = FindVariationApplier();
+                    variations?.ServerApplyVariations(matchSeed.Value);
+                }
             }
             else
             {
@@ -301,6 +306,13 @@ namespace SomethingWaits.Missions
         {
             foreach (var behaviour in FindObjectsByType<MonoBehaviour>())
                 if (behaviour is IMissionLayoutProvider provider) return provider;
+            return null;
+        }
+
+        private static IMatchVariationApplier FindVariationApplier()
+        {
+            foreach (var behaviour in FindObjectsByType<MonoBehaviour>())
+                if (behaviour is IMatchVariationApplier applier) return applier;
             return null;
         }
 

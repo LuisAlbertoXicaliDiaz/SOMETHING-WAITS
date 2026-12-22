@@ -22,8 +22,18 @@ namespace SomethingWaits.World
         private const float SurgeSeconds = 1.6f;
         private float litAt = float.NegativeInfinity;
         private bool managed; // otro componente (tubo averiado) ya mueve la intensidad
+        private bool isDead;  // variación por partida: bombilla fundida (solo visual)
 
         public bool IsLit { get; private set; }
+        public bool IsDead => isDead;
+
+        /// <summary>Solo visual: apaga esta lámpara para toda la partida (variación por semilla).</summary>
+        public void SetDead(bool dead)
+        {
+            if (isDead == dead) return;
+            isDead = dead;
+            Apply(power != null && power.IsPowered);
+        }
 
         private void Awake()
         {
@@ -74,7 +84,7 @@ namespace SomethingWaits.World
 
         private void Apply(bool on)
         {
-            on ^= invert;
+            on = !isDead && (on ^ invert);
             if (on && !IsLit) litAt = Time.time;
             IsLit = on;
             if (lights != null) foreach (var l in lights) if (l != null) l.enabled = on;

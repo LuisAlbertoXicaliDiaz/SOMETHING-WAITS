@@ -156,4 +156,13 @@ namespace SomethingWaits.World
 
         bool ServerEnsureLayout(IReadOnlyList<GeneratorCandidateInfo> generators, int? seedOverride = null);
     }
+
+    /// <summary>
+    /// Puente entre Misiones e Inventario para aplicar variaciones de partida con la misma semilla
+    /// del reparto tras colocar los objetos, sin acoplar Misiones con Inventory.
+    /// </summary>
+    public interface IMatchVariationApplier
+    {
+        bool ServerApplyVariations(int seed);
+    }
 }
