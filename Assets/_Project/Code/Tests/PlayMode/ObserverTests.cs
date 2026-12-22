@@ -77,8 +77,9 @@ namespace SomethingWaits.Tests.PlayMode
             var d = (ObserverDefinition)agent.Definition;
             yield return Until(() => agent.State == CreatureState.Frozen, 2f, "Lo alumbran");
             yield return Until(() => agent.State == CreatureState.Retreat, d.BurnSeconds + 2f, "No aguanta la luz");
-            yield return new WaitForSeconds(2f);
-            Assert.Greater(Vector3.Distance(agent.transform.position, player.transform.position), 9f, "Se va");
+            // Tiene que abrir la puerta de al lado (medio segundo) antes de poder correr.
+            yield return Until(() => Vector3.Distance(agent.transform.position, player.transform.position) > 9f, 3f, "Se va");
+            Assert.AreEqual(CreatureState.Retreat, agent.State);
             Assert.IsFalse(player.GetComponent<PlayerVitals>().IsDowned);
         }
 
