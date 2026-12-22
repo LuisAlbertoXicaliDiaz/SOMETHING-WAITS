@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SomethingWaits.World;
 using UnityEngine;
 using static SomethingWaits.DebugTools.Editor.SdfSculpt;
 using M = SomethingWaits.DebugTools.Editor.LabMaterials;
@@ -12,6 +13,18 @@ namespace SomethingWaits.DebugTools.Editor
     /// </summary>
     internal static class HorrorProps
     {
+        private static readonly List<ReservedFootprint> reservedBodies = new();
+
+        public static IReadOnlyList<ReservedFootprint> ReservedBodies => reservedBodies;
+
+        public static void ClearReservedBodies() => reservedBodies.Clear();
+
+        private static void RecordBody(Matrix4x4 matrix, Vector3 localCenter, Vector2 halfSize, string kind)
+        {
+            Vector3 worldCenter = matrix.MultiplyPoint3x4(localCenter);
+            float yaw = matrix.rotation.eulerAngles.y;
+            reservedBodies.Add(new ReservedFootprint(worldCenter, halfSize, yaw, kind));
+        }
         private static Vector3 V(float x, float y, float z) => new(x, y, z);
 
         // ---------------- Manchas ----------------
@@ -81,14 +94,22 @@ namespace SomethingWaits.DebugTools.Editor
         }
 
         /// <summary>Sentado contra una pared en +Z, con la cabeza caída.</summary>
-        public static void Seated(PropMesh m, Material cloth) => Body(m, cloth,
-            V(0f, 0.12f, -0.16f), V(0.03f, 0.52f, -0.10f), V(0.09f, 0.76f, -0.22f), V(-0.30f, 0.34f, -0.16f), V(0.34f, 0.36f, -0.22f), V(-0.34f, 0.05f, -0.36f), V(0.30f, 0.08f, -0.50f),
-            V(-0.15f, 0.22f, -0.58f), V(0.17f, 0.36f, -0.54f), V(-0.24f, 0.05f, -0.98f), V(0.22f, 0.05f, -0.82f));
+        public static void Seated(PropMesh m, Material cloth)
+        {
+            RecordBody(m.Matrix, V(0f, 0f, -0.56f), new Vector2(0.44f, 0.62f), "Seated");
+            Body(m, cloth,
+                V(0f, 0.12f, -0.16f), V(0.03f, 0.52f, -0.10f), V(0.09f, 0.76f, -0.22f), V(-0.30f, 0.34f, -0.16f), V(0.34f, 0.36f, -0.22f), V(-0.34f, 0.05f, -0.36f), V(0.30f, 0.08f, -0.50f),
+                V(-0.15f, 0.22f, -0.58f), V(0.17f, 0.36f, -0.54f), V(-0.24f, 0.05f, -0.98f), V(0.22f, 0.05f, -0.82f));
+        }
 
         /// <summary>Boca arriba, a lo largo de X, con un brazo estirado hacia donde quería llegar.</summary>
-        public static void Sprawled(PropMesh m, Material cloth) => Body(m, cloth,
-            V(0f, 0.11f, 0f), V(0.42f, 0.13f, 0.03f), V(0.74f, 0.12f, 0.10f), V(0.66f, 0.07f, -0.34f), V(0.72f, 0.09f, 0.40f), V(0.98f, 0.05f, -0.46f), V(0.46f, 0.05f, 0.52f),
-            V(-0.40f, 0.15f, -0.16f), V(-0.36f, 0.22f, 0.22f), V(-0.82f, 0.06f, -0.22f), V(-0.66f, 0.06f, 0.42f));
+        public static void Sprawled(PropMesh m, Material cloth)
+        {
+            RecordBody(m.Matrix, V(0.06f, 0f, 0.03f), new Vector2(1.06f, 0.58f), "Sprawled");
+            Body(m, cloth,
+                V(0f, 0.11f, 0f), V(0.42f, 0.13f, 0.03f), V(0.74f, 0.12f, 0.10f), V(0.66f, 0.07f, -0.34f), V(0.72f, 0.09f, 0.40f), V(0.98f, 0.05f, -0.46f), V(0.46f, 0.05f, 0.52f),
+                V(-0.40f, 0.15f, -0.16f), V(-0.36f, 0.22f, 0.22f), V(-0.82f, 0.06f, -0.22f), V(-0.66f, 0.06f, 0.42f));
+        }
 
         /// <summary>
         /// Sujeto de una cápsula, flotando de cara a -Z y sin salirse de 0.36 m de radio. Dormido, encogido y con la cabeza caída;

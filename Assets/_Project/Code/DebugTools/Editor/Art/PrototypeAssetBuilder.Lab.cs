@@ -71,6 +71,7 @@ namespace SomethingWaits.DebugTools.Editor
         private static void BuildLabScene(GameObject playerPrefab, GameObject pickupPrefab)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            HorrorProps.ClearReservedBodies();
             labMeshes = MeshContainer("Assets/_Project/Art/Models/Lab.asset");
             SetupLabAtmosphere();
             labStatic = new GameObject("Laboratorio").transform;
@@ -150,6 +151,7 @@ namespace SomethingWaits.DebugTools.Editor
             var candidates = BuildGeneratorCandidates();
 
             // ---- D-20: muebles que se abren y escáner del vial ----
+            SaveDecorativeBodyZones();
             BuildContainers(vents);
             var scanner = BuildScanner(mission);
 
@@ -207,6 +209,20 @@ namespace SomethingWaits.DebugTools.Editor
             EditorSceneManager.SaveScene(scene, LabScenePath);
             AddSceneToBuildSettings(LabScenePath, first: true);
             AddSceneToBuildSettings(NetworkTestScenePath, first: false);
+        }
+
+        private const string BodyZonesAssetPath = "Assets/_Project/Data/World/LabBodyZones.asset";
+
+        private static void SaveDecorativeBodyZones()
+        {
+            var zones = AssetDatabase.LoadAssetAtPath<DecorativeBodyZones>(BodyZonesAssetPath);
+            if (zones == null)
+            {
+                zones = ScriptableObject.CreateInstance<DecorativeBodyZones>();
+                AssetDatabase.CreateAsset(zones, BodyZonesAssetPath);
+            }
+            zones.SetBodies(HorrorProps.ReservedBodies);
+            EditorUtility.SetDirty(zones);
         }
 
         // ---------------- Estructura ----------------

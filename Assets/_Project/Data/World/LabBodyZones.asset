@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 216eaadeae5a514498a100a99b631b1e, type: 3}
+  m_Name: LabBodyZones
+  m_EditorClassIdentifier: SomethingWaits.World:SomethingWaits.World:DecorativeBodyZones
+  bodies:
+  - Center: {x: 16.6, y: 4, z: -14.740001}
+    HalfSize: {x: 0.44, y: 0.62}
+    Yaw: 0
+    Kind: Seated
+  - Center: {x: 12.132943, y: 4, z: 6.598168}
+    HalfSize: {x: 1.06, y: 0.58}
+    Yaw: 205
+    Kind: Sprawled
+  - Center: {x: 20.6, y: 4, z: 9.259999}
+    HalfSize: {x: 0.44, y: 0.62}
+    Yaw: 0
+    Kind: Seated
+  - Center: {x: 26.241701, y: 4, z: -6.9474535}
+    HalfSize: {x: 1.06, y: 0.58}
+    Yaw: 335
+    Kind: Sprawled
+  - Center: {x: 24.9, y: 4, z: -2.76}
+    HalfSize: {x: 0.44, y: 0.62}
+    Yaw: 0
+    Kind: Seated
+  - Center: {x: 29.26, y: 4, z: 7.75}
+    HalfSize: {x: 0.44, y: 0.62}
+    Yaw: 90
+    Kind: Seated
+  - Center: {x: 33.60402, y: 4, z: -8.933039}
+    HalfSize: {x: 1.06, y: 0.58}
+    Yaw: 300
+    Kind: Sprawled
+  - Center: {x: -9.532939, y: 0, z: 7.99832}
+    HalfSize: {x: 1.06, y: 0.58}
+    Yaw: 28.000002
+    Kind: Sprawled
+  - Center: {x: 2.74, y: 0, z: -9.6}
+    HalfSize: {x: 0.44, y: 0.62}
+    Yaw: 270
+    Kind: Seated
+  - Center: {x: -18.4, y: 0, z: -15.76}
+    HalfSize: {x: 0.44, y: 0.62}
+    Yaw: 0
+    Kind: Seated
+  - Center: {x: 57.592327, y: 0, z: 10.666642}
+    HalfSize: {x: 1.06, y: 0.58}
+    Yaw: 290
+    Kind: Sprawled
+  - Center: {x: 39.595978, y: 4, z: 2.7330384}
+    HalfSize: {x: 1.06, y: 0.58}
+    Yaw: 120.00001
+    Kind: Sprawled

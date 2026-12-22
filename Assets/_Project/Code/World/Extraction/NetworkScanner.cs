@@ -75,7 +75,19 @@ namespace SomethingWaits.World
             PowerChanged?.Invoke(powered);
         }
 
-        public override string GetPrompt() => scanned.Value ? "Muestra analizada" : lockPrompt != null ? lockPrompt.GetLockedPrompt() : "Escáner de muestras";
+        public override string GetPrompt()
+        {
+            if (scanned.Value) return "Muestra analizada";
+            if (LocalPlayerCarriesVial()) return "Analizar la muestra";
+            return lockPrompt != null ? lockPrompt.GetLockedPrompt() : "Escáner de muestras";
+        }
+
+        private static bool LocalPlayerCarriesVial()
+        {
+            var network = NetworkManager.Singleton;
+            var local = network != null && network.LocalClient != null ? network.LocalClient.PlayerObject : null;
+            return local != null && local.TryGetComponent(out IMissionItemCarrier bag) && (bag.CarriedRoles & MissionItemRole.Vial) != 0;
+        }
 
         protected override InteractionResult ServerCanInteract(ulong clientId) => InteractionResult.Ok;
 

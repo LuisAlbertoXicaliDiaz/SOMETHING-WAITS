@@ -145,6 +145,7 @@ namespace SomethingWaits.DebugTools.Editor
             var hides = Object.FindObjectsByType<HidingSpot>().Select(h => h.transform.position).ToList();
             hides.AddRange(vents); // las salidas de los conductos, despejadas: por ahí entra y sale la criatura
             var notes = Object.FindObjectsByType<Transform>().Where(t => t.name.StartsWith("Nota_")).Select(t => t.position).ToList();
+            var reservedBodies = HorrorProps.ReservedBodies;
             var parent = new GameObject("Contenedores").transform;
             parent.SetParent(labDynamic, false);
             var probes = BuildProbes(); // la forma que se ve: muchos decorados no tienen colisión
@@ -156,8 +157,8 @@ namespace SomethingWaits.DebugTools.Editor
                     Debug.LogError($"[PrototypeAssetBuilder] {spec.Name}: no existe la zona {spec.Zone}");
                     continue;
                 }
-                if (!FindFurnitureSpot(spec, zone, doors, hides, notes, out var at, out float yaw)
-                    && !FindFurnitureSpot(spec, zone, doors, hides, notes, out at, out yaw, 18f)) // si cerca no cabe, en cualquier pared de la sala
+                if (!FindFurnitureSpot(spec, zone, doors, hides, notes, reservedBodies, out var at, out float yaw)
+                    && !FindFurnitureSpot(spec, zone, doors, hides, notes, reservedBodies, out at, out yaw, 18f)) // si cerca no cabe, en cualquier pared de la sala
                 {
                     Debug.LogWarning($"[PrototypeAssetBuilder] Sin hueco para {spec.Name} en {spec.Zone}");
                     continue;
@@ -190,11 +191,13 @@ namespace SomethingWaits.DebugTools.Editor
             return b;
         }
 
-        private static bool FindFurnitureSpot(ContainerSpec spec, ScatterZone zone, List<Vector3> doors, List<Vector3> hides, List<Vector3> notes, out Vector3 at, out float yaw, float range = 5f)
+        private static bool FindFurnitureSpot(ContainerSpec spec, ScatterZone zone, List<Vector3> doors, List<Vector3> hides, List<Vector3> notes, IReadOnlyList<ReservedFootprint> reservedBodies, out Vector3 at, out float yaw, float range = 5f)
         {
             const int mask = ~((1 << ProbeLayer) | (1 << 1)); // ni sondas ni cristales finos
             var (size, mount) = FurnitureSize(spec.Kind);
             float floor = zone.Floor, best = float.MaxValue, reach = Mathf.Max(size.x, size.z) * 0.5f;
+            var halfFootprint = new Vector2(size.x * 0.5f, size.z * 0.5f);
+            var frontHalf = new Vector2(size.x * 0.5f + 0.05f, 0.45f);
             at = default;
             yaw = 0f;
             for (float dx = -range; dx <= range; dx += 0.1f)
@@ -210,7 +213,9 @@ namespace SomethingWaits.DebugTools.Editor
                     if (builtContainers.Any(c => Flat(c.container.transform.position - p) < 0.3f + reach + Mathf.Max(FurnitureSize(c.spec.Kind).size.x, FurnitureSize(c.spec.Kind).size.z) * 0.5f)) continue;
                     for (int turn = 0; turn < 4; turn++)
                     {
-                        var rot = Quaternion.Euler(0f, turn * 90f, 0f);
+                        float candidateYaw = turn * 90f;
+                        if (ReservedFootprint.OverlapsAny(reservedBodies, p, halfFootprint, candidateYaw, margin: 0.25f)) continue;
+                        var rot = Quaternion.Euler(0f, candidateYaw, 0f);
                         Vector3 fwd = rot * Vector3.forward, right = rot * Vector3.right;
                         var center = p + Vector3.up * (mount + size.y * 0.5f + 0.02f);
                         if (Physics.CheckBox(center, size * 0.5f - Vector3.one * 0.02f, rot, mask, QueryTriggerInteraction.Ignore)) continue;
@@ -224,13 +229,15 @@ namespace SomethingWaits.DebugTools.Editor
                         }
                         if (!wall) continue;
                         // Sitio delante para abrirlo y estar de pie.
-                        var front = p + fwd * (size.z * 0.5f + 0.5f) + Vector3.up * 1.0f;
+                        var frontFlat = p + fwd * (size.z * 0.5f + 0.5f);
+                        if (ReservedFootprint.OverlapsAny(reservedBodies, frontFlat, frontHalf, candidateYaw, margin: 0.05f)) continue;
+                        var front = frontFlat + Vector3.up * 1.0f;
                         if (Physics.CheckBox(front, new Vector3(size.x * 0.5f + 0.05f, 0.9f, 0.45f), rot, mask, QueryTriggerInteraction.Ignore)) continue;
                         // Apoya en el suelo.
                         if (mount <= 0f && (!Physics.Raycast(p + Vector3.up * 0.3f, Vector3.down, out var ground, 0.5f, mask, QueryTriggerInteraction.Ignore) || Mathf.Abs(ground.point.y - floor) > 0.03f)) continue;
                         best = score;
                         at = p;
-                        yaw = turn * 90f;
+                        yaw = candidateYaw;
                         break;
                     }
                 }
@@ -682,15 +689,16 @@ namespace SomethingWaits.DebugTools.Editor
         /// <summary>Escáner de muestras de Dirección: sin el vial analizado, el ascensor no responde.</summary>
         private static NetworkScanner BuildScanner(MonoBehaviour upstream)
         {
-            var spec = new ContainerSpec("Escaner_Muestras", Furniture.LowCabinet, LockBy.None, "Direccion", U(26.0f, 9.4f));
+            var spec = new ContainerSpec("Escaner_Muestras", Furniture.LowCabinet, LockBy.None, "Direccion", U(28.35f, 9.58f));
             var zone = LabScatterZones().First(z => z.Name == "Direccion");
             var doors = Object.FindObjectsByType<NetworkDoor>().Select(d => Bounds(d.gameObject).center).ToList();
             var hides = Object.FindObjectsByType<HidingSpot>().Select(h => h.transform.position).ToList();
+            var notes = Object.FindObjectsByType<Transform>().Where(t => t.name.StartsWith("Nota_")).Select(t => t.position).ToList();
             Physics.SyncTransforms();
-            if (!FindFurnitureSpot(spec, zone, doors, hides, new List<Vector3>(), out var at, out float yaw))
+            if (!FindFurnitureSpot(spec, zone, doors, hides, notes, HorrorProps.ReservedBodies, out var at, out float yaw))
             {
-                Debug.LogWarning("[PrototypeAssetBuilder] Sin hueco para el escáner en Dirección: va junto a la puerta.");
-                at = U(27.5f, 9.4f);
+                Debug.LogWarning("[PrototypeAssetBuilder] Sin hueco para el escáner en Dirección: va junto a la pared norte.");
+                at = U(28.35f, 9.58f);
                 yaw = 180f;
             }
             var root = Interactive("Escaner_Muestras", at, yaw, out var audio);

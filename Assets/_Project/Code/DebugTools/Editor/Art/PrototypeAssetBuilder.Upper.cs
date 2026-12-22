@@ -454,9 +454,10 @@ namespace SomethingWaits.DebugTools.Editor
             P.Shelf(m.At(U(29.5f, 5.6f), 90f), 2.4f, 643);
             P.Locker(m.At(U(22.45f, 6.0f), -90f), 3);
             P.Papers(m.At(U(25.0f, 5.2f)), 0f, 644, 1.0f);
-            H.Seated(m.At(U(28.6f, 9.82f), 0f), M.SuitDark);
-            H.Wall(m, M.DecalSplat, U(28.6f, 1.2f, 9.84f), Vector3.back, 1.4f, 1.4f);
-            H.Floor(m, M.DecalPool, U(28.5f, 9.1f), 30f, 1.5f, 1.4f);
+            // Cadáver contra la pared este, separado del escáner de la pared norte (>1 m) como si no hubiera llegado a analizar la muestra.
+            H.Seated(m.At(U(29.82f, 7.75f), 90f), M.SuitDark);
+            H.Wall(m, M.DecalSplat, U(29.84f, 1.2f, 7.75f), Vector3.left, 1.4f, 1.4f);
+            H.Floor(m, M.DecalPool, U(29.1f, 7.7f), 120f, 1.5f, 1.4f);
             H.HangingGown(m.At(U(23.2f, 3.9f), 35f), 2.9f, 21);
             Sign(m, "direccion", U(26f, 2.62f, 3.17f), Vector3.forward);
             m.At(Vector3.zero);
