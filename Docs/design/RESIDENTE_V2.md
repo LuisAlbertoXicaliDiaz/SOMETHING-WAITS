@@ -56,7 +56,7 @@ Los pasillos más estrechos que el doble del alcance no tienen centro seguro: ah
 **Aspecto aprobado por el usuario el 2026-12-21.** Láminas en `ArtSource/Creatures/ResidenteV2/`: `residente_v2_cuerpo.png` (cuerpo y salida de la pared) y `residente_v2_caras.png` (arriba a la derecha, la cara tapada; arriba a la izquierda, la del ojo).
 
 **Cambia:**
-- El brazo grande y la joroba pasan de carne a **hormigón**: marcas de encofrado, agujeros redondos y alguna varilla oxidada.
+- El brazo grande, su hombro y las piernas pasan de carne a **hormigón** (la joroba sigue siendo de piel, como en la lámina): marcas de encofrado, agujeros redondos y alguna varilla oxidada.
 - **Cabeza partida por una grieta vertical:** una mitad de hormigón liso y otra de piel.
   - **Mientras busca (cara tapada):** la piel ha crecido sobre el ojo y la boca. El ojo se mueve por debajo.
   - **Cuando te encuentra (cara del ojo):** la piel se rasga, queda un ojo sin párpado mirándote, se ven encías y dientes humanos, y la grieta se abre con colmillos.
