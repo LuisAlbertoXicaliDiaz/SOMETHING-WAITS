@@ -72,9 +72,9 @@ namespace SomethingWaits.Tests.PlayMode
             floor.transform.position = new Vector3(0f, -0.5f, 0f);
             floor.transform.localScale = new Vector3(40f, 1f, 40f);
 
-            // Catálogo en memoria con un Destornillador
+            // Catálogo en memoria con un Desarmador
             screwdriver = ScriptableObject.CreateInstance<ItemDefinition>();
-            SetPrivate(screwdriver, "displayName", "Destornillador");
+            SetPrivate(screwdriver, "displayName", "Desarmador");
             SetPrivate(screwdriver, "kind", ItemKind.Tool);
             SetPrivate(screwdriver, "missionRole", MissionItemRole.Screwdriver);
             createdAssets.Add(screwdriver);
@@ -259,10 +259,11 @@ namespace SomethingWaits.Tests.PlayMode
                 StimulusService.Emitted -= OnStim;
             }
 
-            // 3) Intentar desactivar SIN destornillador: rechazado como Locked
+            // 3) Intentar desactivar SIN Desarmador: rechazado como Locked y mensaje concreto «Te falta: Desarmador»
             playerNetObj.transform.position = new Vector3(0f, 0f, 0.8f);
             yield return null;
             Assert.AreEqual(InteractionResult.Locked, sensor.ServerTryInteract(networkManager.LocalClientId));
+            Assert.AreEqual("Te falta: Desarmador", sensor.DescribeRejectionForClient(InteractionResult.Locked, networkManager.LocalClientId));
             Assert.IsFalse(sensor.IsDisabled);
 
             // 4) Con destornillador en inventario: se desactiva y NO se gasta la herramienta

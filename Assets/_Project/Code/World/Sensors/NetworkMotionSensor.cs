@@ -24,7 +24,7 @@ namespace SomethingWaits.World
         [SerializeField] private Vector3 zoneOffset = new Vector3(0f, 1.0f, 2.0f);
         [SerializeField] private Vector3 zoneHalfExtents = new Vector3(1.4f, 1.2f, 1.8f);
         [Header("Cerradura de herramienta")]
-        [Tooltip("Arranca bloqueado para exigir el destornillador (KeyLock con consumeKey = false).")]
+        [Tooltip("Arranca bloqueado para exigir el Desarmador (KeyLock con consumeKey = false).")]
         [SerializeField] private bool startLocked = true;
         [Header("Señalización visible")]
         [SerializeField] private Light indicatorLight;
@@ -106,7 +106,7 @@ namespace SomethingWaits.World
         public override string GetPrompt()
         {
             if (isDisabled.Value) return "Sensor desactivado";
-            if (isLocked.Value) return lockPrompt != null ? lockPrompt.GetLockedPrompt() : "Requiere destornillador";
+            if (isLocked.Value) return lockPrompt != null ? lockPrompt.GetLockedPrompt() : "Requiere: Desarmador";
             return "Desactivar sensor";
         }
 

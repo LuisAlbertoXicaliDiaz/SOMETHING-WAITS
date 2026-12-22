@@ -91,7 +91,7 @@ namespace SomethingWaits.UI
             InputSystem.onDeviceChange += OnInputDeviceChange;
             InputSystem.actions?.FindActionMap("UI")?.Enable();
             if (session != null) session.SessionEnded += OnSessionEnded;
-            NetworkInteractable.LocalInteractionRejected += OnRejected;
+            NetworkInteractable.LocalInteractionRejectedWithMessage += OnRejected;
             PlayerFeedback.LocalMessage += ShowMessage;
             LabMission.StageChanged += OnStageChanged;
             status = carriedStatus;
@@ -113,13 +113,13 @@ namespace SomethingWaits.UI
         {
             InputSystem.onDeviceChange -= OnInputDeviceChange;
             if (session != null) session.SessionEnded -= OnSessionEnded;
-            NetworkInteractable.LocalInteractionRejected -= OnRejected;
+            NetworkInteractable.LocalInteractionRejectedWithMessage -= OnRejected;
             PlayerFeedback.LocalMessage -= ShowMessage;
             LabMission.StageChanged -= OnStageChanged;
             ControlInput.SetGameplayMenuOpen(false);
         }
 
-        private void OnRejected(InteractionResult result) => ShowMessage(InteractionText.Describe(result));
+        private void OnRejected(InteractionResult result, string message) => ShowMessage(string.IsNullOrEmpty(message) ? InteractionText.Describe(result) : message);
 
         private void ShowMessage(string message)
         {
