@@ -170,7 +170,12 @@ namespace SomethingWaits.Inventory
         }
 
         private void OnListChanged(NetworkListEvent<int> e) => Changed?.Invoke();
-        private void OnHeldChanged(byte previous, byte current) => Changed?.Invoke();
+        private void OnHeldChanged(byte previous, byte current)
+        {
+            // Encendida no se guarda: si no, las criaturas notarían una luz que nadie ve.
+            if (IsServer && litFlareSlot.Value == previous && previous != current) ServerDropLitFlareIfAny(transform.forward * 1.2f);
+            Changed?.Invoke();
+        }
 
         /// <summary>Contenido replicado del hueco (válido en todos los equipos).</summary>
         public int GetItem(int slot) => slot >= 0 && slot < slots.Count ? slots[slot] : InventoryModel.Empty;
@@ -202,6 +207,9 @@ namespace SomethingWaits.Inventory
         {
             if (IsSpawned && IsServer && litFlareSlot.Value >= 0 && litFlareStartedAt.Value >= 0d && !FlareConfig.IsBurning(LitFlareElapsed))
                 ServerExpireLitFlare();
+            // Tampoco cabe encendida en un escondite: queda ardiendo fuera.
+            if (IsSpawned && IsServer && litFlareSlot.Value >= 0 && HidingSpot.Of(OwnerClientId) is { } spot)
+                ServerLeaveLitFlareAt(spot.ExitPosition);
 
             // Se deja de leer al cambiar de objeto, soltarla o caer.
             if (IsSpawned && IsOwner && ReadingCodeNote && (!HoldsCodeNote() || IsIncapacitated)) ReadingCodeNote = false;
@@ -441,7 +449,10 @@ namespace SomethingWaits.Inventory
             return true;
         }
 
-        private void ServerExpireLitFlare()
+        private void ServerExpireLitFlare() => ServerLeaveLitFlareAt(DropPosition());
+
+        /// <summary>Solo host: la saca del inventario y la deja en el suelo con el tiempo que lleve ardiendo.</summary>
+        private void ServerLeaveLitFlareAt(Vector3 place)
         {
             if (!IsServer || litFlareSlot.Value < 0) return;
             int slot = litFlareSlot.Value;
@@ -456,10 +467,10 @@ namespace SomethingWaits.Inventory
             }
             if (flarePrefab != null && startedAt >= 0d)
             {
-                var instance = Instantiate(flarePrefab, DropPosition(), Quaternion.Euler(0f, transform.eulerAngles.y, 90f));
+                var instance = Instantiate(flarePrefab, place, Quaternion.Euler(0f, transform.eulerAngles.y, 90f));
                 instance.Spawn(destroyWithScene: true);
                 if (instance.TryGetComponent(out NetworkFlare flare))
-                    flare.ServerPlaceOnGround(startedAt, DropPosition());
+                    flare.ServerPlaceOnGround(startedAt, place);
             }
         }
 

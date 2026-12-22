@@ -92,8 +92,8 @@ namespace SomethingWaits.DebugTools.Editor
             // Etiqueta propia «BENGALA DE EMERGENCIA» en la mitad superior blanca (dos caras opuestas ligeramente separadas).
             if (labelMat != null)
             {
-                m.Box(labelMat, new Vector3(0f, 0.068f, 0.0225f), new Vector3(0.030f, 0.105f, 0.0012f), 0f);
-                m.Box(labelMat, new Vector3(0f, 0.068f, -0.0225f), new Vector3(0.030f, 0.105f, 0.0012f), 0f);
+                m.Panel(labelMat, new Vector3(0f, 0.068f, 0.0232f), Vector3.forward, new Vector2(0.026f, 0.110f));
+                m.Panel(labelMat, new Vector3(0f, 0.068f, -0.0232f), Vector3.back, new Vector2(0.026f, 0.110f));
             }
             return m;
         }
@@ -278,10 +278,16 @@ namespace SomethingWaits.DebugTools.Editor
                     pixels[y * w + x] = border ? red : white;
             }
 
-            DrawBitmapText(pixels, w, h, "BENGALA DE", 44, 36, 3, ink);
-            DrawBitmapText(pixels, w, h, "EMERGENCIA", 44, 14, 3, red);
+            DrawBitmapText(pixels, w, h, "BENGALA DE", 28, 36, 4, ink);
+            DrawBitmapText(pixels, w, h, "EMERGENCIA", 28, 12, 4, red);
 
-            tex.SetPixels(pixels);
+            // El texto se lee a lo largo del tubo: la imagen se gira un cuarto de vuelta.
+            var turned = new Color[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    turned[x * h + (h - 1 - y)] = pixels[y * w + x];
+            tex.Reinitialize(h, w);
+            tex.SetPixels(turned);
             tex.Apply();
             File.WriteAllBytes(FlareLabelTexturePath, tex.EncodeToPNG());
             Object.DestroyImmediate(tex);

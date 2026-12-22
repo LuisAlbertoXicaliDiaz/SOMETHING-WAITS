@@ -135,6 +135,7 @@ namespace SomethingWaits.Inventory
             {
                 if (hit.collider.transform.IsChildOf(transform)) continue;
                 if (thrower != null && hit.collider.transform.IsChildOf(thrower)) continue;
+                if (hit.collider is CharacterController) continue; // no se queda flotando sobre la cabeza de nadie
                 if (hit.distance <= 0f && hit.point == Vector3.zero) continue;
                 if (hit.distance >= best) continue;
                 best = hit.distance;

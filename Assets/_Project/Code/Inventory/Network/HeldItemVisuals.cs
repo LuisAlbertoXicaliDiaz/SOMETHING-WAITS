@@ -171,7 +171,7 @@ namespace SomethingWaits.Inventory
 
             // Punta de la bengala: delante y arriba respecto a la palma, lejos de la cara.
             Transform flareTip = handFlareLight.transform;
-            flareTip.SetParent(go.transform, false);
+            flareTip.SetParent(go.transform.childCount > 0 ? go.transform.GetChild(0) : go.transform, false); // la malla va girada dentro del modelo
             flareTip.localPosition = new Vector3(0f, 0.165f, 0f);
             inventory.HeldFlareWorldPosition = flareTip.position;
 

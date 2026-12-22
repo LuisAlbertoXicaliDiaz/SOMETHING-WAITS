@@ -572,6 +572,8 @@ namespace SomethingWaits.Creatures.Core
         }
 
         /// <summary>Puertas cerradas: se detiene, las golpea y las fuerza. Es la ventaja de cerrar al huir.</summary>
+        private float forcedWedge;
+
         private bool UpdateDoor(float dt)
         {
             if (InWalls) return false; // pasa por la pared, no por la puerta
@@ -582,6 +584,12 @@ namespace SomethingWaits.Creatures.Core
                 {
                     forcing = null;
                     return false;
+                }
+                // La cuña se puede poner o quitar mientras ya empuja: cuenta la que hay ahora, no la que había al empezar.
+                if (forcedWedge != forcing.WedgeExtraSeconds)
+                {
+                    forceLeft += forcing.WedgeExtraSeconds - forcedWedge;
+                    forcedWedge = forcing.WedgeExtraSeconds;
                 }
                 float before = forceLeft;
                 forceLeft -= dt;
@@ -610,6 +618,7 @@ namespace SomethingWaits.Creatures.Core
                 bool chasing = Brain.State is CreatureState.Chase or CreatureState.Track;
                 // Al retirarse las atraviesa casi sin pararse: no debe quedarse junto a quien acaba de derribar.
                 forceLeft = (Brain.State == CreatureState.Retreat ? definition.DoorSecondsRetreating : chasing ? definition.DoorSecondsChasing : definition.DoorSecondsCalm) + door.WedgeExtraSeconds;
+                forcedWedge = door.WedgeExtraSeconds;
                 DoorHitRpc();
                 return true;
             }

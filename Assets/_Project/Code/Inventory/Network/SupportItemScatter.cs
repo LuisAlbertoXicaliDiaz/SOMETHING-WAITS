@@ -8,8 +8,9 @@ namespace SomethingWaits.Inventory
     /// <summary>
     /// Solo host: tras el reparto de los objetos obligatorios, las pilas y el mono de cuerda, coloca las bengalas,
     /// jeringas y cuñas en sitios que hayan quedado libres usando la misma semilla de la partida.
-    /// En solitario la jeringa no aparece y en su lugar sale una cuña adicional.
+    /// En solitario la jeringa no aparece y en su lugar sale una cuña adicional; en cuanto entra un compañero, vuelve a ser jeringa.
     /// </summary>
+    [DefaultExecutionOrder(10)] // después de DecoyScatter: los monos no miran si hay otro objeto en el sitio
     public sealed class SupportItemScatter : MonoBehaviour
     {
         [SerializeField] private NetworkObject pickupPrefab;
@@ -22,6 +23,7 @@ namespace SomethingWaits.Inventory
         [SerializeField] private float clearance = 0.6f;
 
         private bool done;
+        private readonly List<NetworkPickup> soloSwaps = new(); // cuñas que ocupan el sitio de una jeringa
 
         /// <summary>Solo pruebas: cuántos objetos de apoyo se repartieron en la última partida.</summary>
         public static int LastFlares { get; private set; }
@@ -33,8 +35,12 @@ namespace SomethingWaits.Inventory
 
         private void Update()
         {
-            if (done) return;
             var nm = NetworkManager.Singleton;
+            if (done)
+            {
+                if (soloSwaps.Count > 0 && nm != null && nm.IsServer && nm.ConnectedClientsIds.Count > 1) ServerRestoreSyringes();
+                return;
+            }
             if (nm == null || !nm.IsListening || !nm.IsServer) return;
             if (!ItemScatter.Enabled)
             {
@@ -45,10 +51,25 @@ namespace SomethingWaits.Inventory
             if (scatter == null || !scatter.IsPlanned) return;
             done = true;
             int players = Mathf.Max(1, nm.ConnectedClientsIds.Count);
-            Spawn(scatter, SupportItemsSettings.Or(settings).CountsFor(MatchSetup.Difficulty, players));
+            // El reparto ocurre al abrir la partida, cuando solo está el host: se sortea siempre como en cooperativo.
+            Spawn(scatter, SupportItemsSettings.Or(settings).CountsFor(MatchSetup.Difficulty, 2), solo: players <= 1);
         }
 
-        private void Spawn(ItemScatter scatter, SupportItemsSettings.Counts counts)
+        /// <summary>Solo host: ya hay compañeros; las cuñas que nadie ha cogido y guardaban el sitio de una jeringa pasan a serlo.</summary>
+        public void ServerRestoreSyringes()
+        {
+            int id = catalog != null && syringeItem != null ? catalog.IdOf(syringeItem) : InventoryModel.Empty;
+            foreach (var pickup in soloSwaps)
+            {
+                if (id == InventoryModel.Empty || pickup == null || !pickup.IsSpawned || pickup.IsTaken) continue;
+                pickup.ServerSetItem(id);
+                LastSyringes++;
+                LastWedges--;
+            }
+            soloSwaps.Clear();
+        }
+
+        private void Spawn(ItemScatter scatter, SupportItemsSettings.Counts counts, bool solo)
         {
             LastFlares = LastSyringes = LastWedges = 0;
             if (pickupPrefab == null || catalog == null) return;
@@ -93,7 +114,9 @@ namespace SomethingWaits.Inventory
 
             foreach (var a in assignments)
             {
-                ItemDefinition def = a.Kind switch
+                bool swap = solo && a.Kind == ItemKind.Syringe;
+                var kind = swap ? ItemKind.DoorWedge : a.Kind;
+                ItemDefinition def = kind switch
                 {
                     ItemKind.Flare => flareItem,
                     ItemKind.Syringe => syringeItem,
@@ -109,10 +132,11 @@ namespace SomethingWaits.Inventory
                 pickup.ServerSetItem(id);
                 pickup.ServerSetPlace(free[a.SpotIndex]);
                 instance.Spawn(destroyWithScene: true);
+                if (swap) soloSwaps.Add(pickup);
 
-                if (a.Kind == ItemKind.Flare) LastFlares++;
-                else if (a.Kind == ItemKind.Syringe) LastSyringes++;
-                else if (a.Kind == ItemKind.DoorWedge) LastWedges++;
+                if (kind == ItemKind.Flare) LastFlares++;
+                else if (kind == ItemKind.Syringe) LastSyringes++;
+                else if (kind == ItemKind.DoorWedge) LastWedges++;
             }
         }
     }

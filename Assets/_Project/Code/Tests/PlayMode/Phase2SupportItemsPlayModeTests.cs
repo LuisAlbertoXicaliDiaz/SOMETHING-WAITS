@@ -43,11 +43,8 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.IsTrue(Inventory.HasLitFlare, "Bengala encendida en mano");
             float elapsedBeforeSwitch = Inventory.LitFlareElapsed;
 
-            // Cambiar de hueco NO reinicia el tiempo.
-            int otherSlot = (slot + 1) % Inventory.Capacity;
-            Inventory.Select(otherSlot);
             yield return new WaitForSeconds(0.45f);
-            Assert.Greater(Inventory.LitFlareElapsed, elapsedBeforeSwitch + 0.35f, "Cambiar de hueco no reinicia el tiempo");
+            Assert.Greater(Inventory.LitFlareElapsed, elapsedBeforeSwitch + 0.35f, "El tiempo corre");
 
             // Segundo uso: se lanza y sigue ardiendo sin reiniciar el tiempo.
             float elapsedBeforeThrow = Inventory.LitFlareElapsed;
@@ -90,6 +87,40 @@ namespace SomethingWaits.Tests.PlayMode
             {
                 if (agent != null) UnityEngine.Object.Destroy(agent.gameObject);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator LitFlareFallsBurningWhenPutAwayOrWhenHiding()
+        {
+            yield return WaitGrounded();
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -12f));
+            int slot = Inventory.ServerTryAdd(IdOf(ItemKind.Flare));
+            Inventory.Select(slot);
+            yield return Frames(3);
+            Assert.AreEqual(ItemUseResult.FlareLit, Inventory.ServerUseFlare(slot, Vector3.forward));
+            yield return new WaitForSeconds(0.4f);
+            int before = NetworkFlare.Active.Count;
+            Inventory.Select(0);
+            yield return Frames(3);
+            Assert.IsFalse(Inventory.HasLitFlare, "Encendida no se guarda");
+            Assert.AreEqual(before + 1, NetworkFlare.Active.Count, "Cae al suelo");
+            var fallen = NetworkFlare.Active[NetworkFlare.Active.Count - 1];
+            Assert.IsTrue(fallen.IsBurning);
+            Assert.Greater(fallen.Elapsed, 0.35f, "Sin reiniciar el tiempo");
+
+            var spot = GameObject.Find("Escondite_Taquilla_Pasillo").GetComponent<HidingSpot>();
+            yield return TeleportLocal(spot.ExitPosition);
+            slot = Inventory.ServerTryAdd(IdOf(ItemKind.Flare));
+            Inventory.Select(slot);
+            yield return Frames(3);
+            Inventory.ServerUseFlare(slot, Vector3.forward);
+            Assert.AreEqual(InteractionResult.Ok, spot.ServerTryInteract(LocalClientId));
+            yield return Frames(3);
+            Assert.IsFalse(Inventory.HasLitFlare, "No entra encendida en el escondite");
+            var outside = NetworkFlare.Active[NetworkFlare.Active.Count - 1];
+            Assert.IsTrue(outside.IsBurning);
+            Assert.Less(Vector3.Distance(outside.transform.position, spot.ExitPosition), 0.3f, "Queda ardiendo fuera");
+            spot.ServerRelease();
         }
 
         private sealed class DummyRevivable : IRevivable
@@ -256,7 +287,7 @@ namespace SomethingWaits.Tests.PlayMode
                 SaveShot(rt, "phase2_flare_burning");
 
                 // 3) Cuña colocada en una puerta de bisagra cerrada.
-                var door = NetworkDoor.All.FirstOrDefault(d => d != null && d.IsHingedDoor && !d.IsLocked && d.HasPower);
+                var door = NetworkDoor.All.FirstOrDefault(d => d != null && d.CanBeWedged && d.transform.position.y < 0.5f && Mathf.Abs(d.transform.position.x) < 6f);
                 if (door != null)
                 {
                     door.ServerSetOpen(false);
@@ -286,6 +317,7 @@ namespace SomethingWaits.Tests.PlayMode
                                     Inventory.ServerTryConsume(Inventory.GetItem(i));
                             int s = Inventory.ServerTryAdd(IdOf(kind));
                             Inventory.Select(s);
+                            if (kind == ItemKind.Flare) { yield return Frames(3); Inventory.ServerUseFlare(s, player.transform.forward); }
                             yield return new WaitForSeconds(0.45f);
                             playerCam.Render();
                             SaveShot(rt, shotName);
@@ -317,6 +349,30 @@ namespace SomethingWaits.Tests.PlayMode
             Directory.CreateDirectory("BuildLogs/Captures");
             File.WriteAllBytes($"BuildLogs/Captures/{name}.png", tex.EncodeToPNG());
             UnityEngine.Object.Destroy(tex);
+        }
+    }
+
+    /// <summary>Con el reparto de verdad encendido.</summary>
+    public class SupportItemScatterPlayModeTests : HostSceneFixture
+    {
+        protected override string SceneToLoad => LabCaptureTests.LabScene;
+        protected override bool ScatterEnabled => true;
+
+        [UnityTest]
+        public IEnumerator SyringesComeBackWhenATeammateJoins()
+        {
+            yield return WaitGrounded();
+            var scatter = UnityEngine.Object.FindAnyObjectByType<SupportItemScatter>();
+            Assert.IsNotNull(scatter);
+            yield return Frames(3);
+            int Count(ItemKind k) => UnityEngine.Object.FindObjectsByType<NetworkPickup>(FindObjectsSortMode.None).Count(p => p.IsSpawned && !p.IsTaken && p.Item != null && p.Item.Kind == k);
+            var expected = SupportItemsSettings.Or(null).CountsFor(MatchSetup.Difficulty, 2);
+            Assert.AreEqual(0, Count(ItemKind.Syringe), "A solas no hay jeringas");
+            Assert.AreEqual(expected.Wedges + expected.Syringes, Count(ItemKind.DoorWedge));
+            scatter.ServerRestoreSyringes();
+            yield return null;
+            Assert.AreEqual(expected.Syringes, Count(ItemKind.Syringe), "Con compañeros, sí");
+            Assert.AreEqual(expected.Wedges, Count(ItemKind.DoorWedge));
         }
     }
 }
