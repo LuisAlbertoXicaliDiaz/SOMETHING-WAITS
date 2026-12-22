@@ -1,7 +1,7 @@
 # El Residente, versión 2: dentro de la pared
 
 > Estado: el usuario aprobó la **idea** el 2026-12-21 («elijo la B y un rediseño para que se vea más terrorífico»).
-> Ficha completa **aprobada por el usuario** el mismo día. Los valores siguen siendo provisionales hasta probarlos y el aspecto final sale de las láminas que él elija. No hay código todavía.
+> Ficha completa **aprobada por el usuario** el mismo día. Los valores siguen siendo provisionales hasta probarlos y el aspecto quedó cerrado con las láminas del apartado 6. No hay código todavía.
 
 ## 1. Por qué
 Palabras del usuario: «el Residente ya no me convence, no da miedo». Diagnóstico de Claude: se le ve entero enseguida, su cara
@@ -53,13 +53,19 @@ Los pasillos más estrechos que el doble del alcance no tienen centro seguro: ah
 
 **Se conserva:** esqueleto, joroba, brazo derecho enorme, brazo izquierdo consumido, cabeza baja y adelantada, y la rejilla y los tubos de la espalda.
 
-**Cambia (propuesta de Claude, el usuario elige lámina):**
+**Aspecto aprobado por el usuario el 2026-12-21.** Láminas en `ArtSource/Creatures/ResidenteV2/`: `residente_v2_cuerpo.png` (cuerpo y salida de la pared) y `residente_v2_caras.png` (arriba a la derecha, la cara tapada; arriba a la izquierda, la del ojo).
+
+**Cambia:**
 - El brazo grande y la joroba pasan de carne a **hormigón**: marcas de encofrado, agujeros redondos y alguna varilla oxidada.
-- **Media cara** sigue siendo la del hombre, en calma y con el ojo cerrado; la otra media es pared lisa. Al atacar se abre por la grieta que las separa.
+- **Cabeza partida por una grieta vertical:** una mitad de hormigón liso y otra de piel.
+  - **Mientras busca (cara tapada):** la piel ha crecido sobre el ojo y la boca. El ojo se mueve por debajo.
+  - **Cuando te encuentra (cara del ojo):** la piel se rasga, queda un ojo sin párpado mirándote, se ven encías y dientes humanos, y la grieta se abre con colmillos.
+  - El cambio es también el aviso de que ya te ha localizado. Lo decide el estado del host, igual para todos los jugadores. Al perderte, la piel vuelve a cerrarse poco a poco.
+  - Si la piel que se rasga no queda bien en el modelo, se usa fija la cara del ojo.
 - Los tubos y la rejilla parecen piezas del edificio que siguen conectadas a la pared.
-- Menos músculo: pecho hundido, costillas marcadas.
+- Menos músculo que en la lámina, sin abdominales: pecho hundido, costillas marcadas.
 - Sin pantalón corto: las piernas quedan fundidas con hormigón y raíces.
-- Al salir, el brazo grande va primero, y después la media cara.
+- Al salir, el brazo grande va primero, y después la cabeza.
 
 Se modifica `ResidentFactory` y se reutilizan sus huesos, zona, raíces y sonidos. La animación y el susto se adaptan a salir de la pared.
 
@@ -72,7 +78,7 @@ Se modifica `ResidentFactory` y se reutilizan sus huesos, zona, raíces y sonido
 
 ## 8. Orden
 1. **Prueba desechable** en una sala aparte, con formas simples: bulto, sonido, aviso y brazo. El usuario decide si da miedo.
-2. Láminas de aspecto, elegidas por el usuario.
+2. Láminas de aspecto: **hecho**.
 3. Comportamiento definitivo con pruebas y red.
 4. Modelo, animación, susto y sonidos.
 5. Integración en el laboratorio, nota del Residente al día y prueba con dos jugadores.
