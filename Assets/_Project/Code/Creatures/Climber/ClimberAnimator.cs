@@ -8,7 +8,7 @@ namespace SomethingWaits.Creatures.Climber
     /// Anda a tirones, con los codos y las rodillas por encima del tronco, y la cabeza se le da la vuelta para mirarte.
     /// </summary>
     [DefaultExecutionOrder(100)]
-    public sealed class ClimberAnimator : MonoBehaviour
+    public sealed class ClimberAnimator : MonoBehaviour, IPuppetAnimator
     {
         private const float CrawlDrop = 0.34f;
         private const float CrawlHandY = 0.04f, CrawlFootY = 0.06f;
@@ -38,10 +38,25 @@ namespace SomethingWaits.Creatures.Climber
             rig = new BoneRig(root, bones);
             bodyPose = GetComponentInParent<CreatureBodyPose>();
             lastPosition = root.position;
-            agent.Acted += OnActed;
+            if (agent != null) agent.Acted += OnActed;
         }
 
-        private void OnDestroy() => agent.Acted -= OnActed;
+        private void OnDestroy()
+        {
+            if (agent != null) agent.Acted -= OnActed;
+        }
+
+        private CreatureState puppet;
+        private bool Falling => body != null && body.Falling;
+
+        /// <summary>Copia sin agente de la cinemática final: siempre a ras de suelo.</summary>
+        public void Puppet(CreatureState state, Vector3 look)
+        {
+            puppet = state;
+            LookAt = look;
+        }
+
+        public void PuppetSlam() => OnActed(CreatureAction.Strike);
 
         /// <summary>Público para capturas.</summary>
         public void OnActed(CreatureAction action)
@@ -63,13 +78,13 @@ namespace SomethingWaits.Creatures.Climber
         {
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
-            var state = body.Shown ?? agent.State;
+            var state = body == null ? puppet : body.Shown ?? agent.State;
             Vector3 delta = root.position - lastPosition;
             lastPosition = root.position;
             if (delta.magnitude > 2f) delta = Vector3.zero;
             Vector3 local = root.InverseTransformDirection(delta / dt);
             local.y = 0f;
-            velocity = Vector3.Lerp(velocity, body.Falling ? Vector3.zero : local, 1f - Mathf.Exp(-12f * dt));
+            velocity = Vector3.Lerp(velocity, Falling ? Vector3.zero : local, 1f - Mathf.Exp(-12f * dt));
             float yaw = transform.eulerAngles.y;
             turn = Mathf.Lerp(turn, Mathf.Clamp(Mathf.DeltaAngle(lastYaw, yaw) / dt, -220f, 220f), 1f - Mathf.Exp(-8f * dt));
             lastYaw = yaw;
@@ -81,9 +96,9 @@ namespace SomethingWaits.Creatures.Climber
 
             float speed = velocity.magnitude, pace = speed + Mathf.Abs(turn) * 0.005f;
             move = Mathf.MoveTowards(move, pace > 0.15f ? 1f : 0f, dt * 6f);
-            hug = Mathf.MoveTowards(hug, body.Hanging > 0.5f ? 1f : 0f, dt * 2f);
-            coil = Mathf.MoveTowards(coil, state == CreatureState.Pounce && !body.Falling && crawl < 0.2f ? 1f : 0f, dt * (body.Falling ? 8f : 1.4f));
-            fall = Mathf.MoveTowards(fall, body.Falling && crawl < 0.2f ? 1f : 0f, dt * (body.Falling ? 8f : 4f));
+            hug = Mathf.MoveTowards(hug, body != null && body.Hanging > 0.5f ? 1f : 0f, dt * 2f);
+            coil = Mathf.MoveTowards(coil, state == CreatureState.Pounce && !Falling && crawl < 0.2f ? 1f : 0f, dt * (Falling ? 8f : 1.4f));
+            fall = Mathf.MoveTowards(fall, Falling && crawl < 0.2f ? 1f : 0f, dt * (Falling ? 8f : 4f));
             stun = Mathf.MoveTowards(stun, state == CreatureState.Recover ? 1f : 0f, dt * 2.5f);
             float stride = Mathf.Lerp(Mathf.Lerp(0.55f, 1.15f, speed / 4f), CrawlStride, crawl), before = phase;
             // A tirones: cada paso sale disparado y se queda un instante parado.
@@ -126,7 +141,7 @@ namespace SomethingWaits.Creatures.Climber
             rig.Rotate((int)ClimberBone.Head, head);
             mouth = Mathf.MoveTowards(mouth, Mathf.Max(cry, state switch
             {
-                CreatureState.Pounce => body.Falling ? 1f : 0.35f + 0.10f * Mathf.Sin(time * 23f),
+                CreatureState.Pounce => Falling ? 1f : 0.35f + 0.10f * Mathf.Sin(time * 23f),
                 CreatureState.Stalk => 0.10f + 0.06f * Mathf.Sin(time * 5f),
                 CreatureState.Recover => strike < 0.5f ? 1f : 0.30f,
                 _ => 0.02f + 0.02f * breathe,

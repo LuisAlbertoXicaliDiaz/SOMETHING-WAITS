@@ -7,7 +7,7 @@ namespace SomethingWaits.Creatures.Goat
     /// Animación del Cabrío: anda encorvado sobre patas de cabra, come en cuclillas, bala echándose atrás y embiste con los cuernos por delante.
     /// </summary>
     [DefaultExecutionOrder(100)]
-    public sealed class GoatAnimator : MonoBehaviour
+    public sealed class GoatAnimator : MonoBehaviour, IPuppetAnimator
     {
         private const int Spine = (int)GoatBone.Spine, Chest = (int)GoatBone.Chest, Neck = (int)GoatBone.Neck, Head = (int)GoatBone.Head;
         private const float CrawlHipsY = 0.48f, CrawlHipsZ = -0.36f;
@@ -43,17 +43,28 @@ namespace SomethingWaits.Creatures.Goat
             bodyPose = GetComponentInParent<CreatureBodyPose>();
             hoofs = new[] { new Vector3(-0.205f, 0.03f, 0.07f), new Vector3(0.205f, 0.03f, 0.07f) };
             lastPosition = root.position;
+            if (agent == null) return; // copia de la cinemática
             agent.Acted += OnActed;
             agent.DoorHit += OnDoorHit;
         }
 
         private void OnDestroy()
         {
+            if (agent == null) return;
             agent.Acted -= OnActed;
             agent.DoorHit -= OnDoorHit;
         }
 
         private void OnDoorHit() => doorHit = 0f;
+
+        /// <summary>Copia sin agente de la cinemática final.</summary>
+        public void Puppet(CreatureState state, Vector3 look)
+        {
+            Shown = state;
+            LookAt = look;
+        }
+
+        public void PuppetSlam() => OnDoorHit();
 
         /// <summary>Público para capturas y sonido.</summary>
         public void OnActed(CreatureAction action)
@@ -72,7 +83,7 @@ namespace SomethingWaits.Creatures.Goat
         {
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
-            var state = Shown ?? agent.State;
+            var state = Shown ?? (agent != null ? agent.State : CreatureState.Roam);
             Vector3 delta = root.position - lastPosition;
             lastPosition = root.position;
             if (delta.magnitude > 2f) delta = Vector3.zero;

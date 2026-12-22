@@ -7,7 +7,7 @@ namespace SomethingWaits.Creatures.Resident
     /// Animación del Residente: pesado, encorvado, apoyado en el puño grande como en un bastón. El brazo consumido va pegado al pecho.
     /// </summary>
     [DefaultExecutionOrder(100)]
-    public sealed class ResidentAnimator : MonoBehaviour
+    public sealed class ResidentAnimator : MonoBehaviour, IPuppetAnimator
     {
         private const int Chest = (int)ResidentBone.Chest, Head = (int)ResidentBone.Head, Left = (int)ResidentBone.LeftUpperArm, Right = (int)ResidentBone.RightUpperArm;
         private const float CrawlHipsY = 0.44f, CrawlHipsZ = -0.34f;
@@ -41,17 +41,28 @@ namespace SomethingWaits.Creatures.Resident
             bodyPose = GetComponentInParent<CreatureBodyPose>();
             lastPosition = root.position;
             fistAt = rig.Rest(Right + 2);
+            if (agent == null) return; // copia de la cinemática
             agent.Acted += OnActed;
             agent.DoorHit += OnDoorHit;
         }
 
         private void OnDestroy()
         {
+            if (agent == null) return;
             agent.Acted -= OnActed;
             agent.DoorHit -= OnDoorHit;
         }
 
         private void OnDoorHit() => doorHit = 0f;
+
+        /// <summary>Copia sin agente de la cinemática final.</summary>
+        public void Puppet(CreatureState state, Vector3 look)
+        {
+            Shown = state;
+            LookAt = look;
+        }
+
+        public void PuppetSlam() => OnDoorHit();
 
         /// <summary>Público para capturas.</summary>
         public void OnActed(CreatureAction action)
@@ -67,7 +78,7 @@ namespace SomethingWaits.Creatures.Resident
         {
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
-            var state = Shown ?? agent.State;
+            var state = Shown ?? (agent != null ? agent.State : CreatureState.Roam);
             Vector3 delta = root.position - lastPosition;
             lastPosition = root.position;
             if (delta.magnitude > 2f) delta = Vector3.zero;
