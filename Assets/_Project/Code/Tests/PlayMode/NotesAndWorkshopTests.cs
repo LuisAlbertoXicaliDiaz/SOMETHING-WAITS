@@ -33,7 +33,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return WaitGrounded();
             yield return new WaitForSeconds(0.5f);
             var notes = Object.FindObjectsByType<ReadableNote>().Where(n => !n.IsMap).ToArray();
-            Assert.AreEqual(24, notes.Length);
+            Assert.AreEqual(27, notes.Length); // 24 y las 3 de fallos del encargo 010
             var expectedCreatures = new[]
             {
                 "Nota_Criatura_Rastreador", "Nota_Criatura_Huesped", "Nota_Criatura_Observador",

@@ -62,7 +62,7 @@ namespace SomethingWaits.DebugTools.Editor
                 "El panel de la sala de achique vacía el sótano en menos de un minuto, pero las bombas hacen un escándalo terrible.\n\nNo hace falta secarlo para escapar, así que piénsalo bien antes de darle al botón. Y mira las tuberías del techo.");
 
             // ---- Encargo 010: 3 notas de fallos por zona (Cuidador, Cuadros eléctricos y Dirección) ----
-            Note("Bioterio_Cuidador_Fallo", V(-6.16f, 1.5f, 58.2f), Vector3.left, "Parte de avería · Bioterio",
+            Note("Bioterio_Cuidador_Fallo", V(-6.16f, 1.5f, 56.4f), Vector3.left, "Parte de avería · Bioterio",
                 "Las válvulas de lavado perdieron el cierre automático: al abrirlas el vapor tapa la vista un buen rato, pero el silbido avisa a lo que ande cerca.\n\nLos sensores viejos de los pasillos siguen con corriente. Si cruzas agachado no saltan, y con herramienta se pueden dejar mudos.");
             Note("Sotano_Cuadros_Fallo", B(16.4f, 1.80f, -10.16f), Vector3.back, "Aviso eléctrico · Cuadros del Sótano",
                 "El agua alcanzó los relés del colector y fundió parte del alumbrado. Las escaleras mantienen circuito propio, pero varias salas quedan a oscuras.\n\nCuando las bombas bajan el agua a menos de la mitad, el panel de achique empieza a chisporrotear. No hace falta vaciar el sótano para salir.");

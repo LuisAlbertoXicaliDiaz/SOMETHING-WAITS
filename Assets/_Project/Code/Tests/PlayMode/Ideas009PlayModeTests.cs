@@ -25,6 +25,7 @@ namespace SomethingWaits.Tests.PlayMode
     {
         private const ushort TestPort = 7798;
 
+        private static int scenes;
         private Scene testScene;
         private NetworkManager networkManager;
         private StimulusService stimulusService;
@@ -63,8 +64,15 @@ namespace SomethingWaits.Tests.PlayMode
         [UnitySetUp]
         public IEnumerator SetUp()
         {
-            testScene = SceneManager.CreateScene("Test_Ideas009_CodeScene");
+            testScene = SceneManager.CreateScene($"Test_Ideas009_CodeScene_{++scenes}");
             SceneManager.SetActiveScene(testScene);
+            // En la tanda completa, la prueba anterior puede haber dejado cargado el laboratorio con sus servicios.
+            for (int i = SceneManager.sceneCount - 1; i >= 0; i--)
+            {
+                var previous = SceneManager.GetSceneAt(i);
+                if (previous.isLoaded && (previous.name == "Lab_01" || previous.name.StartsWith("Test_Ideas009")) && previous != testScene)
+                    yield return SceneManager.UnloadSceneAsync(previous);
+            }
 
             // Suelo plano para evitar caídas o física inesperada
             var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -140,7 +148,7 @@ namespace SomethingWaits.Tests.PlayMode
                 if (createdAssets[i] != null) Object.Destroy(createdAssets[i]);
             createdAssets.Clear();
 
-            if (testScene.IsValid())
+            if (testScene.IsValid() && SceneManager.sceneCount > 1) // la última no se puede descargar: lo hace el siguiente SetUp
                 yield return SceneManager.UnloadSceneAsync(testScene);
         }
 
