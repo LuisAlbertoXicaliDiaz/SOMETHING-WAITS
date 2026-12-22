@@ -1,7 +1,7 @@
 # El Residente, versión 2: dentro de la pared
 
 > Estado: el usuario aprobó la **idea** el 2026-12-21 («elijo la B y un rediseño para que se vea más terrorífico»).
-> Ficha completa **aprobada por el usuario** el mismo día. Los valores siguen siendo provisionales hasta probarlos y el aspecto quedó cerrado con las láminas del apartado 6. No hay código todavía.
+> Ficha completa **aprobada por el usuario** el mismo día. Los valores siguen siendo provisionales hasta probarlos y el aspecto quedó cerrado con las láminas del apartado 6. Primera versión jugable en la rama `gemini/pruebas` desde el 2026-12-21 (apartado 10).
 
 ## 1. Por qué
 Palabras del usuario: «el Residente ya no me convence, no da miedo». Diagnóstico de Claude: se le ve entero enseguida, su cara
@@ -83,7 +83,14 @@ Se modifica `ResidentFactory` y se reutilizan sus huesos, zona, raíces y sonido
 4. Modelo, animación, susto y sonidos.
 5. Integración en el laboratorio, nota del Residente al día y prueba con dos jugadores.
 
-No empieza hasta cerrar la prueba del encargo 008. Se programa fuera del encargo 010 de Antigravity para no pisarse.
+El paso 1 se saltó el 2026-12-21: el usuario pidió probarlo ese mismo día en multijugador, así que la primera versión va directamente en el laboratorio.
 
 ## 9. Fuera de alcance
 Arrastre, atravesar techo o suelo, voces, romper paredes de verdad y cambiar a las otras criaturas.
+
+## 10. Qué hay en la primera versión
+- **Hecho:** bulto que recorre la pared, aviso con cara y manos, agujero, medio cuerpo fuera con el brazo grande, vuelta a la pared, dardo solo con el cuerpo fuera y cara que se rasga en el susto. Código en `Creatures/Resident/ResidentWallBody.cs` y `WallBulge.cs`.
+- **Valores usados**, distintos de los del apartado 5: alcance 1,9 m, aviso 0,95 s (puntería fija a los 0,6 s), espera de 6 s entre ataques. Están en `Data/Creatures/Resident.asset`.
+- **Sin hacer:** salida completa, modelo definitivo con brazo y piernas de hormigón, y medir los pasillos sin centro seguro.
+- **Paredes:** `Data/World/WallPatches_Lab.asset`. Hay que recalcularlas cada vez que se regenera el laboratorio: menú «SOMETHING WAITS/Residente/Preparar paredes del laboratorio».
+- **Volver al antiguo:** quitar `LivesInWall` en `Data/Creatures/Resident.asset`.
