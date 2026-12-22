@@ -30,6 +30,11 @@ namespace SomethingWaits.Inventory
         private AudioSource handFlareAudio;
         private GameObject handFlareGlow;
         private Material handFlareGlowMat;
+        private ParticleSystem handFlareSparks;
+        private ParticleSystem handFlareSmoke;
+        private static Material cachedHandSparkMat;
+        private static Material cachedHandSmokeMat;
+        private static Texture2D cachedSoftParticleTex;
         private Vector3 palmRest;
         private Quaternion palmTurn;
         private float drawn, used = 9f;
@@ -105,6 +110,7 @@ namespace SomethingWaits.Inventory
                         Pose(held);
                         if (releasing && leaving > ReleaseSeconds * 0.55f && models.TryGetValue(shown, out var gone) && gone != null) gone.SetActive(false);
                         Finish(null);
+                        StopHandFlare();
                         return;
                     }
                 }
@@ -123,17 +129,14 @@ namespace SomethingWaits.Inventory
             UpdateHandFlare(item);
         }
 
-        /// <summary>Luz roja, brillo en la punta y chisporroteo cuando el jugador lleva una bengala encendida en la mano.</summary>
+        /// <summary>Luz roja, brillo, chispas, humo y chisporroteo cuando el jugador lleva una bengala encendida en la mano.</summary>
         private void UpdateHandFlare(ItemDefinition item)
         {
             GameObject go = null;
             bool lit = item != null && item.Kind == ItemKind.Flare && inventory.IsHoldingLitFlare && models.TryGetValue(shown, out go) && go != null && go.activeSelf;
             if (!lit)
             {
-                inventory.HeldFlareWorldPosition = Vector3.zero;
-                if (handFlareLight != null) handFlareLight.enabled = false;
-                if (handFlareGlow != null) handFlareGlow.SetActive(false);
-                if (handFlareAudio != null && handFlareAudio.isPlaying) handFlareAudio.Stop();
+                StopHandFlare();
                 return;
             }
 
@@ -167,25 +170,35 @@ namespace SomethingWaits.Inventory
                 handFlareAudio.minDistance = 1f;
                 handFlareAudio.maxDistance = 12f;
                 handFlareAudio.loop = true;
+
+                // Pocas chispas y poco humo saliendo de la punta (+Y de la malla), sin tapar la vista en primera persona.
+                handFlareSparks = CreateHandParticles(tip.transform, "ChispasMano", EnsureHandSparkMaterial(),
+                    new Color(1f, 0.38f, 0.18f, 1f), rate: 12f, lifetime: 0.30f, size: 0.015f, speed: 0.72f, gravity: 0.35f, maxParticles: 24);
+                handFlareSmoke = CreateHandParticles(tip.transform, "HumoMano", EnsureHandSmokeMaterial(),
+                    new Color(0.76f, 0.66f, 0.66f, 0.18f), rate: 4.5f, lifetime: 0.90f, size: 0.055f, speed: 0.22f, gravity: -0.07f, maxParticles: 16);
             }
 
             // Punta de la bengala: delante y arriba respecto a la palma, lejos de la cara.
             Transform flareTip = handFlareLight.transform;
             flareTip.SetParent(go.transform.childCount > 0 ? go.transform.GetChild(0) : go.transform, false); // la malla va girada dentro del modelo
             flareTip.localPosition = new Vector3(0f, 0.165f, 0f);
+            flareTip.localRotation = Quaternion.Euler(-90f, 0f, 0f); // eje +Z del cono apunta hacia +Y de la bengala (fuera de la punta)
             inventory.HeldFlareWorldPosition = flareTip.position;
 
             var s = inventory.FlareConfig;
             float intensity = inventory.LitFlareIntensity;
+            bool burning = intensity > 0.001f;
             float pulse = AccessibilityPreferences.ReduceFlicker
                 ? 0.90f + 0.10f * Mathf.Sin(Time.time * 1.9f)
                 : 0.78f + 0.22f * Mathf.PerlinNoise(Time.time * 17f, 1.37f);
 
-            handFlareLight.enabled = intensity > 0.001f;
+            handFlareLight.enabled = burning;
             handFlareLight.intensity = s.LightIntensity * intensity * pulse;
             handFlareLight.range = s.VisualRange * Mathf.Lerp(0.45f, 1f, intensity);
-            handFlareGlow.SetActive(intensity > 0.001f);
+            handFlareGlow.SetActive(burning);
             handFlareGlow.transform.localScale = Vector3.one * (0.042f * Mathf.Lerp(0.45f, 1.05f, intensity * pulse));
+            ToggleHandParticles(handFlareSparks, burning);
+            ToggleHandParticles(handFlareSmoke, burning);
 
             if (!handFlareAudio.isPlaying)
             {
@@ -193,6 +206,120 @@ namespace SomethingWaits.Inventory
                 if (handFlareAudio.clip != null) handFlareAudio.Play();
             }
             handFlareAudio.volume = 0.45f * intensity;
+        }
+
+        private void StopHandFlare()
+        {
+            if (inventory != null) inventory.HeldFlareWorldPosition = Vector3.zero;
+            if (handFlareLight != null) handFlareLight.enabled = false;
+            if (handFlareGlow != null) handFlareGlow.SetActive(false);
+            if (handFlareAudio != null && handFlareAudio.isPlaying) handFlareAudio.Stop();
+            ToggleHandParticles(handFlareSparks, false);
+            ToggleHandParticles(handFlareSmoke, false);
+        }
+
+        private static void ToggleHandParticles(ParticleSystem ps, bool on)
+        {
+            if (ps == null) return;
+            var emission = ps.emission;
+            if (emission.enabled != on) emission.enabled = on;
+            if (on && !ps.isPlaying) ps.Play();
+            else if (!on && ps.isPlaying) ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        }
+
+        private static ParticleSystem CreateHandParticles(Transform parent, string name, Material mat, Color color,
+            float rate, float lifetime, float size, float speed, float gravity, int maxParticles)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = true;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = lifetime;
+            main.startSpeed = speed;
+            main.startSize = size;
+            main.startColor = color;
+            main.gravityModifier = gravity;
+            main.maxParticles = maxParticles;
+
+            var emission = ps.emission;
+            emission.enabled = false;
+            emission.rateOverTime = rate;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 26f;
+            shape.radius = 0.008f;
+
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            if (renderer != null && mat != null)
+            {
+                renderer.sharedMaterial = mat;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+            return ps;
+        }
+
+        private static Texture2D EnsureSoftParticleTexture()
+        {
+            if (cachedSoftParticleTex != null) return cachedSoftParticleTex;
+            const int n = 32;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, mipChain: false)
+            {
+                name = "HandFlareParticleDot",
+                hideFlags = HideFlags.HideAndDontSave,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            var px = new Color[n * n];
+            float half = (n - 1) * 0.5f;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = (x - half) / half, dy = (y - half) / half;
+                    float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
+                    px[y * n + x] = new Color(1f, 1f, 1f, a * a);
+                }
+            tex.SetPixels(px);
+            tex.Apply();
+            return cachedSoftParticleTex = tex;
+        }
+
+        private static Material EnsureHandSparkMaterial()
+        {
+            if (cachedHandSparkMat != null) return cachedHandSparkMat;
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) return null;
+            var mat = new Material(shader) { name = "HandFlareSpark_Runtime", hideFlags = HideFlags.HideAndDontSave };
+            mat.SetTexture("_BaseMap", EnsureSoftParticleTexture());
+            mat.SetColor("_BaseColor", new Color(3.2f, 1.5f, 0.55f, 1f));
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 2f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.One);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent;
+            return cachedHandSparkMat = mat;
+        }
+
+        private static Material EnsureHandSmokeMaterial()
+        {
+            if (cachedHandSmokeMat != null) return cachedHandSmokeMat;
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) return null;
+            var mat = new Material(shader) { name = "HandFlareSmoke_Runtime", hideFlags = HideFlags.HideAndDontSave };
+            mat.SetTexture("_BaseMap", EnsureSoftParticleTexture());
+            mat.SetColor("_BaseColor", new Color(0.82f, 0.74f, 0.74f, 0.42f));
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent;
+            return cachedHandSmokeMat = mat;
         }
 
         private bool Carries(int id)
@@ -216,6 +343,7 @@ namespace SomethingWaits.Inventory
             if (zoomed && view != null) view.fieldOfView = baseFov;
             zoomed = false;
             aim = 0f;
+            StopHandFlare();
         }
 
         private void Zoom()
