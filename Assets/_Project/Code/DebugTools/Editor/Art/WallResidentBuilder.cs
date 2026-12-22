@@ -142,7 +142,7 @@ namespace SomethingWaits.DebugTools.Editor
             foreach (var filter in Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Exclude))
             {
                 var renderer = filter.GetComponent<MeshRenderer>();
-                if (filter.sharedMesh == null || renderer == null || !renderer.enabled || filter.GetComponentInParent<NetworkObject>() != null) continue;
+                if (filter.sharedMesh == null || renderer == null || !renderer.enabled) continue;
                 var mesh = filter.sharedMesh;
                 var vs = mesh.vertices.Select(filter.transform.TransformPoint).ToArray();
                 foreach (var p in vs)
@@ -151,8 +151,9 @@ namespace SomethingWaits.DebugTools.Editor
                     if (!details.TryGetValue(cell, out var list)) details[cell] = list = new List<Vector3>();
                     list.Add(p);
                 }
+                // Puertas, válvulas, sensores…: estorban, pero no son pared.
                 var us = mesh.uv;
-                if (us.Length != vs.Length) continue;
+                if (us.Length != vs.Length || filter.GetComponentInParent<NetworkObject>() != null) continue;
                 for (int s = 0; s < mesh.subMeshCount; s++)
                 {
                     var material = renderer.sharedMaterials[Mathf.Min(s, renderer.sharedMaterials.Length - 1)];
