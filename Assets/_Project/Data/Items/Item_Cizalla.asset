@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 53148e5d0d4784c4f9b69c346a6d2d9d, type: 3}
   m_Name: Item_Cizalla
   m_EditorClassIdentifier: SomethingWaits.Inventory::SomethingWaits.Inventory.ItemDefinition
-  displayName: Cizalla
+  displayName: Pinzas
   kind: 5
   missionRole: 1024
   color: {r: 0.8, g: 0.2, b: 0.14, a: 1}

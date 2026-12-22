@@ -43,7 +43,7 @@ namespace SomethingWaits.DebugTools.Editor
                 Name = name;
                 Area = Rect.MinMaxRect(x0, z0, x1, z1);
                 Floor = floor;
-                FloorIndex = floor > 1f ? 1 : 0;
+                FloorIndex = floor > 1f ? 1 : floor < -1f ? -1 : 0;
                 Locked = locked || requiredAccess != MissionAccessFlags.None;
                 Easy = easy;
                 RequiredAccess = requiredAccess;
@@ -53,7 +53,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         private static ScatterZone[] LabScatterZones()
         {
-            var t0Roles = MissionItemRole.RedKeycard | MissionItemRole.AnyTool | MissionItemRole.Battery;
+            var t0Roles = MissionItemRole.RedKeycard | MissionItemRole.AnyTool | MissionItemRole.BoltCutter | MissionItemRole.Battery;
             var t1SecurityRoles = MissionItemRole.AnyTool | MissionItemRole.BlackKeycard | MissionItemRole.Credential | MissionItemRole.Battery;
             var t1ToolRoles = MissionItemRole.BlackKeycard | MissionItemRole.Credential | MissionItemRole.Battery;
             var finalRoles = MissionItemRole.Fuse | MissionItemRole.Battery;
@@ -73,6 +73,8 @@ namespace SomethingWaits.DebugTools.Editor
                 new ScatterZone("Bombas", 16.2f, 29.8f, -13.8f, -1.2f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
                 new ScatterZone("Archivo", 16.2f, 29.8f, -0.8f, 9.8f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
                 new ScatterZone("Muelle", DockX0 + 0.2f, DockX1 - 0.2f, DockZ0 + 0.2f, DockZ1 - 0.2f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+                new ScatterZone("Bioterio", VivX0 + 0.2f, VivX1 - 0.2f, VivZ0 + 0.2f, VivZ1 - 0.2f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+                new ScatterZone("Sotano", BaseX0 + 0.2f, BaseX1 - 0.2f, BaseZ0 + 0.2f, BaseZ1 - 0.2f, floor: BaseY, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
 
                 // Planta baja - Tier 1 (cerraduras por tarjeta roja / herramientas)
                 new ScatterZone("Despacho", -19.8f, -13.2f, 5.2f, 11.8f, locked: true, requiredAccess: MissionAccessFlags.Crowbar, allowedRoles: t1ToolRoles),
@@ -104,6 +106,7 @@ namespace SomethingWaits.DebugTools.Editor
         {
             "Muelle" => x < 44f && z > 14f,
             "Entreplanta" => x < BoothX && z > BoothZ,
+            "Sotano" => x > 22.8f && z > 2.0f && z < 8.0f,
             _ => false,
         };
 
@@ -124,6 +127,16 @@ namespace SomethingWaits.DebugTools.Editor
                         if (!Carved(zone.Name, x, z) && Rests(x, z, zone.Floor, out var at)) (at.y - zone.Floor > 0.3f ? raised : low).Add(at);
                 var chosen = Spread(raised, 7, 0.9f);
                 chosen.AddRange(Spread(low, chosen.Count < 5 ? 5 : 3, 1.6f));
+                if (zone.Name == "Muelle")
+                {
+                    bool InCargo(Vector3 p) => p.x > CargoX0 && p.x < CargoX1 && Mathf.Abs(p.z - CargoZ) < CargoWidth * 0.5f;
+                    if (!chosen.Any(InCargo))
+                    {
+                        var cargoSpot = raised.Concat(low).FirstOrDefault(InCargo);
+                        if (cargoSpot != default) chosen.Add(cargoSpot);
+                        else Debug.LogWarning("[PrototypeAssetBuilder] No se encontró punto de objeto dentro del contenedor del Muelle.");
+                    }
+                }
                 if (chosen.Count < 3) Debug.LogWarning($"[PrototypeAssetBuilder] Pocos sitios para objetos en {zone.Name}: {chosen.Count}");
                 int localIdx = 0;
                 foreach (var p in chosen)
@@ -151,7 +164,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             var scatter = new GameObject("Reparto").AddComponent<ItemScatter>();
             SetArray(scatter, "items", items);
-            SetStrings(scatter, "favoredZones", "Muelle"); // D-19: el ala grande siempre tiene algo que encontrar
+            SetStrings(scatter, "favoredZones", "Muelle", "Bioterio", "Sotano"); // D-19: las alas grandes siempre tienen algo que encontrar
             SetRef(scatter, "layoutConfig", layoutConfig);
             SetProperty(scatter, "spots", p =>
             {

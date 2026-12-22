@@ -33,7 +33,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return WaitGrounded();
             yield return new WaitForSeconds(0.5f);
             var notes = Object.FindObjectsByType<ReadableNote>().Where(n => !n.IsMap).ToArray();
-            Assert.AreEqual(19, notes.Length);
+            Assert.AreEqual(24, notes.Length);
             var expectedCreatures = new[]
             {
                 "Nota_Criatura_Rastreador", "Nota_Criatura_Huesped", "Nota_Criatura_Observador",
@@ -47,7 +47,7 @@ namespace SomethingWaits.Tests.PlayMode
             foreach (var note in notes)
             {
                 Vector3 outward = -note.transform.forward, at = note.transform.position;
-                float floor = at.y > 4f ? 4f : 0f;
+                float floor = at.y > 2.5f ? 4f : at.y < -1f ? -4f : 0f;
                 Assert.IsTrue(Physics.Raycast(at + outward * 0.3f, -outward, out var wall, 0.6f, ~0, QueryTriggerInteraction.Ignore), $"{note.name}: hay pared detrás");
                 Assert.Less(Mathf.Abs(Vector3.Dot(wall.point - at, outward)), 0.06f, $"{note.name}: pegada a la pared");
                 Assert.IsFalse(Physics.CheckSphere(at + outward * 0.22f, 0.12f, ~0, QueryTriggerInteraction.Ignore), $"{note.name}: el frente no debe quedar dentro de una pared ni mueble");
@@ -103,8 +103,8 @@ namespace SomethingWaits.Tests.PlayMode
             yield return WaitGrounded();
             yield return new WaitForSeconds(0.4f);
             var plans = Object.FindObjectsByType<ReadableNote>().Where(n => n.IsMap).ToArray();
-            Assert.AreEqual(5, plans.Length, "Deben existir los 5 planos de pared (con el del muelle)");
-            foreach (var name in new[] { "Plano_Seguridad", "Plano_Taller", "Plano_Recepcion", "Plano_CruceEste", "Plano_Muelle" })
+            Assert.AreEqual(7, plans.Length, "Deben existir los 7 planos de pared (con muelle, bioterio y sótano)");
+            foreach (var name in new[] { "Plano_Seguridad", "Plano_Taller", "Plano_Recepcion", "Plano_CruceEste", "Plano_Muelle", "Plano_Bioterio", "Plano_Sotano" })
                 Assert.IsTrue(plans.Any(p => p.name == name), $"Falta el plano interactuable: {name}");
 
             var doors = NetworkDoor.All;
@@ -112,7 +112,7 @@ namespace SomethingWaits.Tests.PlayMode
             {
                 Assert.IsNotNull(plan.MapTexture, $"{plan.name}: debe tener textura de planta");
                 Vector3 outward = -plan.transform.forward, at = plan.transform.position;
-                float floor = at.y > 4f ? 4f : 0f;
+                float floor = at.y > 2.5f ? 4f : at.y < -1f ? -4f : 0f;
                 Assert.IsTrue(Physics.Raycast(at + outward * 0.3f, -outward, out var wall, 0.6f, ~0, QueryTriggerInteraction.Ignore), $"{plan.name}: hay pared detrás");
                 Assert.Less(Mathf.Abs(Vector3.Dot(wall.point - at, outward)), 0.06f, $"{plan.name}: pegado a la pared");
                 Assert.IsFalse(Physics.CheckSphere(at + outward * 0.22f, 0.12f, ~0, QueryTriggerInteraction.Ignore), $"{plan.name}: el frente no debe quedar dentro de una pared");

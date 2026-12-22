@@ -10,6 +10,7 @@ namespace SomethingWaits.World
     public sealed class TensionMusic : MonoBehaviour
     {
         [SerializeField, Range(0f, 1f)] private float droneVolume = 0.30f;
+        [SerializeField, Range(0f, 1f)] private float menuThemeVolume = 0.46f;
         [SerializeField, Range(0f, 1f)] private float stringsVolume = 0.17f;
         [SerializeField, Range(0f, 1f)] private float pulseVolume = 0.34f;
         [SerializeField, Range(0f, 1f)] private float noteVolume = 0.16f;
@@ -18,13 +19,13 @@ namespace SomethingWaits.World
         [SerializeField] private Vector2 silenceSeconds = new Vector2(8f, 15f);
 
         private static readonly double[] Notes = { 82.4, 87.3, 116.5, 123.5, 164.8 };
-        private static AudioClip drone, strings, pulse, swell;
+        private static AudioClip drone, strings, pulse, swell, menuTheme;
         private static AudioClip[] notes;
 
         [Tooltip("Capa grabada que entra cuando el peligro se acerca.")]
         [SerializeField, Range(0f, 1f)] private float dreadVolume = 0.55f;
         private AudioClip alarm;
-        private AudioSource dreadSource, droneSource, stringsSource, pulseSource, accents;
+        private AudioSource menuSource, dreadSource, droneSource, stringsSource, pulseSource, accents;
         private float threat, nextNote, nextSilence, silentUntil;
         private bool alarmed;
 
@@ -34,19 +35,21 @@ namespace SomethingWaits.World
 
         private async void Start()
         {
-            if (drone == null || strings == null || pulse == null || swell == null || notes == null || notes.Length != Notes.Length || notes[0] == null)
+            if (drone == null || strings == null || pulse == null || swell == null || menuTheme == null || notes == null || notes.Length != Notes.Length || notes[0] == null)
             {
                 var render = Task.Run(() => (d: ScoreSynth.Drone(), s: ScoreSynth.Strings(), p: ScoreSynth.Pulse(), w: ScoreSynth.Swell(),
-                    n: System.Array.ConvertAll(Notes, hz => ScoreSynth.Note(hz))));
+                    m: ScoreSynth.MenuTheme(), n: System.Array.ConvertAll(Notes, hz => ScoreSynth.Note(hz))));
                 var r = await render;
                 if (this == null) return; // se cerró la escena mientras tanto
                 drone = Clip("musica_fondo", r.d);
                 strings = Clip("musica_cuerdas", r.s);
                 pulse = Clip("musica_pulso", r.p);
                 swell = Clip("musica_oleada", r.w);
+                menuTheme = Clip("musica_menu", r.m);
                 notes = new AudioClip[r.n.Length];
                 for (int i = 0; i < notes.Length; i++) notes[i] = Clip("musica_nota_" + i, r.n[i]);
             }
+            menuSource = Layer(menuTheme);
             droneSource = Layer(drone);
             stringsSource = Layer(strings);
             pulseSource = Layer(pulse);
@@ -83,6 +86,17 @@ namespace SomethingWaits.World
         {
             if (!IsReady) return;
             float dt = Time.deltaTime, mix = AudioMix.Music * (ThreatSense.IsScaring ? 0f : 1f), level = ThreatSense.Level;
+            bool inMenu = Unity.Netcode.NetworkManager.Singleton == null || !Unity.Netcode.NetworkManager.Singleton.IsListening;
+            if (inMenu)
+            {
+                Fade(menuSource, menuThemeVolume * mix, dt * 0.25f);
+                Fade(droneSource, 0f, dt * 0.4f);
+                Fade(stringsSource, 0f, dt * 0.4f);
+                Fade(pulseSource, 0f, dt * 0.4f);
+                Fade(dreadSource, 0f, dt * 0.4f);
+                return;
+            }
+            Fade(menuSource, 0f, dt * 0.35f);
             threat = Mathf.MoveTowards(threat, level, dt * (level > threat ? 0.45f : 0.09f)); // sube rápido, tarda en irse
 
             bool calm = threat < 0.12f;

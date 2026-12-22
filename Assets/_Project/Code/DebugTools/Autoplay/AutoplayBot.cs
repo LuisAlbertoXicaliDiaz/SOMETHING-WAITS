@@ -27,8 +27,10 @@ namespace SomethingWaits.DebugTools
     /// </summary>
     public sealed class AutoplayBot : MonoBehaviour
     {
-        private static readonly Rect LabArea = new Rect(-21f, -33f, 88f, 63f); // hasta x 67: incluye el muelle
+        private static readonly Rect LabArea = new Rect(-21f, -33f, 88f, 96f); // hasta x 67 y z 63: incluye el muelle y el bioterio
         private static readonly Vector3 StairFoot = new Vector3(7.5f, 0f, -22.4f);
+        /// <summary>Boca de la escalera del sótano en Bombas, siempre abierta.</summary>
+        private static readonly Vector3 BasementStairTop = new Vector3(17.5f, 0f, -8.6f);
 
         private bool host;
         private int expectedPlayers = 2;
@@ -412,11 +414,11 @@ namespace SomethingWaits.DebugTools
                 destination = target;
                 // La cuadrícula es de una sola planta; entre plantas, por las escaleras.
                 bool sameFloor = Mathf.Abs(at.y - target.y) < 1.5f;
-                GridNavigator Grid() => new GridNavigator(LabArea, d => !d.IsLocked && d.HasPower, at.y > 2f ? 4f : 0f);
+                GridNavigator Grid() => new GridNavigator(LabArea, d => !d.IsLocked && d.HasPower, at.y > 2f ? 4f : at.y < -2f ? -4f : 0f);
                 path = sameFloor ? Grid().FindPath(at, target, 2.5f) : null;
                 path ??= WalkablePath(at, target);
                 // La esclusa no tiene malla de navegación: primero, al pie de la escalera.
-                if (path == null && !sameFloor && at.y < 2f) path = Grid().FindPath(at, StairFoot, 1f);
+                if (path == null && !sameFloor && at.y is > -2f and < 2f) path = Grid().FindPath(at, target.y < -2f ? BasementStairTop : StairFoot, 1f);
                 if (path == null && Time.time > nextLog)
                 {
                     nextLog = Time.time + 5f;

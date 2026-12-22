@@ -140,8 +140,9 @@ namespace SomethingWaits.Creatures.Goat
                 BeginInspect(spotAt, witnessed: true, "la vio esconderse aquí");
                 return true;
             }
-            // Si la posición observada está dentro de un escondite conocido (CreatureSenses.KnowsHideout), va directo a abrirlo sin estrellarse.
-            if (p.SeesPrey && p.Certain)
+            // Si sabe que está dentro de un escondite (CreatureSenses.KnowsHideout), va directo a abrirlo sin estrellarse.
+            // Estar de pie al lado de uno no es estar escondido: ahí se le embiste como en cualquier otro sitio.
+            if (p.SeesPrey && p.Certain && p.PreyInHideout)
             {
                 var insideHideout = FindNearestHideout(p.PreyPosition, 0.9f);
                 if (insideHideout.HasValue)

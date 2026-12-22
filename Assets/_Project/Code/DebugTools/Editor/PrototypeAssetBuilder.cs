@@ -124,7 +124,7 @@ namespace SomethingWaits.DebugTools.Editor
             blueKeyItem = WriteItem("Item_TarjetaAzul", "Tarjeta azul", ItemKind.Key, new Color(0.16f, 0.32f, 0.85f), new Vector3(0.32f, 0.07f, 0.14f), MissionItemRole.BlueKeycard);
             greenKeyItem = WriteItem("Item_TarjetaVerde", "Tarjeta verde", ItemKind.Key, new Color(0.18f, 0.66f, 0.28f), new Vector3(0.32f, 0.07f, 0.14f), MissionItemRole.GreenKeycard);
             yellowKeyItem = WriteItem("Item_TarjetaAmarilla", "Tarjeta amarilla", ItemKind.Key, new Color(0.92f, 0.74f, 0.14f), new Vector3(0.32f, 0.07f, 0.14f), MissionItemRole.YellowKeycard);
-            boltCutterItem = WriteItem("Item_Cizalla", "Cizalla", ItemKind.Tool, new Color(0.80f, 0.20f, 0.14f), new Vector3(0.14f, 0.06f, 0.62f), MissionItemRole.BoltCutter);
+            boltCutterItem = WriteItem("Item_Cizalla", "Pinzas", ItemKind.Tool, new Color(0.80f, 0.20f, 0.14f), new Vector3(0.14f, 0.06f, 0.62f), MissionItemRole.BoltCutter);
             vialItem = WriteItem("Item_Vial", "Vial de muestra", ItemKind.Generic, new Color(0.40f, 0.95f, 0.55f), new Vector3(0.05f, 0.16f, 0.05f), MissionItemRole.Vial);
             crankItem = WriteItem("Item_Manivela", "Manivela", ItemKind.Tool, new Color(0.55f, 0.56f, 0.58f), new Vector3(0.10f, 0.08f, 0.42f), MissionItemRole.Crank);
             codeNoteItem = WriteItem("Item_NotaCodigo", "Nota con un código", ItemKind.Generic, new Color(0.85f, 0.82f, 0.70f), new Vector3(0.16f, 0.02f, 0.22f), MissionItemRole.CodeNote);

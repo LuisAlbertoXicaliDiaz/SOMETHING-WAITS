@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Linq;
 using NUnit.Framework;
+using SomethingWaits.Inventory;
+using SomethingWaits.Players;
 using SomethingWaits.World;
 using UnityEngine;
 using UnityEngine.AI;
@@ -117,6 +119,46 @@ namespace SomethingWaits.Tests.PlayMode
                 foreach (float z in new[] { -13f, 3f })
                     if (NavMesh.SamplePosition(new Vector3(x, 4.5f, z), out var hit, 0.6f, NavMesh.AllAreas))
                         Assert.Less(hit.position.y, 0.5f, $"Suelo navegable encima de la estantería en {x}, {z}");
+        }
+
+        [UnityTest]
+        public IEnumerator TheCargoContainerCanBeEnteredByPlayersAndCreatures()
+        {
+            yield return WaitGrounded();
+            Vector3 cargoDeep = new(57.1f, 0.1f, 17.4f);
+
+            // Navegación completa de la nave al fondo del contenedor y de vuelta (las criaturas entran y salen).
+            Assert.AreEqual(NavMeshPathStatus.PathComplete, Path(DockCenter, cargoDeep).status, "Camino de la nave al fondo del contenedor");
+            Assert.AreEqual(NavMeshPathStatus.PathComplete, Path(cargoDeep, DockCenter).status, "Camino del fondo del contenedor de vuelta a la nave");
+            if (NavMesh.SamplePosition(new Vector3(56.5f, 2.7f, 17.4f), out var roofHit, 0.5f, NavMesh.AllAreas))
+                Assert.Less(roofHit.position.y, 1.0f, "No debe haber suelo navegable encima del techo del contenedor");
+
+            // El jugador entra de pie por la rampa hasta el fondo (> 3,5 m libres) y vuelve a salir.
+            yield return TeleportLocal(new Vector3(52.2f, 0.05f, 17.4f));
+            var input = player.GetComponent<PlayerInputReader>();
+            player.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            for (float end = Time.time + 5f; Time.time < end && player.transform.position.x < 57.0f;)
+            {
+                input.Simulated = new PlayerInputFrame { Move = Vector2.up };
+                yield return null;
+            }
+            Assert.GreaterOrEqual(player.transform.position.x, 56.9f, "El jugador llega al fondo del contenedor de pie");
+            Assert.GreaterOrEqual(player.transform.position.y, 0.08f, "El jugador pisa el suelo del contenedor (0,1 m)");
+
+            player.transform.rotation = Quaternion.Euler(0f, -90f, 0f);
+            for (float end = Time.time + 5f; Time.time < end && player.transform.position.x > 52.4f;)
+            {
+                input.Simulated = new PlayerInputFrame { Move = Vector2.up };
+                yield return null;
+            }
+            input.Simulated = null;
+            Assert.LessOrEqual(player.transform.position.x, 52.5f, "El jugador sale del contenedor sin atascarse");
+
+            // Motivo para entrar (punto de objeto y nota), pero no es un escondite.
+            static bool InCargo(Vector3 p) => p.x > 53.5f && p.x < 59.5f && p.z > 16.2f && p.z < 18.6f;
+            Assert.IsTrue(Object.FindAnyObjectByType<ItemScatter>().Spots.Any(s => InCargo(s.Position)), "Debe haber al menos un punto de objeto dentro del contenedor");
+            Assert.IsFalse(Object.FindObjectsByType<HidingSpot>().Any(h => InCargo(h.transform.position)), "El contenedor no debe ser un escondite");
+            Assert.IsNotNull(GameObject.Find("Nota_Contenedor_Muelle"), "Debe existir la nota breve dentro del contenedor");
         }
     }
 }

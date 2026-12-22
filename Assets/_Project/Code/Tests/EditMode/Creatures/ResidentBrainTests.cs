@@ -122,6 +122,8 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             brain.OnStrikeResolved(true);
             Run(d.HitRecoverSeconds + 0.2f, default);
             Assert.AreEqual(CreatureState.Retreat, brain.State, "No remata (D-08)");
+            Assert.GreaterOrEqual(Vector3.Distance(brain.Goal, Vector3.zero), 10f, "Se aleja de verdad del lugar del golpe aunque estuviera en su base");
+            Assert.Greater(brain.Speed, 0f, "Se marcha andando en vez de quedarse parado");
         }
 
         [Test]

@@ -272,38 +272,73 @@ namespace SomethingWaits.UI
             GUI.FocusControl(null);
         }
 
-        private void DrawMenuBackdrop(float w, float h)
+        private void DrawMenuBackdrop(float w, float h, out float lightPower, out float glitch)
         {
             float t = Time.unscaledTime;
+            // Ciclo irregular de parpadeo eléctrico y apagones breves (cada ~6,5 s un corte nervioso, más micro-parpadeos).
+            float cycle = t % 6.8f;
+            float dip = (cycle > 5.75f && cycle < 5.90f) || (cycle > 6.02f && cycle < 6.10f) || (cycle > 6.22f && cycle < 6.27f)
+                ? 0.22f
+                : (cycle > 2.30f && cycle < 2.38f ? 0.55f : 1f);
+            float buzz = 0.88f + 0.12f * Mathf.PerlinNoise(t * 9.5f, 1.3f);
+            lightPower = Mathf.Clamp01(dip * buzz);
+            glitch = dip < 0.6f ? 1f - dip : 0f;
+
             var bg = HudSkin.MenuBackdrop;
             if (bg != null)
             {
-                // Respiración lentísima y orgánica de la imagen del pasillo subterráneo (cubre siempre 16:9 y otros ratios).
-                float scale = 1.035f + Mathf.Sin(t * 0.22f) * 0.012f;
+                // Respiración tensa y ligero balanceo de cámara de mano en el pasillo subterráneo.
+                float scale = 1.045f + Mathf.Sin(t * 0.28f) * 0.016f + glitch * 0.008f;
                 float aspect = bg.width / (float)Mathf.Max(1, bg.height);
                 float drawW = w * scale, drawH = drawW / aspect;
                 if (drawH < h * scale) { drawH = h * scale; drawW = drawH * aspect; }
-                float panX = Mathf.Sin(t * 0.14f) * HudSkin.S(10f);
-                float panY = Mathf.Cos(t * 0.11f) * HudSkin.S(6f);
+                float panX = Mathf.Sin(t * 0.19f) * HudSkin.S(14f) + (glitch > 0f ? Mathf.Sin(t * 73f) * HudSkin.S(3f) : 0f);
+                float panY = Mathf.Cos(t * 0.15f) * HudSkin.S(8f);
                 var rect = new Rect((w - drawW) * 0.5f + panX, (h - drawH) * 0.5f + panY, drawW, drawH);
 
-                // Oscilación cálida sutil simulando tensión inestable en la bombilla.
-                float flicker = 0.94f + 0.06f * Mathf.PerlinNoise(t * 4.5f, 1.3f);
                 var old = GUI.color;
-                GUI.color = new Color(flicker, flicker * 0.98f, flicker * 0.95f, 1f);
+                GUI.color = new Color(lightPower, lightPower * 0.96f, lightPower * 0.91f, 1f);
                 GUI.DrawTexture(rect, bg, ScaleMode.StretchToFill);
 
-                // Halo cálido ámbar respirando alrededor de la bombilla colgante del pasillo.
+                // Halo cálido ámbar alrededor de la bombilla colgante: se apaga y chisporrotea con la tensión.
                 float bulbX = rect.x + rect.width * 0.724f;
                 float bulbY = rect.y + rect.height * 0.258f;
-                float bulbR = HudSkin.S(250f + 22f * Mathf.Sin(t * 1.9f));
+                float bulbR = HudSkin.S((240f + 36f * Mathf.Sin(t * 2.4f)) * (0.55f + 0.45f * lightPower));
                 HudSkin.GlowRect(new Rect(bulbX - bulbR, bulbY - bulbR, bulbR * 2f, bulbR * 2f),
-                    new Color(1f, 0.66f, 0.26f, 0.20f + 0.08f * Mathf.PerlinNoise(t * 6f, 4.7f)));
+                    new Color(1f, 0.64f, 0.24f, (0.28f * lightPower) + 0.08f * Mathf.PerlinNoise(t * 11f, 4.7f)));
 
-                // Niebla fría desplazándose suavemente por todo el ancho bajo del pasillo (sin borde vertical).
-                float fogScroll = (t * 0.014f) % 1f;
-                GUI.color = new Color(0.55f, 0.62f, 0.58f, 0.13f);
-                GUI.DrawTextureWithTexCoords(new Rect(0f, h * 0.44f, w, h * 0.56f), HudSkin.FogTex, new Rect(fogScroll, 0f, 1.35f, 1f));
+                // Durante los apagones breves asoma un resplandor rojo de emergencia al fondo del pasillo.
+                float redPulse = 0.07f + 0.05f * Mathf.Sin(t * 1.1f) + glitch * 0.24f;
+                float redR = HudSkin.S(360f);
+                HudSkin.GlowRect(new Rect(w * 0.76f - redR, h * 0.52f - redR, redR * 2f, redR * 2f),
+                    new Color(0.88f, 0.12f, 0.08f, redPulse));
+
+                // Dos capas de niebla desplazándose en sentidos opuestos por el pasillo.
+                float fogScrollA = (t * 0.018f) % 1f;
+                float fogScrollB = (1f - (t * 0.011f) % 1f);
+                GUI.color = new Color(0.55f, 0.62f, 0.58f, 0.16f);
+                GUI.DrawTextureWithTexCoords(new Rect(0f, h * 0.40f, w, h * 0.60f), HudSkin.FogTex, new Rect(fogScrollA, 0f, 1.35f, 1f));
+                GUI.color = new Color(0.42f, 0.48f, 0.52f, 0.10f);
+                GUI.DrawTextureWithTexCoords(new Rect(0f, h * 0.12f, w, h * 0.50f), HudSkin.FogTex, new Rect(fogScrollB, 0f, 1.1f, 1f));
+
+                // Sombra fugaz al fondo del pasillo que cruza despacio cada ~15 s.
+                float shadowCycle = (t % 15f) / 15f;
+                if (shadowCycle > 0.72f && shadowCycle < 0.88f)
+                {
+                    float u = (shadowCycle - 0.72f) / 0.16f;
+                    float sx = Mathf.Lerp(w * 0.62f, w * 0.84f, u);
+                    float sAlpha = Mathf.Sin(u * Mathf.PI) * 0.55f;
+                    HudSkin.GlowRect(new Rect(sx - HudSkin.S(65f), h * 0.26f, HudSkin.S(130f), h * 0.52f),
+                        new Color(0.01f, 0.01f, 0.015f, sAlpha));
+                }
+
+                // Interferencia sutil de cinta/estática cuando cae la luz.
+                if (glitch > 0.15f)
+                {
+                    float bandY = ((t * 317f) % 1f) * h;
+                    HudSkin.Rect(new Rect(0f, bandY, w, HudSkin.S(3f)), new Color(0.85f, 0.88f, 0.86f, 0.07f * glitch));
+                    HudSkin.Rect(new Rect(0f, (bandY + h * 0.37f) % h, w, HudSkin.S(1.5f)), new Color(0.9f, 0.2f, 0.15f, 0.08f * glitch));
+                }
                 GUI.color = old;
             }
             else
@@ -320,16 +355,17 @@ namespace SomethingWaits.UI
                 float my = (m.Y - t * m.SpeedY) % 1f;
                 if (my < 0f) my += 1f;
                 float mx = m.X + Mathf.Sin(t * 0.45f + m.Phase) * m.Drift;
-                float twinkle = 0.55f + 0.45f * Mathf.Sin(t * 1.4f + m.Phase * 2f);
+                float twinkle = (0.45f + 0.55f * Mathf.Sin(t * 1.7f + m.Phase * 2f)) * (0.4f + 0.6f * lightPower);
                 float sz = HudSkin.S(m.Size);
                 GUI.color = new Color(0.98f, 0.80f, 0.50f, m.Alpha * twinkle);
                 GUI.DrawTexture(new Rect(mx * w, my * h, sz, sz), moteTex);
             }
             GUI.color = prev;
 
-            // Oscurecimiento orgánico en la columna izquierda y borde inferior para lectura sin cajas.
-            HudSkin.FadeRect(new Rect(0, 0, w * 0.50f, h), new Color(0.005f, 0.007f, 0.008f, 0.84f));
-            HudSkin.FadeBottomRect(new Rect(0, h * 0.78f, w, h * 0.22f), new Color(0.004f, 0.006f, 0.007f, 0.72f));
+            // Oscurecimiento orgánico en bordes (viñeta de pasillo) y columna izquierda para lectura sin cajas.
+            HudSkin.FadeRect(new Rect(0, 0, w * 0.52f, h), new Color(0.005f, 0.007f, 0.008f, 0.84f));
+            HudSkin.FadeRightRect(new Rect(w * 0.80f, 0, w * 0.20f, h), new Color(0.004f, 0.005f, 0.007f, 0.55f));
+            HudSkin.FadeBottomRect(new Rect(0, h * 0.76f, w, h * 0.24f), new Color(0.004f, 0.006f, 0.007f, 0.76f));
         }
 
         private void DrawMenu()
@@ -338,21 +374,23 @@ namespace SomethingWaits.UI
             if (page == Page.Host) HudSkin.MenuGrid(6, HostChoices - 1, 2);
             HudSkin.BeginMenu(page == Page.Options ? 0 : page == Page.Host ? 6 + HostChoices : page == Page.Join ? 6 : 4);
             float w = Screen.width, h = Screen.height;
-            DrawMenuBackdrop(w, h);
+            DrawMenuBackdrop(w, h, out float lightPower, out float glitch);
 
             float x = HudSkin.S(112f), column = HudSkin.S(380f), y = h * 0.16f;
 
-            // Título desgastado en Special Elite con resplandor cálido difuso detrás (sin barras ni cajas).
+            // Título desgastado en Special Elite con parpadeo eléctrico sincronizado con la bombilla del pasillo.
+            float titleAlpha = 0.78f + 0.22f * lightPower;
+            float jitterX = glitch > 0.35f ? Mathf.Sin(Time.unscaledTime * 110f) * HudSkin.S(2f) : 0f;
             HudSkin.GlowRect(new Rect(x - HudSkin.S(60f), y - HudSkin.S(30f), HudSkin.S(540f), HudSkin.S(210f)),
-                new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.10f));
-            HudSkin.Shadowed(new Rect(x, y, w * 0.55f, HudSkin.S(78f)), "SOMETHING",
-                HudSkin.Label(68f, new Color(0.95f, 0.92f, 0.85f, 1f), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
-            HudSkin.Shadowed(new Rect(x + HudSkin.S(4f), y + HudSkin.S(66f), w * 0.55f, HudSkin.S(78f)), "WAITS",
-                HudSkin.Label(68f, new Color(0.95f, 0.92f, 0.85f, 1f), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
+                new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.12f * lightPower));
+            HudSkin.Shadowed(new Rect(x + jitterX, y, w * 0.55f, HudSkin.S(78f)), "SOMETHING",
+                HudSkin.Label(68f, new Color(0.95f, 0.92f, 0.85f, titleAlpha), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
+            HudSkin.Shadowed(new Rect(x + HudSkin.S(4f) - jitterX, y + HudSkin.S(66f), w * 0.55f, HudSkin.S(78f)), "WAITS",
+                HudSkin.Label(68f, new Color(0.95f, 0.92f, 0.85f, titleAlpha), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
             HudSkin.FadeRect(new Rect(x + HudSkin.S(4f), y + HudSkin.S(148f), HudSkin.S(150f), 1.5f),
-                new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.70f));
+                new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.70f * titleAlpha));
             HudSkin.Shadowed(new Rect(x + HudSkin.S(4f), y + HudSkin.S(160f), w * 0.45f, HudSkin.S(28f)), "Algo te espera",
-                HudSkin.Label(21f, new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.82f), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
+                HudSkin.Label(21f, new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.82f * titleAlpha), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
 
             // Opciones flotando directamente sobre la oscuridad (estilo RE7 / Outlast).
             y = h * 0.48f;
@@ -818,7 +856,7 @@ namespace SomethingWaits.UI
             }
 
             float alpha = Event.current.type == EventType.Repaint
-                ? inventoryFade.Tick(now, Time.unscaledDeltaTime, urgent: false, restAlpha: 0.28f)
+                ? inventoryFade.Tick(now, Time.unscaledDeltaTime, urgent: false, restAlpha: 0.58f)
                 : inventoryFade.Alpha;
             if (!IsPlaying) alpha *= 0.55f;
 
@@ -833,27 +871,33 @@ namespace SomethingWaits.UI
                 var r = new Rect(x0 + i * (size + gap), y, size, size);
                 bool selected = i == inventory.SelectedSlot;
 
-                // Huecos minimalistas sin marco cerrado de 4 lados: fondo suave y línea inferior luminosa en el seleccionado.
-                var bg = selected ? new Color(0.06f, 0.068f, 0.070f, 0.58f * alpha) : new Color(0.015f, 0.019f, 0.022f, 0.42f * alpha);
+                // Contraste reforzado sin aumentar el tamaño de los huecos.
+                var bg = selected
+                    ? new Color(0.115f, 0.105f, 0.075f, 0.88f * alpha)
+                    : new Color(0.032f, 0.040f, 0.046f, 0.78f * alpha);
                 HudSkin.Rect(r, bg);
 
                 if (selected)
                 {
                     HudSkin.GlowRect(new Rect(r.x - HudSkin.S(10f), r.yMax - HudSkin.S(18f), r.width + HudSkin.S(20f), HudSkin.S(26f)),
-                        new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.22f * alpha));
-                    HudSkin.Rect(new Rect(r.x, r.yMax - HudSkin.S(2.5f), r.width, HudSkin.S(2.5f)),
-                        new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.95f * alpha));
+                        new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.30f * alpha));
+                    HudSkin.Border(r, Mathf.Max(1.5f, HudSkin.S(1.5f)),
+                        new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.88f * alpha));
+                    HudSkin.Rect(new Rect(r.x, r.yMax - HudSkin.S(3f), r.width, HudSkin.S(3f)),
+                        new Color(1f, 0.82f, 0.42f, alpha));
                 }
                 else
                 {
-                    HudSkin.Rect(new Rect(r.x + HudSkin.S(6f), r.yMax - 1f, r.width - HudSkin.S(12f), 1f),
-                        new Color(HudSkin.TextDim.r, HudSkin.TextDim.g, HudSkin.TextDim.b, 0.22f * alpha));
+                    HudSkin.Border(r, 1f, new Color(HudSkin.TextDim.r, HudSkin.TextDim.g, HudSkin.TextDim.b, 0.36f * alpha));
+                    HudSkin.Rect(new Rect(r.x + HudSkin.S(4f), r.yMax - 1.5f, r.width - HudSkin.S(8f), 1.5f),
+                        new Color(HudSkin.TextDim.r, HudSkin.TextDim.g, HudSkin.TextDim.b, 0.45f * alpha));
                 }
 
-                var idxColor = selected ? HudSkin.Accent : HudSkin.TextMuted;
-                idxColor.a *= alpha;
-                HudSkin.Shadowed(new Rect(r.x + HudSkin.S(5f), r.y + HudSkin.S(3f), HudSkin.S(16f), HudSkin.S(15f)),
-                    (i + 1).ToString(), HudSkin.Label(11f, idxColor, TextAnchor.UpperLeft, HudSkin.Weight.Medium));
+                var idxColor = selected
+                    ? new Color(1f, 0.86f, 0.50f, alpha)
+                    : new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, 0.88f * alpha);
+                HudSkin.Shadowed(new Rect(r.x + HudSkin.S(5f), r.y + HudSkin.S(3f), HudSkin.S(18f), HudSkin.S(16f)),
+                    (i + 1).ToString(), HudSkin.Label(12f, idxColor, TextAnchor.UpperLeft, HudSkin.Weight.SemiBold));
 
                 var item = catalog != null ? catalog.Get(inventory.GetItem(i)) : null;
                 if (item == null) continue;
@@ -869,8 +913,7 @@ namespace SomethingWaits.UI
                     : new Color(selected ? HudSkin.Text.r : HudSkin.TextDim.r, selected ? HudSkin.Text.g : HudSkin.TextDim.g, selected ? HudSkin.Text.b : HudSkin.TextDim.b, alpha);
                 InputPromptIcons.DrawTexture(iconRect, tex, iconTint);
 
-                var qtyColor = HudSkin.TextDim;
-                qtyColor.a *= alpha;
+                var qtyColor = new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, 0.90f * alpha);
                 HudSkin.Shadowed(new Rect(r.x, r.yMax - HudSkin.S(18f), r.width - HudSkin.S(5f), HudSkin.S(15f)),
                     "×1", HudSkin.Label(10f, qtyColor, TextAnchor.LowerRight, HudSkin.Weight.Medium));
             }

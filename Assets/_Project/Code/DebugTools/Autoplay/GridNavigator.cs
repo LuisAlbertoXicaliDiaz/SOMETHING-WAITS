@@ -20,7 +20,11 @@ namespace SomethingWaits.DebugTools
         private readonly Vector2 origin;
         private readonly float floor;
         private readonly int width, height;
+        /// <summary>Escalón que se sube andando (el jugador sube 0,3 m) y plataforma más alta que se considera de la misma planta.</summary>
+        private const float MaxStep = 0.25f, MaxRise = 0.35f;
+
         private readonly Passage[] cells;
+        private readonly float[] rise;
 
         /// <param name="doorIsPassable">Qué puertas se consideran franqueables. Por defecto, todas.</param>
         /// <param name="floor">Altura del suelo que se recorre: una cuadrícula por planta.</param>
@@ -31,12 +35,17 @@ namespace SomethingWaits.DebugTools
             width = Mathf.CeilToInt(area.width / Cell);
             height = Mathf.CeilToInt(area.height / Cell);
             cells = new Passage[width * height];
+            rise = new float[width * height];
             Physics.SyncTransforms();
             for (int y = 0; y < height; y++)
                 for (int x = 0; x < width; x++)
                 {
                     Vector3 p = Point(x + y * width);
-                    if (!Physics.Raycast(p + Vector3.up * 0.6f, Vector3.down, 1f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    if (!Physics.Raycast(p + Vector3.up * 0.6f, Vector3.down, out var ground, 1f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    // Suelo elevado y firme (rampas y plataformas secas del sótano): se mide desde él. Los objetos sueltos no cuentan.
+                    float up = ground.point.y - floor;
+                    if (up > 0.02f && up <= MaxRise && ground.collider.GetComponentInParent<NetworkObject>() == null) rise[x + y * width] = up;
+                    p.y += rise[x + y * width];
                     cells[x + y * width] = Free(p, 1.8f, doorIsPassable) ? Passage.Standing : Free(p, 1.1f, doorIsPassable) ? Passage.Crouched : Passage.Blocked;
                 }
         }
@@ -107,7 +116,7 @@ namespace SomethingWaits.DebugTools
                     for (int dx = -1; dx <= 1; dx++)
                     {
                         int x = cx + dx, y = cy + dy, j = x + y * width;
-                        if ((dx | dy) == 0 || x < 0 || y < 0 || x >= width || y >= height || cells[j] == Passage.Blocked) continue;
+                        if ((dx | dy) == 0 || x < 0 || y < 0 || x >= width || y >= height || cells[j] == Passage.Blocked || Mathf.Abs(rise[j] - rise[i]) > MaxStep) continue;
                         if (dx != 0 && dy != 0 && (cells[cx + dx + cy * width] == Passage.Blocked || cells[cx + (cy + dy) * width] == Passage.Blocked)) continue;
                         float c = current.cost + (dx != 0 && dy != 0 ? 1.414f : 1f) * (cells[j] == Passage.Crouched ? 2f : 1f) * (NearWall(x, y) ? 1.8f : 1f);
                         if (c >= cost[j]) continue;

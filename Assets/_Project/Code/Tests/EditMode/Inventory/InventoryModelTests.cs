@@ -121,7 +121,7 @@ namespace SomethingWaits.Tests.EditMode.Inventory
             Assert.AreEqual(("Tarjeta azul", ItemKind.Key), (catalog.Get(11).DisplayName, catalog.Get(11).Kind));
             Assert.AreEqual(("Tarjeta verde", ItemKind.Key), (catalog.Get(12).DisplayName, catalog.Get(12).Kind));
             Assert.AreEqual(("Tarjeta amarilla", ItemKind.Key), (catalog.Get(13).DisplayName, catalog.Get(13).Kind));
-            Assert.AreEqual(("Cizalla", ItemKind.Tool), (catalog.Get(14).DisplayName, catalog.Get(14).Kind));
+            Assert.AreEqual(("Pinzas", ItemKind.Tool), (catalog.Get(14).DisplayName, catalog.Get(14).Kind));
             Assert.AreEqual(("Vial de muestra", ItemKind.Generic), (catalog.Get(15).DisplayName, catalog.Get(15).Kind));
             Assert.AreEqual(("Manivela", ItemKind.Tool), (catalog.Get(16).DisplayName, catalog.Get(16).Kind));
             Assert.AreEqual(("Nota con un código", ItemKind.Generic), (catalog.Get(17).DisplayName, catalog.Get(17).Kind));

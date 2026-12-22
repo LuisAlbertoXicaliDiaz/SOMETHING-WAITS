@@ -544,6 +544,58 @@ namespace SomethingWaits.Tests.PlayMode
             Time.captureDeltaTime = 0f;
         }
 
+        /// <summary>Bioterio y Sótano: las dos escaleras desde arriba y desde abajo, las puertas de Cuadros y el panel de achique.</summary>
+        [UnityTest]
+        public IEnumerator CaptureBasementAndVivarium()
+        {
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+            foreach (var (name, pos, yaw, pitch) in new[]
+            {
+                ("p4_bombas_arriba", new Vector3(17.5f, 0.05f, -10.2f), 0f, 25f),
+                ("p4_bombas_lado", new Vector3(21.5f, 0.05f, -4.5f), -90f, 30f),
+                ("p4_bombas_media", new Vector3(17.5f, -1.9f, -4.6f), 180f, -20f),
+                ("p4_bombas_abajo", new Vector3(17.5f, -3.95f, 1.5f), 180f, -15f),
+                ("p4_dormitorios_arriba", new Vector3(-10.6f, 0.05f, -6.6f), 180f, 25f),
+                ("p4_dormitorios_abajo", new Vector3(-10.6f, -3.95f, -16f), 0f, -15f),
+                ("p4_puerta_cisterna_cuadros", new Vector3(9.5f, -3.95f, -15f), 90f, 5f),
+                ("p4_puerta_cuadros_achique", new Vector3(22f, -3.95f, -5.5f), 180f, 5f),
+                ("p4_panel_achique", new Vector3(20f, -3.95f, 5f), 90f, 5f),
+                ("p4_galeria", new Vector3(-2.5f, -3.95f, 3f), 90f, 0f),
+                ("p3_galeria", new Vector3(0.5f, 0.05f, 39f), 90f, 0f),
+                ("p3_corrales", new Vector3(6f, 0.05f, 54f), 90f, 0f),
+            })
+            {
+                yield return TeleportLocal(pos);
+                player.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                yield return new WaitForSeconds(1f);
+                view.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+                Save(name);
+            }
+        }
+
+        /// <summary>Capturas fijas de la Parte 2 (encargo 008): Muelle de noche, polvo en el haz, contenedor/cajas y Armario_Almacen.</summary>
+        [UnityTest]
+        public IEnumerator CapturePart2Views()
+        {
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+            var shots = new[]
+            {
+                ("p2_muelle_nave", new Vector3(37.2f, 0.05f, -7.2f), 70f),
+                ("p2_muelle_pasillos", new Vector3(51.0f, 0.05f, -5.0f), 0f),
+                ("p2_muelle_andenes", new Vector3(44.0f, 0.05f, -24.0f), 110f),
+                ("p2_contenedor_entrada", new Vector3(52.4f, 0.05f, 17.4f), 90f),
+                ("p2_contenedor_interior", new Vector3(55.4f, 0.12f, 17.4f), 90f),
+                ("p2_almacen_armario", new Vector3(5.6f, 0.05f, -9.8f), -90f),
+            };
+            foreach (var (name, pos, yaw) in shots)
+            {
+                yield return TeleportLocal(pos);
+                player.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                yield return Frames(35);
+                Save(name);
+            }
+        }
+
         private void Save(string name)
         {
             view.Render();

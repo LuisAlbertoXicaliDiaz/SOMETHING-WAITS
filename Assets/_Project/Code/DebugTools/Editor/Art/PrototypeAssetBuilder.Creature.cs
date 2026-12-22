@@ -113,7 +113,7 @@ namespace SomethingWaits.DebugTools.Editor
             Puddle(water, "Charco_Generador", new Vector3(5.2f, 0f, 5.2f), new Vector2(1.5f, 1.1f), 11);
             Puddle(water, "Charco_Contencion", new Vector3(1.6f, 0f, 20.4f), new Vector2(1.7f, 1.2f), 17);
             Puddle(water, "Charco_Duchas", new Vector3(-17.4f, 0f, -17.0f), new Vector2(1.7f, 1.1f), 23);
-            Puddle(water, "Charco_Bombas", new Vector3(19.4f, 0f, -5.4f), new Vector2(1.9f, 1.3f), 29);
+            Puddle(water, "Charco_Bombas", new Vector3(24.6f, 0f, -7.8f), new Vector2(1.6f, 1.1f), 29);
             Puddle(water, "Charco_Invernadero", new Vector3(24.8f, 0f, 12.2f), new Vector2(1.8f, 1.0f), 37);
             Puddle(water, "Charco_Muelle", new Vector3(53.4f, 0f, -28.6f), new Vector2(2.2f, 1.4f), 47);
             Puddle(water, "Charco_Deposito", U(12.8f, -10.6f), new Vector2(1.6f, 0.9f), 41);
@@ -143,7 +143,14 @@ namespace SomethingWaits.DebugTools.Editor
                 new Vector3(39f, 0f, -12f), new Vector3(45f, 0f, -13f), new Vector3(51f, 0f, -5f), new Vector3(57f, 0f, -13f), new Vector3(63f, 0f, -5f),
                 new Vector3(45f, 0f, 3f), new Vector3(57f, 0f, 3f), new Vector3(50f, 0f, -25f), new Vector3(61f, 0f, -27f), new Vector3(50f, 0f, 16f), new Vector3(47f, 0f, 19f),
                 // Planta alta ampliada: Muestras y la entreplanta del Muelle.
-                U(32.6f, -3.0f), U(32.4f, -10.6f), U(38.8f, 1.0f), U(40.2f, 10.4f), U(37.8f, 9.6f)));
+                U(32.6f, -3.0f), U(32.4f, -10.6f), U(38.8f, 1.0f), U(40.2f, 10.4f), U(37.8f, 9.6f),
+                // Bioterio (7 salas y accesos).
+                new Vector3(-8f, 0f, 39f), new Vector3(4f, 0f, 39f), new Vector3(14f, 0f, 39f), new Vector3(10f, 0f, 34f), new Vector3(10f, 0f, 44f),
+                new Vector3(29f, 0f, 39f), new Vector3(-10f, 0f, 54f), new Vector3(-1f, 0f, 54f),
+                new Vector3(10f, 0f, 54f), new Vector3(18f, 0f, 54f), new Vector3(30f, 0f, 50f), new Vector3(30f, 0f, 58f),
+                new Vector3(47.5f, 0f, 28f), new Vector3(42f, 0f, 37f),
+                // Sótano inundado (planta -1, 6 salas).
+                B(-12f, -16f), B(-12f, 2f), B(5f, -15f), B(5f, 3f), B(22f, 0.3f, -17f), B(20f, 4f)));
 
             foreach (var door in Object.FindObjectsByType<NetworkDoor>())
             {
@@ -277,6 +284,18 @@ namespace SomethingWaits.DebugTools.Editor
                     shape = NavMeshBuildSourceShape.ModifierBox, area = 1, size = new Vector3(x1 - x0, y1 - y0, z1 - z0),
                     transform = Matrix4x4.Translate(new Vector3((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f)),
                 });
+            // Bioterio: techos y partes superiores de las jaulas/pasillos no son pisables.
+            foreach (var (x0, x1, z0, z1, y0, y1) in new[] {
+                (VivX0 - 0.5f, VivX1 + 0.5f, VivZ0 - 0.5f, VivZ1 + 0.5f, 2.0f, WallHeight + 0.8f),
+                (VivCryoDoorX - 1.2f, VivCryoDoorX + 1.2f, 25.8f, VivZ0 + 0.2f, 2.6f, WallHeight + 0.8f),
+                (VivGreenDoorX - 1.2f, VivGreenDoorX + 1.2f, 23.8f, VivZ0 + 0.2f, 2.6f, WallHeight + 0.8f),
+                (VivX1 - 0.2f, VivDockDoorX + 1.2f, DockZ1 - 0.2f, VivEastDoorZ + 1.2f, 2.6f, WallHeight + 0.8f),
+            })
+                sources.Add(new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.ModifierBox, area = 1, size = new Vector3(x1 - x0, y1 - y0, z1 - z0),
+                    transform = Matrix4x4.Translate(new Vector3((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f)),
+                });
             foreach (var crawl in Object.FindObjectsByType<MetalCrawlway>())
             {
                 var b = crawl.WorldBounds;
@@ -286,7 +305,7 @@ namespace SomethingWaits.DebugTools.Editor
                     transform = Matrix4x4.Translate(b.center),
                 });
             }
-            var bounds = new Bounds(new Vector3(20f, 3f, -2f), new Vector3(94f, 8f, 66f)); // x -27…67: incluye el muelle
+            var bounds = new Bounds(new Vector3(20f, 1.5f, 15f), new Vector3(96f, 14f, 102f)); // x -28…68, y -5,5…8,5, z -36…66: incluye Sótano, Muelle y Bioterio
             var data = UnityEngine.AI.NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
             data.name = "NavMesh_Lab";
             AssetDatabase.DeleteAsset(LabNavPath);

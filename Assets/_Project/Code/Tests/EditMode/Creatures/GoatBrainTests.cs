@@ -194,6 +194,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
                 PreyId = 9,
                 PreyPosition = hideout,
                 PreyDistance = 4f,
+                PreyInHideout = true,
             };
             b.Tick(Dt, witnessed);
             for (float t = 0f; t < d.AlertSeconds + 0.2f; t += Dt) b.Tick(Dt, witnessed);
@@ -209,6 +210,21 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             }
             Assert.IsTrue(struck, "Debe sacar al jugador que vio esconderse");
             Assert.AreEqual(9UL, b.Unmasked);
+        }
+
+        /// <summary>De pie junto a un escondite no se está escondido: antes lo registraba vacío una y otra vez y nunca atacaba.</summary>
+        [Test]
+        public void StandingNextToAHideoutDoesNotProtect()
+        {
+            var hideout = new Vector3(0f, 0f, 6f);
+            var b = new GoatBrain(d, new CreatureHabitat(Rooms, new[] { hideout }), 7);
+            var p = Seen(hideout + Vector3.right * 0.5f);
+            for (float t = 0f; t < 10f && b.State != CreatureState.Pounce; t += Dt)
+            {
+                b.Tick(Dt, p);
+                Assert.AreNotEqual(CreatureState.Inspect, b.State, b.Reason);
+            }
+            Assert.AreEqual(CreatureState.Pounce, b.State, b.Reason);
         }
 
         [Test]

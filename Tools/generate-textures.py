@@ -102,6 +102,21 @@ def floor_tile():
     save("floor_tile", c, -s * 1.0 + fine * 0.05 - scr * 0.05, 5, 0, 0.62 - 0.35 * stain - 0.2 * dirt - 0.3 * s - 0.15 * scr, 1 - 0.6 * s)
 
 
+def tile_wet():
+    """Baldosas industriales húmedas con juntas oscuras, manchas de humedad y brillo de agua."""
+    s = seams(8, 8, 0.022)
+    tile = per_cell(8, 8, 170)
+    wet = step(0.42, 0.68, noise(4, 171, 5))
+    grime = step(0.55, 0.78, noise(6, 172, 5))
+    fine = noise(160, 173, 2)
+    c = color((0.46, 0.50, 0.49)) * (0.84 + 0.16 * (tile - 0.5))[..., None]
+    c = mix(c, color((0.22, 0.24, 0.20)), grime * 0.55)
+    c = mix(c, color((0.30, 0.36, 0.36)), wet * 0.32)
+    c = mix(c, color((0.12, 0.13, 0.13)), s * 0.92)
+    smooth = np.clip(0.55 + 0.35 * wet - 0.30 * grime - 0.40 * s, 0.05, 0.94)
+    save("tile_wet", c, -s * 1.15 + fine * 0.04, 5.5, 0.04 * wet, smooth, 1 - 0.65 * s)
+
+
 def concrete(name, base, seed, panels=None):
     big, mid, fine = noise(3, seed, 5), noise(14, seed + 1, 4), noise(160, seed + 2, 2)
     pores = step(0.74, 0.80, noise(70, seed + 3, 2))
@@ -173,6 +188,63 @@ def metal_painted():
     c = mix(c, color((0.34, 0.20, 0.11)), rust * 0.65)
     c += (scr * 0.14)[..., None]
     save("metal_painted", c, fine * 0.08 - wear * 0.35 - scr * 0.12 + rust * 0.12, 4, 0.12 + 0.45 * wear, 0.50 - 0.3 * rust + 0.1 * wear - 0.12 * (big - 0.5))
+
+
+def metal_corrugated():
+    """Chapa ondulada industrial con óxido y golpes para contenedores de carga."""
+    rib = 0.5 + 0.5 * np.sin(X * 2 * np.pi * 10)
+    rib = np.clip((rib - 0.12) / 0.76, 0, 1)
+    fine, big = noise(180, 140, 2), noise(5, 141, 5)
+    drip = noise(8, 142, 4, (6, 1))
+    rust = step(0.50, 0.72, noise(7, 143, 5)) * (0.45 + 0.55 * (1 - rib)) + step(0.66, 0.80, drip) * 0.45
+    rust = np.clip(rust, 0, 1)
+    wear = step(0.64, 0.70, noise(12, 144, 5)) * rib
+    scr = scratches(145, 340)
+    c = color((0.76, 0.77, 0.76)) * (0.78 + 0.24 * rib + 0.16 * (big - 0.5))[..., None]
+    c = mix(c, color((0.46, 0.47, 0.46)), wear * 0.8)
+    c = mix(c, color((0.36, 0.18, 0.09)), rust * 0.78)
+    c += (scr * 0.16)[..., None]
+    h = rib * 1.15 + fine * 0.06 + rust * 0.16 - wear * 0.25 - scr * 0.14
+    occ = 0.68 + 0.32 * rib - rust * 0.12
+    save("metal_corrugated", c, h, 5, 0.16 + 0.48 * wear - 0.12 * rust, 0.44 - 0.32 * rust + 0.14 * wear, occ)
+
+
+def wood_worn():
+    """Tablas de madera gastada con vetas, manchas de aceite y rozaduras (suelo de contenedor)."""
+    planks = 8
+    plank_seam = seams(1, planks, 0.025)
+    plank_var = per_cell(1, planks, 150)
+    grain = noise(10, 151, 5, (1, 18))
+    fine = noise(140, 152, 2, (1, 6))
+    stain = step(0.54, 0.76, noise(4, 153, 5))
+    scr = scratches(154, 240)
+    c = color((0.50, 0.38, 0.26)) * (0.76 + 0.24 * grain + 0.20 * (plank_var - 0.5))[..., None]
+    c = mix(c, color((0.18, 0.14, 0.10)), stain * 0.52)
+    c = mix(c, color((0.10, 0.08, 0.06)), plank_seam * 0.90)
+    c += (scr * 0.10)[..., None]
+    h = grain * 0.28 + fine * 0.06 - plank_seam * 1.1 - scr * 0.12
+    save("wood_worn", c, h, 4.5, 0, 0.18 - 0.10 * stain + 0.06 * grain, 1 - 0.55 * plank_seam)
+
+
+def crate_wood():
+    """Panel de caja de carga industrial: listones de madera gastada, manchas y marcas de envío."""
+    slat = seams(1, 5, 0.022)
+    slat_var = per_cell(1, 5, 160)
+    grain = noise(12, 161, 4, (1, 16))
+    grime = step(0.50, 0.74, noise(5, 162, 5))
+    scr = scratches(163, 220)
+    c = color((0.58, 0.47, 0.33)) * (0.80 + 0.20 * grain + 0.16 * (slat_var - 0.5))[..., None]
+    c = mix(c, color((0.24, 0.19, 0.13)), grime * 0.48)
+    c = mix(c, color((0.14, 0.11, 0.08)), slat * 0.85)
+    # Marca de plantilla industrial (dos franjas oscuras + flecha de carga arriba).
+    band = ((Y > 0.14) & (Y < 0.19) & (X > 0.16) & (X < 0.84)).astype(float)
+    tri = ((Y > 0.72) & (Y < 0.86) & (np.abs(X - 0.76) < (0.86 - Y) * 0.45)).astype(float)
+    stem = ((Y > 0.62) & (Y < 0.73) & (np.abs(X - 0.76) < 0.022)).astype(float)
+    stencil = np.clip(band + tri + stem, 0, 1) * (1 - grime * 0.35)
+    c = mix(c, color((0.14, 0.13, 0.11)), stencil * 0.78)
+    c += (scr * 0.10)[..., None]
+    h = grain * 0.24 - slat * 0.9 - scr * 0.10
+    save("crate_wood", c, h, 4, 0, 0.16 - 0.08 * grime, 1 - 0.45 * slat)
 
 
 def metal_bare():
@@ -346,21 +418,27 @@ def floor_plan(name, title, bounds, rooms, doors, crawls, stairs):
 
 
 def floor_plans():
-    floor_plan("baja", "PLANTA BAJA", (-27, 67, -33, 30), [
+    floor_plan("baja", "PLANTA BAJA", (-27, 67, -33, 64), [
         ("ESCLUSA", -4, 4, -32, -24), ("SEGURIDAD", -6, 6, -24, -14), ("PASILLO", -2, 2, -14, 14), ("LABORATORIO", -20, -2, -6, 5),
         ("", -13, -2, 5, 12), ("DESPACHO", -20, -13, 5, 12), ("ALMACÉN", 2, 16, -14, -2), ("GENERADOR", 2, 16, -2, 10), ("TALLER", 12, 22, -22, -14),
         ("CONTENCIÓN", -12, 6, 14, 26), ("EXTRACCIÓN", 6, 16, 14, 26), ("ASC.", 9.5, 12.5, 26, 29),
         ("VESTUARIOS", -20, -6, -24, -15), ("DORMITORIOS", -20, -6, -15, -6), ("SALA DE|BOMBAS", 16, 30, -14, -1), ("ARCHIVO", 16, 30, -1, 10),
         ("INVERNADERO", 16, 30, 10, 24), ("CRIO-|GENIA", -20, -12, 12, 26),
-        ("MUELLE DE CARGA", 36, 66, -32, 22), ("OFICINA", 36, 44, 14, 22), ("", 30, 36, -8.75, -6.75), ("", 19, 21, -26, -22), ("", 19, 36, -28, -26)]
+        ("MUELLE DE CARGA", 36, 66, -32, 22), ("OFICINA", 36, 44, 14, 22), ("", 30, 36, -8.75, -6.75), ("", 19, 21, -26, -22), ("", 19, 36, -28, -26),
+        ("RECEPCIÓN|ANIMALES", -14, -2, 32, 46), ("GALERÍA DE JAULAS", -2, 22, 32, 46), ("LAVADO", 22, 36, 32, 46),
+        ("CUIDA-|DOR", -14, -6, 46, 62), ("FRIGO-|RÍFICA", -6, 4, 46, 62), ("CORRALES", 4, 24, 46, 62), ("QUIRÓFANO|VET.", 24, 36, 46, 62),
+        ("", -14, -12, 26, 32), ("", 25, 27, 24, 32), ("", 46.5, 48.5, 22, 36), ("", 36, 48.5, 36, 38)]
         + [("", x - 0.55, x + 0.55, a, b) for x in (42, 48, 54, 60) for a, b in ((-19, -7), (-3, 9))],
         [(0, -24, 2.4, 1, 0), (-6, -22.4, 1.2, 0, 0), (6, -22.7, 1.2, 0, 0), (0, -14, 1.4, 1, 0), (4.2, -14, 1.2, 1, 0), (13.7, -14, 1.2, 1, 0),
          (-2, -2, 1.2, 0, 0), (-2, 8, 1.2, 0, 0), (2, -6, 1.2, 0, 0), (2, 6, 1.4, 0, 0), (-10.75, -6, 1.2, 1, 0), (-16.9, 12, 1.2, 1, 1), (9, -2, 1.2, 1, 1),
          (16, -8.95, 1.2, 0, 0), (16, 6.5, 1.4, 0, 0), (0, 14, 2.4, 1, 1), (11, 26, 1.9, 1, 1), (-12, 20, 2.0, 0, 1), (6, 20, 1.4, 0, 0), (16, 20, 2.0, 0, 1),
          (-9, -15, 1.2, 1, 0), (26, -1, 1.2, 1, 0), (22, 10, 1.4, 1, 1), (30, 1.5, 1.2, 0, 0), (-15.5, 5, 1.2, 1, 1), (-7.5, 5, 10.2, 1, 0), (-20, 13, 1.2, 0, 1),
-         (30, -7.75, 1.2, 0, 0), (36, -7.75, 1.2, 0, 0), (20, -22, 1.2, 1, 0), (36, -27, 1.4, 0, 0), (41.5, 14, 1.2, 1, 0)],
-        [[(-4, -14), (-4, -6)], [(22, -18.5), (25, -18.5), (25, -14)]],
-        [(6, 12, -24, -14), (30, 36, 0, 10), (-26, -20, 12, 22)])
+         (30, -7.75, 1.2, 0, 0), (36, -7.75, 1.2, 0, 0), (20, -22, 1.2, 1, 0), (36, -27, 1.4, 0, 0), (41.5, 14, 1.2, 1, 0),
+         (-13, 26, 1.2, 1, 1), (-13, 32, 1.2, 1, 1), (26, 24, 1.2, 1, 1), (26, 32, 1.2, 1, 0), (47.5, 22, 1.4, 1, 0), (36, 37, 1.4, 0, 0),
+         (-2, 38, 1.4, 0, 0), (22, 38, 1.4, 0, 0), (-10, 46, 1.2, 1, 0), (-4, 46, 1.2, 1, 0), (6, 46, 1.4, 1, 0), (16, 46, 1.4, 1, 0), (29, 46, 1.4, 1, 0),
+         (-6, 54, 1.2, 0, 0), (4, 54, 1.4, 0, 0), (24, 54, 1.4, 0, 0)],
+        [[(-4, -14), (-4, -6)], [(22, -18.5), (25, -18.5), (25, -14)], [(11.2, 45), (11.2, 47)], [(33.8, 45), (33.8, 47)], [(21, 34), (23, 34)]],
+        [(6, 12, -24, -14), (30, 36, 0, 10), (-26, -20, 12, 22), (-11.4, -9.8, -12.8, -7.6), (16.4, 18.6, -7.8, -1.4)])
     floor_plan("alta", "PLANTA SUPERIOR", (-27, 43, -25, 23), [
         ("RECEPCIÓN", 12, 20, -24, -14), ("QUIRÓFANO", 20, 30, -24, -14), ("DEPÓSITO", 6, 18, -14, -4), ("OBSERVACIÓN", 6, 18, -4, 10),
         ("PASILLO", 18, 22, -14, 10), ("ALA|TÉCNICA", 22, 30, -14, -2), ("CRUCE", 22, 30, -2, 3), ("DIRECCIÓN", 22, 30, 3, 10),
@@ -369,6 +447,12 @@ def floor_plans():
          (22, -6, 1.8, 0, 0), (22, 0.5, 2.2, 0, 0), (22, 7.8, 1.2, 0, 1), (26, 3, 1.2, 1, 1), (30, 1.5, 1.2, 0, 0), (6, 3.7, 1.2, 0, 0), (-4, 13.5, 1.8, 0, 0), (-20, 13.5, 1.2, 0, 0),
          (30, -12.7, 1.2, 0, 0), (34.5, 0, 1.2, 1, 0), (36, 1.5, 1.2, 0, 0), (39.4, 9.6, 1.0, 0, 0)],
         [], [(6, 12, -24, -14), (30, 36, 0, 10), (-26, -20, 12, 22), (39.6, 40.8, -9.5, -3)])
+    floor_plan("sotano", "SÓTANO · PLANTA -1", (-22, 32, -26, 14), [
+        ("TALLER|MANT.", -20, -4, -24, -6), ("ARCHIVO|HUNDIDO", -20, -4, -6, 12), ("CISTERNA", -4, 14, -24, -6),
+        ("GALERÍA DE|TUBERÍAS", -4, 14, -6, 12), ("CUADROS|ELÉCTRICOS", 14, 30, -24, -10), ("SALA DE|ACHIQUE", 14, 30, -10, 12)],
+        [(-12, -6, 1.4, 1, 0), (-4, -15, 1.4, 0, 0), (-4, 3, 1.4, 0, 0), (5, -6, 1.6, 1, 0), (14, -15, 1.4, 0, 0), (14, 3, 1.4, 0, 0), (22, -10, 1.4, 1, 0)],
+        [[(-5, -4), (-3, -4)]],
+        [(-11.4, -9.8, -12.8, -7.6), (16.4, 18.6, -7.8, -1.4)])
 
 
 def screen(name, draw_fn, tint):
@@ -688,7 +772,7 @@ def decals():
     decal("claws", (0.028, 0.026, 0.024), claw, 0.1, 745)
 
     r = np.hypot(X - 0.5, Y - 0.5) * 2
-    soft = np.clip(1 - r, 0, 1) ** 2.2
+    soft = np.clip(1 - r, 0, 1) ** 2.8
     Image.fromarray((np.dstack([np.ones((N, N, 3)), soft]) * 255).astype(np.uint8), "RGBA").resize((64, 64), Image.LANCZOS).save(f"{ROOT}/decal_dust.png", optimize=True)
 
 
@@ -769,11 +853,15 @@ def drawings():
 if __name__ == "__main__":
     os.makedirs(ROOT, exist_ok=True)
     floor_tile()
+    tile_wet()
     concrete("concrete_floor", (0.40, 0.40, 0.39), 100)
     concrete("concrete_wall", (0.46, 0.46, 0.44), 120, (2, 2))
     wall_lab()
     ceiling()
     metal_painted()
+    metal_corrugated()
+    wood_worn()
+    crate_wood()
     metal_bare()
     metal_grate()
     hazard()
@@ -808,6 +896,8 @@ if __name__ == "__main__":
     sign("entreplanta", "E", "ENTREPLANTA", (176, 138, 62))
     sign("invernadero", "J", "INVERNADERO", B)
     sign("muelle", "E", "MUELLE DE CARGA", A)
+    sign("bioterio", "N", "BIOTERIO", A)
+    sign("sotano", "S", "SÓTANO", A)
     sign("criogenia", "K", "CRIOGENIA", R)
     sign("quirofano", "L", "QUIRÓFANO", R)
     sign("morgue", "M", "DEPÓSITO", R)

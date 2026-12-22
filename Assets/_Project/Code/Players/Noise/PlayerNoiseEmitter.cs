@@ -60,11 +60,16 @@ namespace SomethingWaits.Players
             if (stepTimer >= interval)
             {
                 stepTimer -= interval;
+                // Sobre agua inundada (Parte 4): andar hace más ruido y correr mucho más; agachado, poco.
+                float waterFactor = 1f;
+                bool inWater = FloodedWaterZone.TryGetStepFactor(transform.position, CurrentStep.Value, out waterFactor);
                 // Sobre cristales o latas se oye lo más fuerte de los dos: el paso o los restos.
                 var debris = NoisyGround.At(transform.position);
                 float factor = service.Settings.DebrisFactor(CurrentStep.Value);
-                if (debris != null && service.IntensityOf(debris.Stimulus) * factor > service.IntensityOf(CurrentStep.Value))
+                if (debris != null && service.IntensityOf(debris.Stimulus) * factor > service.IntensityOf(CurrentStep.Value) * waterFactor)
                     StimulusService.TryEmit(debris.Stimulus, transform.position, OwnerClientId, factor);
+                else if (inWater)
+                    StimulusService.TryEmit(CurrentStep.Value, transform.position, OwnerClientId, waterFactor);
                 else
                     StimulusService.TryEmit(CurrentStep.Value, transform.position, OwnerClientId);
             }

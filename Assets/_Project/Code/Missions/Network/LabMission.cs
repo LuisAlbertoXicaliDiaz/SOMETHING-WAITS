@@ -43,7 +43,7 @@ namespace SomethingWaits.Missions
         private readonly NetworkVariable<int> generatorsRequired = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> layoutValid = new(true, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<byte> credentialsMask = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
-        private readonly NetworkVariable<byte> pendingFloorSummary = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<ushort> pendingFloorSummary = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private float startedAt;
         private float insideSince = -1f;
@@ -106,14 +106,22 @@ namespace SomethingWaits.Missions
             _ => MissionModel.Describe(stage.Value, playersInside.Value, playersTotal.Value),
         };
 
-        private static string DescribeActiveGenerators(int running, int required, byte floorPacked)
+        private static string DescribeActiveGenerators(int running, int required, ushort floorPacked)
         {
             string baseText = MissionModel.DescribeGenerators(running, required);
             int pb = floorPacked & 0x0F;
             int p1 = (floorPacked >> 4) & 0x0F;
-            if (pb == 0 && p1 == 0) return baseText;
-            if (pb > 0 && p1 > 0) return $"{baseText} ({pb} PB, {p1} P1 · testigo ámbar)";
-            return pb > 0 ? $"{baseText} ({pb} en Planta Baja · testigo ámbar)" : $"{baseText} ({p1} en Planta Alta · testigo ámbar)";
+            int s1 = (floorPacked >> 8) & 0x0F;
+            if (pb == 0 && p1 == 0 && s1 == 0) return baseText;
+            var parts = new List<string>(3);
+            if (s1 > 0) parts.Add($"{s1} Sótano");
+            if (pb > 0) parts.Add($"{pb} PB");
+            if (p1 > 0) parts.Add($"{p1} P1");
+            if (parts.Count == 1)
+                return s1 > 0 ? $"{baseText} ({s1} en Sótano · testigo ámbar)"
+                    : pb > 0 ? $"{baseText} ({pb} en Planta Baja · testigo ámbar)"
+                    : $"{baseText} ({p1} en Planta Alta · testigo ámbar)";
+            return $"{baseText} ({string.Join(", ", parts)} · testigo ámbar)";
         }
 
         private static string DescribeMissingCredentials(byte mask) => mask switch
@@ -389,9 +397,9 @@ namespace SomethingWaits.Missions
                     fusePropagatedToGenerators = true;
                     PropagateFuseToActiveGenerators();
                 }
-                runningCount = CountRunningActiveGenerators(out int pendingPb, out int pendingP1);
+                runningCount = CountRunningActiveGenerators(out int pendingPb, out int pendingP1, out int pendingBasement);
                 Set(generatorsRunning, runningCount);
-                byte packedFloors = (byte)((Mathf.Clamp(pendingPb, 0, 15)) | (Mathf.Clamp(pendingP1, 0, 15) << 4));
+                ushort packedFloors = (ushort)((Mathf.Clamp(pendingPb, 0, 15)) | (Mathf.Clamp(pendingP1, 0, 15) << 4) | (Mathf.Clamp(pendingBasement, 0, 15) << 8));
                 if (pendingFloorSummary.Value != packedFloors) pendingFloorSummary.Value = packedFloors;
                 if (fuseInstalled && generatorsRequired.Value > 0 && runningCount >= generatorsRequired.Value && generator != null && !generator.IsPowered)
                     generator.ServerForcePowered();
@@ -436,10 +444,11 @@ namespace SomethingWaits.Missions
             }
         }
 
-        private int CountRunningActiveGenerators(out int pendingPb, out int pendingP1)
+        private int CountRunningActiveGenerators(out int pendingPb, out int pendingP1, out int pendingBasement)
         {
             pendingPb = 0;
             pendingP1 = 0;
+            pendingBasement = 0;
             if (generatorCandidates == null) return 0;
             int mask = activeGeneratorMask.Value;
             int count = 0;
@@ -449,7 +458,8 @@ namespace SomethingWaits.Missions
                 var g = generatorCandidates[i];
                 if (g == null || !g.IsCandidateActive) continue;
                 if (g.IsPowered) count++;
-                else if (g.FloorIndex <= 0) pendingPb++;
+                else if (g.FloorIndex < 0) pendingBasement++;
+                else if (g.FloorIndex == 0) pendingPb++;
                 else pendingP1++;
             }
             return count;

@@ -136,6 +136,8 @@ namespace SomethingWaits.DebugTools.Editor
             BuildWorkshop(mission);
             BuildSubstation(mission);
             BuildDock(mission);
+            BuildVivarium(mission);
+            BuildBasement(mission);
             BuildD20Doors();
             BuildNotes();
             BuildPlans();
@@ -253,6 +255,8 @@ namespace SomethingWaits.DebugTools.Editor
             BuildUpperShell();
             BuildWorkshopShell();
             BuildDockShell();
+            BuildVivariumShell();
+            BuildBasementShell();
             BuildSubstationShell();
 
             // Conducto de mantenimiento (agachado): A ↔ C.
@@ -810,17 +814,17 @@ namespace SomethingWaits.DebugTools.Editor
         }
 
         /// <summary>Piloto de emergencia rojo. Con fuente: se apaga al volver la energía.</summary>
-        private static void EmergencyLight(string name, Vector3 position, Vector3 normal, MonoBehaviour offWhenPowered)
+        private static void EmergencyLight(string name, Vector3 position, Vector3 normal, MonoBehaviour offWhenPowered, float intensity = 2.2f, float range = 6.5f, Transform parent = null)
         {
             var m = new PropMesh();
             var rot = Quaternion.LookRotation(normal);
             m.Box(M.MetalDark, Vector3.zero, new Vector3(0.26f, 0.16f, 0.06f), 0.015f, rot);
-            var root = m.Build(name, labStatic, labMeshes, position);
+            var root = m.Build(name, parent != null ? parent : labStatic, labMeshes, position);
             var bulb = new PropMesh();
             bulb.Box(M.GlowRed, normal * 0.045f, new Vector3(0.20f, 0.10f, 0.05f), 0.02f, rot);
             var lens = bulb.Build("Piloto", root.transform, labMeshes, isStatic: false).GetComponent<Renderer>();
             lens.shadowCastingMode = ShadowCastingMode.Off;
-            var light = PointLight(root.transform, normal * 0.35f, new Color(1f, 0.16f, 0.08f), 2.2f, 6.5f);
+            var light = PointLight(root.transform, normal * 0.35f, new Color(1f, 0.16f, 0.08f), intensity, range);
             if (offWhenPowered == null) return;
             var powered = root.AddComponent<PoweredLights>();
             SetRef(powered, "source", offWhenPowered);
@@ -849,9 +853,9 @@ namespace SomethingWaits.DebugTools.Editor
             SetColor(powered, "offColor", new Color(4.5f, 0.35f, 0.2f));
         }
 
-        private static void PointGlow(string name, Vector3 position, Color color, float intensity, float range)
+        private static void PointGlow(string name, Vector3 position, Color color, float intensity, float range, Transform parent = null)
         {
-            var light = PointLight(labStatic, position, color, intensity, range);
+            var light = PointLight(parent != null ? parent : labStatic, position, color, intensity, range);
             light.name = name;
         }
 
@@ -1335,8 +1339,8 @@ namespace SomethingWaits.DebugTools.Editor
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startLifetime = new ParticleSystem.MinMaxCurve(6f, 12f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.01f, 0.05f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.006f, 0.020f);
-            main.startColor = new Color(0.85f, 0.88f, 0.84f, 0.5f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.003f, 0.010f);
+            main.startColor = new Color(0.72f, 0.76f, 0.74f, 0.22f);
             main.maxParticles = 420;
             main.prewarm = true;
             main.loop = true;
@@ -1356,6 +1360,7 @@ namespace SomethingWaits.DebugTools.Editor
             fade.color = gradient;
             var renderer = go.GetComponent<ParticleSystemRenderer>();
             renderer.sharedMaterial = M.Dust;
+            renderer.maxParticleSize = 0.012f;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             go.AddComponent<AirDust>();
             BuildBeamDust();
@@ -1374,16 +1379,16 @@ namespace SomethingWaits.DebugTools.Editor
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startLifetime = new ParticleSystem.MinMaxCurve(2.5f, 5f);
             main.startSpeed = 0f;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.007f, 0.018f);
-            main.startColor = new Color(1.1f, 1.07f, 1f, 0.6f); // con mucha luz parecía nieve
+            main.startSize = new ParticleSystem.MinMaxCurve(0.003f, 0.009f);
+            main.startColor = new Color(0.76f, 0.78f, 0.74f, 0.24f); // sutil: polvo fino en el haz, nunca puntos blancos grandes
             main.maxParticles = 900;
             main.prewarm = true;
             main.loop = true;
             var emission = system.emission;
-            emission.rateOverTime = 200f; // se rellena rápido al girar la cabeza
+            emission.rateOverTime = 160f; // se rellena rápido al girar la cabeza
             var shape = system.shape;
-            shape.shapeType = ParticleSystemShapeType.Box; // un prisma a lo largo de la mirada: de 0,6 a 4,6 m
-            shape.scale = new Vector3(2.4f, 1.8f, 4f);
+            shape.shapeType = ParticleSystemShapeType.Box; // un prisma a lo largo de la mirada: de 1,3 a 4,9 m (evita motas pegadas a la cámara)
+            shape.scale = new Vector3(2.6f, 1.9f, 3.6f);
             var noise = system.noise;
             noise.enabled = true;
             noise.strength = 0.05f;
@@ -1396,11 +1401,12 @@ namespace SomethingWaits.DebugTools.Editor
             fade.color = gradient;
             var renderer = go.GetComponent<ParticleSystemRenderer>();
             renderer.sharedMaterial = M.Dust;
+            renderer.maxParticleSize = 0.012f;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             var dust = go.AddComponent<AirDust>();
             var so = new SerializedObject(dust);
-            so.FindProperty("ahead").floatValue = 2.6f;
+            so.FindProperty("ahead").floatValue = 3.1f;
             so.FindProperty("followView").boolValue = true;
             so.ApplyModifiedPropertiesWithoutUndo();
         }

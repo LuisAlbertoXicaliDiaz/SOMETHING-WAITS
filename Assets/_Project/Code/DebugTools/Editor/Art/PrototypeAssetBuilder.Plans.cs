@@ -16,18 +16,20 @@ namespace SomethingWaits.DebugTools.Editor
             FloorPlan(m, "Recepcion", "Recepción", true, U(13.7f, 1.6f, -14.16f), Vector3.back);
             FloorPlan(m, "CruceEste", "Cruce este", true, U(23.7f, 1.6f, 2.84f), Vector3.back);
             FloorPlan(m, "Muelle", "Muelle de carga", false, V(DockX0 + 0.16f, 1.6f, -5.5f), Vector3.right);
+            FloorPlan(m, "Bioterio", "Bioterio", false, V(VivX0 + 0.16f, 1.6f, 36.5f), Vector3.right);
+            FloorPlan(m, "Sotano", "Sótano inundado", false, B(-9.5f, 1.6f, -23.84f), Vector3.forward, basement: true);
             m.Build("Planos", labStatic, labMeshes);
             SteamLeak("Vapor_Conducto_Taller", V(25.62f, 1.04f, -16.3f), new Vector3(-1f, -0.35f, 0.1f));
         }
 
         /// <summary>Misma escala que floor_plan() en Tools/generate-textures.py. El punto rojo marca dónde cuelga el plano; además se puede abrir en grande.</summary>
-        private static void FloorPlan(PropMesh m, string id, string label, bool upper, Vector3 position, Vector3 normal)
+        private static void FloorPlan(PropMesh m, string id, string label, bool upper, Vector3 position, Vector3 normal, bool basement = false)
         {
             const float width = 0.96f, height = 1.2f;
-            // Límites de cada planta en floor_plans(): baja x -27…67 (con el muelle), z -33…30; alta x -27…37, z -25…23.
-            Vector2 center = upper ? new Vector2(8f, -1f) : new Vector2(20f, -1.5f);
-            float metres = (upper ? 944f / 70f : 944f / 94f) * width / 1024f;
-            string texName = upper ? "plan_alta" : "plan_baja";
+            // Límites de cada planta en floor_plans(): sótano x -22…32, z -26…14; baja x -27…67, z -33…64; alta x -27…43, z -25…23.
+            Vector2 center = basement ? new Vector2(5f, -6f) : upper ? new Vector2(8f, -1f) : new Vector2(20f, 15.5f);
+            float metres = (basement ? Mathf.Min(944f / 54f, 960f / 40f) : upper ? 944f / 70f : Mathf.Min(944f / 94f, 960f / 97f)) * width / 1024f;
+            string texName = basement ? "plan_sotano" : upper ? "plan_alta" : "plan_baja";
             m.Panel(M.Image(texName), position, normal, new Vector2(width, height));
             Vector3 right = Vector3.Cross(Vector3.up, -normal), stand = position + normal * 0.7f;
             float dx = (stand.x - center.x) * metres, dy = (stand.z - center.y) * metres;
@@ -49,8 +51,9 @@ namespace SomethingWaits.DebugTools.Editor
             box.size = V(width, height, 0.08f);
             var note = root.AddComponent<ReadableNote>();
             SetRef(note, "audioSource", audio);
-            SetString(note, "title", (upper ? "Plano · Planta alta — " : "Plano · Planta baja — ") + label);
-            SetString(note, "body", upper ? "Planta alta. El punto rojo indica la ubicación de este plano." : "Planta baja. El punto rojo indica la ubicación de este plano.");
+            string floorPrefix = basement ? "Plano · Sótano (planta −1) — " : upper ? "Plano · Planta alta — " : "Plano · Planta baja — ";
+            SetString(note, "title", floorPrefix + label);
+            SetString(note, "body", basement ? "Sótano inundado (planta −1). El punto rojo indica la ubicación de este plano." : upper ? "Planta alta. El punto rojo indica la ubicación de este plano." : "Planta baja. El punto rojo indica la ubicación de este plano.");
             var tex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/_Project/Art/Textures/Lab/{texName}.png");
             SetRef(note, "mapTexture", tex);
             SetVector2(note, "mapMarkerUv", new Vector2(0.5f + dx / width, 0.5f + dy / height));
@@ -58,10 +61,10 @@ namespace SomethingWaits.DebugTools.Editor
             static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
         }
 
-        private static void SteamLeak(string name, Vector3 position, Vector3 direction)
+        private static void SteamLeak(string name, Vector3 position, Vector3 direction, Transform parent = null)
         {
             var go = new GameObject(name);
-            go.transform.SetParent(labStatic, false);
+            go.transform.SetParent(parent != null ? parent : labStatic, false);
             go.transform.SetPositionAndRotation(position, Quaternion.LookRotation(direction));
             var audio = AddAudio(go);
             audio.maxDistance = 10f;

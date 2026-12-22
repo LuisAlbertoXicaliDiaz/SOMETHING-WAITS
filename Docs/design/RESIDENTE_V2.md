@@ -1,0 +1,83 @@
+# El Residente, versión 2: dentro de la pared
+
+> Estado: el usuario aprobó la **idea** el 2026-12-21 («elijo la B y un rediseño para que se vea más terrorífico»).
+> Ficha completa **aprobada por el usuario** el mismo día. Los valores siguen siendo provisionales hasta probarlos y el aspecto final sale de las láminas que él elija. No hay código todavía.
+
+## 1. Por qué
+Palabras del usuario: «el Residente ya no me convence, no da miedo». Diagnóstico de Claude: se le ve entero enseguida, su cara
+es la de un hombre normal, avisa de todo y basta con salir de su zona.
+
+**Objetivo:** que dé miedo la propia pared. **Sería un fracaso** que volviera a ser un grandullón que anda por el pasillo, o que derribara sin aviso.
+
+## 2. Enfoques considerados
+| Enfoque | A favor | En contra |
+|---|---|---|
+| A. Retocar el actual | Poco trabajo | Sigue siendo un grandullón |
+| **B. Vive en la pared (elegido por el usuario)** | Miedo distinto al de las demás criaturas | Comportamiento y ataque nuevos; modelo rehecho sobre el actual |
+| C. Quitarlo | Muy poco trabajo | Se pierde una criatura de v1.0 (K-01) |
+
+## 3. Cómo se vive
+1. **Entrar:** no hay nadie. Pared húmeda, raíces y una respiración que sale de dentro. La señal del borde de su zona se mantiene.
+2. **Hacer ruido:** un bulto recorre la pared hacia el ruido. Se para a escuchar cuando hay silencio.
+3. **Ataque:** el bulto se detiene, la pared se abomba y cruje, y sale medio cuerpo con el brazo grande. Agarra y **derriba en el sitio**.
+4. **Salida completa:** rara, por acumular ruidos fuertes. Sale entero un rato corto y vuelve a la pared.
+
+## 4. Reglas
+- **Percepción:** oye por la pared (vibración) y casi no ve mientras está dentro. Nunca conoce una posición que no haya percibido.
+- **Contrajuego:** callar y quedarse quieto, agacharse, apartarse de las paredes, cruzar cuando el bulto está lejos, devolver la energía (su zona encoge, como ahora).
+- **Aviso justo:** siempre bulto y crujido antes del brazo, y la dirección queda fijada antes de golpear.
+- **Tras derribar** se aleja por la pared (D-08). No remata.
+- **Sin arrastre:** el agarre no mueve al jugador (se extiende al Residente el criterio de D-12, que era del Trepador).
+- **Sin voces humanas** (C-03): respiración, crujidos de hormigón, roce húmedo.
+- **Escondites:** D-21 sin cambios. Desde la pared solo cuenta como «ver entrar» si ya tenía el medio cuerpo fuera y te veía.
+- **Dardo:** solo le afecta con el cuerpo fuera; el brazo queda colgando y luego se retrae. Contra el bulto no hace nada.
+- **Puertas y huecos:** no sale por puertas, cristales, rejas ni persianas. Entre dos tramos de pared, el bulto se hunde y reaparece; el sonido no se corta.
+- **No usa conductos** y deja de cerrar puertas a distancia. Es un cambio respecto a la versión 1.
+- **Nunca** ataca en escaleras, junto al inicio ni en el único paso obligatorio si no queda sitio para apartarse.
+- D-14 sigue igual: no coincide con el Trepador, salvo en Pesadilla.
+
+## 5. Valores iniciales (provisionales, irán en su ScriptableObject)
+| Dato | Valor |
+|---|---|
+| Alcance del brazo desde la pared | 1,7 m |
+| Aviso antes de golpear | 0,9 s |
+| Bulto: tranquilo / hacia un ruido | 1,2 / 3,5 m/s |
+| Quieto y en silencio hasta que pierde el interés | 4 s |
+| Espera mínima entre dos ataques | 6 s |
+| Salida completa | 3 ruidos fuertes en 40 s; dura 15 s; espera de 180 s |
+
+Los pasillos más estrechos que el doble del alcance no tienen centro seguro: ahí solo valen el silencio y el momento. Hay que medir cuántos son antes de fijar el 1,7.
+
+## 6. Aspecto: el Residente actual, tomado por la pared
+**Condición del usuario (2026-12-21):** no hacerlo de cero, sino usar las bases del Residente. Las primeras láminas (demacrado, sin ojos, gritando) se descartan por genéricas.
+
+**Se conserva:** esqueleto, joroba, brazo derecho enorme, brazo izquierdo consumido, cabeza baja y adelantada, y la rejilla y los tubos de la espalda.
+
+**Cambia (propuesta de Claude, el usuario elige lámina):**
+- El brazo grande y la joroba pasan de carne a **hormigón**: marcas de encofrado, agujeros redondos y alguna varilla oxidada.
+- **Media cara** sigue siendo la del hombre, en calma y con el ojo cerrado; la otra media es pared lisa. Al atacar se abre por la grieta que las separa.
+- Los tubos y la rejilla parecen piezas del edificio que siguen conectadas a la pared.
+- Menos músculo: pecho hundido, costillas marcadas.
+- Sin pantalón corto: las piernas quedan fundidas con hormigón y raíces.
+- Al salir, el brazo grande va primero, y después la media cara.
+
+Se modifica `ResidentFactory` y se reutilizan sus huesos, zona, raíces y sonidos. La animación y el susto se adaptan a salir de la pared.
+
+## 7. Red y técnica (criterio de Claude)
+- El host decide tramo de pared, posición, estado y golpe. Los clientes dibujan el bulto con esos datos; también quien se reconecta.
+- Los tramos de pared válidos se calculan al generar el mapa, no a mano.
+- Mientras está dentro no tiene colisión ni bloquea a jugadores o a otras criaturas.
+- Se conserva de la versión 1: la zona que crece y encoge, las raíces, el oído y el alejamiento tras golpear.
+- El modelo actual se guarda hasta que el nuevo esté aprobado.
+
+## 8. Orden
+1. **Prueba desechable** en una sala aparte, con formas simples: bulto, sonido, aviso y brazo. El usuario decide si da miedo.
+2. Láminas de aspecto, elegidas por el usuario.
+3. Comportamiento definitivo con pruebas y red.
+4. Modelo, animación, susto y sonidos.
+5. Integración en el laboratorio, nota del Residente al día y prueba con dos jugadores.
+
+No empieza hasta cerrar la prueba del encargo 008. Se programa fuera del encargo 010 de Antigravity para no pisarse.
+
+## 9. Fuera de alcance
+Arrastre, atravesar techo o suelo, voces, romper paredes de verdad y cambiar a las otras criaturas.

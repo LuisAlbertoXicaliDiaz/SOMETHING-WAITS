@@ -139,7 +139,7 @@ namespace SomethingWaits.Tests.PlayMode
             var bad = new List<string>();
             // Desde ese mismo sitio de pie, la prueba siguiente comprueba que el objeto se coge.
             foreach (var spot in Object.FindAnyObjectByType<ItemScatter>().Spots.Where(s => !s.Locked))
-                if (!Reaches(new Vector3(spot.Position.x, spot.Position.y > 3.5f ? 4f : 0f, spot.Position.z))) bad.Add($"{spot.Zone} {spot.Position}");
+                if (!Reaches(new Vector3(spot.Position.x, spot.Floor * 4f, spot.Position.z))) bad.Add($"{spot.Zone} {spot.Position}");
 
             bool Reaches(Vector3 to)
             {
@@ -171,8 +171,8 @@ namespace SomethingWaits.Tests.PlayMode
             foreach (var spot in scatter.Spots)
             {
                 item.transform.position = spot.Position;
-                float floor = spot.Position.y > 3.5f ? 4f : 0f;
-                Assert.IsTrue(UnityEngine.AI.NavMesh.SamplePosition(new Vector3(spot.Position.x, floor, spot.Position.z), out var stand, 1.2f, UnityEngine.AI.NavMesh.AllAreas));
+                float floor = spot.Floor * 4f;
+                Assert.IsTrue(UnityEngine.AI.NavMesh.SamplePosition(new Vector3(spot.Position.x, floor, spot.Position.z), out var stand, 1.2f, UnityEngine.AI.NavMesh.AllAreas), $"Sin sitio donde ponerse junto a {spot.Zone} {spot.Position}");
                 yield return TeleportLocal(stand.position + Vector3.up * 0.05f);
                 Physics.SyncTransforms();
                 // Con mirar al objeto debe bastar, también si está sobre un mueble cuya colisión es más alta.
