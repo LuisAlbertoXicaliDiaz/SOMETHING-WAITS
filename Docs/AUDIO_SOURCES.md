@@ -68,3 +68,13 @@ Generados con código (`Tools/audio/make_decoy_sounds.py`, numpy), sin grabacion
 `mono_cuerda` (clic-clic de trinquete al dar cuerda), `mono_platillos_1` y `mono_platillos_2` (choque de platillos pequeños de lata,
 se alternan) y `mono_engranaje` (engranajes en bucle mientras toca). El juego no tiene mezclador de audio: suenan con fuentes 3D
 normales, como el resto de efectos. Si faltan los archivos, el mono funciona igual (y las criaturas lo oyen), sin sonido.
+
+
+## Bengala, jeringa de adrenalina y cuña para puertas (2026-12-22)
+
+Generados íntegramente por código en `ProceduralSounds.cs`, sin grabaciones ni licencias de terceros:
+- `flare_ignite`: raspado inicial y chispazo al encender la bengala.
+- `flare_burn`: chisporroteo constante en bucle (1,5 s) mientras arde la bengala.
+- `syringe_use`: clic mecánico breve y soplo presurizado al aplicar la jeringa de adrenalina.
+- `wedge_place`: roce corto y golpe sordo al encajar una cuña bajo la puerta.
+- `wedge_break`: chasquido seco cuando una criatura fuerza una puerta con cuña y la rompe.

@@ -1753,6 +1753,10 @@ MonoBehaviour:
   darts: {fileID: 11400000, guid: 58eaf4a98be05734883deb0bb02e51de, type: 2}
   decoyPrefab: {fileID: 1194302436748724187, guid: ce673dc51ffe9944abd1b176acaff9cf, type: 3}
   decoys: {fileID: 11400000, guid: 624fde5713f91a244b31cd66a0ea055a, type: 2}
+  flarePrefab: {fileID: 1994955584333222115, guid: 9249dc4fd6d9c444fba0c0ced219dd8e, type: 3}
+  flares: {fileID: 11400000, guid: 754a37ce1052ac04e8cc5ac06cca6b97, type: 2}
+  syringes: {fileID: 11400000, guid: e5fae6918d3994b4fa7761b093d0dd9f, type: 2}
+  doorWedges: {fileID: 11400000, guid: 5afdfb66fdbf7ae46b91ae6607f88d48, type: 2}
   dropDistance: 0.9
   startingItems:
   - {fileID: 11400000, guid: 3a807b8a9c059e4499d2f53140c9a2e1, type: 2}

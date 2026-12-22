@@ -11,7 +11,7 @@ namespace SomethingWaits.Inventory
     /// en una lista que solo él escribe. El propietario elige hueco (1–4, rueda): lo ve al instante y pide al host
     /// que lo valide y se lo enseñe a los demás. También pide usar (clic izquierdo), soltar (G) o cambiar la batería de la linterna (R).
     /// </summary>
-    public sealed class PlayerInventory : NetworkBehaviour, ICarriesObjective, IMissionItemCarrier
+    public sealed class PlayerInventory : NetworkBehaviour, ICarriesObjective, IMissionItemCarrier, IWedgeCarrier, IFlareLight
     {
         [SerializeField, Min(1)] private int capacity = InventoryModel.DefaultCapacity;
         [SerializeField] private ItemCatalog catalog;
@@ -22,12 +22,19 @@ namespace SomethingWaits.Inventory
         [Tooltip("Mono de cuerda lanzado (objeto de red).")]
         [SerializeField] private NetworkObject decoyPrefab;
         [SerializeField] private DecoySettings decoys;
+        [Tooltip("Bengala encendida en el mundo (objeto de red).")]
+        [SerializeField] private NetworkObject flarePrefab;
+        [SerializeField] private FlareSettings flares;
+        [SerializeField] private SyringeSettings syringes;
+        [SerializeField] private DoorWedgeSettings doorWedges;
         [SerializeField] private float dropDistance = 0.9f;
         [Tooltip("Objetos con los que aparece el jugador (handoff 003: linterna y una batería de repuesto).")]
         [SerializeField] private ItemDefinition[] startingItems = new ItemDefinition[0];
 
         private readonly NetworkList<int> slots = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<byte> heldSlot = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<sbyte> litFlareSlot = new(-1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<double> litFlareStartedAt = new(-1d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private InventoryModel model;
         private int selectedSlot;
 
@@ -63,17 +70,41 @@ namespace SomethingWaits.Inventory
         /// <summary>Objeto del hueco elegido, según el contenido replicado (0 = mano vacía).</summary>
         public int HeldItemId => GetItem(SelectedSlot);
         public bool IsFull => IsServer ? model.IsFull : CountReplicated() >= Capacity;
+        public FlareSettings FlareConfig => FlareSettings.Or(flares);
+        public SyringeSettings SyringeConfig => SyringeSettings.Or(syringes);
+        public DoorWedgeSettings DoorWedgeConfig => DoorWedgeSettings.Or(doorWedges);
+        public int LitFlareSlot => litFlareSlot.Value;
+        public float LitFlareElapsed => IsSpawned && litFlareStartedAt.Value >= 0d
+            ? Mathf.Max(0f, (float)(NetworkManager.ServerTime.Time - litFlareStartedAt.Value))
+            : 0f;
+        public bool HasLitFlare => IsSpawned && litFlareSlot.Value >= 0 && litFlareStartedAt.Value >= 0d && FlareConfig.IsBurning(LitFlareElapsed);
+        public bool IsHoldingLitFlare => HasLitFlare && SelectedSlot == litFlareSlot.Value;
+        public float LitFlareIntensity => HasLitFlare ? FlareConfig.Intensity(LitFlareElapsed) : 0f;
+        /// <summary>Posición de la punta encendida en mano (actualizada por HeldItemVisuals).</summary>
+        public Vector3 HeldFlareWorldPosition { get; set; }
+
+        bool IFlareLight.IsBurning => HasLitFlare;
+        Vector3 IFlareLight.Position => IsHoldingLitFlare && HeldFlareWorldPosition != Vector3.zero
+            ? HeldFlareWorldPosition
+            : transform.position + Vector3.up * 1.25f + transform.forward * 0.35f;
+        float IFlareLight.LightRadius => FlareConfig.LightRadius;
+        float IFlareLight.AttractRadius => FlareConfig.AttractRadius;
+        float IFlareLight.AttractCooldown => FlareConfig.AttractCooldown;
+        Transform IFlareLight.IgnoreRoot => transform;
 
         private void Awake() => model = new InventoryModel(capacity);
 
         public override void OnNetworkSpawn()
         {
+            FlareLightRegistry.Add(this);
             slots.OnListChanged += OnListChanged;
             heldSlot.OnValueChanged += OnHeldChanged;
             selectedSlot = 0;
             if (IsServer)
             {
                 heldSlot.Value = 0;
+                litFlareSlot.Value = -1;
+                litFlareStartedAt.Value = -1d;
                 model.Clear();
                 slots.Clear();
                 for (int i = 0; i < model.Capacity; i++) slots.Add(InventoryModel.Empty);
@@ -82,7 +113,7 @@ namespace SomethingWaits.Inventory
                 SyncEquipment();
                 if (TryGetComponent(out IVitals vitals))
                 {
-                    vitals.ServerDowned += DropObjective;
+                    vitals.ServerDowned += OnServerDowned;
                     vitals.ServerDied += DropEverything;
                 }
             }
@@ -90,15 +121,17 @@ namespace SomethingWaits.Inventory
 
         public override void OnNetworkDespawn()
         {
+            FlareLightRegistry.Remove(this);
             if (TryGetComponent(out IVitals vitals))
             {
-                vitals.ServerDowned -= DropObjective;
+                vitals.ServerDowned -= OnServerDowned;
                 vitals.ServerDied -= DropEverything;
             }
             slots.OnListChanged -= OnListChanged;
             heldSlot.OnValueChanged -= OnHeldChanged;
-            // Si un jugador se desconecta, lo imprescindible (fusible, tarjetas, credenciales y herramientas) queda en el suelo sin duplicarse.
+            // Si un jugador se desconecta, suelta cualquier bengala encendida y deja en el suelo los objetos imprescindibles.
             if (!IsServer || NetworkManager == null || NetworkManager.ShutdownInProgress || catalog == null) return;
+            ServerDropLitFlareIfAny(Vector3.down);
             for (int i = 0; i < model.Capacity; i++)
             {
                 int id = model[i];
@@ -121,21 +154,28 @@ namespace SomethingWaits.Inventory
             && !float.IsNaN(v.y) && !float.IsInfinity(v.y)
             && !float.IsNaN(v.z) && !float.IsInfinity(v.z);
 
-        /// <summary>Al caer, el fusible queda en el suelo para que otro pueda llevarlo.</summary>
-        private void DropObjective()
+        /// <summary>Al caer, el fusible queda en el suelo y cualquier bengala encendida cae ardiendo.</summary>
+        private void OnServerDowned()
         {
+            ServerDropLitFlareIfAny(Vector3.down);
             int id = FindItemOfKind(ItemKind.Objective);
             if (id != InventoryModel.Empty) ServerDrop(model.IndexOf(id));
         }
 
-        /// <summary>Al morir, todo lo que llevaba queda para los demás: llaves y baterías incluidas.</summary>
+        /// <summary>Al morir, todo lo que llevaba queda para los demás: llaves, baterías y bengala encendida.</summary>
         private void DropEverything()
         {
+            ServerDropLitFlareIfAny(Vector3.down);
             for (int i = 0; i < model.Capacity; i++) ServerDrop(i);
         }
 
         private void OnListChanged(NetworkListEvent<int> e) => Changed?.Invoke();
-        private void OnHeldChanged(byte previous, byte current) => Changed?.Invoke();
+        private void OnHeldChanged(byte previous, byte current)
+        {
+            // Encendida no se guarda: si no, las criaturas notarían una luz que nadie ve.
+            if (IsServer && litFlareSlot.Value == previous && previous != current) ServerDropLitFlareIfAny(transform.forward * 1.2f);
+            Changed?.Invoke();
+        }
 
         /// <summary>Contenido replicado del hueco (válido en todos los equipos).</summary>
         public int GetItem(int slot) => slot >= 0 && slot < slots.Count ? slots[slot] : InventoryModel.Empty;
@@ -165,6 +205,12 @@ namespace SomethingWaits.Inventory
 
         private void Update()
         {
+            if (IsSpawned && IsServer && litFlareSlot.Value >= 0 && litFlareStartedAt.Value >= 0d && !FlareConfig.IsBurning(LitFlareElapsed))
+                ServerExpireLitFlare();
+            // Tampoco cabe encendida en un escondite: queda ardiendo fuera.
+            if (IsSpawned && IsServer && litFlareSlot.Value >= 0 && HidingSpot.Of(OwnerClientId) is { } spot)
+                ServerLeaveLitFlareAt(spot.ExitPosition);
+
             // Se deja de leer al cambiar de objeto, soltarla o caer.
             if (IsSpawned && IsOwner && ReadingCodeNote && (!HoldsCodeNote() || IsIncapacitated)) ReadingCodeNote = false;
             if (!IsSpawned || !IsOwner || Cursor.lockState != CursorLockMode.Locked) return;
@@ -233,6 +279,9 @@ namespace SomethingWaits.Inventory
             }
             if (item != null && item.Kind == ItemKind.DartGun && dropOrigin != null) FireDartRpc(selectedSlot, dropOrigin.forward);
             else if (item != null && item.Kind == ItemKind.Decoy && dropOrigin != null) ThrowDecoyRpc(selectedSlot, dropOrigin.forward);
+            else if (item != null && item.Kind == ItemKind.Flare && dropOrigin != null) UseFlareRpc(selectedSlot, dropOrigin.forward);
+            else if (item != null && item.Kind == ItemKind.Syringe && dropOrigin != null) UseSyringeRpc(selectedSlot, dropOrigin.forward);
+            else if (item != null && item.Kind == ItemKind.DoorWedge && dropOrigin != null) PlaceWedgeRpc(selectedSlot, dropOrigin.forward);
             else UseSlotRpc(selectedSlot);
         }
 
@@ -337,6 +386,244 @@ namespace SomethingWaits.Inventory
             if (clip != null) AudioSource.PlayClipAtPoint(clip, at, 0.9f);
         }
 
+        // ---------------- Bengala, jeringa y cuña ----------------
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void UseFlareRpc(int slot, Vector3 direction, RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsIncapacitated || HidingSpot.Of(OwnerClientId) != null) return;
+            Reply(ServerUseFlare(slot, direction));
+        }
+
+        /// <summary>
+        /// Solo host: primer uso enciende la bengala (30 s totales); segundo uso la lanza conservando el tiempo transcurrido.
+        /// </summary>
+        public ItemUseResult ServerUseFlare(int slot, Vector3 direction)
+        {
+            if (!IsServer || IsIncapacitated || HidingSpot.Of(OwnerClientId) != null || !model.IsValidSlot(slot)) return ItemUseResult.Nothing;
+            var item = catalog != null ? catalog.Get(model[slot]) : null;
+            if (item == null || item.Kind != ItemKind.Flare) return ItemUseResult.Nothing;
+
+            if (litFlareSlot.Value == slot)
+            {
+                if (!IsFinite(direction) || direction.sqrMagnitude < 0.01f) direction = transform.forward;
+                var s = FlareConfig;
+                Vector3 velocity = direction.normalized * s.ThrowSpeed + Vector3.up * s.ThrowLift;
+                return ServerDropLitFlareIfAny(velocity) ? ItemUseResult.FlareThrown : ItemUseResult.Nothing;
+            }
+            if (litFlareSlot.Value >= 0) return ItemUseResult.FlareAlreadyLit;
+
+            litFlareSlot.Value = (sbyte)slot;
+            litFlareStartedAt.Value = NetworkManager.ServerTime.Time;
+            FlareIgniteRpc();
+            return ItemUseResult.FlareLit;
+        }
+
+        private bool ServerDropLitFlareIfAny(Vector3 velocity)
+        {
+            if (!IsServer || litFlareSlot.Value < 0) return false;
+            int slot = litFlareSlot.Value;
+            double startedAt = litFlareStartedAt.Value;
+            litFlareSlot.Value = -1;
+            litFlareStartedAt.Value = -1d;
+
+            if (model.IsValidSlot(slot))
+            {
+                int removed = model.TryRemoveAt(slot);
+                slots[slot] = InventoryModel.Empty;
+                if (removed != InventoryModel.Empty) ServerItemRemoved?.Invoke(this, removed);
+            }
+
+            if (flarePrefab == null || startedAt < 0d) return false;
+            Vector3 origin = dropOrigin != null ? dropOrigin.position : transform.position + Vector3.up * 1.4f;
+            Vector3 flat = velocity.sqrMagnitude > 0.01f ? new Vector3(velocity.x, 0f, velocity.z) : transform.forward;
+            if (flat.sqrMagnitude < 0.01f) flat = transform.forward;
+            Vector3 spawnPos = origin + flat.normalized * 0.25f;
+            if (Physics.Linecast(origin, spawnPos, out var hit, ~0, QueryTriggerInteraction.Ignore) && !(hit.collider is CharacterController))
+                spawnPos = origin;
+
+            var instance = Instantiate(flarePrefab, spawnPos, Quaternion.Euler(0f, transform.eulerAngles.y, 0f));
+            instance.Spawn(destroyWithScene: true);
+            if (instance.TryGetComponent(out NetworkFlare flare))
+                flare.ServerLaunch(startedAt, velocity, transform);
+            return true;
+        }
+
+        private void ServerExpireLitFlare() => ServerLeaveLitFlareAt(DropPosition());
+
+        /// <summary>Solo host: la saca del inventario y la deja en el suelo con el tiempo que lleve ardiendo.</summary>
+        private void ServerLeaveLitFlareAt(Vector3 place)
+        {
+            if (!IsServer || litFlareSlot.Value < 0) return;
+            int slot = litFlareSlot.Value;
+            double startedAt = litFlareStartedAt.Value;
+            litFlareSlot.Value = -1;
+            litFlareStartedAt.Value = -1d;
+            if (model.IsValidSlot(slot))
+            {
+                int removed = model.TryRemoveAt(slot);
+                slots[slot] = InventoryModel.Empty;
+                if (removed != InventoryModel.Empty) ServerItemRemoved?.Invoke(this, removed);
+            }
+            if (flarePrefab != null && startedAt >= 0d)
+            {
+                var instance = Instantiate(flarePrefab, place, Quaternion.Euler(0f, transform.eulerAngles.y, 90f));
+                instance.Spawn(destroyWithScene: true);
+                if (instance.TryGetComponent(out NetworkFlare flare))
+                    flare.ServerPlaceOnGround(startedAt, place);
+            }
+        }
+
+        [Rpc(SendTo.Everyone)]
+        private void FlareIgniteRpc()
+        {
+            Vector3 at = dropOrigin != null ? dropOrigin.position : transform.position + Vector3.up * 1.4f;
+            AudioSource.PlayClipAtPoint(ProceduralSounds.FlareIgnite, at, 0.85f);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void UseSyringeRpc(int slot, Vector3 direction, RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsIncapacitated || HidingSpot.Of(OwnerClientId) != null) return;
+            Reply(ServerUseSyringe(slot, direction));
+        }
+
+        /// <summary>
+        /// Solo host: inicia la reanimación rápida (1 s) con jeringa sobre un compañero derribado cercano y a la vista.
+        /// La jeringa solo se gasta si completa la reanimación; dos jugadores a la vez solo gastan una.
+        /// </summary>
+        public ItemUseResult ServerUseSyringe(int slot, Vector3 direction)
+        {
+            if (!IsServer || IsIncapacitated || HidingSpot.Of(OwnerClientId) != null || !model.IsValidSlot(slot)) return ItemUseResult.Nothing;
+            int syringeId = model[slot];
+            var item = catalog != null ? catalog.Get(syringeId) : null;
+            if (item == null || item.Kind != ItemKind.Syringe) return ItemUseResult.Nothing;
+            if (!IsFinite(direction) || direction.sqrMagnitude < 0.01f) direction = transform.forward;
+            direction.Normalize();
+
+            var s = SyringeConfig;
+            Vector3 origin = dropOrigin != null ? dropOrigin.position : transform.position + Vector3.up * 1.45f;
+            IRevivable best = null;
+            float bestAngle = s.AimMaxAngle;
+            var all = RevivableRegistry.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var candidate = all[i];
+                if (candidate == null) continue;
+                float dist = Vector3.Distance(transform.position, candidate.Root.position);
+                bool los = HasClearLineOfSight(origin, candidate.Center, candidate.Root);
+                if (!SyringeRules.CanStart(true, IsIncapacitated, HidingSpot.Of(OwnerClientId) != null,
+                        candidate.OwnerId == OwnerClientId, candidate.IsDowned, candidate.IsDead, candidate.IsBeingRevived,
+                        dist, s.Range, los))
+                    continue;
+
+                float angle = Vector3.Angle(direction, candidate.Center - origin);
+                if (angle <= bestAngle)
+                {
+                    bestAngle = angle;
+                    best = candidate;
+                }
+            }
+
+            if (best == null) return ItemUseResult.SyringeNoTarget;
+
+            bool started = best.ServerBeginFastRevive(
+                OwnerClientId,
+                s.ReviveSeconds,
+                canContinue: () => IsSpawned && !IsIncapacitated && HidingSpot.Of(OwnerClientId) == null && ServerHas(syringeId),
+                onCompleted: () =>
+                {
+                    if (ServerTryConsume(syringeId))
+                        SyringeUseRpc(best.Center);
+                });
+            return started ? ItemUseResult.SyringeStarted : ItemUseResult.SyringeNoTarget;
+        }
+
+        private bool HasClearLineOfSight(Vector3 from, Vector3 to, Transform targetRoot)
+        {
+            Vector3 d = to - from;
+            float dist = d.magnitude;
+            if (dist < 0.05f) return true;
+            var hits = Physics.RaycastAll(from, d / dist, dist, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                var t = hits[i].collider.transform;
+                if (t.IsChildOf(transform) || (targetRoot != null && t.IsChildOf(targetRoot))) continue;
+                if (hits[i].collider is CharacterController) continue;
+                return false;
+            }
+            return true;
+        }
+
+        [Rpc(SendTo.Everyone)]
+        private void SyringeUseRpc(Vector3 at) => AudioSource.PlayClipAtPoint(ProceduralSounds.SyringeUse, at, 0.85f);
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void PlaceWedgeRpc(int slot, Vector3 direction, RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsIncapacitated || HidingSpot.Of(OwnerClientId) != null) return;
+            Reply(ServerPlaceWedge(slot, direction));
+        }
+
+        /// <summary>Solo host: coloca una cuña en la puerta de bisagra cerrada a la que apunta el jugador.</summary>
+        public ItemUseResult ServerPlaceWedge(int slot, Vector3 direction)
+        {
+            if (!IsServer || IsIncapacitated || HidingSpot.Of(OwnerClientId) != null || !model.IsValidSlot(slot)) return ItemUseResult.Nothing;
+            int wedgeId = model[slot];
+            var item = catalog != null ? catalog.Get(wedgeId) : null;
+            if (item == null || item.Kind != ItemKind.DoorWedge) return ItemUseResult.Nothing;
+            if (!IsFinite(direction) || direction.sqrMagnitude < 0.01f) direction = transform.forward;
+            direction.Normalize();
+
+            var s = DoorWedgeConfig;
+            Vector3 origin = dropOrigin != null ? dropOrigin.position : transform.position + Vector3.up * 1.45f;
+            float maxDist = s.PlaceRange + NetworkInteractable.ServerSlack;
+            var hits = Physics.RaycastAll(origin, direction, maxDist, ~0, QueryTriggerInteraction.Collide);
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+            NetworkDoor door = null;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (hits[i].collider.transform.IsChildOf(transform)) continue;
+                door = hits[i].collider.GetComponentInParent<NetworkDoor>();
+                if (door != null) break;
+                if (!hits[i].collider.isTrigger) break;
+            }
+
+            if (door == null || door.DistanceFrom(transform.position + Vector3.up * NetworkInteractable.PlayerCenterHeight) > maxDist)
+                return ItemUseResult.WedgeInvalidDoor;
+            if (!door.CanBeWedged) return ItemUseResult.WedgeInvalidDoor;
+            if (!door.ServerPlaceWedge(s.ExtraForceSeconds, s.RemoveSeconds, OwnerClientId))
+                return ItemUseResult.WedgeInvalidDoor;
+
+            model.TryRemoveAt(slot);
+            slots[slot] = InventoryModel.Empty;
+            ServerItemRemoved?.Invoke(this, wedgeId);
+            return ItemUseResult.WedgePlaced;
+        }
+
+        /// <summary>Solo host: devuelve la cuña al jugador tras quitarla de una puerta (o al suelo si tiene el inventario lleno).</summary>
+        public void ServerRecoverWedge(Vector3 fallbackDropPosition)
+        {
+            if (!IsServer || catalog == null) return;
+            int wedgeId = InventoryModel.Empty;
+            for (int i = 1; i <= catalog.Count; i++)
+            {
+                var def = catalog.Get(i);
+                if (def != null && def.Kind == ItemKind.DoorWedge)
+                {
+                    wedgeId = i;
+                    break;
+                }
+            }
+            if (wedgeId == InventoryModel.Empty) return;
+            if (ServerTryAdd(wedgeId) >= 0) return;
+            Vector3 at = Physics.Raycast(fallbackDropPosition + Vector3.up * 0.4f, Vector3.down, out var ground, 3f, ~0, QueryTriggerInteraction.Ignore)
+                ? ground.point
+                : DropPosition();
+            ServerSpawnItemAt(wedgeId, at);
+        }
+
         [Rpc(SendTo.Everyone)]
         private void DartShotRpc(Vector3 origin, Vector3 end, bool struck)
         {
@@ -376,6 +663,13 @@ namespace SomethingWaits.Inventory
             ItemUseResult.DartHit => "Dardo en el blanco",
             ItemUseResult.DartMissed => "El dardo se ha perdido",
             ItemUseResult.DecoyThrown => null,
+            ItemUseResult.FlareLit => null,
+            ItemUseResult.FlareThrown => null,
+            ItemUseResult.FlareAlreadyLit => "Ya tienes una bengala encendida",
+            ItemUseResult.SyringeStarted => "Aplicando adrenalina (1 s)...",
+            ItemUseResult.SyringeNoTarget => "Apunta de cerca a un compañero derribado",
+            ItemUseResult.WedgePlaced => "Cuña colocada",
+            ItemUseResult.WedgeInvalidDoor => "Solo sirve en una puerta de bisagra cerrada",
             _ => null,
         };
 
@@ -477,10 +771,15 @@ namespace SomethingWaits.Inventory
             return true;
         }
 
-        /// <summary>Solo host. Saca el objeto y lo deja en el suelo delante del jugador.</summary>
+        /// <summary>Solo host. Saca el objeto y lo deja en el suelo delante del jugador. Si es una bengala encendida, cae ardiendo.</summary>
         public NetworkPickup ServerDrop(int slot)
         {
             if (!IsServer || !model.IsValidSlot(slot)) return null;
+            if (litFlareSlot.Value == slot)
+            {
+                ServerDropLitFlareIfAny(transform.forward * 1.4f + Vector3.up * 0.4f);
+                return null;
+            }
             int itemId = model[slot];
             if (itemId == InventoryModel.Empty || pickupPrefab == null) return null;
 
@@ -546,5 +845,12 @@ namespace SomethingWaits.Inventory
         DartHit = 9,
         DartMissed = 10,
         DecoyThrown = 11,
+        FlareLit = 12,
+        FlareThrown = 13,
+        FlareAlreadyLit = 14,
+        SyringeStarted = 15,
+        SyringeNoTarget = 16,
+        WedgePlaced = 17,
+        WedgeInvalidDoor = 18,
     }
 }

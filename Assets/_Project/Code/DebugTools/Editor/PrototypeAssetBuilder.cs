@@ -56,6 +56,8 @@ namespace SomethingWaits.DebugTools.Editor
         private static ItemDefinition screwdriverItem, crowbarItem, blackKeyItem, credentialItem, dartGunItem;
         // D-20 (usuario, 2026-12-17).
         private static ItemDefinition blueKeyItem, greenKeyItem, yellowKeyItem, boltCutterItem, vialItem, crankItem, codeNoteItem;
+        // Encargo 011 Fase 2 (usuario, 2026-12-22): bengala, jeringa de adrenalina y cuña para puertas.
+        private static ItemDefinition flareItem, syringeItem, doorWedgeItem;
 
         [MenuItem("SOMETHING WAITS/Prototipo/Regenerar assets")]
         public static void BuildAll()
@@ -128,6 +130,10 @@ namespace SomethingWaits.DebugTools.Editor
             vialItem = WriteItem("Item_Vial", "Vial de muestra", ItemKind.Generic, new Color(0.40f, 0.95f, 0.55f), new Vector3(0.05f, 0.16f, 0.05f), MissionItemRole.Vial);
             crankItem = WriteItem("Item_Manivela", "Manivela", ItemKind.Tool, new Color(0.55f, 0.56f, 0.58f), new Vector3(0.10f, 0.08f, 0.42f), MissionItemRole.Crank);
             codeNoteItem = WriteItem("Item_NotaCodigo", "Nota con un código", ItemKind.Generic, new Color(0.85f, 0.82f, 0.70f), new Vector3(0.16f, 0.02f, 0.22f), MissionItemRole.CodeNote);
+            // Fase 2 (2026-12-22): siempre al final para no cambiar ningún id anterior.
+            flareItem = WriteItem("Item_Bengala", "Bengala de emergencia", ItemKind.Flare, new Color(0.88f, 0.16f, 0.14f), new Vector3(0.05f, 0.30f, 0.05f), MissionItemRole.None);
+            syringeItem = WriteItem("Item_Jeringa", "Jeringa de adrenalina", ItemKind.Syringe, new Color(0.20f, 0.85f, 0.45f), new Vector3(0.04f, 0.18f, 0.04f), MissionItemRole.None);
+            doorWedgeItem = WriteItem("Item_Cuna", "Cuña para puertas", ItemKind.DoorWedge, new Color(0.86f, 0.34f, 0.12f), new Vector3(0.08f, 0.05f, 0.17f), MissionItemRole.None);
 
             var cat = AssetDatabase.LoadAssetAtPath<ItemCatalog>(CatalogPath);
             if (cat == null)
@@ -140,6 +146,7 @@ namespace SomethingWaits.DebugTools.Editor
                 flashlightItem, batteryItem, keyItem, fuseItem,
                 screwdriverItem, crowbarItem, blackKeyItem, credentialItem, dartGunItem, decoyItem,
                 blueKeyItem, greenKeyItem, yellowKeyItem, boltCutterItem, vialItem, crankItem, codeNoteItem,
+                flareItem, syringeItem, doorWedgeItem,
             });
             cat.AssignIds();
             EditorUtility.SetDirty(cat);

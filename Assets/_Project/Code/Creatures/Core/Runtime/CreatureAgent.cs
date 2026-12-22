@@ -243,7 +243,7 @@ namespace SomethingWaits.Creatures.Core
             if (striking) Brain.LatencyGrace = Mathf.Min(definition.MaxLatencyGrace, RoundTrip(Brain.TargetId));
             if (senseTimer >= (striking ? StrikeInterval : SenseInterval) || observed != percepts.Observed)
             {
-                percepts = inDuct.Value ? senses.Blind() : senses.Sense(senseTimer, Brain, HasArrived(senseTimer));
+                percepts = inDuct.Value ? senses.Blind() : senses.Sense(senseTimer, Brain, HasArrived(senseTimer), InWalls);
                 IncidentSignals.NotifyServerCreatureSample(NetworkObjectId, transform.position, percepts.SeesPrey, !inDuct.Value);
                 percepts.Observed = observed;
                 percepts.ObserverDistance = observer;
@@ -572,6 +572,8 @@ namespace SomethingWaits.Creatures.Core
         }
 
         /// <summary>Puertas cerradas: se detiene, las golpea y las fuerza. Es la ventaja de cerrar al huir.</summary>
+        private float forcedWedge;
+
         private bool UpdateDoor(float dt)
         {
             if (InWalls) return false; // pasa por la pared, no por la puerta
@@ -582,6 +584,12 @@ namespace SomethingWaits.Creatures.Core
                 {
                     forcing = null;
                     return false;
+                }
+                // La cuña se puede poner o quitar mientras ya empuja: cuenta la que hay ahora, no la que había al empezar.
+                if (forcedWedge != forcing.WedgeExtraSeconds)
+                {
+                    forceLeft += forcing.WedgeExtraSeconds - forcedWedge;
+                    forcedWedge = forcing.WedgeExtraSeconds;
                 }
                 float before = forceLeft;
                 forceLeft -= dt;
@@ -609,7 +617,8 @@ namespace SomethingWaits.Creatures.Core
                 forcing = door;
                 bool chasing = Brain.State is CreatureState.Chase or CreatureState.Track;
                 // Al retirarse las atraviesa casi sin pararse: no debe quedarse junto a quien acaba de derribar.
-                forceLeft = Brain.State == CreatureState.Retreat ? definition.DoorSecondsRetreating : chasing ? definition.DoorSecondsChasing : definition.DoorSecondsCalm;
+                forceLeft = (Brain.State == CreatureState.Retreat ? definition.DoorSecondsRetreating : chasing ? definition.DoorSecondsChasing : definition.DoorSecondsCalm) + door.WedgeExtraSeconds;
+                forcedWedge = door.WedgeExtraSeconds;
                 DoorHitRpc();
                 return true;
             }

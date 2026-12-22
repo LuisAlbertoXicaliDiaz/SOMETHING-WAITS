@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2551d1bd5e4c03b4d9717b7fa26af611, type: 3}
+  m_Name: SyringeSettings
+  m_EditorClassIdentifier: SomethingWaits.World::SomethingWaits.World.SyringeSettings
+  ReviveSeconds: 1
+  Range: 2.4
+  AimMaxAngle: 50

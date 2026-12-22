@@ -10,7 +10,7 @@ namespace SomethingWaits.Players
     /// Un derribado se arrastra y espera ayuda. En solitario nadie puede darla: se levanta solo una vez (D-18).
     /// </summary>
     [RequireComponent(typeof(PlayerMotor))]
-    public sealed class PlayerVitals : NetworkBehaviour, IVitals, IPrey, IDartTarget
+    public sealed class PlayerVitals : NetworkBehaviour, IVitals, IPrey, IDartTarget, IRevivable
     {
         public const ulong Nobody = ulong.MaxValue;
 
@@ -29,6 +29,9 @@ namespace SomethingWaits.Players
         private Vector3 reviverFrom;
         private bool secondWindUsed;
         private float protectedUntil = float.NegativeInfinity;
+        private float reviveDurationOverride;
+        private Func<bool> reviveCanContinue;
+        private Action reviveOnCompleted;
 
         public event Action ServerDowned;
         public event Action ServerDied;
@@ -64,8 +67,10 @@ namespace SomethingWaits.Players
         public bool WillRecover => life.Value == LifeState.Downed && reviver.Value == OwnerClientId;
         public float ReviveProgress => progress.Value;
 
+        public ulong OwnerId => OwnerClientId;
         public ulong PreyId => OwnerClientId;
         public Transform Root => transform;
+        public Vector3 Center => transform.position + Vector3.up * 0.5f;
         public bool IsHidden => Hiding != null;
         private HidingSpot Hiding => HidingSpot.Of(OwnerClientId);
         public Vector3 Feet => IsHidden ? Hiding.ExitPosition : transform.position;
@@ -92,6 +97,7 @@ namespace SomethingWaits.Players
         public override void OnNetworkSpawn()
         {
             PreyRegistry.Add(this);
+            RevivableRegistry.Add(this);
             DartBodies.Add(this, transform);
             life.OnValueChanged += OnLife;
             if (IsServer) model = new LifeModel(settings.RecoverableDowns, settings.BleedOutSeconds);
@@ -100,6 +106,7 @@ namespace SomethingWaits.Players
         public override void OnNetworkDespawn()
         {
             PreyRegistry.Remove(this);
+            RevivableRegistry.Remove(this);
             DartBodies.Remove(this);
             life.OnValueChanged -= OnLife;
         }
@@ -122,6 +129,9 @@ namespace SomethingWaits.Players
         {
             reviver.Value = Nobody;
             progress.Value = 0f;
+            reviveDurationOverride = 0f;
+            reviveCanContinue = null;
+            reviveOnCompleted = null;
         }
 
         public bool ServerHit(Vector3 from)
@@ -139,9 +149,25 @@ namespace SomethingWaits.Players
         public bool ServerBeginRevive(ulong clientId)
         {
             if (!IsServer || life.Value != LifeState.Downed || IsBeingRevived || clientId == OwnerClientId || !CanRevive(clientId)) return false;
+            reviveDurationOverride = 0f;
+            reviveCanContinue = null;
+            reviveOnCompleted = null;
             progress.Value = 0f;
             reviverFrom = NetworkManager.ConnectedClients[clientId].PlayerObject.transform.position;
             reviver.Value = clientId;
+            return true;
+        }
+
+        /// <summary>Solo host: reanimación rápida (p. ej. jeringa de adrenalina en 1 s) usando el mismo camino y validación.</summary>
+        public bool ServerBeginFastRevive(ulong reviverClientId, float durationSeconds, Func<bool> canContinue, Action onCompleted)
+        {
+            if (!IsServer || life.Value != LifeState.Downed || IsBeingRevived || reviverClientId == OwnerClientId || !CanRevive(reviverClientId)) return false;
+            reviveDurationOverride = Mathf.Max(0.1f, durationSeconds);
+            reviveCanContinue = canContinue;
+            reviveOnCompleted = onCompleted;
+            progress.Value = 0f;
+            reviverFrom = NetworkManager.ConnectedClients[reviverClientId].PlayerObject.transform.position;
+            reviver.Value = reviverClientId;
             return true;
         }
 
@@ -160,7 +186,7 @@ namespace SomethingWaits.Players
             if (!IsSpawned || !IsServer) return;
             if (life.Value != LifeState.Downed) return;
             if (!IsBeingRevived) TrySecondWind();
-            if (IsBeingRevived && !WillRecover && !(CanRevive(reviver.Value) && StandsStill(reviver.Value))) ServerStopRevive();
+            if (IsBeingRevived && !WillRecover && !(CanRevive(reviver.Value) && StandsStill(reviver.Value) && (reviveCanContinue == null || reviveCanContinue()))) ServerStopRevive();
             if (model.Tick(Time.deltaTime, IsBeingRevived))
             {
                 Publish();
@@ -169,13 +195,17 @@ namespace SomethingWaits.Players
             }
             if (!Mathf.Approximately(bleedLeft.Value, Mathf.Ceil(model.BleedLeft))) bleedLeft.Value = Mathf.Ceil(model.BleedLeft);
             if (!IsBeingRevived) return;
-            float value = progress.Value + Time.deltaTime / (WillRecover ? settings.SecondWindSeconds : settings.ReviveSeconds);
+            float duration = WillRecover ? settings.SecondWindSeconds : (reviveDurationOverride > 0f ? reviveDurationOverride : settings.ReviveSeconds);
+            float value = progress.Value + Time.deltaTime / Mathf.Max(0.1f, duration);
             if (value < 1f)
             {
                 progress.Value = value;
                 return;
             }
+            var completed = reviveOnCompleted;
+            reviveOnCompleted = null;
             ServerRecover();
+            completed?.Invoke();
         }
 
         /// <summary>Sin compañeros que puedan ayudar, la primera caída no es el final: se levanta por su cuenta, una sola vez.</summary>
