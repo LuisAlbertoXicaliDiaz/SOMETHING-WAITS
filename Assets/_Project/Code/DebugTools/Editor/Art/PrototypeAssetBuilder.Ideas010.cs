@@ -33,10 +33,10 @@ namespace SomethingWaits.DebugTools.Editor
             // ---- 4 Válvulas de vapor ----
             // 1. Galería de tuberías del Sótano (muro norte, despejado del murete x -0.1..4.1 y de las tuberías verticales)
             BuildSteamValve("Valvula_Vapor_Sotano_Tuberias", B(8.0f, 1.35f, 11.82f), 180f, valveSettings, new Vector3(0f, -0.15f, 2.0f));
-            // 2. Sala de lavado del Bioterio (muro oeste, lejos de las 4 puertas, del escondite en (35.4, 33.4) y del conducto en (22, 34))
-            BuildSteamValve("Valvula_Vapor_Bioterio_Lavado", V(22.18f, 1.35f, 41.2f), 90f, valveSettings, new Vector3(0f, -0.15f, 1.6f));
-            // 3. Pasillo entre Bombas y Muelle (centro del corredor x 30..36, z -8.75..-6.75; 3 m de cada puerta)
-            BuildSteamValve("Valvula_Vapor_Pasillo_Bombas_Muelle", V(33.0f, 1.35f, -6.92f), 180f, valveSettings, new Vector3(0f, -0.15f, 0.85f));
+            // 2. Sala de lavado del Bioterio (muro oeste, lejos de las 4 puertas, de la estantería en z 41.1..43.9, del escondite en (35.4, 33.4) y del conducto en (22, 34))
+            BuildSteamValve("Valvula_Vapor_Bioterio_Lavado", V(22.18f, 1.35f, 40.1f), 90f, valveSettings, new Vector3(0f, -0.15f, 1.6f));
+            // 3. Pasillo entre Bombas y Muelle (centro del corredor x 30..36, z -8.75..-6.75; entre dos arcos, sin tapar el cartel de x = 33)
+            BuildSteamValve("Valvula_Vapor_Pasillo_Bombas_Muelle", V(32.1f, 1.35f, -6.92f), 180f, valveSettings, new Vector3(0f, -0.15f, 0.85f));
             // 4. Galería de la planta alta (muro oeste x = 18.18, lejos de puertas en z = -9, -6, 0.5, 3)
             BuildSteamValve("Valvula_Vapor_PlantaAlta_Galeria", U(18.18f, 1.35f, -2.5f), 90f, valveSettings, new Vector3(0f, -0.15f, 1.8f));
 
@@ -82,9 +82,19 @@ namespace SomethingWaits.DebugTools.Editor
             wheelGo.transform.SetParent(root.transform, false);
             wheelGo.transform.localPosition = V(0f, 0f, 0.25f);
             var wm = new PropMesh();
-            wm.Cylinder(M.MetalRed, V(0f, 0f, -0.02f), V(0f, 0f, 0.02f), 0.18f, 16);
-            wm.Box(M.MetalDark, V(0f, 0f, 0f), V(0.32f, 0.035f, 0.025f), 0.004f);
-            wm.Box(M.MetalDark, V(0f, 0f, 0f), V(0.035f, 0.32f, 0.025f), 0.004f);
+            // Aro, cuatro radios y cubo: un disco macizo parecía un plato.
+            const int Rim = 16;
+            for (int i = 0; i < Rim; i++)
+            {
+                float from = i * Mathf.PI * 2f / Rim, to = (i + 1.15f) * Mathf.PI * 2f / Rim;
+                wm.Cylinder(M.MetalRed, V(Mathf.Cos(from) * 0.165f, Mathf.Sin(from) * 0.165f, 0f), V(Mathf.Cos(to) * 0.165f, Mathf.Sin(to) * 0.165f, 0f), 0.017f, 8);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                float at = (i + 0.5f) * Mathf.PI * 0.5f;
+                wm.Cylinder(M.MetalRed, Vector3.zero, V(Mathf.Cos(at) * 0.16f, Mathf.Sin(at) * 0.16f, 0f), 0.012f, 8);
+            }
+            wm.Cylinder(M.MetalDark, V(0f, 0f, -0.025f), V(0f, 0f, 0.03f), 0.035f, 12);
             wm.Fill(wheelGo, labMeshes);
 
             // Origen de la nube de vapor proyectado hacia el pasillo
