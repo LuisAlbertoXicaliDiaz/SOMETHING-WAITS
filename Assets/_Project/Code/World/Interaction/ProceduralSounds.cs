@@ -32,7 +32,7 @@ namespace SomethingWaits.World
 
         // ---------------- Laboratorio ----------------
         private const float Tau = 2f * Mathf.PI;
-        private static AudioClip doorSwing, doorSlide, consoleBeep, bell, rumble, ambience, clang, powerDown, cctvStatic, tubeBuzz, spark, lampCut, squeak;
+        private static AudioClip doorSwing, doorSlide, consoleBeep, bell, rumble, ambience, clang, powerDown, cctvStatic, tubeBuzz, spark, lampCut, ratClaws;
         private static AudioClip[] steps;
 
         /// <summary>Zumbido grave de energía que cae (cinemática de inicio).</summary>
@@ -73,20 +73,68 @@ namespace SomethingWaits.World
             return click + hum;
         }));
 
-        /// <summary>Chillidos agudos de rata y el roce de sus uñas al escapar.</summary>
-        public static AudioClip Squeak => Ensure(ref squeak, () => Soft("squeak", 0.9f, 0.6f, 9000f, (t, i) =>
+        public const int RatSqueaks = 3;
+        private static readonly AudioClip[] ratSqueaks = new AudioClip[RatSqueaks];
+
+        /// <summary>
+        /// Chillidos de rata: varias voces cortas e irregulares que suben y caen, con armónicos, aspereza de garganta y aire.
+        /// Un tono puro suena a pitido; lo que lo hace animal es que ninguna voz se repite igual.
+        /// </summary>
+        public static AudioClip RatSqueak(int variant)
         {
-            float s = 0f;
-            foreach (float at in new[] { 0.02f, 0.16f, 0.27f })
+            variant = Mathf.Clamp(variant, 0, RatSqueaks - 1);
+            return Ensure(ref ratSqueaks[variant], () => BuildRatSqueak(variant));
+        }
+
+        private static AudioClip BuildRatSqueak(int variant)
+        {
+            var random = new System.Random(911 + variant * 37);
+            float R(float a, float b) => a + (b - a) * (float)random.NextDouble();
+            int count = 4 + variant, main = random.Next(1, count - 1);
+            var at = new float[count];
+            var lasts = new float[count];
+            var low = new float[count];
+            var high = new float[count];
+            var gain = new float[count];
+            var top = new float[count];
+            float end = 0.01f;
+            for (int k = 0; k < count; k++)
             {
-                float u = t - at;
-                if (u < 0f || u > 0.09f) continue;
-                float f = 3400f + 900f * Mathf.Sin(u * 70f);
-                s += Mathf.Sin(2f * Mathf.PI * f * u) * Mathf.Sin(Mathf.PI * u / 0.09f) * 0.6f;
+                bool cry = k == main; // una es el chillido de susto: más larga, alta y rasgada
+                at[k] = end;
+                lasts[k] = cry ? R(0.15f, 0.21f) : R(0.045f, 0.09f);
+                low[k] = R(1500f, 2100f);
+                high[k] = cry ? R(3300f, 3900f) : R(2400f, 3200f);
+                gain[k] = cry ? 1f : R(0.4f, 0.75f);
+                top[k] = R(0.25f, 0.5f);
+                end += lasts[k] + R(0.025f, 0.11f);
             }
-            float claws = Mathf.PerlinNoise(t * 90f, 1.3f) > 0.7f ? Noise(i) * 0.25f : 0f;
-            return s + claws * Mathf.Exp(-t * 2f);
-        }));
+            float phase = 0f, wander = 0f, hiss = 0f;
+            int current = 0;
+            return Soft("rat_squeak_" + variant, end + 0.03f, 0.7f, 13000f, (t, i) =>
+            {
+                while (current < count - 1 && t >= at[current + 1]) current++;
+                float u = (t - at[current]) / lasts[current];
+                float noise = Noise(i);
+                wander += (noise - wander) * 0.012f;
+                float air = noise - hiss;
+                hiss += air * 0.35f;
+                if (u < 0f || u > 1f) return 0f;
+                float bend = u < top[current] ? Mathf.Sin(u / top[current] * Mathf.PI * 0.5f) : Mathf.Cos((u - top[current]) / (1f - top[current]) * Mathf.PI * 0.42f);
+                float f = Mathf.Lerp(low[current], high[current], bend) * (1f + wander * 0.55f + 0.018f * Mathf.Sin(Tau * 38f * t));
+                phase += f / Rate;
+                phase -= Mathf.Floor(phase);
+                float w = Tau * phase;
+                float voice = Mathf.Sin(w) + 0.62f * Mathf.Sin(2f * w + 0.4f) + 0.4f * Mathf.Sin(3f * w + 1.1f) + 0.2f * Mathf.Sin(4f * w) + 0.1f * Mathf.Sin(5f * w + 0.7f);
+                float rasp = 1f - (current == main ? 0.5f : 0.3f) * (0.5f + 0.5f * Mathf.Sin(Tau * 92f * t + wander * 9f));
+                float envelope = Mathf.Clamp01(u * 9f) * Mathf.Pow(1f - u, 0.55f);
+                return (voice * rasp * 0.5f + air * 0.1f) * envelope * gain[current];
+            });
+        }
+
+        /// <summary>Uñas de la rata contra el suelo: dos roces secos muy cortos.</summary>
+        public static AudioClip RatClaws => Ensure(ref ratClaws, () => Soft("rat_claws", 0.05f, 0.6f, 7500f, (t, i) =>
+            Noise(i) * Mathf.Exp(-t * 260f) + (t > 0.017f ? Noise(i + 911) * Mathf.Exp(-(t - 0.017f) * 320f) * 0.7f : 0f), 0.001f));
 
         public static AudioClip DoorSwing => Ensure(ref doorSwing, () => Make("door_swing", 0.75f, (t, i) =>
             Mathf.Sin(Tau * (210f + 60f * Mathf.Sin(t * 9f)) * t) * 0.10f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.6f))

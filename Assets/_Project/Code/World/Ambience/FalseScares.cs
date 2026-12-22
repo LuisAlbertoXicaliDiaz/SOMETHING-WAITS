@@ -22,11 +22,27 @@ namespace SomethingWaits.World
         private const int Solid = ~((1 << 1) | (1 << 2));
         private readonly Camera[] cameras = new Camera[8];
         private float next;
-        private Vector3 ratFrom, ratTo;
-        private float ratT = -1f, ratLength;
+        private readonly RatRun run = new();
+        private RatBody ratBody;
+        private AudioSource claws, ratVoice;
+        private Camera watcher;
+        private float nextSqueak;
 
         /// <summary>Último susto (pruebas): 0 vapor, 1 caída, 2 rata.</summary>
         public int Last { get; private set; } = -1;
+
+        private void Awake()
+        {
+            if (rat == null) return;
+            // La figura de la escena solo presta el material; el cuerpo articulado se monta aquí.
+            var old = rat.GetComponent<MeshRenderer>();
+            foreach (var c in rat.GetComponentsInChildren<Collider>(true)) c.enabled = false; // no debe tapar sus propios rayos
+            if (old == null || old.sharedMaterial == null) return;
+            old.enabled = false;
+            ratBody = new RatBody(rat, old.sharedMaterial);
+        }
+
+        private void OnDestroy() => ratBody?.Dispose();
 
         private void Start()
         {
@@ -108,52 +124,52 @@ namespace SomethingWaits.World
             return true;
         }
 
-        /// <summary>Una rata cruza por delante, de pared a pared, chillando.</summary>
+        /// <summary>Una rata sale de donde no se la ve, pasa por delante corriendo y se esconde.</summary>
         private bool Rat(Transform view)
         {
-            if (rat == null || ratT >= 0f) return false;
-            Vector3 forward = Flat(view.forward), right = Vector3.Cross(Vector3.up, forward);
-            float ahead = Random.Range(2.4f, 4f), side = Random.value < 0.5f ? -1f : 1f;
-            Vector3 mid = view.position + forward * ahead;
-            if (Physics.Raycast(view.position, forward, ahead + 0.5f, Solid, QueryTriggerInteraction.Ignore)) return false;
-            if (!Physics.Raycast(mid, Vector3.down, out var floor, 3f, Solid, QueryTriggerInteraction.Ignore)) return false;
-            Vector3 ground = floor.point + Vector3.up * 0.03f;
-            Vector3 from = Reach(ground, -right * side, 3f), to = Reach(ground, right * side, 3f);
-            if (Vector3.Distance(from, to) < 1.5f) return false;
-            ratFrom = from;
-            ratTo = to;
-            ratLength = Vector3.Distance(from, to);
-            ratT = 0f;
+            if (ratBody == null || !view.TryGetComponent(out Camera eye) || !run.TryStart(eye, ratSpeed)) return false;
+            watcher = eye;
+            nextSqueak = 0f;
+            rat.SetPositionAndRotation(run.Position, run.Rotation);
             rat.gameObject.SetActive(true);
-            rat.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
-            Play(ground, ProceduralSounds.Squeak, 0.8f, Random.Range(0.95f, 1.2f));
             return true;
-        }
-
-        /// <summary>Hasta dónde se puede ir a ras de suelo en esa dirección, sin atravesar nada.</summary>
-        private static Vector3 Reach(Vector3 ground, Vector3 dir, float max)
-        {
-            Vector3 low = ground + Vector3.up * 0.08f;
-            float d = Physics.Raycast(low, dir, out var hit, max, Solid, QueryTriggerInteraction.Ignore) ? hit.distance - 0.15f : max;
-            return ground + dir * Mathf.Max(0f, d);
         }
 
         private void MoveRat()
         {
-            if (ratT < 0f || rat == null) return;
-            ratT += Time.deltaTime * ratSpeed / ratLength;
-            float t = Mathf.Clamp01(ratT);
-            Vector3 p = Vector3.Lerp(ratFrom, ratTo, t);
-            p.y += Mathf.Abs(Mathf.Sin(t * ratLength * 9f)) * 0.012f; // trote
-            rat.position = p;
-            if (ratT < 1f) return;
-            ratT = -1f;
-            rat.gameObject.SetActive(false);
+            if (!run.Running) return;
+            if (watcher == null || !watcher.isActiveAndEnabled) watcher = Calm(out var view) ? view.GetComponent<Camera>() : null;
+            float moved = run.Tick(watcher, Time.deltaTime);
+            rat.SetPositionAndRotation(run.Position, run.Rotation);
+            ratBody.Animate(moved, Time.deltaTime);
+            if (ratVoice != null) ratVoice.transform.position = run.Position; // el chillido va con ella
+            if (!run.Running)
+            {
+                rat.gameObject.SetActive(false);
+                return;
+            }
+            if (ratBody.Stepped) Scratch();
+            if (!run.Seen || Time.time < nextSqueak) return;
+            nextSqueak = Time.time + Random.Range(1.6f, 3f);
+            ratVoice = Play(run.Position, ProceduralSounds.RatSqueak(Random.Range(0, ProceduralSounds.RatSqueaks)), 0.75f, Random.Range(0.94f, 1.08f));
         }
 
-        private void Play(Vector3 at, AudioClip clip, float volume, float pitch, float delay = 0f)
+        private void Scratch()
         {
-            if (voice == null || clip == null) return;
+            if (voice == null) return;
+            if (claws == null)
+            {
+                claws = Instantiate(voice, transform);
+                claws.gameObject.SetActive(true);
+            }
+            claws.transform.position = run.Position;
+            claws.pitch = Random.Range(0.85f, 1.2f);
+            claws.PlayOneShot(ProceduralSounds.RatClaws, Random.Range(0.14f, 0.26f));
+        }
+
+        private AudioSource Play(Vector3 at, AudioClip clip, float volume, float pitch, float delay = 0f)
+        {
+            if (voice == null || clip == null) return null;
             var source = Instantiate(voice, at, Quaternion.identity);
             source.gameObject.SetActive(true);
             source.clip = clip;
@@ -161,6 +177,7 @@ namespace SomethingWaits.World
             source.pitch = pitch;
             source.PlayDelayed(delay);
             Destroy(source.gameObject, clip.length / pitch + delay + 0.2f);
+            return source;
         }
 
         private static Vector3 Flat(Vector3 v)
