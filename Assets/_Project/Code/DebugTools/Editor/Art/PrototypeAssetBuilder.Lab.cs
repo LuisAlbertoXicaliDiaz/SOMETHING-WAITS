@@ -138,6 +138,7 @@ namespace SomethingWaits.DebugTools.Editor
             BuildDock(mission);
             BuildVivarium(mission);
             BuildBasement(mission);
+            BuildIdeas010Devices();
             BuildD20Doors();
             BuildNotes();
             BuildPlans();
