@@ -1,7 +1,7 @@
 # El Residente, versión 2: dentro de la pared
 
 > Estado: el usuario aprobó la **idea** el 2026-12-21 («elijo la B y un rediseño para que se vea más terrorífico»).
-> El resto de esta ficha es **Propuesta** de Claude Code hasta que él la apruebe. No hay código todavía.
+> Ficha completa **aprobada por el usuario** el mismo día. Los valores siguen siendo provisionales hasta probarlos y el aspecto final sale de las láminas que él elija. No hay código todavía.
 
 ## 1. Por qué
 Palabras del usuario: «el Residente ya no me convence, no da miedo». Diagnóstico de Claude: se le ve entero enseguida, su cara
