@@ -146,7 +146,7 @@ namespace SomethingWaits.UI
             SceneManager.LoadScene(scene);
         }
 
-        private MissionStage lastNotifiedStage = MissionStage.Briefing;
+        private int reachedStages; // etapas ya vistas en esta partida: volver atrás (soltar el fusible) no es completar un paso
         private AudioSource uiChimeSource;
         private bool stepCompletedNotice;
 
@@ -157,9 +157,10 @@ namespace SomethingWaits.UI
             bool advanced = stage != MissionStage.Briefing
                 && stage != MissionStage.LayoutError
                 && stage != MissionStage.Failed
-                && lastNotifiedStage != MissionStage.Briefing
-                && stage != lastNotifiedStage;
-            lastNotifiedStage = stage;
+                && reachedStages != 0
+                && (reachedStages & (1 << (int)stage)) == 0;
+            if (stage == MissionStage.Briefing || MissionModel.IsOver(stage)) reachedStages = 0;
+            else reachedStages |= 1 << (int)stage;
             stepCompletedNotice = advanced && !MissionModel.IsOver(stage);
             if (advanced && !MissionModel.IsOver(stage)) PlayStepCompleteChime();
 
@@ -339,7 +340,7 @@ namespace SomethingWaits.UI
                 float bulbY = rect.y + rect.height * 0.258f;
                 float bulbR = HudSkin.S((240f + 36f * Mathf.Sin(t * 2.4f)) * (0.55f + 0.45f * lightPower));
                 HudSkin.GlowRect(new Rect(bulbX - bulbR, bulbY - bulbR, bulbR * 2f, bulbR * 2f),
-                    new Color(1f, 0.64f, 0.24f, (0.28f * lightPower) + 0.08f * Mathf.PerlinNoise(t * 11f, 4.7f)));
+                    new Color(1f, 0.64f, 0.24f, (0.28f * lightPower) + 0.08f * (AccessibilityPreferences.ReduceFlicker ? 0.5f : Mathf.PerlinNoise(t * 11f, 4.7f))));
 
                 // Durante los apagones breves asoma un resplandor rojo de emergencia al fondo del pasillo.
                 float redPulse = 0.07f + 0.05f * Mathf.Sin(t * 1.1f) + glitch * 0.24f;
@@ -412,15 +413,16 @@ namespace SomethingWaits.UI
 
             float x = HudSkin.S(112f), column = HudSkin.S(380f), y = h * 0.16f;
 
+            // El rótulo ya es enorme: no crece con el tamaño de letra, o invadiría los paneles.
             // Título desgastado en Special Elite con parpadeo eléctrico sincronizado con la bombilla del pasillo.
             float titleAlpha = 0.78f + 0.22f * lightPower;
             float jitterX = glitch > 0.35f ? Mathf.Sin(Time.unscaledTime * 110f) * HudSkin.S(2f) : 0f;
             HudSkin.GlowRect(new Rect(x - HudSkin.S(60f), y - HudSkin.S(30f), HudSkin.S(540f), HudSkin.S(210f)),
                 new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.12f * lightPower));
             HudSkin.Shadowed(new Rect(x + jitterX, y, w * 0.55f, HudSkin.S(78f)), "SOMETHING",
-                HudSkin.Label(68f, new Color(0.95f, 0.92f, 0.85f, titleAlpha), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
+                HudSkin.Label(68f / HudSkin.TextScale, new Color(0.95f, 0.92f, 0.85f, titleAlpha), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
             HudSkin.Shadowed(new Rect(x + HudSkin.S(4f) - jitterX, y + HudSkin.S(66f), w * 0.55f, HudSkin.S(78f)), "WAITS",
-                HudSkin.Label(68f, new Color(0.95f, 0.92f, 0.85f, titleAlpha), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
+                HudSkin.Label(68f / HudSkin.TextScale, new Color(0.95f, 0.92f, 0.85f, titleAlpha), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
             HudSkin.FadeRect(new Rect(x + HudSkin.S(4f), y + HudSkin.S(148f), HudSkin.S(150f), 1.5f),
                 new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.70f * titleAlpha));
             HudSkin.Shadowed(new Rect(x + HudSkin.S(4f), y + HudSkin.S(160f), w * 0.45f, HudSkin.S(28f)), "Algo te espera",

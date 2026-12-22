@@ -101,8 +101,9 @@ namespace SomethingWaits.World
                         entries[i] = new SoundSubtitleEntry(text, direction, entries[i].CreatedAt, now + duration);
                         return false;
                     }
-                    entries.RemoveAt(i);
-                    break;
+                    // Se renueva en su sitio: un sonido que se repite (latido, vapor) no va saltando de línea.
+                    entries[i] = new SoundSubtitleEntry(text, direction, now, now + duration);
+                    return true;
                 }
             }
 

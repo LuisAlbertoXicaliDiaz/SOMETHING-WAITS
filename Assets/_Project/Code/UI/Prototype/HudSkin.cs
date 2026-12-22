@@ -615,7 +615,11 @@ namespace SomethingWaits.UI
                 ? TextMuted
                 : Color.Lerp(new Color(Text.r, Text.g, Text.b, 0.76f), new Color(1f, 0.87f, 0.62f, 1f), blend);
             float indent = S(8f + 10f * blend);
-            Shadowed(new Rect(r.x + indent, r.y, r.width - indent, r.height), text, Label(size, c, TextAnchor.MiddleLeft, Weight.Display));
+            // Con letra muy grande, una opción larga encoge lo justo para caber entera (medida con la sangría máxima: no tiembla).
+            var style = Label(size, c, TextAnchor.MiddleLeft, Weight.Display);
+            float wide = MeasureWidth(text, style), roomW = r.width - S(20f);
+            if (wide > roomW) style = Label(size * roomW / wide, c, TextAnchor.MiddleLeft, Weight.Display);
+            Shadowed(new Rect(r.x + indent, r.y, r.width - indent, r.height), text, style);
 
             bool clicked = enabled && GUI.Button(r, GUIContent.none, GUIStyle.none);
             bool submit = (ControlInput.SubmitPressed || (Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter))) && submitFrame != Time.frameCount;

@@ -795,7 +795,7 @@ namespace SomethingWaits.UI
                 var r = Next(42f, interactive: true, description, out int id, out float blend);
                 Name(r, label, blend);
                 var c = Right(r);
-                float textW = HudSkin.S(78f);
+                float textW = HudSkin.TS(78f);
                 var track = new Rect(c.x, c.y, c.width - textW, c.height);
 
                 var shownCol = Color.Lerp(HudSkin.Text, HudSkin.Accent, blend * 0.45f);

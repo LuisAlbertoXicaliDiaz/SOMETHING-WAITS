@@ -67,7 +67,7 @@ namespace SomethingWaits.Players
             bool blocked = !InputEnabled || ControlInput.GameplayBlocked || ControlInput.PausePressed;
             if (cachedFrame == Time.frameCount)
             {
-                if (blocked && (cachedInput.Move != Vector2.zero || cachedInput.Look != Vector2.zero || cachedInput.SprintHeld || cachedInput.CrouchHeld || cachedInput.InteractPressed))
+                if (blocked && (cachedInput.Move != Vector2.zero || cachedInput.Look != Vector2.zero || cachedInput.SprintHeld || cachedInput.CrouchHeld || cachedInput.CrouchPressed || cachedInput.InteractPressed))
                     return Cache(default);
                 return cachedInput;
             }

@@ -23,7 +23,7 @@ namespace SomethingWaits.Players
         private Vector3 feet, feetVelocity;
         private float yaw, yawVelocity, room;
         private Vector3 home;
-        private readonly RaycastHit[] castHits = new RaycastHit[16];
+        private readonly RaycastHit[] castHits = new RaycastHit[64];
         private readonly List<PlayerVitals> aliveBuffer = new();
 
         /// <summary>A quién sigue, o null si todavía no observa o no queda nadie en pie.</summary>

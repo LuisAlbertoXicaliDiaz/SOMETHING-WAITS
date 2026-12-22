@@ -21,6 +21,11 @@ namespace SomethingWaits.World
         private void Update()
         {
             if (sway <= 0f) return;
+            if (AccessibilityPreferences.ReduceCameraMotion)
+            {
+                transform.rotation = start;
+                return;
+            }
             float t = Time.unscaledTime;
             transform.rotation = start * Quaternion.Euler(Mathf.Sin(t * 0.21f) * sway * 0.35f, Mathf.Sin(t * 0.13f) * sway, Mathf.Sin(t * 0.17f + 1f) * sway * 0.15f);
         }

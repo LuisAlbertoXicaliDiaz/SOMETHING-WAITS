@@ -9,6 +9,7 @@ namespace SomethingWaits.Players
     public struct CrouchToggleModel
     {
         public bool IsLatched { get; private set; }
+        private bool sprintBefore;
 
         public void Clear() => IsLatched = false;
 
@@ -22,6 +23,9 @@ namespace SomethingWaits.Players
             bool isHidden,
             bool canStandUp)
         {
+            // Solo levanta EMPEZAR a correr: quien ya corría y pulsa agacharse se agacha, igual que manteniendo la tecla.
+            bool sprintStarted = sprintRequested && !sprintBefore;
+            sprintBefore = sprintRequested && (canStandUp || sprintBefore); // bajo techo queda pendiente: se levanta al salir
             if (!toggleMode)
             {
                 IsLatched = false;
@@ -40,7 +44,7 @@ namespace SomethingWaits.Players
                 else if (canStandUp) IsLatched = false;
             }
 
-            if (sprintRequested && IsLatched && canStandUp)
+            if (sprintStarted && !crouchPressedThisFrame && IsLatched && canStandUp)
             {
                 IsLatched = false;
             }

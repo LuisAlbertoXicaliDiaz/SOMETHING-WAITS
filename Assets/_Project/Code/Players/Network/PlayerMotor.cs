@@ -157,7 +157,7 @@ namespace SomethingWaits.Players
                 frame.CrouchHeld = true;
             }
 
-            bool canStand = CanStandUp();
+            bool canStand = !crouching.Value || CanStandUp();
             bool crouchDesired = isDowned
                 ? true
                 : crouchToggle.Resolve(

@@ -71,6 +71,34 @@ namespace SomethingWaits.Tests.EditMode.Players
         }
 
         [Test]
+        public void TappingCrouchWhileRunningCrouches()
+        {
+            var model = new CrouchToggleModel();
+            model.Resolve(true, false, false, sprintRequested: true, false, false, false, true);
+            Assert.IsTrue(model.Resolve(true, crouchPressedThisFrame: true, false, sprintRequested: true, false, false, false, true), "Corriendo, un toque agacha");
+            Assert.IsTrue(model.Resolve(true, false, false, sprintRequested: true, false, false, false, true), "Seguir con la tecla de correr pulsada no lo levanta");
+            model.Resolve(true, false, false, sprintRequested: false, false, false, false, true);
+            Assert.IsFalse(model.Resolve(true, false, false, sprintRequested: true, false, false, false, true), "Volver a correr sí");
+
+            // Corre bajo techo bajo: se levanta en cuanto cabe.
+            model.Resolve(true, false, false, false, false, false, false, true);
+            Assert.IsTrue(model.Resolve(true, true, false, false, false, false, false, true));
+            Assert.IsTrue(model.Resolve(true, false, false, sprintRequested: true, false, false, false, canStandUp: false));
+            Assert.IsFalse(model.Resolve(true, false, false, sprintRequested: true, false, false, false, canStandUp: true));
+        }
+
+        [Test]
+        public void RepeatedSoundsKeepTheirLine()
+        {
+            var log = new SoundSubtitleLog(maxEntries: 4, defaultDuration: 2.5f, dedupeWindow: 0.8f);
+            log.TryAddLocal("Latido acelerado", 1d);
+            log.TryAddLocal("Puerta abriéndose", 1.1d);
+            log.TryAddLocal("Latido acelerado", 2.2d);
+            Assert.AreEqual("Latido acelerado", log.Entries[0].Text);
+            Assert.AreEqual(2, log.Entries.Count);
+        }
+
+        [Test]
         public void AccessibilityAndControlPreferencesPersistInPlayerPrefs()
         {
             PlayerPreferences.CrouchToggle = true;

@@ -43,7 +43,7 @@ namespace SomethingWaits.World
         private void OnChanged(bool previous, bool current)
         {
             PlaySound(ProceduralSounds.ConsoleBeep);
-            SoundSubtitles.ReportSpatial("Consola activada", transform.position, audioSource != null ? audioSource.maxDistance : 14f);
+            if (current) SoundSubtitles.ReportSpatial("Consola activada", transform.position, audioSource != null ? audioSource.maxDistance : 14f);
             PowerChanged?.Invoke(current);
         }
 

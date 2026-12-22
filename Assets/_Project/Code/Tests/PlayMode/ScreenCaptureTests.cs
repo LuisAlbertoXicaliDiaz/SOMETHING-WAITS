@@ -197,6 +197,86 @@ namespace SomethingWaits.Tests.PlayMode
             }
         }
 
+        /// <summary>Los tres tamaños de letra a 720p y 1080p: HUD, escondite, derribo, menús y resultados. Se miran a mano.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator CaptureTextSizes()
+        {
+            if (Application.isBatchMode) Assert.Ignore("Necesita el editor con ventana.");
+            var before = AccessibilityPreferences.TextSize;
+            bool subtitles = AccessibilityPreferences.SoundSubtitles;
+            IEnumerator Every(string name)
+            {
+                foreach (var (w, h) in new[] { (1280, 720), (1920, 1080) })
+                {
+                    SetGameViewSize(w, h, $"{w}x{h} Preview");
+                    foreach (TextSizeOption size in System.Enum.GetValues(typeof(TextSizeOption)))
+                    {
+                        AccessibilityPreferences.TextSize = size;
+                        yield return Shot($"letra_{name}_{h}_{(int)size}");
+                    }
+                }
+            }
+            try
+            {
+                AccessibilityPreferences.SoundSubtitles = true;
+                yield return WaitGrounded();
+                var menu = Object.FindAnyObjectByType<ConnectionMenu>();
+                var inv = player.GetComponent<PlayerInventory>();
+                var flash = player.GetComponent<PlayerFlashlight>();
+                var vitals = player.GetComponent<PlayerVitals>();
+                inv.ServerTryAdd(3);
+                inv.ServerTryAdd(4);
+                inv.Select(3);
+                if (!flash.IsOn) flash.ServerUse();
+                flash.ServerSetCharge(0.08f);
+                yield return TeleportLocal(new Vector3(2.2f, 0.05f, -26.1f));
+                player.transform.rotation = Quaternion.Euler(0f, 12f, 0f);
+                foreach (string s in new[] { "Puerta abriéndose", "Escape de vapor", "Latido acelerado" }) SoundSubtitles.ReportLocal(s, 60f);
+                player.GetComponent<PlayerInputReader>().Simulated = new PlayerInputFrame { CrouchHeld = true };
+                menu.WakeHudForCapture();
+                yield return Every("hud");
+                player.GetComponent<PlayerInputReader>().Simulated = null;
+
+                var spot = Find<HidingSpot>("Escondite_Taquilla_Pasillo");
+                yield return TeleportLocal(spot.ExitPosition);
+                spot.ServerTryInteract(LocalClientId);
+                yield return new WaitForSeconds(1.2f);
+                yield return Every("escondite");
+                spot.ServerRelease();
+                yield return new WaitForSeconds(0.6f);
+
+                PlayerCameraRig.SetCursorLocked(false);
+                menu.ShowForCapture("Pause");
+                yield return Every("pausa");
+                PlayerCameraRig.SetCursorLocked(true);
+
+                for (int i = 0; i <= vitals.Settings.RecoverableDowns; i++)
+                {
+                    if (i > 0) { vitals.ServerRecover(); yield return new WaitForSeconds(vitals.Settings.ProtectedSeconds + 0.1f); }
+                    vitals.ServerHit(player.transform.position + Vector3.forward);
+                }
+                Assert.IsTrue(vitals.IsDead, "Sin la última caída no hay pantalla de resultado que capturar");
+                yield return new WaitForSeconds(9f);
+                yield return Every("resultado");
+
+                session.Leave();
+                yield return new WaitForSeconds(2.5f);
+                menu = Object.FindAnyObjectByType<ConnectionMenu>();
+                ConnectionMenu.SetPreviewDeviceForCapture(ControlInput.DeviceKind.KeyboardMouse);
+                foreach (string page in new[] { "Main", "Host", "Join", "OptionsGraphics", "OptionsSound", "OptionsControls" })
+                {
+                    menu.ShowForCapture(page);
+                    yield return Every("menu_" + page);
+                }
+            }
+            finally
+            {
+                AccessibilityPreferences.TextSize = before;
+                AccessibilityPreferences.SoundSubtitles = subtitles;
+                ConnectionMenu.SetPreviewDeviceForCapture(null);
+            }
+        }
+
         private static void SetGameView1080p() => SetGameViewSize(1920, 1080, "1920x1080 Preview");
 
         private static void SetGameViewSize(int targetW, int targetH, string label)

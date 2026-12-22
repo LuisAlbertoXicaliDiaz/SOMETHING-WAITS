@@ -223,7 +223,9 @@ namespace SomethingWaits.World
             switch (state)
             {
                 case MotionSensorState.Alarm:
-                    float flash = Mathf.Sin(Time.time * 28f) > 0f ? 1f : 0.15f;
+                    float flash = AccessibilityPreferences.ReduceFlicker
+                        ? 0.75f + 0.25f * Mathf.Sin(Time.time * 2.4f)
+                        : Mathf.Sin(Time.time * 28f) > 0f ? 1f : 0.15f;
                     color = alarmColor;
                     intensity = alarmInt * flash;
                     break;
