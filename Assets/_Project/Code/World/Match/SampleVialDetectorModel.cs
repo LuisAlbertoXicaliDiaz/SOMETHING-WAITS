@@ -160,8 +160,7 @@ namespace SomethingWaits.World
         {
             Entries.Clear();
             StaleIds.Clear();
-            subscribed = false;
-            EnsureSubscribed();
+            subscribed = false; // IncidentSignals también se vacía al arrancar, sin orden fijo: suscribirse aquí podría perderse
         }
 
         public static void EnsureSubscribed()

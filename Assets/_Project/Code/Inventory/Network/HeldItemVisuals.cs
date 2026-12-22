@@ -36,17 +36,18 @@ namespace SomethingWaits.Inventory
         private Transform handVialLiquid;
         private Material handVialLiquidMat;
         private Light handVialLight;
-        private ParticleSystem handVialBubbles;
+        private readonly Transform[] handVialBubbles = new Transform[8];
+        private Material handVialBubbleMat;
         private AudioSource handVialAudio;
         private float handVialSmoothLevel;
+        private float handVialRise;
         private float handVialNextClinkAt;
         private Vector3 handVialBasePos;
         private Quaternion handVialBaseRot;
         private static Material cachedHandSparkMat;
         private static Material cachedHandSmokeMat;
-        private static Material cachedHandBubbleMat;
         private static Material cachedVialLabelMat;
-        private static Texture2D cachedVialLabelTex;
+        private static Material cachedClearMat;
         private static Texture2D cachedSoftParticleTex;
         private Vector3 palmRest;
         private Quaternion palmTurn;
@@ -258,8 +259,8 @@ namespace SomethingWaits.Inventory
                 core.name = "LiquidoVivo";
                 if (core.TryGetComponent(out Collider c)) Destroy(c);
                 core.transform.SetParent(handVialRig.transform, false);
-                core.transform.localPosition = new Vector3(0f, 0.042f, 0f);
-                core.transform.localScale = new Vector3(0.0235f, 0.031f, 0.0235f);
+                core.transform.localPosition = new Vector3(0f, 0.046f, 0f);
+                core.transform.localScale = new Vector3(0.0225f, 0.028f, 0.0225f);
                 var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
                 if (shader != null)
                 {
@@ -285,8 +286,8 @@ namespace SomethingWaits.Inventory
                 handVialAudio.maxDistance = inventory.VialConfig.ClinkAudibleRange;
                 handVialAudio.loop = false;
 
-                handVialBubbles = CreateVialBubbles(handVialRig.transform, EnsureHandBubbleMaterial());
-                CreateVialLabelWrap(handVialRig.transform, EnsureVialLabelMaterial());
+                CreateVialBubbles(handVialRig.transform);
+                CreateVialLabelWrap(handVialRig.transform, EnsureVialLabelMaterial(ClearVialGlass(meshRoot)));
                 handVialBasePos = go.transform.localPosition;
                 handVialBaseRot = go.transform.localRotation;
             }
@@ -313,9 +314,9 @@ namespace SomethingWaits.Inventory
                     : 0.85f + 0.15f * Mathf.Sin(t * 2.8f);
 
             // Lejos (0): verde apagado quieto · Media (1): verde más luminoso con burbujas · Cerca (2): oscuro y agitado.
-            Color calmCol = new Color(0.14f, 0.36f, 0.21f, 1f);
+            Color calmCol = new Color(0.17f, 0.46f, 0.25f, 1f);
             Color medCol = new Color(0.28f, 0.92f, 0.48f, 1f);
-            Color nearCol = new Color(0.04f, 0.14f, 0.08f, 1f);
+            Color nearCol = new Color(0.012f, 0.035f, 0.018f, 1f);
             Color liquidColor = handVialSmoothLevel <= 1f
                 ? Color.Lerp(calmCol, medCol, handVialSmoothLevel)
                 : Color.Lerp(medCol, nearCol, handVialSmoothLevel - 1f);
@@ -341,12 +342,12 @@ namespace SomethingWaits.Inventory
 
             if (handVialLiquid != null)
             {
-                float slosh = level == VialReactionLevel.Agitated ? (calmMotion ? 0.0012f : 0.0034f)
+                float slosh = level == VialReactionLevel.Agitated ? (calmMotion ? 0.0008f : 0.0018f)
                     : level == VialReactionLevel.Stirring ? (calmMotion ? 0.0005f : 0.0012f) : 0f;
                 float freq = level == VialReactionLevel.Agitated ? (calmMotion ? 4f : 22f) : 4.5f;
-                handVialLiquid.localPosition = new Vector3(Mathf.Sin(t * freq) * slosh, 0.042f + Mathf.Cos(t * freq * 0.8f) * slosh * 0.6f, Mathf.Cos(t * freq * 1.15f) * slosh);
+                handVialLiquid.localPosition = new Vector3(Mathf.Sin(t * freq) * slosh, 0.046f + Mathf.Cos(t * freq * 0.8f) * slosh * 0.6f, Mathf.Cos(t * freq * 1.15f) * slosh);
                 float stretch = 1f + Mathf.Sin(t * freq * 1.3f) * (level == VialReactionLevel.Agitated ? 0.09f : level == VialReactionLevel.Stirring ? 0.03f : 0f);
-                handVialLiquid.localScale = new Vector3(0.0235f, 0.031f * stretch, 0.0235f);
+                handVialLiquid.localScale = new Vector3(0.0225f, 0.028f * stretch, 0.0225f);
             }
 
             // Ligero temblor del propio vial en mano al agitarse (cerca).
@@ -363,17 +364,22 @@ namespace SomethingWaits.Inventory
                 go.transform.localRotation = Quaternion.Slerp(go.transform.localRotation, handVialBaseRot, Time.deltaTime * 12f);
             }
 
-            if (handVialBubbles != null)
+            // Burbujas pegadas al cristal que suben a lo largo del tubo: pocas y lentas en «media», muchas y rápidas en «cerca».
+            int bubbles = level == VialReactionLevel.Agitated ? handVialBubbles.Length : level == VialReactionLevel.Stirring ? 4 : 0;
+            float rise = level == VialReactionLevel.Agitated && !calmMotion ? 1.5f : 0.45f;
+            handVialRise += Time.deltaTime * rise;
+            if (handVialBubbleMat != null)
+                handVialBubbleMat.color = level == VialReactionLevel.Agitated ? new Color(0.35f, 0.75f, 0.30f) : new Color(0.80f, 1.6f, 0.95f);
+            for (int i = 0; i < handVialBubbles.Length; i++)
             {
-                bool bubblesOn = level != VialReactionLevel.Calm;
-                var emission = handVialBubbles.emission;
-                emission.rateOverTime = level == VialReactionLevel.Agitated ? 24f : 7f;
-                var main = handVialBubbles.main;
-                main.startSpeed = level == VialReactionLevel.Agitated ? 0.085f : 0.032f;
-                main.startColor = level == VialReactionLevel.Agitated
-                    ? new Color(0.20f, 0.52f, 0.26f, 0.85f)
-                    : new Color(0.55f, 1f, 0.68f, 0.75f);
-                ToggleHandParticles(handVialBubbles, bubblesOn);
+                var bubble = handVialBubbles[i];
+                if (bubble == null) continue;
+                bool on = i < bubbles;
+                if (bubble.gameObject.activeSelf != on) bubble.gameObject.SetActive(on);
+                if (!on) continue;
+                float turn = i * 2.4f, along = Mathf.Repeat(handVialRise * (0.8f + 0.09f * i) + i * 0.37f, 1f);
+                bubble.localPosition = new Vector3(Mathf.Sin(turn) * 0.0120f, Mathf.Lerp(0.018f, 0.070f, along), Mathf.Cos(turn) * 0.0120f);
+                bubble.localScale = Vector3.one * (0.0030f + 0.0006f * (i % 3));
             }
 
             // Tintineo contra el cristal en nivel 2 (no emite estímulos; subtítulo solo para vivos al alcance).
@@ -400,6 +406,21 @@ namespace SomethingWaits.Inventory
             }
         }
 
+        /// <summary>
+        /// El verde fijo del modelo taparía al líquido que reacciona: en la mano se vuelve invisible.
+        /// Devuelve el material de papel del vial.
+        /// </summary>
+        private static Material ClearVialGlass(Transform meshRoot)
+        {
+            if (!meshRoot.TryGetComponent(out Renderer body)) return null;
+            var mats = body.sharedMaterials;
+            var clear = EnsureClearVialMaterial();
+            for (int i = 0; i < mats.Length && clear != null; i++)
+                if (mats[i] != null && mats[i].name is ("GlassGreen" or "GlowGreen")) mats[i] = clear;
+            body.sharedMaterials = mats;
+            return System.Array.Find(mats, m => m != null && m.name == "Paper");
+        }
+
         private static bool LocalPlayerCanReceiveVialSubtitle()
         {
             var nm = Unity.Netcode.NetworkManager.Singleton;
@@ -413,61 +434,47 @@ namespace SomethingWaits.Inventory
             if (handVialRig != null && handVialRig.activeSelf) handVialRig.SetActive(false);
             if (handVialLight != null) handVialLight.enabled = false;
             if (handVialAudio != null && handVialAudio.isPlaying) handVialAudio.Stop();
-            ToggleHandParticles(handVialBubbles, false);
             handVialSmoothLevel = 0f;
         }
 
-        private static ParticleSystem CreateVialBubbles(Transform parent, Material mat)
+        private void CreateVialBubbles(Transform parent)
         {
-            var go = new GameObject("BurbujasVial");
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = new Vector3(0f, 0.016f, 0f);
-            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
-            var ps = go.AddComponent<ParticleSystem>();
-            var main = ps.main;
-            main.playOnAwake = false;
-            main.loop = true;
-            main.simulationSpace = ParticleSystemSimulationSpace.Local;
-            main.startLifetime = 0.72f;
-            main.startSpeed = 0.035f;
-            main.startSize = 0.0042f;
-            main.startColor = new Color(0.55f, 1f, 0.68f, 0.75f);
-            main.gravityModifier = 0f;
-            main.maxParticles = 32;
-
-            var emission = ps.emission;
-            emission.enabled = false;
-            emission.rateOverTime = 7f;
-
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Circle;
-            shape.radius = 0.009f;
-
-            var renderer = go.GetComponent<ParticleSystemRenderer>();
-            if (renderer != null && mat != null)
+            handVialBubbleMat = handVialLiquidMat != null ? new Material(handVialLiquidMat) { name = "HandVialBubble", hideFlags = HideFlags.HideAndDontSave } : null;
+            for (int i = 0; i < handVialBubbles.Length; i++)
             {
-                renderer.sharedMaterial = mat;
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
-                renderer.receiveShadows = false;
+                var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                ball.name = "Burbuja";
+                if (ball.TryGetComponent(out Collider c)) Destroy(c);
+                ball.transform.SetParent(parent, false);
+                var r = ball.GetComponent<Renderer>();
+                if (handVialBubbleMat != null) r.sharedMaterial = handVialBubbleMat;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                ball.SetActive(false);
+                handVialBubbles[i] = ball.transform;
             }
-            return ps;
         }
 
-        private static Material EnsureHandBubbleMaterial()
+        private void OnDestroy()
         {
-            if (cachedHandBubbleMat != null) return cachedHandBubbleMat;
+            if (handVialLiquidMat != null) Destroy(handVialLiquidMat);
+            if (handVialBubbleMat != null) Destroy(handVialBubbleMat);
+        }
+
+        private static Material EnsureClearVialMaterial()
+        {
+            if (cachedClearMat != null) return cachedClearMat;
             var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Universal Render Pipeline/Unlit");
             if (shader == null) return null;
-            var mat = new Material(shader) { name = "HandVialBubble_Runtime", hideFlags = HideFlags.HideAndDontSave };
+            var mat = new Material(shader) { name = "HandVialClear_Runtime", hideFlags = HideFlags.HideAndDontSave };
             mat.SetTexture("_BaseMap", EnsureSoftParticleTexture());
-            mat.SetColor("_BaseColor", new Color(0.65f, 1f, 0.75f, 0.85f));
+            mat.SetColor("_BaseColor", Color.clear);
             mat.SetFloat("_Surface", 1f);
             mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
             mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
             mat.SetFloat("_ZWrite", 0f);
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mat.renderQueue = (int)RenderQueue.Transparent;
-            return cachedHandBubbleMat = mat;
+            return cachedClearMat = mat;
         }
 
         /// <summary>
@@ -477,29 +484,26 @@ namespace SomethingWaits.Inventory
         private static void CreateVialLabelWrap(Transform parent, Material mat)
         {
             if (mat == null) return;
-            const int segs = 20;
-            const float radius = 0.0172f, y0 = 0.044f, y1 = 0.088f;
+            const int segs = 24, repeats = 3; // tres copias alrededor: siempre hay una de cara al jugador
+            const float radius = 0.0172f, y0 = 0.081f, y1 = 0.116f; // en la parte vacía del tubo: no tapa el líquido
             var verts = new Vector3[(segs + 1) * 2];
             var uvs = new Vector2[(segs + 1) * 2];
             var tris = new int[segs * 6];
             for (int i = 0; i <= segs; i++)
             {
-                float u = i / (float)segs;
-                float a = u * Mathf.PI * 2f;
-                float x = Mathf.Sin(a) * radius;
-                float z = Mathf.Cos(a) * radius;
+                float turn = i / (float)segs, a = turn * Mathf.PI * 2f;
+                float x = Mathf.Sin(a) * radius, z = Mathf.Cos(a) * radius;
                 verts[i * 2] = new Vector3(x, y0, z);
                 verts[i * 2 + 1] = new Vector3(x, y1, z);
-                // Dos repeticiones alrededor del tubo para que siempre mire hacia el jugador en mano.
-                float tx = u * 2f;
-                uvs[i * 2] = new Vector2(tx, 0f);
-                uvs[i * 2 + 1] = new Vector2(tx, 1f);
+                // El tubo va tumbado en la mano con el tapón a la izquierda: el texto corre del tapón al fondo.
+                uvs[i * 2] = new Vector2(1f, -turn * repeats);
+                uvs[i * 2 + 1] = new Vector2(0f, -turn * repeats);
             }
             for (int i = 0; i < segs; i++)
             {
                 int b = i * 2, q = i * 6;
-                tris[q] = b; tris[q + 1] = b + 1; tris[q + 2] = b + 2;
-                tris[q + 3] = b + 2; tris[q + 4] = b + 1; tris[q + 5] = b + 3;
+                tris[q] = b; tris[q + 1] = b + 2; tris[q + 2] = b + 1;
+                tris[q + 3] = b + 2; tris[q + 4] = b + 3; tris[q + 5] = b + 1;
             }
             var mesh = new Mesh { name = "VialLabelWrap", hideFlags = HideFlags.HideAndDontSave, vertices = verts, uv = uvs, triangles = tris };
             mesh.RecalculateNormals();
@@ -513,46 +517,37 @@ namespace SomethingWaits.Inventory
             r.receiveShadows = false;
         }
 
-        private static Material EnsureVialLabelMaterial()
+        private static Material EnsureVialLabelMaterial(Material paper)
         {
             if (cachedVialLabelMat != null) return cachedVialLabelMat;
-            const int w = 256, h = 112;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, mipChain: false)
+            if (paper == null) return null;
+            const int size = 192;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: true)
             {
                 name = "VialLabel07_Runtime",
                 hideFlags = HideFlags.HideAndDontSave,
-                filterMode = FilterMode.Point,
+                filterMode = FilterMode.Trilinear,
                 wrapMode = TextureWrapMode.Repeat,
+                anisoLevel = 4,
             };
-            var px = new Color32[w * h];
-            var paper = new Color32(236, 230, 212, 255);
-            var stripe = new Color32(215, 170, 38, 255);
-            var border = new Color32(50, 48, 44, 255);
+            var px = new Color32[size * size];
+            var cream = new Color32(226, 219, 198, 255);
+            var stripe = new Color32(205, 160, 38, 255);
             var ink = new Color32(22, 22, 26, 255);
             var handInk = new Color32(138, 22, 20, 255);
-
-            for (int y = 0; y < h; y++)
-            {
-                Color32 rowCol = y >= h - 18 ? stripe : (y < 4 || y == h - 19 ? border : paper);
-                int row = y * w;
-                for (int x = 0; x < w; x++) px[row + x] = rowCol;
-            }
-
-            // Texto impreso y nota a mano en cursiva roja oscura.
-            PixelFont.DrawText(px, w, h, "MUESTRA 07 · NO AGITAR", 14, h - 28, 1, ink);
-            // Subrayado ligero bajo el encabezado.
-            for (int x = 14; x < w - 14; x++) px[(h - 40) * w + x] = border;
-            PixelFont.DrawText(px, w, h, "no está muerta", 32, 46, 2, handInk, italic: true);
-
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++) px[y * size + x] = y >= size - 14 ? stripe : cream;
+            PixelFont.DrawText(px, size, size, "MUESTRA 07", 12, 148, 3, ink);
+            PixelFont.DrawText(px, size, size, "NO AGITAR", 12, 112, 2, ink);
+            PixelFont.DrawText(px, size, size, "no está muerta", 10, 64, 2, handInk, italic: true);
             tex.SetPixels32(px);
-            tex.Apply(updateMipmaps: false);
-            cachedVialLabelTex = tex;
+            tex.Apply(updateMipmaps: true);
 
-            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Texture");
-            if (shader == null) return null;
-            var mat = new Material(shader) { name = "VialLabel07Mat_Runtime", hideFlags = HideFlags.HideAndDontSave };
+            // Copia del papel del propio vial: recibe la luz de la sala y no brilla a oscuras.
+            var mat = new Material(paper) { name = "VialLabel07Mat_Runtime", hideFlags = HideFlags.HideAndDontSave };
             mat.SetTexture("_BaseMap", tex);
-            mat.mainTexture = tex;
+            mat.SetTextureScale("_BaseMap", Vector2.one);
+            mat.SetColor("_BaseColor", Color.white);
             return cachedVialLabelMat = mat;
         }
 

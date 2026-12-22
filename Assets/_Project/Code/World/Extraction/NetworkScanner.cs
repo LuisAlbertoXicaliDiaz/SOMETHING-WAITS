@@ -113,11 +113,12 @@ namespace SomethingWaits.World
             if (scanLight != null) scanLight.enabled = false;
         }
 
-        private void OnDestroy()
+        public override void OnDestroy()
         {
             if (OpenScreen == this) OpenScreen = null;
             if (displayTex != null) Destroy(displayTex);
             if (displayMat != null) Destroy(displayMat);
+            base.OnDestroy(); // Netcode libera aquí las variables de red
         }
 
         private void OnStateChanged(byte previous, byte current)

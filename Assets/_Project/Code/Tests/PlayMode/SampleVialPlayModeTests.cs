@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using SomethingWaits.Inventory;
@@ -112,6 +113,116 @@ namespace SomethingWaits.Tests.PlayMode
             yield return Frames(4);
             Assert.IsFalse(Inventory.ServerHas(vialId));
             Assert.AreEqual(0, Inventory.ReplicatedVialLevel);
+        }
+
+        /// <summary>Los números de la memoria y del vial salen de sus archivos de ajustes, no de los valores por defecto del código.</summary>
+        [UnityTest]
+        public IEnumerator SettingsAssetsAreLinked()
+        {
+            yield return WaitGrounded();
+            StringAssert.StartsWith("SampleVialSettings", Inventory.VialConfig.name);
+            StringAssert.StartsWith("SampleVialSettings", Mission.Scanner.Config.name);
+        }
+
+        /// <summary>Una criatura de verdad cerca, sin avisos simulados.</summary>
+        [UnityTest]
+        public IEnumerator ARealCreatureStirsTheVial()
+        {
+            yield return WaitGrounded();
+            MatchSetup.SetDifficulty(MatchDifficulty.Normal);
+            Inventory.Select(Inventory.ServerTryAdd(VialItemId()));
+            yield return new WaitForSeconds(2f);
+            Assert.AreEqual(VialReactionLevel.Calm, Inventory.VialLevel, "Sin criaturas, quieto");
+            var spawner = Object.FindAnyObjectByType<SomethingWaits.Creatures.Core.CreatureSpawner>();
+            var agent = spawner.ServerSpawn(player.transform.position + Vector3.forward * 5f, 5, "observador");
+            Assert.IsNotNull(agent);
+            float left = 4f;
+            while (Inventory.VialLevel == VialReactionLevel.Calm && left > 0f) { left -= Time.deltaTime; yield return null; }
+            Assert.AreNotEqual(VialReactionLevel.Calm, Inventory.VialLevel, "La criatura se nota en el vial");
+            agent.NetworkObject.Despawn(true);
+            left = 5f;
+            while (Inventory.VialLevel != VialReactionLevel.Calm && left > 0f) { left -= Time.deltaTime; yield return null; }
+            Assert.AreEqual(VialReactionLevel.Calm, Inventory.VialLevel, "Al irse, se calma");
+        }
+
+        [UnityTest]
+        public IEnumerator CaptureScannerVialAndNotes()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica (-Graphics).");
+            yield return WaitGrounded();
+            yield return RestoreMissionPower();
+            var scanner = Mission.Scanner;
+            scanner.ServerSetLocked(true);
+            var eye = player.GetComponent<SomethingWaits.Players.PlayerCameraRig>().PlayerCamera;
+            var go = new GameObject("Foto");
+            var cam = go.AddComponent<Camera>();
+            cam.CopyFrom(eye);
+            cam.fieldOfView = 60f;
+            cam.enabled = false;
+            var lamp = go.AddComponent<Light>();
+            lamp.type = LightType.Point; lamp.range = 9f; lamp.intensity = 2.5f;
+            var s = scanner.transform;
+            yield return TeleportLocal(new Vector3(24f, 4.05f, 4.4f));
+            yield return Shot(cam, new Vector3(25f, 5.6f, 5f), new Vector3(29f, 4.8f, 9f), "v13_direccion");
+            yield return Shot(cam, new Vector3(27.2f, 5.6f, 6.6f), new Vector3(29.6f, 4.6f, 8.4f), "v13_cadaver");
+            Vector3 near = s.position + s.forward * 0.75f + Vector3.up * 1.5f, face = s.position + Vector3.up * 1.1f;
+            yield return Shot(cam, near, face, "v13_escaner_0");
+            Give();
+            yield return StandBefore(scanner);
+            Assert.AreEqual(InteractionResult.Ok, scanner.ServerTryInteract(LocalClientId));
+            yield return TeleportLocal(new Vector3(24f, 4.05f, 4.4f));
+            yield return new WaitForSeconds(5f);
+            yield return Shot(cam, near, face, "v13_escaner_1");
+            yield return new WaitForSeconds(7f);
+            yield return Shot(cam, near, face, "v13_escaner_2");
+            foreach (var n in new[] { "Nota_Muestras_07", "Nota_Direccion_Muestra07" })
+            {
+                var t = GameObject.Find(n).transform;
+                yield return Shot(cam, t.position + t.forward * 1.6f + Vector3.up * 0.1f, t.position, "v13_" + n);
+            }
+            lamp.enabled = false;
+            yield return TeleportLocal(new Vector3(26f, 4.05f, 5f));
+            Give();
+            Inventory.Select(Enumerable.Range(0, Inventory.Capacity).First(i => Inventory.GetItem(i) == VialItemId()));
+            for (int level = 0; level < 3; level++)
+            {
+                yield return Frames(2);
+                Inventory.ServerSetVialLevelForTests((VialReactionLevel)level);
+                yield return new WaitForSeconds(1.5f);
+                yield return Shot(eye, null, default, "v13_vial_" + level);
+                var vial = GameObject.Find("VialMano_Reaccion").transform;
+                float fov = eye.fieldOfView;
+                eye.fieldOfView = 14f;
+                yield return Shot(eye, eye.transform.position, vial.position + vial.up * 0.05f, "v13_vial_cerca_" + level);
+                eye.fieldOfView = fov;
+            }
+            Object.Destroy(go);
+
+            void Give() => Assert.GreaterOrEqual(Inventory.ServerTryAdd(VialItemId()), 0);
+        }
+
+        private static IEnumerator Shot(Camera cam, Vector3? from, Vector3 at, string file)
+        {
+            var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            yield return null; // en batch no existe el fin de fotograma
+            var rot = cam.transform.rotation;
+            if (from.HasValue)
+            {
+                cam.transform.position = from.Value;
+                cam.transform.rotation = Quaternion.LookRotation(at - from.Value);
+            }
+            cam.targetTexture = rt;
+            cam.Render();
+            cam.targetTexture = null;
+            cam.transform.rotation = rot;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            RenderTexture.active = null;
+            Directory.CreateDirectory("BuildLogs/Captures");
+            File.WriteAllBytes($"BuildLogs/Captures/{file}.png", tex.EncodeToPNG());
+            Object.Destroy(tex);
+            rt.Release();
         }
 
         [UnityTest]

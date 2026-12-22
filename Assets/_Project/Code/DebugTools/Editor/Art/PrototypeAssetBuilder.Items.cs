@@ -164,7 +164,8 @@ namespace SomethingWaits.DebugTools.Editor
             SetHand(boltCutterItem, new Vector3(0.04f, 0.045f, 0.02f), new Vector3(-30f, 24f, 0f), new Vector3(20f, 0f, 0f));
 
             SetModel(vialItem, SaveModel(BuildVialMesh(), "Model_Vial", meshes, new Vector3(0f, 0.021f, 0f), Quaternion.Euler(0f, 20f, 90f), 1.4f), null);
-            SetHeld(vialItem, new Vector3(0f, 0.0f, 0.02f), Vector3.zero, 0.85f);
+            SetHeld(vialItem, new Vector3(-0.022f, 0f, 0.028f), Vector3.zero, 0.85f);
+            SetHand(vialItem, new Vector3(0.06f, 0.1f, 0.06f), new Vector3(-14f, 12f, 0f), Vector3.zero); // alto: hay que verlo reaccionar
 
             SetModel(crankItem, SaveModel(BuildCrankMesh(), "Model_Manivela", meshes, new Vector3(-0.05f, 0.017f, -0.05f), Quaternion.Euler(0f, 25f, 0f), 1.0f), null);
             SetHeld(crankItem, new Vector3(0f, -0.01f, 0.03f), Vector3.zero, 0.8f);

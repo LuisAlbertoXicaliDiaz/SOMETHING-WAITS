@@ -240,6 +240,7 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(inventory, "flares", flareSettings);
                 SetRef(inventory, "syringes", syringeSettings);
                 SetRef(inventory, "doorWedges", wedgeSettings);
+                SetRef(inventory, "sampleVial", GetOrCreate<SampleVialSettings>("Assets/_Project/Data/Items/SampleVialSettings.asset"));
                 PrefabUtility.SaveAsPrefabAsset(player, PlayerPrefabPath);
             }
             finally

@@ -66562,6 +66562,7 @@ MonoBehaviour:
   trigger: {fileID: 1769372966}
   delaySeconds: 25
   difficulty: {fileID: 11400000, guid: f1dca35ffbfb7e144aff14e45e32096d, type: 2}
+  historySettings: {fileID: 11400000, guid: c7b1f0a94d5e4c0f9a3b6e2d81f45a70, type: 2}
   spawnPoints:
   - {fileID: 1278346297}
   - {fileID: 256984327}

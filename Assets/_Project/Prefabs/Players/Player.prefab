@@ -1757,6 +1757,7 @@ MonoBehaviour:
   flares: {fileID: 11400000, guid: 754a37ce1052ac04e8cc5ac06cca6b97, type: 2}
   syringes: {fileID: 11400000, guid: e5fae6918d3994b4fa7761b093d0dd9f, type: 2}
   doorWedges: {fileID: 11400000, guid: 5afdfb66fdbf7ae46b91ae6607f88d48, type: 2}
+  sampleVial: {fileID: 11400000, guid: a225582dadb04ab488fcac912a31697d, type: 2}
   dropDistance: 0.9
   startingItems:
   - {fileID: 11400000, guid: 3a807b8a9c059e4499d2f53140c9a2e1, type: 2}
