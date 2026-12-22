@@ -57,7 +57,7 @@ Hoy se coge, se mete y ya está. Ahora **la muestra está viva y reacciona a lo 
 **En el escáner: análisis**
 - Al meterlo empieza un análisis de **12 s**: zumbido, luz que recorre el tubo y barra en la pantalla. No hace falta quedarse.
 - Hace ruido al empezar y al terminar, como estímulos normales del host y con la fuerza en el ScriptableObject. Que atraiga, pero que no sea una condena.
-- Solo al terminar cuenta como analizado y da paso al ascensor. No se cancela ni se pierde si quien lo puso muere, se desconecta o cambia el anfitrión de vista. Quien se reconecta ve el análisis por donde va.
+- Solo al terminar cuenta como analizado y da paso al ascensor. No se cancela ni se pierde si quien lo puso muere, se aleja o se desconecta. Quien se reconecta ve el análisis por donde va.
 - Se puede analizar antes de encender los generadores, como ahora.
 - `IsScanned`, `IsLocked` y la energía deben seguir siendo coherentes con `LabMission`. Si el objetivo ya es analizar la muestra, durante esos 12 s dice «Espera a que termine el análisis».
 - Pantalla: ámbar en espera, barra durante el análisis y verde al terminar.
