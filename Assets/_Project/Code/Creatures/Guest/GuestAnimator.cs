@@ -18,7 +18,7 @@ namespace SomethingWaits.Creatures.Guest
     /// demasiado, y que a veces cambia de postura a tirones, como si faltaran fotogramas.
     /// </summary>
     [DefaultExecutionOrder(100)]
-    public sealed class GuestAnimator : MonoBehaviour
+    public sealed class GuestAnimator : MonoBehaviour, IPuppetAnimator
     {
         private const float CrawlHipsY = 0.46f, CrawlHipsZ = -0.34f;
         private const float CrawlHipsPitch = 82f, CrawlSpinePitch = 84f, CrawlChestPitch = 82f;
@@ -73,6 +73,17 @@ namespace SomethingWaits.Creatures.Guest
             walk = 0f;
             Aim(1f);
         }
+
+        /// <summary>Copia sin agente de la cinemática final.</summary>
+        public void Puppet(CreatureState state, Vector3 look)
+        {
+            LookAt = look;
+            ReachTarget = state == CreatureState.Chase ? 1f : 0f;
+            SmileTarget = 0.7f;
+            TiltTarget = state == CreatureState.Chase ? 0f : 0.6f;
+        }
+
+        public void PuppetSlam() { }
 
         private void LateUpdate()
         {

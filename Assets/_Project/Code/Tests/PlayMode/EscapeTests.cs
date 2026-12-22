@@ -96,12 +96,15 @@ namespace SomethingWaits.Tests.PlayMode
                     Assert.IsNotNull(cam);
 
                     string id = MatchSetup.Creatures[c].Id;
-                    yield return TakeShot(cam, rt, 6.75f, $"BuildLogs/Captures/p3_{c}_{id}_lunge.png");
-                    yield return TakeShot(cam, rt, 18.8f, $"BuildLogs/Captures/p3_{c}_{id}_pit.png");
+                    yield return TakeShot(cam, rt, 6.0f, $"BuildLogs/Captures/p3_{c}_{id}_run.png");
+                    yield return TakeShot(cam, rt, 6.78f, $"BuildLogs/Captures/p3_{c}_{id}_lunge.png");
+                    yield return TakeShot(cam, rt, 7.28f, $"BuildLogs/Captures/p3_{c}_{id}_slam.png");
+                    yield return TakeShot(cam, rt, 18.7f, $"BuildLogs/Captures/p3_{c}_{id}_pit.png");
 
                     if (c == 0)
                     {
                         yield return TakeShot(cam, rt, 15.2f, "BuildLogs/Captures/p3_shaft.png");
+                        yield return TakeShot(cam, rt, 20.5f, "BuildLogs/Captures/p3_pit_up.png");
                         yield return TakeShot(cam, rt, 32.0f, "BuildLogs/Captures/p3_finale.png");
                     }
                     seq.ServerToggleVote(LocalClientId);
@@ -121,7 +124,10 @@ namespace SomethingWaits.Tests.PlayMode
                     Assert.AreEqual(count, view.Statues, $"Debe haber {count} personajes");
 
                     yield return TakeShot(cam, rt, 10.2f, $"BuildLogs/Captures/p3_p{count}_in.png");
-                    yield return TakeShot(cam, rt, count == 1 ? 28.4f : 27.2f, $"BuildLogs/Captures/p3_p{count}_out.png");
+                    yield return TakeShot(cam, rt, 25.6f, $"BuildLogs/Captures/p3_p{count}_door.png");
+                    AssertApart(view, 0.36f);
+                    yield return TakeShot(cam, rt, count == 1 ? 29.1f : 27.6f, $"BuildLogs/Captures/p3_p{count}_out.png");
+                    AssertApart(view, 0.36f);
 
                     seq.ServerToggleVote(LocalClientId);
                     yield return Frames(2);
@@ -137,10 +143,24 @@ namespace SomethingWaits.Tests.PlayMode
             }
         }
 
+        private static void AssertApart(EscapeCamera view, float min)
+        {
+            var figures = new System.Collections.Generic.List<Transform>();
+            foreach (var t in view.Set.GetComponentsInChildren<Transform>()) if (t.name.StartsWith("Figura_")) figures.Add(t);
+            for (int i = 0; i < figures.Count; i++)
+                for (int j = 0; j < i; j++)
+                    Assert.Greater(Vector3.Distance(figures[i].position, figures[j].position), min, $"{figures[i].name} y {figures[j].name} no se atraviesan");
+        }
+
         private static IEnumerator TakeShot(Camera cam, RenderTexture rt, float at, string file)
         {
+            // Los animadores de las criaturas necesitan ver pasar el tiempo: se reproduce el último trozo.
+            for (float from = Time.time, t = at - 1.6f; t < at; t = at - 1.6f + (Time.time - from))
+            {
+                EscapeCamera.PreviewTime = t;
+                yield return null;
+            }
             EscapeCamera.PreviewTime = at;
-            yield return null;
             yield return null;
             var late = cam.gameObject.AddComponent<RenderAfterPoses>();
             late.Shot = () =>

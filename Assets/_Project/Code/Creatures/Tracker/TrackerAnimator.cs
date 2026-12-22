@@ -19,7 +19,7 @@ namespace SomethingWaits.Creatures.Tracker
     /// igual en suelo, pared o techo.
     /// </summary>
     [DefaultExecutionOrder(100)]
-    public sealed class TrackerAnimator : MonoBehaviour
+    public sealed class TrackerAnimator : MonoBehaviour, IPuppetAnimator
     {
         private const float CrawlCrouch = 0.36f;
         private const float CrawlBodyPitch = 6f, CrawlNeckPitch = 20f, CrawlHeadCounterPitch = -24f;
@@ -82,6 +82,11 @@ namespace SomethingWaits.Creatures.Tracker
 
         /// <summary>Estado a mostrar cuando no hay agente (prueba de escalada, capturas).</summary>
         public void ShowState(CreatureState value) => state = value;
+
+        /// <summary>Copia sin agente de la cinemática final.</summary>
+        public void Puppet(CreatureState value, Vector3 look) => state = value;
+
+        public void PuppetSlam() => OnDoorHit();
 
         private void LateUpdate()
         {

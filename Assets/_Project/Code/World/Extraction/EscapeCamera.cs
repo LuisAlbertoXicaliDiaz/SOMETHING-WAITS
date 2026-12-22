@@ -47,38 +47,12 @@ namespace SomethingWaits.World
         [Tooltip("Orden en que se ocupan los huecos: centro delante primero.")]
         [SerializeField] private int[] slotOrder = { 1, 0, 2, 4, 3, 5 };
 
-        private sealed class ActorRig
-        {
-            public GameObject Root;
-            public Transform Slot;
-            public int SlotIndex;
-            public Transform Hips, Spine, Chest, Neck, Head;
-            public Transform LeftUpperArm, LeftLowerArm, RightUpperArm, RightLowerArm;
-            public Transform LeftUpperLeg, LeftLowerLeg, RightUpperLeg, RightLowerLeg;
-            public Vector3 HipsRest;
-            public Quaternion SpineRest, ChestRest, NeckRest, HeadRest;
-            public Quaternion LUpperArmRest, LLowerArmRest, RUpperArmRest, RLowerArmRest;
-            public Quaternion LUpperLegRest, LLowerLegRest, RUpperLegRest, RLowerLegRest;
-        }
-
-        private sealed class CreatureRig
-        {
-            public Transform Root;
-            public Vector3 RestPos;
-            public Quaternion RestRot;
-            public Transform Hips, Spine, Chest, Neck, Head;
-            public Transform LeftUpperArm, LeftLowerArm, RightUpperArm, RightLowerArm;
-            public Transform LeftUpperLeg, LeftLowerLeg, RightUpperLeg, RightLowerLeg;
-            public Vector3 HipsRest;
-            public Quaternion SpineRest, ChestRest, NeckRest, HeadRest;
-            public Quaternion LUpperArmRest, LLowerArmRest, RUpperArmRest, RLowerArmRest;
-            public Quaternion LUpperLegRest, LLowerLegRest, RUpperLegRest, RLowerLegRest;
-        }
-
         private Camera cam;
-        private readonly List<ActorRig> actors = new();
-        private CreatureRig activeLunger;
-        private CreatureRig activeWatcher;
+        private readonly List<EscapeActor> actors = new();
+        private Transform activeLunger, activeWatcher;
+        private IEscapeFigure lungerFigure, watcherFigure;
+        private Vector3 lungeStart;
+        private Quaternion lungeTurn;
         private byte activeCreatureIndex;
         private int escapedCount;
         private int totalCount;
@@ -117,6 +91,7 @@ namespace SomethingWaits.World
             (0.25f, 0, 0.55f),
             (1.2f, 1, 0.42f),
             (DoorsCloseFrom, 2, 0.78f),
+            (ClawFrom + 0.05f, 3, 0.35f), // la mano contra el canto de las hojas
             (7.25f, 3, 0.95f),
             (9.6f, 3, 0.88f),
             (10.6f, 3, 0.96f),
@@ -249,7 +224,7 @@ namespace SomethingWaits.World
             for (int i = 0; i < templates.Count && i < slots.Length; i++)
             {
                 int slotIdx = slotOrder[Mathf.Min(i, slotOrder.Length - 1)];
-                var actor = BuildActor(templates[i], slots[slotIdx], slotIdx);
+                var actor = EscapeActor.Create(templates[i], slots[slotIdx], i);
                 if (actor != null) actors.Add(actor);
             }
         }
@@ -259,14 +234,18 @@ namespace SomethingWaits.World
             DeactivateAllCreatures();
             Transform l = lungers != null && lungers.Length > 0 ? lungers[Mathf.Clamp(idx, 0, lungers.Length - 1)] : lunger;
             Transform w = watchers != null && watchers.Length > 0 ? watchers[Mathf.Clamp(idx, 0, watchers.Length - 1)] : watcher;
-            activeLunger = l != null ? CaptureCreatureRig(l) : null;
-            activeWatcher = w != null ? CaptureCreatureRig(w) : null;
+            activeLunger = l;
+            activeWatcher = w;
+            lungerFigure = l != null ? l.GetComponent<IEscapeFigure>() : null;
+            watcherFigure = w != null ? w.GetComponent<IEscapeFigure>() : null;
+            if (l == null) return;
+            lungeStart = l.localPosition;
+            lungeTurn = l.localRotation;
         }
 
         private void DeactivateAllCreatures()
         {
-            if (activeLunger != null) RestoreCreatureRig(activeLunger);
-            if (activeWatcher != null) RestoreCreatureRig(activeWatcher);
+            if (activeLunger != null) activeLunger.SetLocalPositionAndRotation(lungeStart, lungeTurn);
             activeLunger = null;
             activeWatcher = null;
             if (lungers != null) foreach (var t in lungers) if (t != null) t.gameObject.SetActive(false);
@@ -275,149 +254,10 @@ namespace SomethingWaits.World
             if (watcher != null) watcher.gameObject.SetActive(false);
         }
 
-        private static ActorRig BuildActor(Transform player, Transform slot, int slotIdx)
-        {
-            var model = player.Find("Character");
-            if (model == null || slot == null) return null;
-            var copy = Instantiate(model.gameObject, slot, false);
-            copy.name = "Figura_" + player.name + "_" + slotIdx;
-            copy.transform.localPosition = Vector3.zero;
-            copy.transform.localRotation = Quaternion.identity;
-            foreach (var b in copy.GetComponentsInChildren<MonoBehaviour>(true)) Destroy(b);
-            var from = model.GetComponentsInChildren<Renderer>(true);
-            var to = copy.GetComponentsInChildren<Renderer>(true);
-            var block = new MaterialPropertyBlock();
-            for (int i = 0; i < to.Length; i++)
-            {
-                if (i < from.Length)
-                {
-                    from[i].GetPropertyBlock(block);
-                    to[i].SetPropertyBlock(block);
-                }
-                to[i].enabled = true;
-                to[i].forceRenderingOff = false;
-                to[i].shadowCastingMode = ShadowCastingMode.On;
-                if (to[i] is SkinnedMeshRenderer skin) skin.updateWhenOffscreen = true;
-            }
-
-            var rig = new ActorRig
-            {
-                Root = copy,
-                Slot = slot,
-                SlotIndex = slotIdx,
-                Hips = FindBone(copy.transform, "Hips"),
-                Spine = FindBone(copy.transform, "Spine"),
-                Chest = FindBone(copy.transform, "Chest"),
-                Neck = FindBone(copy.transform, "Neck"),
-                Head = FindBone(copy.transform, "Head"),
-                LeftUpperArm = FindBone(copy.transform, "LeftUpperArm"),
-                LeftLowerArm = FindBone(copy.transform, "LeftLowerArm"),
-                RightUpperArm = FindBone(copy.transform, "RightUpperArm"),
-                RightLowerArm = FindBone(copy.transform, "RightLowerArm"),
-                LeftUpperLeg = FindBone(copy.transform, "LeftUpperLeg"),
-                LeftLowerLeg = FindBone(copy.transform, "LeftLowerLeg"),
-                RightUpperLeg = FindBone(copy.transform, "RightUpperLeg"),
-                RightLowerLeg = FindBone(copy.transform, "RightLowerLeg"),
-            };
-            if (rig.Hips != null) rig.HipsRest = rig.Hips.localPosition;
-            rig.SpineRest = RestOf(rig.Spine);
-            rig.ChestRest = RestOf(rig.Chest);
-            rig.NeckRest = RestOf(rig.Neck);
-            rig.HeadRest = RestOf(rig.Head);
-            rig.LUpperArmRest = RestOf(rig.LeftUpperArm);
-            rig.LLowerArmRest = RestOf(rig.LeftLowerArm);
-            rig.RUpperArmRest = RestOf(rig.RightUpperArm);
-            rig.RLowerArmRest = RestOf(rig.RightLowerArm);
-            rig.LUpperLegRest = RestOf(rig.LeftUpperLeg);
-            rig.LLowerLegRest = RestOf(rig.LeftLowerLeg);
-            rig.RUpperLegRest = RestOf(rig.RightUpperLeg);
-            rig.RLowerLegRest = RestOf(rig.RightLowerLeg);
-            return rig;
-        }
-
-        private static CreatureRig CaptureCreatureRig(Transform root)
-        {
-            var rig = new CreatureRig
-            {
-                Root = root,
-                RestPos = root.localPosition,
-                RestRot = root.localRotation,
-                Hips = FindBone(root, "Hips", "Pelvis"),
-                Spine = FindBone(root, "Spine"),
-                Chest = FindBone(root, "Chest", "Torso"),
-                Neck = FindBone(root, "Neck"),
-                Head = FindBone(root, "Head"),
-                LeftUpperArm = FindBone(root, "LeftUpperArm", "LeftShoulder", "FrontLeftUpper"),
-                LeftLowerArm = FindBone(root, "LeftLowerArm", "FrontLeftLower"),
-                RightUpperArm = FindBone(root, "RightUpperArm", "RightShoulder", "FrontRightUpper"),
-                RightLowerArm = FindBone(root, "RightLowerArm", "FrontRightLower"),
-                LeftUpperLeg = FindBone(root, "LeftUpperLeg", "BackLeftUpper", "LeftThigh"),
-                LeftLowerLeg = FindBone(root, "LeftLowerLeg", "BackLeftLower", "LeftShin"),
-                RightUpperLeg = FindBone(root, "RightUpperLeg", "BackRightUpper", "RightThigh"),
-                RightLowerLeg = FindBone(root, "RightLowerLeg", "BackRightLower", "RightShin"),
-            };
-            if (rig.Hips != null) rig.HipsRest = rig.Hips.localPosition;
-            rig.SpineRest = RestOf(rig.Spine);
-            rig.ChestRest = RestOf(rig.Chest);
-            rig.NeckRest = RestOf(rig.Neck);
-            rig.HeadRest = RestOf(rig.Head);
-            rig.LUpperArmRest = RestOf(rig.LeftUpperArm);
-            rig.LLowerArmRest = RestOf(rig.LeftLowerArm);
-            rig.RUpperArmRest = RestOf(rig.RightUpperArm);
-            rig.RLowerArmRest = RestOf(rig.RightLowerArm);
-            rig.LUpperLegRest = RestOf(rig.LeftUpperLeg);
-            rig.LLowerLegRest = RestOf(rig.LeftLowerLeg);
-            rig.RUpperLegRest = RestOf(rig.RightUpperLeg);
-            rig.RLowerLegRest = RestOf(rig.RightLowerLeg);
-            return rig;
-        }
-
-        private static void RestoreCreatureRig(CreatureRig rig)
-        {
-            if (rig == null || rig.Root == null) return;
-            rig.Root.localPosition = rig.RestPos;
-            rig.Root.localRotation = rig.RestRot;
-            if (rig.Hips != null) rig.Hips.localPosition = rig.HipsRest;
-            SetRot(rig.Spine, rig.SpineRest);
-            SetRot(rig.Chest, rig.ChestRest);
-            SetRot(rig.Neck, rig.NeckRest);
-            SetRot(rig.Head, rig.HeadRest);
-            SetRot(rig.LeftUpperArm, rig.LUpperArmRest);
-            SetRot(rig.LeftLowerArm, rig.LLowerArmRest);
-            SetRot(rig.RightUpperArm, rig.RUpperArmRest);
-            SetRot(rig.RightLowerArm, rig.RLowerArmRest);
-            SetRot(rig.LeftUpperLeg, rig.LUpperLegRest);
-            SetRot(rig.LeftLowerLeg, rig.LLowerLegRest);
-            SetRot(rig.RightUpperLeg, rig.RUpperLegRest);
-            SetRot(rig.RightLowerLeg, rig.RLowerLegRest);
-        }
-
-        private static Quaternion RestOf(Transform t) => t != null ? t.localRotation : Quaternion.identity;
-        private static void SetRot(Transform t, Quaternion q) { if (t != null) t.localRotation = q; }
-
-        private static Transform FindBone(Transform root, params string[] names)
-        {
-            if (root == null) return null;
-            var all = root.GetComponentsInChildren<Transform>(true);
-            for (int n = 0; n < names.Length; n++)
-            {
-                string key = names[n];
-                for (int i = 0; i < all.Length; i++)
-                    if (all[i].name.Equals(key, System.StringComparison.OrdinalIgnoreCase)) return all[i];
-            }
-            for (int n = 0; n < names.Length; n++)
-            {
-                string key = names[n];
-                for (int i = 0; i < all.Length; i++)
-                    if (all[i].name.IndexOf(key, System.StringComparison.OrdinalIgnoreCase) >= 0) return all[i];
-            }
-            return null;
-        }
-
         /// <summary>Recoge todo el decorado y destruye figuras temporales (llamado al terminar o al omitir por votación).</summary>
         public void Clear()
         {
-            foreach (var a in actors) if (a.Root != null) Destroy(a.Root);
+            foreach (var a in actors) if (a.Root != null) Destroy(a.Root.gameObject);
             actors.Clear();
             DeactivateAllCreatures();
             if (finaleWindowLight != null) finaleWindowLight.enabled = false;
@@ -536,6 +376,15 @@ namespace SomethingWaits.World
                 look = new Vector3(0f, 1.2f, 1.2f);
                 fov = 50f;
             }
+            else if (SeenFromInside(t))
+            {
+                // 2 bis. Un instante por los ojos de quien va delante: la mano entra por la rendija y las hojas la echan.
+                float hand = lungerFigure != null ? Mathf.Clamp(lungerFigure.ShoulderHeight, 0.55f, 1.55f) : 1.3f, u = Mathf.InverseLerp(ClawFrom, ClawTo, t);
+                pos = new Vector3(0.10f, Mathf.Lerp(1.5f, hand + 0.12f, 0.5f), Mathf.Lerp(1.02f, 1.22f, u));
+                look = new Vector3(-0.01f, hand + 0.06f, 0f);
+                fov = 58f;
+                shake = 0.7f;
+            }
             else if (t < InsideAt)
             {
                 // 2. Rellano cerrado (sin vacío azul): puertas cerrándose, criatura corriendo, garra en la rendija y golpe.
@@ -564,27 +413,30 @@ namespace SomethingWaits.World
             }
             else if (t < SurfaceAt)
             {
-                // 5. Desde el fondo del hueco (plano limpio, sin pared tapando): criatura entera mirando subir la cabina.
-                float creatureEyeY = activeCreatureIndex == 3 ? -0.45f : 0.15f; // Trepador más bajo
-                pos = new Vector3(1.12f, -0.78f, 2.52f);
-                look = new Vector3(-0.05f, creatureEyeY + 0.55f, 0.95f);
-                fov = 66f;
+                // 5. Desde un rincón del foso: la criatura de cuerpo entero y, siguiendo su mirada, la cabina que se aleja.
+                float u = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(PitAt + 1.35f, PitAt + 2.65f, t));
+                if (motion < 0.5f) u = t < PitAt + 1.9f ? 0f : 1f; // sin barrido: corte
+                bool low = activeCreatureIndex == 3;
+                pos = new Vector3(1.62f, -1.12f, 2.62f);
+                Vector3 body = new Vector3(-0.55f, low ? -0.85f : -0.30f, 0.45f) - pos, above = new Vector3(0.15f, cabin.localPosition.y, 1.25f) - pos;
+                look = pos + Vector3.Slerp(body.normalized, above.normalized, u * 0.93f);
+                fov = Mathf.Lerp(low ? 52f : 64f, 58f, u);
             }
             else if (t < FinaleAt)
             {
                 // 6. Fuera bajo la lluvia: puertas abren, silencio y el grupo sale andando.
                 float u = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(SurfaceAt, FinaleAt, t));
-                pos = Vector3.Lerp(new Vector3(2.35f, shaftHeight + 1.45f, -7.8f), new Vector3(2.65f, shaftHeight + 1.55f, -9.2f), u);
+                pos = Vector3.Lerp(new Vector3(1.9f, shaftHeight + 1.40f, -6.6f), new Vector3(2.5f, shaftHeight + 1.55f, -8.6f), u);
                 look = Vector3.Lerp(new Vector3(0f, shaftHeight + 1.35f, 0.6f), new Vector3(0f, shaftHeight + 1.25f, -3.2f), Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(WalkOutFrom, FinaleAt, t)));
-                fov = 52f;
+                fov = 42f;
             }
             else
             {
                 // 7. Remate: edificio desde lejos bajo la lluvia; se enciende luz roja en la ventana y algo se mueve detrás.
                 float u = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(FinaleAt, 34f, t));
-                pos = Vector3.Lerp(new Vector3(4.2f, shaftHeight + 3.4f, -18.5f), new Vector3(3.6f, shaftHeight + 4.1f, -16.8f), u);
-                look = new Vector3(1.4f, shaftHeight + 5.5f, 0.5f);
-                fov = 44f;
+                pos = Vector3.Lerp(new Vector3(4.2f, shaftHeight + 2.6f, -17.5f), new Vector3(3.6f, shaftHeight + 3.2f, -15.6f), u);
+                look = new Vector3(1.5f, shaftHeight + Mathf.Lerp(3.9f, 4.7f, u), -0.2f);
+                fov = Mathf.Lerp(42f, 34f, u);
             }
 
             pos = root.TransformPoint(pos);
@@ -597,177 +449,94 @@ namespace SomethingWaits.World
             cam.fieldOfView = fov;
         }
 
+        private static bool SeenFromInside(float t) => t >= ClawFrom - 0.12f && t < ClawTo + 0.03f;
+
+        /// <summary>A qué distancia de las puertas se planta cada una (orden de MatchSetup.Creatures): unas llevan la cabeza muy por delante.</summary>
+        private static readonly float[] StandOff = { 1.12f, 0.85f, 0.80f, 1.15f, 0.95f, 0.95f };
+
+        /// <summary>Corre hacia las puertas, mete el brazo por la rendija, las hojas se lo sacan y las golpea con las dos manos.</summary>
         private void AnimateLunger(float t)
         {
-            if (activeLunger == null || activeLunger.Root == null) return;
+            if (activeLunger == null) return;
             bool show = t >= LungeFrom && t < InsideAt;
-            if (activeLunger.Root.gameObject.activeSelf != show) activeLunger.Root.gameObject.SetActive(show);
+            if (activeLunger.gameObject.activeSelf != show) activeLunger.gameObject.SetActive(show);
             if (!show) return;
 
-            RestoreCreatureRig(activeLunger);
-            float runU = Mathf.Clamp01(Mathf.InverseLerp(LungeFrom, LungeTo, t));
-            Vector3 startPos = activeLunger.RestPos;
-            Vector3 doorPos = new Vector3(0.06f, 0f, -0.78f);
-            Vector3 pushBackPos = new Vector3(0.06f, 0f, -1.05f);
+            float back = StandOff[Mathf.Clamp(activeCreatureIndex, 0, StandOff.Length - 1)];
+            Vector3 atDoor = new Vector3(activeCreatureIndex == 4 ? -0.24f : -0.10f, 0f, -back), away = atDoor + Vector3.back * 0.22f;
+            float run = Mathf.InverseLerp(LungeFrom, ClawFrom, t), reach = Mathf.Sin(Mathf.InverseLerp(ClawFrom - 0.12f, ClawTo, t) * Mathf.PI);
+            float slam = 0f;
+            foreach (float b in Bangs) if (t >= b - 0.14f) slam = Mathf.Max(Mathf.InverseLerp(b - 0.14f, b, t) * Mathf.Exp(-Mathf.Max(0f, t - b) * 1.6f), 0f);
+            Vector3 at = t < ClawFrom ? Vector3.Lerp(lungeStart, atDoor, Mathf.Pow(run, 1.25f)) : Vector3.Lerp(away, atDoor, Mathf.Max(slam, Mathf.InverseLerp(ClawTo, ClawFrom, t)));
+            Quaternion facing = Quaternion.LookRotation(new Vector3(0f, 1f, 0.6f) - new Vector3(lungeStart.x, 1f, lungeStart.z));
+            activeLunger.SetLocalPositionAndRotation(at, Quaternion.Slerp(facing, Quaternion.identity, Mathf.InverseLerp(0.55f, 1f, run)));
+            if (lungerFigure == null) return;
 
-            if (t < ClawFrom)
-            {
-                // Corre hacia las puertas moviendo patas y brazos.
-                activeLunger.Root.localPosition = Vector3.Lerp(startPos, doorPos, runU * runU);
-                activeLunger.Root.localRotation = Quaternion.Slerp(activeLunger.RestRot, Quaternion.Euler(0f, 4f, 0f), runU);
-                float stride = Mathf.Sin((t - LungeFrom) * 16f);
-                if (activeLunger.Hips != null) activeLunger.Hips.localPosition = activeLunger.HipsRest + Vector3.up * (Mathf.Abs(stride) * 0.08f);
-                MulRot(activeLunger.Spine, activeLunger.SpineRest, Quaternion.Euler(18f, 0f, 0f));
-                MulRot(activeLunger.LeftUpperLeg, activeLunger.LUpperLegRest, Quaternion.Euler(stride * 36f, 0f, 0f));
-                MulRot(activeLunger.RightUpperLeg, activeLunger.RUpperLegRest, Quaternion.Euler(-stride * 36f, 0f, 0f));
-                MulRot(activeLunger.LeftLowerLeg, activeLunger.LLowerLegRest, Quaternion.Euler(Mathf.Max(0f, -stride) * 40f, 0f, 0f));
-                MulRot(activeLunger.RightLowerLeg, activeLunger.RLowerLegRest, Quaternion.Euler(Mathf.Max(0f, stride) * 40f, 0f, 0f));
-                MulRot(activeLunger.LeftUpperArm, activeLunger.LUpperArmRest, Quaternion.Euler(-stride * 30f - 18f, 0f, 0f));
-                MulRot(activeLunger.RightUpperArm, activeLunger.RUpperArmRest, Quaternion.Euler(stride * 30f - 18f, 0f, 0f));
-            }
-            else if (t < ClawTo)
-            {
-                // Mete la garra/brazo derecho por la rendija antes de que las puertas la empujen fuera.
-                float u = Mathf.InverseLerp(ClawFrom, ClawTo, t);
-                float reach = Mathf.Sin(u * Mathf.PI); // entra y las puertas la empujan fuera
-                activeLunger.Root.localPosition = Vector3.Lerp(doorPos, new Vector3(0.04f, 0f, -0.58f), reach);
-                activeLunger.Root.localRotation = Quaternion.Euler(0f, -8f * reach, 0f);
-                MulRot(activeLunger.Spine, activeLunger.SpineRest, Quaternion.Euler(24f, 12f * reach, 0f));
-                MulRot(activeLunger.RightUpperArm, activeLunger.RUpperArmRest, Quaternion.Euler(-92f * reach - 20f, -14f * reach, 0f));
-                MulRot(activeLunger.RightLowerArm, activeLunger.RLowerArmRest, Quaternion.Euler(-22f * reach, 0f, 0f));
-                MulRot(activeLunger.LeftUpperArm, activeLunger.LUpperArmRest, Quaternion.Euler(-48f, 12f, 0f));
-            }
-            else
-            {
-                // Golpe contra las puertas ya cerradas.
-                float slam = Mathf.Exp(-Mathf.Max(0f, t - Bangs[0]) * 7f);
-                activeLunger.Root.localPosition = Vector3.Lerp(pushBackPos, doorPos, slam);
-                activeLunger.Root.localRotation = Quaternion.Euler(0f, 2f, 0f);
-                MulRot(activeLunger.Spine, activeLunger.SpineRest, Quaternion.Euler(14f + 16f * slam, 0f, 0f));
-                MulRot(activeLunger.LeftUpperArm, activeLunger.LUpperArmRest, Quaternion.Euler(-75f * slam - 25f, 0f, 0f));
-                MulRot(activeLunger.RightUpperArm, activeLunger.RUpperArmRest, Quaternion.Euler(-75f * slam - 25f, 0f, 0f));
-            }
+            var root = set.transform;
+            float shoulder = Mathf.Clamp(lungerFigure.ShoulderHeight, 0.55f, 1.55f);
+            float door = leftDoor.localPosition.z - 0.27f; // la muñeca: los dedos van por delante
+            Vector3 gap = new Vector3(0.0f, shoulder + 0.02f, 0.24f), rightOn = new Vector3(0.30f, shoulder + 0.12f, door), leftOn = new Vector3(-0.32f, shoulder + 0.16f, door);
+            bool shut = t >= ClawTo;
+            Hand(root.TransformPoint(shut ? rightOn : gap), shut ? slam : reach, out var right);
+            Hand(root.TransformPoint(shut ? leftOn : leftOn + new Vector3(0.04f, 0f, -0.16f)), shut ? slam : reach * 0.9f, out var left);
+            lungerFigure.Show(t < ClawFrom - 0.12f ? EscapeAct.Run : shut ? EscapeAct.Slam : EscapeAct.Reach, root.TransformPoint(new Vector3(0f, 1.45f, 1f)), right, left);
         }
 
+        private static void Hand(Vector3 at, float weight, out Vector4 hand) => hand = new Vector4(at.x, at.y, at.z, Mathf.Clamp01(weight));
+
+        /// <summary>Entera en el foso, siguiendo con la cabeza la cabina que sube.</summary>
         private void AnimateWatcher(float t)
         {
-            if (activeWatcher == null || activeWatcher.Root == null) return;
+            if (activeWatcher == null) return;
             bool show = t >= PitAt && t < SurfaceAt;
-            if (activeWatcher.Root.gameObject.activeSelf != show) activeWatcher.Root.gameObject.SetActive(show);
-            if (!show) return;
-
-            RestoreCreatureRig(activeWatcher);
-            float breathe = Mathf.Sin(t * 2.2f);
-            MulRot(activeWatcher.Chest, activeWatcher.ChestRest, Quaternion.Euler(-10f + breathe * 2.5f, 0f, 0f));
-            MulRot(activeWatcher.Neck, activeWatcher.NeckRest, Quaternion.Euler(-16f, 0f, 0f));
-            MulRot(activeWatcher.Head, activeWatcher.HeadRest, Quaternion.Euler(-26f + breathe * 1.5f, Mathf.Sin(t * 0.9f) * 6f, 0f));
+            if (activeWatcher.gameObject.activeSelf != show) activeWatcher.gameObject.SetActive(show);
+            if (show) watcherFigure?.Show(EscapeAct.Watch, cabin.position + set.transform.TransformVector(new Vector3(0f, 0f, 1.4f)), default, default);
         }
 
+        /// <summary>Sitio final de cada uno en el muelle (x, z), por orden de salida: delante el herido y quien lo sostiene.</summary>
+        private static readonly Vector2[] Dock = { new(0.10f, -4.0f), new(-0.42f, -4.05f), new(1.35f, -4.5f), new(0.75f, -2.7f), new(-1.55f, -3.2f), new(1.75f, -2.9f) };
+
+        /// <summary>
+        /// Dentro respiran, se encogen con cada golpe y se miran. Fuera salen andando: el primero cojea apoyado en el segundo;
+        /// quien sale solo se para y mira atrás. Si falta alguien, el grupo deja su sitio vacío y uno se vuelve hacia la puerta.
+        /// </summary>
         private void AnimateActors(float t, float jolt)
         {
-            bool walkingOut = t >= WalkOutFrom;
-            float walkU = Mathf.Clamp01(Mathf.InverseLerp(WalkOutFrom, WalkOutTo, t));
-            bool hasMissing = totalCount > escapedCount;
-
+            bool missing = totalCount > escapedCount, pair = actors.Count >= 2;
             for (int i = 0; i < actors.Count; i++)
             {
                 var a = actors[i];
                 if (a.Root == null) continue;
-
-                // Reiniciar pose base antes de aplicar el fotograma.
-                a.Root.transform.localPosition = Vector3.zero;
-                a.Root.transform.localRotation = Quaternion.identity;
-                if (a.Hips != null) a.Hips.localPosition = a.HipsRest;
-                SetRot(a.Spine, a.SpineRest);
-                SetRot(a.Chest, a.ChestRest);
-                SetRot(a.Neck, a.NeckRest);
-                SetRot(a.Head, a.HeadRest);
-                SetRot(a.LeftUpperArm, a.LUpperArmRest);
-                SetRot(a.LeftLowerArm, a.LLowerArmRest);
-                SetRot(a.RightUpperArm, a.RUpperArmRest);
-                SetRot(a.RightLowerArm, a.RLowerArmRest);
-                SetRot(a.LeftUpperLeg, a.LUpperLegRest);
-                SetRot(a.LeftLowerLeg, a.LLowerLegRest);
-                SetRot(a.RightUpperLeg, a.RUpperLegRest);
-                SetRot(a.RightLowerLeg, a.RLowerLegRest);
-
-                float phase = i * 1.37f;
-                float breathe = Mathf.Sin(t * 2.4f + phase);
-
-                if (!walkingOut)
+                bool visible = !SeenFromInside(t);
+                if (a.Root.gameObject.activeSelf != visible) a.Root.gameObject.SetActive(visible);
+                a.Root.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                if (t < WalkOutFrom)
                 {
-                    // Dentro de la cabina: respiran, se sobresaltan con cada golpe y se miran entre ellos.
-                    float flinch = jolt;
-                    MulRot(a.Chest, a.ChestRest, Quaternion.Euler(breathe * 2.2f - flinch * 9f, 0f, 0f));
-                    float glance = actors.Count > 1 ? Mathf.Sin(t * 0.85f + phase) * 22f * (1f - flinch) : 0f;
-                    MulRot(a.Head, a.HeadRest, Quaternion.Euler(-flinch * 7f, glance, 0f));
-                    MulRot(a.LeftUpperArm, a.LUpperArmRest, Quaternion.Euler(-flinch * 22f, 0f, flinch * 10f));
-                    MulRot(a.RightUpperArm, a.RUpperArmRest, Quaternion.Euler(-flinch * 22f, 0f, -flinch * 10f));
+                    a.Stand(t, jolt, pair ? Mathf.Sin(t * 0.85f + i * 1.37f) * 34f : Mathf.Sin(t * 0.6f) * 9f);
                     continue;
                 }
 
-                // Fuera en la lluvia: la fila delantera sale primero, se estrecha al cruzar el umbral y se abre en el muelle (sin rozar marco ni solaparse con 6).
-                bool backRow = a.SlotIndex >= 3;
-                float delay = (backRow ? 0.65f : 0f) + (a.SlotIndex % 3) * 0.12f;
-                float myWalk = Mathf.Clamp01(Mathf.InverseLerp(WalkOutFrom + delay, WalkOutTo, t));
-
-                // Si faltó alguien y son 2+, desplazamos ligeramente la formación lateral para que quede un hueco visible.
-                float lateralGap = hasMissing && i == 0 ? -0.35f : 0f;
-                // Si salieron ≥2, actor 0 y actor 1 caminan juntos (actor 1 ayuda a actor 0).
-                bool beingHelped = actors.Count >= 2 && i == 0;
-                bool helping = actors.Count >= 2 && i == 1;
-                float distance = beingHelped || helping ? 4.4f * myWalk : 4.8f * myWalk;
-
-                // En el umbral (distance cerca de 1..2 m) cerramos un poco los laterales; al salir al muelle los abrimos.
-                float slotX = a.Slot != null ? a.Slot.localPosition.x : 0f;
-                float doorPass = Mathf.Exp(-Mathf.Pow((distance - 1.25f) * 1.2f, 2f));
-                float spreadOut = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2.0f, 4.2f, distance));
-                float xAdjust = -slotX * 0.24f * doorPass + slotX * 0.28f * spreadOut;
-
-                Vector3 slotOffset = new Vector3(lateralGap - xAdjust, 0f, distance);
-                if (helping) slotOffset.x += 0.34f * Mathf.SmoothStep(0f, 1f, myWalk * 2f); // se acerca al hombro del compañero
-                a.Root.transform.localPosition = slotOffset;
-
-                // Solo: al salir se frena al final y mira atrás hacia el ascensor.
-                bool soloLookBack = actors.Count == 1 && t > WalkOutFrom + 2.4f;
-                float lookBack = soloLookBack ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(WalkOutFrom + 2.4f, WalkOutFrom + 3.8f, t)) : 0f;
-                float strideAmp = soloLookBack ? (1f - lookBack) : (myWalk > 0.01f && myWalk < 0.99f ? 1f : 0f);
-                float stride = Mathf.Sin((t - WalkOutFrom) * 6.4f + phase) * strideAmp;
-
-                if (a.Hips != null) a.Hips.localPosition = a.HipsRest + Vector3.up * (Mathf.Abs(stride) * 0.045f);
-                MulRot(a.LeftUpperLeg, a.LUpperLegRest, Quaternion.Euler(stride * 24f, 0f, 0f));
-                MulRot(a.RightUpperLeg, a.RUpperLegRest, Quaternion.Euler(-stride * 24f, 0f, 0f));
-                MulRot(a.LeftLowerLeg, a.LLowerLegRest, Quaternion.Euler(Mathf.Max(0f, -stride) * 26f, 0f, 0f));
-                MulRot(a.RightLowerLeg, a.RLowerLegRest, Quaternion.Euler(Mathf.Max(0f, stride) * 26f, 0f, 0f));
-
-                if (beingHelped)
-                {
-                    MulRot(a.Spine, a.SpineRest, Quaternion.Euler(10f, 0f, -8f));
-                    MulRot(a.LeftUpperArm, a.LUpperArmRest, Quaternion.Euler(-38f, 0f, 28f));
-                }
-                else if (helping)
-                {
-                    MulRot(a.Spine, a.SpineRest, Quaternion.Euler(6f, 0f, 6f));
-                    MulRot(a.RightUpperArm, a.RUpperArmRest, Quaternion.Euler(-46f, 0f, -32f));
-                    MulRot(a.RightLowerArm, a.RLowerArmRest, Quaternion.Euler(-25f, 0f, 0f));
-                }
-                else
-                {
-                    MulRot(a.LeftUpperArm, a.LUpperArmRest, Quaternion.Euler(-stride * 18f, 0f, 0f));
-                    MulRot(a.RightUpperArm, a.RUpperArmRest, Quaternion.Euler(stride * 18f, 0f, 0f));
-                }
-
-                if (soloLookBack)
-                {
-                    MulRot(a.Chest, a.ChestRest, Quaternion.Euler(0f, 45f * lookBack, 0f));
-                    MulRot(a.Head, a.HeadRest, Quaternion.Euler(0f, 75f * lookBack, 0f));
-                }
+                Vector3 slot = a.Slot.localPosition;
+                Vector2 end = Dock[Mathf.Min(i, Dock.Length - 1)];
+                if (missing && pair) end.x += i < 2 ? -0.55f : 0.35f; // el sitio de quien falta
+                bool backRow = slot.z > 1.3f, solo = actors.Count == 1;
+                float from = WalkOutFrom + (backRow ? 1.05f : 0f) + (i > 1 ? 0.10f * i : 0f), until = solo ? WalkOutTo - 1.7f : WalkOutTo;
+                float walkedOut = slot.z - end.y, u = Mathf.InverseLerp(from, until, t);
+                float z = slot.z - walkedOut * u;
+                // Por la puerta van algo más juntos; una vez fuera, cada uno a su sitio.
+                float x = z > -0.4f ? Mathf.Lerp(slot.x, slot.x * 0.74f, Mathf.InverseLerp(slot.z, -0.1f, z)) : Mathf.Lerp(slot.x * 0.74f, end.x, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.4f, end.y, z)));
+                float moving = Mathf.Clamp01((t - from) * 4f) * Mathf.Clamp01((until - t) * 3f + (u < 1f ? 0.15f : 0f)), limp = pair && i == 0 ? 1f : 0f;
+                float turn = solo ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(until + 0.15f, until + 1.1f, t)) : 0f;
+                bool looksBack = missing && pair && i == actors.Count - 1;
+                float head = solo ? 48f * turn : looksBack ? 62f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(WalkOutTo - 1.8f, WalkOutTo - 0.8f, t)) : 0f;
+                a.Root.SetPositionAndRotation(cabin.TransformPoint(new Vector3(x, 0f, z)), cabin.rotation * Quaternion.Euler(0f, 180f + 100f * turn, 0f));
+                a.Walk(t, walkedOut * u, moving, limp, head);
             }
-        }
-
-        private static void MulRot(Transform t, Quaternion rest, Quaternion delta)
-        {
-            if (t != null) t.localRotation = rest * delta;
+            if (!pair || t < WalkOutFrom || actors[0].Root == null || actors[1].Root == null) return;
+            // El brazo derecho del herido por los hombros del otro, que lo agarra por la cintura.
+            float close = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.95f, 0.62f, Vector3.Distance(actors[0].Root.position, actors[1].Root.position)));
+            actors[0].Hold(1, actors[1].Shoulder(1) + Vector3.up * 0.09f, close);
+            actors[1].Hold(0, Vector3.Lerp(actors[0].Root.position + Vector3.up * 1.02f, actors[0].Chest, 0.2f) - actors[1].Root.forward * 0.14f, close);
         }
 
         private static Transform ScannerAnchor()

@@ -18,7 +18,7 @@ namespace SomethingWaits.Creatures.Observer
     /// Solo los ojos siguen a quien mira, cada uno por su cuenta. Entre mirada y mirada cambia de postura.
     /// </summary>
     [DefaultExecutionOrder(100)]
-    public sealed class ObserverAnimator : MonoBehaviour
+    public sealed class ObserverAnimator : MonoBehaviour, IPuppetAnimator
     {
         private const int Eyes = (int)ObserverBone.RightFoot + 1;
         private const float CrawlHipsY = 0.48f, CrawlHipsZ = -0.38f;
@@ -70,6 +70,14 @@ namespace SomethingWaits.Creatures.Observer
             open = OpenFor(state);
             lastPosition = root.position;
         }
+
+        /// <summary>Copia sin agente de la cinemática final.</summary>
+        public void Puppet(CreatureState state, Vector3 look)
+        {
+            if (forced != state) Show(state, 1f, 0);
+        }
+
+        public void PuppetSlam() { }
 
         /// <summary>0 cerrada, 1 abierta del todo: las dos mitades de la cara se separan como postigos.</summary>
         public void OpenFace(float amount)

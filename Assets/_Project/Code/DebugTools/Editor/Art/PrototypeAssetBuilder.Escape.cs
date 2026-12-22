@@ -107,13 +107,17 @@ namespace SomethingWaits.DebugTools.Editor
             m.Box(M.WallConcrete, new Vector3(0f, EscapeShaft + 6.6f, 2.4f), new Vector3(4.6f, 4.4f, 5.2f), 0.02f);
             m.Box(M.MetalDark, new Vector3(0f, EscapeShaft + 8.95f, 2.4f), new Vector3(16.8f, 0.35f, 5.5f), 0.02f); // cornisa
             // Ventanas oscuras de la planta superior (la derecha-centro será la ventana roja del remate).
-            foreach (float wx in new[] { -5.2f, -2.6f, 0f, 5.2f })
+            foreach (float wx in new[] { -5.2f, -2.6f, 0f, 2.6f, 5.2f })
             {
-                m.Box(M.MetalDark, new Vector3(wx, EscapeShaft + 6.2f, -0.22f), new Vector3(1.55f, 1.35f, 0.12f), 0.01f);
-                m.Box(M.Rubber, new Vector3(wx, EscapeShaft + 6.2f, -0.24f), new Vector3(1.36f, 1.15f, 0.04f), 0f);
+                // El marco son cuatro listones: si fuera una caja entera taparía el cristal.
+                float wy = EscapeShaft + 6.2f;
+                m.Box(M.Rubber, new Vector3(wx, wy, -0.21f), new Vector3(1.40f, 1.20f, 0.04f), 0f);
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    m.Box(M.MetalDark, new Vector3(wx + s * 0.73f, wy, -0.28f), new Vector3(0.10f, 1.40f, 0.18f), 0.01f);
+                    m.Box(M.MetalDark, new Vector3(wx, wy + s * 0.64f, -0.28f), new Vector3(1.56f, 0.12f, 0.18f), 0.01f);
+                }
             }
-            // Marco de la ventana del remate en x = +2.6, y = EscapeShaft + 6.2.
-            m.Box(M.MetalDark, new Vector3(2.6f, EscapeShaft + 6.2f, -0.22f), new Vector3(1.62f, 1.42f, 0.14f), 0.01f);
             // Antena y piloto en la azotea.
             m.Cylinder(M.MetalGrey, new Vector3(-4.5f, EscapeShaft + 9.0f, 2.0f), new Vector3(-4.5f, EscapeShaft + 12.2f, 2.0f), 0.06f, 8);
             m.Sphere(M.GlowRed, new Vector3(-4.5f, EscapeShaft + 12.3f, 2.0f), 0.10f, 10);
@@ -156,7 +160,7 @@ namespace SomethingWaits.DebugTools.Editor
             finaleWindowGo.name = "Ventana_Remate";
             Object.DestroyImmediate(finaleWindowGo.GetComponent<Collider>());
             finaleWindowGo.transform.SetParent(t, false);
-            finaleWindowGo.transform.localPosition = new Vector3(2.6f, EscapeShaft + 6.2f, -0.25f);
+            finaleWindowGo.transform.localPosition = new Vector3(2.6f, EscapeShaft + 6.2f, -0.245f);
             finaleWindowGo.transform.localScale = new Vector3(1.38f, 1.18f, 0.03f);
             var finaleWindowPane = finaleWindowGo.GetComponent<Renderer>();
             finaleWindowPane.sharedMaterial = M.GlowRed;
@@ -165,16 +169,19 @@ namespace SomethingWaits.DebugTools.Editor
 
             var finaleSilGo = new GameObject("Silueta_Ventana");
             finaleSilGo.transform.SetParent(t, false);
-            finaleSilGo.transform.localPosition = new Vector3(2.25f, EscapeShaft + 5.75f, -0.28f);
+            finaleSilGo.transform.localPosition = new Vector3(2.35f, EscapeShaft + 5.62f, -0.29f);
+            finaleSilGo.transform.localScale = new Vector3(1f, 1f, 0.12f); // recorte plano entre el cristal y el marco
             var silMesh = new PropMesh();
-            silMesh.Sphere(M.Rubber, new Vector3(0f, 0.62f, 0f), 0.15f, 12); // cabeza
-            silMesh.Cylinder(M.Rubber, new Vector3(0f, 0.44f, 0f), new Vector3(0f, 0.54f, 0f), 0.06f, 8); // cuello
-            silMesh.Box(M.Rubber, new Vector3(0f, 0.22f, 0f), new Vector3(0.46f, 0.46f, 0.08f), 0.04f); // hombros y torso
+            silMesh.Sphere(M.Rubber, new Vector3(0.03f, 0.74f, 0f), 0.115f, 16); // cabeza, algo ladeada
+            silMesh.Sphere(M.Rubber, new Vector3(0.02f, 0.66f, 0f), 0.085f, 14); // mandíbula
+            silMesh.Cylinder(M.Rubber, new Vector3(0f, 0.40f, 0f), new Vector3(0.02f, 0.64f, 0f), 0.05f, 10); // cuello largo
+            foreach (float s in new[] { -1f, 1f }) silMesh.Sphere(M.Rubber, new Vector3(s * 0.17f, 0.36f, 0f), 0.10f, 14); // hombros
+            silMesh.Box(M.Rubber, new Vector3(0f, 0.20f, 0f), new Vector3(0.44f, 0.40f, 0.2f), 0.09f);
             silMesh.Build("Silueta_Malla", finaleSilGo.transform, labMeshes, isStatic: false);
             foreach (var sr in finaleSilGo.GetComponentsInChildren<Renderer>()) sr.shadowCastingMode = ShadowCastingMode.Off;
             finaleSilGo.SetActive(false);
 
-            var finaleWindowLight = PointLight(t, new Vector3(2.6f, EscapeShaft + 6.2f, -1.1f), new Color(1f, 0.14f, 0.10f), 4.5f, 9f);
+            var finaleWindowLight = PointLight(t, new Vector3(2.6f, EscapeShaft + 5.2f, -1.3f), new Color(1f, 0.14f, 0.10f), 3.2f, 7f);
             finaleWindowLight.name = "Luz_Ventana_Remate";
             finaleWindowLight.enabled = false;
 
@@ -197,6 +204,8 @@ namespace SomethingWaits.DebugTools.Editor
 
             foreach (var (x, z) in new[] { (-6.5f, -6.1f), (6.5f, -7.1f), (-7.5f, -14.1f), (7.5f, -14.1f) })
                 PointLight(t, new Vector3(x, EscapeShaft + 4.9f, z), new Color(1f, 0.66f, 0.34f), 7.5f, 22f).name = "Farola";
+            // Luz de frente: sin ella se les ve la espalda iluminada y la cara negra.
+            PointLight(t, new Vector3(3.4f, EscapeShaft + 3.6f, -7.6f), new Color(0.86f, 0.90f, 1f), 30f, 16f).name = "Clave_Exterior";
             // Contraluz suave y relleno de cielo para recortar claramente las siluetas al salir a la lluvia.
             PointLight(t, new Vector3(0f, EscapeShaft + 6.5f, -5.5f), new Color(0.55f, 0.66f, 0.86f), 4.2f, 26f).name = "Relleno_Exterior";
             PointLight(t, new Vector3(0f, EscapeShaft + 14f, -16f), new Color(0.48f, 0.58f, 0.78f), 2.8f, 48f).name = "Cielo";
@@ -274,10 +283,12 @@ namespace SomethingWaits.DebugTools.Editor
             {
                 string id = MatchSetup.Creatures[i].Id;
                 var l = CreatureModelFromPrefab(EscapeCreaturePrefabs[i], $"Criatura_Lanzandose_{id}", t, new Vector3(-1.85f, 0f, -4.2f), Quaternion.Euler(0f, 24f, 0f));
+                MakePuppet(EscapeCreaturePrefabs[i], l);
                 l.gameObject.SetActive(false);
                 lungers[i] = l;
 
-                var w = CreatureModelFromPrefab(EscapeCreaturePrefabs[i], $"Criatura_Fondo_{id}", t, new Vector3(0f, bottom + 0.06f, 0.95f), Quaternion.Euler(0f, 18f, 0f));
+                var w = CreatureModelFromPrefab(EscapeCreaturePrefabs[i], $"Criatura_Fondo_{id}", t, new Vector3(-0.55f, bottom + 0.06f, 0.45f), Quaternion.Euler(0f, 38f, 0f));
+                MakePuppet(EscapeCreaturePrefabs[i], w);
                 w.gameObject.SetActive(false);
                 watchers[i] = w;
             }
@@ -353,6 +364,32 @@ namespace SomethingWaits.DebugTools.Editor
                 if (r is SkinnedMeshRenderer s) s.updateWhenOffscreen = true;
             }
             return go;
+        }
+
+        /// <summary>Pone en la copia el mismo animador que lleva el prefab, sobre los huesos de la copia y sin agente.</summary>
+        private static void MakePuppet(string prefabPath, Transform copy)
+        {
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            var source = prefab != null ? prefab.GetComponent<Creatures.Core.IPuppetAnimator>() as MonoBehaviour : null;
+            if (source == null)
+            {
+                Debug.LogError($"[PrototypeAssetBuilder] {prefabPath} no tiene animador para la cinemática.");
+                return;
+            }
+            var byName = new Dictionary<string, Transform>();
+            foreach (var bone in copy.GetComponentsInChildren<Transform>(true)) byName.TryAdd(bone.name, bone);
+            var bones = new UnityEditor.SerializedObject(source).FindProperty("bones");
+            var mine = new Object[bones.arraySize];
+            for (int i = 0; i < mine.Length; i++) mine[i] = byName[bones.GetArrayElementAtIndex(i).objectReferenceValue.name];
+            var animator = copy.gameObject.AddComponent(source.GetType());
+            SetRef(animator, "root", copy);
+            SetArray(animator, "bones", mine);
+
+            var puppet = copy.gameObject.AddComponent<Creatures.Core.EscapePuppet>();
+            SetArray(puppet, "rightArm", new Object[] { byName["RightUpperArm"], byName["RightForearm"], byName["RightHand"] });
+            SetArray(puppet, "leftArm", new Object[] { byName["LeftUpperArm"], byName["LeftForearm"], byName["LeftHand"] });
+            SetRef(puppet, "head", byName["Head"]);
+            SetFloat(puppet, "extraLook", prefabPath == TrackerPrefabPath || prefabPath == ObserverPrefabPath ? 55f : 20f);
         }
 
         /// <summary>Compatibilidad con IntroCamera (Lab.cs).</summary>
