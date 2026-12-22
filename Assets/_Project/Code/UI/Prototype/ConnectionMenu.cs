@@ -802,6 +802,7 @@ namespace SomethingWaits.UI
 
             float bw = HudSkin.S(260f);
             if (HudSkin.MenuItem(new Rect((w - bw) * 0.5f, cy + HudSkin.S(154f), bw, HudSkin.S(54f)), "Volver al menú")) session.Leave();
+            IncidentReportHud.Draw(textAlpha);
 
             float iconS = HudSkin.S(32f);
             float hintW = InputPromptIcons.MeasureHint(iconS, "Aceptar", 15f);

@@ -82,6 +82,7 @@ namespace SomethingWaits.DebugTools.Editor
             var missionGo = new GameObject("Mision");
             missionGo.AddComponent<NetworkObject>();
             var mission = missionGo.AddComponent<LabMission>();
+            BuildIncidentReport(missionGo);
             var introAudio = AddAudio(missionGo);
             introAudio.spatialBlend = 0f;
             var introCamera = missionGo.AddComponent<IntroCamera>();

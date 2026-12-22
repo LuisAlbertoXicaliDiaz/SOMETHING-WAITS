@@ -15,6 +15,14 @@ namespace SomethingWaits.DebugTools.Editor
     {
         private const string SteamValveSettingsPath = "Assets/_Project/Data/World/SteamValveSettings.asset";
         private const string MotionSensorSettingsPath = "Assets/_Project/Data/World/MotionSensorSettings.asset";
+        private const string IncidentReportSettingsPath = "Assets/_Project/Data/World/IncidentReportSettings.asset";
+
+        private static void BuildIncidentReport(GameObject missionGo)
+        {
+            var settings = EnsureAsset<IncidentReportSettings>(IncidentReportSettingsPath);
+            var report = missionGo.AddComponent<SomethingWaits.Missions.NetworkIncidentReport>();
+            SetRef(report, "settings", settings);
+        }
 
         private static void BuildIdeas010Devices()
         {

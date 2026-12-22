@@ -142,5 +142,22 @@ namespace SomethingWaits.Tests.EditMode.World
             Assert.AreEqual("2 / 1", rows[2].Value);
             Assert.AreEqual("4", rows[3].Value);
         }
+
+        [Test]
+        public void HudCardDoesNotOverlapEndingButtonOrHintIn720pAnd1080p()
+        {
+            foreach (var (w, h) in new[] { (1280f, 720f), (1920f, 1080f) })
+            {
+                float scale = Mathf.Clamp(h / 1080f, 0.70f, 2f);
+                float buttonBottom = h * 0.34f + 208f * scale;
+                float hintTop = h - 38f * scale;
+                Rect card = IncidentReportHud.ComputeCardRect(w, h, scale);
+
+                Assert.Greater(card.yMin, buttonBottom, $"En {w}x{h} el informe no puede tapar el botón Volver al menú");
+                Assert.Less(card.yMax, hintTop, $"En {w}x{h} el informe no puede tapar la indicación inferior");
+                Assert.GreaterOrEqual(card.xMin, 0f);
+                Assert.LessOrEqual(card.xMax, w);
+            }
+        }
     }
 }

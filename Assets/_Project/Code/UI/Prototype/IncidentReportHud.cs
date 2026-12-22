@@ -50,18 +50,25 @@ namespace SomethingWaits.UI
             DrawData(report.CurrentReport, alpha);
         }
 
+        /// <summary>Calcula el rectángulo del informe en pantalla (testeable en 1280x720 y 1920x1080).</summary>
+        public static Rect ComputeCardRect(float screenWidth, float screenHeight, float scale)
+        {
+            float cardW = Mathf.Min(screenWidth * 0.56f, 640f * scale);
+            float cardH = 184f * scale;
+            float x = (screenWidth - cardW) * 0.5f;
+            float buttonBottom = screenHeight * 0.34f + 208f * scale;
+            float desiredTop = buttonBottom + 22f * scale;
+            float maxTop = screenHeight - cardH - 56f * scale;
+            float top = Mathf.Max(buttonBottom + 10f * scale, Mathf.Min(desiredTop, maxTop));
+            return new Rect(x, top, cardW, cardH);
+        }
+
         public static void DrawData(in IncidentReportData data, float alpha)
         {
             if (alpha <= 0.01f) return;
 
-            float w = Screen.width;
-            float h = Screen.height;
-            float cardW = Mathf.Min(w * 0.56f, HudSkin.S(640f));
-            float cardH = HudSkin.S(184f);
-            float x = (w - cardW) * 0.5f;
-            // En DrawEnding, el botón «Volver al menú» termina en h * 0.34 + S(208).
-            float top = Mathf.Min(h * 0.34f + HudSkin.S(230f), h - cardH - HudSkin.S(56f));
-            var panel = new Rect(x, top, cardW, cardH);
+            var panel = ComputeCardRect(Screen.width, Screen.height, HudSkin.Scale);
+            float x = panel.x, top = panel.y, cardW = panel.width;
 
             HudSkin.IndustrialPanel(panel, alpha * 0.92f, accentLeft: true, danger: false);
 
