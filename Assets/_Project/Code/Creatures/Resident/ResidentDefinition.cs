@@ -98,6 +98,8 @@ namespace SomethingWaits.Creatures.Resident
         [Min(0.5f)] public float FullExitWarnSeconds = 1.7f;
         [Tooltip("Lo que anda suelta antes de volver a la pared.")]
         [Min(1f)] public float LooseSeconds = 15f;
+        [Tooltip("Persiguiendo fuera de la pared: algo más que andando. Más rápido, alcanza siempre a quien agota la estamina.")]
+        [Min(0f)] public float LooseSpeed = 3.6f;
         [Min(0f)] public float FullExitCooldown = 180f;
 
         [Header("Esperas")]

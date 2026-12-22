@@ -55,7 +55,7 @@ namespace SomethingWaits.Tests.EditMode.Players
             var s = ScriptableObject.CreateInstance<FlashlightSettings>();
             try
             {
-                Assert.That(s.DurationSeconds, Is.InRange(240f, 360f), "Pedido del usuario 2026-12-15: unos 5 min, para tener que recargar");
+                Assert.That(s.DurationSeconds, Is.InRange(240f, 420f), "Pedido del usuario 2026-12-15: unos 5 min (6 min y medio desde el 2026-12-22), para tener que recargar");
                 Assert.AreEqual(3f, s.RechargeSeconds, "Handoff 003: recarga de 3 s");
                 Assert.AreEqual(0.2f, s.LowThreshold);
                 Assert.Less(s.CriticalThreshold, s.LowThreshold);

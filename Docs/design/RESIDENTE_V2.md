@@ -44,7 +44,7 @@ es la de un hombre normal, avisa de todo y basta con salir de su zona.
 | Bulto: tranquilo / hacia un ruido | 1,2 / 3,5 m/s |
 | Quieto y en silencio hasta que pierde el interés | 4 s |
 | Espera mínima entre dos ataques | 6 s |
-| Salida completa | 3 ruidos fuertes en 40 s; dura 15 s; espera de 180 s |
+| Salida completa | 3 ruidos fuertes en 40 s; dura 15 s persiguiendo a 3,6 m/s (antes 4,25; bajado a petición del usuario, 2026-12-22); espera de 180 s |
 
 Los pasillos más estrechos que el doble del alcance no tienen centro seguro: ahí solo valen el silencio y el momento. Hay que medir cuántos son antes de fijar el 1,7.
 

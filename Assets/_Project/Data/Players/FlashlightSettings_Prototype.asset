@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8b6dd74be1a15f64b88d14ac45ed5823, type: 3}
   m_Name: FlashlightSettings_Prototype
   m_EditorClassIdentifier: SomethingWaits.Players::SomethingWaits.Players.FlashlightSettings
-  DurationSeconds: 330
+  DurationSeconds: 396
   RechargeSeconds: 3
   LowThreshold: 0.2
   CriticalThreshold: 0.08

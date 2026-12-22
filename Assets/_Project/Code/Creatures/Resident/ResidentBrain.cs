@@ -253,7 +253,7 @@ namespace SomethingWaits.Creatures.Resident
                 Goal = cutGoal;
             else
                 Goal = lastSeenAt;
-            Speed = (IsMine(p.Self) ? d.ChaseSpeed : d.OutsideSpeed) * (powered ? d.PoweredSpeed : 1f) * (p.InWalls ? d.WallSpeed : 1f);
+            Speed = (IsMine(p.Self) ? HuntSpeed : Mathf.Min(HuntSpeed, d.OutsideSpeed)) * (powered ? d.PoweredSpeed : 1f) * (p.InWalls ? d.WallSpeed : 1f);
             if (p.InWalls ? p.WallReach && clock >= nextLunge : p.SeesPrey && p.PreyDistance <= d.AttackDistance)
             {
                 Enter(CreatureState.Attack, "levanta el brazo");
@@ -324,6 +324,8 @@ namespace SomethingWaits.Creatures.Resident
             Do(CreatureAction.Screech);
         }
 
+        private float HuntSpeed => Stage == WallStage.Loose ? Mathf.Min(d.LooseSpeed, d.ChaseSpeed) : d.ChaseSpeed;
+
         private void Chase(string reason)
         {
             outsideFor = 0f;
@@ -331,7 +333,7 @@ namespace SomethingWaits.Creatures.Resident
             Facing = null;
             unseenFor = 0f;
             Goal = lastSeenAt;
-            Speed = d.ChaseSpeed;
+            Speed = HuntSpeed;
         }
 
         private void Search(Vector3 at, string reason)

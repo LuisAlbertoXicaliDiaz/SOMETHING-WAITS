@@ -225,6 +225,13 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             hunting.WallDoor = new Vector3(3, 0, 0);
             Run(d.AlertSeconds + 1f, hunting);
             Assert.AreEqual(CreatureState.Chase, brain.State);
+            Assert.LessOrEqual(brain.Speed, d.LooseSpeed);
+            // Se puede escapar: corriendo hasta agotarse y siguiendo a pie se llega más lejos que ella en todo su rato fuera.
+            var move = ScriptableObject.CreateInstance<SomethingWaits.Players.MovementSettings>();
+            float player = move.RunSpeed * move.StaminaRunSeconds + move.WalkSpeed * (d.LooseSeconds - move.StaminaRunSeconds);
+            Object.DestroyImmediate(move);
+            Assert.Greater(player, d.LooseSpeed * d.LooseSeconds + 5f);
+            Assert.Greater(d.LooseSpeed, 3.2f, "Andando te alcanza");
             Run(d.LooseSeconds, hunting);
             Assert.AreEqual(CreatureState.Retreat, brain.State, "Se le acaba el rato aunque te vea: " + brain.Reason);
             Assert.AreEqual(ResidentBrain.WallStage.Loose, brain.Stage, "Sigue fuera hasta llegar a la pared");
