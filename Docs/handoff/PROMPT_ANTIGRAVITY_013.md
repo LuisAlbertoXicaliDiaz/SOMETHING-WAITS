@@ -1,9 +1,9 @@
-# Encargo 013 — Antigravity: el escáner y la muestra 07
+# Encargo 013 — Antigravity: escáner, muestra 07, parejas de criaturas y rendimiento
 
 SOMETHING WAITS (Unity 6000.6.2f1, URP, C#, NGO, host autoritativo). Responde siempre en español.
 Carpeta: `C:\Proyectos\SOMETHING-WAITS-IDEAS`. Rama: `gemini/ideas-009`.
 
-Tres partes: arreglar el escáner de Dirección, dar utilidad al vial mientras lo llevas y contar mejor su historia. Hazlas en orden, con un commit local por parte. Al acabar, entrega el informe y PARA.
+Cinco partes: arreglar el escáner de Dirección, dar utilidad al vial mientras lo llevas, contar mejor su historia, evitar que se repitan las parejas de criaturas y mejorar el rendimiento. Hazlas en orden, con un commit local por parte. Al acabar, entrega el informe y PARA.
 
 ## PASO 0
 1. `git status` y `git log --oneline -1`. Claude ya dejó la rama al día con lo último. Si no existe `World/Extraction/EscapeActor.cs`, para y avisa.
@@ -12,7 +12,7 @@ Tres partes: arreglar el escáner de Dirección, dar utilidad al vial mientras l
 ## REGLAS
 1. Lee `AGENTS.md` y `Docs/DECISIONS.md` (sobre todo D-07, D-16, D-18, D-20 y D-22).
 2. Trabaja solo en tu carpeta. No abras ni cambies `SOMETHING-WAITS-GEMINI`.
-3. No toques `Creatures/**`, `WallResidentBuilder.cs`, la cámara y los tiempos de `EscapeCamera`, ni `Docs/DECISIONS.md`. Lo que haya que apuntar en decisiones va en el informe.
+3. No toques `Creatures/**` (salvo `CreatureSpawner.cs` y `CreatureRoster.cs` en la parte 4, y lo que la parte 5 demuestre con medidas, sin cambiar cómo se comportan), `WallResidentBuilder.cs`, la cámara y los tiempos de `EscapeCamera`, ni `Docs/DECISIONS.md`. Lo que haya que apuntar en decisiones va en el informe.
 4. El cliente solicita; el host valida y aplica. Todos ven lo mismo, también quien se reconecta.
 5. El vial sigue siendo **un solo objeto obligatorio**, en la nevera y con el mismo rol, identificador y reparto. No cambia ningún otro objeto ni las etapas de la misión.
 6. Valores en ScriptableObject. Lógica pura separada de MonoBehaviour. Sin paquetes, voces ni recursos externos. Modelos y sonidos por código; los sonidos nuevos, en `Docs/AUDIO_SOURCES.md`.
@@ -86,12 +86,67 @@ Las notas nuevas siguen el tono de las que hay en `PrototypeAssetBuilder.Notes.c
 
 ---
 
+# PARTE 4 — Las parejas de criaturas se repiten
+
+**Qué nota el usuario:** jugando al azar con un amigo salen casi siempre las mismas: The Guest con The Ram, o con The Watcher. Se aprenden y la partida se hace más fácil.
+
+**Lo que ya comprobó Claude:** los seis pesos de `CreatureRoster.asset` valen 1 y no hay semilla fija. Simulando 300 000 sorteos con el mismo algoritmo, las 14 parejas permitidas salen parecido (6,6–7,5 % cada una). El sorteo es justo, pero **no recuerda las partidas anteriores**, así que puede repetir varias veces seguidas.
+
+**Qué hacer:**
+1. Antes de cambiar nada, descarta otra causa: que «Al azar» no esté activo de verdad. `MatchSetup.chosen` es estático y conserva entre partidas lo que se marcó en el menú. Juega varias partidas seguidas sin cerrar el juego, volviendo al menú, y comprueba que lo que se ve marcado es lo que se usa.
+2. **Memoria de partidas** en el equipo del anfitrión, guardada aunque se cierre el juego:
+   - la misma pareja no vuelve a salir hasta que pasen al menos 5 partidas de dos criaturas;
+   - una criatura de la última partida tiene mucha menos probabilidad en la siguiente (peso inicial ×0,25), y las que llevan más tiempo sin salir, algo más;
+   - nunca las mismas dos criaturas dos partidas seguidas, ni siquiera una sola repetida tres veces seguidas;
+   - con una sola criatura (Fácil, Normal o en solitario) se aplica la misma idea.
+3. Se apunta la partida cuando se eligen las criaturas, aunque luego se abandone. No cuentan las elegidas a mano, Pesadilla, `ForcedId` ni las pruebas.
+4. Siguen valiendo los pesos del asset, D-06 y D-14 (The Dweller y The Crawler no van juntas). Si las reglas dejan sin opciones, se relaja primero la memoria, nunca D-14.
+5. La lógica, pura y con semilla, separada de donde se guarda. Los números, en un ScriptableObject.
+6. **No se enseña a los jugadores** qué salió ni qué puede salir (D-07). Los clientes no reciben el historial.
+
+---
+
+# PARTE 5 — Rendimiento
+
+**Qué nota el usuario:** en algunas zonas parece que el juego está cargando y los FPS caen mucho. En una captura suya en Dirección, dentro del editor y con los paneles F2 y F3 abiertos, marcaba 38 FPS. Su equipo es una RTX 3060 con un i5-10400F.
+
+Son **dos problemas distintos**: FPS bajos de forma continua y tirones al entrar en una zona. Mídelos por separado. **No optimices nada sin haberlo medido.**
+
+**1. Medir primero**
+- `PerformanceTests` solo mide 5 sitios y ninguno es nuevo. La última medida guardada es del 14 de diciembre, de antes de Muelle, Bioterio, Sótano y del Dweller en la pared. Entonces daba unos 110 FPS, con 8–11 millones de triángulos por fotograma.
+- Añade Dirección, Muestras, Criogenia, Quirófano, Muelle, Bioterio y Sótano inundado, con y sin luz, con dos criaturas cerca y con las seis de Pesadilla.
+- Añade un **recorrido** a velocidad de correr que pase por todas las zonas y apunte cada fotograma de más de 33 ms: dónde fue y qué lo causó. Hazlo dos veces seguidas: lo que solo pasa en la primera es carga o preparación.
+- Mide a 1920×1080, sin VSync y sin límite, en calidad Alta y Baja. Necesita ventana y tarjeta gráfica: en batch no vale. Usa el Profiler y Frame Debugger. Que el usuario no esté jugando a la vez.
+- Guarda la tabla de **antes** en el informe.
+
+**2. Dónde mirar** (sospechas; confírmalas o descártalas con datos)
+- La escena no tiene **ningún LOD** ni **oclusión calculada**, y solo 264 de 2355 objetos están marcados como estáticos: puede estar dibujando salas que no se ven. `m_GPUResidentDrawerEnableOcclusionCullingInCameras` está apagado en `PC_RPAsset`.
+- Hay salas enteras metidas en una sola malla (`Alta_Direccion`, por ejemplo): se dibujan completas aunque solo se vea una esquina, también en las sombras. `Lab.asset` ocupa 324 MB.
+- 255 luces, 61 de ellas con sombras. `LampShadows` solo reparte las lámparas de tipo foco: mira qué pasa con las demás, la linterna y las de las zonas nuevas.
+- Sombras suaves en calidad alta y copia de la imagen (`RequireOpaqueTexture`): comprueba si alguien la usa.
+- 47 sistemas de partículas y 296 fuentes de sonido: ¿siguen trabajando lejos del jugador?
+- `WaterRippleZone` busca en toda la escena todos los jugadores y criaturas cada pocas décimas mientras el Sótano está inundado, estés donde estés. Además, crea y destruye un objeto por onda.
+- Tirones de la primera vez: sombreadores que se preparan al ver un material nuevo, sonidos y texturas que se generan por código al usarse, mallas que se suben a la tarjeta y la creación de las criaturas. `CreatureSoundWarmup` ya reparte los sonidos de las criaturas: amplía esa idea.
+- Memoria creada por fotograma y pausas del recolector: `OnGUI`, HUD, `FindObjects…`, textos.
+
+**3. Arreglar**, de lo que más gana a lo que menos, con una medida después de cada cambio
+- Lo que se pueda preparar, se prepara durante la carga o la cinemática de entrada, no al llegar a la sala. La carga no debe alargarse más de 3 s.
+- **El juego se tiene que ver igual.** No bajes la calidad de Alta, no quites decorado, luces ni niebla, y no cambies la oscuridad. Si una mejora se nota a la vista, no la apliques: propónla en el informe con imágenes.
+- No cambies el movimiento, los sentidos ni las decisiones de las criaturas, los colisionadores, la navegación ni la red.
+- Si divides mallas o activas oclusión, revisa que no aparezcan ni desaparezcan cosas al girar, abrir puertas, mirar por cristales, rejillas y escondites, ni en las cinemáticas o al observar a un compañero.
+- Sin paquetes nuevos.
+
+**4. Meta en el equipo del usuario, en calidad Alta y dentro del editor sin paneles de depuración:** 60 FPS o más en todas las zonas con dos criaturas, y ningún tirón de más de 50 ms al entrar en una sala por segunda vez (100 ms la primera). Si algo no llega, dilo con su número y su causa. No maquilles la medida.
+
+---
+
 # PRUEBAS
 - **EditMode:** nivel según distancia y dificultad, margen y retardo; tiempo del análisis; texto y número del resultado. Una prueba que falle si un mueble o el escáner invade un cuerpo del decorado.
+- **EditMode, parejas:** en 10 000 partidas seguidas salen las 14 parejas con frecuencia parecida, nunca se incumple el punto 2 de la parte 4 ni D-14; el historial se guarda y se lee, y uno dañado o vacío no rompe nada.
 - **PlayMode:** el vial avisa en la mano y no en el inventario; no avisa después de entregarlo; el ascensor no responde a mitad del análisis y sí al final; quien lo puso se desconecta y termina igual; alguien entra a mitad y lo ve bien; aviso correcto con el vial en otro hueco.
 - Actualiza `ContainerTests` y `LabMissionTests`, que esperan que el análisis sea inmediato, sin quitarles comprobaciones.
-- Pasa EditMode completo y, en PlayMode, `ContainerTests|LabMissionTests|EscapeTests|HeldItemTests|InventoryTests|UpperFloorTests|WallResidentTests`. Tres pruebas `TheBlowIsQuickButFair` ya fallaban: no las toques.
+- Pasa EditMode completo y, en PlayMode, `ContainerTests|LabMissionTests|EscapeTests|HeldItemTests|InventoryTests|UpperFloorTests|WallResidentTests|CreatureTests|PerformanceTests|BasementTests|SoundTests`. Como la parte 5 puede tocar cualquier zona, pasa PlayMode completo una vez al final. Tres pruebas `TheBlowIsQuickButFair` ya fallaban: no las toques.
 - **Capturas**, y míralas tú: el escáner y el cadáver desde la puerta y de cerca, los tres niveles del vial en primera persona, la pantalla en sus tres estados, las notas y el primer plano de la cinemática final.
 
 # INFORME
-`Docs/handoff/REPORT_ANTIGRAVITY_013.md`: qué cambiaste, archivos, valores elegidos, resultados de las pruebas, qué falta probar con dos jugadores reales, qué apuntar en `DECISIONS.md` y dudas para el usuario.
+`Docs/handoff/REPORT_ANTIGRAVITY_013.md`: qué cambiaste, archivos, valores elegidos, resultados de las pruebas, **tabla de rendimiento antes y después por zona y calidad** con lo que ganó cada cambio, qué sospechas eran falsas, qué falta probar con dos jugadores reales, qué apuntar en `DECISIONS.md` y dudas para el usuario.
