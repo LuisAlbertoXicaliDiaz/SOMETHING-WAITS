@@ -60,6 +60,14 @@ namespace SomethingWaits.DebugTools.Editor
                 "Se rompió el colector norte y el sótano tiene quince centímetros de agua. No ahoga, pero cada paso suena el doble.\n\nSi corres por la cisterna, te oyen desde la otra punta. Bordea por las pasarelas secas o ve agachado.");
             Note("Sotano_Archivo_2", B(-8.0f, 1.5f, 11.84f), Vector3.back, "Nota pegada con cinta · Bombas",
                 "El panel de la sala de achique vacía el sótano en menos de un minuto, pero las bombas hacen un escándalo terrible.\n\nNo hace falta secarlo para escapar, así que piénsalo bien antes de darle al botón. Y mira las tuberías del techo.");
+
+            // ---- Encargo 010: 3 notas de fallos por zona (Cuidador, Cuadros eléctricos y Dirección) ----
+            Note("Bioterio_Cuidador_Fallo", V(-6.16f, 1.5f, 58.2f), Vector3.left, "Parte de avería · Bioterio",
+                "Las válvulas de lavado perdieron el cierre automático: al abrirlas el vapor tapa la vista un buen rato, pero el silbido avisa a lo que ande cerca.\n\nLos sensores viejos de los pasillos siguen con corriente. Si cruzas agachado no saltan, y con herramienta se pueden dejar mudos.");
+            Note("Sotano_Cuadros_Fallo", B(16.4f, 1.80f, -10.16f), Vector3.back, "Aviso eléctrico · Cuadros del Sótano",
+                "El agua alcanzó los relés del colector y fundió parte del alumbrado. Las escaleras mantienen circuito propio, pero varias salas quedan a oscuras.\n\nCuando las bombas bajan el agua a menos de la mitad, el panel de achique empieza a chisporrotear. No hace falta vaciar el sótano para salir.");
+            Note("Direccion_Fallo", U(26.5f, 1.5f, 9.84f), Vector3.back, "Acta de cierre · Dirección",
+                "El bloqueo automático cerró atajos y rejillas al azar al caer la red principal. Las rutas principales y las escaleras del sótano siguen libres, pero conviene revisar las herramientas antes de adentrarse.\n\nLos sensores viejos quedaron armados: agachado se pasan sin ruido.");
         }
 
         /// <summary>Tablilla con una hoja, sujeta a la pared. <paramref name="normal"/> mira hacia la sala.</summary>

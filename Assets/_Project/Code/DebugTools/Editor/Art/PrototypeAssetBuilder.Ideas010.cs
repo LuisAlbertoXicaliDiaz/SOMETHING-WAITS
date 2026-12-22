@@ -374,5 +374,50 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(visual, "owner", door);
             SetArray(visual, "whileLocked", new Object[] { go });
         }
+
+        /// <summary>
+        /// Paso 7: añade chispazos suaves y puramente visuales al panel de achique cuando el agua baja del 50 %.
+        /// </summary>
+        private static void AttachBilgePanelSparks()
+        {
+            var panel = Object.FindAnyObjectByType<BilgePumpPanel>();
+            if (panel == null) return;
+
+            var sparksRoot = new GameObject("Chispas_Achique");
+            sparksRoot.transform.SetParent(panel.transform, false);
+            sparksRoot.transform.localPosition = V(0f, 1.18f, -0.24f);
+
+            var light = PointLight(sparksRoot.transform, Vector3.zero, new Color(1f, 0.72f, 0.32f), 0f, 3.8f);
+            light.name = "Luz_Chispas_Achique";
+            light.enabled = false;
+
+            var ps = sparksRoot.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.28f, 0.55f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.7f, 1.6f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.025f, 0.055f);
+            main.startColor = new Color(1f, 0.76f, 0.34f, 0.9f);
+            main.gravityModifier = 0.65f;
+            main.maxParticles = 24;
+            var emission = ps.emission;
+            emission.enabled = false;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 32f;
+            shape.radius = 0.04f;
+            var renderer = sparksRoot.GetComponent<ParticleSystemRenderer>();
+            if (renderer != null)
+            {
+                renderer.sharedMaterial = M.Dust;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            var sparks = panel.gameObject.AddComponent<BilgePanelSparks>();
+            SetRef(sparks, "panel", panel);
+            SetRef(sparks, "sparkLight", light);
+            SetRef(sparks, "sparkParticles", ps);
+        }
     }
 }
