@@ -18,6 +18,8 @@ namespace SomethingWaits.Players
         private float timer;
         private bool awaitingCorrection;
         private float glideLeft;
+        private Vector3 lastGround;
+        private const float FallBelowGround = 1.5f, NothingBelow = 40f;
 
         /// <summary>Correcciones aplicadas a este jugador (depuración y pruebas).</summary>
         public int Violations { get; private set; }
@@ -30,7 +32,7 @@ namespace SomethingWaits.Players
 
         public override void OnNetworkSpawn()
         {
-            lastValidPosition = transform.position;
+            lastValidPosition = lastGround = transform.position;
             timer = 0f;
         }
 
@@ -86,6 +88,7 @@ namespace SomethingWaits.Players
             if (timer < settings.ServerCheckInterval) return;
 
             Vector3 current = transform.position;
+            if (ServerCatchFall(current)) return;
             float maxSpeed = vitals != null && vitals.IsDarted ? 0f : MovementModel.MaxLegalSpeed(settings);
 
             if (awaitingCorrection)
@@ -120,6 +123,20 @@ namespace SomethingWaits.Players
             }
 
             timer = 0f;
+        }
+
+        /// <summary>Red de seguridad: quien se salga del mapa y no tenga suelo debajo vuelve al último que pisó.</summary>
+        private bool ServerCatchFall(Vector3 current)
+        {
+            if (Physics.Raycast(current + Vector3.up * 0.4f, Vector3.down, 0.7f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                lastGround = current;
+                return false;
+            }
+            if (current.y > lastGround.y - FallBelowGround || Physics.Raycast(current, Vector3.down, NothingBelow, ~0, QueryTriggerInteraction.Ignore)) return false;
+            Debug.LogWarning($"[ServerMovementGuard] El jugador {OwnerClientId} se cayó del mapa: vuelve a {lastGround}.");
+            ServerMove(lastGround + Vector3.up * 0.05f);
+            return true;
         }
 
         [Rpc(SendTo.Owner)]

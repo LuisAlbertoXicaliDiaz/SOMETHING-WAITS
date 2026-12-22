@@ -216,12 +216,27 @@ namespace SomethingWaits.Creatures.Resident
             float moving = Mathf.Clamp01(Mathf.Abs(way)) * Mathf.Clamp01(amount);
             scrape.volume = Mathf.MoveTowards(scrape.volume, phase == Phase.Inside ? 0.7f * moving : 0f, dt * 2f);
             muffle.cutoffFrequency = Mathf.Lerp(900f, 22000f, emerge);
-            body.enabled = emerge > 0.5f;
-            if (body.enabled)
+            bool solid = emerge > 0.5f;
+            if (solid != body.enabled)
+            {
+                body.enabled = solid;
+                if (solid) PassThroughPlayers();
+            }
+            if (solid)
             {
                 Vector3 c = transform.InverseTransformPoint(spot + wall.Out * 0.45f);
                 body.center = new Vector3(c.x, bodyRestY, c.z);
             }
+        }
+
+        /// <summary>
+        /// Sale de golpe donde puede haber alguien: si chocara con él, lo empujaría a través del suelo y caería al vacío.
+        /// El cuerpo solo está para los dardos y la vista. Unity olvida la excepción al apagarlo: se repite en cada salida.
+        /// </summary>
+        private void PassThroughPlayers()
+        {
+            foreach (var prey in PreyRegistry.All)
+                if (prey.Root != null && prey.Root.TryGetComponent(out CharacterController someone)) Physics.IgnoreCollision(body, someone);
         }
 
         /// <summary>El bulto va por la pared más cercana a donde está; para cambiar de pared se hunde y sale en la otra.</summary>

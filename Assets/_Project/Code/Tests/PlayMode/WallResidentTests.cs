@@ -132,6 +132,53 @@ namespace SomethingWaits.Tests.PlayMode
             yield return Until(() => !scare.IsPlaying && wall.IsInside, 8f, "Vuelve a la pared");
         }
 
+        /// <summary>Usuario, 2026-12-21: a su amigo lo agarró y se cayó al vacío. El cuerpo no debe aparecer encima de nadie y empujarlo.</summary>
+        [UnityTest]
+        public IEnumerator NobodyFallsOutOfTheWorldWhenItComesOut([Values(0.42f, 0.6f, 0.85f)] float away)
+        {
+            yield return Appear();
+            // A un cliente el golpe y el derribo le llegan separados: unos fotogramas con el cuerpo fuera y sin susto que lo pare.
+            agent.GetComponent<ResidentJumpscare>().enabled = false;
+            var vitals = player.GetComponent<PlayerVitals>();
+            float end = Time.time + 40f, nextNoise = 0f;
+            while (!vitals.IsDowned && Time.time < end)
+            {
+                if (Time.time >= nextNoise)
+                {
+                    nextNoise = Time.time + 0.7f;
+                    StimulusService.TryEmit(StimulusType.Run, player.transform.position, LocalClientId);
+                }
+                if (agent.State != CreatureState.Attack && wall.HasWall && Vector3.Distance(player.transform.position, InFront(away)) > 0.25f) yield return TeleportLocal(InFront(away));
+                yield return null;
+            }
+            Assert.IsTrue(vitals.IsDowned, "Lo agarra. " + agent.Brain.Reason);
+            Vector3 at = player.transform.position;
+            float lowest = at.y, moved = 0f;
+            for (end = Time.time + 3f; Time.time < end;)
+            {
+                lowest = Mathf.Min(lowest, player.transform.position.y);
+                Vector3 to = player.transform.position - at;
+                moved = Mathf.Max(moved, new Vector2(to.x, to.z).magnitude);
+                yield return null;
+            }
+            Debug.Log($"[Pared] a {away} m: baja {at.y - lowest:0.00} m, se desplaza {moved:0.00} m");
+            Assert.Less(at.y - lowest, 0.3f, "No atraviesa el suelo");
+            Assert.Less(moved, 0.3f, "Ni lo empujan");
+        }
+
+        /// <summary>Red de seguridad del host: fuera del mapa se vuelve al último suelo pisado.</summary>
+        [UnityTest]
+        public IEnumerator WhoeverLeavesTheMapComesBack()
+        {
+            yield return WaitGrounded();
+            yield return new WaitForSeconds(0.6f);
+            Vector3 before = player.transform.position;
+            yield return TeleportLocal(new Vector3(300f, 0f, 300f));
+            yield return Until(() => Vector3.Distance(player.transform.position, before) < 0.5f, 4f, "Vuelve al suelo");
+            yield return new WaitForSeconds(0.5f);
+            Assert.Less(Vector3.Distance(player.transform.position, before), 0.5f, "Y se queda");
+        }
+
         private static void Eye(string name, Camera eye)
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
