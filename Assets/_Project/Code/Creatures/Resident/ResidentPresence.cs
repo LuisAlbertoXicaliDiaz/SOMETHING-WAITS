@@ -29,7 +29,7 @@ namespace SomethingWaits.Creatures.Resident
         private Vector3 grownAt = Vector3.positiveInfinity;
         private CreatureEar ear;
         private ResidentWallBody wall;
-        private bool InWall => wall != null && wall.Active;
+        private bool InWall => wall != null && wall.Active && !wall.IsLoose;
         private float nextCreak, nextLook;
 
         /// <summary>Dónde están y cuánto abarcan al crecer del todo (pruebas).</summary>

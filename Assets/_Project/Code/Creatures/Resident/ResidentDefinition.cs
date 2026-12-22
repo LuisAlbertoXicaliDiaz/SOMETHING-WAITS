@@ -88,6 +88,18 @@ namespace SomethingWaits.Creatures.Resident
         [Min(0f)] public float WallMemorySeconds = 2.5f;
         [Range(0.2f, 1f)] public float WallSpeed = 0.85f;
 
+        [Header("Salida completa (D-22)")]
+        [Tooltip("Ruidos fuertes que la sacan entera de la pared, y en cuánto tiempo.")]
+        [Min(1)] public int FullExitNoises = 3;
+        [Min(1f)] public float FullExitWindow = 40f;
+        [Tooltip("Correr o golpear sin parar cuenta como un solo ruido cada este rato.")]
+        [Min(0f)] public float FullExitNoiseGap = 4f;
+        [Tooltip("La pared revienta poco a poco antes de que salga.")]
+        [Min(0.5f)] public float FullExitWarnSeconds = 1.7f;
+        [Tooltip("Lo que anda suelta antes de volver a la pared.")]
+        [Min(1f)] public float LooseSeconds = 15f;
+        [Min(0f)] public float FullExitCooldown = 180f;
+
         [Header("Esperas")]
         [Tooltip("Ruge antes de ir a por alguien.")]
         [Min(0f)] public float AlertSeconds = 1.25f;

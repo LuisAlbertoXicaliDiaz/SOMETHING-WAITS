@@ -47,7 +47,7 @@ namespace SomethingWaits.DebugTools.Editor
             Note("Criatura_Trepador", U(29.84f, 1.5f, -11.4f), Vector3.left, "Parte de seguridad · El Trepador",
                 "Camina pegado al techo y se adelanta para caer justo delante de ti. Si oyes pasos arriba o cae polvo, mira al techo y apártate.\n\nLa luz directa de la linterna lo obliga a esquivar; si insistes, lo espantas. No te confíes en los conductos agachados: dentro baja al suelo y repta detrás de ti.");
             Note("Criatura_Residente", V(2.16f, 1.5f, 1.5f), Vector3.right, "Registro técnico · El Residente",
-                "Ya no anda por los pasillos: vive dentro de las paredes de su zona. Si falta la energía su territorio crece, y al volver la luz se encoge.\n\nCasi no ve, pero oye el ruido a través del muro. Si la pared se abomba o cruje, apártate hacia el centro: saca medio cuerpo y golpea con el brazo grande. Agáchate, calla y espera a que el bulto se aleje.");
+                "Ya no anda por los pasillos: vive dentro de las paredes de su zona. Si falta la energía su territorio crece, y al volver la luz se encoge.\n\nCasi no ve, pero oye el ruido a través del muro. Si la pared se abomba o cruje, apártate hacia el centro: saca medio cuerpo y golpea con el brazo grande. Agáchate, calla y espera a que el bulto se aleje.\n\nNo abuses del ruido: a la tercera revienta el muro y sale entera. Corre; al rato vuelve a meterse.");
             Note("Criatura_Cabrio", V(5.84f, 1.5f, 22.4f), Vector3.left, "Hoja de contención · El Cabrío",
                 "Antes de embestir rasca el suelo y se agacha. Corre en línea recta y no gira en seco: apártate a un lado o pon un mueble entre los dos para que frene y falle.\n\nLo atrae el olor a sangre cuando alguien cae herido. Si te ve esconderte irá directo a sacarte, y también se mete a cuatro patas en los conductos.");
             Note("Contenedor_Muelle", V(55.2f, 1.45f, CargoZ + CargoWidth * 0.5f - 0.09f), Vector3.back, "Nota arrugada · Muelle",
@@ -62,7 +62,7 @@ namespace SomethingWaits.DebugTools.Editor
                 "El panel de la sala de achique vacía el sótano en menos de un minuto, pero las bombas hacen un escándalo terrible.\n\nNo hace falta secarlo para escapar, así que piénsalo bien antes de darle al botón. Y mira las tuberías del techo.");
 
             // ---- Encargo 010: 3 notas de fallos por zona (Cuidador, Cuadros eléctricos y Dirección) ----
-            Note("Bioterio_Cuidador_Fallo", V(-6.16f, 1.5f, 58.2f), Vector3.left, "Parte de avería · Bioterio",
+            Note("Bioterio_Cuidador_Fallo", V(-6.16f, 1.5f, 56.4f), Vector3.left, "Parte de avería · Bioterio",
                 "Las válvulas de lavado perdieron el cierre automático: al abrirlas el vapor tapa la vista un buen rato, pero el silbido avisa a lo que ande cerca.\n\nLos sensores viejos de los pasillos siguen con corriente. Si cruzas agachado no saltan, y con herramienta se pueden dejar mudos.");
             Note("Sotano_Cuadros_Fallo", B(16.4f, 1.80f, -10.16f), Vector3.back, "Aviso eléctrico · Cuadros del Sótano",
                 "El agua alcanzó los relés del colector y fundió parte del alumbrado. Las escaleras mantienen circuito propio, pero varias salas quedan a oscuras.\n\nCuando las bombas bajan el agua a menos de la mitad, el panel de achique empieza a chisporrotear. No hace falta vaciar el sótano para salir.");

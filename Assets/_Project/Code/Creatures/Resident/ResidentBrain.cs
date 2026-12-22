@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SomethingWaits.Creatures.Core;
 using UnityEngine;
 
@@ -14,7 +15,7 @@ namespace SomethingWaits.Creatures.Resident
         private readonly System.Random random, looks;
 
         private float clock, grown, pause, unseenFor, nextLunge, heardAt = float.NegativeInfinity, nextSeal, quietFor, nextLook, noiseGrowth, outsideFor;
-        private Vector3 home, lastSeenAt;
+        private Vector3 home, lastSeenAt, lastNoiseAt;
         private bool settled, powered, hit, sealPending, wokeCalm, retreatingAfterHit;
 
         public ResidentBrain(ResidentDefinition definition, CreatureHabitat habitat, int seed)
@@ -28,6 +29,15 @@ namespace SomethingWaits.Creatures.Resident
             InitAdaptation(d, habitat, seed);
         }
 
+        // Salida completa: acumula ruidos fuertes y, si puede, revienta la pared.
+        public enum WallStage : byte { Inside, Breaking, Loose }
+        private readonly Queue<float> loud = new();
+        private float stageAt, nextExit, lastLoud = float.NegativeInfinity;
+        private bool wallBorn, returning, fedOutside;
+
+        /// <summary>Dentro de la pared, reventándola o suelta. Siempre dentro si no vive en la pared.</summary>
+        public WallStage Stage { get; private set; }
+
         public Vector3 Home => home;
         public float Radius => Mathf.Lerp(d.StartRadius, d.GrownRadius, grown / d.GrowSeconds) * (powered ? d.PoweredShare : 1f) + noiseGrowth;
 
@@ -39,7 +49,7 @@ namespace SomethingWaits.Creatures.Resident
 
         /// <summary>Le incumbe: está en su zona o a un paso, o lo tiene encima mientras sigue en casa.</summary>
         private bool Concerns(Vector3 point, Vector3 self) =>
-            IsMine(point, d.Leash) || (IsMine(self, d.Leash) && Vector3.Distance(point, self) <= d.PersonalSpace);
+            Stage == WallStage.Loose || IsMine(point, d.Leash) || (IsMine(self, d.Leash) && Vector3.Distance(point, self) <= d.PersonalSpace);
 
         protected override void Think(float dt, in Percepts sensed)
         {
@@ -67,6 +77,7 @@ namespace SomethingWaits.Creatures.Resident
             else noiseGrowth = Mathf.Max(0f, noiseGrowth - d.NoiseGrowthDecay * dt);
             Lair = new Vector4(home.x, home.y, home.z, Radius);
             quietFor = p.Heard || p.SeesPrey || p.InLight ? 0f : quietFor + dt;
+            if (ThinkWall(p)) return;
 
             switch (State)
             {
@@ -131,12 +142,80 @@ namespace SomethingWaits.Creatures.Resident
             }
         }
 
+        /// <summary>Lo que decide sobre salir entera y volver. Devuelve si este instante ya está decidido.</summary>
+        private bool ThinkWall(in Percepts p)
+        {
+            wallBorn |= p.InWalls;
+            if (!wallBorn) return false;
+            switch (Stage)
+            {
+                case WallStage.Inside:
+                    if (p.Heard && p.NoiseLoudness >= d.HearingThreshold * d.LoudNoiseFactor && IsMine(p.NoisePosition, d.Leash) && clock - lastLoud >= d.FullExitNoiseGap)
+                    {
+                        lastLoud = clock;
+                        loud.Enqueue(clock);
+                        lastNoiseAt = p.NoisePosition;
+                    }
+                    while (loud.Count > 0 && clock - loud.Peek() > d.FullExitWindow) loud.Dequeue();
+                    if (loud.Count < d.FullExitNoises || clock < nextExit || !p.WallDoor.HasValue
+                        || State is CreatureState.Attack or CreatureState.Recover || retreatingAfterHit) return false;
+                    loud.Clear();
+                    Stage = WallStage.Breaking;
+                    stageAt = clock;
+                    Enter(CreatureState.Alert, "se harta del ruido y revienta la pared");
+                    Speed = 0f;
+                    Goal = p.WallDoor.Value;
+                    Facing = null;
+                    return true;
+                case WallStage.Breaking:
+                    if (clock - stageAt < d.FullExitWarnSeconds) return true;
+                    Stage = WallStage.Loose;
+                    stageAt = clock;
+                    returning = fedOutside = sealPending = false;
+                    lastSeenAt = lastNoiseAt;
+                    Enter(CreatureState.Alert, "sale entera");
+                    Do(CreatureAction.Screech);
+                    return true;
+            }
+
+            // Suelta: caza como siempre hasta que se le acaba el rato, acierta o no le queda nadie a quien seguir.
+            if (State == CreatureState.Recover)
+            {
+                if (hit) fedOutside = true;
+                return false;
+            }
+            if (!returning)
+            {
+                bool idle = State is CreatureState.Listen or CreatureState.Roam or CreatureState.Retreat;
+                if (!idle && (clock - stageAt < d.LooseSeconds || State == CreatureState.Attack)) return false;
+                returning = true;
+                retreatingAfterHit = false;
+                Enter(CreatureState.Retreat, "vuelve a la pared");
+                Goal = p.WallDoor ?? home;
+            }
+            else if (State != CreatureState.Retreat) Enter(CreatureState.Retreat, "sigue hacia la pared"); // la durmió un dardo por el camino
+            Facing = null;
+            Speed = d.ChaseSpeed * 0.85f;
+            if (p.WallDoor is Vector3 door && (p.Arrived || (Goal - home).sqrMagnitude < 0.01f)) Goal = door;
+            Vector3 left = Goal - p.Self;
+            left.y = 0f;
+            if (!p.WallDoor.HasValue || left.magnitude > 0.9f || (p.WallDoor.Value - Goal).magnitude > 1.5f) return true;
+            Stage = WallStage.Inside;
+            returning = false;
+            nextExit = clock + d.FullExitCooldown;
+            nextLunge = clock + d.WallCooldown;
+            heardAt = float.NegativeInfinity;
+            if (fedOutside) RetreatAfterHit(p);
+            else Dormant(p, "vuelve a estar dentro");
+            return true;
+        }
+
         private void ThinkChase(float dt, in Percepts p)
         {
             if (sealPending)
             {
                 sealPending = false;
-                if (clock >= nextSeal && !p.InWalls)
+                if (clock >= nextSeal && !wallBorn)
                 {
                     nextSeal = clock + d.SealCooldown;
                     Do(CreatureAction.SealDoors);

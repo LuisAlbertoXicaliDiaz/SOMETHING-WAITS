@@ -21,6 +21,8 @@ namespace SomethingWaits.Creatures.Core
         public bool InWalls;
         /// <summary>Desde la pared en la que está llegaría con el brazo a la presa que nota.</summary>
         public bool WallReach;
+        /// <summary>Suelo delante de la pared por la que podría salir entera, o volver a entrar.</summary>
+        public Vector3? WallDoor;
 
         // Vista: solo si ahora mismo hay línea de visión.
         public bool SeesPrey;

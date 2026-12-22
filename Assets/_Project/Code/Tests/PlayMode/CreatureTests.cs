@@ -17,6 +17,8 @@ namespace SomethingWaits.Tests.PlayMode
     {
         protected override string SceneToLoad => LabCaptureTests.LabScene;
 
+        [TearDown] public void WallBack() => SomethingWaits.Creatures.Resident.ResidentWallBody.ForceOff = false;
+
         private CreatureSpawner Spawner => Object.FindAnyObjectByType<CreatureSpawner>();
         private PlayerVitals Vitals => player.GetComponent<PlayerVitals>();
 
@@ -66,6 +68,7 @@ namespace SomethingWaits.Tests.PlayMode
         [UnityTest]
         public IEnumerator ItCrawlsThroughTheDuctAfterSomeone()
         {
+            SomethingWaits.Creatures.Resident.ResidentWallBody.ForceOff = true; // el de la pared no usa conductos (D-22); se prueba el antiguo
             yield return WaitGrounded();
             var path = new NavMeshPath();
             Assert.IsTrue(NavMesh.SamplePosition(new Vector3(-4f, 0f, -15.5f), out var a, 1f, NavMesh.AllAreas), "Suelo en la boca de A");
@@ -149,6 +152,7 @@ namespace SomethingWaits.Tests.PlayMode
         public IEnumerator EveryCreatureCanSeeAndStrikeInTheDuct(
             [Values("rastreador", "huesped", "observador", "trepador", "residente", "cabrio")] string creatureId)
         {
+            SomethingWaits.Creatures.Resident.ResidentWallBody.ForceOff = true; // el de la pared no usa conductos (D-22); se prueba el antiguo
             yield return WaitGrounded();
             var input = player.GetComponent<PlayerInputReader>();
             input.Simulated = new PlayerInputFrame { CrouchHeld = true };
