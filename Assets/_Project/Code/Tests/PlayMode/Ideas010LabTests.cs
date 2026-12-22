@@ -1,12 +1,15 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using NUnit.Framework;
 using SomethingWaits.Inventory;
 using SomethingWaits.Missions;
+using SomethingWaits.Players;
 using SomethingWaits.World;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 
 namespace SomethingWaits.Tests.PlayMode
@@ -181,6 +184,116 @@ namespace SomethingWaits.Tests.PlayMode
             variations.ServerClearVariations();
             yield return null;
             Assert.AreEqual(0, variations.DeadLightsMask);
+        }
+
+        /// <summary>Capturas visuales (1280x720) de todo lo añadido en el Encargo 010. Necesita -Graphics.</summary>
+        [UnityTest]
+        public IEnumerator CaptureIdeas010Showcase()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita -Graphics.");
+            yield return WaitGrounded();
+
+            const int width = 1280, height = 720;
+            var view = player.GetComponent<PlayerCameraRig>().PlayerCamera;
+            var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            view.targetTexture = rt;
+
+            // Enciende linterna para que se aprecien bien los detalles en pasillos oscuros
+            var flash = player.GetComponent<PlayerFlashlight>();
+            if (flash != null && !flash.IsOn) flash.ServerUse();
+
+            string outDir = Path.GetFullPath("BuildLogs/Captures/Ideas010");
+            Directory.CreateDirectory(outDir);
+
+            void Save(string fileName)
+            {
+                view.Render();
+                var prev = RenderTexture.active;
+                RenderTexture.active = rt;
+                var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply(false);
+                RenderTexture.active = prev;
+                File.WriteAllBytes(Path.Combine(outDir, fileName), tex.EncodeToPNG());
+                Object.Destroy(tex);
+            }
+
+            IEnumerator LookAtTarget(Vector3 standPos, Vector3 lookTarget)
+            {
+                yield return TeleportLocal(standPos);
+                Vector3 dir = lookTarget - (standPos + Vector3.up * 1.55f);
+                Vector3 flat = new Vector3(dir.x, 0f, dir.z);
+                if (flat.sqrMagnitude > 0.001f)
+                    player.transform.rotation = Quaternion.LookRotation(flat.normalized, Vector3.up);
+                view.transform.LookAt(lookTarget);
+                yield return Frames(4);
+            }
+
+            try
+            {
+                // 1) Válvula de vapor en Sala de lavado del Bioterio (activa con nube)
+                var valveBio = Find<NetworkSteamValve>("Valvula_Vapor_Bioterio_Lavado");
+                yield return TeleportLocal(new Vector3(23.4f, 0.05f, 41.2f));
+                valveBio.ServerTryInteract(LocalClientId);
+                yield return new WaitForSeconds(0.9f);
+                yield return LookAtTarget(new Vector3(25.2f, 0.05f, 40.4f), valveBio.transform.position + Vector3.right * 0.4f);
+                Save("01_valvula_vapor_bioterio.png");
+
+                // 2) Válvula de vapor en pasillo Bombas-Muelle (activa)
+                var valveCorridor = Find<NetworkSteamValve>("Valvula_Vapor_Pasillo_Bombas_Muelle");
+                yield return TeleportLocal(new Vector3(33.0f, 0.05f, -7.75f));
+                valveCorridor.ServerTryInteract(LocalClientId);
+                yield return new WaitForSeconds(0.9f);
+                yield return LookAtTarget(new Vector3(30.8f, 0.05f, -7.75f), valveCorridor.transform.position);
+                Save("02_valvula_vapor_pasillo.png");
+
+                // 3) Sensor de movimiento en Galería del Bioterio (armado, luz ámbar visible)
+                var sensorBio = Find<NetworkMotionSensor>("Sensor_Movimiento_Bioterio_Galeria");
+                yield return LookAtTarget(new Vector3(11.0f, 0.05f, 35.6f), sensorBio.transform.position);
+                Save("03_sensor_bioterio_armado.png");
+
+                // 4) Sensor de movimiento en Planta Alta (luz visible en pasillo)
+                var sensorUpper = Find<NetworkMotionSensor>("Sensor_Movimiento_PlantaAlta_Pasillo");
+                yield return LookAtTarget(new Vector3(19.6f, 4.05f, 1.4f), sensorUpper.transform.position);
+                Save("04_sensor_planta_alta.png");
+
+                // 5) Variación: puerta con cadena (Puerta_B-C_Norte bloqueada)
+                var chainedDoor = Find<NetworkDoor>("Puerta_B-C_Norte");
+                chainedDoor.ServerSetLocked(true);
+                yield return Frames(3);
+                yield return LookAtTarget(new Vector3(-0.3f, 0.05f, 7.2f), chainedDoor.DoorwayCenter);
+                Save("05_variacion_puerta_cadena.png");
+                chainedDoor.ServerSetLocked(false);
+
+                // 6) Variación: puerta con placa atornillada (Puerta_B-D bloqueada)
+                var boltedDoor = Find<NetworkDoor>("Puerta_B-D");
+                boltedDoor.ServerSetLocked(true);
+                yield return Frames(3);
+                yield return LookAtTarget(new Vector3(0.3f, 0.05f, -6.2f), boltedDoor.DoorwayCenter);
+                Save("06_variacion_puerta_tornillos.png");
+                boltedDoor.ServerSetLocked(false);
+
+                // 7) Panel de achique en Sótano con agua < 50 % y chispazos suaves
+                var panel = Object.FindAnyObjectByType<BilgePumpPanel>();
+                panel.ServerSetWaterLevel(0.35f);
+                var sparks = panel.GetComponent<BilgePanelSparks>();
+                var lightField = typeof(BilgePanelSparks).GetField("sparkLight", BindingFlags.Instance | BindingFlags.NonPublic);
+                var psField = typeof(BilgePanelSparks).GetField("sparkParticles", BindingFlags.Instance | BindingFlags.NonPublic);
+                if (lightField?.GetValue(sparks) is Light sl) { sl.enabled = true; sl.intensity = 1.6f; }
+                if (psField?.GetValue(sparks) is ParticleSystem sp) sp.Emit(12);
+                yield return LookAtTarget(new Vector3(24.0f, -3.75f, 5.0f), panel.transform.position + Vector3.up * 1.15f);
+                Save("07_panel_achique_chispazos.png");
+
+                // 8) Nota nueva en Dirección (pared sur despejada)
+                var noteDir = GameObject.Find("Nota_Direccion_Fallo");
+                yield return LookAtTarget(new Vector3(28.2f, 4.05f, 4.3f), noteDir.transform.position);
+                Save("08_nota_direccion.png");
+            }
+            finally
+            {
+                view.targetTexture = null;
+                rt.Release();
+            }
         }
     }
 }
