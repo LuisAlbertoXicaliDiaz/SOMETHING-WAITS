@@ -87,5 +87,22 @@ namespace SomethingWaits.Tests.EditMode.World
             Assert.AreEqual(3.5f, ScannerAnalysisModel.RemainingSeconds(108.5, end), 0.001f);
             Assert.AreEqual(0f, ScannerAnalysisModel.RemainingSeconds(115.0, end), 0.001f);
         }
+
+        [TestCase(1, 2)]
+        [TestCase(2, 3)]
+        [TestCase(4, 5)]
+        [TestCase(6, 7)]
+        public void ScannerResult_MatchesCountIsPlayersPlusOneAndExactText(int players, int expectedMatches)
+        {
+            int matches = ScannerAnalysisModel.ComputeBuildingMatches(players);
+            Assert.AreEqual(expectedMatches, matches);
+            string expected =
+                "MUESTRA 07 · ANÁLISIS COMPLETO\n" +
+                "Tejido: humano.\n" +
+                "Estado: vivo.\n" +
+                $"Coincidencias en el edificio: {expectedMatches}\n" +
+                "Salida autorizada.";
+            Assert.AreEqual(expected, ScannerAnalysisModel.FormatResultFull(matches));
+        }
     }
 }

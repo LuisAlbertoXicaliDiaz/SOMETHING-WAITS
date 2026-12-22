@@ -7,11 +7,14 @@ namespace SomethingWaits.World
 {
     /// <summary>
     /// Escáner de muestras de Dirección (D-20). Al insertar el vial inicia un análisis de 12 s (zumbido, luz que recorre
-    /// el tubo, barra en pantalla y ruido al empezar y al terminar). Solo al completarse da paso a la energía de extracción.
-    /// No se cancela si quien lo inició muere, se aleja o se desconecta; quien se reconecta ve el progreso real.
+    /// el tubo, barra en pantalla y ruido al empezar y al terminar). Solo al completarse da paso a la energía de extracción,
+    /// fija las coincidencias en el edificio en el host y deja el resultado legible en la pantalla y con E.
     /// </summary>
     public sealed class NetworkScanner : NetworkInteractable, ILockable, IPowerSource
     {
+        private const float LeaveMargin = 0.6f, LookAwayAngle = 60f;
+        private const int DisplayWidth = 256, DisplayHeight = 128;
+
         [Tooltip("Energía que el escáner deja pasar cuando el vial está analizado (la misión).")]
         [SerializeField] private MonoBehaviour upstream;
         [SerializeField] private GameObject vialVisual;
@@ -21,15 +24,17 @@ namespace SomethingWaits.World
         private readonly NetworkVariable<byte> state = new((byte)ScannerState.Waiting, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<double> analysisStartedAt = new(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<double> analysisEndsAt = new(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<int> buildingMatches = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private IPowerSource upstreamPower;
         private ILockPromptProvider lockPrompt;
         private bool lastPowered;
         private bool justUnlockedThisInteract;
         private ulong startedByClientId = Stimulus.NoSource;
+        private string startedByDisplayName = string.Empty;
         private float? testDurationOverride;
 
-        // Presentación local del análisis (luz que recorre el tubo, zumbido en bucle y pantalla dinámica).
+        // Presentación local del análisis y pantalla dinámica.
         private Transform scanRing;
         private Light scanLight;
         private AudioSource humAudio;
@@ -38,10 +43,17 @@ namespace SomethingWaits.World
         private Material displayMat;
         private Color32[] displayPixels;
         private int lastDrawnPercent = -2;
+        private int lastDrawnMatches = -1;
         private ScannerState lastDrawnState = (ScannerState)255;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+
+        /// <summary>Escáner cuyo resultado está leyendo ahora el jugador local con E, o null.</summary>
+        public static NetworkScanner OpenScreen { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetOpenScreen() => OpenScreen = null;
 
         public event Action<bool> PowerChanged;
 
@@ -51,8 +63,13 @@ namespace SomethingWaits.World
         public bool IsAnalyzing => State == ScannerState.Analyzing;
         public override bool IsLocked => State == ScannerState.Waiting;
         public bool IsPowered => IsScanned && (upstreamPower == null || upstreamPower.IsPowered);
-        public override bool IsAvailable => State == ScannerState.Waiting;
+        public override bool IsAvailable => State is ScannerState.Waiting or ScannerState.Completed;
         public float AnalysisDuration => testDurationOverride ?? Config.AnalysisSeconds;
+        /// <summary>Coincidencias fijadas por el host al terminar el análisis (jugadores en partida + 1).</summary>
+        public int BuildingMatches => buildingMatches.Value;
+        public string ResultTitle => ScannerAnalysisModel.ResultTitle;
+        public string ResultBody => ScannerAnalysisModel.FormatResultBody(buildingMatches.Value);
+        public string ResultFullText => ScannerAnalysisModel.FormatResultFull(buildingMatches.Value);
 
         /// <summary>Progreso 0–1 del análisis actual (sincronizado con ServerTime, válido tras reconectar).</summary>
         public float AnalysisProgress
@@ -79,6 +96,7 @@ namespace SomethingWaits.World
         public override void OnNetworkSpawn()
         {
             state.OnValueChanged += OnStateChanged;
+            buildingMatches.OnValueChanged += OnMatchesChanged;
             if (upstreamPower != null) upstreamPower.PowerChanged += OnUpstream;
             EnsurePresentationObjects();
             Apply();
@@ -87,7 +105,9 @@ namespace SomethingWaits.World
         public override void OnNetworkDespawn()
         {
             state.OnValueChanged -= OnStateChanged;
+            buildingMatches.OnValueChanged -= OnMatchesChanged;
             if (upstreamPower != null) upstreamPower.PowerChanged -= OnUpstream;
+            if (OpenScreen == this) OpenScreen = null;
             StopHum();
             if (scanRing != null) scanRing.gameObject.SetActive(false);
             if (scanLight != null) scanLight.enabled = false;
@@ -95,6 +115,7 @@ namespace SomethingWaits.World
 
         private void OnDestroy()
         {
+            if (OpenScreen == this) OpenScreen = null;
             if (displayTex != null) Destroy(displayTex);
             if (displayMat != null) Destroy(displayMat);
         }
@@ -107,14 +128,19 @@ namespace SomethingWaits.World
                 PlaySound(ProceduralSounds.ConsoleBeep, 0.9f);
             else if (next == ScannerState.Completed && prev != ScannerState.Completed)
                 PlaySound(ProceduralSounds.ScannerComplete, 0.95f);
+            if (next != ScannerState.Completed && OpenScreen == this) OpenScreen = null;
             Apply();
         }
+
+        private void OnMatchesChanged(int previous, int current) => UpdateDisplayTexture(AnalysisProgress, force: true);
 
         private void OnUpstream(bool powered) => Apply();
 
         private void Update()
         {
             if (!IsSpawned) return;
+
+            if (OpenScreen == this && !LocalStillReading()) OpenScreen = null;
 
             if (IsServer && State == ScannerState.Analyzing && NetworkManager != null
                 && ScannerAnalysisModel.IsComplete(NetworkManager.ServerTime.Time, analysisEndsAt.Value))
@@ -127,6 +153,17 @@ namespace SomethingWaits.World
                 UpdateScanEffects();
                 UpdateDisplayTexture(AnalysisProgress);
             }
+        }
+
+        private bool LocalStillReading()
+        {
+            if (State != ScannerState.Completed) return false;
+            var me = IsSpawned && NetworkManager.LocalClient != null ? NetworkManager.LocalClient.PlayerObject : null;
+            if (me == null || ThreatSense.IsScaring || !me.TryGetComponent(out IPrey prey)) return false;
+            if (me.TryGetComponent(out IVitals vitals) && vitals.IsDowned) return false;
+            Vector3 screenWorld = transform.TransformPoint(new Vector3(0f, 1.12f, 0f));
+            Vector3 to = screenWorld - prey.Eyes;
+            return !prey.IsHidden && to.magnitude <= InteractionRange + LeaveMargin && Vector3.Angle(prey.Gaze, to) <= LookAwayAngle;
         }
 
         private void Apply()
@@ -223,14 +260,14 @@ namespace SomethingWaits.World
                 quad.transform.localRotation = tilt * Quaternion.Euler(0f, 180f, 0f);
                 quad.transform.localScale = new Vector3(0.43f, 0.19f, 1f);
 
-                displayTex = new Texture2D(192, 96, TextureFormat.RGBA32, mipChain: false)
+                displayTex = new Texture2D(DisplayWidth, DisplayHeight, TextureFormat.RGBA32, mipChain: false)
                 {
                     name = "ScannerScreenTex",
                     hideFlags = HideFlags.HideAndDontSave,
                     filterMode = FilterMode.Point,
                     wrapMode = TextureWrapMode.Clamp,
                 };
-                displayPixels = new Color32[192 * 96];
+                displayPixels = new Color32[DisplayWidth * DisplayHeight];
 
                 var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Texture");
                 if (shader != null)
@@ -276,29 +313,31 @@ namespace SomethingWaits.World
             if (displayTex == null || displayPixels == null) return;
             var cur = State;
             int pct = cur == ScannerState.Analyzing ? Mathf.Clamp(Mathf.RoundToInt(progress * 100f), 0, 100) : (cur == ScannerState.Completed ? 100 : -1);
-            if (!force && cur == lastDrawnState && pct == lastDrawnPercent) return;
+            int matches = buildingMatches.Value;
+            if (!force && cur == lastDrawnState && pct == lastDrawnPercent && matches == lastDrawnMatches) return;
             lastDrawnState = cur;
             lastDrawnPercent = pct;
+            lastDrawnMatches = matches;
 
-            const int W = 192, H = 96;
+            const int W = DisplayWidth, H = DisplayHeight;
             Color32 bg, fg, dim;
             if (cur == ScannerState.Completed)
             {
-                bg = new Color32(8, 28, 16, 255);
-                fg = new Color32(95, 255, 145, 255);
-                dim = new Color32(34, 115, 62, 255);
+                bg = new Color32(7, 24, 14, 255);
+                fg = new Color32(105, 255, 152, 255);
+                dim = new Color32(34, 118, 64, 255);
             }
             else if (cur == ScannerState.Analyzing)
             {
-                bg = new Color32(10, 22, 28, 255);
-                fg = new Color32(110, 235, 255, 255);
-                dim = new Color32(32, 86, 102, 255);
+                bg = new Color32(9, 22, 28, 255);
+                fg = new Color32(115, 238, 255, 255);
+                dim = new Color32(32, 88, 104, 255);
             }
             else
             {
-                bg = new Color32(30, 16, 5, 255);
-                fg = new Color32(255, 175, 55, 255);
-                dim = new Color32(125, 76, 20, 255);
+                bg = new Color32(30, 15, 4, 255);
+                fg = new Color32(255, 178, 52, 255);
+                dim = new Color32(128, 76, 18, 255);
             }
 
             for (int i = 0; i < displayPixels.Length; i++) displayPixels[i] = bg;
@@ -308,39 +347,35 @@ namespace SomethingWaits.World
             FillRect(displayPixels, W, H, 2, H - 4, W - 4, 2, dim);
             FillRect(displayPixels, W, H, 2, 2, 2, H - 4, dim);
             FillRect(displayPixels, W, H, W - 4, 2, 2, H - 4, dim);
-            FillRect(displayPixels, W, H, 6, H - 22, W - 12, 1, dim);
+            FillRect(displayPixels, W, H, 8, H - 24, W - 16, 1, dim);
 
             if (cur == ScannerState.Waiting)
             {
-                // Estado ámbar en espera: icono de tubo y ranura lista.
-                FillRect(displayPixels, W, H, 14, H - 15, 74, 6, fg);
-                FillRect(displayPixels, W, H, 14, 48, 110, 5, dim);
-                FillRect(displayPixels, W, H, 14, 34, 86, 5, dim);
-                FillRect(displayPixels, W, H, 14, 18, 52, 8, fg);
+                PixelFont.DrawText(displayPixels, W, H, "FILTRO BIOLOGICO", 12, H - 10, 1, fg);
+                PixelFont.DrawText(displayPixels, W, H, "EN ESPERA", 12, 82, 2, fg);
+                PixelFont.DrawText(displayPixels, W, H, "INSERTE VIAL DE MUESTRA", 12, 46, 1, dim);
+                PixelFont.DrawText(displayPixels, W, H, "ASCENSOR BLOQUEADO", 12, 26, 1, fg);
             }
             else if (cur == ScannerState.Analyzing)
             {
-                // Barra de progreso durante los 12 s.
-                FillRect(displayPixels, W, H, 14, H - 15, 96, 6, fg);
-                int bx = 14, by = 32, bw = W - 28, bh = 22;
+                PixelFont.DrawText(displayPixels, W, H, "ANALIZANDO MUESTRA 07", 12, H - 10, 1, fg);
+                int bx = 14, by = 46, bw = W - 28, bh = 26;
                 FillRect(displayPixels, W, H, bx, by, bw, 2, fg);
                 FillRect(displayPixels, W, H, bx, by + bh - 2, bw, 2, fg);
                 FillRect(displayPixels, W, H, bx, by, 2, bh, fg);
                 FillRect(displayPixels, W, H, bx + bw - 2, by, 2, bh, fg);
                 int fillW = Mathf.RoundToInt((bw - 8) * Mathf.Clamp01(progress));
                 if (fillW > 0) FillRect(displayPixels, W, H, bx + 4, by + 4, fillW, bh - 8, fg);
-                // Segmentos de lectura inferiores.
-                for (int s = 0; s < 6; s++)
-                    FillRect(displayPixels, W, H, 14 + s * 27, 14, 20, 6, (pct / 17) >= s ? fg : dim);
+                PixelFont.DrawText(displayPixels, W, H, $"{pct}%", 14, 30, 2, fg);
+                PixelFont.DrawText(displayPixels, W, H, "ESCANEO EN CURSO", 96, 26, 1, dim);
             }
             else
             {
-                // Verde al terminar: indicador de OK y líneas de resultado.
-                FillRect(displayPixels, W, H, 14, H - 15, 118, 6, fg);
-                FillRect(displayPixels, W, H, 14, 54, 130, 5, fg);
-                FillRect(displayPixels, W, H, 14, 42, 108, 5, fg);
-                FillRect(displayPixels, W, H, 14, 30, 148, 5, fg);
-                FillRect(displayPixels, W, H, 14, 14, 96, 7, fg);
+                PixelFont.DrawText(displayPixels, W, H, "MUESTRA 07 · ANÁLISIS COMPLETO", 10, H - 10, 1, fg);
+                PixelFont.DrawText(displayPixels, W, H, "Tejido: humano.", 12, 86, 1, fg);
+                PixelFont.DrawText(displayPixels, W, H, "Estado: vivo.", 12, 68, 1, fg);
+                PixelFont.DrawText(displayPixels, W, H, $"Coincidencias en el edificio: {Mathf.Max(2, matches)}", 12, 50, 1, fg);
+                PixelFont.DrawText(displayPixels, W, H, "Salida autorizada.", 12, 24, 1, fg);
             }
 
             displayTex.SetPixels32(displayPixels);
@@ -360,7 +395,7 @@ namespace SomethingWaits.World
 
         public override string GetPrompt()
         {
-            if (State == ScannerState.Completed) return "Muestra analizada";
+            if (State == ScannerState.Completed) return OpenScreen == this ? "Cerrar pantalla" : "Leer resultado";
             if (State == ScannerState.Analyzing) return $"Analizando muestra... ({Mathf.RoundToInt(AnalysisProgress * 100f)}%)";
             if (LocalPlayerCarriesVial()) return "Analizar la muestra";
             return lockPrompt != null ? lockPrompt.GetLockedPrompt() : "Escáner de muestras";
@@ -382,17 +417,52 @@ namespace SomethingWaits.World
 
         protected override void ServerInteract(ulong clientId)
         {
-            if (!justUnlockedThisInteract) return;
-            justUnlockedThisInteract = false;
-            startedByClientId = clientId;
-            StimulusService.TryEmit(StimulusType.Machinery, transform.position, clientId, Config.ScanStartNoiseScale);
+            if (justUnlockedThisInteract)
+            {
+                justUnlockedThisInteract = false;
+                startedByClientId = clientId;
+                startedByDisplayName = ResolvePlayerName(clientId);
+                StimulusService.TryEmit(StimulusType.Machinery, transform.position, clientId, Config.ScanStartNoiseScale);
+                return;
+            }
+
+            if (State == ScannerState.Completed)
+                ToggleResultRpc(RpcTarget.Single(clientId, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void ToggleResultRpc(RpcParams rpcParams)
+        {
+            OpenScreen = OpenScreen == this ? null : this;
+            PlaySound(ProceduralSounds.Click, 0.55f);
+        }
+
+        private string ResolvePlayerName(ulong clientId)
+        {
+            if (NetworkManager != null && NetworkManager.ConnectedClients.TryGetValue(clientId, out var client)
+                && client.PlayerObject != null && client.PlayerObject.TryGetComponent(out IPlayerDisplayName named)
+                && !string.IsNullOrEmpty(named.DisplayName))
+                return named.DisplayName;
+            return $"Jugador {clientId + 1}";
+        }
+
+        private int CountPlayersInMatch()
+        {
+            if (NetworkManager == null) return 1;
+            int count = 0;
+            foreach (var c in NetworkManager.ConnectedClientsList)
+                if (c.PlayerObject != null) count++;
+            return Mathf.Max(1, count);
         }
 
         private void ServerFinishAnalysis()
         {
             if (!IsServer || State != ScannerState.Analyzing) return;
+            buildingMatches.Value = ScannerAnalysisModel.ComputeBuildingMatches(CountPlayersInMatch());
             state.Value = (byte)ScannerState.Completed;
             StimulusService.TryEmit(StimulusType.Machinery, transform.position, startedByClientId, Config.ScanCompleteNoiseScale);
+            if (!string.IsNullOrEmpty(startedByDisplayName))
+                IncidentSignals.NotifyServerSampleAnalyzed(startedByDisplayName);
         }
 
         public void ServerSetLocked(bool locked)
@@ -402,8 +472,10 @@ namespace SomethingWaits.World
             {
                 justUnlockedThisInteract = false;
                 startedByClientId = Stimulus.NoSource;
+                startedByDisplayName = string.Empty;
                 analysisStartedAt.Value = 0d;
                 analysisEndsAt.Value = 0d;
+                buildingMatches.Value = 0;
                 state.Value = (byte)ScannerState.Waiting;
                 return;
             }
@@ -425,6 +497,7 @@ namespace SomethingWaits.World
             justUnlockedThisInteract = false;
             analysisStartedAt.Value = 0d;
             analysisEndsAt.Value = 0d;
+            buildingMatches.Value = ScannerAnalysisModel.ComputeBuildingMatches(CountPlayersInMatch());
             state.Value = (byte)ScannerState.Completed;
         }
 

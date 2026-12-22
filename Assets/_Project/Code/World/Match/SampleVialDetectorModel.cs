@@ -111,9 +111,11 @@ namespace SomethingWaits.World
         }
     }
 
-    /// <summary>Lógica pura de tiempos del análisis del escáner de muestras.</summary>
+    /// <summary>Lógica pura de tiempos y texto de resultado del análisis del escáner de muestras.</summary>
     public static class ScannerAnalysisModel
     {
+        public const string ResultTitle = "MUESTRA 07 · ANÁLISIS COMPLETO";
+
         public static float ComputeProgress(double now, double startedAt, double endsAt)
         {
             double span = endsAt - startedAt;
@@ -125,6 +127,15 @@ namespace SomethingWaits.World
 
         public static float RemainingSeconds(double now, double endsAt) =>
             endsAt > 0d ? Mathf.Max(0f, (float)(endsAt - now)) : 0f;
+
+        /// <summary>Coincidencias mostradas en pantalla al terminar: jugadores que siguen en la partida + 1.</summary>
+        public static int ComputeBuildingMatches(int playersInMatch) => Mathf.Max(1, playersInMatch) + 1;
+
+        public static string FormatResultBody(int buildingMatches) =>
+            $"Tejido: humano.\nEstado: vivo.\nCoincidencias en el edificio: {Mathf.Max(2, buildingMatches)}\nSalida autorizada.";
+
+        public static string FormatResultFull(int buildingMatches) =>
+            $"{ResultTitle}\n{FormatResultBody(buildingMatches)}";
     }
 
     /// <summary>

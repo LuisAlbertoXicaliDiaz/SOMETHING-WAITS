@@ -30,12 +30,14 @@ namespace SomethingWaits.UI
             int totalSeconds = Mathf.Max(0, Mathf.RoundToInt(data.DurationSeconds));
             int mins = totalSeconds / 60;
             int secs = totalSeconds % 60;
+            string analyzer = string.IsNullOrEmpty(data.SampleAnalyzedBy) ? "Sin analizar" : data.SampleAnalyzedBy;
             return new[]
             {
                 new IncidentReportRow("Duración de la incursión", $"{mins:00}:{secs:00}"),
                 new IncidentReportRow("Ruidos fuertes del equipo", data.LoudNoises.ToString()),
                 new IncidentReportRow("Derribos / Reanimaciones", $"{data.Downs} / {data.Revives}"),
                 new IncidentReportRow("Encuentros cercanos sin ser vistos (< 3 m)", data.UnseenCloseEncounters.ToString()),
+                new IncidentReportRow("Muestra 07 analizada por", analyzer),
             };
         }
 
@@ -55,7 +57,7 @@ namespace SomethingWaits.UI
         {
             float ts = Mathf.Max(1f, textScale);
             float cardW = Mathf.Min(screenWidth * 0.72f, 640f * scale * ts);
-            float cardH = (56f + 4f * 30f * ts) * scale;
+            float cardH = (52f + 5f * 26f * ts) * scale;
             float x = (screenWidth - cardW) * 0.5f;
             float buttonBottom = screenHeight * 0.30f + (154f + 54f * ts) * scale;
             float desiredTop = buttonBottom + 18f * scale;
@@ -88,8 +90,8 @@ namespace SomethingWaits.UI
             HudSkin.Rect(new Rect(x + padX, lineY, cardW - padX * 2f, 1f), lineColor);
 
             var rows = FormatRows(in data);
-            float rowY = lineY + HudSkin.S(8f);
-            float rowH = HudSkin.TS(30f);
+            float rowY = lineY + HudSkin.S(6f);
+            float rowH = HudSkin.TS(26f);
             float innerW = cardW - padX * 2f;
 
             var leftStyle = HudSkin.Label(14f, labelColor, TextAnchor.MiddleLeft, HudSkin.Weight.Regular);

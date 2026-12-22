@@ -43,14 +43,17 @@ namespace SomethingWaits.World
         public int Downs;
         public int Revives;
         public int UnseenCloseEncounters;
+        public string SampleAnalyzedBy;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
+            if (serializer.IsWriter && SampleAnalyzedBy == null) SampleAnalyzedBy = string.Empty;
             serializer.SerializeValue(ref DurationSeconds);
             serializer.SerializeValue(ref LoudNoises);
             serializer.SerializeValue(ref Downs);
             serializer.SerializeValue(ref Revives);
             serializer.SerializeValue(ref UnseenCloseEncounters);
+            serializer.SerializeValue(ref SampleAnalyzedBy);
         }
 
         public bool Equals(IncidentReportData other) =>
@@ -58,11 +61,12 @@ namespace SomethingWaits.World
             && LoudNoises == other.LoudNoises
             && Downs == other.Downs
             && Revives == other.Revives
-            && UnseenCloseEncounters == other.UnseenCloseEncounters;
+            && UnseenCloseEncounters == other.UnseenCloseEncounters
+            && string.Equals(SampleAnalyzedBy ?? string.Empty, other.SampleAnalyzedBy ?? string.Empty, StringComparison.Ordinal);
 
         public override bool Equals(object obj) => obj is IncidentReportData other && Equals(other);
 
-        public override int GetHashCode() => HashCode.Combine(DurationSeconds, LoudNoises, Downs, Revives, UnseenCloseEncounters);
+        public override int GetHashCode() => HashCode.Combine(DurationSeconds, LoudNoises, Downs, Revives, UnseenCloseEncounters, SampleAnalyzedBy ?? string.Empty);
     }
 
     /// <summary>
@@ -120,6 +124,7 @@ namespace SomethingWaits.World
         public int Downs { get; private set; }
         public int Revives { get; private set; }
         public int UnseenCloseEncounters { get; private set; }
+        public string SampleAnalyzedBy { get; private set; } = string.Empty;
 
         public IncidentReportTracker(IncidentReportRules? rules = null)
         {
@@ -135,6 +140,7 @@ namespace SomethingWaits.World
             Downs = 0;
             Revives = 0;
             UnseenCloseEncounters = 0;
+            SampleAnalyzedBy = string.Empty;
             encounters.Clear();
             lastLoudNoiseAt.Clear();
         }
@@ -170,6 +176,7 @@ namespace SomethingWaits.World
 
         public void RecordDown() => Downs++;
         public void RecordRevive() => Revives++;
+        public void RecordSampleAnalyzed(string playerName) => SampleAnalyzedBy = playerName ?? string.Empty;
 
         /// <summary>
         /// Evalúa si una criatura y un jugador acaban de tener un encuentro cercano sin que la criatura vea a nadie.
@@ -237,6 +244,7 @@ namespace SomethingWaits.World
             Downs = Downs,
             Revives = Revives,
             UnseenCloseEncounters = UnseenCloseEncounters,
+            SampleAnalyzedBy = SampleAnalyzedBy ?? string.Empty,
         };
     }
 
@@ -249,6 +257,7 @@ namespace SomethingWaits.World
         public static event Action ServerDowned;
         public static event Action ServerRevived;
         public static event Action<ulong, Vector3, bool, bool> ServerCreatureSampled;
+        public static event Action<string> ServerSampleAnalyzed;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset()
@@ -256,10 +265,12 @@ namespace SomethingWaits.World
             ServerDowned = null;
             ServerRevived = null;
             ServerCreatureSampled = null;
+            ServerSampleAnalyzed = null;
         }
 
         public static void NotifyServerDowned() => ServerDowned?.Invoke();
         public static void NotifyServerRevived() => ServerRevived?.Invoke();
+        public static void NotifyServerSampleAnalyzed(string playerName) => ServerSampleAnalyzed?.Invoke(playerName);
 
         /// <param name="creatureId">Identificador de red (<c>NetworkObjectId</c>) de la criatura en el host.</param>
         /// <param name="position">Posición en mundo.</param>

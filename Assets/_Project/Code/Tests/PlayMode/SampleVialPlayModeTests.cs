@@ -155,13 +155,34 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.That(midProgress, Is.InRange(0.20f, 0.95f), $"Progreso a mitad del análisis: {midProgress}");
                 Assert.AreEqual(InteractionResult.NoPower, Mission.ExtractionConsole.ServerTryInteract(LocalClientId));
 
-                // Al completar: IsScanned=true, ruido de fin, ascensor operativo.
+                // Al completar: IsScanned=true, ruido de fin, ascensor operativo, coincidencias = jugadores + 1 e informe con quién la analizó.
                 yield return new WaitForSeconds(1.5f);
                 Assert.IsTrue(scanner.IsScanned, "Termina aunque quien lo puso se alejara");
                 Assert.IsFalse(scanner.IsAnalyzing);
                 Assert.IsTrue(scanner.IsPowered);
+                Assert.AreEqual(2, scanner.BuildingMatches, "1 jugador en partida + 1 = 2 coincidencias");
+                StringAssert.Contains("Coincidencias en el edificio: 2", scanner.ResultFullText);
                 Assert.GreaterOrEqual(stimuli.Count(s => s.Type == StimulusType.Machinery), 2, "Emite ruido al empezar y al terminar");
                 Assert.AreEqual(InteractionResult.Ok, Mission.ExtractionConsole.ServerTryInteract(LocalClientId));
+
+                // Releer el resultado con E en el escáner y verificar el informe final.
+                yield return StandBefore(scanner);
+                Assert.AreEqual("Leer resultado", scanner.GetPrompt());
+                Assert.AreEqual(InteractionResult.Ok, scanner.ServerTryInteract(LocalClientId));
+                yield return Frames(3);
+                Assert.AreEqual(scanner, NetworkScanner.OpenScreen, "Pulsar E abre el resultado en pantalla");
+                Assert.AreEqual("Cerrar pantalla", scanner.GetPrompt());
+
+                var report = NetworkIncidentReport.Instance;
+                Assert.IsNotNull(report);
+                report.ServerPublishNow();
+                yield return Frames(3);
+                Assert.IsTrue(report.HasReport);
+                Assert.AreEqual("Jugador 1", report.CurrentReport.SampleAnalyzedBy, "El informe final registra quién analizó la muestra");
+
+                // Las dos notas nuevas de la Muestra 07 están en la escena.
+                Assert.IsNotNull(GameObject.Find("Nota_Muestras_07"), "Debe existir la nota nueva en Muestras");
+                Assert.IsNotNull(GameObject.Find("Nota_Direccion_Muestra07"), "Debe existir la nota nueva junto al cadáver de Dirección");
             }
             finally
             {

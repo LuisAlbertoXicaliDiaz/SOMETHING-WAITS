@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c31c88434a591824c9fab9d2bfb69352, type: 3}
+  m_Name: SampleVialSettings
+  m_EditorClassIdentifier: SomethingWaits.World::SomethingWaits.World.SampleVialSettings
+  easyMedium: 18
+  easyNear: 9
+  normalMedium: 15
+  normalNear: 7
+  hardMedium: 12
+  hardNear: 6
+  nightmareMedium: 9
+  nightmareNear: 5
+  hysteresisMeters: 1.5
+  changeDelaySeconds: 1.4
+  clinkAudibleRange: 7
+  analysisSeconds: 12
+  scanStartNoiseScale: 0.55
+  scanCompleteNoiseScale: 0.65

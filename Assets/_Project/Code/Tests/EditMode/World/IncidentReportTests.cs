@@ -21,6 +21,7 @@ namespace SomethingWaits.Tests.EditMode.World
             tracker.RecordDown();
             tracker.RecordDown();
             tracker.RecordRevive();
+            tracker.RecordSampleAnalyzed("Jugador 2");
 
             // Ruidos fuertes del equipo (no pasos): cuentan
             Assert.IsTrue(tracker.RecordStimulus(new Stimulus(1, StimulusType.BrokenGlass, 42f, Vector3.zero, sourceClientId: 1, time: 1d)));
@@ -37,6 +38,7 @@ namespace SomethingWaits.Tests.EditMode.World
             Assert.AreEqual(2, snap.LoudNoises);
             Assert.AreEqual(2, snap.Downs);
             Assert.AreEqual(1, snap.Revives);
+            Assert.AreEqual("Jugador 2", snap.SampleAnalyzedBy);
 
             tracker.Reset();
             var empty = tracker.BuildSnapshot();
@@ -45,6 +47,7 @@ namespace SomethingWaits.Tests.EditMode.World
             Assert.AreEqual(0, empty.Downs);
             Assert.AreEqual(0, empty.Revives);
             Assert.AreEqual(0, empty.UnseenCloseEncounters);
+            Assert.AreEqual(string.Empty, empty.SampleAnalyzedBy);
         }
 
         [Test]
@@ -133,14 +136,19 @@ namespace SomethingWaits.Tests.EditMode.World
                 Downs = 2,
                 Revives = 1,
                 UnseenCloseEncounters = 4,
+                SampleAnalyzedBy = "Jugador 1",
             };
 
             var rows = IncidentReportHud.FormatRows(in data);
-            Assert.AreEqual(4, rows.Length);
+            Assert.AreEqual(5, rows.Length);
             Assert.AreEqual("03:05", rows[0].Value);
             Assert.AreEqual("7", rows[1].Value);
             Assert.AreEqual("2 / 1", rows[2].Value);
             Assert.AreEqual("4", rows[3].Value);
+            Assert.AreEqual("Jugador 1", rows[4].Value);
+
+            var unanalyzed = new IncidentReportData();
+            Assert.AreEqual("Sin analizar", IncidentReportHud.FormatRows(in unanalyzed)[4].Value);
         }
 
         [Test]

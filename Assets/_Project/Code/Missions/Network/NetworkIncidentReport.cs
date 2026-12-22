@@ -51,6 +51,7 @@ namespace SomethingWaits.Missions
             IncidentSignals.ServerDowned += OnDowned;
             IncidentSignals.ServerRevived += OnRevived;
             IncidentSignals.ServerCreatureSampled += OnCreatureSample;
+            IncidentSignals.ServerSampleAnalyzed += OnSampleAnalyzed;
             LabMission.StageChanged += OnStageChanged;
 
             if (LabMission.Instance != null) OnStageChanged(LabMission.Instance.Stage);
@@ -64,6 +65,7 @@ namespace SomethingWaits.Missions
                 IncidentSignals.ServerDowned -= OnDowned;
                 IncidentSignals.ServerRevived -= OnRevived;
                 IncidentSignals.ServerCreatureSampled -= OnCreatureSample;
+                IncidentSignals.ServerSampleAnalyzed -= OnSampleAnalyzed;
                 LabMission.StageChanged -= OnStageChanged;
             }
             if (Instance == this) Instance = null;
@@ -137,6 +139,12 @@ namespace SomethingWaits.Missions
         {
             if (!recording) return;
             tracker.RecordRevive();
+        }
+
+        private void OnSampleAnalyzed(string playerName)
+        {
+            if (published) return;
+            tracker.RecordSampleAnalyzed(playerName);
         }
 
         private void OnCreatureSample(ulong creatureId, Vector3 creaturePos, bool seesAnyone, bool isPresent)

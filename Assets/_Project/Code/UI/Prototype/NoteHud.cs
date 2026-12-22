@@ -19,6 +19,11 @@ namespace SomethingWaits.UI
 
         public static void Draw()
         {
+            if (NetworkScanner.OpenScreen != null && ReadableNote.Open == null)
+            {
+                DrawScannerResult(NetworkScanner.OpenScreen);
+                return;
+            }
             if (Inventory.PlayerInventory.ReadingCodeNote && ReadableNote.Open == null)
             {
                 DrawCodeNote();
@@ -45,6 +50,30 @@ namespace SomethingWaits.UI
             GUI.Label(new Rect(r.x + pad, r.y + pad, inner, titleH), note.Title, titleStyle);
             HudSkin.Rect(new Rect(r.x + pad, r.y + pad + titleH + HudSkin.S(12f), inner, Mathf.Max(1f, HudSkin.S(1.5f))), Edge);
             GUI.Label(new Rect(r.x + pad, r.y + pad + titleH + HudSkin.S(28f), inner, bodyH), note.Body, bodyStyle);
+        }
+
+        /// <summary>Resultado del escáner de Dirección al leerlo con E tras completar el análisis.</summary>
+        private static void DrawScannerResult(NetworkScanner scanner)
+        {
+            var termBg = new Color(0.03f, 0.09f, 0.055f, 0.96f);
+            var termEdge = new Color(0.24f, 0.85f, 0.44f, 0.72f);
+            var termTitle = new Color(0.42f, 1f, 0.60f, 1f);
+            var termBody = new Color(0.84f, 0.98f, 0.88f, 1f);
+
+            float width = Mathf.Min(HudSkin.S(540f), Screen.width * 0.42f), pad = HudSkin.S(32f), inner = width - pad * 2f;
+            var titleStyle = HudSkin.Label(20f, termTitle, TextAnchor.UpperLeft, HudSkin.Weight.Display, wrap: true);
+            var bodyStyle = HudSkin.Label(18f, termBody, TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true);
+            float titleH = titleStyle.CalcHeight(new GUIContent(scanner.ResultTitle), inner);
+            float bodyH = bodyStyle.CalcHeight(new GUIContent(scanner.ResultBody), inner);
+            float height = pad * 2f + titleH + HudSkin.S(26f) + bodyH;
+            var r = new Rect(Screen.width * 0.94f - width, Mathf.Clamp(Screen.height * 0.30f, HudSkin.S(40f), Mathf.Max(HudSkin.S(40f), Screen.height - height - HudSkin.S(180f))), width, height);
+
+            HudSkin.Rect(new Rect(r.x + HudSkin.S(8f), r.y + HudSkin.S(10f), r.width, r.height), new Color(0f, 0f, 0f, 0.50f));
+            HudSkin.Rect(r, termBg);
+            HudSkin.Border(r, Mathf.Max(1f, HudSkin.S(2f)), termEdge);
+            GUI.Label(new Rect(r.x + pad, r.y + pad, inner, titleH), scanner.ResultTitle, titleStyle);
+            HudSkin.Rect(new Rect(r.x + pad, r.y + pad + titleH + HudSkin.S(10f), inner, Mathf.Max(1f, HudSkin.S(1.5f))), termEdge);
+            GUI.Label(new Rect(r.x + pad, r.y + pad + titleH + HudSkin.S(24f), inner, bodyH), scanner.ResultBody, bodyStyle);
         }
 
         private static void DrawCodeNote()

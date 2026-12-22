@@ -45,6 +45,8 @@ namespace SomethingWaits.Inventory
         private static Material cachedHandSparkMat;
         private static Material cachedHandSmokeMat;
         private static Material cachedHandBubbleMat;
+        private static Material cachedVialLabelMat;
+        private static Texture2D cachedVialLabelTex;
         private static Texture2D cachedSoftParticleTex;
         private Vector3 palmRest;
         private Quaternion palmTurn;
@@ -284,6 +286,7 @@ namespace SomethingWaits.Inventory
                 handVialAudio.loop = false;
 
                 handVialBubbles = CreateVialBubbles(handVialRig.transform, EnsureHandBubbleMaterial());
+                CreateVialLabelWrap(handVialRig.transform, EnsureVialLabelMaterial());
                 handVialBasePos = go.transform.localPosition;
                 handVialBaseRot = go.transform.localRotation;
             }
@@ -465,6 +468,92 @@ namespace SomethingWaits.Inventory
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mat.renderQueue = (int)RenderQueue.Transparent;
             return cachedHandBubbleMat = mat;
+        }
+
+        /// <summary>
+        /// Etiqueta legible al tener el vial en la mano (Parte 3): «MUESTRA 07 · NO AGITAR» y, a mano, «no está muerta».
+        /// Envuelve el cilindro en 2 caras para leerse claramente en primera persona sin cambiar la malla base del pickup.
+        /// </summary>
+        private static void CreateVialLabelWrap(Transform parent, Material mat)
+        {
+            if (mat == null) return;
+            const int segs = 20;
+            const float radius = 0.0172f, y0 = 0.044f, y1 = 0.088f;
+            var verts = new Vector3[(segs + 1) * 2];
+            var uvs = new Vector2[(segs + 1) * 2];
+            var tris = new int[segs * 6];
+            for (int i = 0; i <= segs; i++)
+            {
+                float u = i / (float)segs;
+                float a = u * Mathf.PI * 2f;
+                float x = Mathf.Sin(a) * radius;
+                float z = Mathf.Cos(a) * radius;
+                verts[i * 2] = new Vector3(x, y0, z);
+                verts[i * 2 + 1] = new Vector3(x, y1, z);
+                // Dos repeticiones alrededor del tubo para que siempre mire hacia el jugador en mano.
+                float tx = u * 2f;
+                uvs[i * 2] = new Vector2(tx, 0f);
+                uvs[i * 2 + 1] = new Vector2(tx, 1f);
+            }
+            for (int i = 0; i < segs; i++)
+            {
+                int b = i * 2, q = i * 6;
+                tris[q] = b; tris[q + 1] = b + 1; tris[q + 2] = b + 2;
+                tris[q + 3] = b + 2; tris[q + 4] = b + 1; tris[q + 5] = b + 3;
+            }
+            var mesh = new Mesh { name = "VialLabelWrap", hideFlags = HideFlags.HideAndDontSave, vertices = verts, uv = uvs, triangles = tris };
+            mesh.RecalculateNormals();
+
+            var labelGo = new GameObject("EtiquetaMuestra07");
+            labelGo.transform.SetParent(parent, false);
+            labelGo.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = labelGo.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
+
+        private static Material EnsureVialLabelMaterial()
+        {
+            if (cachedVialLabelMat != null) return cachedVialLabelMat;
+            const int w = 256, h = 112;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, mipChain: false)
+            {
+                name = "VialLabel07_Runtime",
+                hideFlags = HideFlags.HideAndDontSave,
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Repeat,
+            };
+            var px = new Color32[w * h];
+            var paper = new Color32(236, 230, 212, 255);
+            var stripe = new Color32(215, 170, 38, 255);
+            var border = new Color32(50, 48, 44, 255);
+            var ink = new Color32(22, 22, 26, 255);
+            var handInk = new Color32(138, 22, 20, 255);
+
+            for (int y = 0; y < h; y++)
+            {
+                Color32 rowCol = y >= h - 18 ? stripe : (y < 4 || y == h - 19 ? border : paper);
+                int row = y * w;
+                for (int x = 0; x < w; x++) px[row + x] = rowCol;
+            }
+
+            // Texto impreso y nota a mano en cursiva roja oscura.
+            PixelFont.DrawText(px, w, h, "MUESTRA 07 · NO AGITAR", 14, h - 28, 1, ink);
+            // Subrayado ligero bajo el encabezado.
+            for (int x = 14; x < w - 14; x++) px[(h - 40) * w + x] = border;
+            PixelFont.DrawText(px, w, h, "no está muerta", 32, 46, 2, handInk, italic: true);
+
+            tex.SetPixels32(px);
+            tex.Apply(updateMipmaps: false);
+            cachedVialLabelTex = tex;
+
+            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Texture");
+            if (shader == null) return null;
+            var mat = new Material(shader) { name = "VialLabel07Mat_Runtime", hideFlags = HideFlags.HideAndDontSave };
+            mat.SetTexture("_BaseMap", tex);
+            mat.mainTexture = tex;
+            return cachedVialLabelMat = mat;
         }
 
         private static void ToggleHandParticles(ParticleSystem ps, bool on)

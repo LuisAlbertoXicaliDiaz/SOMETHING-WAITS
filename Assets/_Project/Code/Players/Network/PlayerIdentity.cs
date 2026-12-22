@@ -1,4 +1,5 @@
 using SomethingWaits.Net;
+using SomethingWaits.World;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -9,7 +10,7 @@ namespace SomethingWaits.Players
     /// Identidad replicada del jugador. Solo el host escribe el número de jugador (1..6),
     /// derivado de la plaza asignada en la aprobación de conexión.
     /// </summary>
-    public sealed class PlayerIdentity : NetworkBehaviour
+    public sealed class PlayerIdentity : NetworkBehaviour, IPlayerDisplayName
     {
         private static readonly Color[] SlotColors =
         {

@@ -4,6 +4,12 @@ using UnityEngine;
 
 namespace SomethingWaits.World
 {
+    /// <summary>Nombre visible de un jugador sin acoplar World/Missions con Players.</summary>
+    public interface IPlayerDisplayName
+    {
+        string DisplayName { get; }
+    }
+
     /// <summary>Estado físico de un jugador, sin conocer el módulo Players.</summary>
     public interface IVitals
     {

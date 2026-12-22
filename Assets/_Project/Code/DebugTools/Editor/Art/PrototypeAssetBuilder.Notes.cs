@@ -68,6 +68,12 @@ namespace SomethingWaits.DebugTools.Editor
                 "El agua alcanzó los relés del colector y fundió parte del alumbrado. Las escaleras mantienen circuito propio, pero varias salas quedan a oscuras.\n\nCuando las bombas bajan el agua a menos de la mitad, el panel de achique empieza a chisporrotear. No hace falta vaciar el sótano para salir.");
             Note("Direccion_Fallo", U(28.2f, 1.5f, 3.16f), Vector3.forward, "Acta de cierre · Dirección",
                 "El bloqueo automático cerró atajos y rejillas al azar al caer la red principal. Las rutas principales y las escaleras del sótano siguen libres, pero conviene revisar las herramientas antes de adentrarse.\n\nLos sensores viejos quedaron armados: agachado se pasan sin ruido.");
+
+            // ---- Encargo 013 Parte 3: historia de la Muestra 07 ----
+            Note("Muestras_07", U(30.16f, 1.5f, -11.35f), Vector3.right, "Registro de laboratorio · Muestra 07",
+                "Del Sujeto 07 antes de que cerraran Quirófano. La muestra no deja de reaccionar.\n\nAl principio creímos que vibraba el suelo, pero el líquido se agita y golpea el cristal cada vez que algo se acerca por el pasillo, incluso al otro lado del muro o en otra planta.\n\nAl final del turno empezamos a llevar el tubo en la mano solo para saber cuándo callarnos. Guardado en el bolsillo no sirve de nada.");
+            Note("Direccion_Muestra07", U(29.84f, 1.45f, 8.75f), Vector3.left, "Nota ensangrentada · Dirección",
+                "Llegué hasta la puerta del despacho con la Muestra 07 en la mano. No dejaba de tintinear contra el cristal.\n\nEl director no se fiaba de nadie: ató el ascensor al escáner para comprobar qué sigue vivo ahí abajo antes de dejar salir la cabina. Sin ese filtro no responde.\n\nMe faltan dos pasos para el lector y ya no puedo levantarme. Si encontráis el tubo, metedlo y apartaos.");
         }
 
         /// <summary>Tablilla con una hoja, sujeta a la pared. <paramref name="normal"/> mira hacia la sala.</summary>
