@@ -47,6 +47,7 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(scare, "agent", agent);
                 SetRef(scare, "animator", animator);
                 SetRef(scare, "body", skin);
+                WallResidentBuilder.Attach(root);
                 return PrefabUtility.SaveAsPrefabAsset(root, ResidentPrefabPath);
             }
             finally

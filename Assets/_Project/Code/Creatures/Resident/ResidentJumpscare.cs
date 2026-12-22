@@ -8,6 +8,9 @@ namespace SomethingWaits.Creatures.Resident
     {
         [SerializeField] private ResidentAnimator animator;
 
+        /// <summary>El de la pared (D-22) enseña el lado del ojo.</summary>
+        private bool InWall => TryGetComponent(out ResidentWallBody wall) && wall.Active;
+
         protected override AudioClip Roar => ResidentSounds.Roar;
         protected override AudioClip Scream => ResidentSounds.Scream;
         protected override Color Glare => new Color(0.95f, 0.82f, 0.66f);
@@ -19,7 +22,7 @@ namespace SomethingWaits.Creatures.Resident
         {
             Vector3 jitter = Jitter(t, press) * 0.9f;
             Transform hips = animator.Bone(ResidentBone.Hips), head = animator.Bone(ResidentBone.Head);
-            float turn = Mathf.Lerp(-52f, 7f, Mathf.SmoothStep(0f, 1f, (t - 0.12f) / 0.20f));
+            float turn = Mathf.Lerp(-52f, InWall ? -17f : 7f, Mathf.SmoothStep(0f, 1f, (t - 0.12f) / 0.20f));
             // Se te queda mirando, ladea la cabeza de un tic y luego brama sacudiéndola.
             float tic = 20f * Twitch(t, 0.42f, 0.16f) - 14f * Twitch(t, 0.98f, 0.12f);
             float shake = 7f * Mathf.Sin(t * 31f) * Mathf.Clamp01((t - 0.62f) / 0.10f) * (1f - 0.5f * press);

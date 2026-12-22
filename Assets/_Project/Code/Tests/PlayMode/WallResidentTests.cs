@@ -1,0 +1,157 @@
+using System.Collections;
+using System.IO;
+using NUnit.Framework;
+using SomethingWaits.Creatures.Core;
+using SomethingWaits.Creatures.Resident;
+using SomethingWaits.Players;
+using SomethingWaits.World;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.TestTools;
+
+namespace SomethingWaits.Tests.PlayMode
+{
+    /// <summary>El Residente dentro de la pared (D-22), en el laboratorio real.</summary>
+    public class WallResidentTests : HostSceneFixture
+    {
+        protected override string SceneToLoad => LabCaptureTests.LabScene;
+        protected override string CreatureId => "residente";
+
+        private CreatureAgent agent;
+        private ResidentWallBody wall;
+
+        private IEnumerator Appear()
+        {
+            yield return WaitGrounded();
+            yield return TeleportLocal(new Vector3(0f, 0.05f, 1f));
+            agent = Object.FindAnyObjectByType<CreatureSpawner>().ServerSpawn(new Vector3(0f, 0f, -6f), 11);
+            wall = agent.GetComponent<ResidentWallBody>();
+            Assert.IsTrue(wall != null && wall.Active, "Vive en la pared");
+            yield return Until(() => wall.HasWall && wall.Bulge > 0.05f, 12f, "Se le nota en alguna pared");
+        }
+
+        private static IEnumerator Until(System.Func<bool> condition, float seconds, string what)
+        {
+            float end = Time.time + seconds;
+            while (!condition() && Time.time < end) yield return null;
+            Assert.IsTrue(condition(), what);
+        }
+
+        private Vector3 InFront(float away) => new(wall.WallPoint.x + wall.WallOut.x * away, wall.WallPoint.y + 0.05f, wall.WallPoint.z + wall.WallOut.z * away);
+
+        private void Noise() => StimulusService.TryEmit(StimulusType.Run, player.transform.position, LocalClientId);
+
+        private static void Shot(string name, Vector3 from, Vector3 at, float light)
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
+            var go = new GameObject("Foto");
+            var cam = go.AddComponent<Camera>();
+            cam.fieldOfView = 62f;
+            cam.nearClipPlane = 0.05f;
+            go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from));
+            var torch = new GameObject("Linterna").AddComponent<Light>();
+            torch.transform.SetPositionAndRotation(from + go.transform.right * 0.3f - go.transform.up * 0.25f, go.transform.rotation);
+            torch.type = LightType.Spot;
+            torch.spotAngle = 62f;
+            torch.innerSpotAngle = 20f;
+            torch.range = 16f;
+            torch.intensity = light;
+            torch.shadows = LightShadows.Soft;
+            var target = new RenderTexture(960, 600, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.targetTexture = target;
+            cam.Render();
+            cam.Render();
+            RenderTexture.active = target;
+            var tex = new Texture2D(960, 600, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, 960, 600), 0, 0);
+            Directory.CreateDirectory("BuildLogs/Captures");
+            File.WriteAllBytes($"BuildLogs/Captures/pared_{name}.png", tex.EncodeToPNG());
+            RenderTexture.active = null;
+            Object.Destroy(go);
+            Object.Destroy(torch.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator SilenceNearTheWallIsSafe()
+        {
+            yield return Appear();
+            yield return TeleportLocal(InFront(1.2f));
+            float end = Time.time + 7f;
+            while (Time.time < end)
+            {
+                Assert.AreNotEqual(CreatureState.Attack, agent.State, agent.Brain.Reason);
+                yield return null;
+            }
+            Assert.IsFalse(player.GetComponent<PlayerVitals>().IsDowned);
+        }
+
+        [UnityTest]
+        public IEnumerator NoiseByTheWallWarnsThenComesOut()
+        {
+            yield return Appear();
+            Vector3 aside = Vector3.Cross(Vector3.up, wall.WallOut);
+            Shot("1_bulto", wall.WallPoint + wall.WallOut * 2.1f + aside * 0.9f + Vector3.up * 1.6f, wall.WallPoint + Vector3.up * 1.4f, 30f);
+            yield return TeleportLocal(InFront(1.25f));
+            var vitals = player.GetComponent<PlayerVitals>();
+            float end = Time.time + 25f, warned = 0f, nextNoise = 0f;
+            bool pushed = false;
+            while (Time.time < end && !vitals.IsDowned)
+            {
+                if (Time.time >= nextNoise) { nextNoise = Time.time + 0.4f; Noise(); }
+                if (agent.State != CreatureState.Attack && wall.HasWall && Vector3.Distance(player.transform.position, InFront(1.25f)) > 0.5f) yield return TeleportLocal(InFront(1.25f));
+                if (agent.State == CreatureState.Attack)
+                {
+                    if (warned == 0f) warned = Time.time;
+                    Assert.IsTrue(wall.IsInside, "Mientras avisa sigue dentro");
+                    if (!pushed && Time.time - warned > 0.8f)
+                    {
+                        pushed = true;
+                        Shot("2_aviso", wall.WallPoint + wall.WallOut * 2.1f + aside * 0.9f + Vector3.up * 1.6f, wall.WallPoint + Vector3.up * 1.4f, 30f);
+                    }
+                }
+                yield return null;
+            }
+            Assert.IsTrue(vitals.IsDowned, "Quien hace ruido pegado a la pared cae. " + agent.Brain.Reason);
+            Assert.Greater(Time.time - warned, 0.85f, "Con aviso");
+            Vector3 point = wall.WallPoint, face = wall.WallOut;
+            yield return new WaitForSeconds(0.06f);
+            Debug.Log("[Pared] 3 " + wall.Describe);
+            Shot("3_sale", point + face * 2.4f + aside * 0.5f + Vector3.up * 1.6f, point + face * 0.4f + Vector3.up * 1.3f, 30f);
+            yield return new WaitForSeconds(0.3f);
+            Debug.Log("[Pared] 4 " + wall.Describe);
+            Shot("4_ojo", point + face * 2.0f + Vector3.up * 1.5f, point + face * 0.4f + Vector3.up * 1.35f, 30f);
+            Shot("5_lado", point + face * 1.2f + aside * 2.2f + Vector3.up * 1.6f, point + face * 0.5f + Vector3.up * 1.1f, 30f);
+            var scare = agent.GetComponent<ResidentJumpscare>();
+            var eye = player.GetComponentInChildren<Camera>();
+            yield return Until(() => scare.ShowsFace, 2f, "Sale su cara");
+            yield return new WaitForSeconds(0.25f);
+            Eye("6_susto_tapada", eye);
+            yield return new WaitForSeconds(0.6f);
+            Eye("7_susto_ojo", eye);
+            yield return Until(() => !scare.IsPlaying && wall.IsInside, 8f, "Vuelve a la pared");
+        }
+
+        private static void Eye(string name, Camera eye)
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
+            var target = new RenderTexture(960, 600, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            eye.targetTexture = target;
+            eye.Render();
+            eye.targetTexture = null;
+            RenderTexture.active = target;
+            var tex = new Texture2D(960, 600, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, 960, 600), 0, 0);
+            File.WriteAllBytes($"BuildLogs/Captures/pared_{name}.png", tex.EncodeToPNG());
+            RenderTexture.active = null;
+        }
+
+        [UnityTest]
+        public IEnumerator TheMiddleOfAWideRoomIsOutOfReach()
+        {
+            yield return Appear();
+            yield return TeleportLocal(InFront(1.0f));
+            Assert.IsFalse(wall.Hits(InFront(2.6f)));
+            Assert.IsFalse(wall.CanReach(InFront(2.6f)));
+        }
+    }
+}

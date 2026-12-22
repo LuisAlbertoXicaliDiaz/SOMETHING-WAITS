@@ -62,6 +62,7 @@ namespace SomethingWaits.Creatures.Core
         private Collider[] bodies;
         private NetworkGenerator power;
         private bool blocked;
+        private IWallDweller wall;
         private float swerve = 1f;
         private float speedScale = 1f;
         private MatchDifficultySettings.Level? difficulty;
@@ -109,6 +110,7 @@ namespace SomethingWaits.Creatures.Core
             nav.enabled = false;
             interceptProbePath = new NavMeshPath();
             skin = GetComponentsInChildren<Renderer>(true);
+            wall = GetComponent<IWallDweller>();
             // Conductos agachados: puede entrar, pero no los toma de paso sin motivo, y dentro repta.
             if (GetComponent<CreatureBodyPose>() == null) gameObject.AddComponent<CreatureBodyPose>();
             bodies = GetComponentsInChildren<Collider>(true);
@@ -136,6 +138,7 @@ namespace SomethingWaits.Creatures.Core
             UpdateSenseHeight(0f);
             nav.enabled = true;
             nav.SetAreaCost(MetalCrawlway.NavArea, MetalCrawlway.NavCost);
+            if (InWalls) nav.areaMask &= ~(1 << MetalCrawlway.NavArea); // de los conductos se encarga la pared
             Brain = definition.CreateBrain(habitat, seed);
             if (fullStrength) Brain.StartAtFullStrength();
             if (difficulty.HasValue) Brain.SetDifficulty(difficulty.Value);
@@ -158,6 +161,8 @@ namespace SomethingWaits.Creatures.Core
             if (StimulusService.Instance != null) senses.Hear(s, StimulusService.Instance.Attenuation);
         }
 
+        private bool InWalls => wall != null && wall.Active;
+
         private float dartedUntil;
 
         /// <summary>Dormida por un dardo (solo host).</summary>
@@ -166,7 +171,7 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Un dardo la deja quieta unos segundos: ni piensa, ni anda, ni ataca. Dentro de un conducto no le llega.</summary>
         public bool ServerDart(DartSettings settings)
         {
-            if (!IsServer || inDuct.Value) return false;
+            if (!IsServer || inDuct.Value || (InWalls && wall.IsInside)) return false;
             dartedUntil = Time.time + settings.CreatureSeconds;
             float now = NetworkManager.ServerTime.TimeAsFloat;
             Vector4 was = stun.Value;
@@ -241,6 +246,8 @@ namespace SomethingWaits.Creatures.Core
                 percepts.Observed = observed;
                 percepts.ObserverDistance = observer;
                 percepts.Blocked = blocked;
+                percepts.InWalls = InWalls;
+                percepts.WallReach = percepts.InWalls && percepts.SeesPrey && wall.CanReach(percepts.PreyPosition);
                 percepts.LaneBlocked = percepts.SeesPrey && IsLaneBlocked(percepts.PreyPosition);
                 if (power == null || !power.IsFuseHub) power = NetworkGenerator.FindMain(); // la misión puede elegir el panel después
                 percepts.Powered = power != null && power.IsPowered;
@@ -564,6 +571,7 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Puertas cerradas: se detiene, las golpea y las fuerza. Es la ventaja de cerrar al huir.</summary>
         private bool UpdateDoor(float dt)
         {
+            if (InWalls) return false; // pasa por la pared, no por la puerta
             if (forcing != null)
             {
                 if (Brain.State == CreatureState.Frozen) return true;
@@ -634,7 +642,7 @@ namespace SomethingWaits.Creatures.Core
             {
                 if (prey.PreyId != Brain.TargetId) continue;
                 Vector3 to = prey.Feet - transform.position;
-                bool reaches = Mathf.Abs(to.y) < 1.5f && new Vector2(to.x, to.z).magnitude <= definition.StrikeReach && (Brain.Unmasked == prey.PreyId || senses.CanSee(prey));
+                bool reaches = Mathf.Abs(to.y) < 1.5f && (InWalls ? wall.Hits(prey.Feet) : new Vector2(to.x, to.z).magnitude <= definition.StrikeReach) && (Brain.Unmasked == prey.PreyId || senses.CanSee(prey));
                 return reaches && prey.ServerHit(transform.position);
             }
             return false;

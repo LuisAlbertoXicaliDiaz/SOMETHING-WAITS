@@ -13,7 +13,7 @@ namespace SomethingWaits.Creatures.Resident
         private readonly CreatureHabitat habitat;
         private readonly System.Random random, looks;
 
-        private float clock, grown, pause, unseenFor, nextSeal, quietFor, nextLook, noiseGrowth, outsideFor;
+        private float clock, grown, pause, unseenFor, nextLunge, heardAt = float.NegativeInfinity, nextSeal, quietFor, nextLook, noiseGrowth, outsideFor;
         private Vector3 home, lastSeenAt;
         private bool settled, powered, hit, sealPending, wokeCalm, retreatingAfterHit;
 
@@ -41,9 +41,18 @@ namespace SomethingWaits.Creatures.Resident
         private bool Concerns(Vector3 point, Vector3 self) =>
             IsMine(point, d.Leash) || (IsMine(self, d.Leash) && Vector3.Distance(point, self) <= d.PersonalSpace);
 
-        protected override void Think(float dt, in Percepts p)
+        protected override void Think(float dt, in Percepts sensed)
         {
             clock += dt;
+            Percepts p = sensed;
+            if (p.InWalls)
+            {
+                // Dentro de la pared está ciego: sabe dónde hay alguien mientras lo oiga y un momento después.
+                if (p.Heard) heardAt = clock;
+                if (clock - heardAt > d.WallMemorySeconds) p.SeesPrey = p.Certain = p.WallReach = false;
+                p.InLight = false;
+                p.LightFrom = null;
+            }
             powered = p.Powered;
             if (!powered) grown = Mathf.Min(d.GrowSeconds, grown + dt);
             if (!settled)
@@ -127,7 +136,7 @@ namespace SomethingWaits.Creatures.Resident
             if (sealPending)
             {
                 sealPending = false;
-                if (clock >= nextSeal)
+                if (clock >= nextSeal && !p.InWalls)
                 {
                     nextSeal = clock + d.SealCooldown;
                     Do(CreatureAction.SealDoors);
@@ -165,8 +174,8 @@ namespace SomethingWaits.Creatures.Resident
                 Goal = cutGoal;
             else
                 Goal = lastSeenAt;
-            Speed = (IsMine(p.Self) ? d.ChaseSpeed : d.OutsideSpeed) * (powered ? d.PoweredSpeed : 1f);
-            if (p.SeesPrey && p.PreyDistance <= d.AttackDistance)
+            Speed = (IsMine(p.Self) ? d.ChaseSpeed : d.OutsideSpeed) * (powered ? d.PoweredSpeed : 1f) * (p.InWalls ? d.WallSpeed : 1f);
+            if (p.InWalls ? p.WallReach && clock >= nextLunge : p.SeesPrey && p.PreyDistance <= d.AttackDistance)
             {
                 Enter(CreatureState.Attack, "levanta el brazo");
                 Speed = 0f;
@@ -180,7 +189,14 @@ namespace SomethingWaits.Creatures.Resident
         {
             // Apunta mientras levanta el brazo; después ya no corrige.
             if (p.SeesPrey && p.PreyId == TargetId) lastSeenAt = p.PreyPosition;
-            if (!PrepareStrike(p, d, d.WindUpSeconds)) return;
+            if (p.InWalls)
+            {
+                Speed = 0f;
+                if (p.SeesPrey && p.PreyId == TargetId && SecondsInState < d.WallAimSeconds) Facing = p.PreyPosition;
+                if (SecondsInState < d.WallWindUpSeconds + LatencyGrace) return;
+                nextLunge = clock + d.WallCooldown;
+            }
+            else if (!PrepareStrike(p, d, d.WindUpSeconds)) return;
             Speed = 0f;
             hit = false;
             Enter(CreatureState.Recover, "golpea");

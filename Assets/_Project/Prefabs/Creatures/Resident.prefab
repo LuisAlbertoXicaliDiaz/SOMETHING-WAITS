@@ -788,6 +788,7 @@ GameObject:
   - component: {fileID: 6288341752221719798}
   - component: {fileID: 3991098850100176150}
   - component: {fileID: 6190880229204591587}
+  - component: {fileID: 1517406348652660930}
   m_Layer: 0
   m_Name: Resident
   m_TagString: Untagged
@@ -1155,6 +1156,29 @@ MonoBehaviour:
   agent: {fileID: 6728432175441874301}
   body: {fileID: 3926893477762687450}
   animator: {fileID: 8947692855994745763}
+--- !u!114 &1517406348652660930
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5204733460543307193}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3eacd7dcdca93454886c4fd967a3b255, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SomethingWaits.Creatures.Resident::SomethingWaits.Creatures.Resident.ResidentWallBody
+  ShowTopMostFoldoutHeaderGroup: 1
+  agent: {fileID: 6728432175441874301}
+  animator: {fileID: 8947692855994745763}
+  scare: {fileID: 6190880229204591587}
+  skin: {fileID: 3926893477762687450}
+  body: {fileID: 8821577034959331410}
+  patches: {fileID: 11400000, guid: a2fe8602d8db7a646b452eb4c76f4f9d, type: 2}
+  faceMesh: {fileID: 4300000, guid: 9a7527f24b312254ba586b8095b39c89, type: 2}
+  sealedFace: {fileID: 2100000, guid: de068a7906805654284cdc70c2aa3ef6, type: 2}
+  openFace: {fileID: 2100000, guid: 5f7361d0a50c5f745baf1d1b886df3fb, type: 2}
+  dark: {fileID: 2100000, guid: b9a6d13690cd12a45a4f7018998c4cac, type: 2}
 --- !u!1 &5251927625242227691
 GameObject:
   m_ObjectHideFlags: 0

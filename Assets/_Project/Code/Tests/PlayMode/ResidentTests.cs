@@ -19,6 +19,9 @@ namespace SomethingWaits.Tests.PlayMode
         protected override string SceneToLoad => LabCaptureTests.LabScene;
         protected override string CreatureId => "residente";
 
+        [SetUp] public void OnFoot() => ResidentWallBody.ForceOff = true; // el de la pared tiene sus propias pruebas
+        [TearDown] public void Restore() => ResidentWallBody.ForceOff = false;
+
         private static CreatureAgent Spawn(Vector3 at, float yaw)
         {
             var agent = Object.FindAnyObjectByType<CreatureSpawner>().ServerSpawn(at, 11);

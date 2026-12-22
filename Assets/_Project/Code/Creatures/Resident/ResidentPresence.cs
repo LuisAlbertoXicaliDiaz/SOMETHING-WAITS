@@ -28,6 +28,8 @@ namespace SomethingWaits.Creatures.Resident
         private readonly List<(Transform body, float size, float distance)> roots = new();
         private Vector3 grownAt = Vector3.positiveInfinity;
         private CreatureEar ear;
+        private ResidentWallBody wall;
+        private bool InWall => wall != null && wall.Active;
         private float nextCreak, nextLook;
 
         /// <summary>Dónde están y cuánto abarcan al crecer del todo (pruebas).</summary>
@@ -40,6 +42,7 @@ namespace SomethingWaits.Creatures.Resident
         {
             ResidentSounds.Prewarm();
             ear = new CreatureEar(0.5f);
+            wall = GetComponent<ResidentWallBody>();
             agent.Acted += OnActed;
             agent.DoorHit += OnDoorHit;
             animator.Stepped += OnStepped;
@@ -171,6 +174,7 @@ namespace SomethingWaits.Creatures.Resident
         {
             switch (action)
             {
+                case CreatureAction.Screech when InWall: throat.PlayOneShot(ResidentSounds.Creak, 0.9f); break; // no avisa a voces
                 case CreatureAction.Screech: throat.PlayOneShot(ResidentSounds.Bellow, 1f); break;
                 case CreatureAction.WindUp: throat.PlayOneShot(ResidentSounds.Creak, 1f); break;
                 case CreatureAction.Strike: feet.PlayOneShot(ResidentSounds.Slam, 1f); break;
@@ -178,8 +182,8 @@ namespace SomethingWaits.Creatures.Resident
             }
         }
 
-        private void OnDoorHit() => feet.PlayOneShot(ResidentSounds.Slam, 0.7f);
+        private void OnDoorHit() { if (!InWall) feet.PlayOneShot(ResidentSounds.Slam, 0.7f); }
 
-        private void OnStepped(int limb, float speed) => feet.PlayOneShot(limb == 2 ? ResidentSounds.Fist : ResidentSounds.Step, Mathf.Lerp(0.45f, 0.9f, speed / 4f));
+        private void OnStepped(int limb, float speed) { if (!InWall) feet.PlayOneShot(limb == 2 ? ResidentSounds.Fist : ResidentSounds.Step, Mathf.Lerp(0.45f, 0.9f, speed / 4f)); }
     }
 }

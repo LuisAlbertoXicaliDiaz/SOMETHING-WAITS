@@ -74,6 +74,20 @@ namespace SomethingWaits.Creatures.Resident
         [Tooltip("Al fallar, el puño se le queda clavado.")]
         [Min(0f)] public float MissRecoverSeconds = 2.4f;
 
+        [Header("Dentro de la pared (D-22)")]
+        [Tooltip("Apagado: el Residente de siempre, que anda por los pasillos.")]
+        public bool LivesInWall = true;
+        [Tooltip("Hasta dónde llega el brazo desde la pared.")]
+        [Min(0.5f)] public float WallReach = 1.9f;
+        [Tooltip("La pared se abomba y cruje antes de que salga.")]
+        [Min(0.1f)] public float WallWindUpSeconds = 0.95f;
+        [Tooltip("A partir de aquí el brazo ya no corrige.")]
+        [Min(0f)] public float WallAimSeconds = 0.6f;
+        [Min(0f)] public float WallCooldown = 6f;
+        [Tooltip("Sin ruido durante este rato, deja de saber dónde está nadie.")]
+        [Min(0f)] public float WallMemorySeconds = 2.5f;
+        [Range(0.2f, 1f)] public float WallSpeed = 0.85f;
+
         [Header("Esperas")]
         [Tooltip("Ruge antes de ir a por alguien.")]
         [Min(0f)] public float AlertSeconds = 1.25f;

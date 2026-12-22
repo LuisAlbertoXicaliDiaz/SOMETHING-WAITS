@@ -17,6 +17,10 @@ namespace SomethingWaits.Creatures.Core
         public bool LaneBlocked;
         /// <summary>Hay corriente en el edificio: la nota en las paredes.</summary>
         public bool Powered;
+        /// <summary>Vive dentro de la pared (D-22): está ciego y solo nota lo que hace ruido.</summary>
+        public bool InWalls;
+        /// <summary>Desde la pared en la que está llegaría con el brazo a la presa que nota.</summary>
+        public bool WallReach;
 
         // Vista: solo si ahora mismo hay línea de visión.
         public bool SeesPrey;

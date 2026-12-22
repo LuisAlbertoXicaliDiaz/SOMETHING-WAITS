@@ -20,7 +20,8 @@ namespace SomethingWaits.Tests.PlayMode
         protected const string ScenePath = "Assets/_Project/Scenes/Proto_NetworkTest.unity";
         /// <summary>Escena que carga la prueba (por defecto, la de mecánicas).</summary>
         protected virtual string SceneToLoad => ScenePath;
-        protected const ushort TestPort = 7791;
+        /// <summary>Uno por carpeta de trabajo: dos copias del proyecto pueden pasar pruebas a la vez.</summary>
+        protected static ushort TestPort => (ushort)(7791 + (Animator.StringToHash(Application.dataPath) & 0xFF));
         protected const float Dt = 0.02f;
 
         protected SessionService session;
