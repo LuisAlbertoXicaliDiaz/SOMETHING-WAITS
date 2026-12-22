@@ -131,6 +131,7 @@ namespace SomethingWaits.Players
             model.Hit();
             Publish();
             ServerDowned?.Invoke();
+            IncidentSignals.NotifyServerDowned();
             if (model.State == LifeState.Dead) ServerDied?.Invoke();
             return true;
         }
@@ -191,9 +192,11 @@ namespace SomethingWaits.Players
         public void ServerRecover()
         {
             if (!IsServer || !model.Recover()) return;
+            bool revivedByTeammate = IsBeingRevived && !WillRecover;
             protectedUntil = Time.time + settings.ProtectedSeconds;
             ServerStopRevive();
             Publish();
+            if (revivedByTeammate) IncidentSignals.NotifyServerRevived();
         }
     }
 }
