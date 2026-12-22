@@ -38,7 +38,7 @@ namespace SomethingWaits.DebugTools.Editor
                 "He quitado el fusible principal. Sin él no arranca ningún generador, y sin generadores no se abre Extracción. Que no salga nada de aquí.\n\nLo guardo en este despacho, tras la tarjeta negra y la credencial.\n\nSi leéis esto, lo habéis vuelto a abrir. La puerta de emergencia solo se abre desde este lado. Usadla.");
 
             // ---- Documentos de criaturas (6 salas sin nota previa) ----
-            Note("Criatura_Rastreador", V(16.16f, 1.5f, -5.2f), Vector3.right, "Expediente 01 · El Rastreador",
+            Note("Criatura_Rastreador", V(16.16f, 1.5f, -10.5f), Vector3.right, "Expediente 01 · El Rastreador",
                 "Va a cuatro patas y caza por oído y olfato. Oye una carrera desde la otra sala y sigue tu rastro reciente por el suelo.\n\nCruza un charco de agua para cortar la pista y muévete agachado. Si te metes en un conducto agachado, se agacha para seguirte o te espera en la otra boca.\n\nNo entres en un escondite a su vista ni con la linterna encendida.");
             Note("Criatura_Huesped", V(-11.4f, 1.5f, -15.16f), Vector3.back, "Nota de vigilancia · El Huésped",
                 "Alto, con bata blanca. Se asoma en silencio por esquinas y marcos antes de lanzarse.\n\nSi siempre huyes por el mismo pasillo o das vueltas al mismo mueble, aprende tu ruta e intenta cortarte el paso. Cambia de dirección para despistarlo.\n\nAbre los escondites donde te vea entrar o donde note luz, y entra a cuatro patas en los conductos agachados.");
@@ -50,6 +50,16 @@ namespace SomethingWaits.DebugTools.Editor
                 "Jorobado, con un brazo enorme. Toma una zona del edificio como suya: mientras falta la energía su territorio crece, y al volver la luz se encoge.\n\nDentro oye hasta los pasos, cierra puertas cercanas y golpea lento pero brutal. Aunque te sigue unos metros fuera e incluso entra en conductos, si te alejas de su zona acaba rindiéndose y vuelve.");
             Note("Criatura_Cabrio", V(5.84f, 1.5f, 22.4f), Vector3.left, "Hoja de contención · El Cabrío",
                 "Antes de embestir rasca el suelo y se agacha. Corre en línea recta y no gira en seco: apártate a un lado o pon un mueble entre los dos para que frene y falle.\n\nLo atrae el olor a sangre cuando alguien cae herido. Si te ve esconderte irá directo a sacarte, y también se mete a cuatro patas en los conductos.");
+            Note("Contenedor_Muelle", V(55.2f, 1.45f, CargoZ + CargoWidth * 0.5f - 0.09f), Vector3.back, "Nota arrugada · Muelle",
+                "Creí que aquí dentro no entraría, pero la puerta no cierra por dentro.\n\nHe oído rascar la chapa toda la noche. Si entra detrás de ti, al fondo solo hay cajas: no es un escondite, es una trampa.");
+            Note("Bioterio_Cuidador_1", V(-13.84f, 1.5f, 56.8f), Vector3.right, "Cuaderno del cuidador · Bioterio",
+                "Semana 14. El ejemplar del corral norte ha doblado los barrotes de dos dedos de grosor con la cabeza.\n\nNo come pienso desde el martes, pero en cuanto suena el dispensador baja directo hacia la tolva. Si necesitas sacarlo de un pasillo, dale a la palanca y corre.\n\nLas puertas de las jaulas chirrían demasiado: ábrelas despacio o lo traerás encima.");
+            Note("Bioterio_Cuidador_2", V(-13.84f, 1.5f, 53.5f), Vector3.right, "Hoja manchada · Último turno",
+                "Alguien cambió la placa de la última jaula de la galería. Ya no pone el número del animal, pone un nombre de persona.\n\nLas canales de la cámara fría no se mueven solas: si las ves balancearse, no es el ventilador. Sal por la otra puerta.");
+            Note("Sotano_Archivo_1", B(-19.84f, 1.5f, 0.5f), Vector3.right, "Parte de inundación · Planta −1",
+                "Se rompió el colector norte y el sótano tiene quince centímetros de agua. No ahoga, pero cada paso suena el doble.\n\nSi corres por la cisterna, te oyen desde la otra punta. Bordea por las pasarelas secas o ve agachado.");
+            Note("Sotano_Archivo_2", B(-8.0f, 1.5f, 11.84f), Vector3.back, "Nota pegada con cinta · Bombas",
+                "El panel de la sala de achique vacía el sótano en menos de un minuto, pero las bombas hacen un escándalo terrible.\n\nNo hace falta secarlo para escapar, así que piénsalo bien antes de darle al botón. Y mira las tuberías del techo.");
         }
 
         /// <summary>Tablilla con una hoja, sujeta a la pared. <paramref name="normal"/> mira hacia la sala.</summary>

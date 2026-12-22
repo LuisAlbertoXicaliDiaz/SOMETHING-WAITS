@@ -105,6 +105,7 @@ namespace SomethingWaits.Creatures.Core
                     p.PreyId = prey.PreyId;
                     p.PreyPosition = prey.Feet;
                     p.PreyDistance = spot.magnitude;
+                    p.PreyInHideout = true;
                     continue;
                 }
                 Vector3 flat = prey.Feet - root.position;
@@ -123,6 +124,7 @@ namespace SomethingWaits.Creatures.Core
                 p.PreyId = prey.PreyId;
                 p.PreyPosition = prey.Feet;
                 p.PreyDistance = flat.magnitude;
+                p.PreyInHideout = false;
             }
         }
 

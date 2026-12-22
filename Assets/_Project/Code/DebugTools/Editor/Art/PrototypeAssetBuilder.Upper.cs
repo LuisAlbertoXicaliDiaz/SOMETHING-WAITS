@@ -510,7 +510,7 @@ namespace SomethingWaits.DebugTools.Editor
             H.Floor(m, M.DecalSmear, V(-9.2f, 0f, -13.4f), 5f, 1.2f, 3.0f);
             H.HangingGown(m.At(V(-11.2f, 0f, -12.4f), 25f), 2.9f, 31);
             H.HangingGown(m.At(V(-16.6f, 0f, -9.4f), 70f), 2.9f, 32);
-            H.Wheelchair(m.At(V(-11.0f, 0f, -8.0f), 130f));
+            H.Wheelchair(m.At(V(-18.8f, 0f, -22.8f), 40f)); // esquina libre de Vestuarios (lejos de la escotilla al Sótano)
             // I
             H.Growth(m.At(V(27.2f, 0f, -13.84f), 180f), 1.1f, 41, eggs: false);
             H.Wall(m, M.DecalSplat, V(29.84f, 1.6f, 3.4f), Vector3.left, 1.6f, 1.6f);

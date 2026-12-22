@@ -9,7 +9,7 @@ namespace SomethingWaits.World
     public static class ScoreSynth
     {
         public const int Rate = 22050;
-        public const float DroneSeconds = 24f, StringsSeconds = 16f, PulseSeconds = 7.2f;
+        public const float DroneSeconds = 24f, StringsSeconds = 16f, PulseSeconds = 7.2f, MenuThemeSeconds = 32f;
         private const double Tau = Math.PI * 2.0;
 
         private static double Whole(double hz, double seconds) => Math.Round(hz * seconds) / seconds;
@@ -92,6 +92,70 @@ namespace SomethingWaits.World
                 double u = t / s, rise = Math.Pow(Math.Min(1, u / 0.72), 3) * Math.Pow(Math.Max(0, 1 - Math.Max(0, u - 0.72) / 0.28), 1.6);
                 double p = Tau * (58 * t + 5 * u * t) + side * 0.4;
                 return rise * (Math.Sin(p) + 0.5 * Math.Sin(p * 1.059) + 0.35 * Math.Sin(p * 2.12) + 0.18 * Math.Sin(p * 3.01));
+            });
+        }
+
+        /// <summary>
+        /// Tema principal de terror para el menú (32 s en bucle limpio): colchón subgrave en re frigio,
+        /// motivo lento de piano desafinado / caja de música oxidada, cuerdas tensas y resonancia metálica lejana.
+        /// </summary>
+        public static float[] MenuTheme()
+        {
+            // Motivo inquietante en re menor / frigio: D4, F4, Eb4, D4, A3, Bb3, C#4, D4...
+            var motif = new (double time, double hz, double gain)[]
+            {
+                (0.5, 293.66, 0.34), (2.2, 349.23, 0.28), (3.8, 311.13, 0.32), (5.6, 293.66, 0.30),
+                (8.2, 220.00, 0.32), (9.9, 233.08, 0.28), (11.6, 277.18, 0.30), (13.4, 293.66, 0.26),
+                (16.5, 587.33, 0.20), (18.1, 554.37, 0.22), (20.0, 466.16, 0.24), (21.8, 440.00, 0.22),
+                (24.4, 311.13, 0.28), (26.2, 293.66, 0.30), (28.0, 277.18, 0.26), (29.8, 220.00, 0.32),
+            };
+            var bassHz = new[] { 36.71, 55.00, 73.42, 77.78, 110.00 }; // D1, A1, D2, Eb2, A2
+            var bassGain = new[] { 0.44, 0.22, 0.20, 0.12, 0.08 };
+            var padHz = new[] { 146.83, 155.56, 220.00, 277.18 }; // D3, Eb3, A3, C#4 (tritono/frigio)
+
+            return Render(MenuThemeSeconds, 0.68f, (t, side) =>
+            {
+                double v = 0.0;
+                // 1. Subgrave y respiración lenta.
+                for (int k = 0; k < bassHz.Length; k++)
+                {
+                    double f = Whole(bassHz[k] + side * (k % 2 == 0 ? 0.03 : -0.03), MenuThemeSeconds);
+                    double p = Tau * f * t;
+                    double env = 0.62 + 0.38 * Math.Sin(Tau * (1 + k % 2) * t / MenuThemeSeconds + k * 1.4 + side * 0.5);
+                    v += bassGain[k] * env * (Math.Sin(p) + 0.24 * Math.Sin(2 * p) + 0.08 * Math.Sin(3 * p));
+                }
+                // 2. Cuerdas fantasmales que entran en la segunda mitad del bucle.
+                double padEnv = 0.35 + 0.65 * Math.Pow(0.5 - 0.5 * Math.Cos(Tau * t / MenuThemeSeconds), 1.4);
+                for (int k = 0; k < padHz.Length; k++)
+                {
+                    double vib = 0.45 * Math.Sin(Tau * Whole(3.6 + k * 0.35, MenuThemeSeconds) * t);
+                    double f = Whole(padHz[k] + side * 0.09 * (k - 1.5), MenuThemeSeconds);
+                    double p = Tau * f * t + vib * 2.2;
+                    v += 0.085 * padEnv * (Math.Sin(p) + 0.32 * Math.Sin(2 * p) + 0.14 * Math.Sin(3 * p));
+                }
+                // 3. Piano lejano / caja de música desafinada con cola larga (wrap para bucle perfecto).
+                for (int i = 0; i < motif.Length; i++)
+                {
+                    double u = t - motif[i].time;
+                    if (u < 0) u += MenuThemeSeconds;
+                    if (u > 6.5) continue;
+                    double env = Math.Min(1.0, u * 55.0) * Math.Exp(-u * 0.72);
+                    double detune = 1.0 + side * 0.0018;
+                    double hz = motif[i].hz * detune;
+                    double note = Math.Sin(Tau * hz * u)
+                        + 0.36 * Math.Sin(Tau * hz * 2.003 * u) * Math.Exp(-u * 0.55)
+                        + 0.16 * Math.Sin(Tau * hz * 3.012 * u) * Math.Exp(-u * 1.1)
+                        + 0.07 * Math.Sin(Tau * hz * 5.04 * u) * Math.Exp(-u * 1.8);
+                    v += motif[i].gain * env * note;
+                }
+                // 4. Latido lejano / golpe metálico sordo cada 8 segundos.
+                double hitU = t % 8.0;
+                if (hitU < 1.2)
+                {
+                    double hEnv = Math.Min(1.0, hitU * 80.0) * Math.Exp(-hitU * 3.2);
+                    v += 0.20 * hEnv * (Math.Sin(Tau * 48.0 * hitU) + 0.45 * Math.Sin(Tau * 117.0 * hitU + side * 0.7));
+                }
+                return v;
             });
         }
 

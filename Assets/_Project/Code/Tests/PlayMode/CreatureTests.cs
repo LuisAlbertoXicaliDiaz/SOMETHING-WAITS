@@ -43,7 +43,7 @@ namespace SomethingWaits.Tests.PlayMode
 
         /// <summary>Salas que empiezan cerradas con palanca, desarmador o tarjeta roja: despacho, invernadero, criogenia y observación (arriba).</summary>
         private static bool InLockedRoom(Vector3 p) => p.y < 2f
-            ? (p.x < -13.2f && p.z is > 5f and < 12f) || (p.x is > 16f and < 30f && p.z > 10f) || (p.x < -12f && p.z > 12f) // invernadero sin el muelle (x > 36), que está abierto
+            ? (p.x < -13.2f && p.z is > 5f and < 12f) || (p.x is > 16f and < 30f && p.z is > 10f and < 24.5f) || (p.x < -12f && p.z is > 12f and < 26.5f) // invernadero y criogenia sin muelle ni bioterio
             : p.x is > 6f and < 18f && p.z is > -4f and < 10f || p.x < 6f && p.z > 2f // Observación; subestación y galería, detrás de ella
               || p.x is > 30f and < 36.5f && p.z is > -14f and < 0f // D-20: Muestras, tras las puertas azules
               || p.x is > 35.5f and < 39.6f && p.z is > 6.4f and < 13.5f; // D-20: la caseta de la entreplanta, tras la verde
@@ -179,7 +179,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return WaitGrounded();
             Vector3 corridor = new(0f, 0f, 0f), containment = new(0f, 0f, 17.2f);
             foreach (var t in Spawner.Territory)
-                Assert.AreEqual(!InLockedRoom(t.position) && !(t.position.z > 14f && t.position.x is > -12f and < 16f), Reaches(corridor, t.position), $"{t.name} {t.position} sin energía");
+                Assert.AreEqual(!InLockedRoom(t.position) && !(t.position.z is > 14f and < 26.5f && t.position.x is > -12f and < 16f), Reaches(corridor, t.position), $"{t.name} {t.position} sin energía");
             // Un punto de aparición solo puede ser inaccesible por estar en una sala cerrada (CreatureSpawner lo descarta), y deben quedar varios.
             foreach (var t in Spawner.SpawnPoints)
                 Assert.IsTrue(InLockedRoom(t.position) || Reaches(corridor, t.position), $"{t.name} {t.position}");

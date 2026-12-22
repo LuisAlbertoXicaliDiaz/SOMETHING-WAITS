@@ -195,7 +195,7 @@ namespace SomethingWaits.DebugTools.Editor
         public static void Crate(PropMesh m, float size, float y = 0f)
         {
             float s = size;
-            m.Box(M.MetalGrey, V(0f, y + s * 0.5f, 0f), V(s - 0.04f, s - 0.04f, s - 0.04f), 0.01f);
+            m.Box(M.CratePanel, V(0f, y + s * 0.5f, 0f), V(s - 0.04f, s - 0.04f, s - 0.04f), 0.01f);
             foreach (float x in new[] { -1f, 1f })
                 foreach (float z in new[] { -1f, 1f })
                     m.Box(M.MetalYellow, V(x * (s * 0.5f - 0.03f), y + s * 0.5f, z * (s * 0.5f - 0.03f)), V(0.07f, s, 0.07f), 0.01f);
@@ -204,6 +204,14 @@ namespace SomethingWaits.DebugTools.Editor
                 foreach (float x in new[] { -1f, 1f }) m.Box(M.MetalYellow, V(x * (s * 0.5f - 0.03f), y + k, 0f), V(0.07f, 0.07f, s - 0.12f), 0.01f);
                 foreach (float z in new[] { -1f, 1f }) m.Box(M.MetalYellow, V(0f, y + k, z * (s * 0.5f - 0.03f)), V(s - 0.12f, 0.07f, 0.07f), 0.01f);
             }
+            // Refuerzos centrales oscuros y etiqueta de carga en dos caras.
+            foreach (float z in new[] { -1f, 1f })
+                m.Box(M.MetalDark, V(0f, y + s * 0.5f, z * (s * 0.5f - 0.018f)), V(s - 0.14f, 0.055f, 0.016f), 0.004f);
+            foreach (float x in new[] { -1f, 1f })
+                m.Box(M.MetalDark, V(x * (s * 0.5f - 0.018f), y + s * 0.5f, 0f), V(0.016f, 0.055f, s - 0.14f), 0.004f);
+            float lw = Mathf.Clamp(s * 0.24f, 0.12f, 0.24f), lh = lw * 0.65f;
+            m.Box(M.Paper, V(s * 0.16f, y + s * 0.72f, -s * 0.5f + 0.016f), V(lw, lh, 0.006f), 0f);
+            m.Box(M.Paper, V(-s * 0.5f + 0.016f, y + s * 0.72f, s * 0.16f), V(0.006f, lh, lw), 0f);
             m.Collider(V(0f, y + s * 0.5f, 0f), V(s, s, s));
         }
 

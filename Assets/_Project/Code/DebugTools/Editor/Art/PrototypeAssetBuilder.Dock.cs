@@ -16,6 +16,8 @@ namespace SomethingWaits.DebugTools.Editor
     public static partial class PrototypeAssetBuilder
     {
         private const float DockX0 = 36f, DockX1 = 66f, DockZ0 = -32f, DockZ1 = 22f, DockHeight = 7f;
+        /// <summary>Contenedor de carga abierto en la zona norte del Muelle.</summary>
+        private const float CargoX0 = 53.5f, CargoX1 = 59.5f, CargoZ = 17.4f, CargoWidth = 2.4f, CargoHeight = 2.6f;
         /// <summary>Puertas de la nave en la pared oeste (z).</summary>
         private const float DockPumpsDoorZ = -7.75f, DockWorkshopDoorZ = -27f;
         /// <summary>Puerta del taller hacia su pasillo (x, en la pared sur del taller).</summary>
@@ -34,7 +36,7 @@ namespace SomethingWaits.DebugTools.Editor
             Wall(m, false, DockX0, 10f, DockZ1, con, con);
             Wall(m, false, DockX1, DockZ0, DockZ1, con, con);
             Wall(m, true, DockZ0, DockX0, DockX1, con, con);
-            Wall(m, true, DockZ1, DockX0, DockX1, con, con);
+            Wall(m, true, DockZ1, DockX0, DockX1, con, con, new Opening(VivDockDoorX, 1.4f));
             wallTop = WallHeight;
             float cx = (DockX0 + DockX1) * 0.5f, cz = (DockZ0 + DockZ1) * 0.5f;
             m.Solid(M.FloorConcrete, V(cx, -0.1f, cz), V(DockX1 - DockX0, 0.2f, DockZ1 - DockZ0), 0f);
@@ -88,13 +90,15 @@ namespace SomethingWaits.DebugTools.Editor
                 FloorStripe(m, DockX1 - 1.5f, z + 1.75f, 3f, 0.16f);
             }
             Forklift(m, V(56.5f, 0f, -25.5f), 205f);
-            // Palés sueltos y cajas esperando carga.
-            foreach (var (x, z, yaw) in new[] { (44f, -27f, 6f), (46.2f, -29.5f, -12f), (51f, -29.8f, 3f), (59.5f, -22f, 81f), (40f, -24f, 40f) })
+            // Palés sueltos y cajas apiladas limpiamente (sin solaparse unas dentro de otras).
+            foreach (var (x, z, yaw, stacked) in new[] { (44f, -27f, 6f, true), (46.2f, -29.5f, -12f, false), (51f, -29.8f, 3f, true), (59.5f, -22f, 81f, false), (40f, -24f, 40f, true) })
             {
                 m.At(V(x, 0f, z), yaw);
                 Pallet(m, Vector3.zero);
-                int n = random.Next(1, 4);
-                for (int i = 0; i < n; i++) P.Crate(m.At(V(x + (float)(random.NextDouble() - 0.5) * 0.4f, 0f, z + (float)(random.NextDouble() - 0.5) * 0.3f), yaw + random.Next(-15, 15)), 0.55f + (float)random.NextDouble() * 0.3f, 0.14f);
+                float baseSize = 0.72f + (float)random.NextDouble() * 0.12f;
+                P.Crate(m.At(V(x, 0f, z), yaw + random.Next(-6, 6)), baseSize, 0.14f);
+                if (stacked)
+                    P.Crate(m.At(V(x, 0f, z), yaw + random.Next(-18, 18)), baseSize * 0.66f, 0.14f + baseSize);
             }
             foreach (var (x, z) in new[] { (63.6f, -31.2f), (64.4f, -30.4f), (37.4f, 20.9f) }) P.Barrel(m.At(V(x, 0f, z), x * 7f), M.MetalYellow);
             P.Barrel(m.At(V(65.1f, 0f, -31.1f), 20f), M.MetalRed);
@@ -134,10 +138,22 @@ namespace SomethingWaits.DebugTools.Editor
             H.Wall(m, M.DecalClaws, V(DockX1 - 0.17f, 1.6f, 4f), Vector3.left, 1.6f, 0.9f);
             H.Wall(m, M.DecalHands, V(DockX0 + 0.17f, 0.9f, -22f), Vector3.right, 0.8f, 0.7f);
 
-            // ---- Pasillos ----
+            // ---- Pasillos dinámicos (Bombas↔Muelle y Taller↔Muelle): arcos metálicos, rejillas, tuberías, rastros y carteles ----
             m.At(Vector3.zero);
             P.CableTray(m, V(30.2f, 2.95f, DockPumpsDoorZ + 0.6f), V(35.8f, 2.95f, DockPumpsDoorZ + 0.6f));
+            m.Pipe(M.Copper, 0.045f, V(30.2f, 2.75f, DockPumpsDoorZ - 0.65f), V(35.8f, 2.75f, DockPumpsDoorZ - 0.65f));
+            for (float x = 31.2f; x <= 34.8f; x += 1.8f) CorridorRib(m, V(x, 0f, DockPumpsDoorZ), alongX: true);
+            m.Box(M.Grate, V(33f, 0.008f, DockPumpsDoorZ), V(5.2f, 0.012f, 1.05f), 0f);
+            m.Box(M.Hazard, V(30.35f, 0.01f, DockPumpsDoorZ), V(0.32f, 0.01f, 1.4f), 0f);
+            m.Box(M.Hazard, V(35.65f, 0.01f, DockPumpsDoorZ), V(0.32f, 0.01f, 1.4f), 0f);
+            H.Wall(m, M.DecalHands, V(32.2f, 1.35f, DockPumpsDoorZ - 0.84f), Vector3.forward, 0.9f, 0.8f);
+
             m.Pipe(M.MetalGrey, 0.06f, V(WorkshopSouthDoorX + 0.7f, 2.9f, -22.2f), V(WorkshopSouthDoorX + 0.7f, 2.9f, DockWorkshopDoorZ + 0.7f), V(35.8f, 2.9f, DockWorkshopDoorZ + 0.7f));
+            m.Pipe(M.MetalRed, 0.045f, V(WorkshopSouthDoorX - 0.65f, 2.72f, -22.2f), V(WorkshopSouthDoorX - 0.65f, 2.72f, DockWorkshopDoorZ - 0.65f), V(35.8f, 2.72f, DockWorkshopDoorZ - 0.65f));
+            for (float z = -23.5f; z >= -26.5f; z -= 2.2f) CorridorRib(m, V(WorkshopSouthDoorX, 0f, z), alongX: false);
+            for (float x = 22.5f; x <= 34.5f; x += 2.4f) CorridorRib(m, V(x, 0f, DockWorkshopDoorZ), alongX: true);
+            m.Box(M.Grate, V(28f, 0.008f, DockWorkshopDoorZ), V(13.5f, 0.012f, 1.05f), 0f);
+            H.Floor(m, M.DecalSmear, V(24.5f, 0f, DockWorkshopDoorZ), 86f, 0.9f, 2.6f);
             P.Barrel(m.At(V(27f, 0f, DockWorkshopDoorZ + 0.45f), 12f), M.MetalRed);
             Poster(m, "poster_ruido", V(33f, 1.65f, DockPumpsDoorZ + 0.84f), Vector3.back);
             Poster(m, "poster_rastro", V(29f, 1.65f, DockWorkshopDoorZ - 0.84f), Vector3.forward);
@@ -147,6 +163,11 @@ namespace SomethingWaits.DebugTools.Editor
             Sign(m, "bombas", V(DockX0 + 0.17f, 2.62f, DockPumpsDoorZ), Vector3.right);
             Sign(m, "taller", V(DockX0 + 0.17f, 2.62f, DockWorkshopDoorZ), Vector3.right);
             m.Build("Muelle", labStatic, labMeshes);
+            // Efectos dinámicos en los pasillos del Muelle: vapor y extractores giratorios.
+            SteamLeak("Vapor_Pasillo_Muelle_1", V(32.5f, 2.65f, DockPumpsDoorZ - 0.72f), new Vector3(0.2f, -0.55f, 0.8f));
+            SteamLeak("Vapor_Pasillo_Muelle_2", V(25.0f, 2.65f, DockWorkshopDoorZ + 0.72f), new Vector3(0.3f, -0.55f, -0.8f));
+            SpinningVent(labStatic, V(33.5f, 2.95f, DockPumpsDoorZ), Vector3.down, 195f, stutter: true, seed: 21f);
+            SpinningVent(labStatic, V(29.0f, 2.95f, DockWorkshopDoorZ), Vector3.down, 220f, stutter: true, seed: 22f);
             DockDressing(random);
 
             Hide("Taquilla_Oficina_Muelle", HidingKind.Locker, V(42.0f, 0f, 21.5f), 0f);
@@ -171,14 +192,14 @@ namespace SomethingWaits.DebugTools.Editor
             CeilingLamp("Luz_Pasillo_Bombas-Muelle", V(33f, WallHeight, DockPumpsDoorZ), 0f, generator, warm, 5f, shadows: false);
             CeilingLamp("Luz_Pasillo_Taller-Muelle_1", V(WorkshopSouthDoorX, WallHeight, -25f), 90f, generator, warm, 5f, shadows: false, flicker: 0.4f);
             CeilingLamp("Luz_Pasillo_Taller-Muelle_2", V(29f, WallHeight, DockWorkshopDoorZ), 0f, generator, warm, 5f, shadows: false);
-            EmergencyLight("Emergencia_Muelle_1", V(DockX0 + 0.18f, 2.6f, -3f), Vector3.right, generator);
-            EmergencyLight("Emergencia_Muelle_2", V(DockX1 - 0.18f, 2.6f, -6f), Vector3.left, generator);
-            EmergencyLight("Emergencia_Muelle_3", V(50f, 2.6f, DockZ0 + 0.18f), Vector3.forward, generator);
-            EmergencyLight("Emergencia_Muelle_4", V(DockX0 + 0.18f, 2.6f, -24f), Vector3.right, generator);
-            EmergencyLight("Emergencia_Muelle_5", V(DockX1 - 0.18f, 2.6f, 14f), Vector3.left, generator);
-            EmergencyLight("Emergencia_Muelle_6", V(51f, 2.6f, DockZ1 - 0.18f), Vector3.back, generator);
-            // Claraboyas: luz de luna siempre encendida, fría y débil, para que la nave nunca esté del todo a oscuras.
-            foreach (var (x, z) in new[] { (45f, -21f), (57f, -21f), (51f, -5f), (45f, 4f), (57f, 4f), (51f, 17f) }) Skylight(x, z);
+            EmergencyLight("Emergencia_Muelle_1", V(DockX0 + 0.18f, 2.6f, -3f), Vector3.right, generator, 4.4f, 11.5f);
+            EmergencyLight("Emergencia_Muelle_2", V(DockX1 - 0.18f, 2.6f, -6f), Vector3.left, generator, 4.4f, 11.5f);
+            EmergencyLight("Emergencia_Muelle_3", V(50f, 2.6f, DockZ0 + 0.18f), Vector3.forward, generator, 4.4f, 11.5f);
+            EmergencyLight("Emergencia_Muelle_4", V(DockX0 + 0.18f, 2.6f, -24f), Vector3.right, generator, 4.4f, 11.5f);
+            EmergencyLight("Emergencia_Muelle_5", V(DockX1 - 0.18f, 2.6f, 14f), Vector3.left, generator, 4.4f, 11.5f);
+            EmergencyLight("Emergencia_Muelle_6", V(51f, 2.6f, DockZ1 - 0.18f), Vector3.back, generator, 4.4f, 11.5f);
+            // Claraboyas: luz de luna siempre encendida, fría y controlada, para leer siluetas, paredes y salidas sin iluminar toda la nave.
+            foreach (var (x, z) in new[] { (45f, -21f), (57f, -21f), (51f, -15f), (51f, -5f), (45f, 4f), (57f, 4f), (51f, 7f), (51f, 17f) }) Skylight(x, z);
             ZoneGradeVolume("Ambiente_Muelle", V(51f, 3.5f, -5f), V(30f, 7f, 54f), new Color(0.86f, 0.94f, 1.08f), -10f, 8f, new Vector4(0.86f, 0.94f, 1.10f, 0f));
         }
 
@@ -190,22 +211,59 @@ namespace SomethingWaits.DebugTools.Editor
         private static void DockDressing(System.Random random)
         {
             var m = new PropMesh();
-            // ---- Contenedor de carga (norte), puertas abiertas al oeste y cajas dentro ----
-            const float cx0 = 53.5f, cx1 = 59.5f, cz = 17.4f, cw = 2.4f, ch = 2.6f;
+            // ---- Contenedor de carga (norte), puertas abiertas al oeste, rampa, chapa ondulada con óxido y suelo de madera gastada ----
+            const float cx0 = CargoX0, cx1 = CargoX1, cz = CargoZ, cw = CargoWidth, ch = CargoHeight;
             m.At(Vector3.zero);
-            m.Solid(M.MetalTeal, V((cx0 + cx1) * 0.5f, ch * 0.5f, cz + cw * 0.5f - 0.04f), V(cx1 - cx0, ch, 0.08f), 0.01f);
-            m.Solid(M.MetalTeal, V((cx0 + cx1) * 0.5f, ch * 0.5f, cz - cw * 0.5f + 0.04f), V(cx1 - cx0, ch, 0.08f), 0.01f);
-            m.Solid(M.MetalTeal, V(cx1 - 0.04f, ch * 0.5f, cz), V(0.08f, ch, cw), 0.01f);
-            m.Box(M.MetalTeal, V((cx0 + cx1) * 0.5f, ch - 0.04f, cz), V(cx1 - cx0, 0.08f, cw), 0.01f);
-            m.Box(M.MetalDark, V((cx0 + cx1) * 0.5f, 0.05f, cz), V(cx1 - cx0, 0.1f, cw), 0.01f);
+            m.Solid(M.MetalCorrugatedTeal, V((cx0 + cx1) * 0.5f, ch * 0.5f, cz + cw * 0.5f - 0.04f), V(cx1 - cx0, ch, 0.08f), 0.01f);
+            m.Solid(M.MetalCorrugatedTeal, V((cx0 + cx1) * 0.5f, ch * 0.5f, cz - cw * 0.5f + 0.04f), V(cx1 - cx0, ch, 0.08f), 0.01f);
+            m.Solid(M.MetalCorrugatedTeal, V(cx1 - 0.04f, ch * 0.5f, cz), V(0.08f, ch, cw), 0.01f);
+            m.Solid(M.MetalCorrugatedTeal, V((cx0 + cx1) * 0.5f, ch - 0.04f, cz), V(cx1 - cx0, 0.08f, cw), 0.01f);
+            m.Solid(M.WoodWorn, V((cx0 + cx1) * 0.5f, 0.05f, cz), V(cx1 - cx0, 0.1f, cw), 0.008f);
+            // Umbral metálico en la entrada y rampa corta para subir los 0,10 m sin tropiezo (jugadores y criaturas).
+            m.Box(M.Grate, V(cx0 + 0.14f, 0.102f, cz), V(0.28f, 0.01f, cw - 0.18f), 0f);
+            const float rampLen = 0.60f, rampH = 0.10f, rampT = 0.08f;
+            var rampRot = Quaternion.Euler(0f, 0f, Mathf.Atan2(rampH, rampLen) * Mathf.Rad2Deg);
+            float rampHyp = Mathf.Sqrt(rampLen * rampLen + rampH * rampH);
+            m.Solid(M.Grate, V(cx0 - rampLen * 0.5f, rampH * 0.5f, cz) - rampRot * Vector3.up * (rampT * 0.5f), V(rampHyp, rampT, cw - 0.18f), 0.004f, rampRot);
+            // Nervios exteriores e interiores de chapa ondulada, vigas del techo y postes oxidados en las esquinas.
             for (float x = cx0 + 0.3f; x < cx1; x += 0.3f)
                 foreach (float side in new[] { -1f, 1f })
-                    m.Box(M.MetalTeal, V(x, ch * 0.5f, cz + side * (cw * 0.5f + 0.02f)), V(0.12f, ch - 0.2f, 0.05f), 0.01f);
-            foreach (float side in new[] { -1f, 1f }) // puertas abiertas, giradas hacia fuera
-                m.Box(M.MetalTeal, V(cx0 - 0.55f, ch * 0.5f, cz + side * (cw * 0.5f + 0.05f)), V(1.15f, ch - 0.1f, 0.06f), 0.01f, Quaternion.Euler(0f, side * 18f, 0f));
-            for (int i = 0; i < 4; i++) P.Crate(m.At(V(cx1 - 0.8f - i * 0.95f, 0.1f, cz + (i % 2 == 0 ? -0.4f : 0.35f)), i * 23f), 0.75f + (i % 2) * 0.15f);
+                {
+                    m.Box(M.MetalCorrugatedTeal, V(x, ch * 0.5f, cz + side * (cw * 0.5f + 0.02f)), V(0.12f, ch - 0.2f, 0.05f), 0.01f);
+                    m.Box(M.MetalCorrugatedTeal, V(x, ch * 0.5f, cz + side * (cw * 0.5f - 0.095f)), V(0.10f, ch - 0.26f, 0.03f), 0.005f);
+                }
+            for (float x = cx0 + 0.6f; x < cx1 - 0.2f; x += 1.2f)
+                m.Box(M.MetalRust, V(x, ch - 0.10f, cz), V(0.08f, 0.06f, cw - 0.18f), 0.005f);
+            foreach (float x in new[] { cx0 + 0.08f, cx1 - 0.10f })
+                foreach (float side in new[] { -1f, 1f })
+                    m.Box(M.MetalRust, V(x, ch * 0.5f, cz + side * (cw * 0.5f - 0.10f)), V(0.09f, ch - 0.14f, 0.09f), 0.006f);
+            // Placas de carga, franja de aviso y óxido interior/exterior.
+            foreach (float side in new[] { -1f, 1f })
+            {
+                m.Box(M.MetalYellow, V(cx0 + 1.4f, 2.05f, cz + side * (cw * 0.5f + 0.052f)), V(0.72f, 0.18f, 0.01f), 0f);
+                m.Box(M.Paper, V(cx0 + 1.4f, 1.80f, cz + side * (cw * 0.5f - 0.084f)), V(0.42f, 0.26f, 0.008f), 0f);
+                m.Box(M.Hazard, V(cx0 + 0.12f, 0.24f, cz + side * (cw * 0.5f - 0.084f)), V(0.24f, 0.16f, 0.006f), 0f);
+            }
+            foreach (float side in new[] { -1f, 1f }) // puertas abiertas, giradas hacia fuera, con colisión propia y fallebas oxidadas
+            {
+                var doorRot = Quaternion.Euler(0f, side * 18f, 0f);
+                var doorPos = V(cx0 - 0.55f, ch * 0.5f, cz + side * (cw * 0.5f + 0.05f));
+                m.Solid(M.MetalCorrugatedTeal, doorPos, V(1.15f, ch - 0.1f, 0.06f), 0.01f, doorRot);
+                m.Box(M.MetalRust, doorPos + doorRot * V(0.25f, 0f, -side * 0.045f), V(0.035f, ch - 0.24f, 0.03f), 0.004f, doorRot);
+            }
+            // Cuatro cajas agrupadas al fondo: dejan > 4,0 m de largo y > 2,2 m de ancho libres (y 1,3 m junto a la caja delantera).
+            P.Crate(m.At(V(cx1 - 0.62f, 0.1f, cz - 0.56f), 4f), 0.90f);
+            P.Crate(m.At(V(cx1 - 0.66f, 0.1f, cz + 0.50f), -6f), 0.90f);
+            P.Crate(m.At(V(cx1 - 1.55f, 0.1f, cz - 0.62f), -5f), 0.75f);
+            P.Crate(m.At(V(cx1 - 0.64f, 1.0f, cz - 0.54f), 14f), 0.75f);
+            // Detalles de terror dentro (sin colisión, no bloquean paso ni navegación): arañazos, manos, mancha y manta.
+            H.Wall(m, M.DecalClaws, V(56.5f, 1.25f, cz + cw * 0.5f - 0.085f), Vector3.back, 1.4f, 0.85f);
+            H.Wall(m, M.DecalHands, V(55.0f, 1.05f, cz - cw * 0.5f + 0.085f), Vector3.forward, 0.85f, 0.75f);
+            H.Floor(m, M.DecalSplat, V(56.6f, 0.10f, cz + 0.30f), 35f, 0.9f, 0.8f);
             m.At(Vector3.zero);
-            m.Collider(V((cx0 + cx1) * 0.5f, ch * 0.5f, cz), V(cx1 - cx0 - 0.3f, ch, cw));
+            m.Box(M.SuitDark, V(56.35f, 0.125f, cz + 0.64f), V(1.35f, 0.045f, 0.78f), 0.015f, Quaternion.Euler(0f, 7f, 0f));
+            m.Box(M.SuitDark, V(56.10f, 0.155f, cz + 0.57f), V(0.75f, 0.03f, 0.55f), 0.012f, Quaternion.Euler(0f, -14f, 0f));
+            m.Box(M.Sheet, V(56.90f, 0.17f, cz + 0.71f), V(0.32f, 0.09f, 0.48f), 0.035f, Quaternion.Euler(0f, 12f, 0f));
 
             // ---- Palés retractilados esperando carga (zona sur) ----
             foreach (var (x, z, yaw, layers) in new[] { (47f, -21f, 4f, 3), (53f, -21.4f, -6f, 2), (40.6f, -29.6f, 12f, 3), (62.6f, -16.5f, 87f, 2), (43.2f, -29.8f, -3f, 1), (56.4f, -30.2f, 9f, 3) })
@@ -270,12 +328,9 @@ namespace SomethingWaits.DebugTools.Editor
                 m.Pipe(M.MetalDark, 0.03f, V(x, bottom, 12.5f), V(x, bottom - 0.18f, 12.5f), V(x + 0.12f, bottom - 0.3f, 12.5f));
             }
 
-            // ---- Una estantería se vino abajo: cajas y papeles por el suelo, y alguien que no salió ----
-            for (int i = 0; i < 7; i++)
-            {
-                float x = 55.0f + (float)random.NextDouble() * 1.3f, z = 0.2f + (float)random.NextDouble() * 3.0f;
-                P.Crate(m.At(V(x, 0f, z), random.Next(0, 90)), 0.45f + (float)random.NextDouble() * 0.35f);
-            }
+            // ---- Una estantería se vino abajo: cajas separadas sin solaparse, papeles y alguien que no salió ----
+            foreach (var (fx, fz, fyaw, fsize) in new[] { (55.2f, 0.4f, 14f, 0.68f), (56.1f, 1.3f, -22f, 0.56f), (55.3f, 2.3f, 38f, 0.64f), (56.2f, 3.1f, 8f, 0.52f), (55.2f, 0.4f, -18f, 0.44f) })
+                P.Crate(m.At(V(fx, 0f, fz), fyaw), fsize, fsize < 0.48f ? 0.68f : 0f);
             m.At(V(56.1f, 0.06f, 4.4f), 30f);
             Pallet(m, Vector3.zero);
             P.Papers(m.At(V(55.8f, 0f, 2.0f)), 0f, 1406, 1.0f);
@@ -293,6 +348,30 @@ namespace SomethingWaits.DebugTools.Editor
             m.Box(M.MetalGrey, V(40.0f, 1.6f, DockZ1 - 0.19f), V(1.9f, 1.1f, 0.02f), 0.01f);
             m.Cylinder(M.MetalWhite, V(38.2f, 2.5f, DockZ1 - 0.16f), V(38.2f, 2.5f, DockZ1 - 0.2f), 0.16f, 20, 0.01f);
             Poster(m, "poster_ruido", V(37.2f, 1.6f, DockZ1 - 0.17f), Vector3.back);
+            // ---- Detalles industriales extra para que la nave no se sienta vacía (sin bloquear pasillos ni rondas) ----
+            // Conos de obra y pilas de palés vacíos junto a los muros y andenes.
+            foreach (var (x, z) in new[] { (38.8f, -13.5f), (38.9f, -11.0f), (62.8f, -9.8f), (47.5f, 14.5f), (52.0f, 15.2f) })
+            {
+                m.At(Vector3.zero);
+                m.Box(M.Rubber, V(x, 0.02f, z), V(0.32f, 0.04f, 0.32f), 0.006f);
+                m.Lathe(M.MetalRed, V(x, 0.04f, z), Vector3.up, new[] { new Vector2(0.12f, 0f), new Vector2(0.03f, 0.52f), new Vector2(0f, 0.52f) }, 12);
+                m.Cylinder(M.Reflective, V(x, 0.26f, z), V(x, 0.36f, z), 0.075f, 12);
+            }
+            for (int i = 0; i < 4; i++) Pallet(m.At(V(64.5f, i * 0.14f, 4.8f), i * 5f - 8f), Vector3.zero);
+            for (int i = 0; i < 3; i++) Pallet(m.At(V(64.6f, i * 0.14f, -3.5f), i * -4f + 6f), Vector3.zero);
+            foreach (var (x, z, mat) in new[] { (64.9f, 15.2f, M.MetalTeal), (64.2f, 15.9f, M.MetalRust), (37.2f, -29.2f, M.MetalRed), (37.9f, -29.8f, M.MetalYellow) })
+                P.Barrel(m.At(V(x, 0f, z), x * 9f), mat);
+            // Carro de herramientas metálico junto al banco oeste y tuberías industriales en los muros largos.
+            m.At(V(37.1f, 0f, -13.6f), 12f);
+            m.Solid(M.MetalRed, V(0f, 0.48f, 0f), V(0.55f, 0.72f, 0.85f), 0.015f);
+            m.Box(M.MetalDark, V(0f, 0.86f, 0f), V(0.57f, 0.04f, 0.87f), 0.008f);
+            m.Pipe(M.Chrome, 0.016f, V(-0.22f, 0.86f, 0.44f), V(-0.22f, 0.96f, 0.50f), V(0.22f, 0.96f, 0.50f), V(0.22f, 0.86f, 0.44f));
+            m.At(Vector3.zero);
+            m.Pipe(M.MetalRust, 0.07f, V(DockX1 - 0.18f, 4.6f, DockZ0 + 0.5f), V(DockX1 - 0.18f, 4.6f, DockZ1 - 0.5f));
+            m.Pipe(M.MetalYellow, 0.05f, V(DockX1 - 0.18f, 4.35f, DockZ0 + 0.5f), V(DockX1 - 0.18f, 4.35f, DockZ1 - 0.5f));
+            Poster(m, "poster_tension", V(DockX0 + 0.17f, 1.7f, -14.2f), Vector3.right);
+            Poster(m, "poster_esconderse", V(DockX1 - 0.17f, 1.7f, 1.2f), Vector3.left);
+
             m.Build("Muelle_Detalles", labStatic, labMeshes);
         }
 
@@ -382,11 +461,11 @@ namespace SomethingWaits.DebugTools.Editor
             light.transform.position = V(x, DockHeight - 0.2f, z);
             light.transform.rotation = Quaternion.LookRotation(Vector3.down + new Vector3(0.12f, 0f, 0.08f), Vector3.forward);
             light.type = LightType.Spot;
-            light.spotAngle = 48f;
-            light.innerSpotAngle = 14f;
-            light.range = 14f;
-            light.intensity = 42f; // a casi 7 m del suelo: una mancha fría que se ve sin energía, sin iluminar toda la nave
-            light.color = new Color(0.55f, 0.68f, 1f);
+            light.spotAngle = 76f;
+            light.innerSpotAngle = 28f;
+            light.range = 18f;
+            light.intensity = 68f; // a casi 7 m del suelo: luz de luna fría para distinguir siluetas, paredes y salidas sin iluminar toda la nave
+            light.color = new Color(0.58f, 0.72f, 1f);
             light.shadows = LightShadows.None;
         }
     }

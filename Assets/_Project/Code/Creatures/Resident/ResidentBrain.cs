@@ -15,7 +15,7 @@ namespace SomethingWaits.Creatures.Resident
 
         private float clock, grown, pause, unseenFor, nextSeal, quietFor, nextLook, noiseGrowth, outsideFor;
         private Vector3 home, lastSeenAt;
-        private bool settled, powered, hit, sealPending, wokeCalm;
+        private bool settled, powered, hit, sealPending, wokeCalm, retreatingAfterHit;
 
         public ResidentBrain(ResidentDefinition definition, CreatureHabitat habitat, int seed)
         {
@@ -101,7 +101,7 @@ namespace SomethingWaits.Creatures.Resident
                         wokeCalm = false;
                         if (!Notices(p)) GoHome("se despierta y vuelve a su sitio");
                     }
-                    else if (hit) GoHome("ya tiene lo suyo"); // D-08: no remata
+                    else if (hit) RetreatAfterHit(p); // D-08: no remata y se aleja del lugar del golpe aunque esté en su base
                     else if (p.SeesPrey) Chase("otra vez");
                     else Search(lastSeenAt, "desencaja el puño y busca");
                     break;
@@ -111,8 +111,13 @@ namespace SomethingWaits.Creatures.Resident
                     else if (p.Arrived) Goal = lastSeenAt + Around(3.5f);
                     break;
                 case CreatureState.Retreat:
-                    if (SecondsInState > 4f && Notices(p)) break;
-                    if (p.Arrived) Dormant(p, "vuelve a su sitio");
+                    if (!retreatingAfterHit && SecondsInState > 4f && Notices(p)) break;
+                    if (retreatingAfterHit && SecondsInState > 10f && Notices(p)) { retreatingAfterHit = false; break; }
+                    if (p.Arrived && (!retreatingAfterHit || SecondsInState > 1.2f))
+                    {
+                        retreatingAfterHit = false;
+                        Dormant(p, "vuelve a su sitio");
+                    }
                     break;
             }
         }
@@ -245,10 +250,40 @@ namespace SomethingWaits.Creatures.Resident
 
         private void GoHome(string reason)
         {
+            retreatingAfterHit = false;
             Enter(CreatureState.Retreat, reason);
             Facing = null;
             Goal = home;
             Speed = d.InvestigateSpeed;
+        }
+
+        /// <summary>Tras acertar un golpe (D-08), se aleja realmente del jugador derribado en vez de quedarse parado en casa.</summary>
+        private void RetreatAfterHit(in Percepts p)
+        {
+            retreatingAfterHit = true;
+            Enter(CreatureState.Retreat, "ya tiene lo suyo y se retira");
+            Facing = null;
+            Vector3 target = home;
+            float bestDist = Vector3.Distance(home, p.Self);
+            if (bestDist < 10f)
+            {
+                float bestScore = float.NegativeInfinity;
+                foreach (var r in habitat.Rounds)
+                {
+                    float away = Vector3.Distance(r, p.Self);
+                    if (away < 10f) continue;
+                    // Prefiere un punto alejado entre 14 y 28 m para dejar respirar al derribado y reubicarse.
+                    float score = -Mathf.Abs(away - 20f) + (float)random.NextDouble() * 4f;
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        target = r;
+                    }
+                }
+                if (bestScore > float.NegativeInfinity) home = target;
+            }
+            Goal = target;
+            Speed = d.ChaseSpeed * 0.85f;
         }
 
         private void Dormant(in Percepts p, string reason)

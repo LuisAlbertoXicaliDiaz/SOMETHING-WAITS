@@ -30,7 +30,7 @@ namespace SomethingWaits.DebugTools.Editor
             Wall(m, true, -14f, 16f, 30f, con, con, new Opening(25f, CrawlWidth, CrawlHeight)); // conducto del taller
             Wall(m, true, -1f, 16f, 30f, con, con, new Opening(26f, 1.2f));
             Wall(m, true, 10f, 16f, 30f, con, con, new Opening(22f, 1.4f));
-            Wall(m, true, 24f, 16f, 30f, con, con);
+            Wall(m, true, 24f, 16f, 30f, con, con, new Opening(VivGreenDoorX, 1.2f));
             wallTop = Upper;
             Wall(m, false, 30f, -14f, 24f, con, con, new Opening(DockPumpsDoorZ, 1.2f), new Opening(1.5f, 1.2f)); // muelle y escalera este
             wallTop = WallHeight;
@@ -41,18 +41,34 @@ namespace SomethingWaits.DebugTools.Editor
             wallTop = Upper;
             Wall(m, false, -20f, 12f, 26f, con, con, new Opening(13f, 1.2f)); // escalera noroeste
             wallTop = WallHeight;
-            Wall(m, true, 26f, -20f, -12f, con, con);
+            Wall(m, true, 26f, -20f, -12f, con, con, new Opening(VivCryoDoorX, 1.2f));
             Wall(m, false, -12f, 12f, 14f, con, con);
             m.Build("Muros_Criogenia", labStatic, labMeshes);
 
             m = new PropMesh();
             Slab(m, -20f, -6f, -24f, -15f, M.FloorTile, M.Ceiling);
-            Slab(m, -20f, -6f, -15f, -6f, M.FloorTile, M.Ceiling);
-            Slab(m, 16f, 30f, -14f, -1f, M.FloorConcrete, M.WallConcrete);
+            // Dormitorios: hueco real en la losa de suelo para la escotilla y escalera al Sótano (-10,8…-8,8, z -13,8…-7,4).
+            FloorWithHole(m, -20f, -6f, -15f, -6f, BaseDormStairX0, BaseDormStairX1, BaseDormStairZ0, BaseDormStairZ1, M.FloorTile, M.Ceiling);
+            // Sala de bombas: hueco real en la losa de suelo para la escalera al Sótano (16,4…18,6, z -7,8…-1,4).
+            FloorWithHole(m, 16f, 30f, -14f, -1f, BasePumpStairX0, BasePumpStairX1, BasePumpStairZ0, BasePumpStairZ1, M.FloorConcrete, M.WallConcrete);
             Slab(m, 16f, 30f, -1f, 10f, M.FloorTile, M.Ceiling);
             Slab(m, 16f, 30f, 10f, 24f, M.FloorConcrete, M.WallConcrete);
             Slab(m, -20f, -12f, 12f, 26f, M.FloorTile, M.WallConcrete);
             m.Build("Suelos_y_Techos_Alas", labStatic, labMeshes);
+        }
+
+        private static void FloorWithHole(PropMesh m, float x0, float x1, float z0, float z1, float hx0, float hx1, float hz0, float hz1, Material floor, Material ceiling)
+        {
+            void F(float a, float b, float c, float d)
+            {
+                if (b - a <= 0.05f || d - c <= 0.05f) return;
+                m.Solid(floor, new Vector3((a + b) * 0.5f, -0.1f, (c + d) * 0.5f), new Vector3(b - a, 0.2f, d - c), 0f);
+            }
+            F(x0, x1, z0, hz0);
+            F(x0, x1, hz1, z1);
+            F(x0, hx0, hz0, hz1);
+            F(hx1, x1, hz0, hz1);
+            m.Solid(ceiling, new Vector3((x0 + x1) * 0.5f, WallHeight + 0.1f, (z0 + z1) * 0.5f), new Vector3(x1 - x0, 0.2f, z1 - z0), 0f);
         }
 
         /// <summary>Alas H–K. Devuelve las tres consolas de los sistemas que pide la misión.</summary>
@@ -104,12 +120,12 @@ namespace SomethingWaits.DebugTools.Editor
             }
             m.Solid(M.MetalWhite, V(-15.1f, 1.0f, -16.0f), V(0.06f, 2.0f, 1.65f), 0.01f);
             m.Box(M.Grate, V(-17.4f, 0.004f, -16.3f), V(3.0f, 0.008f, 0.9f), 0f);
-            // Dormitorios: los catres son escondites (los coloca BuildHidingSpots). Mesa común.
-            P.Bench(m.At(V(-13.4f, 0f, -10.0f), 0f), 2.4f);
-            P.Bench(m.At(V(-13.4f, 0f, -9.24f), 180f), 2.4f);
-            P.Glassware(m.At(V(-13.0f, 0f, -9.3f), 180f), 0.925f, 6);
-            P.Papers(m.At(V(-13.9f, 0f, -9.9f)), 0.925f, 207);
-            foreach (var (x, z) in new[] { (-14.1f, -10.9f), (-12.8f, -11.0f), (-13.0f, -8.3f) }) P.Stool(m.At(V(x, 0f, z)));
+            // Dormitorios: los catres son escondites (los coloca BuildHidingSpots). Mesa común desplazada al oeste para despejar la escotilla al Sótano.
+            P.Bench(m.At(V(-14.8f, 0f, -10.0f), 0f), 2.4f);
+            P.Bench(m.At(V(-14.8f, 0f, -9.24f), 180f), 2.4f);
+            P.Glassware(m.At(V(-14.4f, 0f, -9.3f), 180f), 0.925f, 6);
+            P.Papers(m.At(V(-15.3f, 0f, -9.9f)), 0.925f, 207);
+            foreach (var (x, z) in new[] { (-15.5f, -10.9f), (-14.2f, -11.0f), (-14.4f, -8.3f) }) P.Stool(m.At(V(x, 0f, z)));
             P.Locker(m.At(V(-19.55f, 0f, -10.6f), -90f), 4);
             P.Papers(m.At(V(-16.6f, 0f, -12.2f)), 0f, 208, 0.7f);
             // Filtración de aire: dos depósitos y conductos.
@@ -163,10 +179,10 @@ namespace SomethingWaits.DebugTools.Editor
             m.Pipe(M.MetalGrey, 0.13f, V(22.0f, 2.85f, -11.2f), V(29.0f, 2.85f, -11.2f), V(29.0f, 2.85f, -3.0f));
             m.Pipe(M.Copper, 0.05f, V(16.3f, 2.7f, -12.8f), V(29.6f, 2.7f, -12.8f));
             m.Pipe(M.MetalRed, 0.07f, V(21.8f, 2.95f, -13.7f), V(21.8f, 2.95f, -1.3f));
-            m.Box(M.Grate, V(19.6f, 0.004f, -5.4f), V(4.6f, 0.008f, 3.4f), 0f);
+            m.Box(M.Grate, V(20.6f, 0.004f, -5.4f), V(3.2f, 0.008f, 3.4f), 0f);
             P.ElectricalPanel(m.At(V(29.85f, 0f, -10.0f), 90f), 1.45f);
-            P.Barrel(m.At(V(17.0f, 0f, -1.9f)), M.MetalTeal);
-            P.Barrel(m.At(V(17.7f, 0f, -1.7f), 30f), M.MetalTeal);
+            P.Barrel(m.At(V(19.4f, 0f, -1.8f)), M.MetalTeal);
+            P.Barrel(m.At(V(20.1f, 0f, -1.7f), 30f), M.MetalTeal);
             P.Crate(m.At(V(28.9f, 0f, -13.1f), 8f), 1.0f);
             m.At(Vector3.zero);
             FloorStripe(m, 27.9f, -8.0f, 0.16f, 2.6f);
@@ -310,11 +326,11 @@ namespace SomethingWaits.DebugTools.Editor
             Hide("Taquilla_Archivo", HidingKind.Locker, V(29.5f, 0f, 5.6f), 90f);
             Hide("Contenedor_Archivo", HidingKind.Bin, V(17.2f, 0f, -0.35f), 180f);
             // J
-            Hide("Taquilla_Invernadero", HidingKind.Locker, V(26.2f, 0f, 23.5f), 0f);
+            Hide("Taquilla_Invernadero", HidingKind.Locker, V(28.2f, 0f, 23.5f), 0f);
             Hide("Contenedor_Invernadero", HidingKind.Bin, V(29.4f, 0f, 12.6f), 90f);
             // K
             Hide("Taquilla_Criogenia", HidingKind.Locker, V(-12.5f, 0f, 14.6f), 90f);
-            Hide("Catre_Criogenia", HidingKind.Bed, V(-13.6f, 0f, 25.35f), 0f);
+            Hide("Catre_Criogenia", HidingKind.Bed, V(-15.6f, 0f, 25.35f), 0f);
         }
 
         /// <summary>Escondite interactivo. Con yaw 0 se apoya en una pared al norte y se abre hacia el sur.</summary>

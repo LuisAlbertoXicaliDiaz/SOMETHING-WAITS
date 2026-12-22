@@ -14,6 +14,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         public static Material FloorTile, FloorConcrete, WallLab, WallConcrete, Ceiling, Grate, Hazard;
         public static Material MetalDark, MetalGrey, MetalTeal, MetalYellow, MetalRed, MetalWhite, MetalBare, MetalBlue, MetalGreen;
+        public static Material MetalCorrugatedTeal, MetalRust, WoodWorn, CratePanel, TileWet;
         public static Material ToolBlue, ToolYellow, Chrome, ToolTipDark;
         public static Material Rubber, Plastic, Cardboard, Paper, Glass, GlassGreen, Copper, Ceramic;
         public static Material Suit, SuitDark, Glove, Helmet, Visor, Accent, Hair, Reflective;
@@ -56,6 +57,11 @@ namespace SomethingWaits.DebugTools.Editor
             // D-20: tarjetas y lectores de color.
             MetalBlue = Lit("MetalBlue", "metal_painted", new Color(0.10f, 0.20f, 0.52f), 1.1f);
             MetalGreen = Lit("MetalGreen", "metal_painted", new Color(0.12f, 0.40f, 0.18f), 1.1f);
+            MetalCorrugatedTeal = Lit("MetalCorrugatedTeal", "metal_corrugated", new Color(0.24f, 0.36f, 0.35f), 1.4f);
+            MetalRust = Lit("MetalRust", "metal_painted", new Color(0.38f, 0.21f, 0.12f), 0.9f);
+            WoodWorn = Lit("WoodWorn", "wood_worn", new Color(0.56f, 0.44f, 0.31f), 1.3f);
+            CratePanel = Lit("CratePanel", "crate_wood", new Color(0.68f, 0.58f, 0.44f), 0.95f);
+            TileWet = Lit("TileWet", "tile_wet", Color.white, 1.8f);
             ToolBlue = Plain("ToolBlue", new Color(0.12f, 0.15f, 0.58f), 0.36f);
             ToolYellow = Plain("ToolYellow", new Color(0.84f, 0.82f, 0.12f), 0.44f);
             Chrome = Metallic("Chrome", new Color(0.86f, 0.88f, 0.91f), 0.92f, 0.92f);
@@ -128,7 +134,7 @@ namespace SomethingWaits.DebugTools.Editor
             GlowGreen = Glow("GlowGreen", new Color(0.3f, 3.2f, 1.1f));
             GlowAmber = Glow("GlowAmber", new Color(4f, 1.9f, 0.4f));
             GlowBlue = Glow("GlowBlue", new Color(0.35f, 0.9f, 4.2f));
-            GlowMoon = Glow("GlowMoon", new Color(0.11f, 0.15f, 0.24f)); // cielo nocturno tras el cristal sucio de una claraboya
+            GlowMoon = Glow("GlowMoon", new Color(0.22f, 0.30f, 0.46f)); // cielo nocturno tras el cristal sucio de una claraboya
             CreatureSkin = Lit("CreatureSkin", "creature_skin", new Color(0.40f, 0.335f, 0.325f), 0.5f);
             CreatureMouth = Plain("CreatureMouth", new Color(0.26f, 0.045f, 0.04f), 0.88f);
             CreatureClaw = Plain("CreatureClaw", new Color(0.19f, 0.165f, 0.12f), 0.65f);

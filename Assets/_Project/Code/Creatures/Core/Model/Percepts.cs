@@ -25,6 +25,8 @@ namespace SomethingWaits.Creatures.Core
         public ulong PreyId;
         public Vector3 PreyPosition;
         public float PreyDistance;
+        /// <summary>No la ve: la vio meterse en un escondite y sabe que sigue ahí. <see cref="PreyPosition"/> es el sitio delante.</summary>
+        public bool PreyInHideout;
         /// <summary>Una linterna la está alumbrando: sabe que la han visto.</summary>
         public bool InLight;
         /// <summary>De dónde viene esa luz. No dice quién la lleva.</summary>

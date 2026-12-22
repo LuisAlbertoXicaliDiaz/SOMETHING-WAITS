@@ -41,7 +41,7 @@ namespace SomethingWaits.DebugTools.Editor
             new ContainerSpec("Armario_Seguridad", Furniture.LowCabinet, LockBy.None, "Seguridad", V(-4.6f, 0f, -15.0f)),
             new ContainerSpec("Vitrina_Laboratorio", Furniture.Reagents, LockBy.None, "Laboratorio", V(-19.4f, 0f, -2.0f)),
             new ContainerSpec("Vitrina_Azul_Laboratorio", Furniture.Reagents, LockBy.Blue, "Laboratorio", V(-12.0f, 0f, 4.6f)),
-            new ContainerSpec("Armario_Almacen", Furniture.LowCabinet, LockBy.None, "Almacen", V(3.0f, 0f, -10.0f)),
+            new ContainerSpec("Armario_Almacen", Furniture.LowCabinet, LockBy.None, "Almacen", V(5.8f, 0f, -2.5f)),
             new ContainerSpec("Caja_Almacen", Furniture.Crate, LockBy.Crowbar, "Almacen", V(15.2f, 0f, -6.0f)),
             new ContainerSpec("Taquilla_Taller", Furniture.Locker, LockBy.None, "Taller", V(12.6f, 0f, -20.6f)),
             new ContainerSpec("Cuadro_Taller", Furniture.Panel, LockBy.Yellow, "Taller", V(21.6f, 0f, -17.0f)),
@@ -61,6 +61,20 @@ namespace SomethingWaits.DebugTools.Editor
             new ContainerSpec("Armario_Muelle", Furniture.LowCabinet, LockBy.None, "Muelle", V(65.5f, 0f, 2.0f)),
             new ContainerSpec("CajaFuerte_Oficina_Muelle", Furniture.Safe, LockBy.Code, "OficinaMuelle", V(36.4f, 0f, 21.0f)),
             new ContainerSpec("Taquilla_Oficina_Muelle", Furniture.Locker, LockBy.None, "OficinaMuelle", V(38.6f, 0f, 21.4f)),
+
+            // Bioterio: más utilidad para Pinzas, Palanca y Tarjeta azul, más muebles libres.
+            new ContainerSpec("Jaula_Bioterio", Furniture.Cage, LockBy.BoltCutter, "Bioterio", V(20.6f, 0f, 33.0f)),
+            new ContainerSpec("Caja_Bioterio", Furniture.Crate, LockBy.Crowbar, "Bioterio", V(11.0f, 0f, 61.0f)),
+            new ContainerSpec("Armario_Bioterio_Lavado", Furniture.LowCabinet, LockBy.None, "Bioterio", V(27.0f, 0f, 45.4f)),
+            new ContainerSpec("Taquilla_Cuidador_Cont", Furniture.Locker, LockBy.None, "Bioterio", V(-13.4f, 0f, 55.0f)),
+            new ContainerSpec("Vitrina_Quirofano_Vet", Furniture.Reagents, LockBy.Blue, "Bioterio", V(31.5f, 0f, 61.4f)),
+
+            // Sótano inundado (planta -1): más utilidad para Pinzas, Palanca, Tarjeta verde y Amarilla.
+            new ContainerSpec("Caja_Sotano_Taller", Furniture.Crate, LockBy.Crowbar, "Sotano", B(-14.5f, -21.5f)),
+            new ContainerSpec("Armario_Sotano_Taller", Furniture.LowCabinet, LockBy.None, "Sotano", B(-19.4f, -15.5f)),
+            new ContainerSpec("Taquilla_Sotano_Archivo", Furniture.Locker, LockBy.Green, "Sotano", B(-19.4f, 9.0f)),
+            new ContainerSpec("Cuadro_Sotano_Electrico", Furniture.Panel, LockBy.Yellow, "Sotano", B(15.2f, 0.30f, -18.5f)),
+            new ContainerSpec("Jaula_Sotano_Cuadros", Furniture.Cage, LockBy.BoltCutter, "Sotano", B(28.5f, 0.30f, -22.5f)),
 
             // Planta alta.
             new ContainerSpec("Armario_Recepcion", Furniture.LowCabinet, LockBy.None, "Recepcion", U(19.5f, -23.4f)),
@@ -92,8 +106,8 @@ namespace SomethingWaits.DebugTools.Editor
             var cards = R.ColorKeycards | R.RedKeycard;
             return kind switch
             {
-                Furniture.Locker => cards | R.Screwdriver | R.Credential | R.CodeNote | R.Battery | R.BlackKeycard,
-                Furniture.LowCabinet => cards | R.Screwdriver | R.Crank | R.Credential | R.CodeNote | R.Battery | R.BlackKeycard,
+                Furniture.Locker => cards | R.BoltCutter | R.Screwdriver | R.Credential | R.CodeNote | R.Battery | R.BlackKeycard,
+                Furniture.LowCabinet => cards | R.BoltCutter | R.Screwdriver | R.Crank | R.Credential | R.CodeNote | R.Battery | R.BlackKeycard,
                 Furniture.Reagents => cards | R.CodeNote | R.Battery | R.Credential | R.BlackKeycard,
                 Furniture.Fridge => R.Vial,
                 Furniture.Panel => R.Fuse,
@@ -555,30 +569,69 @@ namespace SomethingWaits.DebugTools.Editor
             WithLock(Shutter("Persiana_Escalera_Este-Muelle", V(36f, 0f, ShutterZ - ShutterWidth * 0.5f)), crankItem, consume: false);
         }
 
-        /// <summary>Puerta con cadena y candado: se corta con la cizalla y la cadena desaparece.</summary>
+        /// <summary>Puerta con cadena y candado: se corta con las pinzas y la cadena desaparece.</summary>
         private static void ChainedDoor(NetworkDoor door)
         {
             WithLock(door, boltCutterItem, consume: false);
             var hinge = door.transform.Find("Hinge");
+            float w = door.DoorSize.x > 0.5f ? door.DoorSize.x : 1.2f;
+            float xLeft = w - 0.44f, xRight = w - 0.02f, xMid = (xLeft + xRight) * 0.5f;
             var chain = new PropMesh();
-            // Cadena gruesa del tirador al marco, en las dos caras, con candado amarillo bien visible.
+            // Cadena de eslabones metálicos huecos en doble tramo + soporte atornillado + candado detallado, por ambas caras.
             foreach (float side in new[] { -1f, 1f })
             {
-                float z = side * 0.075f;
-                for (int i = 0; i < 9; i++)
+                float z = side * 0.068f;
+                // Placa de anclaje atornillada junto al marco y grapa junto al tirador.
+                chain.Box(M.MetalDark, V(xRight + 0.01f, 1.08f, z * 0.85f), V(0.065f, 0.20f, 0.018f), 0.004f);
+                chain.Cylinder(M.MetalBare, V(xRight + 0.01f, 1.15f, z * 0.95f), V(xRight + 0.01f, 1.15f, z * 1.18f), 0.010f, 8);
+                chain.Cylinder(M.MetalBare, V(xRight + 0.01f, 1.01f, z * 0.95f), V(xRight + 0.01f, 1.01f, z * 1.18f), 0.010f, 8);
+                chain.Box(M.MetalDark, V(xLeft - 0.02f, 1.08f, z * 0.85f), V(0.055f, 0.14f, 0.018f), 0.004f);
+
+                // Dos tramos de cadena con catenaria: uno tenso superior y otro colgante inferior.
+                foreach (var (yBase, sag, links) in new[] { (1.13f, 0.055f, 9), (1.03f, 0.125f, 10) })
                 {
-                    float x = 0.92f + i * 0.042f, y = 1.10f - Mathf.Sin(i / 8f * Mathf.PI) * 0.16f;
-                    chain.Box(M.Chrome, V(x, y, z), V(0.075f, 0.045f, 0.014f), 0.006f, Quaternion.Euler(i % 2 == 0 ? 0f : 90f, 0f, 0f));
+                    for (int i = 0; i < links; i++)
+                    {
+                        float t = i / (float)(links - 1);
+                        float x = Mathf.Lerp(xLeft, xRight, t);
+                        float y = yBase - Mathf.Sin(t * Mathf.PI) * sag;
+                        float slope = -Mathf.Cos(t * Mathf.PI) * sag * Mathf.PI / (xRight - xLeft);
+                        float angleZ = Mathf.Atan(slope) * Mathf.Rad2Deg;
+                        bool edgeOn = i % 2 == 1;
+                        var mat = i % 3 == 0 ? M.MetalRust : M.MetalDark;
+                        AddChainLink(chain, mat, V(x, y, z * 1.06f), angleZ, edgeOn);
+                    }
                 }
-                chain.Box(M.Hazard, V(1.26f, 1.06f, z * 0.8f), V(0.06f, 0.22f, 0.03f), 0.006f); // argolla en el marco
-                chain.Box(M.MetalYellow, V(1.09f, 0.86f, z * 1.25f), V(0.11f, 0.12f, 0.045f), 0.01f);
-                chain.Cylinder(M.Chrome, V(1.06f, 0.94f, z * 1.25f), V(1.12f, 0.94f, z * 1.25f), 0.03f, 10, 0.002f);
-                chain.Box(M.MetalDark, V(1.09f, 0.84f, z * 1.25f + side * 0.024f), V(0.02f, 0.03f, 0.004f), 0f);
+
+                // Candado metálico pesado con arco curvo en U, banda de refuerzo y bocallave.
+                float pz = z * 1.32f;
+                float py = 0.83f;
+                // Arco en U del candado.
+                chain.Cylinder(M.Chrome, V(xMid - 0.024f, py + 0.045f, pz), V(xMid - 0.024f, py + 0.105f, pz), 0.0085f, 8);
+                chain.Cylinder(M.Chrome, V(xMid + 0.024f, py + 0.045f, pz), V(xMid + 0.024f, py + 0.105f, pz), 0.0085f, 8);
+                chain.Cylinder(M.Chrome, V(xMid - 0.024f, py + 0.105f, pz), V(xMid, py + 0.122f, pz), 0.0085f, 8);
+                chain.Cylinder(M.Chrome, V(xMid, py + 0.122f, pz), V(xMid + 0.024f, py + 0.105f, pz), 0.0085f, 8);
+                // Cuerpo biselado del candado + cincho oscuro + bocallave.
+                chain.Box(M.MetalYellow, V(xMid, py, pz), V(0.088f, 0.100f, 0.034f), 0.010f);
+                chain.Box(M.MetalDark, V(xMid, py + 0.015f, pz), V(0.092f, 0.022f, 0.036f), 0.003f);
+                chain.Box(M.MetalDark, V(xMid, py - 0.018f, pz + side * 0.018f), V(0.014f, 0.028f, 0.004f), 0f);
             }
             var go = chain.Build("Cadena", hinge, labMeshes, isStatic: false);
             var visual = door.gameObject.AddComponent<LockedVisual>();
             SetRef(visual, "owner", door);
             SetArray(visual, "whileLocked", new Object[] { go });
+        }
+
+        /// <summary>Eslabón ovalado hueco (4 barras finas) para que la cadena parezca real y no un bloque macizo.</summary>
+        private static void AddChainLink(PropMesh m, Material mat, Vector3 center, float angleZ, bool edgeOn)
+        {
+            const float rx = 0.026f, ry = 0.014f, t = 0.0065f;
+            var rot = Quaternion.Euler(edgeOn ? 78f : 12f, 0f, angleZ);
+            Vector3 P(float x, float y) => center + rot * new Vector3(x, y, 0f);
+            m.Cylinder(mat, P(-rx, ry), P(rx, ry), t, 6);
+            m.Cylinder(mat, P(-rx, -ry), P(rx, -ry), t, 6);
+            m.Cylinder(mat, P(-rx, -ry), P(-rx, ry), t, 6);
+            m.Cylinder(mat, P(rx, -ry), P(rx, ry), t, 6);
         }
 
         /// <summary>Persiana metálica enrollable: pivote arriba, se recoge en el tambor al abrir. Lenta y ruidosa.</summary>
