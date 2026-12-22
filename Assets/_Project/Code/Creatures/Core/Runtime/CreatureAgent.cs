@@ -67,6 +67,7 @@ namespace SomethingWaits.Creatures.Core
         private float speedScale = 1f;
         private MatchDifficultySettings.Level? difficulty;
         private bool fullStrength;
+        private string creatureId;
         private bool unreachableGoal;
         private NavMeshPath interceptProbePath;
         private int lastLoggedLoopCount;
@@ -116,6 +117,9 @@ namespace SomethingWaits.Creatures.Core
             bodies = GetComponentsInChildren<Collider>(true);
             if (senseOrigin != null) restSenseLocalPos = senseOrigin.localPosition;
         }
+
+        /// <summary>Solo host: identificador de esta criatura en MatchSetup.Creatures.</summary>
+        public void ServerSetCreatureId(string id) => creatureId = id;
 
         /// <summary>Solo host, antes de aparecer en la red.</summary>
         /// <param name="speedScale">De la dificultad de la partida (1 = normal).</param>
@@ -258,7 +262,12 @@ namespace SomethingWaits.Creatures.Core
                 LogDiscreteAdaptationTransitions();
                 senseTimer = 0f;
                 Perform(Brain.TakeAction());
-                if (state.Value != Brain.State) state.Value = Brain.State;
+                if (state.Value != Brain.State)
+                {
+                    state.Value = Brain.State;
+                    if (Brain.State is CreatureState.Chase or CreatureState.Attack or CreatureState.Pounce)
+                        EscapeCreatureTracker.ReportChased(creatureId);
+                }
                 var zone = Brain.Lair;
                 if ((Vector3)zone != (Vector3)lair.Value || Mathf.Abs(zone.w - lair.Value.w) > 0.5f) lair.Value = zone;
             }

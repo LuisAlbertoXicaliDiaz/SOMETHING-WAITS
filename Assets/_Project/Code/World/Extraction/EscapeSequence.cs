@@ -12,14 +12,16 @@ namespace SomethingWaits.World
     [RequireComponent(typeof(NetworkObject))]
     public sealed class EscapeSequence : NetworkBehaviour
     {
-        [SerializeField, Min(5f)] private float duration = 30f;
-        [SerializeField, Min(0.1f)] private float fadeOutSeconds = 2.6f;
+        [SerializeField, Min(5f)] private float duration = 34f;
+        [SerializeField, Min(0.1f)] private float fadeOutSeconds = 1.6f;
 
         private readonly NetworkVariable<bool> playing = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> skipped = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> finished = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<double> startedAt = new(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<int> players = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<int> totalAtEscape = new(1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<byte> creatureIndex = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkList<ulong> voters = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         /// <summary>Quienes iban en la cabina al salir: los demás dejan su hueco.</summary>
         private readonly NetworkList<ulong> escaped = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -45,6 +47,11 @@ namespace SomethingWaits.World
         public float FadeOutSeconds => fadeOutSeconds;
         public float Elapsed => playing.Value && NetworkManager != null ? Mathf.Max(0f, (float)(NetworkManager.ServerTime.Time - startedAt.Value)) : 0f;
         public int Players => players.Value;
+        /// <summary>Jugadores totales de la partida al escapar (incluye caídos, calculado en el momento de escapar, nunca al inicio).</summary>
+        public int TotalPlayersAtEscape => Mathf.Max(escaped.Count, totalAtEscape.Value);
+        /// <summary>Índice replicado (0..5, mismo orden que MatchSetup.Creatures) de la criatura que aparece en la cinemática.</summary>
+        public byte CreatureIndex => creatureIndex.Value;
+        public string CreatureId => EscapeCreatureTracker.IdOf(creatureIndex.Value);
         public int Votes => voters.Count;
         public bool LocalVoted => NetworkManager != null && voters.Contains(NetworkManager.LocalClientId);
         public bool WasSkipped => skipped.Value;
@@ -57,6 +64,7 @@ namespace SomethingWaits.World
         public override void OnNetworkSpawn()
         {
             Instance = this;
+            if (IsServer) EscapeCreatureTracker.Reset();
             playing.OnValueChanged += OnPlaying;
         }
 
@@ -78,12 +86,18 @@ namespace SomethingWaits.World
             if (!current) endedAt = Time.unscaledTime;
         }
 
-        /// <summary>Solo host: empieza con quienes iban dentro.</summary>
-        public void ServerPlay(System.Collections.Generic.IEnumerable<ulong> inside)
+        /// <summary>Solo host: empieza con quienes iban dentro. La criatura la elige el host y todos ven la misma.</summary>
+        public void ServerPlay(System.Collections.Generic.IEnumerable<ulong> inside, byte? forcedCreatureIndex = null, int? totalPlayersOverride = null)
         {
             if (!IsServer || playing.Value || finished.Value) return;
             escaped.Clear();
             foreach (ulong id in inside) escaped.Add(id);
+            byte chosen = forcedCreatureIndex.HasValue && forcedCreatureIndex.Value < MatchSetup.Creatures.Length
+                ? forcedCreatureIndex.Value
+                : EscapeCreatureTracker.PickCreatureIndex();
+            creatureIndex.Value = chosen;
+            int liveCount = NetworkManager != null ? NetworkManager.ConnectedClientsIds.Count : 1;
+            totalAtEscape.Value = Mathf.Max(escaped.Count, totalPlayersOverride ?? liveCount);
             if (!Enabled)
             {
                 ServerEnd(skip: true);
@@ -92,9 +106,21 @@ namespace SomethingWaits.World
             vote.Clear();
             voters.Clear();
             skipped.Value = false;
-            players.Value = NetworkManager.ConnectedClientsIds.Count;
+            players.Value = liveCount;
             startedAt.Value = NetworkManager.ServerTime.Time;
             playing.Value = true;
+        }
+
+        /// <summary>Solo pruebas: reinicia el estado en el host para probar varios escenarios en la misma escena.</summary>
+        public void ServerResetForTests()
+        {
+            if (!IsServer) return;
+            vote.Clear();
+            voters.Clear();
+            escaped.Clear();
+            playing.Value = false;
+            skipped.Value = false;
+            finished.Value = false;
         }
 
         public void RequestToggleVote()
