@@ -13,13 +13,13 @@ es la de un hombre normal, avisa de todo y basta con salir de su zona.
 | Enfoque | A favor | En contra |
 |---|---|---|
 | A. Retocar el actual | Poco trabajo | Sigue siendo un grandullón |
-| **B. Vive en la pared (elegido por el usuario)** | Miedo distinto al de las demás criaturas | Comportamiento, ataque y modelo nuevos |
+| **B. Vive en la pared (elegido por el usuario)** | Miedo distinto al de las demás criaturas | Comportamiento y ataque nuevos; modelo rehecho sobre el actual |
 | C. Quitarlo | Muy poco trabajo | Se pierde una criatura de v1.0 (K-01) |
 
 ## 3. Cómo se vive
 1. **Entrar:** no hay nadie. Pared húmeda, raíces y una respiración que sale de dentro. La señal del borde de su zona se mantiene.
 2. **Hacer ruido:** un bulto recorre la pared hacia el ruido. Se para a escuchar cuando hay silencio.
-3. **Ataque:** el bulto se detiene, la pared se abomba y cruje, y sale medio cuerpo con el brazo largo. Agarra y **derriba en el sitio**.
+3. **Ataque:** el bulto se detiene, la pared se abomba y cruje, y sale medio cuerpo con el brazo grande. Agarra y **derriba en el sitio**.
 4. **Salida completa:** rara, por acumular ruidos fuertes. Sale entero un rato corto y vuelve a la pared.
 
 ## 4. Reglas
@@ -48,13 +48,20 @@ es la de un hombre normal, avisa de todo y basta con salir de su zona.
 
 Los pasillos más estrechos que el doble del alcance no tienen centro seguro: ahí solo valen el silencio y el momento. Hay que medir cuántos son antes de fijar el 1,7.
 
-## 6. Aspecto
-- Adulto demacrado y demasiado largo que ha crecido dentro del hormigón. Piel gris con textura de cemento, grietas y humedad.
-- **Sin ojos:** piel lisa y hundida. Boca vertical demasiado abierta, con dientes humanos desiguales.
-- Un brazo desproporcionado, con un codo de más y dedos muy largos. El otro está medio fundido con el pecho.
-- De cintura para abajo, raíces y tendones que lo unen a la pared. En la salida completa se arranca y camina torcido sobre piernas finísimas.
-- **Fuera:** pantalones, tubos, joroba, músculos y puño gigante.
-- Se ve poco y a contraluz. El bulto debe leerse con la linterna y también con la luz roja de emergencia.
+## 6. Aspecto: el Residente actual, tomado por la pared
+**Condición del usuario (2026-12-21):** no hacerlo de cero, sino usar las bases del Residente. Las primeras láminas (demacrado, sin ojos, gritando) se descartan por genéricas.
+
+**Se conserva:** esqueleto, joroba, brazo derecho enorme, brazo izquierdo consumido, cabeza baja y adelantada, y la rejilla y los tubos de la espalda.
+
+**Cambia (propuesta de Claude, el usuario elige lámina):**
+- El brazo grande y la joroba pasan de carne a **hormigón**: marcas de encofrado, agujeros redondos y alguna varilla oxidada.
+- **Media cara** sigue siendo la del hombre, en calma y con el ojo cerrado; la otra media es pared lisa. Al atacar se abre por la grieta que las separa.
+- Los tubos y la rejilla parecen piezas del edificio que siguen conectadas a la pared.
+- Menos músculo: pecho hundido, costillas marcadas.
+- Sin pantalón corto: las piernas quedan fundidas con hormigón y raíces.
+- Al salir, el brazo grande va primero, y después la media cara.
+
+Se modifica `ResidentFactory` y se reutilizan sus huesos, zona, raíces y sonidos. La animación y el susto se adaptan a salir de la pared.
 
 ## 7. Red y técnica (criterio de Claude)
 - El host decide tramo de pared, posición, estado y golpe. Los clientes dibujan el bulto con esos datos; también quien se reconecta.
