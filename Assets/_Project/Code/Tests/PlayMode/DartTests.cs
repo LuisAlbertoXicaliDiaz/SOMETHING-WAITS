@@ -14,6 +14,8 @@ namespace SomethingWaits.Tests.PlayMode
     /// <summary>Lanzadardos de un dardo: criatura quieta 10 s, jugador sin moverse 15 s (petición del usuario, 2026-12-14).</summary>
     public class DartTests : HostSceneFixture
     {
+        [TearDown] public void WallBack() => SomethingWaits.Creatures.Resident.ResidentWallBody.ForceOff = false;
+
         protected override string SceneToLoad => LabCaptureTests.LabScene;
 
         private int GiveGun(out PlayerInventory bag)
@@ -61,6 +63,8 @@ namespace SomethingWaits.Tests.PlayMode
         [UnityTest]
         public IEnumerator EveryCreatureCollapsesWithTheDartStuck()
         {
+            // El de la pared solo recibe dardos con el cuerpo fuera (WallResidentTests).
+            SomethingWaits.Creatures.Resident.ResidentWallBody.ForceOff = true;
             yield return WaitGrounded();
             yield return TeleportLocal(new Vector3(0f, 0.05f, -2f));
             var settings = ScriptableObject.CreateInstance<DartSettings>();

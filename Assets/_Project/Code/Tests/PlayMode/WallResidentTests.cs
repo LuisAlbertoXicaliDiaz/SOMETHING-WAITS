@@ -75,6 +75,7 @@ namespace SomethingWaits.Tests.PlayMode
         public IEnumerator SilenceNearTheWallIsSafe()
         {
             yield return Appear();
+            Assert.IsFalse(agent.ServerDart(ScriptableObject.CreateInstance<DartSettings>()), "Dentro de la pared no le entra el dardo");
             yield return TeleportLocal(InFront(1.2f));
             float end = Time.time + 7f;
             while (Time.time < end)
