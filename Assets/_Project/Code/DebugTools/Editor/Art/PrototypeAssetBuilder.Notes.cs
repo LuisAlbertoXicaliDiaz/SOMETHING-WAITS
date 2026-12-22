@@ -66,7 +66,7 @@ namespace SomethingWaits.DebugTools.Editor
                 "Las válvulas de lavado perdieron el cierre automático: al abrirlas el vapor tapa la vista un buen rato, pero el silbido avisa a lo que ande cerca.\n\nLos sensores viejos de los pasillos siguen con corriente. Si cruzas agachado no saltan, y con herramienta se pueden dejar mudos.");
             Note("Sotano_Cuadros_Fallo", B(16.4f, 1.80f, -10.16f), Vector3.back, "Aviso eléctrico · Cuadros del Sótano",
                 "El agua alcanzó los relés del colector y fundió parte del alumbrado. Las escaleras mantienen circuito propio, pero varias salas quedan a oscuras.\n\nCuando las bombas bajan el agua a menos de la mitad, el panel de achique empieza a chisporrotear. No hace falta vaciar el sótano para salir.");
-            Note("Direccion_Fallo", U(26.5f, 1.5f, 9.84f), Vector3.back, "Acta de cierre · Dirección",
+            Note("Direccion_Fallo", U(28.2f, 1.5f, 3.16f), Vector3.forward, "Acta de cierre · Dirección",
                 "El bloqueo automático cerró atajos y rejillas al azar al caer la red principal. Las rutas principales y las escaleras del sótano siguen libres, pero conviene revisar las herramientas antes de adentrarse.\n\nLos sensores viejos quedaron armados: agachado se pasan sin ruido.");
         }
 

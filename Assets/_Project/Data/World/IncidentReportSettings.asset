@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f8105476ac5be16409f3b0f7e7238057, type: 3}
+  m_Name: IncidentReportSettings
+  m_EditorClassIdentifier: SomethingWaits.World::SomethingWaits.World.IncidentReportSettings
+  LoudNoiseThreshold: 20
+  LoudNoiseGroupWindowSeconds: 4
+  CloseEncounterRadius: 3
+  CloseEncounterExitRadius: 4.2
+  CloseEncounterCooldownSeconds: 4
