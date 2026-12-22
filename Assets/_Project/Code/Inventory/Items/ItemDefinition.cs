@@ -16,6 +16,12 @@ namespace SomethingWaits.Inventory
         DartGun = 7,
         /// <summary>Mono de cuerda con platillos: se le da cuerda, se lanza y hace ruido 20 s. Un solo uso.</summary>
         Decoy = 8,
+        /// <summary>Bengala de emergencia: primer uso enciende (30 s), segundo lanza. Un solo uso.</summary>
+        Flare = 9,
+        /// <summary>Jeringa de adrenalina: reanima a un compañero derribado en 1 s. Un solo uso.</summary>
+        Syringe = 10,
+        /// <summary>Cuña para puertas de bisagra cerradas: retrasa 5 s a la criatura y cualquiera la quita en 1 s.</summary>
+        DoorWedge = 11,
     }
 
     /// <summary>Datos de un tipo de objeto. El id lo asigna el catálogo y es lo que viaja por red.</summary>

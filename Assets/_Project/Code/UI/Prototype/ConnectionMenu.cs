@@ -977,7 +977,11 @@ namespace SomethingWaits.UI
                 var nameStyle = HudSkin.Label(15f, textCol, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold);
                 string itemName = selectedItem.DisplayName;
                 float nameW = HudSkin.MeasureWidth(itemName, nameStyle);
-                string useLabel = selectedItem.CanAim ? "Disparar" : selectedItem.Kind == ItemKind.Decoy ? "Dar cuerda y lanzar"
+                string useLabel = selectedItem.CanAim ? "Disparar"
+                    : selectedItem.Kind == ItemKind.Decoy ? "Dar cuerda y lanzar"
+                    : selectedItem.Kind == ItemKind.Flare ? (inventory.IsHoldingLitFlare ? "Lanzar" : "Encender")
+                    : selectedItem.Kind == ItemKind.Syringe ? "Reanimar compañero"
+                    : selectedItem.Kind == ItemKind.DoorWedge ? "Colocar cuña"
                     : selectedItem.EffectiveRole == MissionItemRole.CodeNote ? (PlayerInventory.ReadingCodeNote ? "Dejar de leer" : "Leer") : "Usar";
                 float useW = InputPromptIcons.MeasureHint(iconS, useLabel, 14f);
                 float dropW = InputPromptIcons.MeasureHint(iconS, "Soltar", 14f);

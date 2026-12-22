@@ -19,6 +19,7 @@ namespace SomethingWaits.Creatures.Core
         private readonly Dictionary<ulong, float> lastSeen = new();
         private readonly Dictionary<ulong, float> hideouts = new(); // hasta cuándo recuerda dónde se metió
         private readonly HashSet<ulong> hiddenBefore = new();
+        private readonly Dictionary<IFlareLight, float> flareAttractUntil = new();
         private readonly List<(Vector3 at, float time)> blood = new();
         private readonly HashSet<ulong> bleeding = new();
         private float clock;
@@ -56,11 +57,11 @@ namespace SomethingWaits.Creatures.Core
             return new Percepts { Self = root.position };
         }
 
-        public Percepts Sense(float dt, CreatureBrain brain, bool arrived)
+        public Percepts Sense(float dt, CreatureBrain brain, bool arrived, bool inWalls = false)
         {
             var p = new Percepts { Self = root.position, Arrived = arrived };
             Look(dt, ref p);
-            FeelLight(ref p);
+            if (!inWalls) FeelLight(ref p);
             SniffHideout(ref p);
             SniffBlood(ref p);
             if (heard)
@@ -70,6 +71,7 @@ namespace SomethingWaits.Creatures.Core
                 p.NoiseLoudness = noiseLoudness;
                 heard = false;
             }
+            if (!inWalls && !p.SeesPrey && !p.Heard && !p.InLight) SeeDistantFlare(ref p);
             Smell(brain, ref p);
             return p;
         }
@@ -146,7 +148,7 @@ namespace SomethingWaits.Creatures.Core
                 && HasLineOfSight(head.position, prey.Eyes, prey.Root);
         }
 
-        /// <summary>Una linterna le da de lleno: nota la luz, no quién la lleva.</summary>
+        /// <summary>Una linterna o una bengala encendida le da de lleno: nota la luz, nunca quién la lleva.</summary>
         private void FeelLight(ref Percepts p)
         {
             foreach (var prey in PreyRegistry.All)
@@ -154,6 +156,46 @@ namespace SomethingWaits.Creatures.Core
                 if (!IsLitBy(prey)) continue;
                 p.InLight = true;
                 p.LightFrom = prey.Feet;
+                return;
+            }
+            Vector3 body = definition.BodyFollowsHead ? head.position : root.position + Vector3.up * 0.9f;
+            var flares = FlareLightRegistry.All;
+            for (int i = 0; i < flares.Count; i++)
+            {
+                var flare = flares[i];
+                if (flare == null || !flare.IsBurning) continue;
+                Vector3 at = flare.Position;
+                if (Vector3.Distance(at, body) > flare.LightRadius) continue;
+                if (Obstacles(at, body, flare.IgnoreRoot) != 0) continue;
+                p.InLight = true;
+                p.LightFrom = at;
+                return;
+            }
+        }
+
+        /// <summary>Contrapartida de la bengala: si ve la llama roja a lo lejos (y el vapor no la tapa), puede ir a investigar ese punto.</summary>
+        private void SeeDistantFlare(ref Percepts p)
+        {
+            var flares = FlareLightRegistry.All;
+            if (flares.Count == 0) return;
+            Vector3 flatForward = new Vector3(root.forward.x, 0f, root.forward.z);
+            if (flatForward.sqrMagnitude < 1e-4f) flatForward = Vector3.forward;
+            for (int i = 0; i < flares.Count; i++)
+            {
+                var flare = flares[i];
+                if (flare == null || !flare.IsBurning) continue;
+                if (flareAttractUntil.TryGetValue(flare, out float until) && clock < until) continue;
+                Vector3 at = flare.Position;
+                Vector3 flat = at - root.position;
+                flat.y = 0f;
+                float dist = flat.magnitude;
+                if (dist > flare.AttractRadius || dist <= flare.LightRadius * 0.65f) continue;
+                if (Vector3.Angle(flatForward, flat) > definition.ViewHalfAngle) continue;
+                if (!HasLineOfSight(head.position, at, flare.IgnoreRoot)) continue;
+                flareAttractUntil[flare] = clock + Mathf.Max(0.5f, flare.AttractCooldown);
+                p.Heard = true;
+                p.NoisePosition = at;
+                p.NoiseLoudness = Mathf.Max(definition.HearingThreshold + 2f, 12f);
                 return;
             }
         }

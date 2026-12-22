@@ -26,6 +26,10 @@ namespace SomethingWaits.Inventory
         private PlayerInventory inventory;
         private IVitals vitals;
         private int shown = InventoryModel.Empty;
+        private Light handFlareLight;
+        private AudioSource handFlareAudio;
+        private GameObject handFlareGlow;
+        private Material handFlareGlowMat;
         private Vector3 palmRest;
         private Quaternion palmTurn;
         private float drawn, used = 9f;
@@ -116,6 +120,79 @@ namespace SomethingWaits.Inventory
             }
             Pose(item);
             Finish(item);
+            UpdateHandFlare(item);
+        }
+
+        /// <summary>Luz roja, brillo en la punta y chisporroteo cuando el jugador lleva una bengala encendida en la mano.</summary>
+        private void UpdateHandFlare(ItemDefinition item)
+        {
+            GameObject go = null;
+            bool lit = item != null && item.Kind == ItemKind.Flare && inventory.IsHoldingLitFlare && models.TryGetValue(shown, out go) && go != null && go.activeSelf;
+            if (!lit)
+            {
+                inventory.HeldFlareWorldPosition = Vector3.zero;
+                if (handFlareLight != null) handFlareLight.enabled = false;
+                if (handFlareGlow != null) handFlareGlow.SetActive(false);
+                if (handFlareAudio != null && handFlareAudio.isPlaying) handFlareAudio.Stop();
+                return;
+            }
+
+            if (handFlareLight == null)
+            {
+                var tip = new GameObject("BengalaMano_Llama");
+                tip.transform.SetParent(palm, false);
+                handFlareGlow = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                handFlareGlow.name = "Llama";
+                if (handFlareGlow.TryGetComponent(out Collider c)) Destroy(c);
+                handFlareGlow.transform.SetParent(tip.transform, false);
+                handFlareGlow.transform.localScale = Vector3.one * 0.042f;
+                var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+                if (shader != null)
+                {
+                    handFlareGlowMat = new Material(shader) { name = "HandFlareGlow", hideFlags = HideFlags.HideAndDontSave };
+                    handFlareGlowMat.color = new Color(1f, 0.30f, 0.18f, 1f);
+                    handFlareGlow.GetComponent<Renderer>().sharedMaterial = handFlareGlowMat;
+                }
+                handFlareGlow.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+
+                handFlareLight = tip.AddComponent<Light>();
+                handFlareLight.type = LightType.Point;
+                handFlareLight.color = new Color(1f, 0.20f, 0.12f, 1f);
+                handFlareLight.shadows = LightShadows.None;
+
+                handFlareAudio = tip.AddComponent<AudioSource>();
+                handFlareAudio.playOnAwake = false;
+                handFlareAudio.spatialBlend = 1f;
+                handFlareAudio.rolloffMode = AudioRolloffMode.Linear;
+                handFlareAudio.minDistance = 1f;
+                handFlareAudio.maxDistance = 12f;
+                handFlareAudio.loop = true;
+            }
+
+            // Punta de la bengala: delante y arriba respecto a la palma, lejos de la cara.
+            Transform flareTip = handFlareLight.transform;
+            flareTip.SetParent(go.transform, false);
+            flareTip.localPosition = new Vector3(0f, 0.165f, 0f);
+            inventory.HeldFlareWorldPosition = flareTip.position;
+
+            var s = inventory.FlareConfig;
+            float intensity = inventory.LitFlareIntensity;
+            float pulse = AccessibilityPreferences.ReduceFlicker
+                ? 0.90f + 0.10f * Mathf.Sin(Time.time * 1.9f)
+                : 0.78f + 0.22f * Mathf.PerlinNoise(Time.time * 17f, 1.37f);
+
+            handFlareLight.enabled = intensity > 0.001f;
+            handFlareLight.intensity = s.LightIntensity * intensity * pulse;
+            handFlareLight.range = s.VisualRange * Mathf.Lerp(0.45f, 1f, intensity);
+            handFlareGlow.SetActive(intensity > 0.001f);
+            handFlareGlow.transform.localScale = Vector3.one * (0.042f * Mathf.Lerp(0.45f, 1.05f, intensity * pulse));
+
+            if (!handFlareAudio.isPlaying)
+            {
+                handFlareAudio.clip = ProceduralSounds.FlareBurn;
+                if (handFlareAudio.clip != null) handFlareAudio.Play();
+            }
+            handFlareAudio.volume = 0.45f * intensity;
         }
 
         private bool Carries(int id)

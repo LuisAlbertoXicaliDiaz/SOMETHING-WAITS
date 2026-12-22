@@ -14,14 +14,14 @@ namespace SomethingWaits.UI
 
         private static Texture2D torchOn, torchOff, battery, crouch, warning, key, blackKeycard, fuse, tool, crowbar, screwdriver, credential, genericItem, dartGun, decoy;
         private static Texture2D redKeycard, blueKeycard, greenKeycard, yellowKeycard, boltCutter, vial, crank, codeNote;
-        private static Texture2D badgeColor, dartGunColor, fuseColor, batteryColor, torchColor;
+        private static Texture2D badgeColor, dartGunColor, fuseColor, batteryColor, torchColor, flareColor, syringeColor, doorWedgeColor;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetCache()
         {
             torchOn = torchOff = battery = crouch = warning = key = blackKeycard = fuse = tool = crowbar = screwdriver = credential = genericItem = dartGun = decoy = null;
             redKeycard = blueKeycard = greenKeycard = yellowKeycard = boltCutter = vial = crank = codeNote = null;
-            badgeColor = dartGunColor = fuseColor = batteryColor = torchColor = null;
+            badgeColor = dartGunColor = fuseColor = batteryColor = torchColor = flareColor = syringeColor = doorWedgeColor = null;
         }
 
         public static Texture2D TorchOn => torchOn ??= BuildTorch(lit: true);
@@ -45,6 +45,9 @@ namespace SomethingWaits.UI
         public static Texture2D FuseColor => fuseColor ??= BuildFuseColor();
         public static Texture2D BatteryColor => batteryColor ??= BuildBatteryColor();
         public static Texture2D TorchColor => torchColor ??= BuildTorchColor();
+        public static Texture2D FlareColor => flareColor ??= BuildFlareColor();
+        public static Texture2D SyringeColor => syringeColor ??= BuildSyringeColor();
+        public static Texture2D DoorWedgeColor => doorWedgeColor ??= BuildDoorWedgeColor();
 
         /// <summary>Icono a color para una casilla del inventario: por papel en la misión y, si no, por tipo.</summary>
         public static Texture2D ForInventory(MissionItemRole role, ItemKind kind) => ForRole(role) ?? kind switch
@@ -56,6 +59,9 @@ namespace SomethingWaits.UI
             ItemKind.Battery => BatteryColor,
             ItemKind.Flashlight => TorchColor,
             ItemKind.Key => RedKeycard,
+            ItemKind.Flare => FlareColor,
+            ItemKind.Syringe => SyringeColor,
+            ItemKind.DoorWedge => DoorWedgeColor,
             _ => null,
         };
 
@@ -94,6 +100,9 @@ namespace SomethingWaits.UI
             ItemKind.Credential => Credential,
             ItemKind.DartGun => DartGun,
             ItemKind.Decoy => Decoy,
+            ItemKind.Flare => FlareColor,
+            ItemKind.Syringe => SyringeColor,
+            ItemKind.DoorWedge => DoorWedgeColor,
             _ => GenericItem,
         };
 
@@ -678,6 +687,65 @@ namespace SomethingWaits.UI
             DiscColor(p, new Vector2(88, 88), 12.5f, lens);
             DiscColor(p, new Vector2(85, 91), 4f, Color.white);
             RoundRectColor(p, 40, 40, 48, 48, 2f, yellow); // botón
+        });
+
+        private static Texture2D BuildFlareColor() => Create("ui_flare_color", p =>
+        {
+            // Bengala de emergencia en diagonal: mitad inferior roja, mitad superior blanca, tapa negra y chispa roja.
+            var red = new Color(0.86f, 0.14f, 0.12f, 1f);
+            var white = new Color(0.94f, 0.94f, 0.92f, 1f);
+            var cap = new Color(0.14f, 0.14f, 0.16f, 1f);
+            var flame = new Color(1f, 0.36f, 0.16f, 1f);
+            var core = new Color(1f, 0.92f, 0.72f, 1f);
+            LineColor(p, new Vector2(22, 22), new Vector2(58, 58), 11f, red);
+            LineColor(p, new Vector2(58, 58), new Vector2(90, 90), 11f, white);
+            LineColor(p, new Vector2(90, 90), new Vector2(98, 98), 11.5f, cap);
+            LineColor(p, new Vector2(18, 18), new Vector2(24, 24), 11.5f, cap);
+            // Franja roja de aviso sobre la zona blanca.
+            LineColor(p, new Vector2(68, 68), new Vector2(74, 74), 11.2f, red);
+            // Chispa encendida en la punta superior.
+            DiscColor(p, new Vector2(104, 104), 10f, new Color(1f, 0.25f, 0.12f, 0.45f));
+            DiscColor(p, new Vector2(104, 104), 6.2f, flame);
+            DiscColor(p, new Vector2(104, 104), 3.0f, core);
+        });
+
+        private static Texture2D BuildSyringeColor() => Create("ui_syringe_color", p =>
+        {
+            // Jeringa de adrenalina en diagonal: émbolo, cuerpo de vidrio con líquido verde/ámbar y aguja de acero.
+            var steel = new Color(0.84f, 0.88f, 0.92f, 1f);
+            var glass = new Color(0.74f, 0.84f, 0.88f, 0.85f);
+            var fluid = new Color(0.20f, 0.88f, 0.46f, 1f);
+            var cap = new Color(0.18f, 0.20f, 0.24f, 1f);
+            LineColor(p, new Vector2(92, 92), new Vector2(114, 114), 2.2f, steel); // aguja
+            LineColor(p, new Vector2(82, 82), new Vector2(92, 92), 6f, cap);       // boquilla
+            LineColor(p, new Vector2(40, 40), new Vector2(82, 82), 11f, glass);    // cilindro
+            LineColor(p, new Vector2(46, 46), new Vector2(76, 76), 8f, fluid);     // adrenalina
+            LineColor(p, new Vector2(36, 44), new Vector2(44, 36), 4.5f, cap);     // pestaña
+            LineColor(p, new Vector2(22, 22), new Vector2(40, 40), 4.2f, steel);   // émbolo
+            LineColor(p, new Vector2(15, 29), new Vector2(29, 15), 4.5f, cap);     // tope
+        });
+
+        private static Texture2D BuildDoorWedgeColor() => Create("ui_door_wedge_color", p =>
+        {
+            // Cuña de goma naranja/negra vista de perfil: triángulo sólido con estrías antideslizantes.
+            var orange = new Color(0.88f, 0.34f, 0.12f, 1f);
+            var dark = new Color(0.20f, 0.18f, 0.18f, 1f);
+            var hi = new Color(0.98f, 0.54f, 0.28f, 1f);
+            for (int x = 18; x <= 110; x++)
+            {
+                float t = (x - 18f) / 92f;
+                int top = Mathf.RoundToInt(34f + t * 54f);
+                for (int y = 30; y <= top; y++)
+                    BlendColor(p, x, y, y < 38 ? dark : orange, 1f);
+                BlendColor(p, x, top, hi, 1f);
+                if (top - 1 >= 38) BlendColor(p, x, top - 1, hi, 1f);
+            }
+            for (int k = 0; k < 4; k++)
+            {
+                float x = 44f + k * 16f;
+                float y = 46f + k * 9f;
+                LineColor(p, new Vector2(x, y), new Vector2(x + 7f, y + 4f), 2.2f, dark);
+            }
         });
 
         private static Texture2D BuildGenericItem() => Create("ui_item", p =>

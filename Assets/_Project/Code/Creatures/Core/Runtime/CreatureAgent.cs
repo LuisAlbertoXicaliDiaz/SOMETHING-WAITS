@@ -243,7 +243,7 @@ namespace SomethingWaits.Creatures.Core
             if (striking) Brain.LatencyGrace = Mathf.Min(definition.MaxLatencyGrace, RoundTrip(Brain.TargetId));
             if (senseTimer >= (striking ? StrikeInterval : SenseInterval) || observed != percepts.Observed)
             {
-                percepts = inDuct.Value ? senses.Blind() : senses.Sense(senseTimer, Brain, HasArrived(senseTimer));
+                percepts = inDuct.Value ? senses.Blind() : senses.Sense(senseTimer, Brain, HasArrived(senseTimer), InWalls);
                 IncidentSignals.NotifyServerCreatureSample(NetworkObjectId, transform.position, percepts.SeesPrey, !inDuct.Value);
                 percepts.Observed = observed;
                 percepts.ObserverDistance = observer;
@@ -609,7 +609,7 @@ namespace SomethingWaits.Creatures.Core
                 forcing = door;
                 bool chasing = Brain.State is CreatureState.Chase or CreatureState.Track;
                 // Al retirarse las atraviesa casi sin pararse: no debe quedarse junto a quien acaba de derribar.
-                forceLeft = Brain.State == CreatureState.Retreat ? definition.DoorSecondsRetreating : chasing ? definition.DoorSecondsChasing : definition.DoorSecondsCalm;
+                forceLeft = (Brain.State == CreatureState.Retreat ? definition.DoorSecondsRetreating : chasing ? definition.DoorSecondsChasing : definition.DoorSecondsCalm) + door.WedgeExtraSeconds;
                 DoorHitRpc();
                 return true;
             }

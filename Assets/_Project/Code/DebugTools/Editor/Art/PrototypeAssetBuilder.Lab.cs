@@ -198,6 +198,7 @@ namespace SomethingWaits.DebugTools.Editor
             // Lanzadardos (fuera del reparto de la misión): en la estantería de Seguridad, donde se empieza.
             Pickup(pickups, pickupPrefab, "Lanzadardos", dartGunItem, new Vector3(-2.63f, 1.08f, -19.72f));
             BuildDecoyScatter(pickupPrefab);
+            BuildSupportItemScatter(pickupPrefab);
             bakedNavigation.Remove();
             BuildLabSession(playerPrefab);
 

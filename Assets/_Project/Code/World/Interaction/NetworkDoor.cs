@@ -36,10 +36,16 @@ namespace SomethingWaits.World
         private readonly NetworkVariable<bool> isOpen = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> isLocked = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> movedSlowly = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<bool> isWedged = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<ulong> wedgeRemover = new(ulong.MaxValue, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<float> wedgeRemoveProgress = new(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private Quaternion closedRotation;
         private Vector3 firstClosed, secondClosed;
         private float openness;
+        private float serverWedgeExtraSeconds = 5f;
+        private float serverWedgeRemoveSeconds = 1f;
+        private GameObject wedgeVisual;
         private ILockPromptProvider lockPrompt;
         private static readonly Collider[] OverlapBuffer = new Collider[32];
         private static readonly List<NetworkDoor> Spawned = new();
@@ -65,6 +71,13 @@ namespace SomethingWaits.World
         /// <summary>Bisagra de la hoja (puertas batientes) y cuánto gira al abrirse; 0 si es corredera.</summary>
         public Transform Hinge => hinge;
         public float SwingAngle => slideDistance > 0f || rollUp ? 0f : openAngle;
+        /// <summary>Puerta de bisagra (no corredera, persiana ni remota) donde se puede encajar una cuña.</summary>
+        public bool IsHingedDoor => !remoteControlled && slideDistance <= 0f && !rollUp && Mathf.Abs(openAngle) > 1f;
+        public bool IsWedged => isWedged.Value;
+        public bool CanBeWedged => DoorWedgeRules.CanPlace(IsHingedDoor, isOpen.Value, IsLocked, HasPower, remoteControlled, isWedged.Value);
+        public float WedgeExtraSeconds => isWedged.Value ? serverWedgeExtraSeconds : 0f;
+        public bool IsRemovingWedge => wedgeRemover.Value != ulong.MaxValue;
+        public float WedgeRemoveProgress => wedgeRemoveProgress.Value;
 
         protected override void Awake()
         {
@@ -82,13 +95,33 @@ namespace SomethingWaits.World
             if (IsServer) isLocked.Value = startLocked;
             openness = isOpen.Value ? 1f : 0f;
             ApplyPose();
+            UpdateWedgeVisual(isWedged.Value);
             isOpen.OnValueChanged += OnOpenChanged;
+            isWedged.OnValueChanged += OnWedgeChanged;
         }
 
         public override void OnNetworkDespawn()
         {
             Spawned.Remove(this);
             isOpen.OnValueChanged -= OnOpenChanged;
+            isWedged.OnValueChanged -= OnWedgeChanged;
+        }
+
+        private void OnWedgeChanged(bool previous, bool current)
+        {
+            UpdateWedgeVisual(current);
+            if (current)
+            {
+                PlaySound(ProceduralSounds.WedgePlace, 0.7f);
+            }
+            else if (isOpen.Value)
+            {
+                PlaySound(ProceduralSounds.WedgeBreak, 0.85f);
+            }
+            else
+            {
+                PlaySound(ProceduralSounds.Click, 0.65f);
+            }
         }
 
         private void OnOpenChanged(bool previous, bool current)
@@ -101,11 +134,110 @@ namespace SomethingWaits.World
 
         private void Update()
         {
+            if (IsServer && IsSpawned && isWedged.Value && wedgeRemover.Value != ulong.MaxValue)
+                UpdateWedgeRemoval(Time.deltaTime);
+
             float target = isOpen.Value ? 1f : 0f;
             if (Mathf.Approximately(openness, target)) return;
             float seconds = movedSlowly.Value ? slowSwingSeconds : swingSeconds;
             openness = Mathf.MoveTowards(openness, target, Time.deltaTime / seconds);
             ApplyPose();
+        }
+
+        private void UpdateWedgeRemoval(float dt)
+        {
+            ulong clientId = wedgeRemover.Value;
+            if (!NetworkManager.ConnectedClients.TryGetValue(clientId, out var client) || client.PlayerObject == null)
+            {
+                CancelWedgeRemoval();
+                return;
+            }
+            if (client.PlayerObject.TryGetComponent(out IVitals vitals) && (vitals.IsDowned || vitals.IsDarted))
+            {
+                CancelWedgeRemoval();
+                return;
+            }
+            Vector3 origin = client.PlayerObject.transform.position + Vector3.up * PlayerCenterHeight;
+            if (DistanceFrom(origin) > InteractionRange + ServerSlack + 0.6f)
+            {
+                CancelWedgeRemoval();
+                return;
+            }
+            float next = wedgeRemoveProgress.Value + dt / Mathf.Max(0.1f, serverWedgeRemoveSeconds);
+            if (next < 1f)
+            {
+                wedgeRemoveProgress.Value = next;
+                return;
+            }
+            CancelWedgeRemoval();
+            isWedged.Value = false;
+            if (client.PlayerObject.TryGetComponent(out IWedgeCarrier carrier))
+                carrier.ServerRecoverWedge(DoorwayCenter);
+        }
+
+        private void CancelWedgeRemoval()
+        {
+            wedgeRemover.Value = ulong.MaxValue;
+            wedgeRemoveProgress.Value = 0f;
+        }
+
+        /// <summary>Solo host: coloca una cuña en la base de esta puerta de bisagra cerrada.</summary>
+        public bool ServerPlaceWedge(float extraForceSeconds, float removeSeconds, ulong clientId)
+        {
+            if (!IsServer || !CanBeWedged) return false;
+            serverWedgeExtraSeconds = Mathf.Max(0.5f, extraForceSeconds);
+            serverWedgeRemoveSeconds = Mathf.Max(0.1f, removeSeconds);
+            CancelWedgeRemoval();
+            isWedged.Value = true;
+            StimulusService.TryEmit(StimulusType.Switch, DoorwayCenter, clientId);
+            return true;
+        }
+
+        private void UpdateWedgeVisual(bool visible)
+        {
+            if (!visible)
+            {
+                if (wedgeVisual != null) wedgeVisual.SetActive(false);
+                return;
+            }
+            if (wedgeVisual == null) wedgeVisual = BuildWedgeVisual();
+            wedgeVisual.SetActive(true);
+        }
+
+        /// <summary>Cuña doble bajo el borde libre de la hoja, visible claramente desde los dos lados de la puerta.</summary>
+        private GameObject BuildWedgeVisual()
+        {
+            var root = new GameObject("CunaPuerta");
+            root.transform.SetParent(transform, false);
+            root.transform.localPosition = new Vector3(doorSize.x * 0.78f, 0.01f, 0f);
+
+            var mat = CreateWedgeMaterial();
+            void AddSide(float zSign)
+            {
+                var piece = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                piece.name = zSign > 0f ? "Cuna_Frente" : "Cuna_Dorso";
+                if (piece.TryGetComponent(out Collider c)) Destroy(c);
+                piece.transform.SetParent(root.transform, false);
+                piece.transform.localPosition = new Vector3(0f, 0.025f, zSign * 0.11f);
+                piece.transform.localRotation = Quaternion.Euler(zSign * -18f, 0f, 0f);
+                piece.transform.localScale = new Vector3(0.08f, 0.045f, 0.17f);
+                var r = piece.GetComponent<Renderer>();
+                if (r != null && mat != null) r.sharedMaterial = mat;
+            }
+            AddSide(1f);
+            AddSide(-1f);
+            return root;
+        }
+
+        private static Material cachedWedgeMaterial;
+        private static Material CreateWedgeMaterial()
+        {
+            if (cachedWedgeMaterial != null) return cachedWedgeMaterial;
+            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            if (shader == null) return null;
+            cachedWedgeMaterial = new Material(shader) { name = "DoorWedge_Runtime", hideFlags = HideFlags.HideAndDontSave };
+            cachedWedgeMaterial.color = new Color(0.82f, 0.28f, 0.10f, 1f);
+            return cachedWedgeMaterial;
         }
 
         private void ApplyPose()
@@ -128,6 +260,8 @@ namespace SomethingWaits.World
         public override string GetPrompt()
         {
             if (remoteControlled) return isOpen.Value ? null : "Control de acceso";
+            if (isWedged.Value)
+                return IsRemovingWedge ? $"Quitando cuña... ({Mathf.RoundToInt(wedgeRemoveProgress.Value * 100f)}%)" : "Quitar cuña (1 s)";
             string what = string.IsNullOrEmpty(noun) ? "puerta" : noun;
             if (IsLocked) return lockPrompt != null ? lockPrompt.GetLockedPrompt() : $"{char.ToUpper(what[0])}{what.Substring(1)} cerrada con llave";
             return isOpen.Value ? $"Cerrar {what}" : $"Abrir {what}";
@@ -136,6 +270,7 @@ namespace SomethingWaits.World
         protected override InteractionResult ServerCanInteract(ulong clientId)
         {
             if (remoteControlled) return InteractionResult.RemoteControlled;
+            if (isWedged.Value) return IsRemovingWedge ? InteractionResult.Busy : InteractionResult.Ok;
             // No se cierra sobre un jugador que está en el umbral.
             if (isOpen.Value && IsDoorwayOccupied()) return InteractionResult.Blocked;
             return InteractionResult.Ok;
@@ -143,6 +278,12 @@ namespace SomethingWaits.World
 
         protected override void ServerInteract(ulong clientId)
         {
+            if (isWedged.Value)
+            {
+                wedgeRemover.Value = clientId;
+                wedgeRemoveProgress.Value = 0f;
+                return;
+            }
             // Con cuidado (agachado) la puerta se mueve despacio y hace menos ruido (handoff 003: 8 frente a 20).
             bool slow = IsSneaking(clientId);
             movedSlowly.Value = slow;
@@ -166,12 +307,17 @@ namespace SomethingWaits.World
             if (IsServer) isLocked.Value = locked;
         }
 
-        /// <summary>Solo host: fuerza el estado (misiones, pruebas).</summary>
+        /// <summary>Solo host: fuerza el estado (misiones, pruebas). Al abrirse a la fuerza, rompe la cuña si tenía una.</summary>
         public void ServerSetOpen(bool open)
         {
             if (!IsServer) return;
             movedSlowly.Value = false;
             isOpen.Value = open;
+            if (open && isWedged.Value)
+            {
+                CancelWedgeRemoval();
+                isWedged.Value = false;
+            }
         }
 
         public bool IsDoorwayOccupied()

@@ -104,10 +104,10 @@ namespace SomethingWaits.Tests.EditMode.Inventory
         [Test]
         public void PrototypeCatalogMatchesHandoffTestItems()
         {
-            // Conserva IDs 1–4 (Linterna, Batería, Tarjeta roja, Fusible), 5–8 para la misión variable 9 el lanzadardos (2026-12-14) 10 el mono de cuerda (2026-12-15) y 11–17 los objetos de D-20 (2026-12-17).
+            // Conserva IDs 1–17 anteriores y añade 18–20 para Fase 2 (bengala, jeringa y cuña, 2026-12-22).
             var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemCatalog>("Assets/_Project/Data/Items/ItemCatalog.asset");
             Assert.IsNotNull(catalog);
-            Assert.AreEqual(17, catalog.Count);
+            Assert.AreEqual(20, catalog.Count);
             Assert.AreEqual(("Linterna", ItemKind.Flashlight), (catalog.Get(1).DisplayName, catalog.Get(1).Kind));
             Assert.AreEqual(("Batería", ItemKind.Battery), (catalog.Get(2).DisplayName, catalog.Get(2).Kind));
             Assert.AreEqual(("Tarjeta roja", ItemKind.Key), (catalog.Get(3).DisplayName, catalog.Get(3).Kind));
@@ -125,6 +125,9 @@ namespace SomethingWaits.Tests.EditMode.Inventory
             Assert.AreEqual(("Vial de muestra", ItemKind.Generic), (catalog.Get(15).DisplayName, catalog.Get(15).Kind));
             Assert.AreEqual(("Manivela", ItemKind.Tool), (catalog.Get(16).DisplayName, catalog.Get(16).Kind));
             Assert.AreEqual(("Nota con un código", ItemKind.Generic), (catalog.Get(17).DisplayName, catalog.Get(17).Kind));
+            Assert.AreEqual(("Bengala de emergencia", ItemKind.Flare), (catalog.Get(18).DisplayName, catalog.Get(18).Kind));
+            Assert.AreEqual(("Jeringa de adrenalina", ItemKind.Syringe), (catalog.Get(19).DisplayName, catalog.Get(19).Kind));
+            Assert.AreEqual(("Cuña para puertas", ItemKind.DoorWedge), (catalog.Get(20).DisplayName, catalog.Get(20).Kind));
         }
     }
 }

@@ -162,6 +162,38 @@ namespace SomethingWaits.World
             + (t > 0.3f ? (Noise(i) * 0.5f + Mathf.Sin(Tau * 60f * t)) * Mathf.Exp(-(t - 0.3f) * 26f) * 0.7f : 0f), 0.001f));
 
         private static AudioClip paper, ductStep, splash, siren, steam;
+        private static AudioClip flareIgnite, flareBurn, syringeUse, wedgePlace, wedgeBreak;
+        /// <summary>Raspado inicial y chispazo al encender una bengala de emergencia.</summary>
+        public static AudioClip FlareIgnite => Ensure(ref flareIgnite, () => Soft("flare_ignite", 0.45f, 0.72f, 7500f, (t, i) =>
+        {
+            float strike = t < 0.14f ? Noise(i) * Mathf.Sin(Mathf.PI * (t / 0.14f)) * 0.65f : 0f;
+            float flare = t >= 0.08f ? (Noise(i) * (Mathf.PerlinNoise(t * 210f, 1.9f) > 0.45f ? 1f : 0.35f)) * Mathf.Min(1f, (t - 0.08f) * 18f) * Mathf.Exp(-(t - 0.08f) * 3.8f) : 0f;
+            return strike + flare;
+        }, 0.005f));
+        /// <summary>Chisporroteo constante de la bengala ardiendo (bucle de 1,5 s).</summary>
+        public static AudioClip FlareBurn => Ensure(ref flareBurn, () => Soft("flare_burn", 1.5f, 0.48f, 6800f, (t, i) =>
+        {
+            float hiss = Noise(i) * (0.45f + 0.15f * Mathf.Sin(Tau * (t / 1.5f) * 3f));
+            float pop = Mathf.PerlinNoise(t * 165f, 4.1f) > 0.74f ? Noise(i * 3 + 7) * 0.85f : 0f;
+            return hiss + pop;
+        }, 0.015f));
+        /// <summary>Clic seco y breve soplo presurizado de la jeringa de adrenalina.</summary>
+        public static AudioClip SyringeUse => Ensure(ref syringeUse, () => Soft("syringe_use", 0.34f, 0.58f, 5200f, (t, i) =>
+        {
+            float click = t < 0.04f ? (Noise(i) * 0.5f + Mathf.Sin(Tau * 1650f * t) * 0.6f) * Mathf.Exp(-t * 95f) : 0f;
+            float hiss = t >= 0.04f ? Noise(i) * Mathf.Exp(-(t - 0.04f) * 11f) * 0.42f : 0f;
+            return click + hiss;
+        }, 0.003f));
+        /// <summary>Roce corto y golpe sordo al encajar una cuña bajo una puerta.</summary>
+        public static AudioClip WedgePlace => Ensure(ref wedgePlace, () => Soft("wedge_place", 0.24f, 0.52f, 2200f, (t, i) =>
+        {
+            float slide = t < 0.09f ? Noise(i) * Mathf.Sin(Mathf.PI * t / 0.09f) * 0.32f : 0f;
+            float thud = t >= 0.07f ? (Mathf.Sin(Tau * 135f * (t - 0.07f)) * 0.85f + Noise(i) * 0.35f) * Mathf.Exp(-(t - 0.07f) * 26f) : 0f;
+            return slide + thud;
+        }, 0.003f));
+        /// <summary>Chasquido al romperse la cuña cuando la criatura fuerza la puerta.</summary>
+        public static AudioClip WedgeBreak => Ensure(ref wedgeBreak, () => Soft("wedge_break", 0.30f, 0.78f, 4600f, (t, i) =>
+            (Noise(i) * 0.95f + Mathf.Sin(Tau * 420f * t) * 0.55f + Mathf.Sin(Tau * 190f * t) * 0.65f) * Mathf.Exp(-t * 24f), 0.002f));
         /// <summary>Fuga de vapor: soplido que arranca de golpe y se apaga.</summary>
         public static AudioClip Steam => Ensure(ref steam, () => Soft("steam", 2.6f, 0.4f, 6500f, Filtered(0.6f, t => Mathf.Min(1f, t * 14f) * Mathf.Exp(-t * 0.5f) * Mathf.Clamp01((2.6f - t) * 2.2f)), 0.02f));
         /// <summary>Hoja que se roza con los dedos.</summary>
@@ -189,7 +221,7 @@ namespace SomethingWaits.World
             _ = (Click, Thunk, MetalPanelHit, GeneratorStart, GeneratorHum, DoorSwing, DoorSlide, ConsoleBeep);
             _ = (ElevatorBell, ElevatorRumble, Ambience, DistantClang, Heartbeat, Drip, Hatch, Footstep(0));
             _ = (GlassCrunch, CanRattle, GlassThud);
-            _ = (Paper, DuctStep, Splash, Siren, Steam);
+            _ = (Paper, DuctStep, Splash, Siren, Steam, FlareIgnite, FlareBurn, SyringeUse, WedgePlace, WedgeBreak);
         }
 
         /// <summary>Paso de suela blanda: un apoyo sordo y un roce leve, sin golpe ni agudos.</summary>
