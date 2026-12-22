@@ -76,6 +76,52 @@ namespace SomethingWaits.Inventory
         /// <summary>El host ya ha sorteado esta partida.</summary>
         public bool IsPlanned => planned;
 
+        /// <summary>
+        /// Devuelve las ubicaciones reales de los objetos obligatorios tras el reparto, para validar
+        /// variaciones de partida con sus posiciones efectivas sin riesgo de bloqueo.
+        /// </summary>
+        public List<MandatoryItemPlacement> BuildRealMandatoryPlacements()
+        {
+            var result = new List<MandatoryItemPlacement>();
+            if (items == null || spots == null) return result;
+
+            for (int i = 0; i < items.Length; i++)
+            {
+                var pickup = items[i];
+                if (pickup == null || pickup.Item == null) continue;
+                var role = pickup.Item.EffectiveRole;
+                bool mandatory = (role & MissionItemRole.MandatoryRoles) != 0 || role == MissionItemRole.CodeNote;
+                if (!mandatory) continue;
+
+                Vector3 pos = plan.TryGetValue(pickup, out var plannedPos) ? plannedPos : pickup.transform.position;
+                int spotIdx = FindNearestSpotIndex(pos);
+                string zone = spotIdx >= 0 ? spots[spotIdx].Zone : string.Empty;
+                MissionAccessFlags extraAccess = spotIdx >= 0 ? spots[spotIdx].RequiredAccess : MissionAccessFlags.None;
+                if (layoutConfig != null && !string.IsNullOrEmpty(zone))
+                    extraAccess = layoutConfig.AccessOf(zone, extraAccess);
+                if (string.IsNullOrEmpty(zone)) continue;
+
+                result.Add(new MandatoryItemPlacement(pickup.name, zone, MissionItemSpec.DefaultGrants(role), extraAccess));
+            }
+            return result;
+        }
+
+        private int FindNearestSpotIndex(Vector3 position)
+        {
+            int best = -1;
+            float bestSqr = float.PositiveInfinity;
+            for (int i = 0; i < spots.Length; i++)
+            {
+                float sqr = (spots[i].Position - position).sqrMagnitude;
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = i;
+                }
+            }
+            return best;
+        }
+
         /// <summary>Hay un objeto de la misión sorteado a menos de <paramref name="radius"/> metros (para no ponerle otro encima).</summary>
         public bool NearPlanned(Vector3 position, float radius)
         {

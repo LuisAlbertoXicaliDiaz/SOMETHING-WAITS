@@ -88,6 +88,58 @@ namespace SomethingWaits.Inventory
             return ids;
         }
 
+        public string DescribeMissingForClient(NetworkInteractable target, ulong clientId)
+        {
+            if (target == null || catalog == null) return null;
+            if (key == null && (additionalKeys == null || additionalKeys.Length == 0)) return null;
+            if (target.NetworkManager == null || !target.NetworkManager.ConnectedClients.TryGetValue(clientId, out var client) || client.PlayerObject == null)
+                return null;
+
+            var inventory = client.PlayerObject.GetComponent<PlayerInventory>();
+            var required = CollectRequiredEntries();
+            if (required.Count == 0) return null;
+
+            return DescribeMissing(id => inventory != null && inventory.ServerHas(id), required);
+        }
+
+        private List<(int id, string name)> CollectRequiredEntries()
+        {
+            var entries = new List<(int id, string name)>(1 + (additionalKeys?.Length ?? 0));
+            var seenIds = new HashSet<int>();
+            AddEntry(key);
+            if (additionalKeys != null)
+            {
+                for (int i = 0; i < additionalKeys.Length; i++) AddEntry(additionalKeys[i]);
+            }
+            return entries;
+
+            void AddEntry(ItemDefinition item)
+            {
+                if (item == null) return;
+                int id = catalog.IdOf(item);
+                if (id == InventoryModel.Empty || !seenIds.Add(id)) return;
+                string name = string.IsNullOrEmpty(item.DisplayName) ? item.name : item.DisplayName;
+                entries.Add((id, name));
+            }
+        }
+
+        /// <summary>
+        /// Lógica pura: devuelve «Te falta: X» nombrando solo los objetos requeridos que el jugador aún no tiene.
+        /// </summary>
+        public static string DescribeMissing(Func<int, bool> hasItem, IReadOnlyList<(int id, string name)> required)
+        {
+            if (required == null || required.Count == 0) return null;
+            var missing = new List<string>(required.Count);
+            for (int i = 0; i < required.Count; i++)
+            {
+                var (id, name) = required[i];
+                if (id == InventoryModel.Empty || string.IsNullOrEmpty(name)) continue;
+                if (hasItem != null && hasItem(id)) continue;
+                if (!missing.Contains(name)) missing.Add(name);
+            }
+            return missing.Count == 0 ? null : $"Te falta: {string.Join(" y ", missing)}";
+        }
+
         /// <summary>Lógica pura reutilizable y verificable en EditMode para cerraduras simples y compuestas.</summary>
         public static bool HasAllRequired(Func<int, bool> hasItem, IReadOnlyList<int> requiredItemIds)
         {

@@ -24,6 +24,8 @@ namespace SomethingWaits.World
 
         /// <summary>Solo en el cliente que hizo la solicitud: el host la rechazó.</summary>
         public static event Action<InteractionResult> LocalInteractionRejected;
+        /// <summary>Solo en el cliente que hizo la solicitud: el host la rechazó con el texto concreto a mostrar.</summary>
+        public static event Action<InteractionResult, string> LocalInteractionRejectedWithMessage;
         /// <summary>Solo en el host: interacción aceptada (lo usarán los estímulos del Hito 5).</summary>
         public static event Action<NetworkInteractable, ulong> ServerInteracted;
 
@@ -64,12 +66,29 @@ namespace SomethingWaits.World
         {
             ulong sender = rpcParams.Receive.SenderClientId;
             var result = ServerTryInteract(sender);
-            if (InteractionText.Describe(result) != null)
-                RejectedRpc(result, RpcTarget.Single(sender, RpcTargetUse.Temp));
+            string message = DescribeRejectionForClient(result, sender);
+            if (message != null)
+                RejectedRpc(result, message, RpcTarget.Single(sender, RpcTargetUse.Temp));
+        }
+
+        /// <summary>Solo host: calcula el texto de rechazo para el cliente (usa KeyLock si falta herramienta/tarjeta).</summary>
+        public string DescribeRejectionForClient(InteractionResult result, ulong clientId)
+        {
+            if (result == InteractionResult.Locked)
+            {
+                var provider = GetComponent<ILockPromptProvider>();
+                string missing = provider?.DescribeMissingForClient(this, clientId);
+                if (!string.IsNullOrEmpty(missing)) return missing;
+            }
+            return InteractionText.Describe(result);
         }
 
         [Rpc(SendTo.SpecifiedInParams)]
-        private void RejectedRpc(InteractionResult result, RpcParams rpcParams) => LocalInteractionRejected?.Invoke(result);
+        private void RejectedRpc(InteractionResult result, string message, RpcParams rpcParams)
+        {
+            LocalInteractionRejected?.Invoke(result);
+            LocalInteractionRejectedWithMessage?.Invoke(result, string.IsNullOrEmpty(message) ? InteractionText.Describe(result) : message);
+        }
 
         /// <summary>Validación y aplicación en el host. Público para pruebas.</summary>
         public InteractionResult ServerTryInteract(ulong clientId)

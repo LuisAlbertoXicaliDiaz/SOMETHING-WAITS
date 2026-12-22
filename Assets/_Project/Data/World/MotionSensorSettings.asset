@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 91f903d008e7178489b315bf9e81f2b7, type: 3}
+  m_Name: MotionSensorSettings
+  m_EditorClassIdentifier: SomethingWaits.World::SomethingWaits.World.MotionSensorSettings
+  MinTriggerSpeed: 0.5
+  MaxPlausibleSpeed: 18
+  AlarmDurationSeconds: 2.2
+  CooldownSeconds: 12
+  AlarmStimulus: 8
+  AlarmNoiseScale: 1.1
+  ArmedLightColor: {r: 1, g: 0.55, b: 0.14, a: 1}
+  AlarmLightColor: {r: 1, g: 0.12, b: 0.1, a: 1}
+  CooldownLightColor: {r: 0.55, g: 0.35, b: 0.12, a: 1}
+  ArmedLightIntensity: 1.4
+  AlarmLightIntensity: 3.2
+  CooldownLightIntensity: 0.45

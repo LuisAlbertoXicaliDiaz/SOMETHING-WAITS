@@ -91,7 +91,7 @@ namespace SomethingWaits.UI
             InputSystem.onDeviceChange += OnInputDeviceChange;
             InputSystem.actions?.FindActionMap("UI")?.Enable();
             if (session != null) session.SessionEnded += OnSessionEnded;
-            NetworkInteractable.LocalInteractionRejected += OnRejected;
+            NetworkInteractable.LocalInteractionRejectedWithMessage += OnRejected;
             PlayerFeedback.LocalMessage += ShowMessage;
             LabMission.StageChanged += OnStageChanged;
             status = carriedStatus;
@@ -113,13 +113,13 @@ namespace SomethingWaits.UI
         {
             InputSystem.onDeviceChange -= OnInputDeviceChange;
             if (session != null) session.SessionEnded -= OnSessionEnded;
-            NetworkInteractable.LocalInteractionRejected -= OnRejected;
+            NetworkInteractable.LocalInteractionRejectedWithMessage -= OnRejected;
             PlayerFeedback.LocalMessage -= ShowMessage;
             LabMission.StageChanged -= OnStageChanged;
             ControlInput.SetGameplayMenuOpen(false);
         }
 
-        private void OnRejected(InteractionResult result) => ShowMessage(InteractionText.Describe(result));
+        private void OnRejected(InteractionResult result, string message) => ShowMessage(string.IsNullOrEmpty(message) ? InteractionText.Describe(result) : message);
 
         private void ShowMessage(string message)
         {
@@ -802,6 +802,7 @@ namespace SomethingWaits.UI
 
             float bw = HudSkin.S(260f);
             if (HudSkin.MenuItem(new Rect((w - bw) * 0.5f, cy + HudSkin.S(154f), bw, HudSkin.S(54f)), "Volver al menú")) session.Leave();
+            IncidentReportHud.Draw(textAlpha);
 
             float iconS = HudSkin.S(32f);
             float hintW = InputPromptIcons.MeasureHint(iconS, "Aceptar", 15f);

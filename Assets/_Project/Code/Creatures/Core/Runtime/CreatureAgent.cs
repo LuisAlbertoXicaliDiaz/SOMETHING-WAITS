@@ -243,6 +243,7 @@ namespace SomethingWaits.Creatures.Core
             if (senseTimer >= (striking ? StrikeInterval : SenseInterval) || observed != percepts.Observed)
             {
                 percepts = inDuct.Value ? senses.Blind() : senses.Sense(senseTimer, Brain, HasArrived(senseTimer));
+                IncidentSignals.NotifyServerCreatureSample(NetworkObjectId, transform.position, percepts.SeesPrey, !inDuct.Value);
                 percepts.Observed = observed;
                 percepts.ObserverDistance = observer;
                 percepts.Blocked = blocked;

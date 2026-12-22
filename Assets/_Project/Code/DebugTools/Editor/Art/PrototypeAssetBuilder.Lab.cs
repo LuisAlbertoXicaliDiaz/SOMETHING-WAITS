@@ -82,6 +82,7 @@ namespace SomethingWaits.DebugTools.Editor
             var missionGo = new GameObject("Mision");
             missionGo.AddComponent<NetworkObject>();
             var mission = missionGo.AddComponent<LabMission>();
+            BuildIncidentReport(missionGo);
             var introAudio = AddAudio(missionGo);
             introAudio.spatialBlend = 0f;
             var introCamera = missionGo.AddComponent<IntroCamera>();
@@ -138,6 +139,8 @@ namespace SomethingWaits.DebugTools.Editor
             BuildDock(mission);
             BuildVivarium(mission);
             BuildBasement(mission);
+            AttachBilgePanelSparks();
+            BuildIdeas010Devices();
             BuildD20Doors();
             BuildNotes();
             BuildPlans();
@@ -191,6 +194,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             BuildLabCreature(entry, vents);
             BuildItemScatter(items);
+            BuildMatchVariations(missionGo);
             // Lanzadardos (fuera del reparto de la misión): en la estantería de Seguridad, donde se empieza.
             Pickup(pickups, pickupPrefab, "Lanzadardos", dartGunItem, new Vector3(-2.63f, 1.08f, -19.72f));
             BuildDecoyScatter(pickupPrefab);

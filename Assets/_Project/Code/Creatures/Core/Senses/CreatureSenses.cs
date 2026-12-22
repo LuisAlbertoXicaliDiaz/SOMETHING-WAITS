@@ -132,7 +132,10 @@ namespace SomethingWaits.Creatures.Core
         public bool KnowsHideout(ulong prey) => hideouts.TryGetValue(prey, out float until) && until > clock;
 
         public bool CanSee(IPrey prey) => prey.IsHidden ? KnowsHideout(prey.PreyId) :
-            Obstacles(head.position, prey.Eyes, prey.Root) == 0 || Obstacles(head.position, prey.Feet + Vector3.up * 0.5f, prey.Root) == 0;
+            HasLineOfSight(head.position, prey.Eyes, prey.Root) || HasLineOfSight(head.position, prey.Feet + Vector3.up * 0.5f, prey.Root);
+
+        private bool HasLineOfSight(Vector3 from, Vector3 to, Transform ignore = null) =>
+            !SteamCloudRegistry.BlocksLineOfSight(from, to) && Obstacles(from, to, ignore) == 0;
 
         /// <summary>Luz que sale por la rendija de un escondite, si mira hacia allí y no hay nada en medio.</summary>
         private bool SeesLeakedLight(IPrey prey)
@@ -140,7 +143,7 @@ namespace SomethingWaits.Creatures.Core
             if (!prey.TryGetBeam(out _, out _, out _)) return false;
             Vector3 to = prey.Eyes - head.position;
             return to.magnitude <= definition.LeakedLightDistance && Vector3.Angle(root.forward, new Vector3(to.x, 0f, to.z)) <= definition.ViewHalfAngle
-                && Obstacles(head.position, prey.Eyes, prey.Root) == 0;
+                && HasLineOfSight(head.position, prey.Eyes, prey.Root);
         }
 
         /// <summary>Una linterna le da de lleno: nota la luz, no quién la lleva.</summary>

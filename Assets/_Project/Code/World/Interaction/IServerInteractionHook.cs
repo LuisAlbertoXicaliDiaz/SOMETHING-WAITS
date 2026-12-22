@@ -18,5 +18,11 @@ namespace SomethingWaits.World
     public interface ILockPromptProvider
     {
         string GetLockedPrompt();
+
+        /// <summary>
+        /// Solo host: describe qué objetos le faltan a <paramref name="clientId"/> (p. ej. «Te falta: Desarmador»).
+        /// Devuelve null si no aplica o si el jugador ya lleva todo lo necesario.
+        /// </summary>
+        string DescribeMissingForClient(NetworkInteractable target, ulong clientId) => null;
     }
 }
