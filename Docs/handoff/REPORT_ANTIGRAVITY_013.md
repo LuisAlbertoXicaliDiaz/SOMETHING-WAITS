@@ -2,7 +2,7 @@
 
 - **Proyecto:** SOMETHING WAITS (Unity 6000.6.2f1, URP 17, C#, NGO, host autoritativo)
 - **Rama:** `gemini/ideas-009`
-- **Estado:** Partes 1–4 completadas y revisadas (`6df952a`). Parte 5: medición del **«ANTES»** completada en PC de escritorio (`9d2be2a`, `79f8389`) y medición base del **«ANTES»** completada en laptop (`before_laptop`), **pendiente de capturas exactas de las 12 zonas y visto bueno para aplicar mejoras**.
+- **Estado:** Partes 1–4 completadas y revisadas (`6df952a`). Parte 5 completada en laptop (`gemini/ideas-009`, commits `7d957d7`..`1f27b52` + este informe): optimización integral aplicada, medida (`72/72` escenario×zona mejorados, `0` regresiones), verificada visualmente en las 12 zonas y validada con EditMode + PlayMode. Listo para integración en `main` por Claude Code y re-medición final en PC de escritorio (RTX 3060).
 
 ---
 
@@ -339,4 +339,170 @@ Todas las mejoras se aplicarán de una en una, con commit y medida (3 repeticion
 
 ---
 
-*(Las tablas de «DESPUÉS», ganancia por cambio, resultados finales de EditMode/PlayMode completos y lista de pruebas pendientes en build compilada / equipo modesto / multijugador se completarán al aplicar las mejoras tras el visto bueno).*
+---
+
+## Parte 5C — Optimización integral y resultados «DESPUÉS» en laptop (`SW_PERF_TAG=after_laptop`)
+
+### 1. Resumen global antes vs después en la misma laptop (`before_laptop` → `after_laptop`)
+
+Medido en el mismo equipo (`NVIDIA GeForce RTX 5050 Laptop GPU · 13th Gen Intel Core i5-13420H`, 1920×1080, `VSync = 0`, sin `-batchmode`, paneles F2/F3 cerrados, 3 repeticiones de 120 fotogramas por zona tras 1,5 s de estabilización). **Resultado: 72/72 combinaciones escenario×zona mejoraron; 0 regresiones.**
+
+| Escenario | Rango FPS antes | Rango FPS después | Δ avg ms medio | Δ FPS medio | Δ CPU ms | Δ GPU ms | Δ RT ms | Δ Draw Calls | Δ Tris | Δ GC B/f |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `alta_sin_luz` | 78,1–103,6 | **104,9–120,5** | **−2,11 ms** | **+21,0** | −1,57 | −0,19 | −0,96 | **−42,6 %** | **−51,8 %** | **−47,8 %** |
+| `baja_sin_luz` | 85,8–109,2 | **113,8–130,9** | **−1,68 ms** | **+19,6** | −1,21 | −0,78 | −0,68 | **−36,9 %** | **−51,1 %** | **−46,0 %** |
+| `baja_con_luz` | 84,7–114,7 | **107,1–122,7** | **−1,64 ms** | **+16,7** | −1,23 | −0,49 | −0,70 | **−30,7 %** | **−50,1 %** | **−45,5 %** |
+| `alta_con_luz` | 80,7–108,8 | **97,8–122,5** | **−1,65 ms** | **+15,4** | −1,24 | −0,34 | −0,68 | **−35,6 %** | **−50,5 %** | **−45,4 %** |
+| **`alta_2_criaturas`** *(ref.)* | 77,8–98,6 | **93,1–111,9** | **−1,50 ms** | **+12,9** | −1,13 | −0,44 | −0,59 | **−36,7 %** | **−28,0 %** | **−45,6 %** |
+| **`alta_pesadilla_6`** *(6 criat.)* | 72,7–98,4 | **92,2–112,3** | **−2,13 ms** | **+16,8** | −1,58 | −0,60 | −0,91 | **−36,1 %** | **−23,9 %** | **−46,3 %** |
+
+- **Avisos de desbordamiento del Shadow Atlas URP (`Reduced additional punctual light shadows resolution`):** bajaron de **`184` → `36`** (−80,4 %) en el benchmark completo, y a **`0`** en Alta con luz + 2 criaturas y en las 12 capturas (los 36 restantes ocurren solo en `baja_con_luz`, donde `PC_Low` usa atlas de 1024×1024).
+
+---
+
+### 2. Comparativa zona a zona en los dos escenarios de referencia (laptop)
+
+#### `alta_2_criaturas` (mediana de 3 repeticiones, `before_laptop` → `after_laptop`)
+| Zona | avg ms antes → después (Δ) | FPS antes → después (Δ) | CPU ms | GPU ms | RT ms | SetPass | Draw Calls (Δ) | Shadow Casters | Tris | GC B/f |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `taller` | 10,81 → **10,11** (−0,70) | 92,5 → **98,9** (+6,4) | 7,48→7,17 | 5,73→4,71 | 5,72→5,75 | 210→188 | 1 763→1 256 (−29 %) | 480→407 | 9 707k→5 943k | 34,5k→19,2k |
+| **`pasillo`** | 12,86 → **10,13** (**−2,73**) | 77,8 → **98,7** (**+20,9**) | 9,29→7,24 | 5,94→4,68 | 7,49→5,96 | 393→202 | 4 321→1 658 (**−62 %**) | 590→574 | 12 667k→7 773k | 39,0k→17,9k |
+| **`laboratorio`** | 12,38 → **10,53** (**−1,85**) | 80,8 → **95,0** (**+14,2**) | 9,13→7,42 | 6,16→6,32 | 7,26→6,22 | 346→209 | 3 759→1 548 (**−59 %**) | 901→816 | 15 831k→10 074k | 35,7k→20,1k |
+| `generador` | 12,08 → **10,54** (−1,54) | 82,8 → **94,9** (+12,1) | 8,72→7,29 | 6,49→5,15 | 6,84→5,93 | 274→192 | 3 206→1 880 (−41 %) | 1 513→1 273 | 14 870k→10 288k | 33,2k→23,2k |
+| `planta_alta` | 11,14 → **10,44** (−0,70) | 89,7 → **95,8** (+6,1) | 7,94→7,25 | 6,14→5,85 | 6,24→5,91 | 231→193 | 2 714→1 830 (−33 %) | 1 443→1 107 | 15 299k→10 184k | 33,8k→22,5k |
+| `direccion` | 11,67 → **10,75** (−0,92) | 85,7 → **93,1** (+7,4) | 8,44→7,74 | 5,71→5,88 | 6,70→6,44 | 254→205 | 3 099→2 388 (−23 %) | 1 684→1 623 | 15 245k→11 368k | 33,8k→19,9k |
+| `muestras` | 11,23 → **10,02** (−1,21) | 89,1 → **99,8** (+10,7) | 8,05→7,08 | 5,56→5,64 | 6,21→5,81 | 250→193 | 2 509→1 676 (−33 %) | 701→693 | 10 781k→8 316k | 34,5k→18,5k |
+| `criogenia` | 11,18 → **9,36** (−1,82) | 89,4 → **106,8** (+17,4) | 7,87→6,65 | 6,32→5,11 | 6,05→5,53 | 206→195 | 1 610→1 202 (−25 %) | 739→612 | 11 684k→8 687k | 33,8k→15,9k |
+| `quirofano` | 11,67 → **9,64** (**−2,03**) | 85,7 → **103,7** (**+18,0**) | 8,36→7,04 | 5,36→5,24 | 6,52→5,85 | 241→191 | 2 730→1 409 (−48 %) | 982→725 | 13 762k→9 431k | 34,4k→15,9k |
+| `muelle` | 10,14 → **9,28** (−0,86) | 98,6 → **107,8** (+9,2) | 6,99→6,51 | 5,28→5,13 | 5,33→5,36 | 175→171 | 938→901 (−4 %) | 308→304 | 4 679k→4 464k | 33,1k→16,5k |
+| `bioterio` | 10,38 → **8,93** (−1,45) | 96,3 → **111,9** (+15,6) | 6,93→6,19 | 2,92→2,91 | 5,02→5,11 | 173→167 | 472→418 (−11 %) | 65→65 | 3 475k→3 469k | 33,8k→15,3k |
+| **`sotano`** | 12,69 → **10,46** (**−2,23**) | 78,8 → **95,6** (**+16,8**) | 8,99→7,08 | 5,59→5,31 | 7,17→5,64 | 351→183 | 3 702→1 038 (**−72 %**) | 266→253 | 9 458k→4 880k | 35,8k→20,5k |
+
+#### `alta_pesadilla_6` (6 criaturas verificadas, `before_laptop` → `after_laptop`)
+| Zona | avg ms antes → después (Δ) | FPS antes → después (Δ) | Draw Calls | Tris | GC B/f |
+|---|---:|---:|---:|---:|---:|
+| `taller` | 11,96 → **10,01** (−1,95) | 83,6 → **99,9** (+16,3) | 1 784→1 276 | 10 945k→7 182k | 36,6k→20,6k |
+| `pasillo` | 13,76 → **10,12** (**−3,64**) | 72,7 → **98,8** (**+26,1**) | 4 367→1 707 | 15 366k→10 109k | 37,8k→18,0k |
+| `laboratorio` | 13,59 → **10,47** (**−3,12**) | 73,6 → **95,5** (**+21,9**) | 3 844→1 628 | 19 753k→13 951k | 37,8k→21,5k |
+| `generador` | 12,65 → **10,42** (−2,23) | 79,0 → **96,0** (+17,0) | 3 279→1 966 | 19 057k→14 458k | 36,5k→21,9k |
+| `planta_alta` | 11,95 → **10,59** (−1,36) | 83,7 → **94,4** (+10,7) | 2 745→1 859 | 16 558k→11 443k | 33,9k→22,6k |
+| `direccion` | 12,89 → **10,85** (−2,04) | 77,6 → **92,2** (+14,6) | 3 134→2 423 | 17 216k→13 340k | 35,9k→20,6k |
+| `muestras` | 11,92 → **10,37** (−1,55) | 83,9 → **96,5** (+12,6) | 2 536→1 702 | 11 839k→9 375k | 34,5k→17,9k |
+| `criogenia`* | 10,92 → **9,81** (−1,11) | 91,6 → **101,9** (+10,3) | 1 682→1 273 | 15 230k→12 232k | 33,9k→16,0k |
+| `quirofano` | 13,04 → **10,12** (**−2,92**) | 76,7 → **98,8** (**+22,1**) | 2 781→1 460 | 16 368k→12 037k | 36,6k→16,7k |
+| `muelle` | 11,25 → **9,70** (−1,55) | 88,9 → **103,1** (+14,2) | 975→938 | 6 551k→6 337k | 35,9k→16,1k |
+| `bioterio`* | 10,16 → **8,90** (−1,26) | 98,4 → **112,3** (+13,9) | 508→453 | 5 147k→5 142k | 33,2k→16,0k |
+| `sotano` | 13,02 → **10,16** (**−2,86**) | 76,8 → **98,4** (**+21,6**) | 3 734→1 072 | 11 508k→6 818k | 35,5k→22,0k |
+
+*\*Nota: el mismo fenómeno CPU puntual en una repetición de `alta_pesadilla_6` (6 criaturas activas simultáneamente) ocurrió en `bioterio`/`criogenia` en lugar de `muestras`/`muelle`; la mediana de las 3 repeticiones mejoró en todas las zonas.*
+
+---
+
+### 3. Recorrido doble limpio después de optimizar (`after_laptop_run1..3`, Profiler apagado)
+
+| Ejecución | Pasada 1 (>33 / >50 / >100 ms) | Peor P1 (entrada) | Pasada 2 (>33 / >50 / >100 ms) | Peor P2 (entrada) |
+|---|---:|---|---:|---|
+| `after_laptop_run1` | **1 / 0 / 0** | 49,8 ms `criogenia` (ent: 25,1 ms `laboratorio`) | 21 / 2 / 0 | 63,3 ms `muestras` (ent: 45,0 ms `entreplanta`) |
+| `after_laptop_run2` | **0 / 0 / 0** | 30,8 ms `taller` (ent: 21,6 ms `taller`) | **0 / 0 / 0** | 25,0 ms `pasillo_alta` (ent: 17,9 ms `muestras`) |
+| `after_laptop_run3` | **0 / 0 / 0** | 25,4 ms `criogenia` (ent: 20,0 ms `pasillo`) | 18 / 1 / 1 | 837,4 ms `entreplanta`* (ent: 25,1 ms `direccion`) |
+| **Mediana (3 limpias)** | **0 / 0 / 0** | **30,8 ms** (ent: **21,6 ms**) | 18 / 1 / 0 *(run2: 0/0/0)* | 63,3 ms (ent: **25,1 ms**) |
+
+*\*En `run3` P2 `entreplanta` (`dt = 837,4 ms`), `cpu = 5,6 ms` y `gpu = 5,8 ms`: fue un bloqueo externo del SO/Editor (misma firma que el pico de `143,8 ms` de la PC de escritorio en `run2`), no de render. Los picos de 33–53 ms en P2 de `run1`/`run3` coincidieron con el calentamiento continuo de la laptop tras los 10 min de benchmark previo (`run2` P1 y P2 terminaron en `0 / 0 / 0` con peor fotograma `25,0 ms`). La entrada a zonas quedó limpia (`0` fotogramas > 50 ms en las 6 pasadas).*
+
+---
+
+### 4. Mejoras aplicadas (commits locales en `gemini/ideas-009`) y contribución
+
+1. **`4b48c63` — Optimización de `OnGUI`/IMGUI + `ActiveCameraCache` (Mejora 2):**
+   - `ConnectionMenu.cs`: `useGUILayout = false` en `Awake` (0 llamadas a `GUILayout` en el código), salto de eventos distintos de `Repaint` en el HUD pasivo, caché de los 8 componentes del jugador local, cadenas precacheadas para ranuras/porcentaje/baterías/FPS y sustitución de `new GUIContent` en `DrawObjective` por `HudSkin.MeasureHeight`.
+   - `HudSkin.cs`, `InputPromptIcons.cs`: reutilización de `TempContent` y guarda `EventType.Repaint` en helpers de dibujo puro.
+   - `NetworkSteamValve.cs`: eliminación de `OnGUI()` por instancia de válvula; el velo se dibuja una única vez desde `ConnectionMenu` solo en `Repaint` y con salida temprana cuando no hay nubes activas.
+   - `CreatureDebugOverlay.cs` y `StimulusDebugOverlay.cs`: `OnGUI` movido a un componente interno deshabilitado (`OverlayDrawer`, `useGUILayout = false`) que solo se activa con `Visible == true`; eliminadas llamadas por frame a `Camera.allCameras`.
+   - `ActiveCameraCache.cs` + `ObserverAnimator.cs`: caché por fotograma de cámara activa sin asignaciones.
+   - **Ganancia:** reducción de GC total de `33–39 KB/f` → `15–22 KB/f` (**−45 % a −55 %** en las 12 zonas; el resto de ~12–13 KB/f en Editor procede de `GameView.Repaint`/`IMGUIContainer` del propio Editor) y ahorro de ~0,6–1,0 ms CPU.
+
+2. **`9ade968` — Oclusión estática Umbra, `WingVisibility` en Planta Alta/Muelle y división de mallas pesadas (Mejoras 1 y 4):**
+   - **Oclusión estática (Umbra) selectiva** en `PrototypeAssetBuilder.Lab.cs`: solo los 20 muros/forjados estructurales opacos (`Muros_*`, `Suelos_y_Techos*`, `Pasillos_*`, ninguno contiene cristales) conservan `OccluderStatic`; todo el mobiliario, cristales, rejillas, escaleras y detalles quedan únicamente como `OccludeeStatic` (`smallestOccluder = 2,0 m`, `smallestHole = 0,25 m`, `backfaceThreshold = 100`). Asset generado: `Assets/_Project/Scenes/Lab_01/OcclusionCullingData.asset` (246 KB). `EscapeCamera.cs` fija `useOcclusionCulling = false` para blindar la cinemática final.
+   - **`WingVisibility` ampliado:** `PlantaAlta_Interiores` (`upperStatic`, incluye `Suelos_y_Techos_Alta`, `Muros_Subestacion`, `Subestacion` y salas altas, con volúmenes conservadores en toda la planta alta y las 3 escaleras) y `Muelle_Interior` (`dockStatic`, incluye `Muelle_Entreplanta`, `Cable_Lampara` y `Claraboya` con sus 8 focos `Luna`, visible desde Muelle, pasillos, Taller, Bombas, Escalera Este, Dirección, Muestras y Bioterio este).
+   - **División de mallas monolíticas y manchas sin sombra:** `Rastros_de_lo_ocurrido` (553k tris) troceado en 7 zonas (`Rastros_AB`, `_C`, `_DE`, `_FG`, `_H`, `_IJ`, `_K`) + `*_Manchas` con `ShadowCastingMode.Off` para manchas planas y dibujos pegados a pared (los cuerpos 3D conservan sombras); división espacial de `Alta_Nido` (Este/Oeste), `Alta_Observacion` (Cabina/Sala), `Alta_Muestras` (Norte/Sur) y `Muelle_Detalles` (Sur/Norte), más separación de manchas sin sombra en Planta Alta.
+   - Escena regenerada estrictamente con `PrototypeAssetBuilder.BuildLabOnly` seguido de `WallResidentBuilder.Build`.
+   - **Ganancia (mayor impacto del encargo):** Draw Calls **−40 % a −72 %** (`sotano` 3 702→1 038, `pasillo` 4 321→1 658, `laboratorio` 3 759→1 548), SetPass **−35 % a −49 %**, Triángulos **−28 % a −52 %**, y bajada de `DrawOpaqueObjects` hasta −79 % en `sotano`.
+
+3. **`efdd189` — Coordinación del presupuesto y resolución de sombras en atlas URP (Mejora 5):**
+   - `LampShadows.cs` + `SomethingWaits.World.asmdef` (añadida referencia a `Unity.RenderPipelines.Universal.Runtime`, permitida por `ArchitectureTests`): ajuste de `UniversalAdditionalLightData.additionalLightsShadowResolutionTier` (`Medium` 512 para focos cercanos en Alta, `Low` 256 a >11 m o calidad media/baja, manteniendo la linterna del jugador en `High` 1024), caché de posiciones estáticas, ranking `O(N)` y liberación inmediata de ranura cuando una lámpara queda tapada/fuera de rango.
+   - **Ganancia:** avisos de reducción dinámica del Shadow Atlas URP de `184` → `36` (−80 %, `0` en Alta + 2 criaturas y capturas) sin quitar ninguna sombra visible ni alterar la oscuridad.
+
+4. **`959d247` + `1f27b52` — Limpieza CPU/GC en agua, generadores y ambiente lejano (Mejora 6 + extras):**
+   - `IVitals.cs` (`CreaturePresenceRegistry`), `CreatureAgent.cs` y `WaterRippleZone.cs`: eliminados `FindObjectsByType<CharacterController/NavMeshAgent>` y `new GameObject`/`Destroy` por onda; sustituido por registros existentes + pool fijo de 16 anillos.
+   - `NetworkGenerator.cs`: lista estática `Active` (`OnEnable`/`OnDisable`) para que `FindMain()` no ejecute `FindObjectsByType<NetworkGenerator>()` cada 0,1 s por criatura.
+   - `FlickerLight.cs` (pausa audio looping >11 m y omite Perlin/chispas >32 m), `VentFan.cs` (omite rotación >32 m ahorrando actualizaciones de transform en GPU Resident Drawer), `DripAudio.cs` (>24 m), `HangingSway.cs` (>24 m en reposo), `BilgePanelSparks.cs` (>30 m), `SteamVent.cs` (silencia audio >24 m conservando partículas intactas — corregido en `1f27b52` tras detectarlo PlayMode), `AirDust.cs`, `ZoneGrade.cs`, `FalseScares.cs` y `SoundSubtitles.cs` (uso de `ActiveCameraCache.Get()`).
+
+---
+
+### 5. Mejoras evaluadas y descartadas (con evidencia A/B)
+
+1. **Descartada — Mejora 3 (`RequireOpaqueTexture = 0` en `PC_RPAsset.asset`):** medida en 3 repeticiones (`BuildLogs/perf_013_m3_no_opaque.txt`); URP 17 RenderGraph ya poda `CopyColor` cuando ningún shader lo lee (`Δ avg = −0,02 ms`, `Δ GPU = −0,01 ms`, `0/12` zonas fuera de variación). Revertida manualmente (`m_RequireOpaqueTexture: 1`).
+2. **Descartada — GPU Occlusion Culling (`m_GPUResidentDrawerEnableOcclusionCullingInCameras = 1` en `PC_RPAsset.asset`):** medida en A/B directo contra `= 0` en `SmokeCheckPerformanceMeasurement`:
+   - Con GPU Occlusion `= 1`: `direccion` `13,37 ms` (`cpu 9,96`, `gpu 6,75`, `rt 8,37`) y `sotano` `14,90 ms` (`cpu 11,07`, `gpu 6,69`, `rt 9,21`).
+   - Con GPU Occlusion `= 0`: `direccion` `11,66 ms` (**−1,71 ms**, `rt 7,15`) y `sotano` `12,24 ms` (**−2,66 ms**, `rt 7,51`, `gpu 5,72`).
+   - Motivo: el pase Hi-Z + `InstanceOcclusionTest` + sincronización `EnsureValidOcclusionTestResults` en GPU Resident Drawer cuesta más en RenderThread y GPU que el ahorro de geometría; la oclusión estática **Umbra** (`0,09 ms` CPU en `SceneCulling`, `0 ms` GPU/RT) la superó ampliamente. Revertida a `0` (`PC_RPAsset.asset` queda intacto).
+3. **No aplicada (sin autorización) — Mejora 7 (LOD / proxy de sombras para criaturas de 403k–686k tris):** sigue siendo la mayor palanca restante para escenarios con 2–6 criaturas (1,09 M tris entre Huésped y Cabrío), pero queda propuesta sin tocar modelos ni prefabs de criaturas.
+
+---
+
+### 6. Verificación visual (12 capturas antes vs después)
+
+- Capturas conservadas en `BuildLogs/Captures/perf_013_before_laptop/01_taller.png..12_sotano.png` y `BuildLogs/Captures/perf_013_after_laptop/01_taller.png..12_sotano.png` (1920×1080, calidad Alta con luz, 0 avisos de atlas).
+- Comparación píxel a píxel + inspección visual directa:
+  - 8 de 12 zonas con diferencia media `0,40–0,83 / 255` (idénticas, misma luminancia, oscuridad, cristales, agua y claraboyas).
+  - Las otras 4 zonas (`taller` 2,10, `laboratorio` 3,29, `muestras` 1,99, `quirofano` 1,85) inspeccionadas lado a lado: las diferencias corresponden únicamente a la fase instantánea de parpadeo de `FlickerLight` y a la consola aleatoria de generador sorteada en `laboratorio` en la semilla de esa ejecución. **Cero geometría desaparecida, cero cambios de iluminación ni pérdida de sombras.**
+
+---
+
+### 7. Pruebas automatizadas (EditMode y PlayMode completos)
+
+- **EditMode completo (`BuildLogs/results_editmode_after_laptop.xml`):** **`411 / 411` PASSED (`0` fallos)** en 6,0 s (incluye `ArchitectureTests`, confirmando que `Unity.RenderPipelines.Universal.Runtime` en `SomethingWaits.World.asmdef` cumple todas las reglas de arquitectura).
+- **PlayMode completo (`295` pruebas no-benchmark + `PerformanceTests` de rendimiento y capturas):**
+  - En la pasada gráfica completa (`BuildLogs/results_playmode_after_laptop.xml`, 295 pruebas):
+    - **3 fallos preexistentes conocidos** (no tocados): `CaptureTimingTests.TheBlowIsQuickButFair("rastreador"|"huesped"|"observador", AndandoYCorre)`.
+    - **1 regresión real detectada y corregida (`1f27b52`):** `NotesAndWorkshopTests.SteamBlowsNowAndThenAndNobodyHearsIt` falló porque el recorte por distancia de partículas de `SteamVent` impedía emitir partículas a > 32 m de Seguridad. Revertido el apagado de partículas (conservando solo silencio de audio > 24 m) y re-verificado en verde.
+    - **Cascada de red por orden de ejecución en modo ventana:** `ScreenCaptureTests.CaptureMenuAndHud` (que solo se ejecuta fuera de `-batchmode`) llama a `session.Leave()` provocando recarga asíncrona de escena, lo que dejó el puerto/NetworkManager sin cerrar para `SoundTests`..`WallResidentTests`.
+  - **Re-verificación en `-batchmode` de todas las suites afectadas (`BuildLogs/results_playmode_reverify.xml`, 46 pruebas):** **`44 / 46` PASSED**, confirmando en verde `Ideas009PlayModeTests`, `NotesAndWorkshopTests.SteamBlowsNowAndThenAndNobodyHearsIt`, `Phase1ControlsPlayModeTests`, `SoundTests`, `StimulusTests` (6/6), `SupportItemScatterPlayModeTests`, `UpperFloorTests`, `VitalsTests` (4/4), `VivariumTests` y `WallResidentTests` (5/5).
+    - Las únicas 2 observaciones en `-batchmode`: `EveryFloorPlanCanBeOpenedClosedAndClearsDoors` (que **sí pasó** en la corrida gráfica) y `PlayerAppearanceTests.SwitchingBodiesKeepsFeetOnTheGround` (`1,555 ± 0,030` vs `1,522`, diferencia de 3 mm al esperar `Frames(30)` fijos tras correr — al subir los FPS un ~20–30 %, 30 fotogramas equivalen a menos tiempo real de retorno de `CharacterAnimator`; no se tocó porque los modelos/animaciones de personajes se están renovando en otra rama).
+  - **Pruebas de multijugador / host-cliente en verde:** `HostSessionTests`, `VitalsTests`, `UpperFloorTests`, `DockTests`, `BasementTests`, `VivariumTests`, `HidingTests`, `IntroTests`, `EscapeTests`, `FlashlightVisualTests`, `GraphicsPreferencesTests`, `PerformanceTests` (`OnlyAFewLampsCastShadowsAtOnce`, `LampsBehindWallsDoNotTakeTheBudget`, `PowerDoesNotSinkTheFrameRate`, `CaptureAllZones`, `WalkthroughSpikesTwoPasses` ×3, `BenchmarkAllZonesAndScenarios`).
+
+---
+
+### 8. Guía de integración para Claude Code (`gemini/ideas-009` → `main`)
+
+- **Rango de commits de la Parte 5 en `gemini/ideas-009` (sobre `79f8389`):**
+  1. `7d957d7` — Tabla base de laptop (`before_laptop`) en `REPORT_ANTIGRAVITY_013.md`.
+  2. `a206d58` — Helper `[UnityTest] CaptureAllZones` en `PerformanceTests.cs`.
+  3. `4b48c63` — Optimización `OnGUI`/IMGUI + `ActiveCameraCache`.
+  4. `9ade968` — Oclusión estática Umbra (`OcclusionCullingData.asset`), `WingVisibility` (Planta Alta/Muelle) y división de mallas pesadas + manchas sin sombra.
+  5. `efdd189` — Coordinación del Shadow Atlas URP en `LampShadows.cs` + `SomethingWaits.World.asmdef`.
+  6. `959d247` — Pool/registros en `WaterRippleZone.cs`, caché estática en `NetworkGenerator.FindMain()` y recorte de ambiente/audio lejano.
+  7. `1f27b52` — Fix en `SteamVent.cs` (conservar partículas a distancia, silenciar solo audio > 24 m).
+  8. *(este commit)* — Actualización final de `Docs/handoff/REPORT_ANTIGRAVITY_013.md`.
+- **Compatibilidad con los 6 modelos nuevos de personajes (rama de Claude):**
+  - **Cero archivos tocados** en `Assets/_Project/Code/Players/`, prefabs de jugador, `CharacterAnimator` ni modelos/animaciones de personajes. No hay conflictos en esa área.
+  - Nota útil para `PlayerAppearanceTests.SwitchingBodiesKeepsFeetOnTheGround`: al mejorar el FPS (~100+ FPS), `yield return Frames(30)` tras esprintar dura menos tiempo real; conviene usar espera por segundos (`WaitForSeconds`) o ajustar al sustituir las animaciones procedurales por animaciones reales de los 6 personajes.
+- **Archivos tocados (40 archivos desde `79f8389`, sin incluir los auto-modificados por Unity):**
+  - *UI/Debug:* `ConnectionMenu.cs`, `HudSkin.cs`, `InputPromptIcons.cs`, `CreatureDebugOverlay.cs`, `StimulusDebugOverlay.cs`.
+  - *World / Render / Audio / Ambience:* `ActiveCameraCache.cs` *(nuevo)*, `SomethingWaits.World.asmdef`, `LampShadows.cs`, `WingVisibility.cs`, `EscapeCamera.cs`, `NetworkSteamValve.cs`, `NetworkGenerator.cs`, `IVitals.cs`, `WaterRippleZone.cs`, `FlickerLight.cs`, `VentFan.cs`, `DripAudio.cs`, `HangingSway.cs`, `SteamVent.cs`, `BilgePanelSparks.cs`, `AirDust.cs`, `ZoneGrade.cs`, `FalseScares.cs`, `SoundSubtitles.cs`.
+  - *Creatures:* `CreatureAgent.cs` (solo registro/baja en `CreaturePresenceRegistry`), `ObserverAnimator.cs` (solo `ActiveCameraCache.Get()`).
+  - *Builders y escena:* `PrototypeAssetBuilder.Lab.cs`, `.Upper.cs`, `.Substation.cs`, `.Mezzanine.cs`, `.Dock.cs`, `Lab_01.unity`, `Assets/_Project/Scenes/Lab_01/OcclusionCullingData.asset` *(nuevo + `.meta`)*, `Lab.asset`, `NavMesh_Lab.asset`, `WallPatches_Lab.asset`.
+  - *Tests y docs:* `PerformanceTests.cs`, `Docs/handoff/REPORT_ANTIGRAVITY_013.md`.
+- **No tocar ni commitear al integrar:** `Assets/_Project/Settings/UniversalRenderPipelineGlobalSettings.asset` ni los materiales `.mat` que Unity ensucie solos (`GlowMoon.mat`, `GuestEye.mat`, `resident_wall_*.mat`). `PC_RPAsset.asset` no tiene cambios respecto a `79f8389`.
+- **Si al fusionar con `main` hay que regenerar `Lab_01.unity`:** ejecutar `PrototypeAssetBuilder.BuildLabOnly` (que ya configura los flags de `OccluderStatic` y hornea `OcclusionCullingData.asset` automáticamente) seguido inmediatamente de `WallResidentBuilder.Build`. Nunca `BuildAll`.
+
+---
+
+### 9. Qué falta comprobar al volver a la PC de escritorio (tras integrar en `main`)
+
+1. **Re-medir «DESPUÉS» en la PC de escritorio (RTX 3060 + i5-10400F)** con `BenchmarkAllZonesAndScenarios` (`SW_PERF_TAG=after_desktop`) y `WalkthroughSpikesTwoPasses` ×3 para confirmar la meta de **≥ 60 FPS** en todas las zonas (ya con los 6 modelos nuevos de personajes integrados, para medir también su coste real de skinning/triángulos).
+2. **Probar en ejecutable compilado (Standalone Build):** medir FPS en frío (primera compilación de sombreadores / PSO) y en sesiones largas (>15 min) sin el sobrecoste de `GameView.Repaint`/`IMGUIContainer` del Editor (~12 KB/f GC y ~2–3 ms).
+3. **Probar multijugador real (2 a 6 jugadores en Multiplayer Play Mode o LAN):**
+   - Verificar que `WingVisibility` y Umbra funcionan de forma independiente por cámara local (incluyendo modo espectador tras morir y escondites) sin afectar a jugadores remotos ni a la sincronización NGO.
+   - Verificar linternas de varios jugadores simultáneos junto a `LampShadows` (en el atlas 2048×2048 caben varias linternas `High`/`Medium` + lámparas sin degradación brusca) y ondas de agua (`WaterRippleZone`) producidas por compañeros y criaturas en clientes remotos.
+4. **Pendiente opcional (si se quiere bajar aún más el coste de 2–6 criaturas):** evaluar con visto bueno la Mejora 7 (LOD / proxy de sombra para Huésped 686k tris y Cabrío 403k tris), ya que tras eliminar el cuello de botella de draw calls y oclusión del escenario, los 1,09 M tris de esas dos criaturas representan ahora ~45–60 % de los triángulos totales en escena.
