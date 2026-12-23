@@ -1021,6 +1021,91 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         /// <summary>
+        /// Toma las 12 capturas exactas de AllZones a 1920x1080 en calidad Alta, con energía y linterna encendida,
+        /// respetando la misma espera de estabilización (1,5 s) que el benchmark, para comparar antes/después a ojo.
+        /// Guarda en BuildLogs/Captures/perf_013_{tag}_{nn}_{zona}.png usando SW_PERF_TAG.
+        /// Necesita ventana y tarjeta gráfica (nunca -batchmode).
+        /// </summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator CaptureAllZones()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || Application.isBatchMode)
+                Assert.Ignore("Necesita ventana y tarjeta gráfica (nunca -batchmode).");
+
+            yield return WaitGrounded();
+            EnsureDebugPanelsClosed();
+            AssertFloodedBasementActive(requireVisibleSurface: false);
+
+            string tag = Environment.GetEnvironmentVariable("SW_PERF_TAG");
+            if (string.IsNullOrWhiteSpace(tag)) tag = "latest";
+
+            var prevLevel = GraphicsPreferences.Level;
+            var prevVsync = GraphicsPreferences.VSync;
+            var prevLimit = GraphicsPreferences.FrameLimit;
+
+            var target = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var cam = player.GetComponent<PlayerCameraRig>().PlayerCamera;
+            cam.targetTexture = target;
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+
+            try
+            {
+                GraphicsPreferences.VSync = false;
+                GraphicsPreferences.FrameLimit = 0;
+                GraphicsPreferences.Level = GraphicsLevel.High;
+                GraphicsPreferences.ApplyTo(cam);
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = -1;
+                yield return PowerOn();
+
+                string outDir = Path.Combine("BuildLogs", "Captures", $"perf_013_{tag}");
+                Directory.CreateDirectory(outDir);
+
+                for (int i = 0; i < AllZones.Length; i++)
+                {
+                    var (name, at, yaw) = AllZones[i];
+                    yield return TeleportLocal(at);
+                    player.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                    yield return new WaitForSecondsRealtime(ZoneSettleSeconds);
+                    yield return Frames(5);
+
+                    if (name == "sotano")
+                        AssertFloodedBasementActive(requireVisibleSurface: true);
+
+                    cam.Render();
+                    var prevActive = RenderTexture.active;
+                    RenderTexture.active = target;
+                    var tex = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+                    tex.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+                    tex.Apply();
+                    RenderTexture.active = prevActive;
+
+                    string file = Path.Combine(outDir, $"{i + 1:00}_{name}.png");
+                    File.WriteAllBytes(file, tex.EncodeToPNG());
+
+                    float maxChannel = 0f;
+                    var pixels = tex.GetPixels32();
+                    for (int p = 0; p < pixels.Length; p += 16)
+                    {
+                        var c = pixels[p];
+                        float m = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
+                        if (m > maxChannel) maxChannel = m;
+                    }
+                    UnityEngine.Object.Destroy(tex);
+                    Assert.Greater(maxChannel, 15f, $"Imagen negra en zona {name} ({file})");
+                }
+            }
+            finally
+            {
+                GraphicsPreferences.Level = prevLevel;
+                GraphicsPreferences.VSync = prevVsync;
+                GraphicsPreferences.FrameLimit = prevLimit;
+                cam.targetTexture = null;
+                target.Release();
+            }
+        }
+
+        /// <summary>
         /// Recorrido doble LIMPIO (Profiler APAGADO) a velocidad de carrera (5,6 m/s) por todas las zonas en Alta con luz.
         /// Sirve para medir los tirones reales (>33 ms, >50 ms, >100 ms) y compararlos con la meta sin el sobrecoste del Profiler.
         /// DEBE ejecutarse solo, en un Unity recién abierto.
