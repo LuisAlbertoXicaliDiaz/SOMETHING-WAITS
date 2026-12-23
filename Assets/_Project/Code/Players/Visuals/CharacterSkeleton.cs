@@ -23,6 +23,30 @@ namespace SomethingWaits.Players
             public bool Right;
         }
 
+        /// <summary>Cómo coge la mano izquierda un objeto concreto, respecto al punto donde cuelga.</summary>
+        [Serializable]
+        public struct HeldPose
+        {
+            public string Item;
+            public Vector3 Wrist;
+            public Quaternion Hand;
+            public float Bend; // lo que puede quedar doblada la muñeca en el cuerpo (grados); 0 = el objeto no gira, apunta
+            public Quaternion[] Fingers; // en el orden de los dedos izquierdos de Fingers
+        }
+
+        /// <summary>Algo rígido que cuelga de la cadera o del muslo (botiquín, bolsas, fundas): la mano libre lo rodea.</summary>
+        [Serializable]
+        public struct Gear
+        {
+            public Transform Bone;
+            public Vector3 Center, Half; // el centro, en el espacio del hueso; el tamaño, en metros
+            public Quaternion Turn;      // del hueso a los ejes del cuerpo
+        }
+
+        [Tooltip("Equipo que las manos no pueden atravesar, medido en el editor.")]
+        public Gear[] Gears = Array.Empty<Gear>();
+        [Tooltip("La mano sobre cada objeto, calculada en el editor. Sin la suya, se usa el puño genérico.")]
+        public HeldPose[] Held = Array.Empty<HeldPose>();
         [Tooltip("Los 17 huesos del juego, en el orden de CharacterBone.")]
         public Transform[] Logic;
         [Tooltip("Los mismos huesos en el modelo.")]
@@ -30,6 +54,11 @@ namespace SomethingWaits.Players
         public Quaternion[] Offset;
         [Tooltip("Pose de reposo del modelo respecto a la raíz del jugador, para CharacterAnimator.SetRestPose.")]
         public Vector3[] RestPose;
+        [Tooltip("Movimientos animados en Blender (mover.py).")]
+        public TextAsset Motion;
+        [Tooltip("Punteras, izquierda y derecha: se doblan al despegar el talón.")]
+        public Transform[] Toes = new Transform[2];
+        public Quaternion[] ToeRest = new Quaternion[2];
         public Finger[] Fingers;
         [Tooltip("Hacia dónde mira la palma, en el espacio de cada mano (izquierda, derecha).")]
         public Vector3[] PalmNormal = new Vector3[2];
@@ -50,6 +79,7 @@ namespace SomethingWaits.Players
 
         private HandRig hands;
         private PlayerHiding hiding;
+        private CharacterAnimator animator;
         private float right, left;
 
         private void Awake()
@@ -57,6 +87,7 @@ namespace SomethingWaits.Players
             if (Real == null || Real.Length == 0) return; // seguidor recién creado: aún sin datos
             hands = GetComponentInParent<HandRig>(true);
             hiding = hands != null ? hands.GetComponent<PlayerHiding>() : null;
+            animator = hands != null ? hands.GetComponent<CharacterAnimator>() : null;
             if (hands == null) Follow();
         }
 
@@ -84,31 +115,161 @@ namespace SomethingWaits.Players
             if (Logic == null || Real == null || Logic.Length == 0) return;
             Real[0].position = Logic[0].position;
             for (int i = 0; i < Real.Length; i++) Real[i].rotation = Logic[i].rotation * Offset[i]; // los padres van antes que los hijos
+            for (int i = 0; animator != null && i < 2; i++)
+            {
+                if (Toes[i] == null) continue;
+                int foot = i == 0 ? (int)CharacterBone.LeftFoot : (int)CharacterBone.RightFoot;
+                Toes[i].rotation = Quaternion.AngleAxis(-animator.ToeBend(i), Logic[foot].right) * (Real[foot].rotation * ToeRest[i]);
+            }
 
             Vector3 torch = default, item = default;
             bool holdsTorch = false, holdsItem = false, free = hands != null && (hiding == null || hiding.Depth <= 0f);
             if (free && hands.ShowsTorch)
             {
-                torch = hands.Grip.parent.TransformPoint(0f, 0f, hands.Grip.localPosition.z);
-                holdsTorch = Near(CharacterBone.RightHand, torch, right);
+                torch = hands.BodyTorch;
+                // Caído o soltándola, la mano no vuelve a cerrarse aunque pase cerca de donde estaría la linterna.
+                holdsTorch = (animator == null || animator.HoldsTorch) && Near(CharacterBone.RightHand, torch, right);
             }
             if (free && hands.ItemGrip != null && Palm() != null)
             {
-                item = palm.position;
-                holdsItem = Near(CharacterBone.LeftHand, hands.ItemGrip.position, left); // la muñeca que el juego pide para ese objeto
+                item = hands.ToBody(palm.position);
+                holdsItem = Near(CharacterBone.LeftHand, hands.ToBody(hands.ItemGrip.position), left); // la muñeca que el juego pide para ese objeto
             }
             right = Mathf.MoveTowards(right, holdsTorch ? 1f : 0f, dt * 6f);
             left = Mathf.MoveTowards(left, holdsItem ? 1f : 0f, dt * 6f);
-            if (HumanGrip && holdsTorch) Hold(1, torch, hands.Grip.parent.forward, right);
-            if (HumanGrip && holdsItem) Hold(0, item, palm.forward, left);
+            if (HumanGrip && free && right > 0f && hands.ShowsTorch) Hold(1, torch, hands.Body.forward, Mathf.SmoothStep(0f, 1f, right));
+            if (hands != null && hands.ItemName != turned)
+            {
+                turned = hands.ItemName;
+                hands.ItemTurn = Quaternion.identity;
+            }
+            if (holdsItem) grasp = Array.FindIndex(Held, h => h.Item == hands.ItemName);
+            else if (left <= 0f) grasp = -1;
+            if (HumanGrip && holdsItem && grasp >= 0)
+            {
+                Grasp(Held[grasp], Mathf.SmoothStep(0f, 1f, left));
+                if (Held[grasp].Bend > 0f && left >= 1f) FollowForearm(Held[grasp].Bend, dt);
+            }
+            else if (HumanGrip && holdsItem) Hold(0, item, hands.ToBody(palm.rotation) * Vector3.forward, left);
+            if (free)
+            {
+                Clear(0, 1f - Mathf.SmoothStep(0f, 1f, left), dt);
+                Clear(1, 1f - Mathf.SmoothStep(0f, 1f, right), dt);
+            }
             RollForearm(CharacterBone.LeftUpperArm, 0);
             RollForearm(CharacterBone.RightUpperArm, 1);
+            int n = 0;
             foreach (var f in Fingers)
-                f.Bone.localRotation = f.Rest * Quaternion.AngleAxis(Mathf.Lerp(f.Relaxed, f.Closed, f.Right ? right : left), f.Axis);
+            {
+                bool own = !f.Right && grasp >= 0 && n < Held[grasp].Fingers.Length;
+                f.Bone.localRotation = own
+                    ? Quaternion.Slerp(f.Rest * Quaternion.AngleAxis(f.Relaxed, f.Axis), Held[grasp].Fingers[n], left)
+                    : f.Rest * Quaternion.AngleAxis(Mathf.Lerp(f.Relaxed, f.Closed, f.Right ? right : left), f.Axis);
+                if (!f.Right) n++;
+            }
+        }
+
+        private int grasp = -1;
+        private string turned;
+        private const float HandRadius = 0.032f, ThighRadius = 0.088f;
+
+        private readonly Vector3[] aside = new Vector3[2], asideSpeed = new Vector3[2], carried = new Vector3[2]; // lo apartada que va cada mano, en el espacio del cuerpo
+        private float striding = 1f;
+
+        /// <summary>
+        /// La mano libre se aparta hacia fuera de lo que cuelga de la cadera y de los muslos. Sin saltos: el empuje nace antes de tocar,
+        /// cada obstáculo empuja siempre hacia el mismo lado, se mezclan en vez de elegir uno y el total va amortiguado.
+        /// </summary>
+        private void Clear(int side, float weight, float dt)
+        {
+            if (weight <= 0f) { aside[side] = asideSpeed[side] = carried[side] = Vector3.zero; return; }
+            int i = side == 0 ? (int)CharacterBone.LeftUpperArm : (int)CharacterBone.RightUpperArm;
+            Transform a = Real[i], b = Real[i + 1], c = Real[i + 2], root = hands.transform;
+            // Al andar el brazo solo se balancea y hay que seguirlo sin retraso; en gestos, agachado o con la batería, sin tirones.
+            if (side == 0) striding = Mathf.MoveTowards(striding, animator == null || animator.ArmsJustSwing ? 1f : 0f, dt * 8f);
+            float s = side == 0 ? -1f : 1f, room = HandRadius + 0.01f * striding; // 1 cm más al andar: lo que se retrasa el amortiguado
+            int leg = side == 0 ? (int)CharacterBone.LeftUpperLeg : (int)CharacterBone.RightUpperLeg;
+            Vector3 hip = Real[leg].position, bone = Real[leg + 1].position - hip;
+            // De pie, hacia fuera; agachado, con el muslo tumbado, también hacia arriba.
+            Vector3 away = Vector3.ProjectOnPlane(root.right * s + root.up * 0.6f, bone).normalized;
+            Vector3 moved = Vector3.zero;
+            for (int pass = 0; pass < 3; pass++)
+            {
+                Vector3 sum = Vector3.zero;
+                float total = 0f, most = 0f;
+                for (int k = -2; k < Fingers.Length; k++) // antebrazo, muñeca y cada articulación de los dedos
+                {
+                    if (k >= 0 && Fingers[k].Right != (side == 1)) continue;
+                    Vector3 p = k == -2 ? Vector3.Lerp(b.position, c.position, 0.7f) + moved * 0.7f : (k == -1 ? c.position : Fingers[k].Bone.position) + moved;
+                    foreach (var g in Gears)
+                    {
+                        Quaternion axes = g.Bone.rotation * g.Turn;
+                        Vector3 center = g.Bone.TransformPoint(g.Center), d = Quaternion.Inverse(axes) * (p - center);
+                        if (Mathf.Sign(Vector3.Dot(axes * Vector3.right, center - Real[0].position)) != s) continue; // lo del otro lado
+                        Add(axes * Vector3.right * s, (g.Half.x + room - s * d.x) * Near01(Mathf.Abs(d.z) - g.Half.z) * Near01(Mathf.Abs(d.y) - g.Half.y)
+                            * Mathf.SmoothStep(0f, 1f, 1f + (s * d.x + g.Half.x) / 0.10f)); // pasado por el otro lado (la mano cruza por delante), ya no se rodea
+                    }
+                    float t = Mathf.Clamp01(Vector3.Dot(p - hip, bone) / bone.sqrMagnitude), radius = Mathf.Lerp(ThighRadius, ThighRadius * 0.75f, t) + HandRadius * 0.6f;
+                    Vector3 off = p - (hip + bone * t);
+                    float along = Vector3.Dot(off, away), beside = (off - away * along).magnitude / radius;
+                    // Pasado el muslo por el otro lado ya no se rodea.
+                    Add(away, (radius * (1f - Mathf.SmoothStep(0f, 1f, beside)) - along) * Mathf.SmoothStep(0f, 1f, 1.6f + along / radius) * Mathf.SmoothStep(1f, 0f, beside));
+                }
+                if (total < 1e-12f) break;
+                moved += sum.normalized * most; // la dirección se mezcla; la distancia es la del que más empuja
+
+                void Add(Vector3 way, float need)
+                {
+                    if (need <= 0f) return;
+                    float w = need * need * need;
+                    sum += way * w;
+                    most = Mathf.Max(most, need);
+                    total += w;
+                }
+            }
+            // Al andar el brazo se queda separado de una zancada a otra, como quien lleva equipo en la cadera; no se aparta y vuelve en cada una.
+            Vector3 wanted = root.InverseTransformDirection(moved);
+            carried[side] = wanted.sqrMagnitude >= carried[side].sqrMagnitude ? wanted : Vector3.Lerp(carried[side], wanted, 1f - Mathf.Exp(-dt / 1.2f));
+            wanted = Vector3.Lerp(wanted, carried[side], striding);
+            aside[side] = Vector3.SmoothDamp(aside[side], wanted, ref asideSpeed[side], Mathf.Lerp(0.05f, 0.03f, striding), Mathf.Infinity, Mathf.Max(dt, 1e-4f));
+            if (aside[side].sqrMagnitude < 1e-8f) return;
+            Vector3 pole = b.position - (a.position + c.position) * 0.5f;
+            if (pole.sqrMagnitude < 1e-6f) return;
+            Quaternion keep = c.rotation;
+            TwoBone.Solve(a, b, c, c.position + root.TransformDirection(aside[side]) * weight, pole.normalized, 1f);
+            c.rotation = keep;
+        }
+
+        /// <summary>1 dentro, 0 a partir de 11 cm: para que la mano se aparte y vuelva sin tirones al balancear el brazo.</summary>
+        private static float Near01(float outside) => Mathf.SmoothStep(1f, 0f, (outside - HandRadius * 0.5f) / 0.11f);
+
+        /// <summary>La mano izquierda va exactamente a donde coge ese objeto; el brazo la sigue con el codo caído.</summary>
+        private void Grasp(in HeldPose pose, float weight)
+        {
+            const int i = (int)CharacterBone.LeftUpperArm;
+            Transform a = Real[i], b = Real[i + 1], c = Real[i + 2], root = hands.transform;
+            Quaternion hand = Quaternion.Slerp(c.rotation, hands.ToBody(palm.rotation) * pose.Hand, weight);
+            Vector3 pole = b.position - (a.position + c.position) * 0.5f;
+            if (pole.sqrMagnitude < 1e-6f) return;
+            // Codo caído, pegado al costado y algo por detrás: como se lleva algo en la mano, no como un ala.
+            Vector3 down = (-0.20f * root.right - 0.60f * root.up - 0.80f * root.forward).normalized;
+            TwoBone.Solve(a, b, c, hands.ToBody(palm.TransformPoint(pose.Wrist)), Vector3.Lerp(pole.normalized, down, weight), weight);
+            c.rotation = hand;
+        }
+
+        /// <summary>Gira mano y objeto juntos, poco a poco, hasta que la muñeca queda casi en línea con el antebrazo.</summary>
+        private void FollowForearm(float bend, float dt)
+        {
+            const int i = (int)CharacterBone.LeftUpperArm;
+            Quaternion body = Quaternion.Inverse(hands.transform.rotation);
+            Vector3 arm = body * (Real[i + 2].position - Real[i + 1].position).normalized;
+            Vector3 hand = Quaternion.Inverse(hands.ItemTurn) * (body * (Real[i + 2].rotation * FingerDirection[0]));
+            Quaternion to = Quaternion.FromToRotation(hand, Vector3.RotateTowards(arm, hand, bend * Mathf.Deg2Rad, 0f));
+            hands.ItemTurn = Quaternion.Slerp(hands.ItemTurn, to, 1f - Mathf.Exp(-9f * dt));
         }
 
         /// <summary>Reparte el giro de la muñeca, como hacen cúbito y radio. No mueve ninguna articulación.</summary>
-        private void RollForearm(CharacterBone upper, int side)
+        public void RollForearm(CharacterBone upper, int side)
         {
             int i = (int)upper;
             Transform b = Real[i + 1], c = Real[i + 2];
@@ -118,7 +279,8 @@ namespace SomethingWaits.Players
             float along = Vector3.Dot(new Vector3(turn.x, turn.y, turn.z), axis);
             WristTwist[side] = Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(along, turn.w) * Mathf.Rad2Deg);
             if (ForearmRoll <= 0f) return;
-            b.rotation = Quaternion.AngleAxis(WristTwist[side] * ForearmRoll, axis) * b.rotation;
+            float share = side == 0 ? Mathf.Lerp(ForearmRoll, Mathf.Max(ForearmRoll, 0.75f), left) : ForearmRoll; // cogiendo algo, casi todo lo gira el antebrazo
+            b.rotation = Quaternion.AngleAxis(WristTwist[side] * share, axis) * b.rotation;
             c.rotation = hand;
         }
 

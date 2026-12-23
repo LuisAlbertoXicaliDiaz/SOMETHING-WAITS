@@ -5,7 +5,9 @@
         "SomethingWaits.Core",
         "SomethingWaits.World",
         "SomethingWaits.Creatures.Core",
-        "Unity.Netcode.Runtime"
+        "Unity.Netcode.Runtime",
+        "Unity.Burst",
+        "Unity.Collections"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

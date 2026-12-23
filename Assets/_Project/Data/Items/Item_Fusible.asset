@@ -19,12 +19,12 @@ MonoBehaviour:
   size: {x: 0.12, y: 0.28, z: 0.12}
   model: {fileID: 805558285834049444, guid: 97587b2645f0e174daf83e2a8d259c52, type: 3}
   icon: {fileID: 2800000, guid: c77044f3aac533c498b0f08a23cc7bc1, type: 3}
-  heldPosition: {x: 0, y: 0, z: -0.02}
-  heldEuler: {x: 62, y: 8, z: 0}
-  heldScale: 0.62
-  handPosition: {x: 0, y: 0, z: 0}
-  handEuler: {x: 0, y: 0, z: 0}
-  useEuler: {x: 0, y: 0, z: 0}
+  heldPosition: {x: -0, y: -0.0000000044703485, z: -0.074999996}
+  heldEuler: {x: 90, y: 0, z: 0}
+  heldScale: 0.5
+  handPosition: {x: 0.05, y: 0.05, z: 0.04}
+  handEuler: {x: -70, y: 14, z: 0}
+  useEuler: {x: 24, y: 0, z: 0}
   canAim: 0
   sightPoint: {x: 0, y: 0, z: 0}
   sightForward: {x: 0, y: 0, z: 1}

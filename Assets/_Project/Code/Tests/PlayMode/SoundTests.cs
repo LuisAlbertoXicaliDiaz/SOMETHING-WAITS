@@ -27,6 +27,17 @@ namespace SomethingWaits.Tests.PlayMode
             return 20f * Mathf.Log10(Mathf.Sqrt((float)(sum / data.Length)) + 1e-6f);
         }
 
+        /// <summary>Las lámparas lejanas en pausa ocuparon las 32 voces y dejaron mudo todo menos el grito.</summary>
+        [UnityTest]
+        public IEnumerator TheGameIsNotMute()
+        {
+            yield return WaitGrounded();
+            yield return new WaitForSeconds(2f);
+            var flat = Object.FindObjectsByType<AudioSource>().Where(a => a.isPlaying && a.loop && a.spatialBlend < 0.01f && a.volume > 0.05f).ToArray();
+            Assert.IsNotEmpty(flat, "Hay música o ambiente en marcha");
+            foreach (var a in flat) Assert.IsFalse(a.isVirtual, $"{a.name} ({a.clip.name}) está en marcha pero no se oye: no quedan voces");
+        }
+
         [UnityTest]
         public IEnumerator ScreamsAreLoudFromTheFirstMoment()
         {

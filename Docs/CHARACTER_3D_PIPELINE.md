@@ -145,7 +145,7 @@ Dos jugadores pueden llevar el mismo aspecto; solo los separa el color. El módu
 | R7 | **Versiones mezcladas.** No se ha encontrado una versión de protocolo propia: un equipo antiguo podría recibir un aspecto que no conoce | Media | Aspecto desconocido → Técnico; jugar todos con la misma versión |
 | R8 | Ropa clara (Médico, Comunicador): la linterna ya aclara mucho el traje ocre en las capturas | Media | Limitar la claridad (§5.4) y probar a oscuras |
 | R9 | Cabello largo y auriculares: atraviesan hombros y cuello al agacharse o arrastrarse | Media | El de la Médico debe verse **largo**: pesos a cabeza, cuello y pecho, un hueso extra si hace falta; sin física de tela |
-| R10 | Caras visibles y quietas: de cerca pueden parecer maniquíes | Media | Decidido así por ahora. Expresión neutra creíble y buena mirada; revisar a 1 m con la linterna |
+| R10 | Caras visibles y quietas: de cerca pueden parecer maniquíes | Media | Desde el 2026-12-23 parpadean y miran (§14). Expresión neutra creíble y buena mirada; revisar a 1 m con la linterna |
 | R11 | El trabajo del encargo 012 (HUMANOID) debe conservarse íntegro y **sigue sin commit**: hoy no tiene respaldo | **Alta** | No tocar esa carpeta. Guardarlo en un commit local cuando el usuario lo autorice |
 | R12 | No hay medida de rendimiento con seis jugadores | Media | Medir antes y después (§7.4) |
 | R14 | Las referencias son de una sola vista y varias no coinciden con la descripción escrita (§5.5) | Media | Resolver cada diferencia con el usuario antes de modelar ese personaje |
@@ -537,7 +537,7 @@ La reconexión de 60 s (T-21) **no está implementada**, así que no se puede pr
 | Lista | Los seis nuevos sustituyen al elenco anterior como selección principal |
 | Encargo 012 | Archivos y modelos se conservan **íntegros** como respaldo y referencia: ni borrar ni sobrescribir |
 | Rol | Personajes estéticos por ahora: sin efecto en habilidades, estadísticas ni mecánicas |
-| Rostros | Visibles, sin animación facial al principio; seis identidades distintas. La Médico conserva el diseño femenino seleccionado |
+| Rostros | Visibles; desde el 2026-12-23, con parpadeo, mirada y cejas (§14); seis identidades distintas. La Médico conserva el diseño femenino seleccionado |
 | Color de jugador | Se conserva, sin alterar mucho el uniforme ni romper la estética |
 | Producción | Blender para modelar, FBX para integrar |
 | Rendimiento | Debe ir bien en equipos modestos; 25.000 triángulos es objetivo inicial; validar con seis jugadores visibles |
@@ -664,7 +664,8 @@ Repetir la prueba: `SkeletonPostureTests` en PlayMode. Deja medidas en `BuildLog
 
 1. `blender -b --python ArtSource/Characters/Comun/modelar.py -- <Comun> <Nombre> <trabajo.blend>`
 2. `blender -b <trabajo.blend> --python ArtSource/Characters/Comun/hornear.py -- <Comun> <Nombre> <CH_Nombre.blend> Assets/_Project/Art/Characters/<Nombre> 2048` (UV, horneado, LOD y FBX)
-3. En Unity: *SOMETHING WAITS / Prototipo / Poner los seis personajes en el jugador* (`CharacterModels.Install`). Solo cambia `Player.prefab`.
+3. `blender -b <CH_Nombre.blend> --python ArtSource/Characters/Comun/acabado.py -- <Comun> <Nombre> <salida.blend> Assets/_Project/Art/Characters/<Nombre>` (melenas, formas de la cara, ojos aparte y FBX final). Parte siempre del archivo que deja el paso 2, que no se modifica; la salida no se guarda en el repositorio.
+4. En Unity: *SOMETHING WAITS / Prototipo / Poner los seis personajes en el jugador* (`CharacterModels.Install`). Solo cambia `Player.prefab` y los materiales.
 
 **En el jugador**
 
@@ -687,6 +688,25 @@ Repetir la prueba: `SkeletonPostureTests` en PlayMode. Deja medidas en `BuildLog
 - Melenas de la Médica y la Comunicadora rehechas: raíces hundidas, más tramos por mechón, luz común a toda la melena y ningún mechón por delante de la oreja. LOD0: 25.598 y 26.631 triángulos.
 - Pruebas: EditMode 416 de 416. PlayMode completo antes de estos retoques; después, solo las de personajes, manos, espejo y las que habían fallado. Siguen fallando las tres conocidas de `TheBlowIsQuickButFair(*, AndandoYCorre)`.
 
+**Animación, gestos, pelo y linterna (2026-12-23, encargo del usuario):**
+- **Linterna en el espejo y para los compañeros:** `HandRig` distingue la postura de la vista propia y la del cuerpo (`Body`). El cuerpo la lleva más baja y con el codo doblado; la luz (`Beam`) no se mueve, así que lo que alumbra cada uno no cambia. `FullBodyMirror` coloca la del cuerpo solo mientras dibuja.
+- **Posturas:** cada personaje tiene la suya (tabla `WHO` de `mover.py`): peso en una pierna, separación de pies, balanceo y caída del brazo libre.
+- **Gestos en reposo** (`CharacterAnimator.Gestures.cs`): doce (mirar alrededor o atrás, secarse la frente, frotarse la nuca, mirar la muñeca, ajustar la correa, mano en la cadera, golpear la linterna, mover los hombros, tocarse el oído, ajustarse las gafas, recobrar el aliento). Turnos de 9 s sacados del reloj de red y del identificador del jugador: todos ven el mismo sin enviar nada por la red. Se cortan al andar. El movimiento de cada uno está animado en Blender (apartado siguiente).
+- **Cara** (`CharacterFace`, a menos de 9 m): parpadeo, mirada al compañero cercano y cejas. No hay movimiento de labios.
+- **Melenas** de la Médica y la Comunicadora rehechas como volumen continuo con mechones, y sombreador propio (`CharacterHair`).
+- **Ojos, cejas y gafas** con material propio que no proyecta sombra (`CharacterEyes`): bajo la linterna oscurecían la cuenca. Unity reordena los trozos de la malla al importar; `CharacterModels` reconoce el de los ojos por ser el más pequeño.
+- Fotos: `CharacterLineupCaptureTests` y `FullBodyMirrorTests` con `-Graphics`.
+
+**Movimientos animados en Blender (2026-12-23, encargo del usuario: «naturales y fluidos como en la vida real»)**
+
+- **Fuente:** `ArtSource/Characters/<Nombre>/AN_<Nombre>.blend`, una acción por movimiento, con claves normales que se pueden retocar a mano. 24 por personaje: reposo, andar, trote ligero, correr, agachado (quieto y andando), paso lateral, caído, arrastrarse, reanimar, usar, cambiar la batería y los doce gestos.
+- **Crear de cero** (borra los retoques hechos a mano): `blender -b CH_<Nombre>.blend --python ArtSource/Characters/Comun/mover.py -- crear <Nombre> AN_<Nombre>.blend`
+- **Llevar al juego después de retocar:** `blender -b AN_<Nombre>.blend --python ArtSource/Characters/Comun/mover.py -- exportar <Nombre> Assets/_Project/Art/Characters/<Nombre>/Movimientos_<Nombre>.bytes`. Si el archivo ya existía, no hay que tocar nada en Unity; si es nuevo, `CharacterModels.Install`.
+- **Formato** `.bytes` (`SWMV`, lo lee `MotionSet`): giro de los 17 huesos y sitio de la cadera por fotograma, metros por ciclo y parte del ciclo con el pie en el suelo.
+- **En el juego** (`CharacterAnimator`): `.Motion` elige y mezcla por velocidad y dirección, articulación a articulación; `.Feet` clava al suelo el pie que pisa y da pasos cortos al parar, girar o cambiar de rumbo; `.Gestures` decide cuándo toca un gesto. El brazo izquierdo se corrige para tocar de verdad la cabeza, la cadera o la linterna. Marcha atrás es la de frente al revés; el paso a la izquierda, el de la derecha en espejo.
+- **Cambia:** a 3,2 m/s (la velocidad normal del juego) el cuerpo hace un trote ligero, porque nadie anda a esa velocidad. La cadencia del sonido de pasos cambia con él.
+- **Pruebas:** `TheyMoveFluentlyWithoutSlidingOrJumping` y `GesturesFlowAndCanBeCut` (en `CharacterLineupCaptureTests`) recorren todos los movimientos con los seis y fallan si un pie apoyado resbala o un hueso cambia de giro de golpe. Con `SW_VIDEO=1` y `-Graphics` guardan los fotogramas.
+
 **Sin validar:** rendimiento con seis jugadores visibles en el portátil y en un equipo modesto, y partida real entre varios equipos.
 
 ## Anexo — Borradores de los seis (2026-12-22, aprobados después por el usuario)
@@ -696,3 +716,40 @@ Repetir la prueba: `SkeletonPostureTests` en PlayMode. Deja medidas en `BuildLog
 - Las capturas son de la versión detallada. Lo integrado en el juego está en §14.
 - Médico y Comunicador llevan melena de hebras (`pelo.py`): en el juego, una tira por mechón con transparencia recortada.
 - Médico: a petición del usuario, peinado y tonos inspirados en una foto que aportó (melena larga y lisa, castaño a rubio). La cara es propia, no un retrato.
+
+### Correcciones tras la prueba del 2026-12-23
+
+- **Médica:** `arms` en `acabado.py` engrosa brazo y antebrazo y reduce la mano (solo ella).
+- **Brazos en primera persona:** ya no son una malla aparte. `CharacterModels.Hands.cs` toma el brazo real de cada personaje (Body_LOD0), lo cierra sobre el mango, lo suaviza y lo guarda en `Art/Characters/PrimeraPersona/FP_<Nombre>_<Lado>.asset`, con los materiales del cuerpo. Se rehace con el mismo menú que pone los seis personajes. Los materiales `M_FP_*` se han borrado.
+- **Espejo:** se dibuja en `LateUpdate`, antes de que el GPU Resident Drawer actualice las mallas rígidas. Lo que lleva el jugador se excluye con un `MaterialPropertyBlock`; si no, el espejo enseña la linterna y el brazo donde los ve su dueño.
+- **Sonido:** una `AudioSource` en pausa sigue ocupando voz real (hay 32). `FlickerLight` detiene los zumbidos lejanos, no los pausa. Prueba: `SoundTests.TheGameIsNotMute`.
+
+## 15. Canal realista (2026-12-23): la Médica
+
+> **Descartado por el usuario el 2026-12-23.** La Médica vuelve al canal de §14 (`CH_Medico.blend` → `acabado.py`). Ahí, `volume` da volumen a pecho, cadera y muslos moviendo a la vez ropa y equipo, y `front_fall` hace la melena delantera. El agarre por objeto sigue en uso, ahora en los seis (§16). La versión realista está guardada fuera del repositorio.
+
+Sustituye al maniquí de Quaternius por una persona de **MPFB/MakeHuman**. De momento solo la Médica; los otros cinco siguen con el canal anterior hasta que el usuario la apruebe.
+
+1. `realista.py` (con `humano.py`): crea a la persona con MPFB, le corta y simula la ropa sobre el cuerpo, le pone el equipo y guarda un `.blend` de trabajo y un `.npz` con los gestos. `RAPIDO=1` da una vista previa con menos detalle.
+   `BLENDER_USER_RESOURCES=C:/Proyectos/_herramientas/mpfb/blender blender -b --python realista.py -- <carpeta Comun> Medico <trabajo.blend>`
+2. `hornear.py`: detecta el canal por la colección «tiras»; texturas, tres niveles, gestos, ojos y FBX. `SIN_HORNEAR=1` reutiliza las texturas. No hace falta `acabado.py`.
+   `blender -b <trabajo.blend> --python hornear.py -- <carpeta Comun> Medico CH_Medico.blend <carpeta de Unity> 2048`
+3. `mover.py` crear y exportar, como en §14, y `CharacterModels.Install` en Unity.
+
+- **MPFB no está en el repositorio** (unos 500 MB en `C:\Proyectos\_herramientas\mpfb`): MPFB 2.0.18 (GPL 3, es la herramienta y no va en el juego) y los paquetes `system_assets`, `skins01`, `skins02`, `eyebrows01` y `eyelashes01`, todos CC0.
+- **Malla:** LOD0 unos 36.000 triángulos con pelo (objetivo 25.000, no es un límite), LOD1 9.800, LOD2 2.900.
+- **Agarre por objeto** (`CharacterModels.Grips.cs`): la mano en primera persona se calcula en el editor para cada objeto, cerrando los dedos hasta tocar su forma real; tarjetas y nota, en pinza. En la partida `PlayerAppearance` solo cambia de malla. Desde §16 lo tienen los seis. Si se cambia `Held…` de un objeto o su modelo, hay que repetir `CharacterModels.Install`.
+- **Movimiento:** `mover.py` tiene más vaivén, giro de cadera y hombros, inclinación y hundimiento al pisar en andar, trote y carrera. Solo está regenerado el de la Médica.
+- **Linterna:** margen de sombra propio (`TorchShadow`); con el general, la cara se hacía sombra a sí misma.
+- **Espejo:** su lámpara baja al acercarse y la luz de la linterna vuelve desde el reflejo. Junto a una pared, la mano propia baja en lugar de meterse en la cámara.
+
+## 16. Manos (2026-12-23)
+
+A petición del usuario, con sus imágenes de referencia: dedos separados y de distinto largo, nudillos, hueco del pulgar y uña metida en el dedo. Solo cambian las manos; cuerpo y cara siguen siendo los de §14.
+
+- **Origen:** malla de mano de MPFB/MakeHuman (CC0), guardada en `ArtSource/Characters/Comun/Manos.blend`. La genera `manos_base.py`, que necesita MPFB; para rehacer personajes basta con el `.blend`.
+- **Montaje:** `acabado.py` llama a `manos.graft` (`manos.py`): quita la mano vieja, ajusta la nueva a la muñeca, pinta su textura y la une a LOD0 y LOD1. LOD2 conserva la vieja. `LOOKS` guarda por personaje el tamaño, los guantes y las uñas (Médica, rojo cereza; Comunicadora, turquesa).
+- **Huesos:** se añaden `SW_{Left,Right}{Ring,Pinky}{1,2,3}`; `Fingers` pasa a ser el dedo corazón.
+- **Material:** `M_<Nombre>_Manos`, siempre el último submesh, con texturas propias de 1024.
+- **Triángulos de LOD0:** Técnico 27.802, Médica 37.160, Investigador 23.956, Explorador 28.620, Comunicadora 34.325, Logística 24.675. El objetivo es 25.000 y no es un límite; falta medir los FPS.
+- **Agarre:** cada dedo se cierra por separado hasta tocar el objeto, en los seis personajes. Si cambian una mano, un objeto o su `Held…`, hay que repetir `CharacterModels.Install`.

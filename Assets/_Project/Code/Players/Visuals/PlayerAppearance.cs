@@ -27,8 +27,44 @@ namespace SomethingWaits.Players
         [SerializeField] private CharacterSkeleton[] looks;
         [Tooltip("Brazos en primera persona (derecho e izquierdo).")]
         [SerializeField] private Renderer[] arms;
-        [Tooltip("Mano y manga de cada personaje para los brazos en primera persona, por parejas.")]
-        [SerializeField] private Material[] armMaterials;
+        [Tooltip("La mano real de cada personaje, ya cerrada sobre el mango: derecha e izquierda, en el orden de PlayerLook.")]
+        [SerializeField] private Mesh[] armMeshes;
+        [Tooltip("Los materiales del cuerpo que usa cada una de esas mallas.")]
+        [SerializeField] private ArmMaterials[] armMaterials;
+
+        [System.Serializable]
+        public struct ArmMaterials { public Material[] Materials; }
+
+        [Tooltip("Mano izquierda cerrada sobre cada objeto. Si falta alguno, se usa la de siempre.")]
+        [SerializeField] private ItemHand[] itemHands = System.Array.Empty<ItemHand>();
+
+        [System.Serializable]
+        public struct ItemHand { public PlayerLook Look; public string Item; public Mesh Mesh; }
+
+        /// <summary>Lo llama el editor al montar el jugador.</summary>
+        public void SetItemHands(ItemHand[] all) => itemHands = all;
+
+        private SomethingWaits.World.IHeldItem held;
+        private string shownItem;
+
+        private void Awake() => held = GetComponent<SomethingWaits.World.IHeldItem>();
+
+        private void LateUpdate()
+        {
+            if (!IsOwner || held == null || held.ShownName == shownItem) return; // los demás no ven estos brazos
+            shownItem = held.ShownName;
+            GripItem();
+        }
+
+        /// <summary>La mano izquierda toma la forma del objeto que lleva.</summary>
+        private void GripItem()
+        {
+            int now = Mathf.Clamp(look.Value, 0, Count - 1), left = now * 2 + 1;
+            if (arms.Length < 2 || arms[1] == null || left >= armMeshes.Length) return;
+            Mesh mesh = armMeshes[left];
+            foreach (var h in itemHands) if ((int)h.Look == now && h.Item == shownItem && h.Mesh != null) mesh = h.Mesh;
+            arms[1].GetComponent<MeshFilter>().sharedMesh = mesh;
+        }
 
         /// <summary>Cuántos personajes hay.</summary>
         public const int Count = 6;
@@ -81,9 +117,16 @@ namespace SomethingWaits.Players
             int now = Mathf.Clamp(look.Value, 0, Count - 1);
             for (int i = 0; i < looks.Length; i++) if (looks[i] != null) looks[i].gameObject.SetActive(i == now);
             if (animator != null && now < looks.Length) animator.SetRestPose(looks[now].RestPose);
-            if (armMaterials.Length < (now + 1) * 2) return;
-            var pair = new[] { armMaterials[now * 2], armMaterials[now * 2 + 1] };
-            foreach (var a in arms) if (a != null) a.sharedMaterials = pair;
+            if (animator != null && now < looks.Length && looks[now].Motion != null) animator.SetMotion(looks[now].Motion);
+            if (animator != null) animator.SetManner(now);
+            for (int i = 0; i < arms.Length; i++)
+            {
+                int which = now * 2 + i;
+                if (arms[i] == null || which >= armMeshes.Length || which >= armMaterials.Length) continue;
+                arms[i].GetComponent<MeshFilter>().sharedMesh = armMeshes[which];
+                arms[i].sharedMaterials = armMaterials[which].Materials;
+            }
+            GripItem();
         }
     }
 }

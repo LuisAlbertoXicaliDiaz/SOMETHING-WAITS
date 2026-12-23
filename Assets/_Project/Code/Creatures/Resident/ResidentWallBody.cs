@@ -30,7 +30,7 @@ namespace SomethingWaits.Creatures.Resident
         [SerializeField] private CapsuleCollider body;
         [SerializeField] private WallPatches patches;
         [SerializeField] private Mesh faceMesh;
-        [SerializeField] private Material sealedFace, openFace, dark;
+        [SerializeField] private Material sealedFace, dark;
 
         /// <summary>De dónde sale y hacia dónde: trozo de pared, desplazamiento, y punto al que apunta (x, z).</summary>
         private readonly NetworkVariable<Vector4> lunge = new(new Vector4(-1f, 0f, 0f, 0f), NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -43,7 +43,7 @@ namespace SomethingWaits.Creatures.Resident
         private Transform frame, hole, cracks;
         private readonly List<(Transform body, Vector3 at, Quaternion turn)> shards = new();
         private WallBulge bulge;
-        private MeshRenderer sealedSkin, openSkin;
+        private MeshRenderer sealedSkin;
         private MaterialPropertyBlock tear;
         private AudioSource scrape, impact;
         private AudioLowPassFilter muffle;
@@ -316,7 +316,7 @@ namespace SomethingWaits.Creatures.Resident
                 open = Mathf.Min(Mathf.Clamp01(phaseTime / 0.2f), emerge);
             }
 
-            skin.enabled = sealedSkin.enabled = openSkin.enabled = emerge > 0.01f || scaring;
+            skin.enabled = sealedSkin.enabled = emerge > 0.01f || scaring;
             skin.updateWhenOffscreen = skin.enabled;
             Face(dt, scaring);
             if (current < 0)
@@ -458,7 +458,7 @@ namespace SomethingWaits.Creatures.Resident
                 var go = new GameObject(name);
                 go.transform.SetParent(head, false);
                 go.transform.localPosition = new Vector3(0f, 0.035f, 0f);
-                go.transform.localScale = Vector3.one * (size / HeadShrink);
+                go.transform.localScale = Vector3.one * size;
                 go.layer = head.gameObject.layer;
                 go.AddComponent<MeshFilter>().sharedMesh = faceMesh;
                 var r = go.AddComponent<MeshRenderer>();
@@ -466,12 +466,9 @@ namespace SomethingWaits.Creatures.Resident
                 r.enabled = false;
                 return r;
             }
-            openSkin = Make("Cara abierta", openFace, 1f);
-            sealedSkin = Make("Cara tapada", sealedFace, 1.012f);
-            head.localScale = Vector3.one * HeadShrink; // la cabeza de siempre queda por dentro
+            sealedSkin = Make("Cara tapada", sealedFace, 1.03f); // la abierta ya es la suya
         }
 
-        private const float HeadShrink = 0.80f;
         private static readonly int Cutoff = Shader.PropertyToID("_Cutoff");
 
         private void Face(float dt, bool scaring)

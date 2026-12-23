@@ -28,7 +28,7 @@ namespace SomethingWaits.Creatures.Guest
             Vector3 place = eye.position + eye.forward * Mathf.Lerp(Mathf.Lerp(1.4f, 0.33f, rush), 0.24f, press) + eye.rotation * jitter;
             hips.position += place - face;
             // La mandíbula se descuelga y, cuando parece que ya no puede más, cae otro trozo.
-            float drop = Mathf.Lerp(12f, 52f, Mathf.Clamp01((t - 0.18f) / 0.16f)) + 16f * Snap(t, 1.05f, 0.07f);
+            float drop = Mathf.Lerp(8f, 26f, Mathf.Clamp01((t - 0.18f) / 0.16f)) + 9f * Snap(t, 1.05f, 0.07f);
             jaw.rotation = head.rotation * Quaternion.Euler(drop + 5f * Mathf.Sin(t * 70f) + 3f * Mathf.Sin(t * 113f), 4f * Mathf.Sin(t * 9f), 0f);
         }
     }

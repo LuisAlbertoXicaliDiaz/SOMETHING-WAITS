@@ -48,6 +48,7 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(scare, "animator", animator);
                 SetRef(scare, "body", skin);
                 WallResidentBuilder.Attach(root);
+                CreatureModels.Dress("Resident", root.transform, true);
                 return PrefabUtility.SaveAsPrefabAsset(root, ResidentPrefabPath);
             }
             finally

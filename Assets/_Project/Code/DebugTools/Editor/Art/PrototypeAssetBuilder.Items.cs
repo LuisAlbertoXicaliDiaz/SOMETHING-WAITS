@@ -130,9 +130,7 @@ namespace SomethingWaits.DebugTools.Editor
             SetModel(credentialItem, badgeFloor, null);
             // En la mano (palma en el origen, dedos alrededor de Z).
             SetHeld(flashlightItem, Vector3.zero, Vector3.zero, 1f);
-            SetHeld(batteryItem, new Vector3(0f, 0.005f, 0.01f), new Vector3(0f, 165f, 0f), 0.62f);
             SetHeld(keyItem, new Vector3(0f, 0.02f, 0.055f), new Vector3(-55f, 20f, 0f), 0.72f);
-            SetHeld(fuseItem, new Vector3(0f, 0.0f, -0.02f), new Vector3(62f, 8f, 0f), 0.62f);
             SetHeld(screwdriverItem, new Vector3(0.006f, -0.022f, 0.045f), Vector3.zero, 1.0f);
             SetHand(screwdriverItem, new Vector3(0.045f, 0.055f, 0f), new Vector3(-16f, 26f, 0f), new Vector3(0f, -6f, -70f)); // gira como al desatornillar
             SetHeld(crowbarItem, new Vector3(-0.007f, -0.010f, 0.02f), new Vector3(0f, 0f, -90f), 0.88f);
@@ -160,15 +158,14 @@ namespace SomethingWaits.DebugTools.Editor
             }
 
             SetModel(boltCutterItem, SaveModel(BuildBoltCutterMesh(), "Model_Cizalla", meshes, new Vector3(0f, 0.016f, 0f), Quaternion.Euler(0f, 30f, 0f), 1.0f), null);
-            SetHeld(boltCutterItem, new Vector3(-0.007f, -0.010f, 0.06f), new Vector3(0f, 0f, -90f), 0.75f);
+            SetHeld(boltCutterItem, new Vector3(-0.012f, -0.04f, 0.16f), new Vector3(0f, 0f, -90f), 0.75f);
             SetHand(boltCutterItem, new Vector3(0.04f, 0.045f, 0.02f), new Vector3(-30f, 24f, 0f), new Vector3(20f, 0f, 0f));
 
             SetModel(vialItem, SaveModel(BuildVialMesh(), "Model_Vial", meshes, new Vector3(0f, 0.021f, 0f), Quaternion.Euler(0f, 20f, 90f), 1.4f), null);
-            SetHeld(vialItem, new Vector3(-0.022f, 0f, 0.028f), Vector3.zero, 0.85f);
-            SetHand(vialItem, new Vector3(0.06f, 0.1f, 0.06f), new Vector3(-14f, 12f, 0f), Vector3.zero); // alto: hay que verlo reaccionar
 
             SetModel(crankItem, SaveModel(BuildCrankMesh(), "Model_Manivela", meshes, new Vector3(-0.05f, 0.017f, -0.05f), Quaternion.Euler(0f, 25f, 0f), 1.0f), null);
-            SetHeld(crankItem, new Vector3(0f, -0.01f, 0.03f), Vector3.zero, 0.8f);
+            SetHeld(crankItem, new Vector3(-0.055f, -0.013f, 0.135f), Vector3.zero, 0.8f);
+            SetHand(crankItem, new Vector3(0.03f, 0.03f, 0f), new Vector3(-18f, 14f, 0f), Vector3.zero); // se coge por el puño, no por el codo
 
             SetModel(codeNoteItem, SaveModel(BuildCodeNoteMesh(), "Model_NotaCodigo", meshes, new Vector3(0f, 0.004f, 0f), Quaternion.Euler(0f, -12f, 0f), 1.4f), null);
             SetHeld(codeNoteItem, cardHeld, cardEuler, 0.8f);
@@ -722,6 +719,37 @@ namespace SomethingWaits.DebugTools.Editor
         {
             SetRef(item, "model", model);
             SetRef(item, "icon", string.IsNullOrEmpty(icon) ? null : M.Texture(icon));
+        }
+
+        /// <summary>
+        /// Lo que se coge de lado, como un vaso, o por el mango: cada cosa derecha en la mano, no apoyada en la palma abierta.
+        /// Los dedos los cierra CharacterModels.Grips con el mismo criterio; si se cambia algo aquí, hay que volver a poner los personajes.
+        /// </summary>
+        internal static void HoldLikeInRealLife()
+        {
+            ItemDefinition I(string n) => AssetDatabase.LoadAssetAtPath<ItemDefinition>(AssetDatabase.GUIDToAssetPath(AssetDatabase.FindAssets("Item_" + n + " t:ItemDefinition")[0]));
+            SetUpright(I("Bateria"), Vector3.up, new Vector3(0f, 0.076f, 0f), 180f, 0.50f, new Vector3(0.05f, 0.05f, 0.03f), new Vector3(-78f, 14f, 0f), new Vector3(16f, 0f, 0f));
+            SetUpright(I("Fusible"), Vector3.up, new Vector3(0f, 0.150f, 0f), 0f, 0.50f, new Vector3(0.05f, 0.05f, 0.04f), new Vector3(-70f, 14f, 0f), new Vector3(24f, 0f, 0f));
+            SetUpright(I("Mono"), Vector3.up, new Vector3(0f, 0.060f, 0f), 30f, 0.85f, new Vector3(0.07f, 0.06f, 0.06f), new Vector3(-80f, 16f, 0f), new Vector3(0f, 0f, 30f));
+            var up = new Vector3(-0.927f, 0f, 0.375f); // tumbada en el suelo y girada 22°
+            SetUpright(I("Bengala"), up, new Vector3(0.061f, 0.024f, -0.024f), 0f, 0.92f, new Vector3(0.06f, 0.05f, 0.07f), new Vector3(-58f, 12f, 0f), new Vector3(-28f, 0f, 0f));
+            SetUpright(I("Vial"), new Vector3(-0.93f, 0f, 0.365f), new Vector3(-0.076f, 0.020f, 0.025f), 0f, 0.85f, new Vector3(0.06f, 0.10f, 0.06f), new Vector3(-66f, 12f, 0f), Vector3.zero);
+            // La aguja, hacia abajo y hacia delante; el émbolo, bajo el pulgar.
+            SetUpright(I("Jeringa"), new Vector3(0.951f, 0f, 0.309f), new Vector3(-0.002f, 0.020f, -0.001f), 0f, 1f, new Vector3(0.06f, 0.11f, 0.07f), new Vector3(-112f, 10f, 0f), new Vector3(-22f, 0f, 0f));
+            // La cuña, por el lado grueso y con la punta hacia la puerta.
+            SetHeld(I("Cuna"), new Vector3(0f, -0.02f, 0.045f), new Vector3(0f, 152f, 0f), 0.92f);
+            SetHand(I("Cuna"), new Vector3(0.09f, 0.06f, 0.07f), new Vector3(-12f, 10f, 0f), new Vector3(24f, 0f, 0f));
+        }
+
+        /// <summary>
+        /// Coloca un objeto con su eje a lo largo de la palma y lo que se agarra en su centro. Eje y punto, en el espacio del modelo sin escalar;
+        /// «spin» lo gira sobre sí mismo y «hand» y «turn» llevan la mano a su postura.
+        /// </summary>
+        internal static void SetUpright(ItemDefinition item, Vector3 axis, Vector3 at, float spin, float scale, Vector3 hand, Vector3 turn, Vector3 use)
+        {
+            var q = Quaternion.AngleAxis(spin, Vector3.forward) * Quaternion.FromToRotation(axis.normalized, Vector3.forward);
+            SetHeld(item, -(q * at * scale), q.eulerAngles, scale);
+            SetHand(item, hand, turn, use);
         }
 
         private static void SetHeld(ItemDefinition item, Vector3 position, Vector3 euler, float scale)

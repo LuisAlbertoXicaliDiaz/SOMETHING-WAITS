@@ -13,22 +13,9 @@ namespace SomethingWaits.DebugTools.Editor
     /// Los seis personajes hechos en Blender (Docs/CHARACTER_3D_PIPELINE.md): importa sus FBX y texturas, crea los materiales
     /// y los pone en Player.prefab sobre los 17 huesos de siempre. No toca movimiento, animador, manos ni red.
     /// </summary>
-    internal static class CharacterModels
+    internal static partial class CharacterModels
     {
         public const string Folder = "Assets/_Project/Art/Characters";
-
-        /// <summary>Color de la mano y de la manga en primera persona, en el orden de <see cref="PlayerLook"/>.</summary>
-        private static readonly (Color hand, Color sleeve)[] Arms =
-        {
-            (Rgb(92, 78, 66), Rgb(196, 146, 42)),    // Técnico: guante de cuero y mono amarillo
-            (Rgb(204, 156, 134), Rgb(204, 156, 134)), // Médica: manga corta, brazo descubierto
-            (Rgb(186, 142, 120), Rgb(176, 172, 160)), // Investigador: bata
-            (Rgb(66, 66, 62), Rgb(122, 123, 121)),    // Explorador
-            (Rgb(62, 64, 66), Rgb(172, 170, 160)),    // Comunicadora
-            (Rgb(48, 47, 47), Rgb(192, 144, 118)),    // Logística: remangado
-        };
-
-        private static Color Rgb(int r, int g, int b) => new Color(r / 255f, g / 255f, b / 255f);
 
         [MenuItem("SOMETHING WAITS/Prototipo/Poner los seis personajes en el jugador")]
         public static void Install()
@@ -58,20 +45,22 @@ namespace SomethingWaits.DebugTools.Editor
             var looks = new List<Object>();
             var bodies = new List<Object>();
             var accents = new List<Object>();
-            var armMaterials = new List<Object>();
+            var hands = new List<(Mesh mesh, Material[] materials)>();
+            var own = new List<PlayerAppearance.ItemHand>();
             foreach (PlayerLook look in Enum.GetValues(typeof(PlayerLook)))
             {
                 var s = BuildLook(look.ToString(), character, logic);
+                own.AddRange(Grips(look.ToString(), look, s, hands));
                 s.gameObject.SetActive(look == 0);
                 looks.Add(s);
                 foreach (var r in s.GetComponentsInChildren<SkinnedMeshRenderer>(true)) (r.name == "Accent" ? accents : bodies).Add(r);
-                armMaterials.Add(Arm(look + "_Mano", Arms[(int)look].hand, 0.3f));
-                armMaterials.Add(Arm(look + "_Manga", Arms[(int)look].sleeve, 0.15f));
             }
             var appearance = root.GetComponent<PlayerAppearance>();
             Set(appearance, "looks", looks);
-            Set(appearance, "arms", root.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith("FirstPersonArm", StringComparison.Ordinal)));
-            Set(appearance, "armMaterials", armMaterials);
+            SetHands(appearance, root, hands);
+            TorchShadow(root.GetComponent<PlayerFlashlight>().Beam);
+            appearance.SetItemHands(own.ToArray());
+            EditorUtility.SetDirty(appearance);
             Set(root.GetComponent<PlayerIdentity>(), "tintedRenderers", accents);
             Set(root.GetComponent<PlayerCameraRig>(), "hideForOwner", bodies.Concat(accents));
         }
@@ -92,12 +81,14 @@ namespace SomethingWaits.DebugTools.Editor
         {
             string path = $"{Folder}/{name}/CH_{name}.fbx";
             var i = AssetImporter.GetAtPath(path) as ModelImporter ?? throw new InvalidOperationException("Falta " + path);
-            if (i.materialImportMode != ModelImporterMaterialImportMode.None || !i.bakeAxisConversion || !i.isReadable)
+            if (i.materialImportMode != ModelImporterMaterialImportMode.None || !i.bakeAxisConversion || !i.isReadable || !i.importBlendShapes)
             {
                 i.globalScale = 1f;
                 i.useFileUnits = true;
                 i.bakeAxisConversion = true;
-                i.importCameras = i.importLights = i.importBlendShapes = i.addCollider = false;
+                i.importCameras = i.importLights = i.addCollider = false;
+                i.importBlendShapes = true; // ojos y párpados, solo en el modelo detallado
+                i.importBlendShapeNormals = ModelImporterNormals.None;
                 i.importNormals = ModelImporterNormals.Import;
                 i.importTangents = ModelImporterTangents.CalculateMikk;
                 i.isReadable = true; // las pruebas revisan la malla
@@ -149,10 +140,11 @@ namespace SomethingWaits.DebugTools.Editor
             m.SetColor("_BaseColor", Color.white);
             if (zone == "Pelo")
             {
+                m.shader = Shader.Find("SOMETHING WAITS/Character Hair");
                 m.SetFloat("_AlphaClip", 1f);
+                m.SetFloat("_Shine", 0.5f);
                 m.SetFloat("_Cutoff", 0.4f);
                 m.SetFloat("_Cull", (float)CullMode.Off);
-                m.SetFloat("_Smoothness", 0.32f);
                 m.EnableKeyword("_ALPHATEST_ON");
                 m.SetOverrideTag("RenderType", "TransparentCutout");
                 m.renderQueue = (int)RenderQueue.AlphaTest;
@@ -169,23 +161,6 @@ namespace SomethingWaits.DebugTools.Editor
             m.EnableKeyword("_NORMALMAP");
             m.EnableKeyword("_METALLICSPECGLOSSMAP");
             m.EnableKeyword("_OCCLUSIONMAP");
-            return m;
-        }
-
-        private static Material Arm(string name, Color color, float smoothness)
-        {
-            string folder = Folder + "/PrimeraPersona";
-            if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder(Folder, "PrimeraPersona");
-            var m = Asset($"{folder}/M_FP_{name}.mat");
-            m.SetColor("_BaseColor", color);
-            m.SetFloat("_Smoothness", smoothness);
-            if (name.EndsWith("_Manga", StringComparison.Ordinal) && !(name.StartsWith("Medico") || name.StartsWith("Logistica"))) // la piel va lisa
-            {
-                m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Project/Art/Textures/Lab/fabric_normal.png"));
-                m.SetTextureScale("_BaseMap", Vector2.one * 5f); // la escala del color manda también en el relieve
-                m.SetFloat("_BumpScale", 0.4f);
-                m.EnableKeyword("_NORMALMAP");
-            }
             return m;
         }
 
@@ -228,11 +203,20 @@ namespace SomethingWaits.DebugTools.Editor
             s.RestPose = s.Real.Select(t => root.transform.InverseTransformPoint(t.position)).ToArray();
             s.Offset = s.Real.Select(t => Quaternion.Inverse(root.transform.rotation) * t.rotation).ToArray();
 
+            string motions = $"{Folder}/{name}/Movimientos_{name}.bytes";
+            AssetDatabase.ImportAsset(motions, ImportAssetOptions.ForceSynchronousImport);
+            s.Motion = AssetDatabase.LoadAssetAtPath<TextAsset>(motions);
+            if (s.Motion == null) throw new InvalidOperationException("Faltan los movimientos: " + motions);
+            s.Toes = new[] { Bone("LeftToes"), Bone("RightToes") };
+            s.ToeRest = new[] { Quaternion.Inverse(Bone("LeftFoot").rotation) * Bone("LeftToes").rotation, Quaternion.Inverse(Bone("RightFoot").rotation) * Bone("RightToes").rotation };
+
+            s.Gears = Gears(name, s, root.transform);
+            root.AddComponent<CharacterFace>();
             var skins = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             foreach (var r in skins)
             {
                 bool accent = r.name == "Accent";
-                r.sharedMaterials = accent ? new[] { Band() } : Materials(name, r.sharedMesh.subMeshCount);
+                r.sharedMaterials = accent ? new[] { Band() } : Materials(name, r.sharedMesh, near: r.name != "Body_LOD2");
                 r.shadowCastingMode = accent ? ShadowCastingMode.Off : ShadowCastingMode.On;
                 r.updateWhenOffscreen = false;
                 r.rootBone = s.Real[0];
@@ -250,9 +234,64 @@ namespace SomethingWaits.DebugTools.Editor
             return s;
         }
 
-        /// <summary>Mismo orden que al exportar: ropa, cabeza y, si lo lleva, pelo suelto.</summary>
-        private static Material[] Materials(string name, int count) =>
-            new[] { "Ropa", "Cabeza", "Pelo" }.Take(count).Select(z => Zone(name, z)).ToArray();
+        /// <summary>
+        /// El equipo rígido de los costados: trozos sueltos de la malla que siguen enteros a la cadera o a un muslo.
+        /// Se mide con la pose de reposo, en los ejes del cuerpo.
+        /// </summary>
+        private static CharacterSkeleton.Gear[] Gears(string name, CharacterSkeleton s, Transform root)
+        {
+            var skin = s.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "Body_LOD0");
+            var mesh = skin.sharedMesh;
+            var p = mesh.vertices;
+            var w = mesh.boneWeights;
+            var bind = mesh.bindposes;
+            var parent = Enumerable.Range(0, p.Length).ToArray();
+            int Top(int i) { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; }
+            var first = new Dictionary<Vector3Int, int>(); // las costuras repiten vértices en el mismo sitio
+            for (int i = 0; i < p.Length; i++)
+            {
+                var key = Vector3Int.RoundToInt(bind[w[i].boneIndex0].MultiplyPoint3x4(p[i]) * skin.bones[w[i].boneIndex0].lossyScale.x * 20000f);
+                if (first.TryGetValue(key, out int other)) parent[Top(i)] = Top(other); else first[key] = i;
+            }
+            var tris = mesh.triangles;
+            for (int i = 0; i < tris.Length; i += 3) { parent[Top(tris[i])] = Top(tris[i + 1]); parent[Top(tris[i + 1])] = Top(tris[i + 2]); }
+            var bones = new[] { CharacterBone.Hips, CharacterBone.LeftUpperLeg, CharacterBone.RightUpperLeg }.Select(b => s.Real[(int)b]).ToArray();
+            var gears = new List<CharacterSkeleton.Gear>();
+            foreach (var part in Enumerable.Range(0, p.Length).GroupBy(Top))
+            {
+                var bone = skin.bones[w[part.First()].boneIndex0];
+                if (!bones.Contains(bone) || part.Any(v => w[v].weight0 < 0.98f || skin.bones[w[v].boneIndex0] != bone)) continue;
+                var local = part.Select(v => bind[w[v].boneIndex0].MultiplyPoint3x4(p[v])).ToArray();
+                var box = new Bounds(root.InverseTransformPoint(bone.TransformPoint(local[0])), Vector3.zero);
+                foreach (var q in local) box.Encapsulate(root.InverseTransformPoint(bone.TransformPoint(q)));
+                if (box.size.x > 0.20f || box.size.magnitude < 0.07f || Mathf.Abs(box.center.x) < 0.11f) continue; // cinturones, hebillas y costuras
+                gears.Add(new CharacterSkeleton.Gear { Bone = bone, Center = bone.InverseTransformPoint(root.TransformPoint(box.center)), Half = box.extents, Turn = Quaternion.Inverse(bone.rotation) * root.rotation });
+                Debug.Log($"[Equipo] {name} {bone.name}: centro {box.center.ToString("0.000")}, tamaño {box.size.ToString("0.000")}");
+            }
+            return gears.ToArray();
+        }
+
+        /// <summary>
+        /// Mismo orden que al exportar: ropa, cabeza y, si lo lleva, pelo suelto. De cerca, además, los ojos, las cejas y las gafas:
+        /// se ven igual que la cabeza pero no dan sombra (con la linterna oscurecían toda la cuenca del ojo).
+        /// </summary>
+        private static Material[] Materials(string name, Mesh mesh, bool near)
+        {
+            int count = mesh.subMeshCount;
+            bool hair = count > (near ? 4 : 2); // de cerca hay dos trozos más: ojos y manos
+            var zones = new List<string> { "Ropa", "Cabeza" };
+            if (hair) zones.Add("Pelo");
+            if (near) zones.Add("Manos");
+            var all = zones.Select(z => Zone(name, z)).ToList();
+            if (!near) return all.ToArray();
+            string path = $"{Folder}/{name}/M_{name}_Ojos.mat";
+            var eyes = Asset(path);
+            eyes.shader = Shader.Find("SOMETHING WAITS/Character Eyes");
+            eyes.CopyPropertiesFromMaterial(all[1]);
+            // Unity ordena los trozos por su primera cara, no por el orden de Blender: los ojos son siempre el más pequeño.
+            all.Insert(Enumerable.Range(0, count).OrderBy(i => mesh.GetIndexCount(i)).First(), eyes);
+            return all.ToArray();
+        }
 
         /// <summary>Ejes de los dedos, para la mano relajada y cerrada, y orientación de la palma.</summary>
         private static CharacterSkeleton.Finger[] Fingers(CharacterSkeleton s, Func<string, Transform> bone)
@@ -262,24 +301,25 @@ namespace SomethingWaits.DebugTools.Editor
             {
                 string side = h == 0 ? "Left" : "Right";
                 var hand = bone(side + "Hand");
-                Vector3 knuckle = bone(side + "Fingers1").position;
+                Vector3 knuckle = (bone(side + "Fingers1").position + bone(side + "Ring1").position) * 0.5f;
                 Vector3 along = (knuckle - hand.position).normalized;
                 Vector3 toThumb = Vector3.ProjectOnPlane(bone(side + "Index1").position - knuckle, along).normalized;
                 Vector3 palm = Vector3.Cross(along, toThumb).normalized;
                 if (palm.y > 0f) palm = -palm;
                 s.PalmNormal[h] = Quaternion.Inverse(hand.rotation) * palm;
                 s.FingerDirection[h] = Quaternion.Inverse(hand.rotation) * along;
-                foreach (string f in new[] { "Thumb", "Index", "Fingers" })
+                foreach (string f in new[] { "Thumb", "Index", "Fingers", "Ring", "Pinky" })
                     for (int j = 1; j <= 3; j++)
                     {
                         var b = bone(side + f + j);
                         bool thumb = f == "Thumb";
-                        Vector3 pointing = thumb ? (bone(side + "Thumb3").position - bone(side + "Thumb1").position).normalized : along;
+                        Vector3 pointing = (bone(side + f + 3).position - bone(side + f + 1).position).normalized; // cada dedo dobla en su propia dirección
                         Vector3 axis = Vector3.Cross(pointing, thumb ? (palm - toThumb * 0.9f).normalized : palm).normalized;
                         fingers.Add(new CharacterSkeleton.Finger
                         {
                             Bone = b, Rest = b.localRotation, Axis = Quaternion.Inverse(b.rotation) * axis,
-                            Relaxed = thumb ? 6f : 14f, Closed = thumb ? 34f : j == 1 ? 58f : 64f, Right = h == 1,
+                            Relaxed = thumb ? 6f : f == "Index" ? 11f : f == "Fingers" ? 15f : f == "Ring" ? 18f : 21f, // en reposo, del índice al meñique cada vez más doblados
+                            Closed = thumb ? 34f : j == 1 ? 58f : 64f, Right = h == 1,
                         });
                     }
             }

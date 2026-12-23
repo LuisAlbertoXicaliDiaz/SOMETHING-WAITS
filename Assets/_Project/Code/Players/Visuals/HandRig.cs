@@ -7,7 +7,9 @@ namespace SomethingWaits.Players
     /// <summary>
     /// Soporte de la linterna delante de la cámara. Se retrae ante las paredes (para que la luz no las atraviese),
     /// se balancea al andar y baja al cambiar la batería. El propietario ve además su guante y antebrazo.
-    /// Es igual en todos los equipos: la mano del personaje va a <see cref="Grip"/>.
+    /// La mano del cuerpo no va ahí, sino a <see cref="Body"/>: visto desde fuera, el brazo se lleva bajo y con el codo doblado, no
+    /// estirado a la altura de los ojos. Los demás ven la linterna en ese sitio; quien la lleva solo la ve así en el espejo.
+    /// La luz que cuenta para el juego (la que notan las criaturas) no se mueve de donde estaba.
     /// </summary>
     [DefaultExecutionOrder(50)]
     public sealed class HandRig : NetworkBehaviour
@@ -24,7 +26,9 @@ namespace SomethingWaits.Players
         [SerializeField] private float clearance = 0.85f;
 
         /// <summary>Visto desde fuera no se retrae más: con más, la linterna entra en el cuerpo y el brazo se pliega sobre sí mismo.</summary>
-        private const float BodyRetract = 0.24f;
+        private const float BodyRetract = 0.16f;
+        /// <summary>Lo mínimo que se estira el brazo de la linterna: al 76 % el codo queda abierto unos 99°.</summary>
+        public const float ArmOpen = 0.76f;
 
         private Vector3 lastPosition;
         private float speed;
@@ -35,22 +39,95 @@ namespace SomethingWaits.Players
         private const float TorchStowSeconds = 0.18f;
         private Vector2 lag;
         private Vector3 kick, kickVelocity; // muelle: frenazos, giros y pisadas fuertes
-        private float lastSpeed;
+        private float lastSpeed, eyes, eyesSpeed;
         private Quaternion lastLook;
         private IHeldItem held;
         private CharacterAnimator body;
 
         public Transform Pivot => pivot;
         public Transform Grip => grip;
+
+        /// <summary>Dónde lleva el soporte el cuerpo visto desde fuera.</summary>
+        public Pose Body { get; private set; }
+        /// <summary>Muñeca derecha del cuerpo y eje de la linterna a la altura de la mano.</summary>
+        public Vector3 BodyGrip => At(grip.localPosition);
+        public Vector3 BodyTorch => At(new Vector3(0f, 0f, grip.localPosition.z));
+        private Vector3 At(Vector3 local) => Body.position + Body.rotation * local;
+
+        /// <summary>Pasa un punto de lo que se lleva en las manos (el objeto de la izquierda) a donde lo lleva el cuerpo.</summary>
+        public Vector3 ToBody(Vector3 world)
+        {
+            if (outside) return world;
+            Vector3 hang = item != null ? item.position : world;
+            return At(rig.InverseTransformPoint(hang)) + transform.rotation * ItemLift + ToBody(Quaternion.identity) * (world - hang);
+        }
+        public Quaternion ToBody(Quaternion world) => outside ? world : Turned * Body.rotation * Quaternion.Inverse(rig.rotation) * world;
+
+        /// <summary>
+        /// El cuerpo lleva el objeto de la izquierda algo más alto y más cerca que la vista propia: así el codo se dobla
+        /// junto al costado y el antebrazo sale hacia delante, en vez de colgar casi estirado.
+        /// </summary>
+        private static readonly Vector3 ItemLift = new Vector3(0f, 0.05f, -0.03f);
+        /// <summary>Y lo gira, en los ejes del cuerpo, para que la mano siga al antebrazo y la muñeca no se quiebre. Lo pone CharacterSkeleton.</summary>
+        public Quaternion ItemTurn { get; set; } = Quaternion.identity;
+        private Quaternion Turned => transform.rotation * ItemTurn * Quaternion.Inverse(transform.rotation);
+        private Quaternion itemSeenTurn, itemOutsideTurn;
+        private Transform item;      // de dónde cuelga el objeto
+        private Vector3 itemSeen, itemOutside;
+
+        private bool outside;   // el soporte está ahora mismo donde lo lleva el cuerpo
+        private Pose seen;      // y dónde estaba antes de llevarlo ahí
+        private Transform glow; // cristal, haz dibujado y halo: van con la linterna, no con la luz
+        private Vector3 beamRest;
+        private Vector3 carry = new Vector3(0.20f, -0.43f, 0.37f);
+
+        /// <summary>Lo propio de cada personaje: dónde lleva la linterna, respecto a los ojos y sin contar la inclinación.</summary>
+        public void SetCarry(Vector3 at) => carry = at;
+
+        /// <summary>Para el espejo: coloca lo que se lleva en las manos como lo ven los demás, y lo devuelve.</summary>
+        public void ShowOutside(bool on)
+        {
+            if (on == outside) return;
+            if (item == null && held?.ItemGrip != null) item = held.ItemGrip.parent;
+            var beam = flashlight.Beam.transform;
+            if (on) seen = new Pose(rig.position, rig.rotation);
+            Pose light = new Pose(seen.position + seen.rotation * beamRest, seen.rotation);
+            Pose to = on ? Body : seen;
+            rig.SetPositionAndRotation(to.position, to.rotation);
+            if (item != null)
+            {
+                if (on)
+                {
+                    itemSeen = item.localPosition;
+                    item.position += transform.rotation * ItemLift;
+                    itemOutside = item.localPosition;
+                    itemSeenTurn = item.localRotation;
+                    item.rotation = Turned * item.rotation;
+                    itemOutsideTurn = item.localRotation;
+                }
+                else if (item.localPosition == itemOutside && item.localRotation == itemOutsideTurn) item.SetLocalPositionAndRotation(itemSeen, itemSeenTurn); // si no, la mano ya se ha vuelto a colocar
+            }
+            beam.SetPositionAndRotation(light.position, light.rotation);
+            if (glow != null) glow.SetPositionAndRotation(to.position + to.rotation * beamRest, to.rotation);
+            if (on) bounce.enabled = false; // en el espejo quedaría pegada a la cara
+            else bounce.enabled = flashlight.Beam.enabled && IsOwner;
+            outside = on;
+        }
         /// <summary>La linterna se ve en la mano derecha.</summary>
         public bool ShowsTorch { get; private set; }
         /// <summary>Muñeca del objeto de la mano izquierda, o null si va vacía.</summary>
         public Transform ItemGrip => held != null && held.ShowsItem ? held.ItemGrip : null;
 
+        /// <summary>Nombre de lo que lleva en la izquierda, o null.</summary>
+        public string ItemName => held?.ShownName;
+
         private void Awake()
         {
             held = GetComponent<IHeldItem>();
             body = GetComponent<CharacterAnimator>();
+            beamRest = flashlight.Beam.transform.localPosition;
+            glow = flashlight.Beam.transform.Find("Glow");
+            Body = new Pose(rig.position, rig.rotation);
         }
 
         public override void OnNetworkSpawn()
@@ -65,6 +142,7 @@ namespace SomethingWaits.Players
         {
             float dt = Time.deltaTime;
             if (!IsSpawned || dt <= 0f) return;
+            ShowOutside(false);
 
             // Guardada si se ha elegido otra cosa y no se está usando: encendida o cambiando la batería, sigue en la mano.
             bool equipped = flashlight.IsEquipped && (held == null || held.EquipmentSelected || flashlight.IsOn || flashlight.IsRecharging);
@@ -79,7 +157,7 @@ namespace SomethingWaits.Players
             bool arm = torchShown && IsOwner && !(TryGetComponent(out PlayerVitals vitals) && vitals.IsDowned);
             if (firstPersonArm.activeSelf != arm) firstPersonArm.SetActive(arm);
 
-            bounce.enabled = flashlight.Beam.enabled;
+            bounce.enabled = flashlight.Beam.enabled && IsOwner; // es para el brazo que ve su dueño
 
             Vector3 delta = transform.position - lastPosition;
             lastPosition = transform.position;
@@ -112,7 +190,9 @@ namespace SomethingWaits.Players
             float breath = Mathf.Sin(Time.time * 1.6f) * 0.0035f, running = Mathf.InverseLerp(3.6f, 5f, speed);
 
             float amount = Mathf.Clamp01(speed / 3.2f) * 0.011f;
-            Vector3 offset = new Vector3(Mathf.Sin(bobTime) * amount - lag.x, -Mathf.Abs(Mathf.Cos(bobTime)) * amount + lag.y, -(IsOwner ? retract : Mathf.Min(retract, BodyRetract)));
+            Vector3 offset = new Vector3(Mathf.Sin(bobTime) * amount - lag.x, -Mathf.Abs(Mathf.Cos(bobTime)) * amount + lag.y, -(IsOwner ? retract * 0.55f : Mathf.Min(retract, BodyRetract)));
+            // La mano propia, pegada a una pared, baja y sale de la vista: si solo retrocede, lo que lleva acaba metido en la cámara.
+            if (IsOwner) offset += new Vector3(0f, -0.17f, 0f) * Mathf.SmoothStep(0f, 1f, retract / 0.5f);
             // Sin sitio delante, la mano ajena baja hacia el costado en vez de quedar pegada al hombro.
             if (!IsOwner) offset += new Vector3(0.07f, -0.20f, 0f) * Mathf.Clamp01(retract / BodyRetract);
             // Mirando hacia abajo, la mano ajena se adelanta: si no, la linterna quedaría dentro del cuerpo.
@@ -120,7 +200,25 @@ namespace SomethingWaits.Players
             float stowed = 1f - Mathf.SmoothStep(0f, 1f, torchUp);
             rig.localPosition = holdPosition + offset + kick + new Vector3(0.015f * running, breath - 0.03f * running, -0.03f * running) + new Vector3(-0.08f, -0.06f, -0.06f) * down + new Vector3(0.03f, -0.22f, -0.08f) * stowed;
             rig.localRotation = Quaternion.Euler(Mathf.Sin(bobTime * 2f) * amount * 30f + 38f * down + breath * 180f + 3f * running + 35f * stowed, -30f * down + lag.x * 120f, kick.x * 260f - 5f * running * Mathf.Sin(bobTime));
-            if (!IsOwner) KeepArmOpen();
+            PlaceBody(down, stowed, running, breath);
+            if (!IsOwner) ShowOutside(true);
+        }
+
+        /// <summary>Mano a la altura del ombligo, codo caído y linterna hacia donde se mira. Sube y baja con la mirada, pero no gira con ella: así nunca entra en el cuerpo.</summary>
+        private void PlaceBody(float down, float stowed, float running, float breath)
+        {
+            float up = pivot.forward.y, crouched = Mathf.InverseLerp(1.6f, 1.05f, eyes > 0f ? eyes : pivot.localPosition.y), near = Mathf.Min(retract, BodyRetract);
+            float swing = body != null ? body.ArmSwing : 0f; // acompasado con los pasos del cuerpo
+            Vector3 at = carry + new Vector3(0f, 0.12f, 0.07f) * crouched;
+            at.y += up > 0f ? 0.20f * up : 0.06f * up;
+            at.z += up > 0f ? -0.06f * up : 0.05f * -up;
+            at += new Vector3(0.05f * near / BodyRetract, -0.14f * near / BodyRetract, -near); // sin sitio delante, baja hacia el costado
+            at += new Vector3(0.008f * swing, 0.010f * Mathf.Abs(swing) + breath, swing * Mathf.Lerp(0.018f, 0.055f, running)) + new Vector3(0f, 0.05f, -0.07f) * running;
+            at += new Vector3(-0.07f, 0.03f, -0.04f) * down + new Vector3(0.03f, -0.20f, -0.14f) * stowed + kick;
+            // Los ojos de los demás cambian de altura de golpe al agacharse; el brazo, no.
+            eyes = eyes <= 0f ? pivot.localPosition.y : Mathf.SmoothDamp(eyes, pivot.localPosition.y, ref eyesSpeed, 0.09f);
+            Body = new Pose(pivot.position + transform.up * (eyes - pivot.localPosition.y) + transform.rotation * at, rig.rotation);
+            KeepArmOpen();
         }
 
         /// <summary>
@@ -133,12 +231,12 @@ namespace SomethingWaits.Players
             Vector3 shoulder = body.Bone(CharacterBone.RightUpperArm).position, elbow = body.Bone(CharacterBone.RightLowerArm).position;
             float reach = Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, body.Bone(CharacterBone.RightHand).position);
             if (reach < 0.2f) return;
-            Vector3 s = transform.InverseTransformPoint(shoulder), g = transform.InverseTransformPoint(grip.position);
-            float need = reach * 0.80f; // con el brazo al 80 % el codo queda abierto (unos 105°)
+            Vector3 s = transform.InverseTransformPoint(shoulder), g = transform.InverseTransformPoint(BodyGrip);
+            float need = reach * ArmOpen;
             Vector2 flat = new Vector2(g.x - s.x, g.z - s.z);
             if ((g - s).magnitude >= need || flat.magnitude >= need) return;
             float y = s.y - Mathf.Sqrt(need * need - flat.sqrMagnitude);
-            if (y < g.y) rig.position += transform.TransformVector(new Vector3(0f, y - g.y, 0f));
+            if (y < g.y) Body = new Pose(Body.position + transform.up * (y - g.y), Body.rotation);
         }
     }
 }

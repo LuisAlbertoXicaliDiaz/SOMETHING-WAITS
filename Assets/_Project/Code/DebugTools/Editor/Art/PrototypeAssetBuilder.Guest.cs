@@ -74,6 +74,7 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(scare, "agent", agent);
                 SetRef(scare, "animator", animator);
                 SetRef(scare, "body", skin);
+                CreatureModels.Dress("Guest", root.transform, true);
                 return PrefabUtility.SaveAsPrefabAsset(root, GuestPrefabPath);
             }
             finally
@@ -104,6 +105,7 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(scare, "agent", agent);
                 SetRef(scare, "animator", animator);
                 SetRef(scare, "body", skin);
+                CreatureModels.Dress("Observer", root.transform, true);
                 return PrefabUtility.SaveAsPrefabAsset(root, ObserverPrefabPath);
             }
             finally

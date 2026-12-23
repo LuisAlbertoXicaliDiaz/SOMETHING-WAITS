@@ -57,15 +57,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 038b5d59e458a87499310f55f5119162, type: 2}
-  - {fileID: 2100000, guid: c4be662cc9ed7384d822a6c9d61f71b9, type: 2}
-  - {fileID: 2100000, guid: e8d566a62e2a31f408dc94a6ee5235ee, type: 2}
-  - {fileID: 2100000, guid: 0c240c7c810db8545993dd8b68fef14f, type: 2}
-  - {fileID: 2100000, guid: ebe00c353e611254ebd1b4ce767890ae, type: 2}
-  - {fileID: 2100000, guid: eb0fe7c4a3522394bbd18eab63ae3d5b, type: 2}
-  - {fileID: 2100000, guid: df227e36a9944df4787e9518088fbfbf, type: 2}
-  - {fileID: 2100000, guid: a72ed9cb20ae0cb488f3c26aff37ef0c, type: 2}
-  - {fileID: 2100000, guid: aca91161d93599a49a4dc3c2de094e0c, type: 2}
+  - {fileID: 2100000, guid: 0dde0100a02a1314994ebb0dad7f2e64, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -92,7 +84,7 @@ SkinnedMeshRenderer:
   m_Quality: 4
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 1
-  m_Mesh: {fileID: -4321203107143834338, guid: b5cefbee21f1c924986211f98b855c92, type: 2}
+  m_Mesh: {fileID: 4300000, guid: 219a680efc83062469c4413b90abd776, type: 2}
   m_Bones:
   - {fileID: 3361622962825424838}
   - {fileID: 4527552512299445830}
@@ -112,11 +104,25 @@ SkinnedMeshRenderer:
   - {fileID: 5100464708277686017}
   - {fileID: 1829285513783418769}
   - {fileID: 1435023585918551842}
+  - {fileID: 8537056435050818526}
+  - {fileID: 355032291722067172}
+  - {fileID: 1540101280006676892}
+  - {fileID: 8662300314674106982}
+  - {fileID: 3669821973797507937}
+  - {fileID: 6640571082549037128}
+  - {fileID: 5618557173211543700}
+  - {fileID: 7190650991187033487}
+  - {fileID: 5030391542510361037}
+  - {fileID: 7966385344825593518}
+  - {fileID: 3447749155986711270}
+  - {fileID: 4363078426931653459}
+  - {fileID: 1149356413462545359}
+  - {fileID: 8798561447124201331}
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 3361622962825424838}
   m_AABB:
-    m_Center: {x: 0, y: 0.1, z: 0}
-    m_Extent: {x: 2, y: 2, z: 2}
+    m_Center: {x: 0.0020403266, y: 0.123048425, z: 0.24242929}
+    m_Extent: {x: 1.2067268, y: 1.8800211, z: 1.1021376}
   m_DirtyAABB: 0
 --- !u!1 &878621780397958903
 GameObject:
@@ -143,10 +149,12 @@ Transform:
   m_GameObject: {fileID: 878621780397958903}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.05250001, z: 0.041999996}
+  m_LocalPosition: {x: -0.0000035470948, y: -0.052510858, z: 0.04203233}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 3669821973797507937}
+  - {fileID: 5030391542510361037}
   m_Father: {fileID: 8909559237372734577}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &888422442397981360
@@ -158,6 +166,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3726324199962104301}
+  - component: {fileID: 6102258584165783952}
   m_Layer: 0
   m_Name: Model
   m_TagString: Untagged
@@ -181,6 +190,126 @@ Transform:
   - {fileID: 3361622962825424838}
   - {fileID: 3754002067948877771}
   m_Father: {fileID: 4644894250797436358}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6102258584165783952
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 888422442397981360}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dbac17fdf2e6be140a761b13737faf81, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SomethingWaits.Creatures.Core::SomethingWaits.Creatures.Core.CreatureDangle
+  strands:
+  - Bones:
+    - {fileID: 8537056435050818526}
+    - {fileID: 355032291722067172}
+    Tip: {x: 0.0068070665, y: -0.10809398, z: 0.000043213367}
+    Stiff: 0.012
+    Limit: 110
+  - Bones:
+    - {fileID: 1540101280006676892}
+    - {fileID: 8662300314674106982}
+    Tip: {x: -0.0007020384, y: -0.15212274, z: 0.0016027093}
+    Stiff: 0.012
+    Limit: 110
+  - Bones:
+    - {fileID: 3669821973797507937}
+    - {fileID: 6640571082549037128}
+    Tip: {x: 0.00048036873, y: -0.09394407, z: 0.0031238198}
+    Stiff: 0.012
+    Limit: 110
+  - Bones:
+    - {fileID: 5618557173211543700}
+    - {fileID: 7190650991187033487}
+    Tip: {x: 0.006248176, y: -0.09512246, z: -0.00044691563}
+    Stiff: 0.012
+    Limit: 110
+  - Bones:
+    - {fileID: 5030391542510361037}
+    - {fileID: 7966385344825593518}
+    Tip: {x: 0.005827129, y: -0.117319465, z: 0.0049884915}
+    Stiff: 0.012
+    Limit: 110
+  - Bones:
+    - {fileID: 3447749155986711270}
+    - {fileID: 4363078426931653459}
+    Tip: {x: 0.004589554, y: -0.044242382, z: -0.0023637414}
+    Stiff: 0.012
+    Limit: 110
+  - Bones:
+    - {fileID: 1149356413462545359}
+    - {fileID: 8798561447124201331}
+    Tip: {x: 0.0058678985, y: -0.11431718, z: 0.00026500225}
+    Stiff: 0.012
+    Limit: 110
+  skin: {fileID: 9002024798870307883}
+--- !u!1 &898277825683948259
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1149356413462545359}
+  m_Layer: 0
+  m_Name: Colgante_sangre_6_0
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1149356413462545359
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 898277825683948259}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.02731668, y: -0.19522178, z: 0.22911736}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 8798561447124201331}
+  m_Father: {fileID: 8909559237372734577}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1291128689733453510
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8537056435050818526}
+  m_Layer: 0
+  m_Name: Colgante_sangre_0_0
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8537056435050818526
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1291128689733453510}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.03973295, y: -0.1759193, z: 0.19687396}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 355032291722067172}
+  m_Father: {fileID: 8909559237372734577}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1366130445889949033
 GameObject:
@@ -588,11 +717,42 @@ Transform:
   m_GameObject: {fileID: 1483850659411068330}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.029999986, y: -0.3, z: -0.29000002}
+  m_LocalPosition: {x: 0.030001462, y: -0.29999882, z: -0.28999925}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1829285513783418769}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1626181760528453488
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6640571082549037128}
+  m_Layer: 0
+  m_Name: Colgante_sangre_2_1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6640571082549037128
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1626181760528453488}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.0056588463, y: -0.093731165, z: 0.0033813715}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3669821973797507937}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1824066813106186567
 GameObject:
@@ -619,12 +779,44 @@ Transform:
   m_GameObject: {fileID: 1824066813106186567}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.16999999, y: -0.38, z: -0.05}
+  m_LocalPosition: {x: 0.16999628, y: -0.38000154, z: -0.049996797}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2442056611916302641}
   m_Father: {fileID: 7147798088799160569}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2132264830121673696
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1540101280006676892}
+  m_Layer: 0
+  m_Name: Colgante_sangre_1_0
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1540101280006676892
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2132264830121673696}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.03701911, y: -0.10958278, z: 0.16080451}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 8662300314674106982}
+  m_Father: {fileID: 8909559237372734577}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2172651031022252447
 GameObject:
@@ -651,7 +843,7 @@ Transform:
   m_GameObject: {fileID: 2172651031022252447}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.095, y: -0.35499996, z: 0.11}
+  m_LocalPosition: {x: -0.09970045, y: -0.39850336, z: 0.104932204}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -682,7 +874,7 @@ Transform:
   m_GameObject: {fileID: 2730113337924674532}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.029999986, y: -0.3, z: -0.29000002}
+  m_LocalPosition: {x: -0.030002281, y: -0.3000006, z: -0.28999934}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -713,7 +905,7 @@ Transform:
   m_GameObject: {fileID: 2771146936493850909}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.095, y: -0.03000009, z: 0.009999998}
+  m_LocalPosition: {x: 0.09499576, y: -0.029936671, z: 0.01001149}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -745,7 +937,7 @@ Transform:
   m_GameObject: {fileID: 2871657030884166600}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.215, y: 0.13499999, z: 0.010000002}
+  m_LocalPosition: {x: -0.214955, y: 0.13461983, z: 0.009852868}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -777,7 +969,7 @@ Transform:
   m_GameObject: {fileID: 3223148975365996423}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.095, y: -0.03000009, z: 0.009999998}
+  m_LocalPosition: {x: -0.09500375, y: -0.029931664, z: 0.01001019}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -809,7 +1001,7 @@ Transform:
   m_GameObject: {fileID: 3605202473206120104}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.24000001, z: 0.04}
+  m_LocalPosition: {x: -0.0001383205, y: 0.23984718, z: 0.04113432}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -843,12 +1035,44 @@ Transform:
   m_GameObject: {fileID: 3689454870180952942}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.19999993, z: -0.010000002}
+  m_LocalPosition: {x: 0.0000071861064, y: 0.20038068, z: -0.0102278255}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4666952169737139461}
   m_Father: {fileID: 3361622962825424838}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &3796342984534135097
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3447749155986711270}
+  m_Layer: 0
+  m_Name: Colgante_sangre_5_0
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3447749155986711270
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3796342984534135097}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.035649322, y: -0.12311852, z: 0.1925506}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 4363078426931653459}
+  m_Father: {fileID: 8909559237372734577}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &3873446038191421213
 GameObject:
@@ -875,7 +1099,7 @@ Transform:
   m_GameObject: {fileID: 3873446038191421213}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.16999999, y: -0.38, z: -0.05}
+  m_LocalPosition: {x: -0.16999486, y: -0.38000083, z: -0.049997512}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -909,11 +1133,16 @@ Transform:
   m_GameObject: {fileID: 4213221370138248047}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.21000004, z: 0.3}
+  m_LocalPosition: {x: 0.000019861975, y: 0.21020961, z: 0.2997332}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 6327419052352490173}
+  - {fileID: 1540101280006676892}
+  - {fileID: 8537056435050818526}
+  - {fileID: 5618557173211543700}
+  - {fileID: 3447749155986711270}
+  - {fileID: 1149356413462545359}
   m_Father: {fileID: 3126901349672691649}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!82 &1194082443975767406
@@ -1110,6 +1339,68 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!1 &4302018860930408223
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7190650991187033487}
+  m_Layer: 0
+  m_Name: Colgante_sangre_3_1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7190650991187033487
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4302018860930408223}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.0029495396, y: -0.09546101, z: -0.00033575296}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5618557173211543700}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &4509862486124546722
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8798561447124201331}
+  m_Layer: 0
+  m_Name: Colgante_sangre_6_1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8798561447124201331
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4509862486124546722}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.0029632524, y: -0.114418745, z: 0.00043708086}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1149356413462545359}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &4694134290608143606
 GameObject:
   m_ObjectHideFlags: 0
@@ -1135,11 +1426,43 @@ Transform:
   m_GameObject: {fileID: 4694134290608143606}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.095, y: -0.35499996, z: 0.11}
+  m_LocalPosition: {x: 0.099700436, y: -0.39850354, z: 0.10493211}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 6496303916961372803}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &6461885043162845389
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5618557173211543700}
+  m_Layer: 0
+  m_Name: Colgante_sangre_3_0
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5618557173211543700
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6461885043162845389}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.033426892, y: -0.1705463, z: 0.20282105}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 7190650991187033487}
+  m_Father: {fileID: 8909559237372734577}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6608748727773648770
 GameObject:
@@ -1166,12 +1489,43 @@ Transform:
   m_GameObject: {fileID: 6608748727773648770}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.07000001, y: -0.38999993, z: 0.24000001}
+  m_LocalPosition: {x: -0.07000206, y: -0.39000124, z: 0.23999998}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 7127162557115481188}
   m_Father: {fileID: 4065533704113526944}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &6727619503853401592
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7966385344825593518}
+  m_Layer: 0
+  m_Name: Colgante_sangre_4_1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7966385344825593518
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6727619503853401592}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.005095139, y: -0.11733186, z: 0.0051801205}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5030391542510361037}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6820877824490449153
 GameObject:
@@ -1198,7 +1552,7 @@ Transform:
   m_GameObject: {fileID: 6820877824490449153}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.08, z: -0.06}
+  m_LocalPosition: {x: -5.0108724e-14, y: 1.08, z: -0.06}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1232,12 +1586,75 @@ Transform:
   m_GameObject: {fileID: 7212386384936469280}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.24000001, z: 0.07}
+  m_LocalPosition: {x: 0.0000007943163, y: 0.23920846, z: 0.07079736}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 8909559237372734577}
   m_Father: {fileID: 4666952169737139461}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &7302113909042707909
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3669821973797507937}
+  m_Layer: 0
+  m_Name: Colgante_sangre_2_0
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3669821973797507937
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7302113909042707909}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.023962177, y: -0.20292032, z: 0.18059266}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 6640571082549037128}
+  m_Father: {fileID: 6327419052352490173}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &7466363600028038881
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 355032291722067172}
+  m_Layer: 0
+  m_Name: Colgante_sangre_0_1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &355032291722067172
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7466363600028038881}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.0048640594, y: -0.10815942, z: 0.0002246499}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8537056435050818526}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7503054872390227079
 GameObject:
@@ -1270,6 +1687,37 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4644894250797436358}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &7769402482623614974
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4363078426931653459}
+  m_Layer: 0
+  m_Name: Colgante_sangre_5_1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4363078426931653459
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7769402482623614974}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.0047579575, y: -0.04458642, z: -0.0022539496}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3447749155986711270}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7942603557944157387
 GameObject:
   m_ObjectHideFlags: 0
@@ -1295,12 +1743,43 @@ Transform:
   m_GameObject: {fileID: 7942603557944157387}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.215, y: 0.13499999, z: 0.010000002}
+  m_LocalPosition: {x: 0.21503948, y: 0.1347326, z: 0.009957392}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 6496303916961372803}
   m_Father: {fileID: 4666952169737139461}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &8629164900889892825
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8662300314674106982}
+  m_Layer: 0
+  m_Name: Colgante_sangre_1_1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8662300314674106982
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8629164900889892825}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.00660651, y: -0.15184033, z: 0.0018737316}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1540101280006676892}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &8651036702053410366
 GameObject:
@@ -1327,10 +1806,42 @@ Transform:
   m_GameObject: {fileID: 8651036702053410366}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.07000001, y: -0.38999993, z: 0.24000001}
+  m_LocalPosition: {x: 0.070001476, y: -0.39000136, z: 0.24000019}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1435023585918551842}
   m_Father: {fileID: 5100464708277686017}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &9061668046516153556
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5030391542510361037}
+  m_Layer: 0
+  m_Name: Colgante_sangre_4_0
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5030391542510361037
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9061668046516153556}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.029109024, y: -0.14997375, z: 0.13363722}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 7966385344825593518}
+  m_Father: {fileID: 6327419052352490173}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}

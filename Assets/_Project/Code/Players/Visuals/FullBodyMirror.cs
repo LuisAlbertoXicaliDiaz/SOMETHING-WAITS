@@ -25,8 +25,13 @@ namespace SomethingWaits.Players
         private Renderer pane;
         private Mesh mesh;
         private Material material;
+        private MaterialPropertyBlock apart;
         private RenderTexture target;
         private PlayerCameraRig rig;
+        private HandRig hands;
+        private PlayerFlashlight torch;
+        private Light returned, lamp;
+        private float lampFull;
 
         private void Awake()
         {
@@ -47,6 +52,8 @@ namespace SomethingWaits.Players
             pane = go.AddComponent<MeshRenderer>();
             pane.sharedMaterial = material;
             pane.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            apart = new MaterialPropertyBlock();
+            apart.SetFloat("_VistoEnElEspejo", 1f);
 
             var eye = new GameObject("Reflejo");
             eye.transform.SetParent(transform, false);
@@ -55,6 +62,18 @@ namespace SomethingWaits.Players
             cam.useOcclusionCulling = false; // mira desde detrás de la pared: la oclusión estática taparía toda la sala
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Color.black;
+
+            lamp = GetComponentInChildren<Light>(true); // la que ilumina a quien se mira
+            if (lamp != null) lampFull = lamp.intensity;
+
+            // Un espejo devuelve la luz de la linterna a quien la lleva; sin esto la cara queda a oscuras y solo brillan los bordes.
+            var bounce = new GameObject("Luz devuelta");
+            bounce.transform.SetParent(transform, false);
+            returned = bounce.AddComponent<Light>();
+            returned.type = LightType.Point;
+            returned.range = 6f;
+            returned.shadows = LightShadows.None;
+            returned.enabled = false;
         }
 
         private void OnDestroy()
@@ -75,6 +94,12 @@ namespace SomethingWaits.Players
                 if (eye.z > 0.12f && eye.z < distance) light = Mathf.Clamp01((distance - eye.magnitude) / 1.5f);
             }
             material.SetColor(BaseColor, Color.Lerp(Dark, Tint, light));
+            if (lamp != null)
+            {
+                // Con la lámpara fija, a medio palmo quemaba la cara y los brazos: baja al acercarse y la claridad no cambia.
+                float close = viewer != null ? Vector3.Distance(viewer.transform.position, lamp.transform.position) / LampDistance : 1f;
+                lamp.intensity = lampFull * Mathf.Clamp(close * close, 0.03f, 1f);
+            }
             if (light <= 0f || !GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(viewer), pane.bounds)) return;
             if (EffectsQuality.Level == 0 && (Time.frameCount & 1) == 1) return; // efectos bajos: la mitad de las veces
             Draw(eye);
@@ -88,9 +113,27 @@ namespace SomethingWaits.Players
             if (rig == null || rig.gameObject != player.gameObject)
             {
                 rig = player.GetComponent<PlayerCameraRig>();
+                hands = player.GetComponent<HandRig>();
+                torch = player.GetComponent<PlayerFlashlight>();
             }
             return rig != null && rig.PlayerCamera != null && rig.PlayerCamera.isActiveAndEnabled ? rig.PlayerCamera : null;
         }
+
+        /// <summary>La linterna que da en el cristal vuelve, suave y sin sombras, desde su propio reflejo. Solo durante este dibujo.</summary>
+        private void LightTheViewer(Vector3 eye)
+        {
+            var beam = torch != null ? torch.Beam : null;
+            if (beam == null || !beam.enabled) return;
+            float facing = Mathf.InverseLerp(0.35f, 0.9f, Vector3.Dot(beam.transform.forward, -transform.forward));
+            if (facing <= 0f) return;
+            returned.transform.localPosition = new Vector3(eye.x + 0.2f, eye.y + 0.12f, -eye.z); // donde se ve la linterna reflejada
+            returned.color = Color.Lerp(beam.color, Color.white, 0.4f);
+            float away = Vector3.Distance(returned.transform.localPosition, eye);
+            returned.intensity = ReturnedLight * facing * away * away; // la misma claridad en la cara, se acerque lo que se acerque
+            returned.enabled = true;
+        }
+
+        private const float ReturnedLight = 0.55f, LampDistance = 1.9f;
 
         /// <summary>Desde el ojo reflejado, con el marco del espejo como ventana: es exactamente lo que devuelve un espejo plano.</summary>
         private void Draw(Vector3 eye)
@@ -99,7 +142,7 @@ namespace SomethingWaits.Players
             if (target == null || target.height != tall)
             {
                 if (target != null) { cam.targetTexture = null; target.Release(); Destroy(target); }
-                target = new RenderTexture(Mathf.RoundToInt(tall * size.x / size.y), tall, 24, RenderTextureFormat.DefaultHDR) { name = "Espejo", antiAliasing = 2 };
+                target = new RenderTexture(Mathf.RoundToInt(tall * size.x / size.y), tall, 24, RenderTextureFormat.DefaultHDR) { name = "Espejo", antiAliasing = EffectsQuality.Level == 0 ? 2 : 4 };
                 cam.targetTexture = target;
                 material.SetTexture(BaseMap, target);
             }
@@ -115,11 +158,23 @@ namespace SomethingWaits.Players
             for (int i = 0; i < own.Length; i++)
             {
                 was[i] = own[i].enabled;
+                // Unity guarda la posición de las mallas rígidas una vez por fotograma, después de este dibujo: sin esto el espejo
+                // enseñaría el brazo y la linterna de primera persona donde los ve su dueño, y no en las manos del cuerpo.
+                // Una malla con propiedades propias queda fuera de esa copia (GPU Resident Drawer).
+                if (own[i] is MeshRenderer && !own[i].HasPropertyBlock()) own[i].SetPropertyBlock(apart);
                 if (own[i] is SkinnedMeshRenderer && own[i].GetComponentInParent<CharacterSkeleton>() != null) own[i].enabled = true;
                 else if (own[i].name.StartsWith("FirstPersonArm", System.StringComparison.Ordinal)) own[i].enabled = false;
             }
+            // La linterna y lo que se lleve van en las manos del cuerpo, no flotando delante de los ojos.
+            if (hands != null) hands.ShowOutside(true);
+            LightTheViewer(eye);
             try { cam.Render(); }
-            finally { for (int i = 0; i < own.Length; i++) if (own[i] != null) own[i].enabled = was[i]; }
+            finally
+            {
+                returned.enabled = false;
+                if (hands != null) hands.ShowOutside(false);
+                for (int i = 0; i < own.Length; i++) if (own[i] != null) own[i].enabled = was[i];
+            }
         }
     }
 }

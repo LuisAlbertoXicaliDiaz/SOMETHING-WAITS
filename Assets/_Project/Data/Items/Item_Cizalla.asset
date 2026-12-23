@@ -19,7 +19,7 @@ MonoBehaviour:
   size: {x: 0.14, y: 0.06, z: 0.62}
   model: {fileID: 9133355986492631322, guid: 745e31f8ef6d2ad45a7d558f0f7f3553, type: 3}
   icon: {fileID: 0}
-  heldPosition: {x: -0.007, y: -0.01, z: 0.06}
+  heldPosition: {x: -0.012, y: -0.04, z: 0.16}
   heldEuler: {x: 0, y: 0, z: -90}
   heldScale: 0.75
   handPosition: {x: 0.04, y: 0.045, z: 0.02}

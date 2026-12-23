@@ -71,3 +71,5 @@ LightingData.asset filter=lfs diff=lfs merge=lfs -text
 
 # Mallas generadas por código (Tools/ y DebugTools/Editor/Art)
 Assets/_Project/Art/Models/*.asset filter=lfs diff=lfs merge=lfs -text
+Assets/_Project/Art/Creatures/**/*.asset filter=lfs diff=lfs merge=lfs -text
+ArtSource/Creatures/**/*.bin filter=lfs diff=lfs merge=lfs -text

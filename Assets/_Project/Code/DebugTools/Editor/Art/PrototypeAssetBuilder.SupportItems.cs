@@ -51,23 +51,16 @@ namespace SomethingWaits.DebugTools.Editor
             var flareMesh = BuildFlareMesh(labelMat);
             var flareFloor = SaveModel(flareMesh, "Model_Bengala", meshes, new Vector3(0f, 0.026f, 0f), Quaternion.Euler(0f, 22f, 90f), 1.0f);
             SetModel(flareItem, flareFloor, null);
-            // Se sujeta por la parte roja, con la punta blanca hacia delante y arriba, lejos de la cara.
-            SetHeld(flareItem, new Vector3(0.01f, 0.055f, 0.04f), new Vector3(36f, 0f, -90f), 0.92f);
-            SetHand(flareItem, new Vector3(0.06f, 0.06f, 0.07f), new Vector3(-8f, 12f, 0f), new Vector3(-28f, 0f, 0f));
 
             // 2. JERINGA DE ADRENALINA (~18 cm: émbolo metálico, cuerpo de vidrio con líquido verde y aguja fina).
             var syringeMesh = BuildSyringeMesh();
             var syringeFloor = SaveModel(syringeMesh, "Model_Jeringa", meshes, new Vector3(0f, 0.020f, 0f), Quaternion.Euler(0f, -18f, 90f), 1.05f);
             SetModel(syringeItem, syringeFloor, null);
-            SetHeld(syringeItem, new Vector3(0f, 0.02f, 0.02f), new Vector3(68f, 0f, -90f), 1.0f);
-            SetHand(syringeItem, new Vector3(0.06f, 0.11f, 0.07f), new Vector3(-12f, 12f, 0f), new Vector3(-22f, 0f, 0f));
 
             // 3. CUÑA PARA PUERTAS (cuña sólida naranja/goma con estrías antideslizantes).
             var wedgeMesh = BuildDoorWedgeMesh();
             var wedgeFloor = SaveModel(wedgeMesh, "Model_Cuna", meshes, Vector3.zero, Quaternion.Euler(0f, 28f, 0f), 1.15f);
             SetModel(doorWedgeItem, wedgeFloor, null);
-            SetHeld(doorWedgeItem, new Vector3(0f, 0.01f, 0.02f), new Vector3(14f, 18f, 0f), 0.92f);
-            SetHand(doorWedgeItem, new Vector3(0.06f, 0.11f, 0.07f), new Vector3(-12f, 16f, 0f), new Vector3(24f, 0f, 0f));
 
             var flarePrefab = BuildFlarePrefab(flareMesh, flareSettings, meshes);
             AssetDatabase.SaveAssetIfDirty(meshes);

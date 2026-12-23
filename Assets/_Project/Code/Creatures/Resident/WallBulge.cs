@@ -1,3 +1,6 @@
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Jobs;
 using UnityEngine;
 
 namespace SomethingWaits.Creatures.Resident
@@ -14,12 +17,13 @@ namespace SomethingWaits.Creatures.Resident
 
         private struct Blob { public Vector2 A, B; public float Radius, Depth; }
 
-        private readonly Blob[] blobs = new Blob[24];
+        private NativeArray<Blob> blobs;
         private int count;
         private Mesh mesh;
-        private Vector3[] vertices;
-        private Vector2[] uvs;
-        private Vector4[] tangents;
+        private NativeArray<Vector3> vertices;
+        private NativeArray<Vector2> uvs;
+        private NativeArray<Vector4> tangents;
+        private NativeArray<float> peaks;
 
         /// <summary>Lo que sobresale el punto más alto (pruebas).</summary>
         public float Peak { get; private set; }
@@ -29,9 +33,11 @@ namespace SomethingWaits.Creatures.Resident
             mesh = new Mesh { name = "Bulto", hideFlags = HideFlags.HideAndDontSave };
             mesh.MarkDynamic();
             int n = (Columns + 1) * (Rows + 1);
-            vertices = new Vector3[n];
-            uvs = new Vector2[n];
-            tangents = new Vector4[n];
+            blobs = new NativeArray<Blob>(24, Allocator.Persistent);
+            vertices = new NativeArray<Vector3>(n, Allocator.Persistent);
+            uvs = new NativeArray<Vector2>(n, Allocator.Persistent);
+            tangents = new NativeArray<Vector4>(n, Allocator.Persistent);
+            peaks = new NativeArray<float>(Rows + 1, Allocator.Persistent);
             var triangles = new int[Columns * Rows * 6];
             for (int y = 0, t = 0; y < Rows; y++)
                 for (int x = 0; x < Columns; x++)
@@ -40,12 +46,21 @@ namespace SomethingWaits.Creatures.Resident
                     triangles[t++] = i; triangles[t++] = i + 1; triangles[t++] = up;
                     triangles[t++] = i + 1; triangles[t++] = up + 1; triangles[t++] = up;
                 }
-            mesh.vertices = vertices;
+            mesh.SetVertices(vertices);
             mesh.triangles = triangles;
             GetComponent<MeshFilter>().sharedMesh = mesh;
         }
 
-        private void OnDestroy() { if (mesh != null) DestroyImmediate(mesh); }
+        private void OnDestroy()
+        {
+            if (mesh == null) return;
+            DestroyImmediate(mesh);
+            blobs.Dispose();
+            vertices.Dispose();
+            uvs.Dispose();
+            tangents.Dispose();
+            peaks.Dispose();
+        }
 
         private void Add(Vector2 a, Vector2 b, float radius, float depth) => blobs[count++] = new Blob { A = a, B = b, Radius = radius, Depth = depth };
 
@@ -80,17 +95,49 @@ namespace SomethingWaits.Creatures.Resident
             float gape = 0.03f + 0.05f * push;
             Vector3 along = wall.Along, tangent = wall.UvAlong.x >= 0f ? along : -along;
             float hand = Mathf.Sign(Vector3.Dot(Vector3.Cross(wall.Out, tangent), Vector3.up) * (wall.UvUp.y >= 0f ? 1f : -1f));
-            for (int y = 0, i = 0; y <= Rows; y++)
+            new Relief
             {
-                float v = Mathf.Lerp(Bottom, Top, y / (float)Rows);
-                for (int x = 0; x <= Columns; x++, i++)
+                Blobs = blobs, Count = count, EyeA = eyeA, EyeB = eyeB, Mouth = mouth, Gape = gape, D = d, Amount = amount, Shift = shift,
+                Point = wall.Point, Along = along, Out = wall.Out, Uv = wall.Uv, UvAlong = wall.UvAlong, UvUp = wall.UvUp,
+                Tangent = new Vector4(tangent.x, tangent.y, tangent.z, hand), Vertices = vertices, Uvs = uvs, Tangents = tangents, Peaks = peaks,
+            }.Schedule(Rows + 1, 8).Complete();
+            foreach (float top in peaks) if (top > Peak) Peak = top;
+            mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uvs);
+            mesh.RecalculateNormals();
+            mesh.SetTangents(tangents);
+            mesh.RecalculateBounds();
+        }
+
+        /// <summary>
+        /// Una fila de la pared por trabajo. Son casi 10.000 puntos por 21 formas en cada fotograma:
+        /// en el hilo principal costaba 14 ms y dejaba la partida a 40 FPS mientras el Residente se movía.
+        /// </summary>
+        [BurstCompile(FloatMode = FloatMode.Fast)]
+        private struct Relief : IJobParallelFor
+        {
+            [ReadOnly] public NativeArray<Blob> Blobs;
+            public int Count;
+            public Vector2 EyeA, EyeB, Mouth, Uv, UvAlong, UvUp;
+            public Vector3 Point, Along, Out;
+            public Vector4 Tangent;
+            public float Gape, D, Amount, Shift;
+            [NativeDisableParallelForRestriction, WriteOnly] public NativeArray<Vector3> Vertices;
+            [NativeDisableParallelForRestriction, WriteOnly] public NativeArray<Vector2> Uvs;
+            [NativeDisableParallelForRestriction, WriteOnly] public NativeArray<Vector4> Tangents;
+            [WriteOnly] public NativeArray<float> Peaks;
+
+            public void Execute(int y)
+            {
+                float v = Mathf.Lerp(Bottom, Top, y / (float)Rows), peak = 0f;
+                for (int x = 0, i = y * (Columns + 1); x <= Columns; x++, i++)
                 {
                     float u = Mathf.Lerp(-Half, Half, x / (float)Columns);
                     var p = new Vector2(u, v);
                     float h = 0f;
-                    for (int b = 0; b < count; b++)
+                    for (int b = 0; b < Count; b++)
                     {
-                        ref Blob blob = ref blobs[b];
+                        Blob blob = Blobs[b];
                         Vector2 ab = blob.B - blob.A, ap = p - blob.A;
                         float t = Mathf.Clamp01(Vector2.Dot(ap, ab) / Mathf.Max(1e-5f, ab.sqrMagnitude)), q = (ap - ab * t).sqrMagnitude / (blob.Radius * blob.Radius);
                         if (q > 6f) continue;
@@ -99,24 +146,20 @@ namespace SomethingWaits.Creatures.Resident
                         float k = Mathf.Max(0.035f - Mathf.Abs(h - bump), 0f);
                         h = Mathf.Max(h, bump) + k * k * 7f;
                     }
-                    float hole = 0.045f * d * (Mathf.Exp(-(p - eyeA).sqrMagnitude * 1100f) + Mathf.Exp(-(p - eyeB).sqrMagnitude * 1100f));
-                    Vector2 m = p - mouth;
-                    hole += 0.075f * d * Mathf.Exp(-(m.x * m.x * 900f + m.y * m.y / (gape * gape)));
+                    float hole = 0.045f * D * (Mathf.Exp(-(p - EyeA).sqrMagnitude * 1100f) + Mathf.Exp(-(p - EyeB).sqrMagnitude * 1100f));
+                    Vector2 m = p - Mouth;
+                    hole += 0.075f * D * Mathf.Exp(-(m.x * m.x * 900f + m.y * m.y / (Gape * Gape)));
                     h = Mathf.Max(0f, h - hole);
                     float edge = Mathf.SmoothStep(0f, 1f, (Half - Mathf.Abs(u)) / 0.2f)
                         * Mathf.SmoothStep(0f, 1f, Mathf.Min(v - Bottom, Top - v) / 0.2f);
-                    h *= edge * amount;
-                    if (h > Peak) Peak = h;
-                    vertices[i] = wall.Point + along * (shift + u) + Vector3.up * v + wall.Out * (h + 0.003f);
-                    uvs[i] = wall.Uv + wall.UvAlong * (shift + u) + wall.UvUp * v;
-                    tangents[i] = new Vector4(tangent.x, tangent.y, tangent.z, hand);
+                    h *= edge * Amount;
+                    if (h > peak) peak = h;
+                    Vertices[i] = Point + Along * (Shift + u) + Vector3.up * v + Out * (h + 0.003f);
+                    Uvs[i] = Uv + UvAlong * (Shift + u) + UvUp * v;
+                    Tangents[i] = Tangent;
                 }
+                Peaks[y] = peak;
             }
-            mesh.vertices = vertices;
-            mesh.uv = uvs;
-            mesh.RecalculateNormals();
-            mesh.tangents = tangents;
-            mesh.RecalculateBounds();
         }
 
         private void Arm(float side, Vector2 hand, float push, float d, Vector2 tremble)

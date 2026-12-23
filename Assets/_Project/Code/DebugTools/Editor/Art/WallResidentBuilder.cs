@@ -49,7 +49,6 @@ namespace SomethingWaits.DebugTools.Editor
             Set("patches", patches);
             Set("faceMesh", AssetDatabase.LoadAssetAtPath<Mesh>(FacePath));
             Set("sealedFace", AssetDatabase.LoadAssetAtPath<Material>(Materials + "resident_wall_sealed.mat"));
-            Set("openFace", AssetDatabase.LoadAssetAtPath<Material>(Materials + "resident_wall_open.mat"));
             Set("dark", AssetDatabase.LoadAssetAtPath<Material>(Materials + "resident_wall_dark.mat"));
             so.ApplyModifiedPropertiesWithoutUndo();
         }

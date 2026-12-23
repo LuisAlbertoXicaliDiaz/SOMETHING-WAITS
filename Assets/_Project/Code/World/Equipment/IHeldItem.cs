@@ -14,6 +14,8 @@ namespace SomethingWaits.World
         bool EquipmentSelected { get; }
         /// <summary>Se está viendo un objeto en la mano izquierda.</summary>
         bool ShowsItem { get; }
+        /// <summary>Nombre del objeto que se ve en la mano, o null.</summary>
+        string ShownName { get; }
         /// <summary>Muñeca de la mano que lo sujeta.</summary>
         Transform ItemGrip { get; }
     }

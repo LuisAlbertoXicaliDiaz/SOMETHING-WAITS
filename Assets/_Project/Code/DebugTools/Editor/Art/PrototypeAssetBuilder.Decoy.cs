@@ -40,9 +40,7 @@ namespace SomethingWaits.DebugTools.Editor
             MonkeyFactory.Whole(whole);
             var floor = SaveModel(whole, "Model_Mono", meshes, Vector3.zero, Quaternion.Euler(0f, 150f, 0f), 1f);
             SetModel(decoyItem, floor, null);
-            // Mano izquierda: de pie en la palma, mirando al jugador, mientras le da cuerda.
-            SetHeld(decoyItem, new Vector3(0f, 0.005f, 0.01f), new Vector3(0f, 195f, 0f), 0.85f);
-            SetHand(decoyItem, new Vector3(0.07f, 0.11f, 0.06f), new Vector3(-14f, 22f, 0f), new Vector3(0f, 0f, 30f));
+            HoldLikeInRealLife();
 
             var root = new GameObject("Decoy");
             try

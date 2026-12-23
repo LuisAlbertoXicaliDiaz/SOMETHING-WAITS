@@ -26,7 +26,7 @@ namespace SomethingWaits.World
         private MaterialPropertyBlock block;
         private AudioSource buzz, crackle;
         private float lastLevel = 1f, nextSpark, nextDistCheck;
-        private bool wasCut, isFar, buzzPaused;
+        private bool wasCut, isFar, buzzStopped;
 
         private void Awake()
         {
@@ -73,9 +73,11 @@ namespace SomethingWaits.World
                     isFar = sqrDist > 32f * 32f;
                     if (buzz != null)
                     {
-                        bool shouldPause = sqrDist > 11f * 11f || !target.enabled;
-                        if (shouldPause && !buzzPaused) { buzz.Pause(); buzzPaused = true; }
-                        else if (!shouldPause && buzzPaused) { buzz.UnPause(); buzzPaused = false; }
+                        // Detener, nunca pausar: una fuente en pausa sigue ocupando una de las 32 voces reales
+                        // y las lámparas lejanas dejaban mudo el juego entero.
+                        bool silent = sqrDist > 11f * 11f || !target.enabled;
+                        if (silent && !buzzStopped) { buzz.Stop(); buzzStopped = true; }
+                        else if (!silent && buzzStopped) { buzz.Play(); buzzStopped = false; }
                     }
                 }
             }
@@ -111,7 +113,7 @@ namespace SomethingWaits.World
         private void Feedback(float level)
         {
             if (buzz == null) return;
-            if (!buzzPaused)
+            if (!buzzStopped)
                 buzz.volume = BuzzVolume * Mathf.Clamp01((level - 0.04f) / 0.96f) * (1f - ThreatSense.Silence);
             bool cut = lastLevel > 0.5f && level < 0.2f && target.enabled;
             lastLevel = level;

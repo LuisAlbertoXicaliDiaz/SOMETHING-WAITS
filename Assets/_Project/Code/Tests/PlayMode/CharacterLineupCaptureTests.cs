@@ -24,31 +24,7 @@ namespace SomethingWaits.Tests.PlayMode
         public IEnumerator CaptureTheSixInEveryPosture()
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica (-Graphics).");
-            yield return WaitGrounded();
-            target = new RenderTexture(1920, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            cam = new GameObject("Externa").AddComponent<Camera>();
-            cam.targetTexture = target;
-            cam.fieldOfView = 24f;
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.16f, 0.17f, 0.18f);
-            foreach (var (yaw, power) in new[] { (150f, 1.7f), (-130f, 0.7f), (10f, 0.8f) })
-            {
-                var sun = new GameObject("Luz").AddComponent<Light>();
-                sun.type = LightType.Directional;
-                sun.intensity = power;
-                sun.shadows = yaw > 100f ? LightShadows.Soft : LightShadows.None;
-                sun.transform.rotation = Quaternion.Euler(35f, yaw, 0f);
-            }
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            floor.transform.position = Stage + Vector3.down * 0.05f;
-            floor.transform.localScale = new Vector3(20f, 0.1f, 20f);
-            for (int i = 0; i < all.Length; i++)
-            {
-                all[i] = Object.Instantiate(session.Network.NetworkConfig.PlayerPrefab, Spot(i), Quaternion.identity);
-                all[i].GetComponent<NetworkObject>().SpawnWithOwnership((ulong)(90 + i), destroyWithScene: true);
-                all[i].GetComponent<Unity.Netcode.Components.NetworkTransform>().enabled = false;
-                all[i].GetComponent<PlayerAppearance>().ServerSetLook((PlayerLook)i);
-            }
+            yield return SetStage();
             Time.captureDeltaTime = 1f / 60f;
             try
             {
@@ -93,6 +69,278 @@ namespace SomethingWaits.Tests.PlayMode
                 foreach (var r in arms) r.enabled = true;
             }
             input.Simulated = null;
+        }
+
+        private IEnumerator SetStage()
+        {
+            yield return WaitGrounded();
+            target = new RenderTexture(1920, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam = new GameObject("Externa").AddComponent<Camera>();
+            cam.targetTexture = target;
+            cam.fieldOfView = 24f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.16f, 0.17f, 0.18f);
+            foreach (var (yaw, power) in new[] { (150f, 1.7f), (-130f, 0.7f), (10f, 0.8f) })
+            {
+                var sun = new GameObject("Luz").AddComponent<Light>();
+                sun.type = LightType.Directional;
+                sun.intensity = power;
+                sun.shadows = yaw > 100f ? LightShadows.Soft : LightShadows.None;
+                sun.transform.rotation = Quaternion.Euler(35f, yaw, 0f);
+            }
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = Stage + Vector3.down * 0.05f;
+            floor.transform.localScale = new Vector3(70f, 0.1f, 70f);
+            for (int i = 0; i < all.Length; i++)
+            {
+                all[i] = Object.Instantiate(session.Network.NetworkConfig.PlayerPrefab, Spot(i), Quaternion.identity);
+                all[i].GetComponent<NetworkObject>().SpawnWithOwnership((ulong)(90 + i), destroyWithScene: true);
+                all[i].GetComponent<Unity.Netcode.Components.NetworkTransform>().enabled = false;
+                all[i].GetComponent<PlayerAppearance>().ServerSetLook((PlayerLook)i);
+                all[i].GetComponent<CharacterAnimator>().GestureForTests = IdleGesture.None;
+            }
+        }
+
+        /// <summary>Cada gesto en reposo, los seis a la vez (gesto_*.png).</summary>
+        [UnityTest]
+        public IEnumerator CaptureTheIdleGestures()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica (-Graphics).");
+            yield return SetStage();
+            foreach (var g in all) g.GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
+            Time.captureDeltaTime = 1f / 60f;
+            try
+            {
+                yield return Pose("quietos", 20f, 0f, 60);
+                foreach (IdleGesture g in System.Enum.GetValues(typeof(IdleGesture)))
+                {
+                    if (g == IdleGesture.None) continue;
+                    foreach (var a in all) a.GetComponent<CharacterAnimator>().GestureForTests = g;
+                    yield return Pose("gesto_" + g, 20f, 0f, 75);
+                    foreach (var a in all)
+                    {
+                        Assert.AreEqual(g, a.GetComponent<CharacterAnimator>().Doing);
+                        a.GetComponent<CharacterAnimator>().GestureForTests = IdleGesture.None;
+                    }
+                    // Andar lo corta.
+                    for (int f = 0; f < 30; f++)
+                    {
+                        for (int i = 0; i < all.Length; i++) all[i].transform.position += Vector3.forward * 0.04f;
+                        yield return null;
+                    }
+                    Assert.IsTrue(all.All(a => a.GetComponent<CharacterAnimator>().Doing == IdleGesture.None), "Al andar se corta " + g);
+                }
+            }
+            finally { Time.captureDeltaTime = 0f; }
+        }
+
+        /// <summary>
+        /// Un recorrido completo (parado, andar, correr, frenar, girar, de lado, hacia atrás, en diagonal y agachado): los pies que pisan
+        /// no patinan y ningún hueso da un salto. Con SW_VIDEO=1 guarda los fotogramas (BuildLogs/Captures/mov/).
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheyMoveFluentlyWithoutSlidingOrJumping()
+        {
+            yield return SetStage();
+            bool film = System.Environment.GetEnvironmentVariable("SW_VIDEO") == "1" && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
+            if (film) Directory.CreateDirectory("BuildLogs/Captures/mov");
+            for (int i = 0; i < 70; i++) // rayas en el suelo: se ve si un pie resbala
+            {
+                var line = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Object.Destroy(line.GetComponent<Collider>());
+                line.transform.position = Stage + new Vector3(3f, 0.001f, -20f + i * 0.75f);
+                line.transform.localScale = new Vector3(26f, 0.004f, 0.03f);
+                line.GetComponent<Renderer>().material.color = new Color(0.25f, 0.27f, 0.3f);
+            }
+            target = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.targetTexture = target;
+            var legs = new (float until, float yaw, Vector3 way, float speed, bool low, string name)[]
+            {
+                (1.5f, 0f, Vector3.zero, 0f, false, "parado"), (3.6f, 0f, Vector3.forward, 3.2f, false, "andar"), (5.2f, 0f, Vector3.forward, 5.2f, false, "correr"), (6.4f, 0f, Vector3.zero, 0f, false, "frenar"),
+                (7.4f, 130f, Vector3.zero, 0f, false, "girar"), (8.8f, 0f, Vector3.right, 3.2f, false, "derecha"), (10.2f, 0f, Vector3.left, 3.2f, false, "izquierda"), (11.6f, 0f, Vector3.back, 3.2f, false, "atrás"),
+                (13f, 0f, new Vector3(0.7f, 0f, 0.7f), 3.2f, false, "diagonal"), (14f, 0f, Vector3.zero, 0f, false, "parar"), (16f, 0f, Vector3.forward, 1.8f, true, "agachado"), (17f, 0f, Vector3.zero, 0f, true, "agachado quieto"), (18f, 0f, Vector3.zero, 0f, false, "levantarse"),
+            };
+            int[] order = { 1, 4, 0, 3, 2, 5 };
+            const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var crouch = typeof(PlayerMotor).GetField("crouching", hidden);
+            var value = typeof(NetworkVariable<bool>).GetField("m_InternalValue", hidden);
+            var changed = typeof(PlayerMotor).GetMethod("OnCrouchChanged", hidden);
+            bool wasLow = false;
+            foreach (var g in all) g.GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
+            var at = new Vector3[6];
+            for (int i = 0; i < 6; i++) at[order[i]] = Stage + new Vector3(i * 1.7f, 0f, -8f);
+            const int bones = 17;
+            var turns = new Quaternion[6, bones]; var steps = new Vector3[6, bones]; var balls = new Vector3[6, 2]; var downs = new bool[6, 2];
+            var slides = new System.Collections.Generic.List<float>();
+            var jumps = new System.Collections.Generic.List<(float size, string what)>();
+            var skin = all.Select(g => g.GetComponentsInChildren<CharacterSkeleton>().First(l => l.gameObject.activeInHierarchy)).ToArray();
+            float yaw = 0f; Vector3 velocity = Vector3.zero, eye = at[1];
+            Time.captureDeltaTime = 1f / 60f;
+            try
+            {
+                for (int f = 0; f < 18 * 60; f++)
+                {
+                    float t = f / 60f;
+                    var leg = legs.First(l => t < l.until);
+                    yaw += (leg.yaw != 0f ? leg.yaw : 0f) / 60f;
+                    velocity = Vector3.MoveTowards(velocity, Quaternion.Euler(0f, yaw, 0f) * leg.way * leg.speed, 14f / 60f);
+                    for (int i = 0; i < 6; i++)
+                    {
+                        at[i] += velocity / 60f;
+                        all[i].transform.SetPositionAndRotation(at[i], Quaternion.Euler(0f, yaw, 0f));
+                        if (leg.low == wasLow) continue;
+                        // Agacharse lo escribe su dueño, que aquí no existe: se cambia por dentro.
+                        var motor = all[i].GetComponent<PlayerMotor>();
+                        value.SetValue(crouch.GetValue(motor), leg.low);
+                        changed.Invoke(motor, new object[] { wasLow, leg.low });
+                    }
+                    wasLow = leg.low;
+                    yield return null;
+                    for (int i = 0; i < 6; i++)
+                    {
+                        var a = all[i].GetComponent<CharacterAnimator>();
+                        for (int s = 0; s < 2; s++)
+                        {
+                            var foot = a.Bone(s == 0 ? CharacterBone.LeftFoot : CharacterBone.RightFoot);
+                            Vector3 ball = foot.position + foot.rotation * new Vector3(0f, -0.10f, 0.13f); ball.y = 0f;
+                            bool down = a.FootDown(s);
+                            if (f > 30 && down && downs[i, s]) { float v = Vector3.Distance(ball, balls[i, s]) * 60f; slides.Add(v); if (v > 0.8f && i == 1) Debug.Log($"[PATINA] {t:0.00}s {leg.name} pie {s}: {v:0.00} m/s"); }
+                            balls[i, s] = ball; downs[i, s] = down;
+                        }
+                        for (int b = 0; b < bones; b++)
+                        {
+                            Quaternion now = Quaternion.Inverse(all[i].transform.rotation) * skin[i].Real[b].rotation, change = now * Quaternion.Inverse(turns[i, b]);
+                            if (change.w < 0f) change = new Quaternion(-change.x, -change.y, -change.z, -change.w);
+                            Vector3 step = new Vector3(change.x, change.y, change.z) * 2f * Mathf.Rad2Deg;
+                            if (f > 30) jumps.Add(((step - steps[i, b]).magnitude, $"{t:0.00}s {leg.name} {(PlayerLook)i} {(CharacterBone)b}"));
+                            turns[i, b] = now; steps[i, b] = step;
+                        }
+                    }
+                    if (!film || f % 3 != 0) continue;
+                    eye = Vector3.Lerp(eye, at[1], 0.35f);
+                    cam.fieldOfView = 34f;
+                    cam.transform.position = eye + new Vector3(-3.9f, 1.25f, 1.3f);
+                    cam.transform.LookAt(eye + new Vector3(0.6f, 0.86f, 0.1f));
+                    Shot(cam, $"mov/{f / 3:0000}");
+                }
+            }
+            finally { Time.captureDeltaTime = 0f; }
+            slides.Sort();
+            jumps.Sort((x, y) => y.size.CompareTo(x.size));
+            float typical = slides[(int)(slides.Count * 0.95f)], worst = slides[slides.Count - 1], sharp = jumps[jumps.Count / 1000].size;
+            Debug.Log($"[FLUIDEZ] pie apoyado: 95 % por debajo de {typical:0.000} m/s, peor {worst:0.00}; cambios de giro: 99,9 % por debajo de {sharp:0.0}°, peor {jumps[0].size:0.0}°");
+            foreach (var j in jumps.Where(j => j.size > 6f).GroupBy(j => j.what.Substring(j.what.IndexOf(' ') + 1)).Take(16)) Debug.Log($"[SALTO] {j.First().size:0.0}° {j.First().what} (x{j.Count()})");
+            Assert.Less(typical, 0.10f, "Los pies patinan");
+            Assert.Less(jumps[0].size, 16f, "Salto brusco: " + jumps[0].what);
+        }
+
+        /// <summary>Los seis hacen cada gesto entero, lo cortan a medias echando a andar, usan algo, cambian la batería y se arrastran: ningún brazo salta.</summary>
+        [UnityTest]
+        public IEnumerator GesturesFlowAndCanBeCut()
+        {
+            yield return SetStage();
+            bool film = System.Environment.GetEnvironmentVariable("SW_VIDEO") == "1" && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
+            if (film) Directory.CreateDirectory("BuildLogs/Captures/ges");
+            target = new RenderTexture(1280, 480, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.targetTexture = target;
+            var bodies = all.Select(g => g.GetComponent<CharacterAnimator>()).ToArray();
+            var skin = all.Select(g => g.GetComponentsInChildren<CharacterSkeleton>().First(l => l.gameObject.activeInHierarchy)).ToArray();
+            var turns = new Quaternion[6, 17]; var steps = new Vector3[6, 17];
+            float worst = 0f; string where = ""; int frame = 0;
+            var found = new System.Collections.Generic.Dictionary<string, float>();
+            var facing = Quaternion.Euler(0f, 20f, 0f);
+            IEnumerator Run(string name, float seconds, float speed)
+            {
+                int first = frame;
+                for (; frame < first + Mathf.RoundToInt(seconds * 60f); frame++)
+                {
+                    foreach (var g in all) g.transform.position += facing * Vector3.forward * (speed / 60f);
+                    yield return null;
+                    for (int i = 0; i < 6; i++)
+                        for (int b = 0; b < 17; b++)
+                        {
+                            Quaternion now = Quaternion.Inverse(all[i].transform.rotation) * skin[i].Real[b].rotation, change = now * Quaternion.Inverse(turns[i, b]);
+                            if (change.w < 0f) change = new Quaternion(-change.x, -change.y, -change.z, -change.w);
+                            Vector3 step = new Vector3(change.x, change.y, change.z) * 2f * Mathf.Rad2Deg;
+                            float jump = (step - steps[i, b]).magnitude;
+                            turns[i, b] = now; steps[i, b] = step;
+                            if (frame < 30) continue;
+                            string key = $"{name} {(PlayerLook)i} {(CharacterBone)b}";
+                            if (jump > 5f && (!found.TryGetValue(key, out float old) || jump > old)) found[key] = jump;
+                            if (jump > worst) { worst = jump; where = key + $" a {(frame - first) / 60f:0.00}s"; }
+                        }
+                    if (!film || frame % 6 != 0) continue;
+                    Vector3 middle = all.Aggregate(Vector3.zero, (sum, g) => sum + g.transform.position) / 6f;
+                    cam.fieldOfView = 24f;
+                    cam.transform.position = middle + new Vector3(0f, 1.15f, 8.6f);
+                    cam.transform.LookAt(middle + Vector3.up * 0.9f);
+                    Shot(cam, $"ges/{frame / 6:0000}");
+                }
+                Debug.Log($"[TRAMO] {name} {frame / 60f:0.0}");
+            }
+            for (int i = 0; i < 6; i++) all[i].transform.SetPositionAndRotation(Spot(i), facing);
+            foreach (var g in all) g.GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
+            Time.captureDeltaTime = 1f / 60f;
+            try
+            {
+                yield return Run("reposo", 1f, 0f);
+                foreach (IdleGesture g in System.Enum.GetValues(typeof(IdleGesture)))
+                {
+                    if (g == IdleGesture.None) continue;
+                    foreach (var b in bodies) b.GestureForTests = g;
+                    yield return Run(g.ToString(), 0.1f, 0f);
+                    foreach (var b in bodies) b.GestureForTests = IdleGesture.None;
+                    Assert.IsTrue(bodies.All(b => b.Doing == g), "No empieza " + g);
+                    for (int k = 0; k < 20 && bodies.Any(b => b.Doing != IdleGesture.None); k++) yield return Run(g.ToString(), 0.4f, 0f);
+                }
+                foreach (var b in bodies) b.GestureForTests = IdleGesture.RubNeck;
+                yield return Run("cortado", 1f, 0f);
+                foreach (var b in bodies) b.GestureForTests = IdleGesture.None;
+                yield return Run("cortado andando", 0.8f, 1.5f);
+                foreach (var b in bodies) b.PlayUse();
+                yield return Run("usar andando", 0.5f, 1.5f);
+                yield return Run("parar", 0.8f, 0f);
+                foreach (var b in bodies) b.PlayUse();
+                yield return Run("usar", 1.2f, 0f);
+                var left = typeof(PlayerFlashlight).GetField("rechargeRemaining", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                foreach (var g in all) ((NetworkVariable<float>)left.GetValue(g.GetComponent<PlayerFlashlight>())).Value = 3f;
+                yield return Run("batería", 3.6f, 0f);
+                foreach (var g in all) g.GetComponent<PlayerVitals>().ServerHit(Vector3.zero);
+                yield return Run("caer", 1.2f, 0f);
+                yield return Run("arrastrarse", 2.4f, 0.8f);
+            }
+            finally { Time.captureDeltaTime = 0f; }
+            Debug.Log($"[FLUIDEZ] gestos: peor cambio de giro {worst:0.0}° ({where})");
+            foreach (var j in found.OrderByDescending(j => j.Value).Take(24)) Debug.Log($"[SALTO] {j.Value:0.0}° {j.Key}");
+            Assert.Less(worst, 16f, "Salto brusco: " + where);
+        }
+
+        /// <summary>Las dos melenas a la luz de la linterna del juego, por delante, de lado y por detrás (pelo_*.png).</summary>
+        [UnityTest]
+        public IEnumerator CaptureTheLongHairUnderTheTorch()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica (-Graphics).");
+            yield return SetStage();
+            foreach (var l in Object.FindObjectsByType<Light>().Where(l => l.name == "Luz")) l.intensity *= 0.04f;
+            cam.backgroundColor = new Color(0.02f, 0.02f, 0.025f);
+            var lamp = Object.Instantiate(player.GetComponent<PlayerFlashlight>().Beam.gameObject).GetComponent<Light>();
+            foreach (var b in lamp.GetComponents<MonoBehaviour>()) if (b is not UnityEngine.Rendering.Universal.UniversalAdditionalLightData) Object.Destroy(b); // ahí va su margen de sombra
+            foreach (Transform c in lamp.transform) c.gameObject.SetActive(false);
+            lamp.enabled = true;
+            foreach (int i in new[] { (int)PlayerLook.Medico, (int)PlayerLook.Comunicador })
+                foreach (float yaw in new[] { 15f, 100f, 180f })
+                {
+                    all[i].transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                    for (int f = 0; f < 20; f++) yield return null;
+                    var head = all[i].GetComponent<CharacterAnimator>().Bone(CharacterBone.Head).position;
+                    cam.fieldOfView = 24f;
+                    cam.transform.position = head + new Vector3(0.1f, 0.12f, 1.7f);
+                    cam.transform.LookAt(head + Vector3.down * 0.04f);
+                    lamp.transform.position = cam.transform.position + new Vector3(-0.22f, -0.2f, 0f);
+                    lamp.transform.LookAt(head + Vector3.up * 0.05f);
+                    if (yaw == 15f) yield return new WaitForSeconds(2f); // las texturas terminan de subir a la tarjeta: antes sale la cara con manchas
+                    Shot(cam, $"pelo_{(PlayerLook)i}_{yaw:0}");
+                }
         }
 
         private static Vector3 Spot(int i) => Stage + new Vector3(3.0f - 1.2f * i, 0.02f, 0f);

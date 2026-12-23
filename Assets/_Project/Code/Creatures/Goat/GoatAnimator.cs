@@ -139,16 +139,17 @@ namespace SomethingWaits.Creatures.Goat
             float chew = feed * Mathf.PerlinNoise(time * 2.3f, 4f) * free, tug = feed * Mathf.Max(0f, Mathf.Sin(time * 1.7f) * Mathf.Sin(time * 0.43f) - 0.35f) * free;
 
             Vector3 standHips = rig.Rest(0) + new Vector3(wave * 0.035f + reel * 0.09f,
-                -0.035f + beat * 0.035f + breathe * 0.006f - 0.50f * feed - 0.15f * scrape - 0.10f * charge - 0.06f * duck + 0.04f * cry - 0.26f * stun,
+                -0.035f + beat * 0.035f + breathe * 0.006f - 0.50f * feed - 0.15f * scrape - 0.10f * charge - 0.06f * duck - 0.07f * run + 0.04f * cry - 0.26f * stun,
                 -0.03f - 0.05f * run - 0.16f * feed - 0.14f * scrape - 0.12f * charge - 0.10f * stun);
             Vector3 crawlHips = new(wave * 0.025f, CrawlHipsY + beat * 0.02f + breathe * 0.004f, CrawlHipsZ);
             var standHipsRot = Quaternion.Euler(8f + 12f * feed + 14f * scrape + 24f * charge + 6f * duck - 8f * cry - 12f * gore + 8f * stun, wave * 7f, wave * -4f + reel * 5f);
             rig.Place(0, Vector3.Lerp(standHips, crawlHips, crawl), Quaternion.Slerp(standHipsRot, Quaternion.Euler(CrawlHipsPitch, wave * 6f, wave * -4f), crawl));
-            var standSpine = Quaternion.Euler(17f + 22f * feed + 22f * scrape + 32f * charge + 10f * duck + 5f * run - 20f * cry - 34f * gore + 10f * stun, wave * 2f, wave * 2f + reel * 7f);
-            rig.Rotate(Spine, Quaternion.Slerp(standSpine, Quaternion.Euler(CrawlSpinePitch, wave * 2f, 0f), crawl));
-            var standChest = Quaternion.Euler(25f + breathe * 1.5f + 34f * feed + 30f * scrape + 40f * charge + 17f * duck + 6f * run - 38f * cry - 52f * gore + 12f * stun - 9f * tug, wave * -8f + turn * 0.04f, wave * 3f + reel * 9f);
+            var standSpine = Quaternion.Euler(17f + 22f * feed + 22f * scrape + 32f * charge + 10f * duck + 15f * run - 20f * cry - 34f * gore + 10f * stun, wave * 2f, wave * 2f + reel * 7f);
+            float blow = Mathf.Max(gore, Mathf.Max(charge, bang));
+            rig.Swing(Spine, Quaternion.Slerp(standSpine, Quaternion.Euler(CrawlSpinePitch, wave * 2f, 0f), crawl), Mathf.Lerp(4f, 9f, blow), 0.78f);
+            var standChest = Quaternion.Euler(25f + breathe * 1.5f + 34f * feed + 30f * scrape + 40f * charge + 17f * duck + 20f * run - 38f * cry - 52f * gore + 12f * stun - 9f * tug, wave * -8f + turn * 0.04f, wave * 3f + reel * 9f);
             var chest = Quaternion.Slerp(standChest, Quaternion.Euler(CrawlChestPitch + breathe * 1.2f, -wave * 6f, wave * 3f), crawl);
-            rig.Rotate(Chest, chest);
+            chest = rig.Swing(Chest, chest, Mathf.Lerp(3.4f, 9f, blow), 0.66f);
 
             // ---- Cabeza: en el conducto baja el cuello y echa los cuernos atrás para pasar por debajo del techo ----
             var want = Quaternion.Euler(6f + Mathf.Sin(time * 0.5f) * 4f, Mathf.Sin(time * 0.37f) * 24f, Mathf.Sin(time * 0.29f) * 5f);
@@ -169,8 +170,11 @@ namespace SomethingWaits.Creatures.Goat
             // El cuello baja con la cabeza: al embestir o gatear la lleva por delante del pecho, no encima.
             float bow = Mathf.Max(ram, Mathf.Max(feed * free, Mathf.Max(duck * 0.45f * free, stun * 0.6f * free))) * (1f - cry) * (1f - gore);
             var standNeck = Quaternion.Slerp(Quaternion.Slerp(Quaternion.Euler(10f, 0f, 0f), standHead, 0.35f), Quaternion.Euler(64f, 0f, 0f), bow);
-            rig.Rotate(Neck, Quaternion.Slerp(standNeck, Quaternion.Euler(CrawlNeckPitch, 0f, 0f), crawl));
-            rig.Rotate(Head, head);
+            // Los cuernos pesan: la cabeza se bambolea con cada pezuña y tarda en pararse.
+            head = Quaternion.Euler(beat * 5f * (1f - charge), 0f, wave * 4f * (1f - charge)) * head;
+            float alive = Mathf.Max(blow, Mathf.Max(cry, stun * free));
+            rig.Swing(Neck, Quaternion.Slerp(standNeck, Quaternion.Euler(CrawlNeckPitch, 0f, 0f), crawl), Mathf.Lerp(3.2f, 8f, alive), 0.58f);
+            rig.Swing(Head, head, Mathf.Lerp(3f, 9f, alive), 0.48f);
             float target = Mathf.Max(cry * (0.75f + 0.25f * Mathf.Sin(time * 58f)), Mathf.Max(gore * 0.9f, Mathf.Max(charge * 0.35f, Mathf.Max(chew * 0.45f, 0.03f + 0.03f * breathe + 0.12f * stun + 0.10f * run))));
             mouth = Mathf.MoveTowards(mouth, target, dt * 9f);
             OpenJaw(mouth);
@@ -187,7 +191,7 @@ namespace SomethingWaits.Creatures.Goat
             int b = (int)(i == 0 ? GoatBone.LeftUpperArm : GoatBone.RightUpperArm);
             float s = i == 0 ? -1f : 1f, swing = wave * s;
             Vector3 shoulder = rig.Local(b);
-            Vector3 hang = shoulder + new Vector3(s * 0.20f, -0.70f, 0.10f + swing * (0.16f + 0.12f * run) + 0.10f * run);
+            Vector3 hang = shoulder + new Vector3(s * (0.20f + 0.16f * run), -0.70f + 0.20f * run, 0.10f + swing * (0.16f + 0.20f * run) + 0.26f * run);
             Vector3 eat = new(s * 0.10f + 0.02f * Mathf.Sin(time * 2f + i), 0.10f + (0.30f + 0.06f * Mathf.Sin(time * 3f)) * Mathf.Clamp01(tug * 2f), 0.50f + 0.05f * Mathf.Sin(time * 1.4f + i * 2f));
             Vector3 back = shoulder + new Vector3(s * 0.34f, -0.30f, -0.58f + swing * 0.12f), wide = shoulder + new Vector3(s * 0.66f, -0.10f + 0.03f * Mathf.Sin(time * 31f), 0.22f), floor = new(s * 0.36f, 0.06f, 0.55f);
             Vector3 standHand = Vector3.Lerp(hang, eat, feed * (1f - crawl));
@@ -198,6 +202,7 @@ namespace SomethingWaits.Creatures.Goat
             float p = Mathf.Repeat(phase + (i == 0 ? 0.5f : 0f), 1f);
             float along = p < 0.62f ? Mathf.Lerp(CrawlStepReach, -CrawlStepReach, p / 0.62f) : Mathf.Lerp(-CrawlStepReach, CrawlStepReach, (p - 0.62f) / 0.38f);
             float lift = p < 0.62f ? 0f : Mathf.Sin((p - 0.62f) / 0.38f * Mathf.PI) * CrawlStepLift;
+            standHand = rig.Reach(b, standHand, Mathf.Lerp(2f, 6f, Mathf.Max(Mathf.Max(charge, scrape), Mathf.Max(cry, gore))), 0.5f);
             Vector3 crawlHand = new(s * CrawlHandX, CrawlHandY + lift * move, CrawlHandZ + along * move);
 
             rig.Solve(b, Vector3.Lerp(standHand, crawlHand, crawl), Vector3.Lerp(new Vector3(s * 0.8f, 0.15f, -0.8f), new Vector3(s * 0.35f, 0.22f, -1f), crawl));

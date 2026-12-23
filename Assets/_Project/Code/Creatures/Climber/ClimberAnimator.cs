@@ -10,7 +10,7 @@ namespace SomethingWaits.Creatures.Climber
     [DefaultExecutionOrder(100)]
     public sealed class ClimberAnimator : MonoBehaviour, IPuppetAnimator
     {
-        private const float CrawlDrop = 0.34f;
+        private const float CrawlDrop = 0.52f;
         private const float CrawlHandY = 0.04f, CrawlFootY = 0.06f;
         private const float CrawlHandSpread = 0.06f, CrawlFootSpread = 0.04f, CrawlFootBack = 0.24f;
         private const float CrawlStride = 0.62f, CrawlLiftScale = 0.5f;
@@ -115,11 +115,12 @@ namespace SomethingWaits.Creatures.Climber
             float lean = Mathf.Clamp(turn * 0.06f, -14f, 14f);
 
             // ---- Tronco: pegado a la superficie cuando cuelga o repta por el suelo del conducto ----
-            float drop = -0.15f * hug * (1f - coil) + 0.06f * coil - 0.24f * stun * (1f - crawl * 0.7f) + 0.10f * fall - CrawlDrop * crawl;
+            float drop = -0.27f * hug * (1f - coil) + 0.06f * coil - 0.42f * stun * (1f - crawl * 0.7f) + 0.10f * fall - CrawlDrop * crawl;
             Vector3 hips = rig.Rest(0) + new Vector3(wave * 0.030f, drop + breathe * 0.005f + tremble + Mathf.Abs(wave) * 0.018f, -0.05f * coil);
             rig.Place((int)ClimberBone.Hips, hips, Quaternion.Euler((-6f * coil + 16f * stun - 20f * fall) * (1f - crawl) + 4f * crawl, wave * 11f - lean, wave * -5f));
-            rig.Rotate((int)ClimberBone.Spine, Quaternion.Euler(breathe * 0.8f + (6f * coil - 10f * stun) * (1f - crawl), -wave * 4f, wave * 3f));
-            rig.Rotate((int)ClimberBone.Chest, Quaternion.Euler(breathe * 1.4f + (-10f * coil + 10f * stun + 14f * fall) * (1f - crawl) - 4f * crawl, -wave * 12f + lean, wave * 6f));
+            float quick = Mathf.Max(fall, Mathf.Max(cry, strike < 0.5f ? 1f : 0f));
+            rig.Swing((int)ClimberBone.Spine, Quaternion.Euler(breathe * 0.8f + (6f * coil - 10f * stun) * (1f - crawl), -wave * 4f, wave * 3f), 6f + 4f * quick, 0.75f);
+            rig.Swing((int)ClimberBone.Chest, Quaternion.Euler(breathe * 1.4f + (-10f * coil + 10f * stun + 14f * fall) * (1f - crawl) - 4f * crawl, -wave * 12f + lean, wave * 6f), 5f + 5f * quick, 0.66f);
 
             // ---- Cabeza ----
             Quaternion want = Quaternion.Euler(6f * stun, Mathf.Sin(time * 0.5f) * 24f + Mathf.Sin(time * 1.31f) * 12f, Mathf.Sin(time * 0.37f) * 16f);
@@ -137,8 +138,8 @@ namespace SomethingWaits.Creatures.Climber
             gaze = Quaternion.Slerp(gaze, want, 1f - Mathf.Exp(-(LookAt.HasValue ? 7f : 3f) * dt));
             float snap = Twitch(time) * (1f - coil);
             var head = gaze * Quaternion.Euler(snap * 10f + cry * -18f, snap * 18f + stun * Mathf.Sin(time * 17f) * 22f, snap * 16f + Mathf.Sin(time * 83f) * cry * 5f);
-            rig.Rotate((int)ClimberBone.Neck, Quaternion.Slerp(Quaternion.identity, head, 0.42f));
-            rig.Rotate((int)ClimberBone.Head, head);
+            rig.Swing((int)ClimberBone.Neck, Quaternion.Slerp(Quaternion.identity, head, 0.42f), 5f + 5f * quick, 0.6f);
+            rig.Swing((int)ClimberBone.Head, head, 5f + 6f * Mathf.Max(quick, Mathf.Abs(snap)), 0.5f);
             mouth = Mathf.MoveTowards(mouth, Mathf.Max(cry, state switch
             {
                 CreatureState.Pounce => Falling ? 1f : 0.35f + 0.10f * Mathf.Sin(time * 23f),
@@ -166,7 +167,7 @@ namespace SomethingWaits.Creatures.Climber
             {
                 float t = (p - duty) / (1f - duty), s = 1f - Mathf.Pow(1f - t, 3f); // el paso sale disparado
                 along = Mathf.Lerp(-reach, reach, s);
-                lift = Mathf.Sin(t * Mathf.PI) * 0.15f * Mathf.Lerp(1f, CrawlLiftScale, crawl);
+                lift = Mathf.Sin(t * Mathf.PI) * 0.19f * Mathf.Lerp(1f, CrawlLiftScale, crawl);
             }
             float speed = velocity.magnitude, spin = Mathf.Clamp(turn / 120f, -1f, 1f) * (1f - Mathf.Clamp01(speed));
             Vector3 stand = rig.Rest(i + 2), dir = speed > 0.1f ? velocity / speed : Vector3.forward;
@@ -178,19 +179,19 @@ namespace SomethingWaits.Creatures.Climber
             {
                 // A punto de soltarse, los brazos ya cuelgan hacia ti; al caer, van por delante.
                 Vector3 shoulder = rig.Local(i);
-                foot = Vector3.Lerp(foot, shoulder + new Vector3(side * 0.16f, 0.46f + 0.03f * Mathf.Sin(Time.time * 9f + side), 0.34f), coil * 0.9f);
-                foot = Vector3.Lerp(foot, shoulder + new Vector3(side * 0.10f, -0.14f, 0.72f), fall);
+                foot = Vector3.Lerp(foot, shoulder + new Vector3(side * 0.18f, 0.56f + 0.03f * Mathf.Sin(Time.time * 9f + side), 0.34f), coil * 0.9f);
+                foot = Vector3.Lerp(foot, shoulder + new Vector3(side * 0.10f, -0.16f, 0.90f), fall);
                 float grab = (strike < 0.45f ? 1f - strike / 0.45f : 0f) * (1f - crawl);
-                foot = Vector3.Lerp(foot, new Vector3(side * 0.16f, 0.35f, 0.95f), grab);
+                foot = Vector3.Lerp(foot, new Vector3(side * 0.16f, 0.52f, 1.10f), grab);
                 foot.x += side * 0.14f * stun * (1f - crawl);
             }
-            else foot = Vector3.Lerp(foot, rig.Local(i) + new Vector3(side * 0.40f, -0.30f, -0.42f), fall);
+            else foot = Vector3.Lerp(foot, rig.Local(i) + new Vector3(side * 0.46f, -0.40f, -0.50f), fall);
             Vector3 pole = front
                 ? Vector3.Lerp(new Vector3(side * 0.9f, 0.55f, -0.35f), new Vector3(side * 0.72f, 0.35f, -0.55f), crawl)
                 : Vector3.Lerp(new Vector3(side * 0.55f, 1f, 0.15f), new Vector3(side * 0.38f, 0.85f, -0.25f), crawl);
             rig.Solve(i, foot, pole);
             float curl = front ? Mathf.Max(coil * 70f, fall * 35f) : 0f;
-            rig.Rotate(i + 2, Quaternion.Euler(lift * 230f * move - curl, side * (front ? 8f + 14f * hug : 12f + 26f * hug), 0f));
+            rig.Rotate(i + 2, Quaternion.Euler(lift * 185f * move - curl, side * (front ? 8f + 14f * hug : 12f + 26f * hug), 0f));
         }
 
         /// <summary>Sacudidas secas, como si le faltaran fotogramas.</summary>

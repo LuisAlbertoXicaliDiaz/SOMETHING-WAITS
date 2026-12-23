@@ -214,6 +214,45 @@ namespace SomethingWaits.Tests.PlayMode
         private static int OnBody(GameObject who) => who.GetComponentsInChildren<MeshRenderer>()
             .Count(r => r.name.StartsWith("Model_Fusible") && !r.GetComponentsInParent<Transform>().Any(t => t.name.StartsWith("EnMano_")));
 
+        /// <summary>La mano libre rodea el botiquín, las bolsas y las fundas: quieto, andando y agachado, ningún dedo entra en ellos.</summary>
+        [UnityTest]
+        public IEnumerator TheFreeHandGoesAroundTheGear()
+        {
+            var input = player.GetComponent<PlayerInputReader>();
+            bag.Select(0); // la izquierda, vacía
+            var bad = new System.Collections.Generic.List<string>();
+            foreach (PlayerLook look in System.Enum.GetValues(typeof(PlayerLook)))
+            {
+                player.GetComponent<PlayerAppearance>().ServerSetLook(look);
+                yield return new WaitForSeconds(0.3f);
+                var s = player.GetComponentsInChildren<CharacterSkeleton>().First(x => x.name == "Look_" + look);
+                Assert.IsNotEmpty(s.Gears, look + " lleva equipo");
+                foreach (var (name, crouch, move) in new[] { ("quieto", false, 0f), ("andando", false, 1f), ("agachado", true, 0f), ("agachado y andando", true, 1f) })
+                {
+                    float worst = 0f, end = Time.time + 1.6f, from = Time.time + 0.5f, back = Time.time + 0.9f;
+                    bool first = true;
+                    while (Time.time < end)
+                    {
+                        input.Simulated = new PlayerInputFrame { CrouchHeld = crouch, CrouchPressed = crouch && first, Move = new Vector2(0f, Time.time < back ? move : -move) };
+                        first = false;
+                        yield return null;
+                        if (Time.time < from) continue;
+                        foreach (var f in s.Fingers.Where(f => !f.Right))
+                            foreach (var g in s.Gears)
+                            {
+                                Vector3 d = Quaternion.Inverse(g.Bone.rotation * g.Turn) * (f.Bone.position - g.Bone.TransformPoint(g.Center));
+                                worst = Mathf.Max(worst, Mathf.Min(g.Half.x - Mathf.Abs(d.x), Mathf.Min(g.Half.y - Mathf.Abs(d.y), g.Half.z - Mathf.Abs(d.z))));
+                            }
+                    }
+                    input.Simulated = new PlayerInputFrame { CrouchPressed = crouch };
+                    yield return null;
+                    input.Simulated = default(PlayerInputFrame);
+                    if (worst > 0.004f) bad.Add($"{look} {name} {worst * 1000f:0} mm");
+                }
+            }
+            Assert.IsEmpty(bad, "La mano atraviesa el equipo: " + string.Join(", ", bad));
+        }
+
         [UnityTest]
         public IEnumerator CaptureHands()
         {

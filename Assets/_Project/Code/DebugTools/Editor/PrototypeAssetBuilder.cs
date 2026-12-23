@@ -307,10 +307,10 @@ namespace SomethingWaits.DebugTools.Editor
                 // Luz que rebota sobre el propio guante (solo la ve el propietario).
                 var bounce = new GameObject("Bounce").AddComponent<Light>();
                 bounce.transform.SetParent(arm.transform, false);
-                bounce.transform.localPosition = new Vector3(-0.12f, 0.20f, -0.10f);
+                bounce.transform.localPosition = new Vector3(-0.10f, 0.42f, -0.05f); // alta: pegada al brazo quemaba el codo
                 bounce.type = LightType.Point;
-                bounce.range = 0.8f;
-                bounce.intensity = 0.05f;
+                bounce.range = 1.2f;
+                bounce.intensity = 0.11f;
                 bounce.color = new Color(1f, 0.93f, 0.82f);
 
                 var beamGo = new GameObject("Flashlight");
@@ -319,6 +319,7 @@ namespace SomethingWaits.DebugTools.Editor
                 var beam = beamGo.AddComponent<Light>();
                 beam.type = LightType.Spot;
                 beam.enabled = false;
+                CharacterModels.TorchShadow(beam);
                 var flashlightAudio = AddAudio(beamGo);
                 var flashlight = root.AddComponent<PlayerFlashlight>();
                 SetRef(flashlight, "settings", flashlightSettings);

@@ -64,3 +64,7 @@ steam_appid.txt
 
 # Python
 __pycache__/
+
+# Referencias de terceros (no redistribuir) y copias de Blender
+ArtSource/Characters/*/Referencias/
+*.blend1

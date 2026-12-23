@@ -84,6 +84,7 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(scare, "agent", agent);
                 SetRef(scare, "animator", animator);
                 SetRef(scare, "body", skin);
+                CreatureModels.Dress("Tracker", root.transform, true);
                 return PrefabUtility.SaveAsPrefabAsset(root, TrackerPrefabPath);
             }
             finally

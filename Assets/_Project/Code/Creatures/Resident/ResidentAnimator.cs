@@ -21,6 +21,8 @@ namespace SomethingWaits.Creatures.Resident
         [SerializeField] private CreatureAgent agent;
         [SerializeField] private Transform root;
         [SerializeField] private Transform[] bones;
+        [Tooltip("La cabeza partida abierta del todo: media cabeza gira por la grieta como una puerta.")]
+        [SerializeField] private Quaternion door = Quaternion.identity;
 
         private BoneRig rig;
         private CreatureBodyPose bodyPose;
@@ -72,7 +74,8 @@ namespace SomethingWaits.Creatures.Resident
             if (action == CreatureAction.Strike) { strike = 0f; windUp = 9f; }
         }
 
-        public void OpenJaw(float amount) => Bone(ResidentBone.Jaw).rotation = Bone(ResidentBone.Head).rotation * Quaternion.Euler(amount * 34f, amount * -4f, amount * 3f);
+        /// <summary>0 cerrada por la grieta, 1 abierta del todo.</summary>
+        public void OpenJaw(float amount) => Bone(ResidentBone.Jaw).rotation = Bone(ResidentBone.Head).rotation * Quaternion.SlerpUnclamped(Quaternion.identity, door, amount);
 
         private void LateUpdate()
         {
@@ -128,10 +131,12 @@ namespace SomethingWaits.Creatures.Resident
             var standHipsRot = Quaternion.Euler(6f + 4f * hunt + 5f * dormant - 9f * raise + 16f * slam, wave * 9f - sway, wave * -5f);
             rig.Place(0, Vector3.Lerp(standHips, crawlHips, crawl), Quaternion.Slerp(standHipsRot, Quaternion.Euler(CrawlHipsPitch, wave * 6f, wave * -4f), crawl));
             var standSpine = Quaternion.Euler(11f + 4f * hunt + 8f * dormant - 15f * raise + 30f * slam - 8f * cry, wave * 3f + 12f * raise, wave * 2f + 4f * raise);
-            rig.Rotate((int)ResidentBone.Spine, Quaternion.Slerp(standSpine, Quaternion.Euler(CrawlSpinePitch, wave * 2f, 0f), crawl));
+            // Es enorme: todo le llega tarde y sigue de largo, salvo cuando el puño ya cae.
+            float blow = Mathf.Max(slam, bang);
+            rig.Swing((int)ResidentBone.Spine, Quaternion.Slerp(standSpine, Quaternion.Euler(CrawlSpinePitch, wave * 2f, 0f), crawl), Mathf.Lerp(3.2f, 9f, blow), 0.8f);
             var standChest = Quaternion.Euler(15f + breathe * 1.6f + 5f * hunt + 13f * dormant - 24f * raise + 42f * slam - 14f * cry + 10f * bang, wave * -7f + 20f * raise - 14f * slam + stuck * 4f, wave * 4f + 6f * raise - 5f * slam);
             var chest = Quaternion.Slerp(standChest, Quaternion.Euler(CrawlChestPitch + breathe * 1.2f, -wave * 6f, wave * 3f), crawl);
-            rig.Rotate(Chest, chest);
+            chest = rig.Swing(Chest, chest, Mathf.Lerp(2.6f, 8f, blow), 0.66f);
 
             // ---- Cabeza: cuelga por delante del pecho y mira al frente en el conducto ----
             Quaternion want = Quaternion.Euler(8f + 22f * dormant * free, Mathf.Sin(time * 0.31f) * 18f * (1f - dormant), 7f + Mathf.Sin(time * 0.23f) * 6f);
@@ -145,9 +150,9 @@ namespace SomethingWaits.Creatures.Resident
             var standHead = gaze * Quaternion.Euler(-16f * cry + tic * 7f, tic * 12f + Mathf.Sin(time * 41f) * cry * 3f, tic * 9f);
             var crawlHead = Quaternion.Euler(CrawlHeadPitch + tic * 5f, Mathf.Sin(time * 0.31f) * 10f + tic * 8f, 5f);
             var head = Quaternion.Slerp(standHead, crawlHead, crawl);
-            rig.Rotate((int)ResidentBone.Neck, Quaternion.Slerp(Quaternion.Slerp(chest, head, 0.5f), Quaternion.Euler(CrawlNeckPitch, 0f, 0f), crawl));
-            rig.Rotate(Head, head);
-            mouth = Mathf.MoveTowards(mouth, Mathf.Max(cry, state is CreatureState.Attack ? 0.75f : state == CreatureState.Chase ? 0.28f + 0.10f * breathe : 0.04f + 0.04f * breathe), dt * 5f);
+            rig.Swing((int)ResidentBone.Neck, Quaternion.Slerp(Quaternion.Slerp(chest, head, 0.5f), Quaternion.Euler(CrawlNeckPitch, 0f, 0f), crawl), Mathf.Lerp(2.6f, 6f, Mathf.Max(blow, cry)), 0.55f);
+            rig.Swing(Head, head, Mathf.Lerp(2.8f, 7f, Mathf.Max(Mathf.Max(blow, cry), Mathf.Abs(tic))), 0.50f);
+            mouth = Mathf.MoveTowards(mouth, Mathf.Max(cry, state is CreatureState.Attack ? 0.75f : state == CreatureState.Chase ? 0.62f + 0.14f * breathe : 0.30f + 0.08f * breathe), dt * 5f);
             OpenJaw(mouth);
 
             // ---- Piernas ----
@@ -195,6 +200,7 @@ namespace SomethingWaits.Creatures.Resident
             float lLift = pl < 0.64f ? 0f : Mathf.Sin((pl - 0.64f) / 0.36f * Mathf.PI) * CrawlStepLift;
             Vector3 crawlLeftHand = new(CrawlLeftHandX, CrawlLeftHandY + lLift * move, CrawlLeftHandZ + lAlong * move);
 
+            standLeftHand = rig.Reach(Left, standLeftHand, Mathf.Lerp(3f, 5f, open), 0.6f);
             rig.Solve(Left, Vector3.Lerp(standLeftHand, crawlLeftHand, crawl), Vector3.Lerp(chest * new Vector3(-0.9f, -0.45f, -0.35f), new Vector3(-0.18f, 0.40f, -1f), crawl));
             var restHand = Quaternion.LookRotation(new Vector3(-0.06f, -0.18f, 0.06f), new Vector3(-0.6f, 0.2f, 0.75f));
             var onChest = chest * Quaternion.LookRotation(new Vector3(0.80f, 0.42f, 0.10f), new Vector3(-0.15f, 0.15f, 1f)) * Quaternion.Inverse(restHand);

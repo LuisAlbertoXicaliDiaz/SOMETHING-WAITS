@@ -21,7 +21,7 @@ namespace SomethingWaits.Creatures.Tracker
     [DefaultExecutionOrder(100)]
     public sealed class TrackerAnimator : MonoBehaviour, IPuppetAnimator
     {
-        private const float CrawlCrouch = 0.36f;
+        private const float CrawlCrouch = 0.53f;
         private const float CrawlBodyPitch = 6f, CrawlNeckPitch = 20f, CrawlHeadCounterPitch = -24f;
         private const float CrawlFootSpread = 0.08f, CrawlHandDrop = 0.07f, CrawlFootDrop = 0.10f;
         private const float CrawlStride = 0.85f, CrawlLiftScale = 0.55f;
@@ -30,13 +30,14 @@ namespace SomethingWaits.Creatures.Tracker
         [SerializeField] private Transform root;
         [SerializeField] private Transform[] bones;
 
+        private BoneRig rig;
         private CreatureBodyPose bodyPose;
-        private Vector3[] rest;
         private Vector3 lastPosition, velocity;
         private Quaternion lastRotation;
         private float phase, move, turn, run, crawl;
         private float upright, low, coil, pry;   // de pie, acechando, encogido para saltar, husmeando un escondite
         private float leap = 9f;
+        private float surge, lastForward, jawAt, jawSpeed;
         private float sniff, tall, hunt;          // posturas, suavizadas
         private float screech = 9f, windUp = 9f, strike = 9f, doorHit = 9f; // segundos desde cada gesto
         private CreatureState state;
@@ -49,8 +50,7 @@ namespace SomethingWaits.Creatures.Tracker
         private void Awake()
         {
             bodyPose = GetComponentInParent<CreatureBodyPose>();
-            rest = new Vector3[bones.Length];
-            for (int i = 0; i < bones.Length; i++) rest[i] = root.InverseTransformPoint(bones[i].position);
+            rig = new BoneRig(root, bones);
             lastPosition = root.position;
             lastRotation = root.rotation;
             if (agent == null) return;
@@ -102,6 +102,9 @@ namespace SomethingWaits.Creatures.Tracker
             velocity = Vector3.Lerp(velocity, local, 1f - Mathf.Exp(-12f * dt));
             float yaw = Mathf.DeltaAngle(0f, (Quaternion.Inverse(lastRotation) * root.rotation).eulerAngles.y) / dt;
             lastRotation = root.rotation;
+            // Arrancar y frenar pesan: se echa hacia delante al salir y clava las manos al parar.
+            surge = Mathf.Lerp(surge, Mathf.Clamp((velocity.z - lastForward) / dt * 0.16f, -1f, 1f), 1f - Mathf.Exp(-6f * dt));
+            lastForward = velocity.z;
             turn = Mathf.Lerp(turn, Mathf.Clamp(yaw, -220f, 220f), 1f - Mathf.Exp(-8f * dt));
 
             screech += dt;
@@ -171,25 +174,36 @@ namespace SomethingWaits.Creatures.Tracker
             float baseCrouch = 0.10f * sniff + 0.12f * hunt * (1f - gallop * 0.5f) - 0.05f * tall + 0.27f * low + 0.30f * coil - 0.05f * up - 0.22f * fly;
             float crouch = Mathf.Lerp(baseCrouch, CrawlCrouch, crawl);
             float bob = Mathf.Cos(phase * Mathf.PI * 4f) * 0.014f * move * (1f - run) + Mathf.Sin(phase * Mathf.PI * 2f + 0.6f) * 0.075f * gallop;
-            Vector3 hips = rest[0] + new Vector3(wave * 0.018f * move * (1f - run), -crouch + bob + breathe * 0.004f - 0.10f * rear, -0.10f * rear + 0.34f * lunge + 0.16f * bang - 0.16f * coil + 0.10f * up);
+            Vector3 hips = rig.Rest(0) + new Vector3(wave * 0.018f * move * (1f - run), -crouch + bob + breathe * 0.004f - 0.10f * rear, -0.10f * rear + 0.34f * lunge + 0.16f * bang - 0.16f * coil + 0.10f * up);
             float pitch = (4f * sniff - 13f * tall - 24f * rear - 13f * lunge - 8f * bang + wave * 9f * gallop - 60f * up + 8f * coil - 16f * fly) * free + CrawlBodyPitch * crawl;
             float sway = wave * 5f * move * (1f - run * 0.6f), lean = Mathf.Clamp(turn * 0.05f, -9f, 9f);
-            Set(TrackerBone.Hips, hips, Quaternion.Euler(pitch * 0.5f, sway - lean, -lean * 0.4f));
-            Rotate(TrackerBone.Spine, Quaternion.Euler(pitch * 0.9f + breathe * 0.5f - wave * 7f * gallop, -sway * 0.2f, 0f));
-            Rotate(TrackerBone.Chest, Quaternion.Euler(pitch + 5f * sniff * free + breathe * 0.8f + tremble * 0.3f, -sway + lean, lean * 0.4f));
+            // Las caderas llegan primero; el lomo, el cuello y la cabeza las siguen cada vez más sueltos.
+            float quick = Mathf.Max(hunt, Mathf.Max(rear, Mathf.Max(lunge, fly)));
+            // Con cada apoyo el lado que carga baja y el otro sube.
+            float load = Mathf.Sin(phase * Mathf.PI * 2f + 0.8f) * move * (1f - run);
+            hips.y -= surge * 0.05f;
+            rig.Place((int)TrackerBone.Hips, hips, Quaternion.Euler(pitch * 0.5f - surge * 5f * free, sway - lean, -lean * 0.4f + load * 3.5f));
+            Swing(TrackerBone.Spine, Quaternion.Euler(pitch * 0.9f + breathe * 0.5f - wave * 7f * gallop + surge * 3f * free, -sway * 0.2f, -load * 1.5f), Mathf.Lerp(5f, 9f, quick), 0.75f);
+            Swing(TrackerBone.Chest, Quaternion.Euler(pitch + 5f * sniff * free + breathe * 0.8f + tremble * 0.3f + surge * 6f * free, -sway + lean, lean * 0.4f - load * 4.5f), Mathf.Lerp(4f, 8f, quick), 0.68f);
 
             // ---- Cuello y cabeza: el hocico barre el suelo al rastrear; en conductos baja el cuello y mira al frente ----
             float search = Mathf.Sin(time * 2.1f) * 16f * sniff + Mathf.Sin(time * 0.7f + 1f) * 10f * (1f - hunt) * (1f - tall);
             float look = (search + lean * 2.4f) * (1f - low) * (1f - up) * Mathf.Lerp(1f, 0.35f, crawl) + jerk * 17f;
             float neck = (34f * sniff - 15f * tall - 12f * hunt - 20f * rear - 16f * lunge - 9f * cry + wave * 3f * move + pitch * 0.4f * (1f - up) - 34f * up + 22f * low + 14f * coil + 26f * pry) * free + CrawlNeckPitch * crawl;
-            Rotate(TrackerBone.Neck, Quaternion.Euler(neck + tremble, look * 0.35f, 0f));
-            Rotate(TrackerBone.Neck2, Quaternion.Euler(neck * 1.25f + 8f * sniff * free + tremble, look * 0.7f, 0f));
+            Swing(TrackerBone.Neck, Quaternion.Euler(neck + tremble, look * 0.35f, load * 2f), Mathf.Lerp(3.2f, 7f, quick), 0.60f);
+            Swing(TrackerBone.Neck2, Quaternion.Euler(neck * 1.25f + 8f * sniff * free + tremble, look * 0.7f, load * 3f), Mathf.Lerp(3f, 6.5f, quick), 0.55f);
             float headPitch = (40f * sniff + 10f * tall + 8f * hunt - 4f * rear + 12f * lunge - 14f * cry - 14f * low * (1f - coil) + 12f * pry) * free + CrawlHeadCounterPitch * crawl + jerk2 * 8f + Mathf.Sin(time * 13f) * 2.2f * sniff + tremble * 1.5f;
             float tilt = Mathf.Sin(time * 0.43f) * 9f * (1f - hunt) * (1f - sniff) * (1f - up) + jerk2 * 20f + (24f + 10f * Mathf.Sin(time * 0.8f)) * pry;
-            var head = Quaternion.Euler(headPitch, look, tilt + tremble);
-            Rotate(TrackerBone.Head, head);
+            // La cabeza cabecea con cada zancada, como la de un perro que corre.
+            headPitch += (Mathf.Cos(phase * Mathf.PI * 4f + 0.7f) * 3f * (1f - run) + wave * 6f * run) * move;
+            var head = rig.Swing((int)TrackerBone.Head, Quaternion.Euler(headPitch, look, tilt + tremble), Mathf.Lerp(3.6f, 8f, Mathf.Max(quick, Mathf.Abs(jerk) + Mathf.Abs(jerk2))), 0.52f);
             float jaw = 2f + 3f * Mathf.Max(0f, breathe) + 34f * cry + 12f * hunt + 24f * rear + 16f * fly + 10f * up + 30f * Mathf.Clamp01(1f - strike / 0.2f);
-            Rotate(TrackerBone.Jaw, head * Quaternion.Euler(jaw, 0f, 0f));
+            // La mandíbula cuelga: se retrasa y castañetea con los pasos.
+            jaw += Mathf.Max(0f, Mathf.Sin(phase * Mathf.PI * 4f + 1.2f)) * (4f + 7f * run) * move + Mathf.Sin(time * 27f) * 1.6f * hunt;
+            float d = Mathf.Min(Time.deltaTime, 0.05f);
+            jawSpeed += ((jaw - jawAt) * 900f - jawSpeed * 34f) * d;
+            jawAt = Mathf.Clamp(jawAt + jawSpeed * d, 0f, 62f);
+            rig.Rotate((int)TrackerBone.Jaw, head * Quaternion.Euler(jawAt, 0f, 0f));
 
             // ---- Patas ----
             Vector3 dir = Speed > 0.15f ? velocity / Speed : Vector3.forward;
@@ -218,7 +232,7 @@ namespace SomethingWaits.Creatures.Tracker
                 roll = Mathf.Lerp(34f, -10f, s);
             }
             // Al girar sobre sí misma las patas siguen el arco, no la recta.
-            Vector3 stand = rest[(int)upper + 2];
+            Vector3 stand = rig.Rest((int)upper + 2);
             float spin = Mathf.Clamp(turn / 120f, -1f, 1f) * (1f - Mathf.Clamp01(Speed));
             Vector3 travel = dir * Mathf.Clamp01(Speed / 0.6f) + new Vector3(stand.z, 0f, -stand.x) * spin * 1.2f;
             Vector3 foot = stand + (travel * along + Vector3.up * lift) * move;
@@ -231,19 +245,19 @@ namespace SomethingWaits.Creatures.Tracker
             {
                 // De pie, los brazos cuelgan; husmeando, las manos se apoyan en la puerta del escondite.
                 float up = Mathf.SmoothStep(0f, 1f, upright) * (1f - crawl), fly = (leap < 0.7f ? Mathf.Sin(Mathf.Clamp01(leap / 0.7f) * Mathf.PI) : 0f) * (1f - crawl);
-                Vector3 hang = root.InverseTransformPoint(bones[(int)upper].position) + new Vector3(side * 0.12f, -0.82f + 0.02f * Mathf.Sin(Time.time * 2.3f + side), 0.16f);
-                hang = Vector3.Lerp(hang, new Vector3(side * 0.24f, 1.42f + 0.05f * side * Mathf.Sin(Time.time * 0.9f), 0.62f), pry);
+                Vector3 hang = rig.Local((int)upper) + new Vector3(side * 0.12f, -0.93f + 0.02f * Mathf.Sin(Time.time * 2.3f + side), 0.16f);
+                hang = Vector3.Lerp(hang, new Vector3(side * 0.24f, 1.56f + 0.05f * side * Mathf.Sin(Time.time * 0.9f), 0.62f), pry);
                 foot = Vector3.Lerp(foot, hang, up);
-                foot = Vector3.Lerp(foot, new Vector3(side * 0.22f, 0.78f, 1.12f), fly);
+                foot = Vector3.Lerp(foot, new Vector3(side * 0.22f, 0.93f, 1.22f), fly);
                 tip = Mathf.Lerp(tip, Mathf.Lerp(62f, -38f, pry), up);
-                foot = Vector3.Lerp(foot, new Vector3(side * 0.36f, 0.98f, 0.52f), rear);
-                foot = Vector3.Lerp(foot, new Vector3(-side * 0.05f, 1.15f, 1.42f), lunge);
-                foot = Vector3.Lerp(foot, new Vector3(side * 0.12f, 1.05f, 0.95f), bang);
+                foot = Vector3.Lerp(foot, new Vector3(side * 0.40f, 1.12f, 0.58f), rear);
+                foot = Vector3.Lerp(foot, new Vector3(-side * 0.05f, 1.25f, 1.52f), lunge);
+                foot = Vector3.Lerp(foot, new Vector3(side * 0.12f, 1.18f, 1.02f), bang);
                 tip = Mathf.Lerp(Mathf.Lerp(tip, -50f, rear), 30f, Mathf.Max(lunge, 0f));
             }
             // Los codos doblan hacia atrás; las rodillas, hacia delante.
-            Solve((int)upper, foot, front ? new Vector3(side * 0.35f, 0f, -1f) : new Vector3(side * 0.30f, 0f, 1f));
-            bones[(int)upper + 2].rotation = root.rotation * Quaternion.Euler(tip, side * 5f, 0f);
+            rig.Solve((int)upper, foot, front ? new Vector3(side * 0.35f, 0f, -1f) : new Vector3(side * 0.30f, 0f, 1f));
+            rig.Rotate((int)upper + 2, Quaternion.Euler(tip, side * 5f, 0f));
         }
 
         /// <summary>Sacudidas secas y a destiempo, como si le faltaran fotogramas.</summary>
@@ -256,32 +270,7 @@ namespace SomethingWaits.Creatures.Tracker
         private static float Pulse(float t, float attack, float hold, float release) =>
             t < attack ? t / attack : t < attack + hold ? 1f : Mathf.Clamp01(1f - (t - attack - hold) / release);
 
-        // ---------------- Utilidades ----------------
 
-        private void Set(TrackerBone bone, Vector3 localPosition, Quaternion localRotation)
-        {
-            bones[(int)bone].SetPositionAndRotation(root.TransformPoint(localPosition), root.rotation * localRotation);
-        }
-
-        private void Rotate(TrackerBone bone, Quaternion localRotation) => bones[(int)bone].rotation = root.rotation * localRotation;
-
-        /// <summary>Cinemática inversa de dos huesos en el espacio de la raíz. Parte del pliegue que ya tiene el modelo en reposo.</summary>
-        private void Solve(int i, Vector3 target, Vector3 pole)
-        {
-            Vector3 origin = root.InverseTransformPoint(bones[i].position);
-            Vector3 upperRest = rest[i + 1] - rest[i], lowerRest = rest[i + 2] - rest[i + 1];
-            float a = upperRest.magnitude, b = lowerRest.magnitude;
-            Vector3 to = target - origin;
-            float d = Mathf.Clamp(to.magnitude, Mathf.Abs(a - b) + 0.01f, (a + b) * 0.995f);
-            Vector3 dir = to.normalized, bend = Vector3.ProjectOnPlane(pole, dir).normalized;
-            float cos = Mathf.Clamp((a * a + d * d - b * b) / (2f * a * d), -1f, 1f);
-            Vector3 mid = origin + dir * (a * cos) + bend * (a * Mathf.Sqrt(1f - cos * cos));
-            Vector3 restBend = Vector3.ProjectOnPlane(upperRest, rest[i + 2] - rest[i]).normalized;
-            Aim(i, upperRest, mid - origin, restBend, bend);
-            Aim(i + 1, lowerRest, origin + dir * d - mid, restBend, bend);
-        }
-
-        private void Aim(int bone, Vector3 restDir, Vector3 newDir, Vector3 restBend, Vector3 newBend) =>
-            bones[bone].rotation = root.rotation * Quaternion.LookRotation(newDir, newBend) * Quaternion.Inverse(Quaternion.LookRotation(restDir, restBend));
+        private void Swing(TrackerBone bone, Quaternion rotation, float hz, float damping) => rig.Swing((int)bone, rotation, hz, damping);
     }
 }

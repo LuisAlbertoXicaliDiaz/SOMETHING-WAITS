@@ -75,6 +75,7 @@ namespace SomethingWaits.Inventory
         /// <summary>Id del objeto que se ve en la mano izquierda (0 = ninguno).</summary>
         public int ShownId => shown;
         public bool ShowsItem => shown != InventoryModel.Empty;
+        public string ShownName => ShowsItem && inventory.Catalog != null && inventory.Catalog.Get(shown) is { } d ? d.DisplayName : null;
         public Transform ItemGrip => grip;
         public bool EquipmentSelected => Selected() is { Kind: ItemKind.Flashlight };
 
@@ -741,8 +742,9 @@ namespace SomethingWaits.Inventory
                 if (releasing) release = Mathf.Sin(Mathf.Clamp01(leaving / ReleaseSeconds) * Mathf.PI);
                 else away = Mathf.SmoothStep(0f, 1f, leaving / StowSeconds); // guardar es sacar al revés
             }
-            palm.localPosition = palmRest + item.HandPosition + UseReach * use + new Vector3(0f, -0.16f, -0.04f) * away + new Vector3(0.02f, -0.07f, 0.13f) * release;
-            palm.localRotation = palmTurn * Quaternion.Euler(item.HandEuler) * Quaternion.Euler(item.UseEuler * use + new Vector3(22f, 0f, 0f) * away + new Vector3(28f, 0f, -35f) * release);
+            float flat = Mathf.Clamp01(Mathf.Cos(item.HandEuler.x * Mathf.Deg2Rad)); // lo que va derecho se suelta empujando, sin volcar la muñeca
+            palm.localPosition = palmRest + item.HandPosition + UseReach * use + new Vector3(0f, -0.16f, -0.04f) * away + new Vector3(0.02f, -0.07f, 0.13f + 0.05f * (1f - flat)) * release;
+            palm.localRotation = palmTurn * Quaternion.Euler(item.HandEuler) * Quaternion.Euler(item.UseEuler * use + new Vector3(22f, 0f, 0f) * away + new Vector3(28f, 0f, -35f) * (release * flat));
         }
 
         private GameObject ModelOf(ItemDefinition item)

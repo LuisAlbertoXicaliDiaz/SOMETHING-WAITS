@@ -352,7 +352,7 @@ namespace SomethingWaits.DebugTools.Editor
             copy.name = "Model";
             copy.transform.localPosition = Vector3.zero;
             copy.transform.localRotation = Quaternion.identity;
-            foreach (var b in copy.GetComponentsInChildren<MonoBehaviour>(true)) Object.DestroyImmediate(b);
+            foreach (var b in copy.GetComponentsInChildren<MonoBehaviour>(true)) if (b is not Creatures.Core.CreatureDangle) Object.DestroyImmediate(b);
             foreach (var a in copy.GetComponentsInChildren<Animator>(true)) Object.DestroyImmediate(a);
             foreach (var c in copy.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
             foreach (var a in copy.GetComponentsInChildren<AudioSource>(true)) Object.DestroyImmediate(a);

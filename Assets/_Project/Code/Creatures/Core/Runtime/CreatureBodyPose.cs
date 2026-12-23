@@ -73,7 +73,7 @@ namespace SomethingWaits.Creatures.Core
             var set = new HashSet<Transform>();
             foreach (var skin in GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 foreach (var b in skin.bones)
-                    if (b != null) set.Add(b);
+                    if (b != null && !b.name.StartsWith(CreatureDangle.Prefix)) set.Add(b); // la baba no cuenta para la altura ni para el suelo
             all = new Transform[set.Count];
             set.CopyTo(all);
             var top = new List<Transform>();

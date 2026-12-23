@@ -7,9 +7,35 @@ Juego de terror cooperativo en primera persona (1–6 jugadores) para PC, desarr
 ![Pasillo del laboratorio sin energía, iluminado por la linterna](Docs/images/portada_pasillo.jpg)
 
 ## Estado
-**Fases 1 (prototipo en red) y 2 (primera criatura): implementadas**, pendientes de sus pruebas manuales ([Fase 1](Docs/PHASE1_PROTOTYPE.md), [Fase 2](Docs/PHASE2_CREATURE.md)).
+**Prototipo jugable, en pruebas.** Misión completa de 1 a 6 jugadores: autorizar la entrada, arrancar el generador, poner en marcha los sistemas del nivel, cruzar contención, llamar al ascensor y escapar, mientras algo os busca por el ruido, el olor y la luz.
 
-Ya se puede jugar una misión completa: autorizar la entrada, encontrar el fusible, arrancar el generador, poner en marcha los tres sistemas del nivel, cruzar contención, llamar al ascensor y escapar todos juntos, mientras algo os busca por el ruido, el olor y la luz.
+- **Seis criaturas** rediseñadas en Blender, cada una con su forma de cazar, su susto y sus animaciones.
+- **Seis protagonistas** en 3D a elegir en el menú, con gestos propios y las manos adaptadas a cada objeto. Son solo aspecto: no cambian el juego.
+- **Laboratorio ampliado** para seis: planta baja, planta alta, Muelle de carga, Bioterio y Sótano inundado.
+- **Cuatro dificultades:** Fácil, Normal, Difícil y Pesadilla (salen las seis criaturas a la vez).
+- **Objetivos y objetos que cambian** en cada partida, tarjetas de colores, contenedores que se abren y escondites con riesgo.
+- **Mando** compatible en partida y en los menús.
+
+**Pendiente:** prueba con varias personas en equipos distintos, medir el rendimiento de los modelos nuevos (objetivo: 60 FPS a 1080p con seis jugadores), chat de voz y Steam. El estado de cada decisión está en el [registro](Docs/DECISIONS.md).
+
+## Criaturas
+
+![Las seis criaturas en el juego](Docs/images/criaturas_seis.jpg)
+
+| Criatura | Cómo caza |
+|---|---|
+| **Rastreador** | A cuatro patas y también por los conductos. Te encuentra por el oído, el olfato y el rastro. |
+| **El Huésped** | Anda tarareando y acelera cuanto más te ve. Si te pierde, corta el paso y registra. |
+| **Observador** | Solo se mueve cuando nadie lo mira. La luz de cerca lo ahuyenta. |
+| **Trepador** | Acecha desde el techo y se deja caer encima. |
+| **Residente** | Vive dentro de las paredes. El ruido lo atrae: primero es un bulto y después sale. |
+| **Cabrío** | Se para a comer, acude a la sangre y embiste. |
+
+## Personajes
+
+![Los seis protagonistas](Docs/images/personajes_seis.jpg)
+
+Técnico, Médica, Investigador, Explorador, Comunicadora y Logística.
 
 ## Capturas
 
@@ -21,13 +47,9 @@ Ya se puede jugar una misión completa: autorizar la entrada, encontrar el fusib
 | Escondido en una taquilla | Dormitorios |
 
 ### No estáis solos
-| ![Algo viene por el pasillo](Docs/images/criatura_pasillo.jpg) | ![El golpe](Docs/images/criatura_golpe.jpg) |
-| --- | --- |
-| Algo viene por el pasillo | Demasiado cerca |
 | ![Derribado](Docs/images/derribado.jpg) | ![Derrota](Docs/images/derrota.jpg) |
+| --- | --- |
 | Un compañero te está reanimando | Si caéis todos |
-| ![El Huésped](Docs/images/huesped_pasillo.jpg) | ![Su cara](Docs/images/huesped_cara.jpg) |
-| «Mi amigo», lo llaman en los dibujos | No te acerques |
 | ![Quirófano](Docs/images/quirofano.jpg) | ![El nido](Docs/images/nido.jpg) |
 | Planta alta: quirófano | Planta alta: el nido |
 
@@ -41,6 +63,8 @@ Ya se puede jugar una misión completa: autorizar la entrada, encontrar el fusib
 | Contención | Ascensor de extracción |
 | ![Invernadero](Docs/images/invernadero.jpg) | ![Criogenia](Docs/images/criogenia.jpg) |
 | Invernadero | Criogenia |
+| ![Muelle de carga](Docs/images/muelle.jpg) | ![Sótano](Docs/images/sotano.jpg) |
+| Muelle de carga | Bajada al Sótano |
 
 ### Partida de 6 jugadores
 Capturas de una prueba automática con seis procesos del juego en el mismo equipo.
@@ -49,14 +73,12 @@ Capturas de una prueba automática con seis procesos del juego en el mismo equip
 | --- | --- |
 | Cruzando contención | Reunidos en el ascensor |
 
-### Personaje y final de misión
-| ![Personaje en reposo](Docs/images/personaje.jpg) | ![Personaje corriendo](Docs/images/personaje_correr.jpg) |
-| --- | --- |
-| Traje de exploración | Animación de carrera |
-
+### Final de misión
 ![Pantalla de extracción completada](Docs/images/final.jpg)
 
-El arte es original y está generado por código propio. Es una propuesta de prototipo, no el estilo definitivo.
+Algunas capturas son de versiones anteriores del prototipo.
+
+El laboratorio está generado por código propio. Personajes y criaturas se hacen en Blender con los scripts de [`ArtSource/`](ArtSource/); las manos parten de la malla CC0 de MPFB/MakeHuman. Procedencia del sonido y de la interfaz: [audio](Docs/AUDIO_SOURCES.md) · [interfaz](Docs/UI_SOURCES.md).
 
 ## Cómo jugar
 1. Abre el proyecto en Unity y elige **SOMETHING WAITS → Abrir laboratorio (Lab_01)**.
@@ -73,6 +95,7 @@ Para generar un ejecutable en `Builds/Windows/`: **SOMETHING WAITS → Compilar 
 | F · R | Linterna · cambiar batería |
 | Esc | Pausa y opciones: gráficos, sonido y controles |
 | Clic | Usar el objeto elegido |
+| Rueda del ratón | Cambiar de objeto |
 | F2 · F3 | Ver los ruidos · ver qué percibe la criatura (solo el host) |
 | F4 | Prueba: uno de cada objeto en el suelo delante de ti (solo el host; editor y versiones de desarrollo) |
 
@@ -90,6 +113,7 @@ powershell -ExecutionPolicy Bypass -File Tools\run-editmode-tests.ps1
 - [GDD](Docs/GDD.md) · [Alcance](Docs/SCOPE.md)
 - [Fase 1](Docs/PHASE1_PROTOTYPE.md) · [Informe de la Fase 1](Docs/handoff/REPORT_CHATGPT_003.md)
 - [Fase 2](Docs/PHASE2_CREATURE.md) · [Informe de la Fase 2](Docs/handoff/REPORT_CHATGPT_004.md)
+- [Fase 3](Docs/PHASE3_GAMEPLAY.md) · [Personajes 3D](Docs/CHARACTER_3D_PIPELINE.md) · [Criaturas 3D](Docs/CREATURE_3D_PIPELINE.md)
 - [Criaturas](Docs/design/CREATURES.md) · [Roles](Docs/design/ROLES.md) · [Audio y comunicación](Docs/design/AUDIO_COMMUNICATION.md)
 - [Diseño técnico](Docs/TECHNICAL_DESIGN.md) · [ADRs](Docs/decisions/) · [Plan de pruebas](Docs/TEST_PLAN.md)
 - [Flujo de trabajo con IAs](Docs/AI_WORKFLOW.md)
