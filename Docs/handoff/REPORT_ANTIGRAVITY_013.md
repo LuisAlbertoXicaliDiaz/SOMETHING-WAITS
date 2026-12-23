@@ -2,7 +2,7 @@
 
 - **Proyecto:** SOMETHING WAITS (Unity 6000.6.2f1, URP 17, C#, NGO, host autoritativo)
 - **Rama:** `gemini/ideas-009`
-- **Estado:** Partes 1–4 completadas y revisadas (`6df952a`). Parte 5: medición del **«ANTES»** completada (`9d2be2a`), **pendiente de visto bueno para aplicar mejoras**.
+- **Estado:** Partes 1–4 completadas y revisadas (`6df952a`). Parte 5: medición del **«ANTES»** completada en PC de escritorio (`9d2be2a`, `79f8389`) y medición base del **«ANTES»** completada en laptop (`before_laptop`), **pendiente de capturas exactas de las 12 zonas y visto bueno para aplicar mejoras**.
 
 ---
 
@@ -199,6 +199,143 @@ Todas las mejoras se aplicarán de una en una, con commit y medida (3 repeticion
 5. **Presupuesto de sombras (`LampShadows` + linterna) sin rebajar el Shadow Atlas:** coordinar el presupuesto de `LampShadows` con la linterna para evitar exceder las 4–7 ranuras limpias del atlas y eliminar la degradación dinámica de resolución.
 6. **Limpieza CPU/GC en `WaterRippleZone` y partículas lejanas:** sustituir `FindObjectsByType` por `PreyRegistry`/`CreatureAgent.All`, reutilizar un pool de anillos de onda y pausar partículas a > 30 m.
 7. *(Opcional — requiere confirmación explícita antes de tocar modelos)* **LOD / malla de sombra simplificada para criaturas de 400k–686k tris (`huesped`, `cabrio`):** bajar de ~1,09 M tris entre dos criaturas a un proxy de sombra/LOD imperceptible a distancia media; si cualquier diferencia se notase en las capturas, no se aplicaría y se dejaría solo documentada.
+
+---
+
+---
+
+## Parte 5B — Base en laptop (`SW_PERF_TAG=before_laptop`, antes de optimizar)
+
+> La medición anterior (sección Parte 5) corresponde a la PC de escritorio (RTX 3060 + i5-10400F) y se conserva intacta arriba. Todas las mejoras del Paso 2 se compararán contra esta base medida en la misma laptop.
+
+### 1. Condiciones y equipo (laptop)
+
+- **Equipo:** NVIDIA GeForce RTX 5050 Laptop GPU · 13th Gen Intel Core i5-13420H · Windows 11 · Direct3D 11 · conectada a corriente y libre de otros programas.
+- **Condiciones:** 1920×1080 (`RenderTexture` dedicado), `VSync = 0`, sin límite de FPS, ventana con tarjeta gráfica (sin `-batchmode`), paneles F2/F3 cerrados y verificados con `Assert`, sin modificar ningún archivo del proyecto durante la medición (sobre `79f8389`).
+- **Archivos completos conservados en `BuildLogs/`:** `perf_013_before_laptop.txt`, `perf_profile_013_before_laptop.txt`, `perf_spikes_clean_013_before_laptop_run1..3.txt`, `results_benchmark_before_laptop.xml` y `results_walkthrough_before_laptop_run1..3.xml`.
+
+### 2. Tabla del «ANTES» en laptop por escenario y zona (mediana y variación ±mitad del rango de 3 repeticiones)
+
+#### Alta — sin luz (`alta_sin_luz`, laptop)
+| Zona | avg ms (±var) | FPS (±var) | med ms | p95 ms | max ms | CPU ms | GPU ms | RT ms | SetPass | Draw Calls | Shadow Casters | Tris | GC B/f |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| taller | 10,47 (±0,23) | 95,5 (±2,1) | 10,04 | 13,29 | 17,84 | 7,17 | 4,34 | 5,70 | 208 | 1 773 | 525 | 5 695k | 34 027 |
+| pasillo | 12,81 (±0,21) | 78,1 (±1,3) | 12,20 | 16,90 | 21,88 | 9,16 | 5,34 | 7,67 | 334 | 4 433 | 752 | 7 853k | 38 631 |
+| laboratorio | 12,00 (±0,09) | 83,4 (±0,6) | 11,28 | 16,10 | 19,65 | 8,48 | 4,60 | 6,94 | 285 | 3 315 | 506 | 5 817k | 36 489 |
+| generador | 10,51 (±0,19) | 95,2 (±1,8) | 9,96 | 13,32 | 17,53 | 7,25 | 4,23 | 5,84 | 223 | 1 949 | 300 | 3 401k | 33 382 |
+| planta_alta | 10,42 (±0,63) | 95,9 (±5,2) | 10,08 | 13,85 | 17,52 | 7,10 | 4,04 | 5,63 | 212 | 1 537 | 291 | 4 604k | 33 652 |
+| direccion | 10,96 (±0,35) | 91,2 (±2,9) | 10,13 | 14,91 | 17,31 | 7,40 | 3,99 | 5,91 | 216 | 1 630 | 253 | 3 353k | 34 727 |
+| muestras | 11,06 (±0,63) | 90,4 (±5,1) | 10,71 | 13,96 | 17,71 | 7,56 | 3,99 | 6,03 | 234 | 2 155 | 383 | 5 515k | 34 058 |
+| criogenia | 10,31 (±0,39) | 97,0 (±3,7) | 9,84 | 13,62 | 19,06 | 6,84 | 4,28 | 5,34 | 185 | 1 002 | 167 | 2 557k | 34 059 |
+| quirofano | 11,18 (±0,12) | 89,4 (±1,0) | 10,50 | 15,08 | 18,55 | 7,71 | 4,13 | 6,22 | 221 | 2 163 | 453 | 6 069k | 34 681 |
+| muelle | 10,02 (±0,71) | 99,8 (±6,6) | 9,36 | 15,23 | 20,38 | 6,57 | 3,12 | 5,09 | 174 | 718 | 124 | 965k | 35 970 |
+| bioterio | 9,65 (±0,33) | 103,6 (±3,7) | 9,07 | 13,67 | 16,89 | 6,36 | 2,12 | 4,92 | 169 | 427 | 56 | 205k | 32 035 |
+| sotano | 12,81 (±0,05) | 78,1 (±0,3) | 12,22 | 17,28 | 19,92 | 9,16 | 5,23 | 7,56 | 298 | 3 926 | 538 | 6 762k | 35 444 |
+
+#### Baja — sin luz (`baja_sin_luz`, laptop)
+| Zona | avg ms (±var) | FPS (±var) | med ms | p95 ms | max ms | CPU ms | GPU ms | RT ms | SetPass | Draw Calls | Shadow Casters | Tris | GC B/f |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| taller | 10,07 (±0,16) | 99,3 (±1,6) | 9,45 | 13,77 | 18,72 | 6,58 | 3,35 | 5,13 | 168 | 1 243 | 525 | 3 876k | 34 679 |
+| pasillo | 11,66 (±0,17) | 85,8 (±1,2) | 11,29 | 14,85 | 20,51 | 8,14 | 4,36 | 6,66 | 244 | 2 718 | 752 | 5 333k | 34 591 |
+| laboratorio | 10,61 (±0,18) | 94,3 (±1,6) | 10,14 | 13,83 | 15,47 | 7,36 | 3,97 | 5,92 | 209 | 2 015 | 506 | 3 663k | 34 026 |
+| generador | 9,89 (±0,25) | 101,1 (±2,6) | 9,25 | 13,25 | 14,73 | 6,58 | 3,16 | 5,18 | 173 | 1 207 | 300 | 2 190k | 33 345 |
+| planta_alta | 9,76 (±0,41) | 102,4 (±4,1) | 9,28 | 12,59 | 19,67 | 6,36 | 3,13 | 4,93 | 169 | 1 004 | 291 | 2 992k | 34 037 |
+| direccion | 9,62 (±0,11) | 103,9 (±1,2) | 9,10 | 12,87 | 13,88 | 6,39 | 2,98 | 4,98 | 169 | 1 020 | 253 | 2 186k | 34 024 |
+| muestras | 10,15 (±0,36) | 98,6 (±3,4) | 9,51 | 13,99 | 17,21 | 6,76 | 3,42 | 5,35 | 179 | 1 368 | 383 | 3 615k | 33 345 |
+| criogenia | 9,41 (±0,09) | 106,2 (±1,0) | 8,85 | 12,59 | 15,27 | 6,20 | 2,66 | 4,79 | 153 | 658 | 167 | 1 680k | 31 433 |
+| quirofano | 10,04 (±0,75) | 99,6 (±6,6) | 9,47 | 13,66 | 14,92 | 6,90 | 3,52 | 5,48 | 175 | 1 403 | 452 | 4 254k | 33 402 |
+| muelle | 9,16 (±0,77) | 109,2 (±8,0) | 8,69 | 13,24 | 15,76 | 5,93 | 0,81 | 4,50 | 144 | 486 | 124 | 634k | 32 688 |
+| bioterio | 9,43 (±0,54) | 106,1 (±6,2) | 8,91 | 12,19 | 15,78 | 5,97 | 1,20 | 4,52 | 142 | 303 | 56 | 130k | 31 434 |
+| sotano | 10,91 (±0,11) | 91,6 (±0,9) | 10,30 | 13,91 | 16,49 | 7,51 | 4,12 | 6,12 | 219 | 2 353 | 541 | 4 148k | 35 385 |
+
+#### Baja — con luz (`baja_con_luz`, laptop)
+| Zona | avg ms (±var) | FPS (±var) | med ms | p95 ms | max ms | CPU ms | GPU ms | RT ms | SetPass | Draw Calls | Shadow Casters | Tris | GC B/f |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| taller | 10,34 (±0,32) | 96,7 (±3,1) | 9,70 | 13,12 | 16,42 | 6,97 | 3,51 | 5,50 | 164 | 1 413 | 699 | 4 623k | 33 638 |
+| pasillo | 11,75 (±0,49) | 85,1 (±3,7) | 11,32 | 14,97 | 17,01 | 8,32 | 4,71 | 6,81 | 272 | 2 916 | 944 | 6 117k | 34 276 |
+| laboratorio | 11,81 (±0,54) | 84,7 (±4,2) | 10,96 | 15,43 | 18,31 | 8,26 | 4,33 | 6,64 | 235 | 2 547 | 1 033 | 5 986k | 34 919 |
+| generador | 11,15 (±0,66) | 89,7 (±5,6) | 10,42 | 14,89 | 17,57 | 7,58 | 3,70 | 5,99 | 189 | 1 772 | 862 | 4 631k | 35 587 |
+| planta_alta | 10,98 (±0,58) | 91,0 (±5,2) | 10,39 | 14,49 | 17,09 | 7,42 | 3,76 | 5,87 | 172 | 1 802 | 1 098 | 6 694k | 32 947 |
+| direccion | 10,21 (±0,47) | 97,9 (±4,2) | 9,72 | 13,32 | 15,56 | 7,12 | 3,76 | 5,61 | 178 | 1 871 | 1 104 | 5 291k | 35 021 |
+| muestras | 10,30 (±0,73) | 97,1 (±6,3) | 9,68 | 13,31 | 16,71 | 7,11 | 3,91 | 5,72 | 185 | 2 026 | 1 042 | 6 215k | 33 000 |
+| criogenia | 10,58 (±1,23) | 94,5 (±10,4) | 9,95 | 14,97 | 16,84 | 7,15 | 3,40 | 5,44 | 156 | 1 141 | 653 | 4 234k | 32 977 |
+| quirofano | 10,76 (±0,39) | 93,0 (±3,3) | 10,23 | 14,94 | 16,77 | 7,36 | 3,79 | 5,83 | 178 | 2 044 | 1 096 | 7 442k | 35 573 |
+| muelle | 9,41 (±0,55) | 106,2 (±6,1) | 8,65 | 12,90 | 16,36 | 6,32 | 2,85 | 4,74 | 143 | 771 | 411 | 1 383k | 31 648 |
+| bioterio | 8,72 (±0,83) | 114,7 (±9,5) | 8,22 | 11,82 | 15,38 | 5,76 | 0,79 | 4,32 | 142 | 345 | 100 | 184k | 30 666 |
+| sotano | 11,22 (±0,50) | 89,1 (±3,9) | 11,05 | 14,24 | 16,36 | 8,01 | 4,38 | 6,36 | 250 | 2 608 | 792 | 5 069k | 33 639 |
+
+#### Alta — con luz (`alta_con_luz`, laptop)
+| Zona | avg ms (±var) | FPS (±var) | med ms | p95 ms | max ms | CPU ms | GPU ms | RT ms | SetPass | Draw Calls | Shadow Casters | Tris | GC B/f |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| taller | 10,44 (±0,25) | 95,8 (±2,2) | 10,02 | 13,33 | 19,44 | 7,32 | 4,94 | 5,75 | 199 | 1 939 | 699 | 6 442k | 34 323 |
+| pasillo | 12,25 (±0,44) | 81,6 (±2,9) | 11,63 | 15,67 | 17,83 | 9,00 | 5,52 | 7,37 | 378 | 4 632 | 944 | 8 638k | 35 658 |
+| laboratorio | 12,22 (±0,30) | 81,8 (±2,0) | 11,56 | 15,97 | 19,11 | 8,76 | 5,40 | 7,24 | 325 | 4 121 | 1 305 | 9 695k | 34 988 |
+| generador | 11,51 (±0,56) | 86,9 (±4,2) | 10,76 | 14,80 | 19,02 | 8,15 | 5,10 | 6,60 | 252 | 3 358 | 1 708 | 8 210k | 35 171 |
+| planta_alta | 11,02 (±0,05) | 90,7 (±0,4) | 10,41 | 15,35 | 19,24 | 7,66 | 5,04 | 6,10 | 216 | 2 892 | 1 663 | 10 821k | 34 382 |
+| direccion | 11,64 (±0,61) | 85,9 (±4,6) | 10,64 | 16,20 | 22,17 | 8,29 | 4,84 | 6,68 | 233 | 3 217 | 1 845 | 9 321k | 33 729 |
+| muestras | 10,91 (±0,13) | 91,7 (±1,1) | 10,54 | 14,77 | 19,25 | 7,67 | 4,90 | 6,11 | 236 | 2 806 | 1 042 | 8 115k | 33 032 |
+| criogenia | 10,22 (±0,86) | 97,8 (±8,1) | 9,50 | 12,96 | 15,79 | 7,09 | 5,63 | 5,65 | 186 | 1 650 | 822 | 5 944k | 33 068 |
+| quirofano | 11,53 (±0,54) | 86,7 (±4,4) | 10,83 | 14,86 | 18,64 | 8,12 | 4,56 | 6,58 | 223 | 2 969 | 1 265 | 9 952k | 34 383 |
+| muelle | 10,15 (±0,62) | 98,5 (±6,5) | 9,95 | 13,02 | 15,94 | 6,66 | 4,64 | 5,06 | 167 | 998 | 411 | 1 714k | 36 346 |
+| bioterio | 9,19 (±0,96) | 108,8 (±10,6) | 8,54 | 12,76 | 16,15 | 6,27 | 2,14 | 4,85 | 165 | 464 | 100 | 259k | 30 409 |
+| sotano | 12,39 (±0,51) | 80,7 (±3,5) | 11,99 | 15,77 | 20,37 | 8,97 | 5,35 | 7,32 | 344 | 4 177 | 786 | 7 614k | 36 344 |
+
+#### Alta — con luz + 2 criaturas a la vista/cerca (`alta_2_criaturas`, laptop — referencia principal)
+| Zona | avg ms (±var) | FPS (±var) | med ms | p95 ms | max ms | CPU ms | GPU ms | RT ms | SetPass | Draw Calls | Shadow Casters | Tris | GC B/f |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| taller | 10,81 (±0,57) | 92,5 (±5,1) | 10,16 | 13,94 | 17,20 | 7,48 | 5,73 | 5,72 | 210 | 1 763 | 480 | 9 707k | 34 504 |
+| **pasillo** *(Top 1)* | 12,86 (±0,47) | **77,8** (±2,8) | 12,59 | 16,24 | 18,85 | 9,29 | 5,94 | 7,49 | 393 | 4 321 | 590 | 12 667k | 39 024 |
+| **laboratorio** *(Top 3)* | 12,38 (±0,63) | **80,8** (±3,9) | 11,87 | 15,97 | 17,79 | 9,13 | 6,16 | 7,26 | 346 | 3 759 | 901 | 15 831k | 35 732 |
+| generador | 12,08 (±0,37) | 82,8 (±2,6) | 11,24 | 16,73 | 21,96 | 8,72 | 6,49 | 6,84 | 274 | 3 206 | 1 513 | 14 870k | 33 173 |
+| planta_alta | 11,14 (±0,35) | 89,7 (±2,7) | 10,70 | 14,11 | 15,23 | 7,94 | 6,14 | 6,24 | 231 | 2 714 | 1 443 | 15 299k | 33 816 |
+| direccion | 11,67 (±0,45) | 85,7 (±3,1) | 11,15 | 15,86 | 18,25 | 8,44 | 5,71 | 6,70 | 254 | 3 099 | 1 684 | 15 245k | 33 810 |
+| muestras | 11,23 (±0,22) | 89,1 (±1,7) | 10,71 | 14,63 | 19,26 | 8,05 | 5,56 | 6,21 | 250 | 2 509 | 701 | 10 781k | 34 459 |
+| criogenia | 11,18 (±0,60) | 89,4 (±4,9) | 10,66 | 15,97 | 17,44 | 7,87 | 6,32 | 6,05 | 206 | 1 610 | 739 | 11 684k | 33 769 |
+| quirofano | 11,67 (±0,32) | 85,7 (±2,3) | 11,09 | 15,00 | 17,16 | 8,36 | 5,36 | 6,52 | 241 | 2 730 | 982 | 13 762k | 34 392 |
+| muelle | 10,14 (±0,15) | 98,6 (±1,4) | 9,65 | 13,52 | 17,39 | 6,99 | 5,28 | 5,33 | 175 | 938 | 308 | 4 679k | 33 076 |
+| bioterio | 10,38 (±0,31) | 96,3 (±3,0) | 9,87 | 14,07 | 16,96 | 6,93 | 2,92 | 5,02 | 173 | 472 | 65 | 3 475k | 33 800 |
+| **sotano** *(Top 2)* | 12,69 (±0,23) | **78,8** (±1,4) | 11,96 | 16,33 | 20,06 | 8,99 | 5,59 | 7,17 | 351 | 3 702 | 266 | 9 458k | 35 782 |
+
+#### Alta — con luz + 6 criaturas de Pesadilla (`alta_pesadilla_6`, laptop — las 6 verificadas)
+| Zona | avg ms (±var) | FPS (±var) | med ms | p95 ms | max ms | CPU ms | GPU ms | RT ms | SetPass | Draw Calls | Shadow Casters | Tris | GC B/f | Dist. Residente (pared) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| taller | 11,96 (±0,18) | 83,6 (±1,3) | 11,45 | 15,93 | 19,43 | 8,41 | 6,07 | 6,01 | 223 | 1 784 | 490 | 10 945k | 36 566 | 30,5 m (lejos) |
+| pasillo | 13,76 (±0,52) | 72,7 (±2,7) | 13,47 | 18,97 | 24,85 | 10,14 | 6,66 | 7,84 | 405 | 4 367 | 611 | 15 366k | 37 823 | 26,5 m (lejos) |
+| laboratorio | 13,59 (±0,41) | 73,6 (±2,3) | 13,20 | 17,14 | 21,34 | 9,99 | 6,97 | 7,66 | 368 | 3 844 | 957 | **19 753k** | 37 849 | 5,1 m |
+| generador | 12,65 (±0,24) | 79,0 (±1,5) | 12,15 | 16,63 | 20,34 | 9,10 | 7,55 | 7,08 | 300 | 3 279 | 1 563 | 19 057k | 36 530 | 18,4 m (lejos) |
+| planta_alta | 11,95 (±0,33) | 83,7 (±2,2) | 11,31 | 15,96 | 20,15 | 8,67 | 6,46 | 6,69 | 242 | 2 745 | 1 457 | 16 558k | 33 903 | 34,3 m (lejos) |
+| direccion | 12,89 (±0,63) | 77,6 (±3,9) | 12,35 | 18,18 | 22,33 | 9,48 | 6,20 | 7,09 | 278 | 3 134 | 1 709 | 17 216k | 35 863 | 38,9 m (lejos) |
+| muestras* | 11,92 (±6,03) | 83,9 (±23,2) | 11,11 | 16,73 | 21,17 | 8,51 | 5,89 | 6,32 | 257 | 2 536 | 713 | 11 839k | 34 538 | 46,6 m (lejos) |
+| criogenia | 10,92 (±0,37) | 91,6 (±3,0) | 10,39 | 13,83 | 17,15 | 7,75 | 6,55 | 5,76 | 223 | 1 682 | 785 | 15 230k | 33 866 | 13,2 m |
+| quirofano | 13,04 (±0,09) | 76,7 (±0,5) | 12,36 | 17,33 | 22,15 | 9,30 | 6,08 | 7,05 | 257 | 2 781 | 1 009 | 16 368k | 36 556 | 40,8 m (lejos) |
+| muelle* | 11,25 (±7,16) | 88,9 (±27,3) | 10,78 | 15,47 | 17,46 | 7,88 | 5,56 | 5,35 | 185 | 975 | 320 | 6 551k | 35 874 | 50,1 m (lejos) |
+| bioterio | 10,16 (±0,79) | 98,4 (±6,8) | 9,65 | 14,01 | 17,72 | 7,00 | 3,44 | 4,87 | 181 | 508 | 75 | 5 147k | 33 203 | 48,1 m (lejos) |
+| sotano | 13,02 (±0,42) | 76,8 (±2,5) | 12,61 | 16,87 | 19,67 | 9,45 | 6,18 | 7,31 | 363 | 3 734 | 278 | 11 508k | 35 497 | 23,6 m (lejos) |
+
+*\*Incidencia reproducible en `alta_pesadilla_6` (`rep 1/3`): igual que en la PC de escritorio (RTX 3060), en la primera repetición de Pesadilla hay una caída fuerte de CPU en `muestras` (`23,26 ms` / 43,0 FPS, CPU `19,18 ms`, GPU `5,83 ms`) y `muelle` (`24,87 ms` / 40,2 FPS, CPU `20,45 ms`, GPU `5,32 ms`), estabilizándose en rep 2 y rep 3 (`11,19 / 11,92 ms` y `10,55 / 11,25 ms`).*
+
+### 3. Recorrido doble limpio en laptop (5,6 m/s, Alta con luz, Profiler apagado)
+
+| Ejecución | Pasada 1 (>33 / >50 / >100 ms) | Peor P1 (entrada) | Pasada 2 (>33 / >50 / >100 ms) | Peor P2 (entrada) |
+|---|---:|---|---:|---|
+| `before_laptop_run1` *(1.ª apertura en laptop)* | **13 / 1 / 1** | 140,3 ms `seguridad` (ent: 48,0 ms `criogenia`) | **1 / 0 / 0** | 37,6 ms `muelle` (ent: 20,4 ms `entreplanta`) |
+| `before_laptop_run2` | **0 / 0 / 0** | 27,5 ms `muestras` (ent: 22,2 ms `recepcion_alta`) | **0 / 0 / 0** | 29,2 ms `pasillo_alta` (ent: 23,6 ms `quirofano`) |
+| `before_laptop_run3` | **0 / 0 / 0** | 30,0 ms `sotano` (ent: 30,0 ms `sotano`) | **0 / 0 / 0** | 25,0 ms `bioterio` (ent: 22,0 ms `taller`) |
+| **Mediana (3 limpias)** | **0 / 0 / 0** | **30,0 ms (±56,4 ms por run1)** | **0 / 0 / 0** | **29,2 ms (±6,3 ms)** |
+
+### 4. Perfilado de las 3 peores zonas en laptop (`BuildLogs/perf_profile_013_before_laptop.txt`)
+
+| Zona | Frame Editor (con Profiler) | Juego (`UpdateScene/Loop`) | Editor puro | RenderPipeline (`Submit`) | `OnGUI` (`ConnectionMenu`) | Draw Calls (Std / SRP / BRG) | SetPass | Mallas en frustum | Tris frustum / Totales | GC B/f (`OnGUI`) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **pasillo** *(Top 1)* | 16,51 ms | 14,41 ms (87,3 %) | 2,10 ms (12,7 %) | 3,82 ms | 2,48 ms (`0,84 ms`) | 4 387 (386 / 144 / 3 831) | 463 | 525 | 8,0 M / 12,7 M | 39 079 (`18 927`) |
+| **sotano** *(Top 2)* | 14,70 ms | 12,98 ms (88,3 %) | 1,72 ms (11,7 %) | 3,10 ms | 2,38 ms (`0,77 ms`) | 3 769 (363 / 90 / 3 290) | 425 | 467 | 7,9 M / 9,5 M | 38 974 (`18 899`) |
+| **laboratorio** *(Top 3)* | 14,46 ms | 12,80 ms (88,5 %) | 1,66 ms (11,5 %) | 3,14 ms | 2,32 ms (`0,80 ms`) | 3 844 (350 / 162 / 3 306) | 418 | 390 | 7,5 M / 15,8 M | 37 249 (`19 514`) |
+
+- **Incidencias registradas en la base de laptop:**
+  1. **Desbordamiento del Shadow Atlas:** `184` avisos de URP (`Reduced additional punctual light shadows resolution by 2/4`) durante `BenchmarkAllZonesAndScenarios` (512×512 en Baja y 2048×2048 en Alta).
+  2. **Caída puntual en `alta_pesadilla_6` (`rep 1/3`):** repetida exactamente igual que en la PC de escritorio en `muestras` (`23,26 ms`) y `muelle` (`24,87 ms`), 100 % CPU-bound.
+  3. **Tirones de primer arranque (`run1`):** `13` fotogramas >33 ms en P1 (peor `140,3 ms` en `seguridad`) al abrir por primera vez el proyecto en esta laptop; `run2` y `run3` quedaron limpios (`0 / 0 / 0`).
+  4. **Capturas de las 12 zonas:** el repositorio en `79f8389` no contiene aún un `[UnityTest]` que capture las 12 coordenadas exactas de `PerformanceTests.AllZones` a 1920×1080 en Alta con luz (los tests existentes en `LabCaptureTests` usan otras vistas a 1280×720 y sin luz en Bioterio/Sótano); al no modificarse el proyecto durante la medición base, quedan pendientes de tomar en cuanto se autorice añadir el helper de captura en `PerformanceTests.cs`.
 
 ---
 
