@@ -31,6 +31,8 @@ namespace SomethingWaits.DebugTools.Editor
 
         private static void BuildSamples(MonoBehaviour generator)
         {
+            // Dividido en Norte (encimera/escritorio/camilla) y Sur (tanques/cuerpo) + manchas sin sombra, bajo PlantaAlta_Interiores.
+            var parent = upperStatic != null ? upperStatic : labStatic;
             var m = new PropMesh();
             const float top = 0.925f; // encimera de la mesa de laboratorio
             float bench = SamplesEastX - 0.75f;
@@ -41,17 +43,6 @@ namespace SomethingWaits.DebugTools.Editor
             P.Papers(m.At(U(bench, -5.8f)), top, 1502);
             P.Stool(m.At(U(bench - 1.0f, -8.2f), 30f));
             P.Stool(m.At(U(bench - 0.9f, -6.6f), 70f));
-
-            // Tanques de especímenes contra el muro sur; uno reventado.
-            // Al este de la puerta del ala técnica (z -13,3…-12,1), para no taparla.
-            P.SpecimenTank(m.At(U(32.9f, -12.9f)), broken: false);
-            P.SpecimenTank(m.At(U(33.95f, -12.9f)), broken: true, figure: false);
-            P.SpecimenTank(m.At(U(35.0f, -12.9f)), broken: false, figure: false);
-            m.At(Vector3.zero);
-            H.Floor(m, M.DecalPool, U(33.8f, -11.6f), 20f, 2.2f, 1.8f);
-            H.Floor(m, M.DecalSmear, U(32.4f, -9.6f), 160f, 1.2f, 3.0f);
-
-            // Estanterías de muestras en el muro oeste, entre las dos puertas.
             P.Shelf(m.At(U(30.45f, -6.6f), -90f), 2.6f, 1503);
             P.Shelf(m.At(U(30.45f, -3.4f), -90f), 2.6f, 1504);
             P.Desk(m.At(U(31.4f, -1.0f), 0f), 1.8f);
@@ -60,14 +51,25 @@ namespace SomethingWaits.DebugTools.Editor
             P.Chair(m.At(U(31.5f, -2.1f), 200f));
             P.Gurney(m.At(U(32.8f, -4.4f), 75f));
             H.BodyBag(m.At(U(32.8f, -4.4f), 75f), 0.74f);
+            Sign(m, "muestras", U(32.8f, 2.55f, 0.17f), Vector3.forward);
+            m.Build("Alta_Muestras_Norte", parent, labMeshes);
+
+            m = new PropMesh();
+            // Tanques de especímenes contra el muro sur; uno reventado.
+            // Al este de la puerta del ala técnica (z -13,3…-12,1), para no taparla.
+            P.SpecimenTank(m.At(U(32.9f, -12.9f)), broken: false);
+            P.SpecimenTank(m.At(U(33.95f, -12.9f)), broken: true, figure: false);
+            P.SpecimenTank(m.At(U(35.0f, -12.9f)), broken: false, figure: false);
             H.Sprawled(m.At(U(33.6f, -9.0f), -60f), M.SuitDark);
             P.Papers(m.At(U(34.0f, -10.4f)), 0f, 1506, 1.1f);
-            m.At(Vector3.zero);
-            H.Wall(m, M.DecalClaws, U(30.16f, 1.5f, -9.2f), Vector3.right, 1.6f, 1.4f);
-            H.Wall(m, M.DecalHands, U(SamplesEastX - 0.16f, 1.3f, -11.8f), Vector3.left, 1.1f, 1.0f);
-            // La nota del Trepador cuelga al otro lado de este muro, en z -11,4: la puerta queda más al sur.
-            Sign(m, "muestras", U(32.8f, 2.55f, 0.17f), Vector3.forward);
-            m.Build("Alta_Muestras", labStatic, labMeshes);
+            m.Build("Alta_Muestras_Sur", parent, labMeshes);
+
+            var d = new PropMesh();
+            H.Floor(d, M.DecalPool, U(33.8f, -11.6f), 20f, 2.2f, 1.8f);
+            H.Floor(d, M.DecalSmear, U(32.4f, -9.6f), 160f, 1.2f, 3.0f);
+            H.Wall(d, M.DecalClaws, U(30.16f, 1.5f, -9.2f), Vector3.right, 1.6f, 1.4f);
+            H.Wall(d, M.DecalHands, U(SamplesEastX - 0.16f, 1.3f, -11.8f), Vector3.left, 1.1f, 1.0f);
+            BuildNoShadow(d, "Alta_Muestras_Manchas", parent);
 
             var cold = new Color(0.82f, 0.94f, 1f);
             CeilingLamp("Luz_Muestras_1", U(33f, WallHeight, -3.6f), 90f, generator, cold, 6.4f, shadows: true);
@@ -148,7 +150,7 @@ namespace SomethingWaits.DebugTools.Editor
             P.Papers(m.At(U(40.1f, 6.0f)), 0f, 1516, 0.8f);
             m.At(Vector3.zero);
             Sign(m, "entreplanta", U(35.83f, 2.55f, 2.9f), Vector3.left);
-            m.Build("Muelle_Entreplanta", labStatic, labMeshes);
+            m.Build("Muelle_Entreplanta", dockStatic != null ? dockStatic : labStatic, labMeshes);
 
             var warm = new Color(1f, 0.84f, 0.62f);
             CeilingLamp("Luz_Entreplanta", V(39f, DockHeight - 0.9f, 1.5f), 0f, generator, warm, 9f, shadows: true, range: 9f);

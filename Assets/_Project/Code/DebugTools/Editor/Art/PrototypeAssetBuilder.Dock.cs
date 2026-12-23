@@ -1,4 +1,5 @@
 using SomethingWaits.World;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using H = SomethingWaits.DebugTools.Editor.HorrorProps;
@@ -61,6 +62,9 @@ namespace SomethingWaits.DebugTools.Editor
 
         private static void BuildDock(MonoBehaviour generator)
         {
+            dockStatic = new GameObject("Muelle_Interior").transform;
+            dockStatic.SetParent(labStatic, false);
+
             LabDoor("Puerta_Bombas-Muelle", V(30f, 0f, DockPumpsDoorZ - 0.6f), -90f, 1.2f, 100f);
             ChainedDoor(LabDoor("Puerta_Muelle_Bombas", V(DockX0, 0f, DockPumpsDoorZ - 0.6f), -90f, 1.2f, -100f, locked: true, paint: M.MetalGrey, light: M.GlowAmber)); // D-20: cadena (cizalla)
             LabDoor("Puerta_Taller-Muelle", V(WorkshopSouthDoorX - 0.6f, 0f, -22f), 0f, 1.2f, 100f);
@@ -73,7 +77,7 @@ namespace SomethingWaits.DebugTools.Editor
             foreach (float x in DockRackRows)
                 foreach (var (z0, z1) in DockRackRuns)
                     PalletRack(m, x, z0, z1, random);
-            m.Build("Muelle_Estanterias", labStatic, labMeshes); // en piezas: una malla gigante se dibujaba rota (ver el depósito)
+            m.Build("Muelle_Estanterias", dockStatic, labMeshes); // en piezas: una malla gigante se dibujaba rota (ver el depósito)
             m = new PropMesh();
 
             // ---- Andenes (sur-este): persianas bajadas, rampas niveladoras y topes ----
@@ -162,7 +166,7 @@ namespace SomethingWaits.DebugTools.Editor
             Sign(m, "taller", V(WorkshopSouthDoorX - 0.84f, 2.55f, -24.5f), Vector3.right);
             Sign(m, "bombas", V(DockX0 + 0.17f, 2.62f, DockPumpsDoorZ), Vector3.right);
             Sign(m, "taller", V(DockX0 + 0.17f, 2.62f, DockWorkshopDoorZ), Vector3.right);
-            m.Build("Muelle", labStatic, labMeshes);
+            m.Build("Muelle", dockStatic, labMeshes);
             // Efectos dinámicos en los pasillos del Muelle: vapor y extractores giratorios.
             SteamLeak("Vapor_Pasillo_Muelle_1", V(32.5f, 2.65f, DockPumpsDoorZ - 0.72f), new Vector3(0.2f, -0.55f, 0.8f));
             SteamLeak("Vapor_Pasillo_Muelle_2", V(25.0f, 2.65f, DockWorkshopDoorZ + 0.72f), new Vector3(0.3f, -0.55f, -0.8f));
@@ -201,6 +205,15 @@ namespace SomethingWaits.DebugTools.Editor
             // Claraboyas: luz de luna siempre encendida, fría y controlada, para leer siluetas, paredes y salidas sin iluminar toda la nave.
             foreach (var (x, z) in new[] { (45f, -21f), (57f, -21f), (51f, -15f), (51f, -5f), (45f, 4f), (57f, 4f), (51f, 7f), (51f, 17f) }) Skylight(x, z);
             ZoneGradeVolume("Ambiente_Muelle", V(51f, 3.5f, -5f), V(30f, 7f, 54f), new Color(0.86f, 0.94f, 1.08f), -10f, 8f, new Vector4(0.86f, 0.94f, 1.10f, 0f));
+
+            // Optimización local: oculta el interior del Muelle cuando la cámara está en Sótano o en el ala oeste del edificio
+            // (siempre visible en Muelle, pasillos de acceso, Taller, Bombas, Escalera Este, Dirección, Muestras y Bioterio este).
+            var dockVis = dockStatic.gameObject.AddComponent<WingVisibility>();
+            var dvso = new SerializedObject(dockVis);
+            SetBounds(dvso, "volumes",
+                MinMax(26f, -0.5f, -34f, 68f, 10f, 44f),
+                MinMax(12f, -0.5f, -30f, 38f, 4.0f, -13f));
+            dvso.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>
@@ -297,7 +310,7 @@ namespace SomethingWaits.DebugTools.Editor
             FloorStripe(m, DockX1 - 3.3f, -20f, 0.12f, 12f);
             FloorStripe(m, 41.6f, -5f, 0.12f, 30f);
             for (float z = -30f; z < 20f; z += 1.6f) FloorStripe(m, 40.6f, z, 0.9f, 0.12f);
-            m.Build("Muelle_Carga", labStatic, labMeshes);
+            m.Build("Muelle_Carga", dockStatic, labMeshes);
 
             m = new PropMesh();
             // ---- Banco de herramientas, extintores y bobinas ----
@@ -328,6 +341,9 @@ namespace SomethingWaits.DebugTools.Editor
                 m.Pipe(M.MetalDark, 0.03f, V(x, bottom, 12.5f), V(x, bottom - 0.18f, 12.5f), V(x + 0.12f, bottom - 0.3f, 12.5f));
             }
 
+            m.Build("Muelle_Detalles_Sur", dockStatic, labMeshes);
+            m = new PropMesh();
+
             // ---- Una estantería se vino abajo: cajas separadas sin solaparse, papeles y alguien que no salió ----
             foreach (var (fx, fz, fyaw, fsize) in new[] { (55.2f, 0.4f, 14f, 0.68f), (56.1f, 1.3f, -22f, 0.56f), (55.3f, 2.3f, 38f, 0.64f), (56.2f, 3.1f, 8f, 0.52f), (55.2f, 0.4f, -18f, 0.44f) })
                 P.Crate(m.At(V(fx, 0f, fz), fyaw), fsize, fsize < 0.48f ? 0.68f : 0f);
@@ -335,7 +351,6 @@ namespace SomethingWaits.DebugTools.Editor
             Pallet(m, Vector3.zero);
             P.Papers(m.At(V(55.8f, 0f, 2.0f)), 0f, 1406, 1.0f);
             H.Sprawled(m.At(V(57.6f, 0f, 10.6f), -70f), M.Suit);
-            H.Floor(m, M.DecalSmear, V(56.4f, 0f, 8.0f), 15f, 1.1f, 3.6f);
             H.Sheeted(m.At(V(38.4f, 0f, -30.6f), 90f), 0f); // carga tapada con una lona
 
             // ---- Oficina: archivadores, segunda mesa, pizarra y reloj ----
@@ -372,7 +387,11 @@ namespace SomethingWaits.DebugTools.Editor
             Poster(m, "poster_tension", V(DockX0 + 0.17f, 1.7f, -14.2f), Vector3.right);
             Poster(m, "poster_esconderse", V(DockX1 - 0.17f, 1.7f, 1.2f), Vector3.left);
 
-            m.Build("Muelle_Detalles", labStatic, labMeshes);
+            m.Build("Muelle_Detalles_Norte", dockStatic, labMeshes);
+
+            var dm = new PropMesh();
+            H.Floor(dm, M.DecalSmear, V(56.4f, 0f, 8.0f), 15f, 1.1f, 3.6f);
+            BuildNoShadow(dm, "Muelle_Detalles_Manchas", dockStatic);
         }
 
         /// <summary>Estantería de palés: puntales amarillos, largueros naranjas, tres niveles con mercancía. Opaca: tapa la vista como una pared.</summary>
@@ -443,7 +462,7 @@ namespace SomethingWaits.DebugTools.Editor
         {
             var m = new PropMesh();
             m.Cylinder(M.MetalDark, V(x, DockHeight, z), V(x, DockHeight - 1.55f, z), 0.012f, 6);
-            m.Build("Cable_Lampara", labStatic, labMeshes);
+            m.Build("Cable_Lampara", dockStatic != null ? dockStatic : labStatic, labMeshes);
         }
 
         /// <summary>Claraboya: hueco luminoso en el techo y un foco frío que cae hasta el suelo.</summary>
@@ -451,7 +470,7 @@ namespace SomethingWaits.DebugTools.Editor
         {
             var m = new PropMesh();
             m.Box(M.MetalDark, V(x, DockHeight - 0.02f, z), V(3.2f, 0.06f, 3.2f), 0.01f);
-            var frame = m.Build("Claraboya", labStatic, labMeshes);
+            var frame = m.Build("Claraboya", dockStatic != null ? dockStatic : labStatic, labMeshes);
             var glass = new PropMesh();
             glass.Box(M.GlowMoon, V(x, DockHeight - 0.06f, z), V(2.9f, 0.02f, 2.9f), 0f);
             var pane = glass.Build("Cristal", frame.transform, labMeshes, isStatic: false).GetComponent<Renderer>();
