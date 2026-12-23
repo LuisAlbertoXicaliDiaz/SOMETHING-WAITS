@@ -1,4 +1,5 @@
 using System;
+using SomethingWaits.World;
 using UnityEngine;
 
 namespace SomethingWaits.Creatures.Core
@@ -27,7 +28,10 @@ namespace SomethingWaits.Creatures.Core
         [SerializeField] private SkinnedMeshRenderer skin;
 
         private const float Step = 1f / 60f, Gravity = 9.8f, Drag = 9f, Jump = 1.2f;
+        /// <summary>En el susto la criatura da tirones enormes: los hilos la acompañan en parte, o quedarían tiesos cruzando la pantalla.</summary>
+        private const float ScareCarry = 0.8f;
         private Vector3[][] now, before, hang;
+        private Vector3[] roots;
         private float owed;
         private bool asleep = true;
 
@@ -35,6 +39,7 @@ namespace SomethingWaits.Creatures.Core
         {
             now = Array.ConvertAll(strands, s => new Vector3[s.Bones.Length]);
             before = Array.ConvertAll(strands, s => new Vector3[s.Bones.Length]);
+            roots = new Vector3[strands.Length];
             hang = Array.ConvertAll(strands, s => Array.ConvertAll(s.Bones, b => b.localPosition)); // en reposo ningún hueso gira
         }
 
@@ -48,7 +53,7 @@ namespace SomethingWaits.Creatures.Core
             owed = Mathf.Min(owed + dt, 3f * Step);
             int steps = Mathf.FloorToInt(owed / Step);
             owed -= steps * Step;
-            for (int k = 0; k < strands.Length; k++) Hang(strands[k], hang[k], now[k], before[k], steps);
+            for (int k = 0; k < strands.Length; k++) Hang(strands[k], hang[k], now[k], before[k], steps, ref roots[k]);
             asleep = false;
         }
 
@@ -56,10 +61,11 @@ namespace SomethingWaits.Creatures.Core
         /// Cada hueso se desplaza sin girar: lleva consigo el final de su tramo. Así varios hilos que nacen separados comparten huesos
         /// y cada uno cae desde donde nace.
         /// </summary>
-        private void Hang(in Strand s, Vector3[] rest, Vector3[] at, Vector3[] was, int steps)
+        private void Hang(in Strand s, Vector3[] rest, Vector3[] at, Vector3[] was, int steps, ref Vector3 root)
         {
             var body = s.Bones[0].parent;
-            Vector3 joint = rest[0], above = body.TransformPoint(joint);
+            Vector3 joint = rest[0], above = body.TransformPoint(joint), carried = ThreatSense.IsScaring ? (above - root) * ScareCarry : Vector3.zero;
+            root = above;
             for (int i = 0; i < s.Bones.Length; i++)
             {
                 Vector3 start = body.TransformPoint(joint);
@@ -67,6 +73,8 @@ namespace SomethingWaits.Creatures.Core
                 Vector3 end = body.TransformPoint(joint), along = end - start, rigid = above + along;
                 float length = along.magnitude;
                 if (asleep || (at[i] - rigid).sqrMagnitude > Jump * Jump) at[i] = was[i] = rigid; // aparece o salta de sitio
+                at[i] += carried;
+                was[i] += carried;
                 for (int n = 0; n < steps; n++)
                 {
                     Vector3 speed = (at[i] - was[i]) * Mathf.Exp(-Drag * Step);

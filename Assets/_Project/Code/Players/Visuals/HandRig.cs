@@ -64,10 +64,10 @@ namespace SomethingWaits.Players
         public Quaternion ToBody(Quaternion world) => outside ? world : Turned * Body.rotation * Quaternion.Inverse(rig.rotation) * world;
 
         /// <summary>
-        /// El cuerpo lleva el objeto de la izquierda algo más alto y más cerca que la vista propia: así el codo se dobla
-        /// junto al costado y el antebrazo sale hacia delante, en vez de colgar casi estirado.
+        /// El cuerpo lleva el objeto de la izquierda algo más alto y más adelante que la vista propia: así el antebrazo sale
+        /// por delante del cuerpo y los demás (y el espejo) ven lo que lleva, en vez de quedar pegado a la cadera.
         /// </summary>
-        private static readonly Vector3 ItemLift = new Vector3(0f, 0.05f, -0.03f);
+        private static readonly Vector3 ItemLift = new Vector3(0f, 0.09f, 0.09f);
         /// <summary>Y lo gira, en los ejes del cuerpo, para que la mano siga al antebrazo y la muñeca no se quiebre. Lo pone CharacterSkeleton.</summary>
         public Quaternion ItemTurn { get; set; } = Quaternion.identity;
         private Quaternion Turned => transform.rotation * ItemTurn * Quaternion.Inverse(transform.rotation);

@@ -12,21 +12,25 @@ namespace SomethingWaits.Creatures.Observer
         protected override AudioClip Scream => ObserverSounds.Scream;
         protected override Color Glare => new Color(1f, 0.88f, 0.74f);
 
+        private static readonly float[] LookAt = { 0.56f, 0.74f, 0.96f, 1.04f, 1.24f, 1.44f };
+        private static readonly float[] LookX = { 0f, -0.11f, 0f, 0f, 0.11f, 0f }, LookY = { 0f, 0.05f, 0f, 0f, -0.05f, 0f }, LookRoll = { 0f, 48f, 8f, 0f, -62f, 0f };
+
         protected override void ShowFace(Transform eye, float rush, float press, float t)
         {
             Vector3 jitter = Jitter(t, press) * 0.6f;
             Transform hips = animator.Bone(ObserverBone.Hips), head = animator.Bone(ObserverBone.Head);
-            // Ladea la cabeza despacio, con curiosidad, y de pronto la gira de un tic.
-            float tilt = -10f + 14f * Mathf.Sin(t * 5f) + 18f * Twitch(t, 0.50f, 0.12f) - 12f * Twitch(t, 1.20f, 0.12f);
-            float glance = 11f * Twitch(t, 0.82f, 0.10f);
-            Quaternion facing = Quaternion.LookRotation(-eye.forward, eye.up) * Quaternion.Euler(2f + jitter.y * 90f, glance + jitter.x * 90f, tilt);
+            // Te rodea ladeando la cabeza con curiosidad y, cada vez que embiste, se abre de par en par para tragarte.
+            float slam = Slam(t), tilt = -10f + 10f * Mathf.Sin(t * 5f) + Path(t, LookAt, LookRoll);
+            Quaternion facing = Quaternion.LookRotation(-eye.forward, eye.up) * Quaternion.Euler(2f - 12f * slam + jitter.y * 90f, 110f * Path(t, LookAt, LookX) + jitter.x * 90f, tilt);
             hips.rotation = facing * Quaternion.Inverse(head.rotation) * hips.rotation;
             Vector3 face = head.position + head.rotation * new Vector3(0f, 0.12f, 0.06f);
-            float away = Mathf.Lerp(Mathf.Lerp(1.4f, 0.36f, rush), 0.25f, press);
-            hips.position += eye.position + eye.forward * away + eye.rotation * jitter - face;
-            // La cara abierta aletea: se cierra a medias y vuelve a abrirse.
-            float open = Mathf.Clamp01((t - 0.26f) / 0.20f) * 0.92f * (1f - 0.35f * Bites(t, 0.75f, 2.2f));
-            animator.OpenFace(open + 0.05f * Mathf.Sin(t * 46f));
+            float away = Mathf.Lerp(Mathf.Lerp(1.4f, 0.42f, rush), 0.34f, press) - 0.10f * slam;
+            hips.position += eye.position + eye.forward * away + eye.right * Path(t, LookAt, LookX) + eye.up * Path(t, LookAt, LookY) + eye.rotation * jitter - face;
+            // Se cierra como una trampa al coger impulso y se abre en el golpe. Entre medias aletea.
+            float open = Mathf.Clamp01((t - 0.24f) / 0.16f) * (0.80f + 0.20f * Mathf.Clamp01(slam) - 1.15f * Mathf.Max(0f, -slam) - 0.18f * Bites(t, 0.62f, 5f));
+            animator.OpenFace(Mathf.Clamp01(open + 0.05f * Mathf.Sin(t * 46f)));
+            Claw(animator.Bone(ObserverBone.LeftUpperArm), animator.Bone(ObserverBone.LeftForearm), animator.Bone(ObserverBone.LeftHand), eye, new Vector3(0.36f, -0.16f, 0.45f), t, 0.40f);
+            Claw(animator.Bone(ObserverBone.RightUpperArm), animator.Bone(ObserverBone.RightForearm), animator.Bone(ObserverBone.RightHand), eye, new Vector3(-0.36f, -0.16f, 0.45f), t, 0.88f);
         }
     }
 }

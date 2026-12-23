@@ -204,20 +204,77 @@ namespace SomethingWaits.Creatures.Core
             foreach (var l in lights) if (l != null) l.intensity = 0f;
             float rush = 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 0.13f), 3f), press = Mathf.Clamp01((t - 0.13f) / (FaceSeconds - 0.13f));
             ShowFace(eye, rush, press, t);
-            // Dos embestidas más mientras grita, y la vista que no para quieta (respeta opciones locales de sacudida y parpadeo).
-            float lunge = Lunge(t - 0.55f) + Lunge(t - 1.10f), hard = Mathf.Lerp(1f, 0.45f, press) + lunge;
+            // Tres embestidas mientras grita, y la vista que no para quieta (respeta opciones locales de sacudida y parpadeo).
+            float lunge = 0f, knock = 0f;
+            for (int i = 0; i < Hits.Length; i++)
+            {
+                float hit = Lunge(t - Hits[i]);
+                lunge += hit;
+                knock += (i % 2 == 0 ? 1f : -1f) * hit;
+            }
+            float hard = Mathf.Lerp(1f, 0.45f, press) + lunge;
             float motion = AccessibilityPreferences.MotionScale;
             if (motion > 0f)
-                eye.localRotation *= Quaternion.Euler((Mathf.PerlinNoise(t * 24f, 1f) - 0.5f) * 5.5f * hard * motion, (Mathf.PerlinNoise(t * 24f, 5f) - 0.5f) * 5.5f * hard * motion, (Mathf.PerlinNoise(t * 17f, 9f) - 0.5f) * 12f * hard * motion);
+                eye.localRotation *= Quaternion.Euler(-5f * lunge * motion, 0f, 7f * knock * motion) * Quaternion.Euler((Mathf.PerlinNoise(t * 24f, 1f) - 0.5f) * 5.5f * hard * motion, (Mathf.PerlinNoise(t * 24f, 5f) - 0.5f) * 5.5f * hard * motion, (Mathf.PerlinNoise(t * 17f, 9f) - 0.5f) * 12f * hard * motion);
             glare.transform.position = eye.TransformPoint(GlareAt);
             float glareFlicker = AccessibilityPreferences.ReduceFlicker
                 ? Mathf.Lerp(0.75f, 1f, 0.5f + 0.5f * Mathf.Sin(t * 2.4f))
                 : (Mathf.PerlinNoise(t * 26f, 3f) > 0.34f ? 1f : 0.15f);
+            glareFlicker = Mathf.Max(glareFlicker, Mathf.Clamp01(lunge * 3f)); // el golpe siempre se ve
             glare.intensity = (1.05f + 0.5f * lunge) * glareFlicker;
             view.fieldOfView = baseFov - 14f * rush - 12f * lunge;
         }
 
         private static float Lunge(float t) => t <= 0f ? 0f : Mathf.Clamp01(t / 0.05f) * Mathf.Exp(-t * 7f);
+
+        /// <summary>Cuándo embiste (s con la cara encima). El golpe de la vista y el de la criatura van a la vez.</summary>
+        protected static readonly float[] Hits = { 0.50f, 0.98f, 1.46f };
+
+        /// <summary>Embestidas: coge impulso hacia atrás (negativo), llega de golpe a 1 y se retira.</summary>
+        protected static float Slam(float t)
+        {
+            float sum = 0f;
+            foreach (float at in Hits)
+            {
+                float k = t - at;
+                if (k <= -0.16f) continue;
+                if (k < 0f) sum -= 0.55f * Mathf.Sin(Mathf.InverseLerp(-0.16f, 0f, k) * Mathf.PI * 0.5f);
+                else if (k < 0.06f) sum += Mathf.Lerp(-0.55f, 1f, k / 0.06f);
+                else sum += Mathf.Exp(-(k - 0.06f) * 9f);
+            }
+            return sum;
+        }
+
+        /// <summary>Recorrido por puntos: valor en cada momento, suavizado entre uno y otro.</summary>
+        protected static float Path(float t, float[] times, float[] values)
+        {
+            if (t <= times[0]) return values[0];
+            for (int i = 1; i < times.Length; i++)
+                if (t < times[i]) return Mathf.Lerp(values[i - 1], values[i], Mathf.SmoothStep(0f, 1f, (t - times[i - 1]) / (times[i] - times[i - 1])));
+            return values[^1];
+        }
+
+        /// <summary>
+        /// Una mano entra desde el borde y se agarra a la vista: <paramref name="at"/> es la muñeca respecto a los ojos.
+        /// Aprieta en cada embestida. Va después de colocar el cuerpo.
+        /// </summary>
+        protected static void Claw(Transform upper, Transform lower, Transform hand, Transform eye, Vector3 at, float t, float from)
+        {
+            float w = Snap(t, from, 0.10f);
+            if (w <= 0f) return;
+            float side = Mathf.Sign(at.x), squeeze = Slam(t);
+            at += new Vector3(side * (0.35f * (1f - w) - 0.05f * squeeze + 0.012f * Mathf.Sin(t * 37f + side)), -0.25f * (1f - w) + 0.02f * Mathf.Sin(t * 23f + side * 2f), 0f);
+            Vector3 target = eye.TransformPoint(at), root = upper.position;
+            float a = Vector3.Distance(root, lower.position), b = Vector3.Distance(lower.position, hand.position);
+            Vector3 to = target - root;
+            float d = Mathf.Clamp(to.magnitude, Mathf.Abs(a - b) + 0.01f, (a + b) * 0.995f);
+            Vector3 dir = to.normalized, bend = Vector3.ProjectOnPlane(eye.right * side - eye.up * 0.5f, dir).normalized;
+            float cos = Mathf.Clamp((a * a + d * d - b * b) / (2f * a * d), -1f, 1f);
+            Vector3 elbow = root + dir * (a * cos) + bend * (a * Mathf.Sqrt(1f - cos * cos));
+            Quaternion before = upper.rotation, fore = lower.rotation;
+            upper.rotation = Quaternion.Slerp(before, Quaternion.FromToRotation(lower.position - root, elbow - root) * before, w);
+            lower.rotation = Quaternion.Slerp(fore, Quaternion.FromToRotation(hand.position - lower.position, target - lower.position) * lower.rotation, w);
+        }
 
         // Gestos para que la cara no se quede quieta con la boca abierta: cada criatura los combina a su manera.
 

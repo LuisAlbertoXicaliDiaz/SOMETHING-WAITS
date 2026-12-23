@@ -175,6 +175,7 @@ namespace SomethingWaits.Players
 
         private readonly Vector3[] aside = new Vector3[2], asideSpeed = new Vector3[2], carried = new Vector3[2]; // lo apartada que va cada mano, en el espacio del cuerpo
         private float striding = 1f;
+        private readonly float[] loose = new float[2], looseSpeed = new float[2]; // cuánto cuelga suelta cada mano
 
         /// <summary>
         /// La mano libre se aparta hacia fuera de lo que cuelga de la cadera y de los muslos. Sin saltos: el empuje nace antes de tocar,
@@ -189,6 +190,19 @@ namespace SomethingWaits.Players
             if (side == 0) striding = Mathf.MoveTowards(striding, animator == null || animator.ArmsJustSwing ? 1f : 0f, dt * 8f);
             float s = side == 0 ? -1f : 1f, room = HandRadius + 0.01f * striding; // 1 cm más al andar: lo que se retrasa el amortiguado
             int leg = side == 0 ? (int)CharacterBone.LeftUpperLeg : (int)CharacterBone.RightUpperLeg;
+            // La mano que solo cuelga baja recta: con los dedos hacia dentro habría que separar todo el brazo para no tocar la bolsa.
+            Vector3 fingers = c.rotation * FingerDirection[side];
+            float inward = -s * Vector3.Dot(fingers, root.right), falls = Mathf.SmoothStep(0f, 1f, -Vector3.Dot(fingers, root.up) * 1.6f);
+            // Entra y sale poco a poco: al empezar un gesto la mano no debe dar un tirón.
+            loose[side] = Mathf.SmoothDamp(loose[side], striding * falls, ref looseSpeed[side], 0.22f, Mathf.Infinity, Mathf.Max(dt, 1e-4f));
+            float hangs = loose[side] * weight * falls;
+            if (inward > -0.12f && hangs > 0f)
+            {
+                Vector3 straight = Vector3.ProjectOnPlane(fingers, root.right).normalized + root.right * (s * 0.12f);
+                c.rotation = Quaternion.SlerpUnclamped(Quaternion.identity, Quaternion.FromToRotation(fingers, Vector3.RotateTowards(fingers, straight.normalized, 35f * Mathf.Deg2Rad, 0f)), hangs) * c.rotation;
+            }
+            // Y con la palma hacia el muslo: el pulgar queda delante, no clavado contra la cadera.
+            if (hangs > 0f) c.rotation = Quaternion.AngleAxis(s * 38f * hangs, root.up) * c.rotation;
             Vector3 hip = Real[leg].position, bone = Real[leg + 1].position - hip;
             // De pie, hacia fuera; agachado, con el muslo tumbado, también hacia arriba.
             Vector3 away = Vector3.ProjectOnPlane(root.right * s + root.up * 0.6f, bone).normalized;
