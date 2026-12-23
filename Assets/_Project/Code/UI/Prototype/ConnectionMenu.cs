@@ -45,11 +45,48 @@ namespace SomethingWaits.UI
         private float lastFlashlightCharge = -1f;
         private float lastStamina = 1f;
 
-        // Caché simple para no regenerar textos en cada fotograma.
+        // Caché simple para no regenerar textos ni buscar componentes en cada fotograma.
         private MissionStage cachedObjectiveStage = (MissionStage)255;
         private int cachedObjectiveInside = -1, cachedObjectiveTotal = -1, cachedSystemsMask = -1;
         private int cachedGeneratorsRunning = -1, cachedGeneratorsRequired = -1, cachedCredentialsMask = -1;
         private string cachedObjectiveText = string.Empty;
+
+        private NetworkObject cachedLocal;
+        private PlayerMotor cachedMotor;
+        private PlayerIdentity cachedIdentity;
+        private PlayerInventory cachedInventory;
+        private PlayerInteractor cachedInteractor;
+        private PlayerFlashlight cachedFlashlight;
+        private PlayerVitals cachedVitals;
+        private PlayerHiding cachedHiding;
+        private PlayerCameraRig cachedCameraRig;
+
+        private bool cachedSessionIsHost, cachedSessionIsServer;
+        private string cachedSessionName;
+        private int cachedSessionCount = -1;
+        private string cachedSessionText = string.Empty;
+        private int cachedRechargeTenths = -1;
+        private string cachedRechargeText = string.Empty;
+        private int cachedFpsValue = -1;
+        private string cachedFpsText = "0 FPS";
+
+        private static readonly string[] SlotNumbers = { "1", "2", "3", "4", "5", "6", "7", "8" };
+        private static readonly string[] PercentStrings = BuildPercentStrings();
+        private static readonly string[] BatteryCountStrings = BuildCountStrings(16);
+
+        private static string[] BuildPercentStrings()
+        {
+            var arr = new string[101];
+            for (int i = 0; i <= 100; i++) arr[i] = $"{i} %";
+            return arr;
+        }
+
+        private static string[] BuildCountStrings(int max)
+        {
+            var arr = new string[max + 1];
+            for (int i = 0; i <= max; i++) arr[i] = $"×{i}";
+            return arr;
+        }
 
         // Motas de polvo deterministas para la atmósfera del menú principal (0 asignaciones).
         private readonly struct DustMote
@@ -84,6 +121,13 @@ namespace SomethingWaits.UI
                     alpha: 0.18f + Next() * 0.42f);
             }
             return list;
+        }
+
+        private void Awake()
+        {
+            // Todo el menú y el HUD usan coordenadas explícitas (GUI.*), nunca GUILayout:
+            // desactivar useGUILayout evita el pase EventType.Layout y sus asignaciones GC cada fotograma.
+            useGUILayout = false;
         }
 
         private void OnEnable()
@@ -239,8 +283,15 @@ namespace SomethingWaits.UI
         private void OnGUI()
         {
             if (session == null) return;
-            if (!IsConnected) DrawMenu();
-            else DrawHud();
+            if (!IsConnected)
+            {
+                DrawMenu();
+            }
+            else
+            {
+                if (Event.current.type == EventType.Repaint) NetworkSteamValve.DrawSteamVeil();
+                DrawHud();
+            }
             DrawFps();
         }
 
@@ -654,24 +705,60 @@ namespace SomethingWaits.UI
 
         private void DrawFps()
         {
-            if (!GraphicsPreferences.ShowFps) return;
-            if (Event.current.type == EventType.Repaint) fps = Mathf.Lerp(fps, 1f / Mathf.Max(0.0001f, Time.unscaledDeltaTime), 0.06f);
-            HudSkin.Shadowed(new Rect(0, HudSkin.S(14f), Screen.width - HudSkin.S(22f), HudSkin.S(20f)), $"{fps:0} FPS", HudSkin.Label(13f, HudSkin.TextDim, TextAnchor.MiddleRight, HudSkin.Weight.Medium));
+            if (!GraphicsPreferences.ShowFps || Event.current.type != EventType.Repaint) return;
+            fps = Mathf.Lerp(fps, 1f / Mathf.Max(0.0001f, Time.unscaledDeltaTime), 0.06f);
+            int rounded = Mathf.RoundToInt(fps);
+            if (rounded != cachedFpsValue)
+            {
+                cachedFpsValue = rounded;
+                cachedFpsText = $"{rounded} FPS";
+            }
+            HudSkin.Shadowed(new Rect(0, HudSkin.S(14f), Screen.width - HudSkin.S(22f), HudSkin.S(20f)), cachedFpsText, HudSkin.Label(13f, HudSkin.TextDim, TextAnchor.MiddleRight, HudSkin.Weight.Medium));
+        }
+
+        private void EnsureLocalComponents(NetworkObject local)
+        {
+            if (local == cachedLocal) return;
+            cachedLocal = local;
+            if (local == null)
+            {
+                cachedMotor = null;
+                cachedIdentity = null;
+                cachedInventory = null;
+                cachedInteractor = null;
+                cachedFlashlight = null;
+                cachedVitals = null;
+                cachedHiding = null;
+                cachedCameraRig = null;
+                return;
+            }
+            local.TryGetComponent(out cachedMotor);
+            local.TryGetComponent(out cachedIdentity);
+            local.TryGetComponent(out cachedInventory);
+            local.TryGetComponent(out cachedInteractor);
+            local.TryGetComponent(out cachedFlashlight);
+            local.TryGetComponent(out cachedVitals);
+            local.TryGetComponent(out cachedHiding);
+            local.TryGetComponent(out cachedCameraRig);
         }
 
         // ---------------- HUD en partida (atmosférico, sin cajas rígidas) ----------------
 
         private void DrawHud()
         {
+            bool repaint = Event.current.type == EventType.Repaint;
+            bool playingPassiveHud = IsPlaying && !MissionOver && !IntroSequence.IsPlaying;
+            if (playingPassiveHud && !repaint) return;
+
             var nm = session.Network;
             var local = nm.LocalClient?.PlayerObject;
-            var motor = local != null ? local.GetComponent<PlayerMotor>() : null;
-            var identity = local != null ? local.GetComponent<PlayerIdentity>() : null;
-            var inventory = local != null ? local.GetComponent<PlayerInventory>() : null;
-            var interactor = local != null ? local.GetComponent<PlayerInteractor>() : null;
-            var flashlight = local != null ? local.GetComponent<PlayerFlashlight>() : null;
-            PlayerVitals vitals = null;
-            if (local != null) local.TryGetComponent(out vitals);
+            EnsureLocalComponents(local);
+            var motor = cachedMotor;
+            var identity = cachedIdentity;
+            var inventory = cachedInventory;
+            var interactor = cachedInteractor;
+            var flashlight = cachedFlashlight;
+            var vitals = cachedVitals;
 
             if (MissionOver)
             {
@@ -682,6 +769,11 @@ namespace SomethingWaits.UI
             if (IntroHud.Draw())
             {
                 if (!IsPlaying) DrawPause();
+                return;
+            }
+            if (!IsPlaying && !repaint)
+            {
+                DrawPause();
                 return;
             }
             if (ThreatSense.Blackout > 0f) HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, ThreatSense.Blackout));
@@ -699,8 +791,8 @@ namespace SomethingWaits.UI
             bool flashlightOn = flashlight != null && flashlight.IsEquipped && flashlight.IsOn && flashlight.Charge01 > 0f;
             bool downed = vitals != null && vitals.IsDowned;
 
-            if (local != null && local.TryGetComponent(out PlayerHiding hiding))
-                HidingHud.Draw(hiding.Spot != null ? hiding.Spot : hiding.Moving, hiding.Depth, flashlightOn);
+            if (cachedHiding != null)
+                HidingHud.Draw(cachedHiding.Spot != null ? cachedHiding.Spot : cachedHiding.Moving, cachedHiding.Depth, flashlightOn);
 
             if (!hidden)
             {
@@ -714,7 +806,7 @@ namespace SomethingWaits.UI
             if (LabMission.Instance != null) DrawObjective(LabMission.Instance, downed);
             if (LabMission.Instance != null && local != null)
             {
-                var rig = local.GetComponent<PlayerCameraRig>();
+                var rig = cachedCameraRig;
                 ExtractionHud.Draw(LabMission.Instance, local.transform, rig != null && rig.PlayerCamera != null ? rig.PlayerCamera.transform : null);
             }
 
@@ -739,11 +831,23 @@ namespace SomethingWaits.UI
 
         private void DrawSessionInfo(NetworkManager nm, PlayerIdentity identity)
         {
-            string text = nm.IsHost ? "HOST" : "CLIENTE";
-            if (identity != null && !string.IsNullOrEmpty(identity.DisplayName)) text += $"  ·  {identity.DisplayName.ToUpperInvariant()}";
-            if (nm.IsServer) text += $"  ·  {nm.ConnectedClientsIds.Count} {(nm.ConnectedClientsIds.Count == 1 ? "JUGADOR" : "JUGADORES")}";
+            bool isHost = nm.IsHost;
+            bool isServer = nm.IsServer;
+            string name = identity != null ? identity.DisplayName : null;
+            int count = isServer ? nm.ConnectedClientsIds.Count : -1;
+            if (isHost != cachedSessionIsHost || isServer != cachedSessionIsServer || count != cachedSessionCount || !string.Equals(name, cachedSessionName, System.StringComparison.Ordinal))
+            {
+                cachedSessionIsHost = isHost;
+                cachedSessionIsServer = isServer;
+                cachedSessionName = name;
+                cachedSessionCount = count;
+                string text = isHost ? "HOST" : "CLIENTE";
+                if (!string.IsNullOrEmpty(name)) text += $"  ·  {name.ToUpperInvariant()}";
+                if (isServer) text += $"  ·  {count} {(count == 1 ? "JUGADOR" : "JUGADORES")}";
+                cachedSessionText = text;
+            }
             float m = HudSkin.S(32f);
-            HudSkin.Shadowed(new Rect(m, HudSkin.S(18f), HudSkin.S(520f), HudSkin.S(18f)), text, HudSkin.Label(11f, HudSkin.TextMuted, TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
+            HudSkin.Shadowed(new Rect(m, HudSkin.S(18f), HudSkin.S(520f), HudSkin.S(18f)), cachedSessionText, HudSkin.Label(11f, HudSkin.TextMuted, TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
         }
 
         private string GetCachedObjective(LabMission mission)
@@ -787,7 +891,7 @@ namespace SomethingWaits.UI
             float textW = HudSkin.MeasureWidth(objective, objStyle);
             float bandW = Mathf.Clamp(textW + HudSkin.S(84f), HudSkin.S(260f), Screen.width * 0.46f);
             float lineW = bandW - HudSkin.S(40f);
-            float textH = Mathf.Max(HudSkin.S(24f), objStyle.CalcHeight(new GUIContent(objective), lineW));
+            float textH = Mathf.Max(HudSkin.S(24f), HudSkin.MeasureHeight(objective, objStyle, lineW));
 
             // Sin caja: sombra suave difuminada hacia la derecha y leve acento vertical ámbar.
             float headerH = HudSkin.TS(18f);
@@ -806,7 +910,7 @@ namespace SomethingWaits.UI
             c.a = a;
             var bannerStyle = HudSkin.Label(22f, c, TextAnchor.MiddleCenter, HudSkin.Weight.Display, wrap: true);
             float bannerW = Mathf.Min(Screen.width * 0.72f, HudSkin.MeasureWidth(objective, bannerStyle) + HudSkin.S(120f));
-            float bannerH = Mathf.Max(HudSkin.TS(46f), bannerStyle.CalcHeight(new GUIContent(objective), bannerW - HudSkin.S(60f)) + HudSkin.S(18f));
+            float bannerH = Mathf.Max(HudSkin.TS(46f), HudSkin.MeasureHeight(objective, bannerStyle, bannerW - HudSkin.S(60f)) + HudSkin.S(18f));
             var banner = new Rect((Screen.width - bannerW) * 0.5f, Screen.height * 0.21f, bannerW, bannerH);
             if (stepCompletedNotice)
             {
@@ -942,8 +1046,9 @@ namespace SomethingWaits.UI
                 var idxColor = selected
                     ? new Color(1f, 0.86f, 0.50f, alpha)
                     : new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, 0.88f * alpha);
+                string slotLabel = i < SlotNumbers.Length ? SlotNumbers[i] : (i + 1).ToString();
                 HudSkin.Shadowed(new Rect(r.x + HudSkin.S(5f), r.y + HudSkin.S(3f), HudSkin.S(18f), HudSkin.S(16f)),
-                    (i + 1).ToString(), HudSkin.Label(12f, idxColor, TextAnchor.UpperLeft, HudSkin.Weight.SemiBold));
+                    slotLabel, HudSkin.Label(12f, idxColor, TextAnchor.UpperLeft, HudSkin.Weight.SemiBold));
 
                 var item = catalog != null ? catalog.Get(inventory.GetItem(i)) : null;
                 if (item == null) continue;
@@ -1067,15 +1172,28 @@ namespace SomethingWaits.UI
             float torchS = HudSkin.S(24f);
             InputPromptIcons.DrawTexture(new Rect(padX, topY, torchS, torchS), flashlight.IsOn ? ProceduralUiIcons.TorchOn : ProceduralUiIcons.TorchOff, stateColor);
 
-            string title = flashlight.IsRecharging
-                ? $"CAMBIANDO {flashlight.RechargeRemaining:0.0} s"
-                : danger ? "BATERÍA CRÍTICA"
-                : flashlight.IsLow ? "BATERÍA BAJA"
-                : flashlight.IsOn ? "LINTERNA" : "APAGADA";
+            string title;
+            if (flashlight.IsRecharging)
+            {
+                int tenths = Mathf.Max(0, Mathf.RoundToInt(flashlight.RechargeRemaining * 10f));
+                if (tenths != cachedRechargeTenths)
+                {
+                    cachedRechargeTenths = tenths;
+                    cachedRechargeText = $"CAMBIANDO {tenths * 0.1f:0.0} s";
+                }
+                title = cachedRechargeText;
+            }
+            else
+            {
+                title = danger ? "BATERÍA CRÍTICA"
+                    : flashlight.IsLow ? "BATERÍA BAJA"
+                    : flashlight.IsOn ? "LINTERNA" : "APAGADA";
+            }
+            int pct = Mathf.Clamp(Mathf.RoundToInt(charge * 100f), 0, 100);
             HudSkin.Shadowed(new Rect(padX + torchS + HudSkin.S(8f), topY, blockW - torchS - HudSkin.TS(64f), HudSkin.TS(26f)),
                 title, HudSkin.Label(14f, stateColor, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
             HudSkin.Shadowed(new Rect(area.x, topY, area.width, HudSkin.TS(26f)),
-                $"{charge * 100f:0} %", HudSkin.Label(14f, stateColor, TextAnchor.MiddleRight, HudSkin.Weight.SemiBold));
+                PercentStrings[pct], HudSkin.Label(14f, stateColor, TextAnchor.MiddleRight, HudSkin.Weight.SemiBold));
 
             // Barra segmentada limpia (10 celdas).
             const int segments = 10;
@@ -1104,7 +1222,7 @@ namespace SomethingWaits.UI
 
             var batColor = batteries > 0 ? new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, alpha) : new Color(HudSkin.TextMuted.r, HudSkin.TextMuted.g, HudSkin.TextMuted.b, alpha);
             float batRight = area.xMax;
-            string batText = $"×{batteries}";
+            string batText = batteries >= 0 && batteries < BatteryCountStrings.Length ? BatteryCountStrings[batteries] : $"×{batteries}";
             var batStyle = HudSkin.Label(14f, batColor, TextAnchor.MiddleRight, HudSkin.Weight.SemiBold);
             float batTextW = HudSkin.MeasureWidth(batText, batStyle);
             HudSkin.Shadowed(new Rect(batRight - batTextW - 2f, botY - HudSkin.S(10f), batTextW + 2f, HudSkin.S(20f)), batText, batStyle);

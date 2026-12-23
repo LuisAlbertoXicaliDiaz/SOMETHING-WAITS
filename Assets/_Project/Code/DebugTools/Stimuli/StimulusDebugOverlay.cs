@@ -20,22 +20,51 @@ namespace SomethingWaits.DebugTools
         private readonly List<Stimulus> latest = new();
         private bool visible;
         private GUIStyle style;
+        private OverlayDrawer drawer;
 
         public bool Visible
         {
             get => visible;
-            set => visible = value;
+            set
+            {
+                visible = value;
+                SyncDrawer();
+            }
+        }
+
+        private void OnEnable() => SyncDrawer();
+
+        private void OnDisable()
+        {
+            if (drawer != null) drawer.enabled = false;
         }
 
         private void Update()
         {
             var kb = Keyboard.current;
-            if (kb != null && kb.f2Key.wasPressedThisFrame) visible = !visible;
+            if (kb != null && kb.f2Key.wasPressedThisFrame) Visible = !Visible;
         }
 
-        private void OnGUI()
+        private void SyncDrawer()
         {
-            if (!visible) return;
+            if (visible && isActiveAndEnabled)
+            {
+                if (drawer == null)
+                {
+                    drawer = gameObject.AddComponent<OverlayDrawer>();
+                    drawer.Owner = this;
+                }
+                drawer.enabled = true;
+            }
+            else if (drawer != null)
+            {
+                drawer.enabled = false;
+            }
+        }
+
+        private void DrawOverlay()
+        {
+            if (!visible || Event.current.type != EventType.Repaint) return;
             style ??= new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(13 * Mathf.Clamp(Screen.height / 1080f, 0.8f, 2f)) };
 
             var nm = NetworkManager.Singleton;
@@ -90,10 +119,13 @@ namespace SomethingWaits.DebugTools
             GUI.color = Color.white;
         }
 
-        private static Camera ActiveCamera()
+        private static Camera ActiveCamera() => ActiveCameraCache.Get();
+
+        private sealed class OverlayDrawer : MonoBehaviour
         {
-            foreach (var c in Camera.allCameras) if (c.isActiveAndEnabled) return c;
-            return null;
+            public StimulusDebugOverlay Owner;
+            private void Awake() => useGUILayout = false;
+            private void OnGUI() { if (Owner != null) Owner.DrawOverlay(); }
         }
 
         public static string Name(StimulusType type) => type switch

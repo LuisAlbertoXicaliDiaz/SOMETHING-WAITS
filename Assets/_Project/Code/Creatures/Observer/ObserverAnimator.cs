@@ -220,8 +220,7 @@ namespace SomethingWaits.Creatures.Observer
             {
                 if (Time.time < nextViewer) return;
                 nextViewer = Time.time + 0.5f;
-                viewer = null;
-                foreach (var c in Camera.allCameras) if (c.isActiveAndEnabled) viewer = c;
+                viewer = SomethingWaits.World.ActiveCameraCache.Get();
                 if (viewer == null) return;
             }
             for (int i = Eyes; i < bones.Length; i++)
