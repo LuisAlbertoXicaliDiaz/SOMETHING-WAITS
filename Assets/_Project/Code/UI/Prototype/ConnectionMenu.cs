@@ -469,7 +469,7 @@ namespace SomethingWaits.UI
             else if (page != Page.Main)
             {
                 float pw = Mathf.Min(HudSkin.S(600f), w - px - HudSkin.S(48f));
-                float ch = HudSkin.S(page == Page.Host ? 706f : 466f);
+                float ch = HudSkin.S((page == Page.Host ? 706f : 466f) + PortraitRow);
                 DrawConnect(new Rect(Mathf.Round(px + HudSkin.S(24f)), Mathf.Round(Mathf.Min(h * 0.36f, h - ch - HudSkin.S(60f))), Mathf.Round(pw), Mathf.Round(ch)));
             }
         }
@@ -548,16 +548,52 @@ namespace SomethingWaits.UI
                 HudSkin.Label(14f, HudSkin.TextDim, TextAnchor.MiddleCenter, HudSkin.Weight.Regular));
         }
 
-        /// <summary>Personaje con el que entras: lo ven los demás. Se recuerda para la próxima vez.</summary>
+        private static readonly Texture2D[] portraits = new Texture2D[PlayerAppearance.Count];
+        private static readonly float[] portraitBlend = new float[PlayerAppearance.Count];
+
+        /// <summary>Alto que añaden los retratos al panel de la partida.</summary>
+        private const float PortraitRow = 144f;
+
+        /// <summary>Personaje con el que entras: lo ven los demás. Se recuerda para la próxima vez. Un retrato por personaje.</summary>
         private static void DrawLookChoice(float x, ref float y, float w, float alpha)
         {
-            Color accent = new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.78f * alpha);
-            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(18f)), "PERSONAJE", HudSkin.Label(11f, accent, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
-            y += HudSkin.S(20f);
+            Color amber = HudSkin.Accent;
+            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(18f)), "PERSONAJE",
+                HudSkin.Label(11f, new Color(amber.r, amber.g, amber.b, 0.78f * alpha), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
+            y += HudSkin.S(24f);
+
             var look = PlayerAppearance.Chosen;
-            bool pick = HudSkin.MenuItem(new Rect(x - HudSkin.S(8f), y, w, HudSkin.S(38f)), $"<  {PlayerAppearance.NameOf(look)}  >", false, true, 21f);
+            float gap = HudSkin.S(8f), cw = (w - gap * (PlayerAppearance.Count - 1)) / PlayerAppearance.Count, ch = Mathf.Min(cw * 1.25f, HudSkin.S(108f));
+            for (int i = 0; i < PlayerAppearance.Count; i++)
+            {
+                var r = new Rect(Mathf.Round(x + i * (cw + gap)), Mathf.Round(y), Mathf.Round(cw), Mathf.Round(ch));
+                bool chosen = i == (int)look, over = r.Contains(Event.current.mousePosition);
+                if (Event.current.type == EventType.Repaint)
+                {
+                    portraitBlend[i] = Mathf.MoveTowards(portraitBlend[i], chosen ? 1f : over ? 0.55f : 0f, Time.unscaledDeltaTime * 7f);
+                    float b = portraitBlend[i];
+                    if (portraits[i] == null) portraits[i] = Resources.Load<Texture2D>("UI/Portraits/Retrato_" + (PlayerLook)i);
+                    if (chosen) HudSkin.GlowRect(new Rect(r.x - gap * 2f, r.y - gap * 2f, r.width + gap * 4f, r.height + gap * 4f), new Color(amber.r, amber.g, amber.b, 0.20f * alpha));
+                    HudSkin.Rect(r, Color.Lerp(new Color(0.03f, 0.036f, 0.04f, 0.85f * alpha), new Color(0.13f, 0.115f, 0.09f, 0.95f * alpha), b));
+                    if (portraits[i] != null)
+                    {
+                        var before = GUI.color;
+                        float lit = Mathf.Lerp(0.72f, 1f, b);
+                        GUI.color = new Color(lit, lit, lit, alpha);
+                        GUI.DrawTexture(r, portraits[i], ScaleMode.StretchToFill, true);
+                        GUI.color = before;
+                    }
+                    HudSkin.Border(r, chosen ? Mathf.Max(1.5f, HudSkin.S(2f)) : 1f, chosen ? new Color(amber.r, amber.g, amber.b, 0.9f * alpha) : new Color(1f, 1f, 1f, (0.10f + 0.2f * b) * alpha));
+                }
+                HudSkin.Shadowed(new Rect(r.x - gap * 0.5f, r.yMax + HudSkin.S(3f), r.width + gap, HudSkin.S(18f)), PlayerAppearance.PersonOf((PlayerLook)i),
+                    HudSkin.Label(12f, chosen ? new Color(amber.r, amber.g, amber.b, alpha) : new Color(HudSkin.TextDim.r, HudSkin.TextDim.g, HudSkin.TextDim.b, alpha), TextAnchor.MiddleCenter, HudSkin.Weight.Medium));
+                if (GUI.Button(r, GUIContent.none, GUIStyle.none)) PlayerAppearance.Chosen = look = (PlayerLook)i;
+            }
+            y += HudSkin.S(PortraitRow - 4f);
+
+            bool pick = HudSkin.MenuItem(new Rect(x - HudSkin.S(8f), y, w, HudSkin.S(38f)), $"<  {PlayerAppearance.PersonOf(look)} · {PlayerAppearance.NameOf(look)}  >", false, true, 21f);
             if (pick || (HudSkin.LastItemFocused && HudSkin.MenuHorizontal != 0)) // con el mando, también izquierda/derecha
-                PlayerAppearance.Chosen = look == PlayerLook.Tecnico ? PlayerLook.Tecnica : PlayerLook.Tecnico;
+                PlayerAppearance.Chosen = PlayerAppearance.Next(look, HudSkin.LastItemFocused && HudSkin.MenuHorizontal < 0 ? -1 : 1);
             y += HudSkin.S(46f);
         }
 

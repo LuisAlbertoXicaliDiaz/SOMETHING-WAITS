@@ -71,6 +71,17 @@ namespace SomethingWaits.Tests.EditMode.World
             Assert.AreEqual(0f, model.PendingElapsed);
         }
 
+        [TestCase(100.0, 0)]
+        [TestCase(102.4, 0)]
+        [TestCase(102.6, 1)]
+        [TestCase(110.1, 4)]
+        [TestCase(130.0, 4)]
+        public void TheScannerShrieksEveryFewSeconds(double now, int expected)
+        {
+            Assert.AreEqual(expected, ScannerAnalysisModel.NoisePulses(now, 100.0, 112.0, 2.5f));
+            Assert.AreEqual(0, ScannerAnalysisModel.NoisePulses(now, 0.0, 0.0, 2.5f), "Sin análisis no hay ruido");
+        }
+
         [Test]
         public void ScannerAnalysisModel_ComputesProgressAndCompletionFor12Seconds()
         {

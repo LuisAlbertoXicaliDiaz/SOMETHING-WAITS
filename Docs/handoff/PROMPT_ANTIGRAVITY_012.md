@@ -1,5 +1,7 @@
 # Encargo 012 — Antigravity: pulir los 6 personajes humanos
 
+> **CANCELADO (usuario, 2026-12-22).** Lo sustituyen los seis protagonistas de D-25. No empezar ni continuar este encargo. Ver [`../CHARACTER_3D_PIPELINE.md`](../CHARACTER_3D_PIPELINE.md).
+
 SOMETHING WAITS (Unity 6000.6.2f1, URP, C#). Responde siempre en español.
 Carpeta: `C:\Proyectos\SOMETHING-WAITS-HUMANOID`. Rama: `proto/animacion-humanoid`.
 

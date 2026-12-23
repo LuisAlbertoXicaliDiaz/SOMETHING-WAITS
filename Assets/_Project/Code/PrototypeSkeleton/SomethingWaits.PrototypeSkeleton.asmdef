@@ -1,0 +1,27 @@
+{
+    "name": "SomethingWaits.PrototypeSkeleton",
+    "rootNamespace": "SomethingWaits.PrototypeSkeleton",
+    "references": [
+        "SomethingWaits.Core",
+        "SomethingWaits.Net",
+        "SomethingWaits.World",
+        "SomethingWaits.Players",
+        "SomethingWaits.Inventory",
+        "SomethingWaits.Missions",
+        "SomethingWaits.Creatures.Core",
+        "Unity.Netcode.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_EDITOR || SKELETON_PROTOTYPE"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

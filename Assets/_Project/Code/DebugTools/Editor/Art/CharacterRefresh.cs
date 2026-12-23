@@ -5,15 +5,15 @@ using UnityEngine;
 namespace SomethingWaits.DebugTools.Editor
 {
     /// <summary>
-    /// Vuelve a esculpir el técnico y la técnica y actualiza sus mallas y materiales en su sitio: mismo asset, mismo prefab
-    /// del jugador. No toca criaturas, escenas ni el resto del prefab (para eso está «Regenerar assets»).
+    /// Vuelve a esculpir los cuerpos anteriores (técnico y técnica) en Character.asset, donde se conservan como respaldo.
+    /// El jugador ya no los usa: lleva los seis de <see cref="CharacterModels"/>.
     /// </summary>
     internal static class CharacterRefresh
     {
         private const string TempPath = "Assets/_Project/Art/Models/Character_tmp.asset";
         private static readonly string[] Renderers = { "Body", "Accent", "BodyFemale", "AccentFemale" };
 
-        [MenuItem("SOMETHING WAITS/Prototipo/Regenerar solo los personajes")]
+        [MenuItem("SOMETHING WAITS/Prototipo/Regenerar las mallas de los personajes anteriores")]
         public static void Rebuild()
         {
             LabMaterials.Build();
@@ -37,33 +37,6 @@ namespace SomethingWaits.DebugTools.Editor
                 }
                 AssetDatabase.SaveAssets();
 
-                var prefab = PrefabUtility.LoadPrefabContents(PrototypeAssetBuilder.PlayerPrefabPath);
-                try
-                {
-                    int updated = 0;
-                    foreach (var r in prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-                    {
-                        if (!fresh.TryGetValue(r.name, out var source) || System.Array.IndexOf(Renderers, r.name) < 0) continue;
-                        r.sharedMaterials = source.sharedMaterials;
-                        updated++;
-                    }
-                    if (updated != Renderers.Length) throw new System.InvalidOperationException($"El prefab del jugador tiene {updated} de {Renderers.Length} cuerpos.");
-                    // La pose de reposo de cada cuerpo va con sus mallas: si cambian las medidas, cambia también.
-                    var appearance = prefab.GetComponent<SomethingWaits.Players.PlayerAppearance>();
-                    var looks = new SerializedObject(appearance);
-                    foreach (var (field, pose) in new[] { ("maleRest", CharacterFactory.RestPose(false)), ("femaleRest", CharacterFactory.RestPose(true)) })
-                    {
-                        var list = looks.FindProperty(field);
-                        list.arraySize = pose.Length;
-                        for (int i = 0; i < pose.Length; i++) list.GetArrayElementAtIndex(i).vector3Value = pose[i];
-                    }
-                    looks.ApplyModifiedPropertiesWithoutUndo();
-                    PrefabUtility.SaveAsPrefabAsset(prefab, PrototypeAssetBuilder.PlayerPrefabPath);
-                }
-                finally
-                {
-                    PrefabUtility.UnloadPrefabContents(prefab);
-                }
                 Debug.Log("[Personajes] Mallas y materiales actualizados.");
             }
             finally

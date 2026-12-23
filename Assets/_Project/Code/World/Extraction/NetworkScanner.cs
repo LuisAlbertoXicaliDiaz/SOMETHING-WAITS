@@ -7,12 +7,15 @@ namespace SomethingWaits.World
 {
     /// <summary>
     /// Escáner de muestras de Dirección (D-20). Al insertar el vial inicia un análisis de 12 s (zumbido, luz que recorre
-    /// el tubo, barra en pantalla y ruido al empezar y al terminar). Solo al completarse da paso a la energía de extracción,
+    /// el tubo, barra en pantalla y ruido fuerte que atrae a las criaturas mientras dura). Solo al completarse da paso a la energía de extracción,
     /// fija las coincidencias en el edificio en el host y deja el resultado legible en la pantalla y con E.
     /// </summary>
     public sealed class NetworkScanner : NetworkInteractable, ILockable, IPowerSource
     {
         private const float LeaveMargin = 0.6f, LookAwayAngle = 60f;
+        /// <summary>Metros a los que un jugador oye el escáner: parecido a lo que alcanza para las criaturas.</summary>
+        private const float HumRange = 20f, NoiseRange = 36f;
+        private const string StartSound = "escaner_arranque", HumSound = "escaner_centrifuga", ShriekSound = "escaner_chirrido", EndSound = "escaner_fin";
         private const int DisplayWidth = 256, DisplayHeight = 128;
 
         [Tooltip("Energía que el escáner deja pasar cuando el vial está analizado (la misión).")]
@@ -37,7 +40,8 @@ namespace SomethingWaits.World
         // Presentación local del análisis y pantalla dinámica.
         private Transform scanRing;
         private Light scanLight;
-        private AudioSource humAudio;
+        private AudioSource humAudio, noiseAudio;
+        private int lastShriek;
         private Renderer displayQuad;
         private Texture2D displayTex;
         private Material displayMat;
@@ -126,9 +130,9 @@ namespace SomethingWaits.World
             var prev = (ScannerState)previous;
             var next = (ScannerState)current;
             if (prev == ScannerState.Waiting && next == ScannerState.Analyzing)
-                PlaySound(ProceduralSounds.ConsoleBeep, 0.9f);
+                PlayNoise(StartSound, "Máquina arrancando");
             else if (next == ScannerState.Completed && prev != ScannerState.Completed)
-                PlaySound(ProceduralSounds.ScannerComplete, 0.95f);
+                PlayNoise(EndSound, "Máquina frenando");
             if (next != ScannerState.Completed && OpenScreen == this) OpenScreen = null;
             Apply();
         }
@@ -151,6 +155,7 @@ namespace SomethingWaits.World
 
             if (State == ScannerState.Analyzing)
             {
+                UpdateShriek();
                 UpdateScanEffects();
                 UpdateDisplayTexture(AnalysisProgress);
             }
@@ -236,17 +241,14 @@ namespace SomethingWaits.World
 
             if (humAudio == null)
             {
-                var humGo = new GameObject("ZumbidoAnalisis");
-                humGo.transform.SetParent(transform, false);
-                humGo.transform.localPosition = new Vector3(0f, 1.05f, 0.1f);
-                humAudio = humGo.AddComponent<AudioSource>();
-                humAudio.playOnAwake = false;
+                humAudio = AddSource("ZumbidoAnalisis", HumRange, 0.6f);
                 humAudio.loop = true;
-                humAudio.spatialBlend = 1f;
-                humAudio.rolloffMode = AudioRolloffMode.Linear;
-                humAudio.minDistance = 1f;
-                humAudio.maxDistance = 14f;
-                humAudio.volume = 0.55f;
+                humAudio.clip = SoundFiles.Get(HumSound);
+                noiseAudio = AddSource("RuidoAnalisis", NoiseRange, 1f);
+                // Cargados al entrar: el primero no da un tirón al meter el vial.
+                SoundFiles.Get(StartSound);
+                SoundFiles.Get(ShriekSound);
+                SoundFiles.Get(EndSound);
             }
 
             if (displayQuad == null && screen != null)
@@ -284,6 +286,45 @@ namespace SomethingWaits.World
             }
         }
 
+        private AudioSource AddSource(string childName, float range, float volume)
+        {
+            var go = new GameObject(childName);
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, 1.05f, 0.1f);
+            var source = go.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 1f;
+            source.rolloffMode = AudioRolloffMode.Linear;
+            source.minDistance = 1.5f;
+            source.maxDistance = range;
+            source.dopplerLevel = 0f;
+            source.volume = volume;
+            return source;
+        }
+
+        private void PlayNoise(string sound, string subtitle)
+        {
+            var clip = SoundFiles.Get(sound);
+            if (noiseAudio != null && clip != null) noiseAudio.PlayOneShot(clip);
+            SoundSubtitles.ReportSpatial(subtitle, transform.position, NoiseRange);
+        }
+
+        /// <summary>Chirridos dados hasta ahora. Sale de la hora del host: todos los oyen a la vez y quien entra tarde no oye los pasados.</summary>
+        private int ShriekCount() => ScannerAnalysisModel.NoisePulses(
+            NetworkManager.ServerTime.Time, analysisStartedAt.Value, analysisEndsAt.Value, Config.ScanNoiseInterval);
+
+        /// <summary>El eje chirría cada pocos segundos: lo oyen los jugadores y, en el host, atrae a las criaturas.</summary>
+        private void UpdateShriek()
+        {
+            if (humAudio != null) humAudio.pitch = Mathf.Lerp(0.9f, 1.22f, AnalysisProgress);
+            int count = ShriekCount();
+            if (count <= lastShriek) return;
+            lastShriek = count;
+            PlayNoise(ShriekSound, "Chirrido de metal");
+            // Sin autor: el ruido es de la máquina y el informe no lo suma a quien puso el vial.
+            if (IsServer) StimulusService.TryEmit(StimulusType.Machinery, transform.position, Stimulus.NoSource, Config.ScanPulseNoiseScale);
+        }
+
         private void UpdateScanEffects()
         {
             float t = Time.time;
@@ -299,9 +340,9 @@ namespace SomethingWaits.World
 
         private void StartHum()
         {
-            if (humAudio == null) return;
-            humAudio.clip = ProceduralSounds.ScannerHum;
-            if (humAudio.clip != null && !humAudio.isPlaying) humAudio.Play();
+            if (humAudio == null || humAudio.clip == null || humAudio.isPlaying) return;
+            lastShriek = ShriekCount();
+            humAudio.Play();
         }
 
         private void StopHum()

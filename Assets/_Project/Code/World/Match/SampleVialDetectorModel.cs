@@ -128,6 +128,14 @@ namespace SomethingWaits.World
         public static float RemainingSeconds(double now, double endsAt) =>
             endsAt > 0d ? Mathf.Max(0f, (float)(endsAt - now)) : 0f;
 
+        /// <summary>Ruidos repetidos que tocan hasta ahora: uno cada <paramref name="interval"/> segundos, sin pisar el del final.</summary>
+        public static int NoisePulses(double now, double startedAt, double endsAt, float interval)
+        {
+            if (interval <= 0f || endsAt <= startedAt) return 0;
+            double last = endsAt - startedAt - 1d;
+            return last <= 0d ? 0 : Mathf.Max(0, (int)(System.Math.Min(now - startedAt, last) / interval));
+        }
+
         /// <summary>Coincidencias mostradas en pantalla al terminar: jugadores que siguen en la partida + 1.</summary>
         public static int ComputeBuildingMatches(int playersInMatch) => Mathf.Max(1, playersInMatch) + 1;
 

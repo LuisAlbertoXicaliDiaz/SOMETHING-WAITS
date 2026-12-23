@@ -24,5 +24,7 @@ MonoBehaviour:
   changeDelaySeconds: 1.4
   clinkAudibleRange: 7
   analysisSeconds: 12
-  scanStartNoiseScale: 0.55
-  scanCompleteNoiseScale: 0.65
+  scanStartNoiseScale: 1
+  scanNoiseInterval: 2.5
+  scanPulseNoiseScale: 1.3
+  scanCompleteNoiseScale: 1.4

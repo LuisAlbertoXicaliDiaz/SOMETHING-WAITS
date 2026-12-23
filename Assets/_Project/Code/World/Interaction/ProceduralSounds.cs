@@ -211,7 +211,7 @@ namespace SomethingWaits.World
 
         private static AudioClip paper, ductStep, splash, siren, steam;
         private static AudioClip flareIgnite, flareBurn, syringeUse, wedgePlace, wedgeBreak;
-        private static AudioClip vialClink, scannerHum, scannerComplete;
+        private static AudioClip vialClink;
         /// <summary>Tintineo de cristal: algo vivo golpeando por dentro del vial de muestra (no es estímulo para criaturas).</summary>
         public static AudioClip VialClink => Ensure(ref vialClink, () => Soft("vial_clink", 0.28f, 0.56f, 9500f, (t, i) =>
         {
@@ -220,22 +220,6 @@ namespace SomethingWaits.World
             float hit2 = t2 > 0f ? (Mathf.Sin(Tau * 2840f * t2) * 0.45f + Mathf.Sin(Tau * 4420f * t2) * 0.25f + Noise(i + 131) * 0.06f) * Mathf.Exp(-t2 * 42f) : 0f;
             return hit1 + hit2;
         }, 0.001f));
-        /// <summary>Zumbido mecánico y óptico del escáner durante los 12 s de análisis (bucle exacto de 2 s).</summary>
-        public static AudioClip ScannerHum => Ensure(ref scannerHum, () => Make("scanner_hum", 2f, (t, i) =>
-        {
-            float hum = Mathf.Sin(Tau * 110f * t) * 0.42f + Mathf.Sin(Tau * 220f * t) * 0.22f + Mathf.Sin(Tau * 330f * t) * 0.10f;
-            float sweep = Mathf.Sin(Tau * (520f + 160f * Mathf.Sin(Tau * 0.5f * t)) * t) * 0.14f;
-            float pulse = 0.80f + 0.20f * Mathf.Sin(Tau * 1f * t);
-            return (hum * pulse + sweep + Noise(i) * 0.025f) * 0.52f;
-        }));
-        /// <summary>Confirmación limpia de dos tonos cuando el escáner completa el análisis de la muestra.</summary>
-        public static AudioClip ScannerComplete => Ensure(ref scannerComplete, () => Soft("scanner_complete", 0.78f, 0.68f, 6500f, (t, i) =>
-        {
-            float a = t < 0.24f ? (Mathf.Sin(Tau * 784f * t) + 0.35f * Mathf.Sin(Tau * 1568f * t)) * Mathf.Exp(-t * 10f) : 0f;
-            float t2 = t - 0.22f;
-            float b = t2 > 0f ? (Mathf.Sin(Tau * 1175f * t2) + 0.30f * Mathf.Sin(Tau * 2350f * t2)) * Mathf.Exp(-t2 * 5.2f) : 0f;
-            return (a + b) * 0.6f;
-        }, 0.002f));
         /// <summary>Raspado inicial y chispazo al encender una bengala de emergencia.</summary>
         public static AudioClip FlareIgnite => Ensure(ref flareIgnite, () => Soft("flare_ignite", 0.45f, 0.72f, 7500f, (t, i) =>
         {
@@ -295,7 +279,7 @@ namespace SomethingWaits.World
             _ = (ElevatorBell, ElevatorRumble, Ambience, DistantClang, Heartbeat, Drip, Hatch, Footstep(0));
             _ = (GlassCrunch, CanRattle, GlassThud);
             _ = (Paper, DuctStep, Splash, Siren, Steam, FlareIgnite, FlareBurn, SyringeUse, WedgePlace, WedgeBreak);
-            _ = (VialClink, ScannerHum, ScannerComplete);
+            _ = VialClink;
         }
 
         /// <summary>Paso de suela blanda: un apoyo sordo y un roce leve, sin golpe ni agudos.</summary>

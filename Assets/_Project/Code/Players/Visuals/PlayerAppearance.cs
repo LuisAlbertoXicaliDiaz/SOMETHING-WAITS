@@ -3,11 +3,15 @@ using UnityEngine;
 
 namespace SomethingWaits.Players
 {
-    /// <summary>Personajes que se pueden llevar. Mismo traje y mismas reglas: solo cambia el aspecto.</summary>
+    /// <summary>Personajes que se pueden llevar. Mismas reglas para todos: solo cambia el aspecto (D-25). El valor viaja por la red: no reordenar.</summary>
     public enum PlayerLook : byte
     {
         Tecnico = 0,
-        Tecnica = 1,
+        Medico = 1,
+        Investigador = 2,
+        Explorador = 3,
+        Comunicador = 4,
+        Logistica = 5,
     }
 
     /// <summary>
@@ -19,10 +23,17 @@ namespace SomethingWaits.Players
         private const string PrefKey = "player_look";
 
         [SerializeField] private CharacterAnimator animator;
-        [SerializeField] private GameObject male;
-        [SerializeField] private GameObject female;
-        [SerializeField] private Vector3[] maleRest;
-        [SerializeField] private Vector3[] femaleRest;
+        [Tooltip("Un modelo por personaje, en el orden de PlayerLook. Solo hay uno activo.")]
+        [SerializeField] private CharacterSkeleton[] looks;
+        [Tooltip("Brazos en primera persona (derecho e izquierdo).")]
+        [SerializeField] private Renderer[] arms;
+        [Tooltip("Mano y manga de cada personaje para los brazos en primera persona, por parejas.")]
+        [SerializeField] private Material[] armMaterials;
+
+        /// <summary>Cuántos personajes hay.</summary>
+        public const int Count = 6;
+        private static readonly string[] Names = { "Técnico", "Médica", "Investigador", "Explorador", "Comunicadora", "Logística" };
+        private static readonly string[] People = { "Tomás", "Elena", "Héctor", "Damián", "Valeria", "Mateo" };
 
         private readonly NetworkVariable<byte> look = new NetworkVariable<byte>(
             0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -30,11 +41,17 @@ namespace SomethingWaits.Players
         /// <summary>Lo elegido en el menú de este equipo; se recuerda entre partidas.</summary>
         public static PlayerLook Chosen
         {
-            get => (PlayerLook)Mathf.Clamp(PlayerPrefs.GetInt(PrefKey, 0), 0, 1);
+            get => (PlayerLook)Mathf.Clamp(PlayerPrefs.GetInt(PrefKey, 0), 0, Count - 1);
             set { PlayerPrefs.SetInt(PrefKey, (int)value); PlayerPrefs.Save(); }
         }
 
-        public static string NameOf(PlayerLook l) => l == PlayerLook.Tecnica ? "La técnica" : "El técnico";
+        /// <summary>Nombre propio del personaje; <see cref="NameOf"/> da su oficio.</summary>
+        public static string PersonOf(PlayerLook l) => People[Mathf.Clamp((int)l, 0, Count - 1)];
+
+        public static string NameOf(PlayerLook l) => Names[Mathf.Clamp((int)l, 0, Count - 1)];
+
+        /// <summary>El anterior o el siguiente de la lista, dando la vuelta.</summary>
+        public static PlayerLook Next(PlayerLook l, int step) => (PlayerLook)((((int)l + step) % Count + Count) % Count);
 
         public PlayerLook Look => (PlayerLook)look.Value;
 
@@ -51,7 +68,7 @@ namespace SomethingWaits.Players
         public void ServerSetLook(PlayerLook value)
         {
             if (!IsServer) return;
-            look.Value = (byte)Mathf.Clamp((int)value, 0, 1);
+            look.Value = (byte)Mathf.Clamp((int)value, 0, Count - 1);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
@@ -61,10 +78,12 @@ namespace SomethingWaits.Players
 
         private void Apply()
         {
-            bool f = Look == PlayerLook.Tecnica;
-            if (male != null) male.SetActive(!f);
-            if (female != null) female.SetActive(f);
-            if (animator != null) animator.SetRestPose(f ? femaleRest : maleRest);
+            int now = Mathf.Clamp(look.Value, 0, Count - 1);
+            for (int i = 0; i < looks.Length; i++) if (looks[i] != null) looks[i].gameObject.SetActive(i == now);
+            if (animator != null && now < looks.Length) animator.SetRestPose(looks[now].RestPose);
+            if (armMaterials.Length < (now + 1) * 2) return;
+            var pair = new[] { armMaterials[now * 2], armMaterials[now * 2 + 1] };
+            foreach (var a in arms) if (a != null) a.sharedMaterials = pair;
         }
     }
 }

@@ -83,5 +83,9 @@ Generados íntegramente por código en `ProceduralSounds.cs`, sin grabaciones ni
 
 Generados íntegramente por código en `ProceduralSounds.cs`, sin grabaciones ni licencias de terceros:
 - `vial_clink`: doble tintineo de cristal agudo cuando la muestra en mano se agita cerca de una criatura (no produce estímulos para las criaturas).
-- `scanner_hum`: zumbido mecánico-óptico en bucle (2 s exactos) durante los 12 s de análisis del escáner.
-- `scanner_complete`: confirmación limpia de dos tonos al completar el análisis en el escáner.
+
+Escáner de Dirección: creados por `Tools/audio/make_scanner_sounds.py` (numpy), sin grabaciones ni licencias de terceros:
+- `escaner_arranque.wav`: el vial encaja, la abrazadera suelta aire y el rotor coge vueltas.
+- `escaner_centrifuga.wav`: bucle de 4 s con un rotor que cojea, el cristal vibrando y un latido dentro. Sube de tono al avanzar el análisis.
+- `escaner_chirrido.wav`: chirrido del eje cada 2,5 s. Es el ruido que atrae a las criaturas.
+- `escaner_fin.wav`: frenazo, golpe del cierre y zumbador roto.

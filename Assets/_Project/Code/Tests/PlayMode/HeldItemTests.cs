@@ -34,51 +34,51 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         /// <summary>
-        /// Ninguna pieza de los dos cuerpos tiene triángulos que crucen de un lado a otro: así se veía la «aleta» de color
-        /// de la técnica (un brazalete unido al otro), que se estiraba al mover los brazos.
+        /// Ninguna pieza de los seis cuerpos tiene triángulos que crucen de un lado a otro: así se veía la «aleta» de color
+        /// de un modelo anterior (un brazalete unido al otro), que se estiraba al mover los brazos.
         /// </summary>
         [Test]
-        public void NoPieceOfEitherBodyStretchesAcrossIt()
+        public void NoPieceOfAnyBodyStretchesAcrossIt()
         {
             int checkedMeshes = 0;
             foreach (var skin in player.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 var mesh = skin.sharedMesh;
-                if (mesh == null || !(mesh.name.StartsWith("Body") || mesh.name.StartsWith("Accent"))) continue;
+                if (mesh == null || !(mesh.name.StartsWith("Body_LOD") || mesh.name.StartsWith("Accent"))) continue;
                 checkedMeshes++;
                 var v = mesh.vertices;
-                for (int sub = 0; sub < mesh.subMeshCount; sub++)
+                var t = mesh.triangles;
+                for (int i = 0; i < t.Length; i += 3)
                 {
-                    var t = mesh.GetTriangles(sub);
-                    for (int i = 0; i < t.Length; i += 3)
-                    {
-                        float edge = Mathf.Max(Vector3.Distance(v[t[i]], v[t[i + 1]]), Mathf.Max(Vector3.Distance(v[t[i + 1]], v[t[i + 2]]), Vector3.Distance(v[t[i]], v[t[i + 2]])));
-                        Assert.Less(edge, 0.06f, $"{mesh.name} (pieza {sub}) tiene un triángulo de {edge:0.00} m");
-                    }
+                    float min = Mathf.Min(v[t[i]].x, Mathf.Min(v[t[i + 1]].x, v[t[i + 2]].x)), max = Mathf.Max(v[t[i]].x, Mathf.Max(v[t[i + 1]].x, v[t[i + 2]].x));
+                    Assert.IsFalse(min < -0.16f && max > 0.16f, $"{skin.transform.parent.parent.name}/{mesh.name} tiene un triángulo de lado a lado");
                 }
             }
-            Assert.AreEqual(4, checkedMeshes, "Técnico y técnica, cuerpo y color");
+            Assert.AreEqual(PlayerAppearance.Count * 4, checkedMeshes, "Seis cuerpos: tres niveles de detalle y la banda de color");
         }
 
         [Test]
         public void RaisingAnArmDoesNotDragTheSideOfTheBody()
         {
-            var skin = player.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "Body");
-            var weights = skin.sharedMesh.boneWeights;
-            var points = skin.sharedMesh.vertices;
-            int side = 0;
-            for (int i = 0; i < points.Length; i++)
+            foreach (var skin in player.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.name == "Body_LOD0"))
             {
-                Vector3 p = points[i];
-                if (p.y < 1.02f || p.y > 1.24f || Mathf.Abs(p.x) < 0.12f || Mathf.Abs(p.x) > 0.21f) continue;
-                side++;
-                var w = weights[i];
-                float arm = Arm(w.boneIndex0, w.weight0) + Arm(w.boneIndex1, w.weight1) + Arm(w.boneIndex2, w.weight2) + Arm(w.boneIndex3, w.weight3);
-                Assert.Less(arm, 0.12f, $"El costado en {p} sigue al brazo");
+                string who = skin.transform.parent.parent.name;
+                var arm = skin.bones.Select(b => b.name.Contains("Arm") || b.name.Contains("Hand")).ToArray();
+                var weights = skin.sharedMesh.boneWeights;
+                var points = skin.sharedMesh.vertices;
+                int side = 0;
+                for (int i = 0; i < points.Length; i++)
+                {
+                    Vector3 p = points[i];
+                    float up = -p.z; // el FBX llega con la altura en -Z
+                    if (up < 1.02f || up > 1.20f || Mathf.Abs(p.x) < 0.10f || Mathf.Abs(p.x) > 0.20f) continue;
+                    side++;
+                    var w = weights[i];
+                    float pull = (arm[w.boneIndex0] ? w.weight0 : 0f) + (arm[w.boneIndex1] ? w.weight1 : 0f) + (arm[w.boneIndex2] ? w.weight2 : 0f) + (arm[w.boneIndex3] ? w.weight3 : 0f);
+                    Assert.Less(pull, 0.12f, $"{who}: el costado en {p} sigue al brazo");
+                }
+                Assert.Greater(side, 50, $"{who}: hay costado que comprobar");
             }
-            Assert.Greater(side, 100, "Hay costado que comprobar");
-
-            static float Arm(int bone, float weight) => bone >= (int)CharacterBone.LeftUpperArm && bone <= (int)CharacterBone.RightHand ? weight : 0f;
         }
 
         /// <summary>Tiempo de guardar lo que había y sacar lo nuevo (o de soltarlo), con margen.</summary>

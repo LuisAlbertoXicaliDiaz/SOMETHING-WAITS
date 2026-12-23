@@ -296,7 +296,7 @@ namespace SomethingWaits.Tests.PlayMode
                 return g;
             }
             var him = Spawn(98, PlayerLook.Tecnico);
-            var her = Spawn(99, PlayerLook.Tecnica);
+            var her = Spawn(99, PlayerLook.Medico);
             view.fieldOfView = 46f;
             view.GetComponentInParent<HandRig>().enabled = false;
             foreach (var t in view.GetComponentsInChildren<Renderer>()) t.enabled = false;
@@ -348,7 +348,7 @@ namespace SomethingWaits.Tests.PlayMode
 
             // ---- Mano sobre la linterna ----
             var him = Spawn(98, PlayerLook.Tecnico, new Vector3(0.5f, 0.02f, -29f));
-            var her = Spawn(99, PlayerLook.Tecnica, new Vector3(-0.6f, 0.02f, -29f));
+            var her = Spawn(99, PlayerLook.Medico, new Vector3(-0.6f, 0.02f, -29f));
             him.GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
             her.GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
             yield return new WaitForSeconds(0.8f);
@@ -382,7 +382,7 @@ namespace SomethingWaits.Tests.PlayMode
             Time.captureDeltaTime = 0f;
 
             // ---- Reanimación: la técnica en el suelo, el propio jugador (host) la atiende ----
-            var patient = Spawn(97, PlayerLook.Tecnica, player.transform.position + new Vector3(0f, -0.03f, -0.85f));
+            var patient = Spawn(97, PlayerLook.Medico, player.transform.position + new Vector3(0f, -0.03f, -0.85f));
             patient.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
             yield return null;
             var vitals = patient.GetComponent<PlayerVitals>();
@@ -417,7 +417,7 @@ namespace SomethingWaits.Tests.PlayMode
             var go = Object.Instantiate(session.Network.NetworkConfig.PlayerPrefab, new Vector3(0f, 0.02f, -29f), Quaternion.identity);
             go.GetComponent<NetworkObject>().SpawnWithOwnership(99, destroyWithScene: true);
             go.GetComponent<Unity.Netcode.Components.NetworkTransform>().enabled = false;
-            go.GetComponent<PlayerAppearance>().ServerSetLook(PlayerLook.Tecnica);
+            go.GetComponent<PlayerAppearance>().ServerSetLook(PlayerLook.Medico);
             var body = go.GetComponent<CharacterAnimator>();
             Time.captureDeltaTime = 1f / 60f;
             try

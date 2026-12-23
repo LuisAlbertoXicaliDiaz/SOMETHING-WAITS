@@ -29,10 +29,14 @@ namespace SomethingWaits.World
         [Header("Análisis en el escáner de Dirección")]
         [Tooltip("Duración del análisis en el escáner (s).")]
         [SerializeField, Min(1f)] private float analysisSeconds = 12f;
-        [Tooltip("Escala del estímulo Machinery al insertar el vial (atrae cerca, sin condenar).")]
-        [SerializeField, Range(0.1f, 2f)] private float scanStartNoiseScale = 0.55f;
+        [Tooltip("Escala del estímulo Machinery al insertar el vial.")]
+        [SerializeField, Range(0.1f, 2f)] private float scanStartNoiseScale = 1f;
+        [Tooltip("Segundos entre los chirridos que atraen a las criaturas durante el análisis (0 = ninguno).")]
+        [SerializeField, Min(0f)] private float scanNoiseInterval = 2.5f;
+        [Tooltip("Escala del estímulo Machinery de cada chirrido (1,3 = unos 35 m sin paredes).")]
+        [SerializeField, Range(0.1f, 2f)] private float scanPulseNoiseScale = 1.3f;
         [Tooltip("Escala del estímulo Machinery al completar el análisis.")]
-        [SerializeField, Range(0.1f, 2f)] private float scanCompleteNoiseScale = 0.65f;
+        [SerializeField, Range(0.1f, 2f)] private float scanCompleteNoiseScale = 1.4f;
 
         private static SampleVialSettings fallback;
 
@@ -41,6 +45,8 @@ namespace SomethingWaits.World
         public float ClinkAudibleRange => clinkAudibleRange;
         public float AnalysisSeconds => analysisSeconds;
         public float ScanStartNoiseScale => scanStartNoiseScale;
+        public float ScanNoiseInterval => scanNoiseInterval;
+        public float ScanPulseNoiseScale => scanPulseNoiseScale;
         public float ScanCompleteNoiseScale => scanCompleteNoiseScale;
 
         public float MediumDistance(MatchDifficulty difficulty) => difficulty switch

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using SomethingWaits.Creatures.Core;
 using SomethingWaits.Inventory;
 using SomethingWaits.Missions;
 using SomethingWaits.World;
@@ -300,6 +301,58 @@ namespace SomethingWaits.Tests.PlayMode
                 StimulusService.Emitted -= OnStim;
                 scanner.ServerSetAnalysisDurationForTests(null);
             }
+        }
+
+        private static readonly (string, string)[] Drawn =
+        {
+            ("pasillo", "rastreador"), ("pasillo", "huesped"), ("pasillo", "observador"), ("pasillo", "trepador"), ("puerta", "cabrio"),
+            ("quirofano", "rastreador"), ("quirofano", "huesped"), ("quirofano", "trepador"),
+        };
+
+        /// <summary>
+        /// Usuario, 2026-12-22: el escáner debe atraer a las criaturas. Con el jugador ya lejos, una criatura de la misma
+        /// planta tiene que ir hacia él. De una en una: los cuerpos de las demás tapan el sonido como una pared.
+        /// Sin el Residente, que vive en su pared (D-22). El Cabrío aparece comiendo y así solo atiende a ruidos
+        /// fuertes: se prueba más cerca. El Observador, el de peor oído, no lo oye desde el quirófano (28 m y tres paredes).
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheAnalysisDrawsTheCreatures(
+            [ValueSource(nameof(Drawn))] (string from, string id) one)
+        {
+            var (from, id) = one;
+            yield return WaitGrounded();
+            yield return RestoreMissionPower();
+            var scanner = Mission.Scanner;
+            scanner.ServerSetLocked(true);
+            yield return StandBefore(scanner);
+            Inventory.ServerTryAdd(VialItemId());
+            Vector3 start = from switch
+            {
+                "puerta" => new Vector3(20f, 4f, 5f),
+                "pasillo" => new Vector3(20f, 4f, -8f),
+                _ => new Vector3(24f, 4f, -18f),
+            };
+            var agent = Object.FindAnyObjectByType<CreatureSpawner>().ServerSpawn(start, 40, id);
+            Assert.IsNotNull(agent);
+            yield return new WaitForSeconds(0.3f);
+            float first = Vector3.Distance(agent.transform.position, scanner.transform.position), nearest = first;
+            Assert.AreEqual(InteractionResult.Ok, scanner.ServerTryInteract(LocalClientId));
+            yield return TeleportLocal(new Vector3(10f, 0.05f, 44f));
+
+            var reasons = new List<string>();
+            Vector3 source = scanner.transform.position + Vector3.up * 0.8f, ear = agent.transform.position + Vector3.up * 1.6f;
+            int walls = Physics.RaycastAll(source, ear - source, Vector3.Distance(source, ear), ~0, QueryTriggerInteraction.Ignore)
+                .Count(h => !h.collider.transform.IsChildOf(agent.transform));
+            float until = Time.time + scanner.AnalysisDuration + 2f;
+            while (Time.time < until && nearest > first * 0.5f)
+            {
+                yield return null;
+                nearest = Mathf.Min(nearest, Vector3.Distance(agent.transform.position, scanner.transform.position));
+                if (reasons.Count == 0 || reasons[^1] != agent.Brain.Reason) reasons.Add(agent.Brain.Reason);
+            }
+            string line = $"{from,-10}{id,-11}{first,5:0.0} m -> {nearest,5:0.0} m, {walls} paredes: {string.Join(" / ", reasons)}";
+            File.AppendAllText("BuildLogs/escaner.txt", line + "\n");
+            Assert.LessOrEqual(nearest, first * 0.5f, line);
         }
     }
 }

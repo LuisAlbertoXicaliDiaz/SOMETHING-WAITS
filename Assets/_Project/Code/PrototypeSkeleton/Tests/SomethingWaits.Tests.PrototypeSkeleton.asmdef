@@ -1,0 +1,29 @@
+{
+    "name": "SomethingWaits.Tests.PrototypeSkeleton",
+    "rootNamespace": "SomethingWaits.Tests.PrototypeSkeleton",
+    "references": [
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "SomethingWaits.PrototypeSkeleton",
+        "SomethingWaits.Tests.PlayMode",
+        "SomethingWaits.Core",
+        "SomethingWaits.Net",
+        "SomethingWaits.World",
+        "SomethingWaits.Players",
+        "SomethingWaits.Inventory",
+        "Unity.Netcode.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

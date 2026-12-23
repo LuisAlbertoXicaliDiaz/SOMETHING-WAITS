@@ -400,6 +400,7 @@ namespace SomethingWaits.DebugTools.Editor
             P.CableTray(m, new Vector3(-4.8f, 2.95f, -23.8f), new Vector3(-4.8f, 2.95f, -14.2f));
             m.Build("Zona_A", labStatic, labMeshes);
 
+            BuildMirror(labStatic);
             var cold = new Color(0.82f, 0.92f, 1f);
             CeilingLamp("Luz_Esclusa_1", new Vector3(0f, WallHeight, -29.6f), 90f, null, cold, 7f, shadows: false);
             CeilingLamp("Luz_Esclusa_2", new Vector3(0f, WallHeight, -26.2f), 90f, null, cold, 7f, shadows: true);

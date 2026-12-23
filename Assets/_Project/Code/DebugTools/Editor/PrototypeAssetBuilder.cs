@@ -271,7 +271,7 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(motor, "cameraPivot", pivot.transform);
 
                 var character = CharacterFactory.Build(root.transform, out var bones, out var bodyRenderer, out var accentRenderer);
-                var female = CharacterFactory.BuildFemale(character, bones, out var femaleBody, out var femaleAccent);
+                CharacterFactory.BuildFemale(character, bones, out var femaleBody, out var femaleAccent);
                 var identity = root.AddComponent<PlayerIdentity>();
                 SetArray(identity, "tintedRenderers", new Object[] { accentRenderer, femaleAccent });
 
@@ -343,16 +343,6 @@ namespace SomethingWaits.DebugTools.Editor
                 SetArray(animator, "bones", bones);
                 var appearance = root.AddComponent<PlayerAppearance>();
                 SetRef(appearance, "animator", animator);
-                SetRef(appearance, "male", bodyRenderer.transform.parent.gameObject);
-                SetRef(appearance, "female", female);
-                var looks = new SerializedObject(appearance);
-                foreach (var (field, pose) in new[] { ("maleRest", CharacterFactory.RestPose(false)), ("femaleRest", CharacterFactory.RestPose(true)) })
-                {
-                    var list = looks.FindProperty(field);
-                    list.arraySize = pose.Length;
-                    for (int i = 0; i < pose.Length; i++) list.GetArrayElementAtIndex(i).vector3Value = pose[i];
-                }
-                looks.ApplyModifiedPropertiesWithoutUndo();
                 var feet = AddAudio(character);
                 feet.maxDistance = 18f;
                 SetRef(animator, "feetAudio", feet);
@@ -402,6 +392,7 @@ namespace SomethingWaits.DebugTools.Editor
                 // Estímulos de pasos (Hito 5): los calcula el host a partir del movimiento observado.
                 root.AddComponent<PlayerNoiseEmitter>();
 
+                CharacterModels.Dress(root); // los seis personajes de Blender sustituyen a los cuerpos esculpidos
                 return PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
             }
             finally

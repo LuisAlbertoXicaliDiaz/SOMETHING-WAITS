@@ -1,0 +1,21 @@
+{
+    "name": "SomethingWaits.PrototypeSkeleton.Editor",
+    "rootNamespace": "SomethingWaits.PrototypeSkeleton.Editor",
+    "references": [
+        "SomethingWaits.PrototypeSkeleton",
+        "SomethingWaits.Players",
+        "SomethingWaits.World",
+        "Unity.Netcode.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
