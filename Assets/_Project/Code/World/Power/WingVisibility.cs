@@ -21,7 +21,6 @@ namespace SomethingWaits.World
         private readonly List<Renderer> renderers = new();
         private readonly List<Renderer> hidden = new();
         private readonly List<(Light light, float intensity)> lights = new();
-        private readonly Camera[] cameras = new Camera[8];
         private bool visible = true, lit = true;
         private float nextCheck, glow = 1f;
 
@@ -85,12 +84,6 @@ namespace SomethingWaits.World
             return false;
         }
 
-        private Camera ActiveCamera()
-        {
-            int n = Camera.allCamerasCount <= cameras.Length ? Camera.GetAllCameras(cameras) : 0;
-            for (int i = 0; i < n; i++)
-                if (cameras[i] != null && cameras[i].enabled && cameras[i].targetTexture == null) return cameras[i];
-            return n > 0 ? cameras[0] : null;
-        }
+        private static Camera ActiveCamera() => ActiveCameraCache.Get();
     }
 }

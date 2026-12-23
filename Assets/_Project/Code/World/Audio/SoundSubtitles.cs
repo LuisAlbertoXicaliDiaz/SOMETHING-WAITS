@@ -119,7 +119,6 @@ namespace SomethingWaits.World
     public static class SoundSubtitles
     {
         private static readonly SoundSubtitleLog Log = new();
-        private static Camera[] camBuffer = new Camera[8];
 
         public static IReadOnlyList<SoundSubtitleEntry> Active
         {
@@ -131,11 +130,7 @@ namespace SomethingWaits.World
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset()
-        {
-            Log.Clear();
-            camBuffer = new Camera[8];
-        }
+        private static void Reset() => Log.Clear();
 
         public static void Clear() => Log.Clear();
 
@@ -153,20 +148,6 @@ namespace SomethingWaits.World
             Log.TryAddLocal(neutralLabel, Time.unscaledTimeAsDouble, duration);
         }
 
-        private static Camera FindListenerCamera()
-        {
-            int count = Camera.allCamerasCount;
-            if (count <= 0) return null;
-            if (count > camBuffer.Length) camBuffer = new Camera[count];
-            int n = Camera.GetAllCameras(camBuffer);
-            Camera active = null;
-            for (int i = 0; i < n; i++)
-            {
-                var c = camBuffer[i];
-                if (active == null && c != null && c.isActiveAndEnabled && c.targetTexture == null) active = c;
-                camBuffer[i] = null;
-            }
-            return active;
-        }
+        private static Camera FindListenerCamera() => ActiveCameraCache.Get();
     }
 }

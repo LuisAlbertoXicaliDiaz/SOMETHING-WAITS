@@ -9,14 +9,48 @@ namespace SomethingWaits.DebugTools
     /// <summary>Depuración de la criatura (F3), solo en el host: qué hace, por qué, qué percibe y el rastro que queda.</summary>
     public sealed class CreatureDebugOverlay : MonoBehaviour
     {
-        public bool Visible { get; set; }
-
+        private bool visible;
         private GUIStyle style;
+        private OverlayDrawer drawer;
+
+        public bool Visible
+        {
+            get => visible;
+            set
+            {
+                visible = value;
+                SyncDrawer();
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (drawer != null) drawer.enabled = false;
+        }
+
+        private void OnEnable() => SyncDrawer();
 
         private void Update()
         {
             var kb = Keyboard.current;
             if (kb != null && kb.f3Key.wasPressedThisFrame) Visible = !Visible;
+        }
+
+        private void SyncDrawer()
+        {
+            if (visible && isActiveAndEnabled)
+            {
+                if (drawer == null)
+                {
+                    drawer = gameObject.AddComponent<OverlayDrawer>();
+                    drawer.Owner = this;
+                }
+                drawer.enabled = true;
+            }
+            else if (drawer != null)
+            {
+                drawer.enabled = false;
+            }
         }
 
         /// <summary>Qué ha aprendido de vosotros y qué le está funcionando.</summary>
@@ -28,9 +62,9 @@ namespace SomethingWaits.DebugTools
                    $"Le funciona: costumbre {a.SuccessOf(HuntTactic.Habit):P0} · adelantarse {a.SuccessOf(HuntTactic.CutOff):P0} · escondites {a.SuccessOf(HuntTactic.Hideouts):P0} · emboscada {a.SuccessOf(HuntTactic.Ambush):P0}";
         }
 
-        private void OnGUI()
+        private void DrawOverlay()
         {
-            if (!Visible) return;
+            if (!visible || Event.current.type != EventType.Repaint) return;
             float k = Mathf.Clamp(Screen.height / 1080f, 0.8f, 2f);
             style ??= new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(13 * k), wordWrap = false };
             var nm = NetworkManager.Singleton;
@@ -61,11 +95,17 @@ namespace SomethingWaits.DebugTools
                 $"Marcas de rastro: {(TrailService.Instance != null ? TrailService.Instance.Field.Count : 0)}\n" +
                 Learned(brain.Patterns), style);
 
-            Camera cam = null;
-            foreach (var c in Camera.allCameras) if (c.isActiveAndEnabled) cam = c;
+            var cam = ActiveCameraCache.Get();
             if (cam == null) return;
             Vector3 s = cam.WorldToScreenPoint(agent.transform.position + Vector3.up * 1.5f);
             if (s.z > 0f) GUI.Label(new Rect(s.x - 60, Screen.height - s.y, 220, 24), $"{brain.State} · {s.z:0} m", style);
+        }
+
+        private sealed class OverlayDrawer : MonoBehaviour
+        {
+            public CreatureDebugOverlay Owner;
+            private void Awake() => useGUILayout = false;
+            private void OnGUI() { if (Owner != null) Owner.DrawOverlay(); }
         }
     }
 }

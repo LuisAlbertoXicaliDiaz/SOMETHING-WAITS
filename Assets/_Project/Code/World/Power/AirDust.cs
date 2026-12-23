@@ -10,7 +10,6 @@ namespace SomethingWaits.World
         [Tooltip("Gira con la mirada: para el polvo denso del haz de la linterna.")]
         [SerializeField] private bool followView;
 
-        private readonly Camera[] cameras = new Camera[8];
         private ParticleSystem system;
         private float fullRate;
         private int fullMax;
@@ -41,15 +40,11 @@ namespace SomethingWaits.World
 
         private void LateUpdate()
         {
-            int n = Camera.allCamerasCount <= cameras.Length ? Camera.GetAllCameras(cameras) : 0;
-            for (int i = 0; i < n; i++)
-            {
-                if (cameras[i].targetTexture != null && n > 1) continue;
-                var view = cameras[i].transform;
-                transform.position = view.position + view.forward * ahead;
-                if (followView) transform.rotation = view.rotation;
-                return;
-            }
+            var cam = ActiveCameraCache.Get();
+            if (cam == null) return;
+            var view = cam.transform;
+            transform.position = view.position + view.forward * ahead;
+            if (followView) transform.rotation = view.rotation;
         }
     }
 }

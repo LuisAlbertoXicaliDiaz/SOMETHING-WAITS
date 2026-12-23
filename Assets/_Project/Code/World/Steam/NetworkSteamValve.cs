@@ -42,7 +42,6 @@ namespace SomethingWaits.World
         private static Texture2D veilTexture;
         private static int veilDrawnFrame = -1;
         private static float smoothedVeil;
-        private static Camera[] cameraBuffer = new Camera[8];
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -50,7 +49,6 @@ namespace SomethingWaits.World
             veilTexture = null;
             veilDrawnFrame = -1;
             smoothedVeil = 0f;
-            cameraBuffer = new Camera[8];
         }
 
         public SteamValveSettings Settings => settings;
@@ -242,12 +240,18 @@ namespace SomethingWaits.World
             steamParticles = ps;
         }
 
-        private void OnGUI()
+        /// <summary>
+        /// Dibuja el velo local de vapor cuando el jugador entra en una nube activa.
+        /// Invocado desde ConnectionMenu.OnGUI en Repaint para evitar múltiples OnGUI activos en escena.
+        /// </summary>
+        public static void DrawSteamVeil()
         {
             if (Event.current.type != EventType.Repaint || veilDrawnFrame == Time.frameCount) return;
             veilDrawnFrame = Time.frameCount;
 
-            var cam = FindActiveViewCamera();
+            if (SteamCloudRegistry.All.Count == 0 && smoothedVeil <= 0.005f) return;
+
+            var cam = ActiveCameraCache.Get();
             float target = cam != null ? SteamCloudRegistry.PlayerObscurationAt(cam.transform.position) : 0f;
             smoothedVeil = Mathf.MoveTowards(smoothedVeil, target, Time.unscaledDeltaTime * (target > smoothedVeil ? 2.4f : 1.4f));
             if (smoothedVeil <= 0.005f) return;
@@ -257,23 +261,6 @@ namespace SomethingWaits.World
             GUI.color = new Color(0.84f, 0.88f, 0.90f, smoothedVeil);
             GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), veilTexture);
             GUI.color = prev;
-        }
-
-        private static Camera FindActiveViewCamera()
-        {
-            int count = Camera.allCamerasCount;
-            if (count <= 0) return null;
-            if (count > cameraBuffer.Length) cameraBuffer = new Camera[count];
-            int n = Camera.GetAllCameras(cameraBuffer);
-            Camera active = null;
-            for (int i = 0; i < n; i++)
-            {
-                var c = cameraBuffer[i];
-                if (active == null && c != null && c.isActiveAndEnabled && c.targetTexture == null)
-                    active = c;
-                cameraBuffer[i] = null;
-            }
-            return active;
         }
 
         private static void EnsureVeilTexture()

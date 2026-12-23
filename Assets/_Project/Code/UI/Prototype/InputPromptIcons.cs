@@ -163,7 +163,7 @@ namespace SomethingWaits.UI
 
         public static void DrawTexture(Rect rect, Texture2D tex, Color tint)
         {
-            if (tex == null) return;
+            if (tex == null || Event.current.type != EventType.Repaint) return;
             var crisp = new Rect(Mathf.Round(rect.x), Mathf.Round(rect.y), Mathf.Round(rect.width), Mathf.Round(rect.height));
             var old = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, 0.72f * tint.a);

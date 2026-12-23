@@ -113,6 +113,7 @@ namespace SomethingWaits.World
             go.transform.SetParent(transform, false);
             cam = go.AddComponent<Camera>();
             cam.enabled = false;
+            cam.useOcclusionCulling = false;
             cam.depth = 10f;
             cam.nearClipPlane = 0.05f;
             cam.farClipPlane = 160f;

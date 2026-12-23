@@ -135,6 +135,7 @@ namespace SomethingWaits.Creatures.Core
         public override void OnNetworkSpawn()
         {
             Active.Add(this);
+            CreaturePresenceRegistry.Add(transform);
             inDuct.OnValueChanged += OnDuct;
             OnDuct(false, inDuct.Value);
             if (!IsServer) return;
@@ -155,6 +156,7 @@ namespace SomethingWaits.Creatures.Core
         public override void OnNetworkDespawn()
         {
             Active.Remove(this);
+            CreaturePresenceRegistry.Remove(transform);
             inDuct.OnValueChanged -= OnDuct;
             StimulusService.Emitted -= OnStimulus;
             nav.enabled = false;

@@ -13,11 +13,14 @@ namespace SomethingWaits.World
         [SerializeField] private Transform ripple;
 
         private AudioSource source;
-        private float next, fallFrom, fell = -1f, rippled = -1f;
+        private Vector3 cachedPos;
+        private float next, fallFrom, fell = -1f, rippled = -1f, nextDistCheck;
+        private bool isFar;
 
         private void Awake()
         {
             source = GetComponent<AudioSource>();
+            cachedPos = transform.position;
             if (drop == null) return;
             fallFrom = drop.localPosition.y;
             drop.gameObject.SetActive(false);
@@ -26,15 +29,31 @@ namespace SomethingWaits.World
 
         private void Update()
         {
+            float now = Time.time;
+            if (now >= nextDistCheck)
+            {
+                nextDistCheck = now + 0.4f;
+                var cam = ActiveCameraCache.Get();
+                bool farNow = cam != null && (cachedPos - cam.transform.position).sqrMagnitude > 24f * 24f;
+                if (farNow && !isFar)
+                {
+                    fell = rippled = -1f;
+                    if (drop != null) drop.gameObject.SetActive(false);
+                    if (ripple != null) ripple.gameObject.SetActive(false);
+                }
+                isFar = farNow;
+            }
+            if (isFar) return;
+
             Animate();
-            if (Time.time < next) return;
-            next = Time.time + Random.Range(1.1f, 2.8f);
+            if (now < next) return;
+            next = now + Random.Range(1.1f, 2.8f);
             if (drop == null)
             {
                 Land();
                 return;
             }
-            fell = Time.time;
+            fell = now;
             drop.gameObject.SetActive(true);
         }
 

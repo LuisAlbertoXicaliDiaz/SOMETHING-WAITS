@@ -203,12 +203,57 @@ namespace SomethingWaits.DebugTools.Editor
             BuildSupportItemScatter(pickupPrefab);
             bakedNavigation.Remove();
             BuildLabSession(playerPrefab);
+            ConfigureStaticOcclusionFlags();
 
             EditorSceneManager.SaveScene(scene, LabScenePath);
             AssignInSceneNetworkIds(scene);
             EditorSceneManager.SaveScene(scene, LabScenePath);
+            BakeStaticOcclusion();
+            EditorSceneManager.SaveScene(scene, LabScenePath);
             AddSceneToBuildSettings(LabScenePath, first: true);
             AddSceneToBuildSettings(NetworkTestScenePath, first: false);
+        }
+
+        private static readonly HashSet<string> StructuralOccluders = new()
+        {
+            "Muros_Sur", "Muros_Pasillo", "Muros_Laboratorio", "Muros_Este", "Muros_Norte", "Suelos_y_Techos",
+            "Muros_Ala_Oeste", "Muros_Ala_Este", "Muros_Criogenia", "Suelos_y_Techos_Alas",
+            "Muros_Taller",
+            "Muros_Alta_1", "Muros_Alta_2", "Suelos_y_Techos_Alta", "Muros_Subestacion",
+            "Muros_Muelle", "Pasillos_Muelle",
+            "Muros_Bioterio", "Pasillos_Bioterio",
+            "Muros_Sotano",
+        };
+
+        /// <summary>
+        /// Solo muros, suelos y techos opacos actúan como oclusores (OccluderStatic); mobiliario, cristales,
+        /// rejillas, escaleras y detalles quedan únicamente como OccludeeStatic para no ocultar jamás a través
+        /// de cristales, puertas abiertas, huecos ni escondites.
+        /// </summary>
+        private static void ConfigureStaticOcclusionFlags()
+        {
+            if (labStatic == null) return;
+            foreach (var t in labStatic.GetComponentsInChildren<Transform>(true))
+            {
+                var go = t.gameObject;
+                var flags = GameObjectUtility.GetStaticEditorFlags(go);
+                if (flags == 0) continue;
+                if (StructuralOccluders.Contains(go.name))
+                    flags |= StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic;
+                else
+                    flags = (flags & ~StaticEditorFlags.OccluderStatic) | StaticEditorFlags.OccludeeStatic;
+                GameObjectUtility.SetStaticEditorFlags(go, flags);
+            }
+        }
+
+        private static void BakeStaticOcclusion()
+        {
+            StaticOcclusionCulling.Clear();
+            StaticOcclusionCulling.smallestOccluder = 2.0f;
+            StaticOcclusionCulling.smallestHole = 0.25f;
+            StaticOcclusionCulling.backfaceThreshold = 100f;
+            if (!StaticOcclusionCulling.Compute())
+                Debug.LogWarning("[PrototypeAssetBuilder] No se pudo calcular la oclusión estática (Umbra).");
         }
 
         private const string BodyZonesAssetPath = "Assets/_Project/Data/World/LabBodyZones.asset";

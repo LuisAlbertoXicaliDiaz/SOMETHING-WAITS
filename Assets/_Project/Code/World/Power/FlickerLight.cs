@@ -22,14 +22,16 @@ namespace SomethingWaits.World
 
         private float baseIntensity;
         private float seed;
+        private Vector3 cachedPos;
         private MaterialPropertyBlock block;
         private AudioSource buzz, crackle;
-        private float lastLevel = 1f, nextSpark;
-        private bool wasCut;
+        private float lastLevel = 1f, nextSpark, nextDistCheck;
+        private bool wasCut, isFar, buzzPaused;
 
         private void Awake()
         {
             baseIntensity = target.intensity;
+            cachedPos = target.transform.position;
             seed = transform.position.x * 3.1f + transform.position.z * 7.7f;
             block = new MaterialPropertyBlock();
             if (instability <= 0f) return;
@@ -60,22 +62,42 @@ namespace SomethingWaits.World
 
         private void Update()
         {
+            float now = Time.time;
+            if (now >= nextDistCheck)
+            {
+                nextDistCheck = now + 0.25f;
+                var cam = ActiveCameraCache.Get();
+                if (cam != null)
+                {
+                    float sqrDist = (cachedPos - cam.transform.position).sqrMagnitude;
+                    isFar = sqrDist > 32f * 32f;
+                    if (buzz != null)
+                    {
+                        bool shouldPause = sqrDist > 11f * 11f || !target.enabled;
+                        if (shouldPause && !buzzPaused) { buzz.Pause(); buzzPaused = true; }
+                        else if (!shouldPause && buzzPaused) { buzz.UnPause(); buzzPaused = false; }
+                    }
+                }
+            }
+
+            if (isFar && !Dread.IsCut(cachedPos)) return;
+
             float level;
             if (AccessibilityPreferences.ReduceFlicker)
             {
                 // Variación lenta y suave en lugar de destellos rápidos.
-                float wave = 0.5f + 0.5f * Mathf.Sin(Time.time * 1.4f + seed);
+                float wave = 0.5f + 0.5f * Mathf.Sin(now * 1.4f + seed);
                 level = Mathf.Lerp(1f - instability * 0.55f, 1f, wave);
             }
             else
             {
-                float slow = Mathf.PerlinNoise(Time.time * 0.6f, seed);
-                float fast = Mathf.PerlinNoise(Time.time * 22f, seed + 9f);
+                float slow = Mathf.PerlinNoise(now * 0.6f, seed);
+                float fast = Mathf.PerlinNoise(now * 22f, seed + 9f);
                 level = slow < instability && fast < 0.55f ? 0.08f : 1f;
             }
-            level *= Dread.LampFactor(target.transform.position, seed);
-            bool cut = target.enabled && Dread.IsCut(target.transform.position);
-            if (cut && !wasCut) Dread.Clunk(target.transform.position);
+            level *= Dread.LampFactor(cachedPos, seed);
+            bool cut = target.enabled && Dread.IsCut(cachedPos);
+            if (cut && !wasCut) Dread.Clunk(cachedPos);
             wasCut = cut;
             target.intensity = baseIntensity * level;
             if (!target.enabled) level = 0.04f; // sin energía
@@ -89,10 +111,11 @@ namespace SomethingWaits.World
         private void Feedback(float level)
         {
             if (buzz == null) return;
-            buzz.volume = BuzzVolume * Mathf.Clamp01((level - 0.04f) / 0.96f) * (1f - ThreatSense.Silence);
+            if (!buzzPaused)
+                buzz.volume = BuzzVolume * Mathf.Clamp01((level - 0.04f) / 0.96f) * (1f - ThreatSense.Silence);
             bool cut = lastLevel > 0.5f && level < 0.2f && target.enabled;
             lastLevel = level;
-            if (!cut || Time.time < nextSpark) return;
+            if (!cut || Time.time < nextSpark || isFar) return;
             nextSpark = Time.time + SparkCooldown;
             if (Random.value > SparkChance) return;
             crackle.pitch = Random.Range(0.9f, 1.15f);

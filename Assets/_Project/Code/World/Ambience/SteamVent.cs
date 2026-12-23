@@ -14,22 +14,30 @@ namespace SomethingWaits.World
         [SerializeField, Min(0.2f)] private float blowSeconds = 2.4f;
         [SerializeField] private Vector2 pauseSeconds = new Vector2(5f, 9f);
 
+        private Vector3 cachedPos;
         private float next;
 
         public bool IsBlowing { get; private set; }
         public int Particles => steam.particleCount;
 
-        private void Start() => next = Time.time + Random.Range(0.5f, pauseSeconds.x);
+        private void Start()
+        {
+            cachedPos = transform.position;
+            next = Time.time + Random.Range(0.5f, pauseSeconds.x);
+        }
 
         private void Update()
         {
-            if (Time.time < next) return;
+            float now = Time.time;
+            if (now < next) return;
             IsBlowing = !IsBlowing;
-            next = Time.time + (IsBlowing ? blowSeconds : Random.Range(pauseSeconds.x, pauseSeconds.y));
+            next = now + (IsBlowing ? blowSeconds : Random.Range(pauseSeconds.x, pauseSeconds.y));
             if (IsBlowing)
             {
                 steam.Play();
-                audioSource.PlayOneShot(ProceduralSounds.Steam, 0.5f * (1f - ThreatSense.Silence));
+                var cam = ActiveCameraCache.Get();
+                if (cam == null || (cachedPos - cam.transform.position).sqrMagnitude <= 24f * 24f)
+                    audioSource.PlayOneShot(ProceduralSounds.Steam, 0.5f * (1f - ThreatSense.Silence));
             }
             else steam.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         }

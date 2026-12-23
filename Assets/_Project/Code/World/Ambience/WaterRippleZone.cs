@@ -1,5 +1,5 @@
+using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.AI;
 
 namespace SomethingWaits.World
 {
@@ -7,16 +7,23 @@ namespace SomethingWaits.World
     /// Ondas y chapoteos en el agua del sótano (Parte 4):
     /// solo se disparan cuando se mueve un jugador o una criatura real dentro del agua, nunca solos.
     /// Permite oír venir a las criaturas por el agua y ver sus ondas. Solo presentación local.
+    /// Reutiliza un pool fijo de anillos y consulta PreyRegistry / CreaturePresenceRegistry (sin FindObjectsByType ni GC).
     /// </summary>
     public sealed class WaterRippleZone : MonoBehaviour
     {
+        private const int MaxRipples = 16;
+        private const float RippleLifetime = 0.85f;
+
         [SerializeField] private FloodedWaterZone zone;
         [SerializeField] private Material rippleMaterial;
         [SerializeField, Min(0.1f)] private float checkInterval = 0.36f;
 
         private static readonly string[] SplashNames = { "pisada_agua_1", "pisada_agua_2", "pisada_agua_3", "pisada_agua_4" };
-        private readonly System.Collections.Generic.Dictionary<Transform, Vector3> lastPos = new();
-        private readonly System.Collections.Generic.List<(Transform ring, float age)> ripples = new();
+        private readonly Dictionary<Transform, Vector3> lastPos = new();
+        private readonly List<Transform> staleKeys = new();
+        private Transform[] ringPool;
+        private float[] ringAges;
+        private int activeRipples;
         private AudioClip[] splashClips;
         private AudioSource[] splashPool;
         private int poolIndex;
@@ -42,24 +49,32 @@ namespace SomethingWaits.World
                 src.playOnAwake = false;
                 splashPool[i] = src;
             }
+            ringPool = new Transform[MaxRipples];
+            ringAges = new float[MaxRipples];
+            for (int i = 0; i < MaxRipples; i++) ringAges[i] = -1f;
         }
 
         private void Update()
         {
-            float dt = Time.deltaTime;
-            for (int i = ripples.Count - 1; i >= 0; i--)
+            if (activeRipples > 0)
             {
-                var (ring, age) = ripples[i];
-                age += dt;
-                if (age >= 0.85f || ring == null)
+                float dt = Time.deltaTime;
+                for (int i = 0; i < MaxRipples; i++)
                 {
-                    if (ring != null) Destroy(ring.gameObject);
-                    ripples.RemoveAt(i);
-                    continue;
+                    if (ringAges[i] < 0f) continue;
+                    float age = ringAges[i] + dt;
+                    var ring = ringPool[i];
+                    if (age >= RippleLifetime || ring == null)
+                    {
+                        ringAges[i] = -1f;
+                        activeRipples--;
+                        if (ring != null) ring.gameObject.SetActive(false);
+                        continue;
+                    }
+                    float s = Mathf.Lerp(0.25f, 1.45f, age / RippleLifetime);
+                    ring.localScale = new Vector3(s, 1f, s);
+                    ringAges[i] = age;
                 }
-                float s = Mathf.Lerp(0.25f, 1.45f, age / 0.85f);
-                ring.localScale = new Vector3(s, 1f, s);
-                ripples[i] = (ring, age);
             }
 
             if (zone == null || !zone.IsFlooded) return;
@@ -67,10 +82,26 @@ namespace SomethingWaits.World
             if (now < nextCheck) return;
             nextCheck = now + checkInterval;
 
-            foreach (var cc in FindObjectsByType<CharacterController>())
-                TrackActor(cc.transform, isCreature: false);
-            foreach (var agent in FindObjectsByType<NavMeshAgent>())
-                TrackActor(agent.transform, isCreature: true);
+            var preys = PreyRegistry.All;
+            for (int i = 0; i < preys.Count; i++)
+            {
+                var prey = preys[i];
+                if (prey != null && prey.Root != null) TrackActor(prey.Root, isCreature: false);
+            }
+            var agents = CreaturePresenceRegistry.All;
+            for (int i = 0; i < agents.Count; i++)
+            {
+                var agent = agents[i];
+                if (agent != null) TrackActor(agent, isCreature: true);
+            }
+
+            // Limpia entradas de objetos destruidos de forma ocasional sin asignar durante el barrido normal.
+            if (lastPos.Count > preys.Count + agents.Count + 4)
+            {
+                staleKeys.Clear();
+                foreach (var kv in lastPos) if (kv.Key == null) staleKeys.Add(kv.Key);
+                for (int i = 0; i < staleKeys.Count; i++) lastPos.Remove(staleKeys[i]);
+            }
         }
 
         private void TrackActor(Transform t, bool isCreature)
@@ -99,15 +130,31 @@ namespace SomethingWaits.World
 
         private void SpawnRipple(Vector3 at)
         {
-            if (ripples.Count >= 16 || rippleMaterial == null) return;
-            var go = new GameObject("Onda_Agua");
-            go.transform.SetParent(transform, false);
-            go.transform.position = at;
-            go.AddComponent<MeshFilter>().sharedMesh = ringMesh;
-            var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = rippleMaterial;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            ripples.Add((go.transform, 0f));
+            if (activeRipples >= MaxRipples || rippleMaterial == null) return;
+            int slot = -1;
+            for (int i = 0; i < MaxRipples; i++)
+            {
+                if (ringAges[i] < 0f) { slot = i; break; }
+            }
+            if (slot < 0) return;
+
+            var ring = ringPool[slot];
+            if (ring == null)
+            {
+                var go = new GameObject($"Onda_Agua_{slot}");
+                go.transform.SetParent(transform, false);
+                go.AddComponent<MeshFilter>().sharedMesh = ringMesh;
+                var r = go.AddComponent<MeshRenderer>();
+                r.sharedMaterial = rippleMaterial;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                ring = go.transform;
+                ringPool[slot] = ring;
+            }
+            ring.position = at;
+            ring.localScale = new Vector3(0.25f, 1f, 0.25f);
+            ring.gameObject.SetActive(true);
+            ringAges[slot] = 0f;
+            activeRipples++;
         }
 
         private static Mesh BuildRingMesh()

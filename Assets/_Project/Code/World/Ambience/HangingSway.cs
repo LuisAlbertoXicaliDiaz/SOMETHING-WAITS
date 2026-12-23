@@ -17,6 +17,7 @@ namespace SomethingWaits.World
 
         private static readonly Collider[] Hits = new Collider[12];
         private Quaternion restRotation;
+        private Vector3 cachedPos;
         private Vector3 swayAxis = Vector3.forward;
         private float amplitude;
         private float phase;
@@ -25,6 +26,7 @@ namespace SomethingWaits.World
         private void Awake()
         {
             restRotation = transform.localRotation;
+            cachedPos = transform.position;
         }
 
         private void Update()
@@ -33,7 +35,13 @@ namespace SomethingWaits.World
             if (now >= nextCheck)
             {
                 nextCheck = now + 0.14f;
-                Vector3 probe = transform.position + Vector3.down * 0.9f;
+                var cam = ActiveCameraCache.Get();
+                if (amplitude <= 0.05f && cam != null && (cachedPos - cam.transform.position).sqrMagnitude > 24f * 24f)
+                {
+                    nextCheck = now + 0.4f;
+                    return;
+                }
+                Vector3 probe = cachedPos + Vector3.down * 0.9f;
                 int n = Physics.OverlapSphereNonAlloc(probe, triggerRadius, Hits, ~0, QueryTriggerInteraction.Ignore);
                 for (int i = 0; i < n; i++)
                 {

@@ -459,6 +459,12 @@ namespace SomethingWaits.UI
             return style.CalcSize(TempContent).x;
         }
 
+        public static float MeasureHeight(string text, GUIStyle style, float width)
+        {
+            TempContent.text = text ?? string.Empty;
+            return style.CalcHeight(TempContent, width);
+        }
+
         public static GUIStyle Title { get { EnsureStyles(); return title; } }
         public static GUIStyle Button { get { EnsureStyles(); return button; } }
         public static GUIStyle Field { get { EnsureStyles(); return field; } }
@@ -474,7 +480,7 @@ namespace SomethingWaits.UI
 
         public static void Rect(Rect r, Color c)
         {
-            if (c.a <= 0.001f) return;
+            if (c.a <= 0.001f || Event.current.type != EventType.Repaint) return;
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, White);
@@ -483,7 +489,7 @@ namespace SomethingWaits.UI
 
         public static void Border(Rect r, float thickness, Color c)
         {
-            if (c.a <= 0.001f) return;
+            if (c.a <= 0.001f || Event.current.type != EventType.Repaint) return;
             Rect(new Rect(r.x, r.y, r.width, thickness), c);
             Rect(new Rect(r.x, r.yMax - thickness, r.width, thickness), c);
             Rect(new Rect(r.x, r.y, thickness, r.height), c);
@@ -492,7 +498,7 @@ namespace SomethingWaits.UI
 
         public static void FadeRect(Rect r, Color c)
         {
-            if (c.a <= 0.001f) return;
+            if (c.a <= 0.001f || Event.current.type != EventType.Repaint) return;
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, Fade);
@@ -501,7 +507,7 @@ namespace SomethingWaits.UI
 
         public static void FadeRightRect(Rect r, Color c)
         {
-            if (c.a <= 0.001f) return;
+            if (c.a <= 0.001f || Event.current.type != EventType.Repaint) return;
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, FadeRight);
@@ -510,7 +516,7 @@ namespace SomethingWaits.UI
 
         public static void FadeCenterRect(Rect r, Color c)
         {
-            if (c.a <= 0.001f) return;
+            if (c.a <= 0.001f || Event.current.type != EventType.Repaint) return;
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, FadeCenter);
@@ -519,7 +525,7 @@ namespace SomethingWaits.UI
 
         public static void FadeBottomRect(Rect r, Color c)
         {
-            if (c.a <= 0.001f) return;
+            if (c.a <= 0.001f || Event.current.type != EventType.Repaint) return;
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, FadeBottom);
@@ -528,7 +534,7 @@ namespace SomethingWaits.UI
 
         public static void FadeVerticalRect(Rect r, Color c)
         {
-            if (c.a <= 0.001f) return;
+            if (c.a <= 0.001f || Event.current.type != EventType.Repaint) return;
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, FadeVertical);
@@ -538,14 +544,14 @@ namespace SomethingWaits.UI
         /// <summary>Cortina vertical atmosférica de arriba a abajo con bordes suavemente fundidos (cero cajas).</summary>
         public static void VerticalCurtain(float x, float width, float alpha)
         {
-            if (alpha <= 0.005f) return;
+            if (alpha <= 0.005f || Event.current.type != EventType.Repaint) return;
             float bleed = S(120f);
             FadeCenterRect(new Rect(x - bleed, 0f, width + bleed * 2f, Screen.height), new Color(0.006f, 0.009f, 0.011f, 0.80f * alpha));
         }
 
         public static void GlowRect(Rect r, Color c)
         {
-            if (c.a <= 0.001f) return;
+            if (c.a <= 0.001f || Event.current.type != EventType.Repaint) return;
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, Glow);
@@ -637,13 +643,15 @@ namespace SomethingWaits.UI
         /// <summary>Texto con sombra limpia de 1 px en coordenadas enteras (evita borrosidad subpíxel y doble contorno).</summary>
         public static void Shadowed(Rect r, string text, GUIStyle style)
         {
+            if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(text)) return;
             var fg = style.normal.textColor;
             if (fg.a <= 0.004f) return;
+            TempContent.text = text;
             var crisp = new Rect(Mathf.Round(r.x), Mathf.Round(r.y), Mathf.Round(r.width), Mathf.Round(r.height));
             style.normal.textColor = new Color(0f, 0f, 0f, 0.72f * fg.a);
-            GUI.Label(new Rect(crisp.x + 1f, crisp.y + 1f, crisp.width, crisp.height), text, style);
+            GUI.Label(new Rect(crisp.x + 1f, crisp.y + 1f, crisp.width, crisp.height), TempContent, style);
             style.normal.textColor = fg;
-            GUI.Label(crisp, text, style);
+            GUI.Label(crisp, TempContent, style);
         }
     }
 }

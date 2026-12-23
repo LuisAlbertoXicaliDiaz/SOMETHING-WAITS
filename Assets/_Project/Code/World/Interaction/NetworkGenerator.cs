@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -74,6 +75,11 @@ namespace SomethingWaits.World
         /// <summary>El fusible va aquí: el panel central o un generador suelto, nunca un candidato de la misión.</summary>
         public bool TakesFuse => IsFuseHub || string.IsNullOrEmpty(zoneName);
 
+        private static readonly List<NetworkGenerator> Active = new();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetActiveGenerators() => Active.Clear();
+
         /// <summary>
         /// La máquina que dice si el edificio tiene luz: el panel central de la misión o, si no hay, un generador suelto.
         /// Nunca un candidato: encender uno no devuelve la luz.
@@ -81,8 +87,10 @@ namespace SomethingWaits.World
         public static NetworkGenerator FindMain()
         {
             NetworkGenerator alone = null;
-            foreach (var g in FindObjectsByType<NetworkGenerator>())
+            for (int i = 0; i < Active.Count; i++)
             {
+                var g = Active[i];
+                if (g == null) continue;
                 if (g.IsFuseHub) return g;
                 if (g.TakesFuse) alone = g;
             }
@@ -91,6 +99,13 @@ namespace SomethingWaits.World
         public string ZoneName => zoneName;
         public int FloorIndex => floorIndex;
         public MissionAccessFlags RequiredAccess => requiredAccess;
+
+        private void OnEnable()
+        {
+            if (!Active.Contains(this)) Active.Add(this);
+        }
+
+        private void OnDisable() => Active.Remove(this);
 
         protected override void Awake()
         {

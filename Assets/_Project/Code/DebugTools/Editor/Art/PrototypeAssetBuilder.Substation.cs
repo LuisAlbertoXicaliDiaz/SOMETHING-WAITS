@@ -42,7 +42,7 @@ namespace SomethingWaits.DebugTools.Editor
             Slab(m, -20f, -4f, 12f, 15f, M.FloorConcrete, M.WallConcrete);
             Slab(m, -4f, 6f, 2f, 15f, M.FloorConcrete, M.WallConcrete);
             m.Solid(con, V(-23f, WallHeight + 0.1f, 17f), V(6f, 0.2f, 10f), 0f);
-            m.Build("Muros_Subestacion", labStatic, labMeshes);
+            m.Build("Muros_Subestacion", upperStatic != null ? upperStatic : labStatic, labMeshes);
         }
 
         private static void BuildSubstation(MonoBehaviour generator)
@@ -94,7 +94,7 @@ namespace SomethingWaits.DebugTools.Editor
             Sign(m, "planta1", U(-19.83f, 2.55f, 13.5f), Vector3.right);
             Sign(m, "planta2", V(-19.83f, 2.50f, 13.0f), Vector3.right);
             Sign(m, "criogenia", V(-20.17f, 2.55f, 13.0f), Vector3.left);
-            m.Build("Subestacion", labStatic, labMeshes);
+            m.Build("Subestacion", upperStatic != null ? upperStatic : labStatic, labMeshes);
 
             var cold = new Color(0.78f, 0.92f, 1f);
             var warm = new Color(1f, 0.84f, 0.62f);

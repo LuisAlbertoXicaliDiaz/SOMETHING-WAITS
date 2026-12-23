@@ -52,6 +52,7 @@ namespace SomethingWaits.Players
             eye.transform.SetParent(transform, false);
             cam = eye.AddComponent<Camera>();
             cam.enabled = false;
+            cam.useOcclusionCulling = false; // mira desde detrás de la pared: la oclusión estática taparía toda la sala
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Color.black;
         }
