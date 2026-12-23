@@ -20,7 +20,6 @@ namespace SomethingWaits.World
         [SerializeField, Min(0.1f)] private float ratSpeed = 3.4f;
 
         private const int Solid = ~((1 << 1) | (1 << 2));
-        private readonly Camera[] cameras = new Camera[8];
         private float next;
         private readonly RatRun run = new();
         private RatBody ratBody;
@@ -72,12 +71,8 @@ namespace SomethingWaits.World
             var nm = NetworkManager.Singleton;
             var body = nm != null ? nm.LocalClient?.PlayerObject : null;
             if (body == null || (body.TryGetComponent(out IVitals vitals) && (vitals.IsDowned || vitals.IsDead))) return false;
-            int n = Camera.allCamerasCount <= cameras.Length ? Camera.GetAllCameras(cameras) : 0;
-            for (int i = 0; i < n; i++)
-            {
-                if (cameras[i].targetTexture != null && n > 1) continue;
-                if (view == null || cameras[i].depth > view.GetComponent<Camera>().depth) view = cameras[i].transform;
-            }
+            var cam = ActiveCameraCache.Get();
+            view = cam != null ? cam.transform : null;
             return view != null;
         }
 

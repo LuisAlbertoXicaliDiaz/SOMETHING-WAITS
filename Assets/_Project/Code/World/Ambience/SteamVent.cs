@@ -14,18 +14,49 @@ namespace SomethingWaits.World
         [SerializeField, Min(0.2f)] private float blowSeconds = 2.4f;
         [SerializeField] private Vector2 pauseSeconds = new Vector2(5f, 9f);
 
-        private float next;
+        private Vector3 cachedPos;
+        private float next, nextDistCheck;
+        private bool culledByDistance;
 
         public bool IsBlowing { get; private set; }
         public int Particles => steam.particleCount;
 
-        private void Start() => next = Time.time + Random.Range(0.5f, pauseSeconds.x);
+        private void Start()
+        {
+            cachedPos = transform.position;
+            next = Time.time + Random.Range(0.5f, pauseSeconds.x);
+        }
 
         private void Update()
         {
-            if (Time.time < next) return;
+            float now = Time.time;
+            if (now >= nextDistCheck)
+            {
+                nextDistCheck = now + 0.3f;
+                var cam = ActiveCameraCache.Get();
+                if (cam != null)
+                {
+                    float sqrDist = (cachedPos - cam.transform.position).sqrMagnitude;
+                    float threshold = culledByDistance ? 28f * 28f : 32f * 32f;
+                    bool wantCulled = sqrDist > threshold;
+                    if (wantCulled && !culledByDistance)
+                    {
+                        culledByDistance = true;
+                        if (steam != null && steam.isPlaying)
+                            steam.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                    }
+                    else if (!wantCulled && culledByDistance)
+                    {
+                        culledByDistance = false;
+                        if (IsBlowing && steam != null) steam.Play();
+                    }
+                }
+            }
+
+            if (now < next) return;
             IsBlowing = !IsBlowing;
-            next = Time.time + (IsBlowing ? blowSeconds : Random.Range(pauseSeconds.x, pauseSeconds.y));
+            next = now + (IsBlowing ? blowSeconds : Random.Range(pauseSeconds.x, pauseSeconds.y));
+            if (culledByDistance) return;
             if (IsBlowing)
             {
                 steam.Play();

@@ -37,13 +37,17 @@ namespace SomethingWaits.World
         [SerializeField] private Vector2 intervalSeconds = new Vector2(2.6f, 4.8f);
         [SerializeField, Min(0f)] private float peakLightIntensity = 1.6f;
 
+        private Vector3 cachedPos;
         private float nextBurstAt;
         private float burstAge = -1f;
+        private float nextDistCheck;
+        private bool isFar;
 
         public bool IsActive => panel != null && BilgePanelSparkLogic.ShouldSpark(panel.WaterLevel01);
 
         private void Awake()
         {
+            cachedPos = transform.position;
             if (panel == null) panel = GetComponent<BilgePumpPanel>();
             if (sparkLight != null)
             {
@@ -66,10 +70,28 @@ namespace SomethingWaits.World
                 return;
             }
 
-            if (burstAge < 0f && Time.time >= nextBurstAt)
+            float now = Time.time;
+            if (now >= nextDistCheck)
+            {
+                nextDistCheck = now + 0.35f;
+                var cam = ActiveCameraCache.Get();
+                isFar = cam != null && (cachedPos - cam.transform.position).sqrMagnitude > 30f * 30f;
+            }
+            if (isFar)
+            {
+                if (sparkLight != null && sparkLight.enabled)
+                {
+                    sparkLight.intensity = 0f;
+                    sparkLight.enabled = false;
+                }
+                burstAge = -1f;
+                return;
+            }
+
+            if (burstAge < 0f && now >= nextBurstAt)
             {
                 burstAge = 0f;
-                nextBurstAt = Time.time + burstDurationSeconds + Random.Range(intervalSeconds.x, intervalSeconds.y);
+                nextBurstAt = now + burstDurationSeconds + Random.Range(intervalSeconds.x, intervalSeconds.y);
                 if (sparkParticles != null) sparkParticles.Emit(Random.Range(5, 10));
             }
 

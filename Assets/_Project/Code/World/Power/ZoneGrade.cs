@@ -13,7 +13,6 @@ namespace SomethingWaits.World
         [SerializeField] private Vector3 size = new(8f, 4f, 8f);
         [SerializeField, Min(0.1f)] private float feather = 2.5f;
 
-        private readonly Camera[] cameras = new Camera[8];
         private Volume volume;
 
         private void Awake()
@@ -25,13 +24,7 @@ namespace SomethingWaits.World
 
         private void LateUpdate()
         {
-            int n = Camera.allCamerasCount <= cameras.Length ? Camera.GetAllCameras(cameras) : 0;
-            Camera view = null;
-            for (int i = 0; i < n; i++)
-            {
-                if (cameras[i].targetTexture != null && n > 1) continue;
-                if (view == null || cameras[i].depth > view.depth) view = cameras[i];
-            }
+            var view = ActiveCameraCache.Get();
             volume.weight = view == null ? 0f : Weight(view.transform.position);
         }
 

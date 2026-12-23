@@ -68,6 +68,21 @@ namespace SomethingWaits.World
         private static void Reset() => Bodies.Clear();
     }
 
+    /// <summary>
+    /// Transforms de criaturas presentes en el equipo local (host y clientes), solo para efectos ambientales
+    /// locales (p. ej. ondas en el agua del sótano) sin acoplar World con Creatures.Core ni usar FindObjectsByType.
+    /// </summary>
+    public static class CreaturePresenceRegistry
+    {
+        private static readonly List<Transform> Agents = new();
+        public static IReadOnlyList<Transform> All => Agents;
+        public static void Add(Transform agent) { if (agent != null && !Agents.Contains(agent)) Agents.Add(agent); }
+        public static void Remove(Transform agent) { if (agent != null) Agents.Remove(agent); }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Reset() => Agents.Clear();
+    }
+
     /// <summary>Un cuerpo que impide cerrar una puerta sobre él.</summary>
     public interface IBlocksDoors { }
 
