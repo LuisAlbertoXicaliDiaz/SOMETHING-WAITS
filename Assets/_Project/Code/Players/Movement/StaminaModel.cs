@@ -28,19 +28,22 @@ namespace SomethingWaits.Players
         /// <summary>Puede empezar o seguir corriendo.</summary>
         public bool CanSprint => !IsExhausted && Value > 0f;
 
-        /// <summary>Avanza el tiempo. <paramref name="sprinting"/> indica carrera efectiva (en movimiento).</summary>
-        public void Tick(float deltaTime, bool sprinting)
+        /// <summary>
+        /// Avanza el tiempo. <paramref name="sprinting"/> indica carrera efectiva (en movimiento).
+        /// <paramref name="drain"/> y <paramref name="recovery"/>: cuánto cansa y con qué rapidez se recupera este jugador (1 = lo normal).
+        /// </summary>
+        public void Tick(float deltaTime, bool sprinting, float drain = 1f, float recovery = 1f)
         {
             if (deltaTime <= 0f) return;
 
             if (sprinting && CanSprint)
             {
-                Value = Math.Max(0f, Value - deltaTime / runSeconds);
+                Value = Math.Max(0f, Value - deltaTime * drain / runSeconds);
                 if (Value <= 0f) IsExhausted = true;
             }
             else
             {
-                Value = Math.Min(1f, Value + deltaTime / fullRecoverySeconds);
+                Value = Math.Min(1f, Value + deltaTime * recovery / fullRecoverySeconds);
                 if (IsExhausted && Value >= resumeThreshold) IsExhausted = false;
             }
         }

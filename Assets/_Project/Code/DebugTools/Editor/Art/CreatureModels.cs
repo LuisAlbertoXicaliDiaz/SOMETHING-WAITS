@@ -101,6 +101,13 @@ namespace SomethingWaits.DebugTools.Editor
             }
         }
 
+        /// <summary>Solo la malla y el material del Huésped, después de cara_huesped.py. Los huesos no cambian: los prefabs y las escenas tampoco.</summary>
+        public static void RefreshGuest()
+        {
+            Skin("Guest");
+            AssetDatabase.SaveAssets();
+        }
+
         private static string Old(string name) => $"Assets/_Project/Art/Models/{name}.asset";
 
         /// <summary>Viste un cuerpo ya montado: mueve sus huesos a las proporciones nuevas, añade los que cuelgan y cambia malla y material.</summary>

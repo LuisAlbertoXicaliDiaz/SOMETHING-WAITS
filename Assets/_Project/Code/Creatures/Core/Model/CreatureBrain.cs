@@ -185,7 +185,7 @@ namespace SomethingWaits.Creatures.Core
             }
             if (watchChance <= 0f || lifeClock < nextWatchRoll) return false;
             if (State is not (CreatureState.Roam or CreatureState.Investigate or CreatureState.Search or CreatureState.Listen)) return false;
-            if (!p.SeesPrey || p.PreyDistance < WatchNear || p.PreyDistance > WatchFar || p.InLight) return false;
+            if (!p.SeesPrey || p.PreyDistance < WatchNear || p.PreyDistance > WatchFar || p.InLight || !LetsGo(p)) return false;
             nextWatchRoll = lifeClock + 60f; // una tirada por minuto como mucho
             if (Next01() > watchChance) return false;
             watched = p.PreyId;
@@ -197,6 +197,9 @@ namespace SomethingWaits.Creatures.Core
             Facing = p.PreyPosition;
             return true;
         }
+
+        /// <summary>¿Puede conformarse con mirar a esta presa y marcharse?</summary>
+        protected virtual bool LetsGo(in Percepts p) => true;
 
         /// <summary>Se va al punto de ronda más alejado de quien miraba.</summary>
         private void ChooseWayOut(in Percepts p)

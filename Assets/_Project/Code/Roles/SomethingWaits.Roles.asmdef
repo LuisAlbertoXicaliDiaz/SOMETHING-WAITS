@@ -4,6 +4,7 @@
     "references": [
         "SomethingWaits.Core",
         "SomethingWaits.Net",
+        "SomethingWaits.World",
         "SomethingWaits.Players",
         "SomethingWaits.Inventory",
         "Unity.Netcode.Runtime"

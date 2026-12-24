@@ -96,6 +96,16 @@ namespace SomethingWaits.World
             }
             return alone;
         }
+        /// <summary>Metros al generador de la misión sin arrancar más cercano; infinito si no queda ninguno.</summary>
+        public static float NearestPending(Vector3 from)
+        {
+            float best = float.PositiveInfinity;
+            foreach (var g in Active)
+                if (g != null && g.IsCandidateActive && !g.TakesFuse && g.State != GeneratorState.Running)
+                    best = Mathf.Min(best, Vector3.Distance(from, g.transform.position));
+            return best;
+        }
+
         public string ZoneName => zoneName;
         public int FloorIndex => floorIndex;
         public MissionAccessFlags RequiredAccess => requiredAccess;
@@ -386,9 +396,11 @@ namespace SomethingWaits.World
             }
             if (state.Value == GeneratorState.Off)
             {
-                runningAt = Time.time + startupSeconds;
-                state.Value = startupSeconds <= 0f ? GeneratorState.Running : GeneratorState.Starting;
-                StimulusService.TryEmit(StimulusType.Machinery, transform.position, clientId);
+                var traits = NetworkManager.ConnectedClients.TryGetValue(clientId, out var client) ? RoleTraits.Of(client.PlayerObject) : RoleTraits.Neutral;
+                float seconds = startupSeconds * traits.GeneratorTime;
+                runningAt = Time.time + seconds;
+                state.Value = seconds <= 0f ? GeneratorState.Running : GeneratorState.Starting;
+                StimulusService.TryEmit(StimulusType.Machinery, transform.position, clientId, traits.GeneratorNoise);
             }
             else
             {

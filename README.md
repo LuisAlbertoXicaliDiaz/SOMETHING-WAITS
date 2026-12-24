@@ -93,6 +93,7 @@ Para generar un ejecutable en `Builds/Windows/`: **SOMETHING WAITS → Compilar 
 | E | Interactuar · reanimar a un compañero · esconderse y salir |
 | 1–4 · G | Elegir objeto · soltarlo |
 | F · R | Linterna · cambiar batería |
+| Q | Habilidad del personaje |
 | Esc | Pausa y opciones: gráficos, sonido y controles |
 | Clic | Usar el objeto elegido |
 | Rueda del ratón | Cambiar de objeto |

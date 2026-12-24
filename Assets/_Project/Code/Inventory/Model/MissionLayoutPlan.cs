@@ -687,6 +687,35 @@ namespace SomethingWaits.Inventory
         }
 
         /// <summary>Devuelve los índices ORIGINALES (<see cref="GeneratorCandidateInfo.Index"/>) de los generadores elegidos.</summary>
+        /// <summary>
+        /// Baraja las zonas y, dentro de cada una, sus sitios. Primero va un sitio de cada zona y después el resto:
+        /// así una zona con una sola consola sale tanto como otra con dos.
+        /// </summary>
+        private static List<int> ShuffleByZone(IReadOnlyList<GeneratorCandidateInfo> generators, System.Random rng)
+        {
+            var shuffled = new List<int>(generators.Count);
+            for (int i = 0; i < generators.Count; i++) shuffled.Add(i);
+            Shuffle(shuffled);
+
+            var first = new List<int>();
+            var rest = new List<int>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (int i in shuffled)
+                (string.IsNullOrEmpty(generators[i].Zone) || seen.Add(generators[i].Zone) ? first : rest).Add(i);
+            Shuffle(first); // el orden anterior favorecía a las zonas con más sitios
+            first.AddRange(rest);
+            return first;
+
+            void Shuffle(List<int> list)
+            {
+                for (int i = list.Count - 1; i > 0; i--)
+                {
+                    int j = rng.Next(i + 1);
+                    (list[i], list[j]) = (list[j], list[i]);
+                }
+            }
+        }
+
         private static int[] SelectGenerators(
             IReadOnlyList<GeneratorCandidateInfo> generators,
             in MissionLayoutRules rules,
@@ -695,14 +724,7 @@ namespace SomethingWaits.Inventory
             if (rules.RequiredGenerators <= 0 || generators == null || generators.Count == 0)
                 return Array.Empty<int>();
 
-            var pool = new List<int>(generators.Count);
-            for (int i = 0; i < generators.Count; i++) pool.Add(i);
-
-            for (int i = pool.Count - 1; i > 0; i--)
-            {
-                int j = rng.Next(i + 1);
-                (pool[i], pool[j]) = (pool[j], pool[i]);
-            }
+            var pool = ShuffleByZone(generators, rng);
 
             var chosenOriginalIndices = new List<int>(rules.RequiredGenerators);
             var usedZones = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -712,7 +734,8 @@ namespace SomethingWaits.Inventory
                 var usedFloors = new HashSet<int>();
                 foreach (int pos in pool)
                 {
-                    if (chosenOriginalIndices.Count >= rules.RequiredGenerators) break;
+                    // Dos plantas distintas bastan: con una por planta, el Sótano saldría en todas las partidas.
+                    if (chosenOriginalIndices.Count >= rules.RequiredGenerators || usedFloors.Count >= 2) break;
                     var g = generators[pos];
                     if (usedFloors.Contains(g.Floor)) continue;
                     if (rules.RequireDistinctGeneratorZones && !string.IsNullOrEmpty(g.Zone) && usedZones.Contains(g.Zone)) continue;

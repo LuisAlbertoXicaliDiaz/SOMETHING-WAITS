@@ -102,6 +102,7 @@ namespace SomethingWaits.Players
             }
             if (light <= 0f || !GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(viewer), pane.bounds)) return;
             if (EffectsQuality.Level == 0 && (Time.frameCount & 1) == 1) return; // efectos bajos: la mitad de las veces
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return; // sin tarjeta gráfica (pruebas en lote), dibujar cierra Unity
             Draw(eye);
         }
 

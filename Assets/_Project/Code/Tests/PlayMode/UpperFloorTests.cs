@@ -54,6 +54,100 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.AreEqual(violations, guard.Violations, "Las escaleras no son movimiento ilegal");
         }
 
+        /// <summary>Los dos conductos largos: solo agachado, de boca a boca, y las criaturas también caben.</summary>
+        [UnityTest, Timeout(240000)]
+        public IEnumerator TheLongDuctsAreCrossedCrouchingFromMouthToMouth()
+        {
+            yield return WaitGrounded();
+            var guard = player.GetComponent<ServerMovementGuard>();
+            int violations = guard.Violations;
+            var input = player.GetComponent<PlayerInputReader>();
+            Vector3 morgue = new(7.4f, 4.05f, -10.5f), reception = new(15.4f, 4.05f, -22.6f), surgeryS = new(26.4f, 4.05f, -22.6f), surgeryE = new(28.6f, 4.05f, -19f), deck = new(37.2f, 4.05f, -1.8f), records = new(1.9f, 4.05f, -17f);
+
+            // De pie no se entra.
+            yield return TeleportLocal(morgue);
+            player.transform.rotation = Quaternion.Euler(0f, -90f, 0f);
+            for (float end = Time.time + 1.2f; Time.time < end;) { input.Simulated = new PlayerInputFrame { Move = Vector2.up }; yield return null; }
+            input.Simulated = null;
+            Assert.Greater(player.transform.position.x, 5.9f, "De pie no cabe");
+
+            yield return TeleportLocal(morgue);
+            yield return Crawl(new Vector3(4.5f, 4f, -10.5f), new Vector3(4.5f, 4f, -25.5f), new Vector3(15.4f, 4f, -25.5f), reception);
+            yield return Crawl(new Vector3(15.4f, 4f, -25.5f), new Vector3(26.4f, 4f, -25.5f), surgeryS);
+            // El ramal del Archivo médico, desde Depósito.
+            yield return TeleportLocal(morgue);
+            yield return Crawl(new Vector3(4.5f, 4f, -10.5f), new Vector3(4.5f, 4f, -17f), records);
+            yield return TeleportLocal(surgeryE);
+            yield return Crawl(new Vector3(37.2f, 4f, -19f), deck);
+            Assert.AreEqual(violations, guard.Violations, "Gatear por ellos no es movimiento ilegal");
+
+            foreach (var (from, to) in new[] { (morgue, reception), (reception, surgeryS), (records, reception), (surgeryE, deck) })
+            {
+                var path = new UnityEngine.AI.NavMeshPath();
+                Assert.IsTrue(UnityEngine.AI.NavMesh.SamplePosition(from, out var a, 1f, -1) && UnityEngine.AI.NavMesh.SamplePosition(to, out var b, 1f, -1) && UnityEngine.AI.NavMesh.CalculatePath(a.position, b.position, -1, path), $"{from} → {to}");
+                Assert.AreEqual(UnityEngine.AI.NavMeshPathStatus.PathComplete, path.status);
+            }
+            foreach (var inside in new[] { new Vector3(4.5f, 4f, -18f), new Vector3(21f, 4f, -25.5f), new Vector3(33f, 4f, -19f), new Vector3(37.2f, 4f, -11f) })
+            {
+                Assert.IsTrue(UnityEngine.AI.NavMesh.SamplePosition(inside, out var hit, 0.4f, 1 << MetalCrawlway.NavArea), $"Las criaturas caben en {inside}");
+                Assert.AreEqual(4f, hit.position.y, 0.2f, "Por dentro, no por encima");
+            }
+            var mouths = MetalCrawlway.Mouths().Where(p => p.a.y > 3.5f).ToArray();
+            Assert.AreEqual(7, mouths.Length, "Cuatro bocas emparejadas entre sí y otras dos");
+
+            IEnumerator Crawl(params Vector3[] route)
+            {
+                bool echoed = false;
+                foreach (var to in route)
+                {
+                    float end = Time.time + 25f;
+                    while (true)
+                    {
+                        Vector3 flat = Vector3.ProjectOnPlane(to - player.transform.position, Vector3.up);
+                        if (flat.magnitude < 0.25f) break;
+                        Assert.Less(Time.time, end, $"Se atasca en {player.transform.position} camino de {to}");
+                        player.transform.rotation = Quaternion.LookRotation(flat);
+                        input.Simulated = new PlayerInputFrame { Move = Vector2.up, CrouchHeld = true };
+                        echoed |= MetalCrawlway.Covers(player.transform.position);
+                        yield return null;
+                    }
+                }
+                input.Simulated = null;
+                yield return new WaitForSeconds(0.3f);
+                Assert.IsTrue(echoed, "Dentro suena a chapa");
+                Assert.AreEqual(4f, player.transform.position.y, 0.15f, "Sigue en la planta alta");
+            }
+        }
+
+        /// <summary>El ala oeste se recorre sin llaves desde Depósito y no regala la entrada a la Subestación.</summary>
+        [UnityTest]
+        public IEnumerator TheWestWingIsOpenFromTheMorgueButItsNorthDoorAsksForTheRedCard()
+        {
+            yield return WaitGrounded();
+            yield return new WaitForSeconds(0.5f);
+            var bag = player.GetComponent<PlayerInventory>();
+            Vector3 hall = new(0f, 0f, 4f), substation = new(1f, 4f, 4f), corridor = new(-2.5f, 4f, -1f);
+            foreach (var room in new[] { corridor, new Vector3(-2.5f, 4f, -20.5f), new Vector3(-12.5f, 4f, -3.6f), new Vector3(-9.6f, 4f, -16f), new Vector3(-14.6f, 4f, -20.6f), new Vector3(1f, 4f, -19.6f),
+                new Vector3(-17.4f, 4f, -0.2f), new Vector3(-11.6f, 4f, -0.5f), new Vector3(-7.9f, 4f, -7f) }) // y las celdas abiertas
+                Assert.IsTrue(Reaches(hall, room), $"Se llega a {room} sin ninguna llave");
+            Assert.IsFalse(Reaches(corridor, substation), "La Subestación sigue pidiendo tarjeta");
+            var north = Find<NetworkDoor>("Puerta_Alta_Subestacion-Oeste");
+            yield return TeleportLocal(new Vector3(-2.5f, 4.05f, 0.4f));
+            Assert.AreEqual(InteractionResult.Locked, north.ServerTryInteract(LocalClientId));
+            bag.ServerTryAdd(Enumerable.Range(1, bag.Catalog.Count).First(id => bag.Catalog.Get(id).Kind == ItemKind.Key));
+            yield return new WaitForSeconds(0.4f);
+            Assert.AreEqual(InteractionResult.Ok, north.ServerTryInteract(LocalClientId));
+            yield return new WaitForSeconds(1.2f);
+            Assert.IsTrue(Reaches(corridor, substation), "Con ella cierra el bucle con Observación");
+
+            static bool Reaches(Vector3 a, Vector3 b)
+            {
+                var path = new UnityEngine.AI.NavMeshPath();
+                return UnityEngine.AI.NavMesh.SamplePosition(a, out var from, 1f, -1) && UnityEngine.AI.NavMesh.SamplePosition(b, out var to, 0.8f, -1) && Mathf.Abs(to.position.y - b.y) < 0.4f
+                    && UnityEngine.AI.NavMesh.CalculatePath(from.position, to.position, -1, path) && path.status == UnityEngine.AI.NavMeshPathStatus.PathComplete;
+            }
+        }
+
         /// <summary>La escalera noroeste cierra el bucle del oeste, pero no se salta la palanca del despacho.</summary>
         [UnityTest]
         public IEnumerator TheNorthwestStairsAskForTheCrowbarLikeTheOffice()

@@ -1,0 +1,93 @@
+using System;
+using SomethingWaits.Inventory;
+using SomethingWaits.Players;
+using SomethingWaits.World;
+using UnityEngine;
+
+namespace SomethingWaits.Roles
+{
+    /// <summary>
+    /// Los seis roles: ventajas, límites y habilidad de cada uno (Docs/design/ROLES.md).
+    /// Valores de PROTOTIPO, pendientes de que el usuario los pruebe. Ningún rol es necesario para terminar la partida.
+    /// </summary>
+    [CreateAssetMenu(menuName = "SOMETHING WAITS/Ajustes de roles", fileName = "RoleSettings")]
+    public sealed class RoleSettings : ScriptableObject
+    {
+        [Serializable]
+        public struct Role
+        {
+            public string Name;
+            public RoleTraits Traits;
+            [Tooltip("Segundos entre dos usos de la habilidad.")]
+            [Min(0f)] public float Cooldown;
+            [Tooltip("Usos por partida. 0 = sin límite.")]
+            [Min(0)] public int Uses;
+            [Tooltip("Baterías que lleva de más (o de menos) al bajar.")]
+            public int ExtraBatteries;
+        }
+
+        [Tooltip("En el orden de PlayerLook.")]
+        public Role[] Roles = Defaults();
+
+        [Header("Técnico · recarga de emergencia")]
+        [Min(0f)] public float RechargeRadius = 6f;
+        [Range(0f, 1f)] public float RechargeAmount = 0.30f;
+
+        [Header("Médica · estabilizar")]
+        [Min(0f)] public float StabiliseRadius = 14f;
+        [Min(0f)] public float StabiliseSeconds = 30f;
+
+        [Header("Investigador · analizar rastros")]
+        [Tooltip("A cuántos metros de sus pies alcanza el análisis.")]
+        [Min(0f)] public float TrackRadius = 6f;
+        [Tooltip("Segundos hasta que se borra una huella de la criatura.")]
+        [Min(1f)] public float TrackLifetime = 90f;
+        [Min(0.5f)] public float TrackSpacing = 2f;
+        [Tooltip("Metros entre las dos pruebas para que cuenten como independientes (D-17).")]
+        [Min(0f)] public float EvidenceSeparation = 12f;
+        [Tooltip("Ruido del aparato, sobre el de un interruptor.")]
+        [Min(0f)] public float AnalysisNoise = 1.5f;
+        [Tooltip("Sin usar nada, nota huellas más recientes que esto…")]
+        [Min(0f)] public float SenseFreshSeconds = 20f;
+        [Tooltip("…a esta distancia.")]
+        [Min(0f)] public float SenseRadius = 4f;
+        [Min(0f)] public float SensePause = 30f;
+
+        [Header("Explorador · pasos callados")]
+        [Min(0f)] public float QuietSeconds = 10f;
+        [Range(0f, 1f)] public float QuietNoise = 0.15f;
+
+        [Header("Comunicadora · llamada de posición")]
+        [Min(0f)] public float CallSeconds = 12f;
+        [Tooltip("Batería de su linterna que gasta la radio.")]
+        [Range(0f, 1f)] public float CallCharge = 0.08f;
+        [Tooltip("Sin usar nada, sitúa a los compañeros que tenga a esta distancia.")]
+        [Min(0f)] public float SenseTeamRadius = 25f;
+
+        [Header("Logística · suministros")]
+        [Tooltip("Lo que deja en el suelo.")]
+        public ItemDefinition Supply;
+        [Tooltip("Velocidad con todos los huecos llenos.")]
+        [Range(0.5f, 1f)] public float LoadedSpeed = 0.92f;
+
+        public Role Of(PlayerLook look) => Roles != null && (int)look < Roles.Length ? Roles[(int)look] : new Role { Traits = RoleTraits.Neutral };
+
+        private static Role[] Defaults()
+        {
+            Role Make(string name, float cooldown, int uses = 0, int batteries = 0) =>
+                new() { Name = name, Traits = RoleTraits.Neutral, Cooldown = cooldown, Uses = uses, ExtraBatteries = batteries };
+            var all = new[]
+            {
+                Make("Técnico", 90f), Make("Médica", 60f), Make("Investigador", 30f),
+                Make("Explorador", 50f, batteries: -1), Make("Comunicadora", 45f), Make("Logística", 60f, uses: 2, batteries: 1),
+            };
+            all[0].Traits.GeneratorTime = 0.5f;
+            all[0].Traits.GeneratorNoise = 0.6f;
+            all[0].Traits.StepNoise = 1.15f;
+            all[1].Traits.ReviveTime = 0.6f;
+            all[1].Traits.StaminaDrain = 1.2f;
+            all[3].Traits.StaminaRecovery = 1.6f;
+            return all;
+        }
+    }
+}

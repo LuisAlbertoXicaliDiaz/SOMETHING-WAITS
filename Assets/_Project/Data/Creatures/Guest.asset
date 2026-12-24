@@ -25,6 +25,7 @@ MonoBehaviour:
   SmellRadius: 0
   AttackDistance: 1.35
   StrikeReach: 2.3
+  LungeSpeed: 5.2
   WatchChance: 0.5
   WatchAfterSeconds: 45
   WatchLeaveSpeed: 2.2
@@ -41,7 +42,7 @@ MonoBehaviour:
   RoamSpeed: 1.15
   InvestigateSpeed: 2.3
   SearchSpeed: 1.9
-  ChaseSpeed: {x: 2.9, y: 5}
+  ChaseSpeed: {x: 2.6, y: 4.6}
   AccelerateSeconds: 7
   LeaveSpeed: 2.2
   ListenSeconds: 1.5

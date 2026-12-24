@@ -28,7 +28,7 @@ namespace SomethingWaits.World
         private void OnDisable() => Active.Remove(this);
 
         /// <summary>
-        /// Las dos bocas de cada conducto (los tramos que se tocan cuentan como uno), un poco por fuera. Es el edificio:
+        /// Las bocas de cada conducto por parejas (los tramos que se tocan cuentan como uno; con tres bocas, tres parejas), un poco por fuera. Es el edificio:
         /// sirve a las criaturas para saber por dónde se sale, no dice si hay nadie dentro.
         /// </summary>
         public static List<(Vector3 a, Vector3 b)> Mouths(float outside = 1.1f)
@@ -56,9 +56,11 @@ namespace SomethingWaits.World
                 {
                     Vector3 end = b.center + axis * side * (half + outside);
                     end.y = b.min.y;
+                    // No es boca si sigue en otro tramo: de frente, o porque acaba dentro de él (codos y cruces).
+                    Vector3 inner = b.center + axis * side * Mathf.Max(0f, half - 0.6f);
                     bool joined = false;
                     for (int j = 0; j < boxes.Count && !joined; j++)
-                        joined = j != i && boxes[j].Contains(new Vector3(end.x, boxes[j].center.y, end.z));
+                        joined = j != i && (boxes[j].Contains(new Vector3(end.x, boxes[j].center.y, end.z)) || boxes[j].Contains(new Vector3(inner.x, boxes[j].center.y, inner.z)));
                     if (joined) continue;
                     int r = Root(i);
                     if (!ends.TryGetValue(r, out var list)) ends[r] = list = new List<Vector3>();
@@ -67,7 +69,8 @@ namespace SomethingWaits.World
             }
             var mouths = new List<(Vector3, Vector3)>();
             foreach (var list in ends.Values)
-                if (list.Count == 2) mouths.Add((list[0], list[1]));
+                for (int i = 0; i < list.Count; i++)
+                    for (int j = i + 1; j < list.Count; j++) mouths.Add((list[i], list[j]));
             return mouths;
         }
 

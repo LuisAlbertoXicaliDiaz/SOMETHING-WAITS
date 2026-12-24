@@ -107,7 +107,7 @@ namespace SomethingWaits.Players
 
             Vector3 delta = transform.position - lastPosition;
             lastPosition = transform.position;
-            if (delta.magnitude > 2f) delta = Vector3.zero; // teletransporte
+            if (delta.magnitude > 2f) { delta = Vector3.zero; feetPlaced = false; } // teletransporte: los pies van con él
             delta.y = 0f;
             velocity = Vector3.Lerp(velocity, transform.InverseTransformDirection(delta / dt), 1f - Mathf.Exp(-12f * dt));
 
@@ -120,8 +120,10 @@ namespace SomethingWaits.Players
             FindPatient(fallen);
             helping = Mathf.MoveTowards(helping, patient != null ? 1f : 0f, dt * 3.5f);
             crouch = Mathf.Max(crouch, Mathf.SmoothStep(0f, 1f, helping));
-            var spot = hiding != null ? hiding.Moving : null;
-            bool crawling = spot != null && spot.Kind == HidingKind.Bed; // bajo la cama se entra cuerpo a tierra
+            var spot = hiding == null ? null : hiding.Moving != null ? hiding.Moving : hiding.Spot;
+            // Bajo la cama se entra cuerpo a tierra: primero se agacha y luego se tumba.
+            bool underBed = spot != null && spot.Kind == HidingKind.Bed, crawling = underBed && hiding.Depth > 0.14f;
+            if (underBed) crouch = Mathf.Max(crouch, Mathf.SmoothStep(0f, 1f, hiding.Depth / 0.16f));
             Inertia(dt, speed);
             down = Mathf.MoveTowards(down, fallen || crawling ? 1f : 0f, dt * (crawling ? 3.6f : fallen ? 2.6f : 1.4f));
             armed = Mathf.MoveTowards(armed, handRig.ShowsTorch && !fallen ? 1f : 0f, dt * 4f);
@@ -136,7 +138,7 @@ namespace SomethingWaits.Players
 
             UpdateGesture(dt, fallen || spot != null || helping > 0f);
             Pose(dt, speed, Mathf.SmoothStep(0f, 1f, down), Mathf.SmoothStep(0f, 1f, helping));
-            if (spot != null && !crawling) PoseEntering(spot, hiding.Depth);
+            if (spot != null && !fallen) PoseHiding(spot, hiding.Depth);
         }
 
         /// <summary>El tronco llega tarde a los cambios de marcha, y tras correr se jadea un rato.</summary>
@@ -153,29 +155,6 @@ namespace SomethingWaits.Players
             sway += swayVelocity * step;
             Dangle(change, step);
             effort = Mathf.MoveTowards(effort, speed > 4.2f ? 1f : 0f, dt * (speed > 4.2f ? 0.22f : 0.12f));
-        }
-
-        /// <summary>Tira de la puerta, se encoge al pasar y se queda pegado al fondo. Al salir, al revés.</summary>
-        private void PoseEntering(HidingSpot spot, float depth)
-        {
-            float pull = Mathf.Sin(Mathf.Clamp01(depth / 0.45f) * Mathf.PI), tuck = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.30f, 0.85f, depth));
-            bool bin = spot.Kind == HidingKind.Bin;
-            Vector3 handle = transform.InverseTransformPoint(spot.transform.TransformPoint(bin ? new Vector3(0.25f, 1.05f, -0.42f) : new Vector3(0.26f, 1.1f, -0.40f)));
-            Vector3 chest = Local(CharacterBone.Chest);
-            Vector3 right = Vector3.Lerp(Local(CharacterBone.RightHand), handle, pull), left = Local(CharacterBone.LeftHand);
-            right = Vector3.Lerp(right, chest + new Vector3(0.10f, -0.06f, 0.24f), tuck * (1f - armed));
-            left = Vector3.Lerp(left, chest + new Vector3(-0.10f, -0.02f, 0.24f), tuck);
-            Solve(CharacterBone.RightUpperArm, right, new Vector3(0.7f, -0.8f, -0.55f));
-            Solve(CharacterBone.LeftUpperArm, left, new Vector3(-0.7f, -0.55f, -0.8f));
-            if (!bin) return;
-            // Sube las rodillas para pasar por encima del borde.
-            float climb = Mathf.Sin(Mathf.Clamp01(depth) * Mathf.PI);
-            for (int i = 0; i < Sides.Length; i++)
-            {
-                float side = Sides[i];
-                var leg = side < 0f ? CharacterBone.LeftUpperLeg : CharacterBone.RightUpperLeg;
-                Solve(leg, Vector3.Lerp(Local(leg + 2), Local(CharacterBone.Hips) + new Vector3(side * 0.14f, -0.42f, 0.16f), climb), new Vector3(side * 0.2f, 0.1f, 1f));
-            }
         }
 
         /// <summary>A quién está levantando, según lo que se replica.</summary>
@@ -239,9 +218,9 @@ namespace SomethingWaits.Players
         /// <summary>Largo de una extremidad de dos huesos (pierna o brazo) en reposo.</summary>
         private float LegLength(int upper) => Vector3.Distance(rest[upper], rest[upper + 1]) + Vector3.Distance(rest[upper + 1], rest[upper + 2]);
 
-        private float PlantedHipHeight(Vector3 hips, Vector3 foot, CharacterBone upper)
+        private float PlantedHipHeight(Vector3 hips, Quaternion turn, Vector3 foot, CharacterBone upper)
         {
-            Vector3 root = hips + rest[(int)upper] - rest[0];
+            Vector3 root = hips + turn * (rest[(int)upper] - rest[0]);
             float flat = new Vector2(foot.x - root.x, foot.z - root.z).magnitude, leg = LegLength((int)upper) * 0.975f;
             return flat < leg ? foot.y + Mathf.Sqrt(leg * leg - flat * flat) - (rest[(int)upper].y - rest[0].y) : float.MaxValue;
         }

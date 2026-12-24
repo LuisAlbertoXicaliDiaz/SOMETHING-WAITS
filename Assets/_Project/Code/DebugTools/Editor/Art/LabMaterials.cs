@@ -27,7 +27,7 @@ namespace SomethingWaits.DebugTools.Editor
         public static Material ObserverSkin, ObserverFlesh, ObserverEye, ObserverTooth, ObserverNail;
         public static Material GuestSkin, GuestGown, GuestHair, GuestEye, GuestPupil, GuestTooth, GuestLip, GuestBruise, GuestThroat, GuestFace, GuestRobe, GuestHand, GuestNail, GuestStrand;
         public static Material ClimberEye, ClimberTooth, ClimberClaw, ClimberDrool, ResidentIron, ResidentCopper, GoatFur, GoatMane, GoatBlood;
-        public static Material DecalPool, DecalSmear, DecalSplat, DecalHands, DecalClaws, Dust, Spark;
+        public static Material DecalPool, DecalSmear, DecalSplat, DecalHands, DecalClaws, DecalTally, DecalNoSleep, DecalInside, Dust, Spark;
         public static Material Leaf, LeafDry, Fern, FernDry, Stem, StemDry, Soil, SoilDry, GlowViolet;
 
         private static readonly Dictionary<string, Material> Images = new();
@@ -69,7 +69,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             Rubber = Plain("Rubber", new Color(0.045f, 0.045f, 0.05f), 0.35f);
             Plastic = Plain("Plastic", new Color(0.12f, 0.13f, 0.14f), 0.5f);
-            Cardboard = Plain("Cardboard", new Color(0.36f, 0.26f, 0.16f), 0.1f);
+            Cardboard = Lit("Cardboard", "cardboard", Color.white, 0.8f);
             Paper = Plain("Paper", new Color(0.72f, 0.70f, 0.62f), 0.15f);
             Copper = Plain("Copper", new Color(0.58f, 0.33f, 0.17f), 0.62f);
             Ceramic = Plain("Ceramic", new Color(0.70f, 0.72f, 0.70f), 0.75f);
@@ -191,6 +191,9 @@ namespace SomethingWaits.DebugTools.Editor
             DecalSplat = Decal("decal_splat", 0.65f);
             DecalHands = Decal("decal_hands", 0.50f);
             DecalClaws = Decal("decal_claws", 0.15f);
+            DecalTally = Decal("decal_tally", 0.12f);
+            DecalNoSleep = Decal("decal_no_duermas", 0.08f);
+            DecalInside = Decal("decal_esta_dentro", 0.08f);
             Dust = Asset("Dust", "Universal Render Pipeline/Particles/Simple Lit");
             Dust.SetTexture("_BaseMap", Texture("decal_dust"));
             Dust.SetFloat("_Surface", 1f);
@@ -364,6 +367,14 @@ namespace SomethingWaits.DebugTools.Editor
             var mat = Transparent("Image_" + texture, Color.white);
             mat.SetTexture("_BaseMap", Texture(texture));
             mat.SetFloat("_Smoothness", smoothness);
+            // La sangre tiene grosor: un borde seco que coge la luz.
+            var relief = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TextureFolder}/{texture}_normal.png");
+            if (relief != null)
+            {
+                mat.SetTexture("_BumpMap", relief);
+                mat.SetFloat("_BumpScale", 1f);
+                mat.EnableKeyword("_NORMALMAP");
+            }
             mat.SetFloat("_SpecularHighlights", 1f);
             mat.renderQueue = (int)RenderQueue.Transparent - 50;
             return mat;
@@ -379,10 +390,10 @@ namespace SomethingWaits.DebugTools.Editor
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
                 bool normal = name.EndsWith("_normal"), mask = name.EndsWith("_mask");
                 bool foliage = name.StartsWith("plant_");
-                bool tiled = !foliage && (normal || mask || name.EndsWith("_color"));
+                bool tiled = !foliage && !name.StartsWith("decal_") && (normal || mask || name.EndsWith("_color"));
                 var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
                 var wrap = tiled ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
-                bool alphaTrans = name.StartsWith("icon_") || name.StartsWith("decal_") || (foliage && !normal && !mask);
+                bool alphaTrans = name.StartsWith("icon_") || (name.StartsWith("decal_") && !normal) || (foliage && !normal && !mask);
                 bool preserveCov = foliage && !normal && !mask;
                 if (importer.textureType == type && importer.wrapMode == wrap && importer.sRGBTexture == !(mask || normal)
                     && importer.anisoLevel == 8 && importer.alphaIsTransparency == alphaTrans

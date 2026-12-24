@@ -95,6 +95,8 @@ namespace SomethingWaits.Creatures.Guest
                 CreatureState.Recover => 0.6f,
                 _ => 0f,
             };
+            // Al perseguir castañetea; al agarrar, muerde del todo.
+            animator.GnashTarget = state == CreatureState.Attack || Time.time - grabbedAt < 0.9f ? 1f : state == CreatureState.Chase ? 0.55f : 0f;
             animator.ReachTarget = state == CreatureState.Attack || Time.time - grabbedAt < 0.5f ? 1f : state == CreatureState.Chase ? 0.22f : 0f;
         }
 

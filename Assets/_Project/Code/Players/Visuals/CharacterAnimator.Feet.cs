@@ -39,6 +39,9 @@ namespace SomethingWaits.Players
         /// <summary>Balanceo del brazo derecho al andar, de -1 (atrás) a 1.</summary>
         public float ArmSwing => Mathf.Cos(phase * Mathf.PI * 2f) * move;
 
+        /// <summary>Cuánto sube o baja ahora el cuerpo con el paso (m): lo que se lleva en la mano lo acompaña un poco.</summary>
+        public float Bounce { get; private set; }
+
         private static Quaternion Yawed(float degrees) => Quaternion.Euler(0f, degrees, 0f);
 
         /// <summary>De un tobillo a la bola del pie: es lo último que se separa del suelo.</summary>

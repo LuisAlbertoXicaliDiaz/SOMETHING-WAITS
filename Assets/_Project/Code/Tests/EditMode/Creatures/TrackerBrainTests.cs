@@ -325,6 +325,27 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             Assert.IsFalse(watcher.IsWatching || watcher.IsLeaving, "De cerca vuelve a cazar");
         }
 
+        /// <summary>Usuario, 2026-12-23: sin linterna no se conforma con mirar.</summary>
+        [Test]
+        public void WithoutALightItNeverJustStaresAndLeaves()
+        {
+            d.WatchChance = 1f;
+            d.WatchAfterSeconds = 0f;
+            d.StalkChance = d.StalkChancePerLevel = 0f;
+            var hunter = new TrackerBrain(d, new CreatureHabitat(Territory, Hideouts, Ducts), 7);
+            var far = Seen(12f);
+            far.PreyInDark = true;
+            hunter.Tick(Dt, far);
+            Assert.IsFalse(hunter.IsWatching);
+            Assert.AreEqual(CreatureState.Stalk, hunter.State, "Se acerca callada");
+            hunter.TakeAction();
+            var near = Seen(d.StalkUntil - 0.5f);
+            near.PreyInDark = true;
+            hunter.Tick(Dt, near);
+            Assert.AreEqual(CreatureState.Pounce, hunter.State, "Salta desde la oscuridad");
+            Assert.AreEqual(CreatureAction.Coil, hunter.TakeAction(), "Se la oye encogerse antes");
+        }
+
         [Test]
         public void NeverStaresWhenDisabled()
         {

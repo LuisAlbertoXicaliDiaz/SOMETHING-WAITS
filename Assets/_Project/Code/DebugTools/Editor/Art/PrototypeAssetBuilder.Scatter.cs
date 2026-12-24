@@ -88,6 +88,12 @@ namespace SomethingWaits.DebugTools.Editor
                 new ScatterZone("Deposito", 6.2f, 17.8f, -13.8f, -4.2f, Upper, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
                 new ScatterZone("Nido", 22.2f, 29.8f, -13.8f, -2.2f, Upper, requiredAccess: MissionAccessFlags.None, allowedRoles: MissionItemRole.AnyTool | MissionItemRole.Battery),
 
+                // Ala oeste: se entra desde Depósito sin llave.
+                new ScatterZone("Celdas", WestX0 + 0.2f, WestHallX - 0.2f, WestSplitZ + 0.2f, WestZ1 - 0.2f, Upper, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+                new ScatterZone("Terapia", WestX0 + 0.2f, WestHallX - 0.2f, WestZ0 + 0.2f, WestSplitZ - 0.2f, Upper, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+                new ScatterZone("ArchivoMedico", WestHallX1 + 0.2f, RecordsX1 - 0.2f, WestZ0 + 0.2f, WestSplitZ - 0.2f, Upper, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+                new ScatterZone("PasilloOeste", WestHallX + 0.2f, WestHallX1 - 0.2f, WestZ0 + 0.2f, WestZ1 - 0.2f, Upper, requiredAccess: MissionAccessFlags.None, allowedRoles: MissionItemRole.Battery),
+
                 // Planta alta - Tier 1 (Tarjeta roja) y Zona final (Tarjeta negra + Credencial)
                 new ScatterZone("Observacion", 6.2f, 17.8f, -3.8f, 9.8f, Upper, locked: true, requiredAccess: MissionAccessFlags.RedKeycard, allowedRoles: t1SecurityRoles),
                 new ScatterZone("Subestacion", -3.8f, 5.8f, 2.2f, 14.8f, Upper, locked: true, requiredAccess: MissionAccessFlags.RedKeycard, allowedRoles: t1SecurityRoles),
@@ -106,6 +112,8 @@ namespace SomethingWaits.DebugTools.Editor
         {
             "Muelle" => x < 44f && z > 14f,
             "Entreplanta" => x < BoothX && z > BoothZ,
+            "Celdas" => SealedCells.Any(c => c.Contains(new Vector2(x, z))),
+            "Deposito" => x < 7.1f && z < -12.6f, // rincón de 90 cm entre los nichos y la pared: no se cabe a cogerlo
             "Sotano" => x > 22.8f && z > 2.0f && z < 8.0f,
             _ => false,
         };

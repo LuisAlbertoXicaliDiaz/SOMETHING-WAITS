@@ -18,4 +18,4 @@ MonoBehaviour:
   walkWaterFactor: 1.45
   runWaterFactor: 1.85
   crouchWaterFactor: 0.85
-  pumpSoundVolume: 0.9
+  pumpSoundVolume: 1

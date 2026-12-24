@@ -234,6 +234,58 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.Less(jumps[0].size, 16f, "Salto brusco: " + jumps[0].what);
         }
 
+        /// <summary>Andar, ir de lado, en diagonal y hacia atrás con la linterna en la mano, vistos de frente y de perfil (SW_VIDEO=1; BuildLogs/Captures/paso/).</summary>
+        [UnityTest]
+        public IEnumerator FilmWalkingAndStrafing()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || System.Environment.GetEnvironmentVariable("SW_VIDEO") != "1") Assert.Ignore("Solo para grabar (SW_VIDEO=1 y -Graphics).");
+            yield return SetStage();
+            Directory.CreateDirectory("BuildLogs/Captures/paso");
+            target = new RenderTexture(480, 600, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.targetTexture = target;
+            cam.fieldOfView = 26f;
+            for (int i = 0; i < 90; i++) // cuadrícula: se ve si un pie resbala
+                foreach (bool wide in new[] { true, false })
+                {
+                    var line = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    Object.Destroy(line.GetComponent<Collider>());
+                    line.transform.position = Stage + (wide ? new Vector3(0f, 0.001f, -30f + i * 0.75f) : new Vector3(-30f + i * 0.75f, 0.001f, 0f));
+                    line.transform.localScale = wide ? new Vector3(66f, 0.004f, 0.02f) : new Vector3(0.02f, 0.004f, 66f);
+                    line.GetComponent<Renderer>().material.color = new Color(0.25f, 0.27f, 0.3f);
+                }
+            foreach (var g in all) g.GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
+            var ways = new (string name, Vector3 way, float speed)[]
+            {
+                ("andar", Vector3.forward, 3.2f), ("derecha", Vector3.right, 3.2f), ("izquierda", Vector3.left, 3.2f),
+                ("diagonal", new Vector3(-0.7f, 0f, 0.7f), 3.2f), ("atras", Vector3.back, 3.2f), ("despacio", Vector3.forward, 1.5f),
+            };
+            Time.captureDeltaTime = 1f / 60f;
+            try
+            {
+                foreach (int who in new[] { 0, 1 })
+                {
+                    Vector3 at = Stage + new Vector3(-12f + who * 24f, 0f, 0f), velocity = Vector3.zero;
+                    for (int i = 0; i < 6; i++) if (i != who) all[i].transform.position = Stage + new Vector3(i * 2f, 0f, -34f);
+                    foreach (var (name, way, speed) in ways)
+                        for (int f = 0; f < 96; f++)
+                        {
+                            velocity = Vector3.MoveTowards(velocity, way * speed, 14f / 60f);
+                            at += velocity / 60f;
+                            all[who].transform.SetPositionAndRotation(at, Quaternion.identity);
+                            yield return null;
+                            if (f % 2 != 0) continue;
+                            foreach (bool front in new[] { true, false })
+                            {
+                                cam.transform.position = at + (front ? new Vector3(1.0f, 1.15f, 4.6f) : new Vector3(4.6f, 1.15f, 0.6f));
+                                cam.transform.LookAt(at + Vector3.up * 0.88f);
+                                Shot(cam, $"paso/{who}_{name}_{(front ? "f" : "p")}_{f / 2:00}");
+                            }
+                        }
+                }
+            }
+            finally { Time.captureDeltaTime = 0f; }
+        }
+
         /// <summary>Los seis hacen cada gesto entero, lo cortan a medias echando a andar, usan algo, cambian la batería y se arrastran: ningún brazo salta.</summary>
         [UnityTest]
         public IEnumerator GesturesFlowAndCanBeCut()

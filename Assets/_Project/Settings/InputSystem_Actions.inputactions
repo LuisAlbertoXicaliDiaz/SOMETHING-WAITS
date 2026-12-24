@@ -123,6 +123,15 @@
           "initialStateCheck": false
         },
         {
+          "name": "Ability",
+          "type": "Button",
+          "id": "5d1c7f0e-3b52-4b7e-9f1a-6a8f2c9d4e10",
+          "expectedControlType": "Button",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": false
+        },
+        {
           "name": "Pause",
           "type": "Button",
           "id": "2e20cab7-2dd0-4d16-add8-f60ec0437998",
@@ -535,12 +544,34 @@
         },
         {
           "name": "",
+          "id": "0b6e6a52-2f0c-4a0e-8a55-1f6f0f3b7c21",
+          "path": "<Keyboard>/q",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Ability",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
           "id": "df08aa4a-2531-4cc6-be44-03bbd1d26da0",
           "path": "<Gamepad>/dpad/down",
           "interactions": "",
           "processors": "",
           "groups": "",
           "action": "Drop",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "7a9f1c34-6d2b-47f5-b1ce-3e5d8a90f642",
+          "path": "<Gamepad>/dpad/up",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Ability",
           "isComposite": false,
           "isPartOfComposite": false
         },

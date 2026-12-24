@@ -18,7 +18,7 @@ namespace SomethingWaits.UI
             var style = HudSkin.Label(14f, HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.Medium);
             float rowH = HudSkin.TS(28f);
             float gap = HudSkin.S(4f);
-            float baseY = Screen.height - HudSkin.S(198f) - rowH;
+            float baseY = Screen.height - Mathf.Max(HudSkin.S(198f), HidingHud.WarningHeight + HudSkin.S(14f)) - rowH; // por encima del aviso de la linterna
             float maxW = Screen.width * 0.54f;
 
             for (int i = entries.Count - 1; i >= 0; i--)

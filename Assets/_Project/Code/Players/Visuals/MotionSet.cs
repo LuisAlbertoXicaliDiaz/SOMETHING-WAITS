@@ -17,7 +17,6 @@ namespace SomethingWaits.Players
         private static readonly Dictionary<TextAsset, MotionSet> Loaded = new Dictionary<TextAsset, MotionSet>();
         // Hueso padre de cada uno, en el orden de CharacterBone.
         internal static readonly int[] Parent = { -1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15 };
-        private static readonly int[] Mirrored = { 0, 1, 2, 3, 4, 8, 9, 10, 5, 6, 7, 14, 15, 16, 11, 12, 13 };
 
         public Vector3[] Rest { get; private set; }
         private readonly Dictionary<string, MotionClip> clips = new Dictionary<string, MotionClip>();
@@ -74,29 +73,9 @@ namespace SomethingWaits.Players
                 }
                 clips[name] = c;
             }
-            clips["LateralIzq"] = Mirror(this["Lateral"]);
         }
 
         private static Vector3 Read(BinaryReader r) => new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
-
-        /// <summary>El mismo movimiento visto en un espejo, medio ciclo después: así el pie izquierdo pisa cerca del comienzo en los dos.</summary>
-        private MotionClip Mirror(MotionClip from)
-        {
-            int n = from.Frames.Length - 1;
-            var c = new MotionClip { Name = from.Name + "Izq", Seconds = from.Seconds, Loop = true, Metres = from.Metres, Planted = from.Planted, Frames = new MotionPose[n + 1] };
-            for (int f = 0; f <= n; f++)
-            {
-                var a = from.Frames[(f + n / 2) % n];
-                var p = c.Frames[f] = new MotionPose { Hips = Vector3.Scale(a.Hips, new Vector3(-1f, 1f, 1f)) };
-                for (int b = 0; b < Bones; b++)
-                {
-                    var q = a.Turn[Mirrored[b]];
-                    p.Turn[b] = new Quaternion(q.x, -q.y, -q.z, q.w);
-                }
-                p.FindAnkles(Rest);
-            }
-            return c;
-        }
 
         /// <summary>Dónde queda un hueso en una postura.</summary>
         public static Vector3 At(MotionPose p, Vector3[] rest, int bone)

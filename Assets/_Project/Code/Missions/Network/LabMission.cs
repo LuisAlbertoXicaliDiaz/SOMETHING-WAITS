@@ -45,6 +45,9 @@ namespace SomethingWaits.Missions
         private readonly NetworkVariable<byte> credentialsMask = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<ushort> pendingFloorSummary = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        /// <summary>El equipo sigue en la sala previa, repartiéndose los personajes.</summary>
+        private readonly NetworkVariable<bool> gathering = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         private float startedAt;
         private float insideSince = -1f;
         /// <summary>Hora del servidor a la que se cerrarán las puertas si nadie sale (0 si no hay cuenta atrás).</summary>
@@ -149,6 +152,9 @@ namespace SomethingWaits.Missions
             stage.OnValueChanged += OnStage;
             matchSeed.OnValueChanged += OnSeed;
             SafeCombination.SetSeed(matchSeed.Value);
+            gathering.OnValueChanged += OnGathering;
+            if (IsServer) gathering.Value = TeamLobby.Enabled;
+            TeamLobby.IsOpen = gathering.Value;
             // En el flujo variable la luz vuelve con los generadores: las consolas del flujo clásico no hacen nada.
             bool classic = generatorCandidates == null || generatorCandidates.Length == 0;
             foreach (var s in systems) if (s != null) s.OutOfService = !classic;
@@ -163,6 +169,8 @@ namespace SomethingWaits.Missions
         {
             stage.OnValueChanged -= OnStage;
             matchSeed.OnValueChanged -= OnSeed;
+            gathering.OnValueChanged -= OnGathering;
+            TeamLobby.IsOpen = false;
             if (entryConsole != null) entryConsole.ServerActivated -= OnStarted;
             if (extractionConsole != null) extractionConsole.ServerActivated -= OnExtractionRequested;
             if (intro != null) intro.ServerFinished -= Begin;
@@ -331,6 +339,14 @@ namespace SomethingWaits.Missions
             }
             for (int i = 0; i < count; i++) result.Add(pool[i]);
             return result;
+        }
+
+        private static void OnGathering(bool previous, bool current) => TeamLobby.IsOpen = current;
+
+        /// <summary>Solo host: da la orden de bajar. Los personajes quedan fijados y todos aparecen en la esclusa.</summary>
+        public void ServerCloseLobby()
+        {
+            if (IsServer && IsSpawned) gathering.Value = false;
         }
 
         private static void OnSeed(int previous, int current) => SafeCombination.SetSeed(current);

@@ -24,6 +24,7 @@ MonoBehaviour:
   AttackDistance: 2.3
   StrikeReach: 2.9
   WatchChance: 0.5
+  DarkAttention: 1.6
   WatchAfterSeconds: 45
   WatchLeaveSpeed: 2.2
   DoorSecondsCalm: 2.6

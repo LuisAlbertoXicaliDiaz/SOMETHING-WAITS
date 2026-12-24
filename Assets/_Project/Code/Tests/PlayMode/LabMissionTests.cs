@@ -540,7 +540,7 @@ namespace SomethingWaits.Tests.PlayMode
         private static Vector3 NearInteractable(NetworkInteractable target)
         {
             Vector3 at = target.transform.position;
-            float floorY = at.y > 2.5f ? 4.05f : 0.05f;
+            float floorY = at.y > 2.5f ? 4.05f : at.y < -2f ? -3.95f : 0.05f; // planta alta, sótano o planta baja
             Vector3 probe = new(at.x, floorY, at.z);
             if (UnityEngine.AI.NavMesh.SamplePosition(probe, out var hit, 2.2f, UnityEngine.AI.NavMesh.AllAreas))
                 return hit.position + Vector3.up * 0.05f;

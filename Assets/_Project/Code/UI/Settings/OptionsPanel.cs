@@ -34,6 +34,7 @@ namespace SomethingWaits.UI
             ("Usar objeto elegido", "UseSelected", null, "Usa el objeto seleccionado actualmente en la barra de inventario."),
             ("Cambiar hueco", "Previous", "Next", "Alterna entre los huecos del inventario."),
             ("Soltar objeto", "Drop", null, "Deja en el suelo el objeto que llevas seleccionado."),
+            ("Habilidad del personaje", "Ability", null, "Usa la habilidad de tu rol. En la sala previa, «Leer historia» explica la de cada uno."),
             ("Pausa", "Pause", null, "Abre o cierra el menú de pausa (la partida sigue en marcha)."),
         };
 

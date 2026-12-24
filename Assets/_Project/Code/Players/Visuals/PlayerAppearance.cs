@@ -1,9 +1,10 @@
+using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
 
 namespace SomethingWaits.Players
 {
-    /// <summary>Personajes que se pueden llevar. Mismas reglas para todos: solo cambia el aspecto (D-25). El valor viaja por la red: no reordenar.</summary>
+    /// <summary>Personajes que se pueden llevar. Cada uno tiene su rol (<c>SomethingWaits.Roles</c>). El valor viaja por la red: no reordenar.</summary>
     public enum PlayerLook : byte
     {
         Tecnico = 0,
@@ -15,8 +16,8 @@ namespace SomethingWaits.Players
     }
 
     /// <summary>
-    /// Aspecto del jugador, elegido en el menú antes de entrar. El propietario lo pide al entrar y el host lo replica a todos.
-    /// No cambia la cápsula, la altura de la vista ni nada del juego.
+    /// Personaje del jugador, elegido en la sala previa. El propietario lo pide y el host lo replica a todos.
+    /// Aquí solo está el aspecto; las ventajas de cada uno las lee <c>SomethingWaits.Roles.PlayerRole</c> de <see cref="Look"/>.
     /// </summary>
     public sealed class PlayerAppearance : NetworkBehaviour
     {
@@ -73,12 +74,26 @@ namespace SomethingWaits.Players
 
         private readonly NetworkVariable<byte> look = new NetworkVariable<byte>(
             0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<bool> ready = new NetworkVariable<bool>(
+            false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+        private static readonly System.Collections.Generic.List<PlayerAppearance> all = new();
+        private bool asked; // solo host: ya pidió el personaje que recordaba su equipo
+
+        /// <summary>Todos los jugadores presentes en este equipo.</summary>
+        public static System.Collections.Generic.IReadOnlyList<PlayerAppearance> All => all;
+
+        /// <summary>Ha dicho que está listo en la sala previa.</summary>
+        public bool Ready => ready.Value;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => all.Clear();
 
         /// <summary>Lo elegido en el menú de este equipo; se recuerda entre partidas.</summary>
         public static PlayerLook Chosen
         {
-            get => (PlayerLook)Mathf.Clamp(PlayerPrefs.GetInt(PrefKey, 0), 0, Count - 1);
-            set { PlayerPrefs.SetInt(PrefKey, (int)value); PlayerPrefs.Save(); }
+            get => (PlayerLook)Mathf.Clamp(PlayerPrefs.GetInt(LocalProfile.Key(PrefKey), 0), 0, Count - 1);
+            set { PlayerPrefs.SetInt(LocalProfile.Key(PrefKey), (int)value); PlayerPrefs.Save(); }
         }
 
         /// <summary>Nombre propio del personaje; <see cref="NameOf"/> da su oficio.</summary>
@@ -94,13 +109,59 @@ namespace SomethingWaits.Players
         public override void OnNetworkSpawn()
         {
             look.OnValueChanged += OnLookChanged;
+            // Entra ya con uno distinto al de los demás; si el que recordaba su equipo está libre, se lo da al pedirlo.
+            if (IsServer) look.Value = (byte)TeamLobby.FirstFree(look.Value, TakenByOthers(), Count);
+            all.Add(this);
             Apply();
             if (IsOwner) RequestLookRpc((byte)Chosen);
         }
 
-        public override void OnNetworkDespawn() => look.OnValueChanged -= OnLookChanged;
+        public override void OnNetworkDespawn()
+        {
+            look.OnValueChanged -= OnLookChanged;
+            all.Remove(this);
+        }
 
-        /// <summary>El host fija el aspecto (también para pruebas).</summary>
+        private int TakenByOthers()
+        {
+            int mask = 0;
+            foreach (var p in all) if (p != this) mask |= 1 << p.look.Value;
+            return mask;
+        }
+
+        /// <summary>Jugador local: pide un personaje. Se recuerda para la próxima partida.</summary>
+        public void RequestLook(PlayerLook value)
+        {
+            Chosen = value;
+            RequestLookRpc((byte)value);
+        }
+
+        /// <summary>Jugador local: listo para bajar, o todavía no.</summary>
+        public void RequestReady(bool value) => RequestReadyRpc(value);
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void RequestReadyRpc(bool value) => ServerSetReady(value);
+
+        /// <summary>Solo host. Público para pruebas.</summary>
+        public void ServerSetReady(bool value)
+        {
+            if (IsServer && TeamLobby.IsOpen) ready.Value = value;
+        }
+
+        /// <summary>Solo host: se lo da si nadie más lo lleva. Al entrar siempre se atiende; después, solo con la sala abierta.</summary>
+        public bool ServerTryTake(PlayerLook value)
+        {
+            if (!IsServer || (asked && !TeamLobby.IsOpen)) return false;
+            asked = true;
+            int wanted = Mathf.Clamp((int)value, 0, Count - 1);
+            if (wanted == look.Value) return true;
+            if ((TakenByOthers() & (1 << wanted)) != 0) return false;
+            look.Value = (byte)wanted;
+            ready.Value = false;
+            return true;
+        }
+
+        /// <summary>El host fija el aspecto sin mirar si se repite (pruebas y capturas).</summary>
         public void ServerSetLook(PlayerLook value)
         {
             if (!IsServer) return;
@@ -108,7 +169,7 @@ namespace SomethingWaits.Players
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        private void RequestLookRpc(byte value) => ServerSetLook((PlayerLook)value);
+        private void RequestLookRpc(byte value) => ServerTryTake((PlayerLook)value);
 
         private void OnLookChanged(byte previous, byte current) => Apply();
 

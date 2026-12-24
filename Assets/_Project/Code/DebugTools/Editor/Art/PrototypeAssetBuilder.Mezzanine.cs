@@ -94,7 +94,9 @@ namespace SomethingWaits.DebugTools.Editor
             // Barandilla (con colisión: nadie cae ni salta a las estanterías).
             Railing(V(MezzX1 - 0.04f, deck, MezzZ0), V(MezzX1 - 0.04f, deck, MezzZ1));
             Railing(V(DockX0 + 0.1f, deck, MezzZ1 - 0.04f), V(MezzX1, deck, MezzZ1 - 0.04f));
-            Railing(V(DockX0 + 0.1f, deck, MezzZ0 + 0.04f), V(MezzStairX0, deck, MezzZ0 + 0.04f));
+            // Se abre donde desemboca el conducto del Quirófano.
+            Railing(V(DockX0 + 0.1f, deck, MezzZ0 + 0.04f), V(DuctDockX - DuctOuter - 0.04f, deck, MezzZ0 + 0.04f));
+            Railing(V(DuctDockX + DuctOuter + 0.04f, deck, MezzZ0 + 0.04f), V(MezzStairX0, deck, MezzZ0 + 0.04f));
             Railing(V(MezzStairX1, deck, MezzZ0 + 0.04f), V(MezzX1, deck, MezzZ0 + 0.04f));
 
             // ---- Escalera hasta la nave: peldaños macizos y una rampa invisible para pisar ----
@@ -135,7 +137,7 @@ namespace SomethingWaits.DebugTools.Editor
             // ---- Zona abierta: género apilado, el arcón de herramientas y alguien que no llegó a bajar ----
             var random = new System.Random(1515);
             // La puerta del rellano (x 36, z 0,9…2,1) y el paso hasta la escalera quedan libres.
-            foreach (var (x, z) in new[] { (37.9f, -1.9f), (38.3f, 4.9f) })
+            foreach (var (x, z) in new[] { (38.75f, -2.25f), (38.3f, 4.9f) })
             {
                 m.At(Vector3.zero);
                 Pallet(m, U(x, z));
@@ -143,7 +145,7 @@ namespace SomethingWaits.DebugTools.Editor
                 if (random.NextDouble() > 0.4) P.Crate(m.At(U(x + 0.05f, z - 0.05f), z * 11f), 0.6f, 0.94f);
             }
             P.Locker(m.At(U(DockX0 + 0.45f, 3.8f), -90f), 2);
-            P.Rack(m.At(U(DockX0 + 0.45f, -1.9f), -90f), 1514);
+            P.Rack(m.At(U(DockX0 + 0.45f, 5.4f), -90f), 1514);
             H.Sprawled(m.At(U(39.6f, 2.8f), 120f), M.SuitDark);
             H.Floor(m, M.DecalPool, U(39.4f, 3.2f), 40f, 1.8f, 1.6f);
             H.Floor(m, M.DecalSmear, U(40.2f, -1.0f), 5f, 1.0f, 3.2f);

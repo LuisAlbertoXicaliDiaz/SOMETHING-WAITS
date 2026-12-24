@@ -33,7 +33,8 @@ namespace SomethingWaits.DebugTools.Editor
             var m = new PropMesh();
             wallTop = DockHeight;
             // El tramo z 0…10 lo cierran los muros de la escalera este (con la puerta a la entreplanta).
-            Wall(m, false, DockX0, DockZ0, 0f, con, con, new Opening(DockWorkshopDoorZ, 1.4f), new Opening(DockPumpsDoorZ, 1.2f));
+            Wall(m, false, DockX0, DockZ0, 0f, con, con, new Opening(DockWorkshopDoorZ, 1.4f),
+                new Opening(DuctSurgeryZ, DuctOuter * 2f + 0.04f, Upper + 1.42f, frame: false, sill: Upper - 0.22f), new Opening(DockPumpsDoorZ, 1.2f)); // en medio, el conducto alto
             Wall(m, false, DockX0, 10f, DockZ1, con, con);
             Wall(m, false, DockX1, DockZ0, DockZ1, con, con);
             Wall(m, true, DockZ0, DockX0, DockX1, con, con);

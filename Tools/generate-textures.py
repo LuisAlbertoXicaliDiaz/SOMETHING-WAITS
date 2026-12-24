@@ -12,11 +12,13 @@ ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
 N = 1024
 Y, X = np.mgrid[0:N, 0:N] / N          # Y = 0 arriba
 V = 1 - Y                              # V = 0 abajo, como en Unity
+SHARP = 1                              # cuántas veces más fina que a 1024 (ver at_size)
 
 
 def noise(freq, seed, octaves=4, stretch=(1, 1)):
     """Ruido de valor periódico (repite sin cortes), 0–1."""
     rng = np.random.default_rng(seed)
+    octaves += SHARP - 1                # a más resolución, un grano más fino
     total, amp, norm = np.zeros((N, N)), 1.0, 0.0
     for o in range(octaves):
         fx, fy = int(freq * stretch[0]) * 2 ** o, int(freq * stretch[1]) * 2 ** o
@@ -58,12 +60,19 @@ def scratches(seed, count, length=(40, 220)):
     img = Image.new("L", (N * 3, N * 3), 0)
     d = ImageDraw.Draw(img)
     for _ in range(count):
-        x, y, a, l = rng.random() * N, rng.random() * N, rng.random() * np.pi * 2, rng.uniform(*length)
+        x, y, a, l = rng.random() * N, rng.random() * N, rng.random() * np.pi * 2, rng.uniform(*length) * SHARP
         c = int(rng.uniform(60, 220))
         for ox in (0, N, 2 * N):
             for oy in (0, N, 2 * N):
                 d.line([(x + ox, y + oy), (x + ox + np.cos(a) * l, y + oy + np.sin(a) * l)], fill=c, width=1)
     return np.asarray(img)[N:2 * N, N:2 * N] / 255.0
+
+
+def grit(seed):
+    """Arenilla y picaduras que solo existen a 2048: es lo que se ve con la cara pegada a la pared. Centrada en 0."""
+    if SHARP == 1:
+        return np.zeros((N, N))
+    return 0.6 * (noise(330, seed, 1) - 0.5) + 0.4 * (noise(700, seed + 1, 1) - 0.5) - 0.5 * step(0.80, 0.90, noise(230, seed + 2, 1))
 
 
 def color(rgb):
@@ -76,15 +85,16 @@ def mix(a, b, t):
 
 def save(name, albedo, height, strength, metallic, smooth, occlusion=None):
     os.makedirs(ROOT, exist_ok=True)
-    Image.fromarray((np.clip(albedo, 0, 1) * 255).astype(np.uint8)).save(f"{ROOT}/{name}_color.png", optimize=True)
+    strength *= SHARP                   # la pendiente se mide entre píxeles: con más píxeles, cada paso es menor
+    Image.fromarray((np.clip(albedo, 0, 1) * 255).astype(np.uint8)).save(f"{ROOT}/{name}_color.png", optimize=N <= 1024)
     dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * strength
     dy = (np.roll(height, 1, 0) - np.roll(height, -1, 0)) * strength   # hacia arriba
     n = np.dstack([-dx, -dy, np.ones_like(dx)])
     n /= np.linalg.norm(n, axis=2, keepdims=True)
-    Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8)).save(f"{ROOT}/{name}_normal.png", optimize=True)
+    Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8)).save(f"{ROOT}/{name}_normal.png", optimize=N <= 1024)
     occ = np.ones((N, N)) if occlusion is None else occlusion
     mask = np.dstack([np.clip(metallic * np.ones((N, N)), 0, 1), np.clip(occ, 0, 1), np.zeros((N, N)), np.clip(smooth * np.ones((N, N)), 0, 1)])
-    Image.fromarray((mask * 255).astype(np.uint8), "RGBA").save(f"{ROOT}/{name}_mask.png", optimize=True)
+    Image.fromarray((mask * 255).astype(np.uint8), "RGBA").save(f"{ROOT}/{name}_mask.png", optimize=N <= 1024)
     print(name)
 
 
@@ -96,10 +106,11 @@ def floor_tile():
     c = mix(color((0.50, 0.53, 0.52)), color((0.40, 0.44, 0.44)), checker * 1.0)
     c *= (0.90 + 0.14 * per_cell(4, 4, 5) + 0.10 * (fine - 0.5))[..., None]
     c = mix(c, color((0.20, 0.19, 0.16)), 0.55 * stain + 0.25 * step(0.45, 0.8, dirt))
+    c *= (1 + 0.20 * grit(900))[..., None]
     c = mix(c, color((0.10, 0.10, 0.09)), s * 0.9)
     scr = scratches(7, 160)
     c += (scr * 0.08)[..., None]
-    save("floor_tile", c, -s * 1.0 + fine * 0.05 - scr * 0.05, 5, 0, 0.62 - 0.35 * stain - 0.2 * dirt - 0.3 * s - 0.15 * scr, 1 - 0.6 * s)
+    save("floor_tile", c, -s * 1.0 + fine * 0.05 - scr * 0.05 + grit(900) * 0.03, 5, 0, 0.62 - 0.35 * stain - 0.2 * dirt - 0.3 * s - 0.15 * scr, 1 - 0.6 * s)
 
 
 def tile_wet():
@@ -123,8 +134,9 @@ def concrete(name, base, seed, panels=None):
     cracks = 1 - step(0.0, 0.010, np.abs(noise(4, seed + 4, 5) - 0.5))
     cracks *= step(0.52, 0.66, noise(2, seed + 5, 2))
     c = color(base) * (0.74 + 0.34 * big + 0.16 * (mid - 0.5) + 0.12 * (fine - 0.5))[..., None]
+    c *= (1 + 0.42 * grit(seed + 50))[..., None]
     c = mix(c, color((0.10, 0.10, 0.10)), 0.5 * pores + 0.75 * cracks)
-    h = mid * 0.4 + fine * 0.15 - pores * 0.35 - cracks * 0.9
+    h = mid * 0.4 + fine * 0.15 + grit(seed + 50) * 0.13 - pores * 0.35 - cracks * 0.9
     occ = 1 - 0.4 * pores - 0.5 * cracks
     if panels:
         s = seams(*panels, 0.004)
@@ -156,12 +168,12 @@ def wall_lab():
     chips = step(0.665, 0.685, noise(9, 22, 5)) * (1 - base)
     drip = step(0.50, 0.85, noise(34, 23, 3, (1, 0.06))) * step(0.05, 1.0, 1 - np.abs(V - 0.55))
     grime = (1 - step(0.03, 0.30, V)) * (0.4 + 0.6 * noise(8, 24, 4))
-    c *= (0.88 + 0.18 * big + 0.06 * (fine - 0.5))[..., None]
+    c *= (0.88 + 0.18 * big + 0.06 * (fine - 0.5) + grit(920) * (0.14 + 0.35 * chips))[..., None]
     c = mix(c, color((0.17, 0.13, 0.09)), drip * 0.42)
     c = mix(c, color((0.10, 0.09, 0.07)), grime * 0.6)
     c = mix(c, color((0.36, 0.34, 0.31)), chips * 0.9)
     c = mix(c, color((0.06, 0.06, 0.06)), seam * 0.8)
-    h = fine * 0.05 - chips * 0.5 - seam * 1.2 + base * 0.8 + stripe * 0.15
+    h = fine * 0.05 + grit(920) * (0.03 + 0.12 * chips) - chips * 0.5 - seam * 1.2 + base * 0.8 + stripe * 0.15
     save("wall_lab", c, h, 4, 0, 0.42 - 0.25 * chips - 0.25 * grime - 0.1 * drip, 1 - 0.5 * seam - 0.2 * chips)
 
 
@@ -247,6 +259,21 @@ def crate_wood():
     save("crate_wood", c, h, 4, 0, 0.16 - 0.08 * grime, 1 - 0.45 * slat)
 
 
+def cardboard():
+    """Cartón de embalar viejo: ondas del canal, fibras, dobleces, cercos de humedad y roces."""
+    flute = 0.5 + 0.5 * np.sin(X * np.pi * 2 * 96)
+    fibre, big, fine = noise(26, 181, 4, (1, 9)), noise(3, 182, 5), noise(200, 183, 2)
+    damp = noise(3, 184, 6)
+    ring = np.exp(-((damp - 0.60) / 0.010) ** 2)
+    crease = (1 - step(0.0, 0.007, np.abs(noise(3, 185, 4) - 0.5))) * step(0.50, 0.66, noise(3, 186, 3))
+    scr = scratches(187, 170)
+    c = color((0.40, 0.285, 0.175)) * (0.78 + 0.26 * fibre + 0.18 * (big - 0.5) + 0.12 * (fine - 0.5) + 0.05 * (flute - 0.5))[..., None]
+    c = mix(c, color((0.20, 0.135, 0.08)), 0.50 * step(0.60, 0.70, damp) + 0.45 * ring)
+    c = mix(c, color((0.15, 0.10, 0.06)), 0.60 * crease)
+    c = mix(c, color((0.56, 0.44, 0.30)), 0.40 * scr)
+    save("cardboard", c, flute * 0.10 + fibre * 0.16 + fine * 0.05 - crease * 0.6 - scr * 0.08, 4, 0, 0.12 + 0.05 * fibre, 1 - 0.35 * crease)
+
+
 def metal_bare():
     brushed, big = noise(6, 50, 4, (1, 60)), noise(4, 51, 5)
     stain = step(0.58, 0.75, noise(5, 52, 5))
@@ -321,6 +348,33 @@ def font(size, bold=True):
     return ImageFont.load_default(size)
 
 
+class Big:
+    """Dibuja con las medidas de siempre en un lienzo S veces mayor: el mismo cartel, más nítido."""
+    S = 2
+
+    def __init__(self, img):
+        self.d = ImageDraw.Draw(img)
+
+    def _k(self, v):
+        return [self._k(i) for i in v] if isinstance(v, (tuple, list)) else v * self.S
+
+    def _font(self, f):
+        return f.font_variant(size=f.size * self.S)
+
+    def _shape(self, fn, pts, kw):
+        if "width" in kw: kw["width"] = int(kw["width"] * self.S)
+        pts = self._k([tuple(p) if isinstance(p, (tuple, list)) else p for p in pts])
+        fn([tuple(p) if isinstance(p, list) else p for p in pts], **kw)
+
+    def rectangle(self, box, **kw): self._shape(self.d.rectangle, box, kw)
+    def ellipse(self, box, **kw): self._shape(self.d.ellipse, box, kw)
+    def line(self, pts, **kw): self._shape(self.d.line, pts, {"width": 1, **kw})
+    def polygon(self, pts, **kw): self._shape(self.d.polygon, pts, {"width": 1, **kw} if "outline" in kw else kw)
+    def text(self, xy, text, font, fill): self.d.text(tuple(self._k(xy)), text, font=self._font(font), fill=fill)
+    def textlength(self, text, font): return self.d.textlength(text, font=self._font(font)) / self.S
+    def textbbox(self, xy, text, font): return tuple(v / self.S for v in self.d.textbbox(tuple(self._k(xy)), text, font=self._font(font)))
+
+
 def wear(img, seed, amount=0.5):
     w, h = img.size
     n = Image.fromarray((np.clip(noise(8, seed, 5), 0, 1) * 255).astype(np.uint8)).resize((w, h))
@@ -351,12 +405,12 @@ def sign(name, letter, text, accent):
     centered(d, (0, 0, 255, 255), letter, font(200), (18, 20, 20))
     centered(d, (280, 0, 1004, 255), text, fit(d, text, 690, 110), (222, 222, 208))
     d.rectangle((6, 6, 1017, 249), outline=(90, 94, 92), width=4)
-    wear(img, sum(map(ord, name))).save(f"{ROOT}/sign_{name}.png", optimize=True)
+    wear(img, sum(map(ord, name))).save(f"{ROOT}/sign_{name}.png", optimize=N <= 1024)
 
 
 def warning(name, title, lines):
-    img = Image.new("RGB", (512, 640), (214, 206, 180))
-    d = ImageDraw.Draw(img)
+    img = Image.new("RGB", (512 * Big.S, 640 * Big.S), (214, 206, 180))
+    d = Big(img)
     d.rectangle((0, 0, 511, 150), fill=(196, 142, 28))
     centered(d, (0, 0, 511, 150), title, fit(d, title, 460, 90), (20, 18, 14))
     d.polygon([(256, 180), (376, 390), (136, 390)], fill=(196, 142, 28), outline=(20, 18, 14))
@@ -365,7 +419,7 @@ def warning(name, title, lines):
     for i, line in enumerate(lines):
         centered(d, (0, 410 + i * 54, 511, 464 + i * 54), line, fit(d, line, 460, 40), (30, 28, 24))
     d.rectangle((8, 8, 503, 631), outline=(60, 56, 46), width=5)
-    wear(img, sum(map(ord, name)), 0.7).save(f"{ROOT}/poster_{name}.png", optimize=True)
+    wear(img, sum(map(ord, name)), 0.7).save(f"{ROOT}/poster_{name}.png", optimize=N <= 1024)
 
 
 def floor_plan(name, title, bounds, rooms, doors, crawls, stairs):
@@ -414,7 +468,7 @@ def floor_plan(name, title, bounds, rooms, doors, crawls, stairs):
     d.text((44, 1226), "EN CASO DE CIERRE, NO USE EL ASCENSOR SIN ENERGÍA", font=font(24), fill=(80, 78, 68))
     d.rectangle((6, 6, 1017, 1273), outline=(60, 56, 46), width=6)
     # Papel viejo y oscuro: de cerca, la linterna quema los tonos claros.
-    wear(img, sum(map(ord, name)), 0.35).point(lambda v: int(v * 0.42)).save(f"{ROOT}/plan_{name}.png", optimize=True)
+    wear(img, sum(map(ord, name)), 0.35).point(lambda v: int(v * 0.42)).save(f"{ROOT}/plan_{name}.png", optimize=N <= 1024)
 
 
 def floor_plans():
@@ -439,14 +493,17 @@ def floor_plans():
          (-6, 54, 1.2, 0, 0), (4, 54, 1.4, 0, 0), (24, 54, 1.4, 0, 0)],
         [[(-4, -14), (-4, -6)], [(22, -18.5), (25, -18.5), (25, -14)], [(11.2, 45), (11.2, 47)], [(33.8, 45), (33.8, 47)], [(21, 34), (23, 34)]],
         [(6, 12, -24, -14), (30, 36, 0, 10), (-26, -20, 12, 22), (-11.4, -9.8, -12.8, -7.6), (16.4, 18.6, -7.8, -1.4)])
-    floor_plan("alta", "PLANTA SUPERIOR", (-27, 43, -25, 23), [
+    floor_plan("alta", "PLANTA SUPERIOR", (-27, 43, -27, 25), [
         ("RECEPCIÓN", 12, 20, -24, -14), ("QUIRÓFANO", 20, 30, -24, -14), ("DEPÓSITO", 6, 18, -14, -4), ("OBSERVACIÓN", 6, 18, -4, 10),
         ("PASILLO", 18, 22, -14, 10), ("ALA|TÉCNICA", 22, 30, -14, -2), ("CRUCE", 22, 30, -2, 3), ("DIRECCIÓN", 22, 30, 3, 10),
+        ("CELDAS", -19, -4, -9, 2), ("TERAPIA", -19, -4, -24, -9), ("", -4, -1, -24, 2), ("ARCHIVO|MÉDICO", -1, 3.1, -24, -9), ("", -1, 6, -8, -5),
         ("SUB-|ESTACIÓN", -4, 6, 2, 15), ("GALERÍA", -20, -4, 12, 15), ("MUESTRAS", 30, 36, -14, 0), ("ENTRE-|PLANTA", 36, 41.2, -3, 13)],
         [(12, -22.3, 1.2, 0, 0), (20, -19, 1.4, 0, 0), (19, -14, 1.2, 1, 0), (26, -14, 1.2, 1, 0), (18, -9, 1.4, 0, 0), (18, 3, 1.2, 0, 1), (9, -4, 1.2, 1, 1),
          (22, -6, 1.8, 0, 0), (22, 0.5, 2.2, 0, 0), (22, 7.8, 1.2, 0, 1), (26, 3, 1.2, 1, 1), (30, 1.5, 1.2, 0, 0), (6, 3.7, 1.2, 0, 0), (-4, 13.5, 1.8, 0, 0), (-20, 13.5, 1.2, 0, 0),
+         (-2.5, 2, 1.2, 1, 1), (-4, -3, 1.2, 0, 0), (-4, -16, 1.2, 0, 0), (-1, -6.5, 1.2, 0, 0), (6, -6.5, 1.2, 0, 0), (-1, -13, 1.2, 0, 0), (-11, -9, 1.2, 1, 0),
          (30, -12.7, 1.2, 0, 0), (34.5, 0, 1.2, 1, 0), (36, 1.5, 1.2, 0, 0), (39.4, 9.6, 1.0, 0, 0)],
-        [], [(6, 12, -24, -14), (30, 36, 0, 10), (-26, -20, 12, 22), (39.6, 40.8, -9.5, -3)])
+        [[(6, -10.5), (4.5, -10.5), (4.5, -25.5), (26.4, -25.5), (26.4, -24)], [(15.4, -25.5), (15.4, -24)], [(4.5, -17), (3.1, -17)], [(30, -19), (37.2, -19), (37.2, -3)]],
+        [(6, 12, -24, -14), (30, 36, 0, 10), (-26, -20, 12, 22), (39.6, 40.8, -9.5, -3)])
     floor_plan("sotano", "SÓTANO · PLANTA -1", (-22, 32, -26, 14), [
         ("TALLER|MANT.", -20, -4, -24, -6), ("ARCHIVO|HUNDIDO", -20, -4, -6, 12), ("CISTERNA", -4, 14, -24, -6),
         ("GALERÍA DE|TUBERÍAS", -4, 14, -6, 12), ("CUADROS|ELÉCTRICOS", 14, 30, -24, -10), ("SALA DE|ACHIQUE", 14, 30, -10, 12)],
@@ -455,14 +512,170 @@ def floor_plans():
         [(-11.4, -9.8, -12.8, -7.6), (16.4, 18.6, -7.8, -1.4)])
 
 
-def screen(name, draw_fn, tint):
-    img = Image.new("RGB", (512, 320), tuple(int(c * 0.06) for c in tint))
+# ---------------- Ala oeste: pacientes, terapia y archivo médico ----------------
+
+# Trazos de cada letra en una caja de 1 × 1 (y hacia abajo): así las pintadas no dependen de ninguna fuente.
+STROKES = {
+    "A": [[(0, 1), (0.5, 0), (1, 1)], [(0.2, 0.62), (0.8, 0.6)]], "D": [[(0.05, 0), (0, 1), (0.7, 0.85), (0.95, 0.45), (0.65, 0.08), (0.05, 0)]],
+    "E": [[(0.9, 0.02), (0.05, 0), (0, 1), (0.95, 0.97)], [(0.03, 0.5), (0.7, 0.48)]], "M": [[(0, 1), (0.1, 0), (0.5, 0.6), (0.9, 0), (1, 1)]],
+    "N": [[(0, 1), (0.05, 0), (0.9, 1), (0.95, 0)]], "O": [[(0.5, 0), (0.05, 0.35), (0.1, 0.8), (0.5, 1), (0.92, 0.75), (0.9, 0.25), (0.5, 0)]],
+    "R": [[(0, 1), (0.05, 0), (0.8, 0.1), (0.8, 0.42), (0.05, 0.52), (0.95, 1)]], "S": [[(0.92, 0.12), (0.4, 0), (0.08, 0.25), (0.85, 0.65), (0.6, 0.98), (0.05, 0.88)]],
+    "T": [[(0, 0.03), (1, 0)], [(0.5, 0), (0.48, 1)]], "U": [[(0, 0), (0.08, 0.85), (0.5, 1), (0.9, 0.82), (0.97, 0)]],
+    "Á": [[(0, 1), (0.5, 0), (1, 1)], [(0.2, 0.62), (0.8, 0.6)], [(0.5, -0.12), (0.75, -0.32)]],
+}
+
+
+def scrawl(name, lines, seed, aspect=2.0):
+    """Pintada con los dedos: letras desiguales y churretes. La imagen es cuadrada; en la pared mide aspect × 1."""
+    rng = np.random.default_rng(seed)
+    w, h = int(N * aspect), N
+    img = Image.new("L", (w, h), 0)
     d = ImageDraw.Draw(img)
+    row = h * 0.86 / len(lines)
+    for r, text in enumerate(lines):
+        cell = min(w * 0.90 / len(text), row * 0.85)
+        x, top = (w - cell * len(text)) / 2, h * 0.07 + r * row + row * 0.24
+        for ch in text:
+            if ch != " ":
+                sx, sy, dy = cell * (0.66 + rng.random() * 0.12), row * (0.56 + rng.random() * 0.1), rng.normal() * row * 0.03
+                for line in STROKES[ch]:
+                    pts = [(x + a * sx + rng.normal() * cell * 0.02, top + dy + b * sy) for a, b in line]
+                    for k in range(3):  # tres dedos
+                        o = (k - 1) * cell * 0.045
+                        d.line([(a + o, b + o * 0.6) for a, b in pts], fill=235 - 30 * k, width=int(cell * 0.055), joint="curve")
+                    if rng.random() < 0.75:
+                        a, b = pts[-1]
+                        d.line([(a, b), (a + rng.normal() * 4, b + row * (0.08 + rng.random() * 0.22))], fill=170, width=max(3, int(cell * 0.022)))
+            x += cell
+    m = np.asarray(img.filter(ImageFilter.GaussianBlur(2)).resize((N, N), Image.LANCZOS)).astype(float) / 255
+    blood_decal(name, (0.17, 0.018, 0.012), m * step(0.26, 0.46, noise(70, seed, 3) * 0.6 + noise(14, seed + 1, 4) * 0.5), 0.25, seed + 2)
+
+
+def tally():
+    """Días contados a arañazos en el yeso: grupos de cinco que se van torciendo."""
+    rng = np.random.default_rng(841)
+    img = Image.new("L", (N, N), 0)
+    d = ImageDraw.Draw(img)
+    for r in range(6):
+        x, mess = N * 0.07, r / 5
+        while x < N * (0.90 - 0.25 * rng.random() * (r == 5)):
+            y, h = N * (0.07 + r * 0.15) + rng.normal() * 6, N * 0.095
+            for i in range(4):
+                a = x + i * N * 0.021
+                d.line([(a + rng.normal() * 3, y + rng.normal() * 9 * mess), (a + rng.normal() * (3 + 9 * mess), y + h + rng.normal() * 9)], fill=220, width=5)
+            if rng.random() > 0.12:
+                d.line([(x - N * 0.012, y + h * 0.82), (x + N * 0.078, y + h * 0.2)], fill=235, width=5)
+            x += N * 0.115
+    m = np.asarray(img.filter(ImageFilter.GaussianBlur(1.2))).astype(float) / 255
+    decal("tally", (0.13, 0.10, 0.08), m * step(0.30, 0.50, noise(90, 842, 3) * 0.6 + noise(20, 843, 3) * 0.5), 0.15, 844)
+
+
+def blackboard():
+    """Pizarra de la sala de terapia: el orden del día, y debajo lo que nadie ha conseguido borrar."""
+    w, h = 1536, 768
+    rng = np.random.default_rng(851)
+    img = Image.new("RGB", (w, h), (24, 40, 34))
+    d = ImageDraw.Draw(img, "RGBA")
+    for _ in range(46):  # pasadas de borrador
+        x, y, l = rng.integers(-100, w), rng.integers(0, h), rng.integers(200, 700)
+        d.line([(x, y), (x + l, y + rng.integers(-60, 60))], fill=(150, 165, 155, 9), width=int(rng.integers(30, 90)))
+    chalk = (214, 216, 204)
+    def write(text, x, y, size, tilt=0.0, fill=chalk, shake=1.6):
+        for i, ch in enumerate(text):
+            f = font(int(size * (0.94 + rng.random() * 0.12)), False)
+            d.text((x, y + tilt * i + rng.normal() * shake), ch, font=f, fill=fill + (int(190 + rng.random() * 50),))
+            x += d.textlength(ch, font=f) + 2
+    write("SESIÓN 14 · GRUPO B", 60, 36, 62)
+    d.line([(60, 118), (760, 112)], fill=chalk + (200,), width=5)
+    for i, t in enumerate(["1. Di tu nombre.", "2. Di qué has soñado.", "3. No mires la silla vacía."]): write(t, 80, 150 + i * 74, 50)
+    d.line([(84, 372), (700, 364)], fill=chalk + (210,), width=7)  # tachado
+    d.line([(84, 380), (690, 384)], fill=chalk + (190,), width=6)
+    for i in range(7): write("LA SILLA NO ESTÁ VACÍA", 70 + i * 26, 408 + i * 46, 44 + i * 2, 0.35 * i, shake=1.5 + i * 1.3)
+    # La silla, dibujada a la derecha; encima, algo alto que no cabe en el marco.
+    def chalkline(pts, wd=6):
+        for _ in range(2): d.line([(a + rng.normal() * 2, b + rng.normal() * 2) for a, b in pts], fill=chalk + (200,), width=wd, joint="curve")
+    chalkline([(1130, 700), (1130, 560), (1290, 560), (1290, 700)]); chalkline([(1290, 560), (1290, 400)]); chalkline([(1130, 560), (1160, 590), (1320, 590), (1290, 560)])
+    for i in range(60):
+        a = rng.random() * 6.28
+        chalkline([(1215 + np.cos(a) * 62, 300 + i * 4.2), (1215 - np.cos(a) * 70, 306 + i * 4.2)], 3)
+    chalkline([(1215 + np.cos(a) * 74, 210 + np.sin(a) * 96) for a in np.linspace(0, 6.4, 30)], 7)
+    for s in (-1, 1): d.ellipse([1215 + s * 28 - 13, 184, 1215 + s * 28 + 13, 216], fill=chalk + (235,))
+    grit_ = Image.fromarray((np.clip(noise(260, 852, 2), 0, 1) * 255).astype(np.uint8)).resize((w, h))
+    a = np.asarray(img).astype(float) * (0.80 + 0.34 * np.asarray(grit_).astype(float)[..., None] / 255)
+    Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(f"{ROOT}/pizarra_terapia.png")
+
+
+def team_board():
+    """Corcho del archivo médico: las fichas de los seis que acaban de entrar, con fecha de hace años."""
+    w, h = 1536, 1024
+    rng = np.random.default_rng(861)
+    n = Image.fromarray((np.clip(noise(170, 862, 3), 0, 1) * 255).astype(np.uint8)).resize((w, h))
+    a = np.asarray(n).astype(float)[..., None] / 255
+    img = Image.fromarray((np.clip(np.array([0.50, 0.35, 0.21]) * (0.55 + 0.75 * a), 0, 1) * 255).astype(np.uint8)).convert("RGBA")
+    photos = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(ROOT))), "Resources", "UI", "Expediente")
+    pins = []
+    def stick(card, x, y, tilt):
+        shadow = Image.new("RGBA", card.size, (0, 0, 0, 120)).rotate(tilt, expand=True, resample=Image.BICUBIC).filter(ImageFilter.GaussianBlur(5))
+        img.alpha_composite(shadow, (x + 7, y + 9))
+        img.alpha_composite(card.rotate(tilt, expand=True, resample=Image.BICUBIC), (x, y))
+    people = [("tecnico", "HERRERA, T."), ("medico", "VIDAL, E."), ("investigador", "SALAS, H."), ("explorador", "ROJAS, D."), ("comunicador", "MONTES, V."), ("logistica", "CRUZ, M.")]
+    for i, (role, name) in enumerate(people):
+        photo = Image.open(os.path.join(photos, f"ficha_{role}.png")).convert("RGB").resize((224, 280), Image.LANCZOS)
+        card = Image.new("RGBA", (256, 356), (214, 208, 188, 255))
+        card.paste(photo, (16, 16))
+        d = ImageDraw.Draw(card)
+        centered(d, (0, 298, 256, 328), name, font(26), (34, 30, 28))
+        centered(d, (0, 326, 256, 350), ["APTO", "APTA", "APTO", "APTO", "APTA", "APTO"][i], font(20), (150, 34, 26))
+        x, y = 70 + (i % 3) * 330 + int(rng.normal() * 10), 60 + (i // 3) * 470 + int(rng.normal() * 14)
+        stick(card, x, y, rng.normal() * 3.5)
+        pins.append((x + 132, y + 16))
+    paper = Image.new("RGBA", (330, 430), (206, 200, 176, 255))
+    d = ImageDraw.Draw(paper)
+    d.text((22, 20), "ADMISIÓN", font=font(38), fill=(34, 30, 28))
+    for i, t in enumerate(["Grupo C · seis plazas", "", "Fecha de selección:", "hace tres años", "", "No avisar.", "Vendrán solos."]): d.text((22, 84 + i * 42), t, font=font(26, False), fill=(40, 38, 46))
+    d.ellipse([170, 330, 316, 412], outline=(150, 34, 26), width=6)
+    stick(paper, 1130, 90, -4)
+    pins.append((1290, 112))
+    empty = Image.new("RGBA", (256, 330), (214, 208, 188, 255))
+    d = ImageDraw.Draw(empty)
+    d.rectangle((16, 16, 239, 260), fill=(20, 18, 18))
+    for s in (-1, 1): d.ellipse([128 + s * 26 - 7, 118, 128 + s * 26 + 7, 132], fill=(196, 190, 170))
+    centered(d, (0, 272, 256, 320), "07", font(44), (150, 34, 26))
+    stick(empty, 1170, 610, 5)
+    pins.append((1310, 632))
+    d = ImageDraw.Draw(img)
+    for p in pins[:-1]:  # hilo rojo: todos acaban en el 07
+        q = pins[-1]
+        mid = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + 26)
+        d.line([(p[0] * (1 - t) ** 2 + 2 * mid[0] * t * (1 - t) + q[0] * t * t, p[1] * (1 - t) ** 2 + 2 * mid[1] * t * (1 - t) + q[1] * t * t) for t in np.linspace(0, 1, 24)], fill=(150, 24, 20, 255), width=5)
+    for x, y in pins:
+        d.ellipse([x - 11, y - 11, x + 11, y + 11], fill=(172, 30, 24, 255))
+        d.ellipse([x - 5, y - 7, x + 1, y - 1], fill=(236, 150, 140, 255))
+    wear(img.convert("RGB"), 863, 0.0).save(f"{ROOT}/tablero_equipo.png")
+
+
+def west_wing():
+    B, R, A = (92, 148, 150), (176, 74, 58), (176, 138, 62)
+    sign("celdas", "Q", "CELDAS", R)
+    sign("terapia", "R", "TERAPIA", B)
+    sign("archivo_medico", "S", "ARCHIVO MÉDICO", A)
+    sign("ala_oeste", "Q", "ALA OESTE", R)
+    warning("aislamiento", "AISLAMIENTO", ["NO ABRA LA CELDA", "AUNQUE LE LLAMEN", "POR SU NOMBRE"])
+    tally()
+    scrawl("no_duermas", ["NO", "DUERMAS"], 871, 1.7)
+    scrawl("esta_dentro", ["ESTÁ DENTRO"], 881, 3.4)
+    blackboard()
+    team_board()
+
+
+def screen(name, draw_fn, tint):
+    img = Image.new("RGB", (512 * Big.S, 320 * Big.S), tuple(int(c * 0.06) for c in tint))
+    d = Big(img)
     draw_fn(d, tint)
-    glow = img.filter(ImageFilter.GaussianBlur(5))
+    glow = img.filter(ImageFilter.GaussianBlur(5 * Big.S))
     a = np.clip(np.asarray(img).astype(float) + np.asarray(glow) * 0.7, 0, 255)
-    a[::3] *= 0.72
-    Image.fromarray(a.astype(np.uint8)).save(f"{ROOT}/screen_{name}.png", optimize=True)
+    a[np.arange(len(a)) // Big.S % 3 == 0] *= 0.72
+    Image.fromarray(a.astype(np.uint8)).save(f"{ROOT}/screen_{name}.png", optimize=N <= 1024)
 
 
 def mono(size):
@@ -511,7 +724,7 @@ def icons():
         s = 4
         img = Image.new("RGBA", (128 * s, 128 * s), (0, 0, 0, 0))
         fn(ImageDraw.Draw(img), s)
-        img.resize((128, 128), Image.LANCZOS).save(f"{ROOT}/icon_{name}.png", optimize=True)
+        img.resize((128, 128), Image.LANCZOS).save(f"{ROOT}/icon_{name}.png", optimize=N <= 1024)
 
     def r(d, s, box, fill, rad=4):
         d.rounded_rectangle([v * s for v in box], rad * s, fill=fill)
@@ -575,9 +788,10 @@ def gown():
     save("gown", c, folds * 1.4 + weave * 0.03, 4, 0, 0.14, 0.75 + 0.25 * folds)
 
 
-def at_size(size):
-    """Cambia la resolución de trabajo: los primeros planos de El Huésped van a 2048."""
-    global N, X, Y, V
+def at_size(size, sharp=False):
+    """Cambia la resolución de trabajo. Con sharp añade grano fino y conserva el relieve: suelos, paredes y sangre a 2048."""
+    global N, X, Y, V, SHARP
+    SHARP = size // 1024 if sharp else 1
     N = size
     Y, X = np.mgrid[0:N, 0:N] / N
     V = 1 - Y
@@ -707,14 +921,38 @@ def hair():
 
 # ---------------- Manchas con transparencia ----------------
 
-def decal(name, rgb, alpha, dark=0.45, seed=700, size=512):
+def blur(a, share):
+    """Desenfoque con el radio en partes de la imagen."""
+    return np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(share * N))).astype(float) / 255
+
+
+def blood_decal(name, rgb, alpha, dark, seed):
+    """Sangre a 2048: reborde seco y más oscuro, coágulos, zonas finas que dejan ver el suelo y relieve propio."""
+    a = np.clip(alpha, 0, 1)
+    a = step(0.26, 0.54, a + (noise(120, seed + 3, 3) - 0.5) * 1.6 * a * (1 - a))  # borde definido y algo mordido
+    a = a * step(0.0, 0.04, np.minimum(np.minimum(X, 1 - X), np.minimum(Y, 1 - Y)))
+    depth = blur(a, 0.010)              # cuánto hay: poca junto al borde, mucha en el centro
+    rim = a * np.clip(1 - np.abs(depth - 0.62) * 5, 0, 1)
+    clots, grain = step(0.56, 0.72, noise(18, seed + 1, 5)) * depth, noise(24, seed, 5)
+    c = color(rgb) * (1.12 - dark * step(0.5, 1.0, depth) - 0.30 * (grain - 0.5) - 0.45 * rim - 0.35 * clots)[..., None]
+    thin = 1 - 0.22 * (1 - depth) * step(0.45, 0.62, noise(40, seed + 2, 4))
+    Image.fromarray((np.dstack([np.clip(c, 0, 1), a * thin]) * 255).astype(np.uint8), "RGBA").save(f"{ROOT}/decal_{name}.png", optimize=N <= 1024)
+    h = blur(a, 0.004) * 0.9 + 0.5 * rim + 0.5 * clots + 0.10 * grain * a
+    dx, dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 5, (np.roll(h, 1, 0) - np.roll(h, -1, 0)) * 5
+    n = np.dstack([-dx, -dy, np.ones_like(dx)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8)).save(f"{ROOT}/decal_{name}_normal.png", optimize=N <= 1024)
+    print("decal_" + name)
+
+
+def decal(name, rgb, alpha, dark=0.45, seed=700):
     """rgb seco; donde hay más cantidad (alpha alta) se oscurece."""
     a = np.clip(alpha, 0, 1)
     edge = np.minimum(np.minimum(X, 1 - X), np.minimum(Y, 1 - Y))
     a = a * step(0.0, 0.04, edge)
     c = color(rgb) * (1 - dark * step(0.5, 1.0, a) - 0.25 * (noise(24, seed, 4) - 0.5))[..., None]
     img = np.dstack([np.clip(c, 0, 1), a])
-    Image.fromarray((img * 255).astype(np.uint8), "RGBA").resize((size, size), Image.LANCZOS).save(f"{ROOT}/decal_{name}.png", optimize=True)
+    Image.fromarray((img * 255).astype(np.uint8), "RGBA").save(f"{ROOT}/decal_{name}.png", optimize=N <= 1024)
 
 
 def splats(seed, count, spread, radius, center=(0.5, 0.5)):
@@ -731,16 +969,18 @@ def decals():
     warp = noise(5, 701, 5) - 0.5
     blood = (0.20, 0.018, 0.012)
     d = np.hypot(X - 0.5, (Y - 0.5) * 1.15) + warp * 0.34
-    decal("pool", blood, np.maximum(1 - step(0.27, 0.285, d), splats(702, 60, 0.26, 0.018)), 0.5, 703)
+    blood_decal("pool", blood, np.maximum(1 - step(0.27, 0.285, d), splats(702, 60, 0.26, 0.018)), 0.5, 703)
     streak = noise(90, 711, 3, stretch=(0.04, 1)) * 0.6 + noise(22, 712, 3, stretch=(0.08, 1)) * 0.5
     width = np.abs(Y - 0.5 - 0.06 * np.sin(X * 4)) + warp * 0.08
-    decal("smear", blood, (1 - step(0.10, 0.22, width)) * step(0.36 + 0.34 * X, 0.60 + 0.34 * X, streak + 0.22 * (1 - X)) * step(0.05, 0.1, X), 0.3, 713)
+    start = 0.07 + 1.9 * width ** 2 + 0.10 * (noise(14, 714, 4) - 0.5)  # arranque redondeado, no un corte recto
+    smear = (1 - step(0.10, 0.22, width)) * step(0.36 + 0.34 * X, 0.60 + 0.34 * X, streak + 0.22 * (1 - X)) * step(start, start + 0.02, X)
+    blood_decal("smear", blood, smear.T, 0.3, 713)  # a lo largo del lado largo: así se colocan todos
     drops = np.maximum(splats(721, 230, 0.20, 0.03), splats(722, 12, 0.07, 0.10))
     rng = np.random.default_rng(723)
     for _ in range(9):
         x, y0, l, w = 0.5 + rng.normal() * 0.13, 0.5 + rng.normal() * 0.07, 0.12 + rng.random() * 0.3, 0.003 + rng.random() * 0.004
         drops = np.maximum(drops, (1 - step(w * 0.6, w, np.abs(X - x - 0.004 * np.sin(Y * 40)))) * step(y0, y0 + 0.01, Y) * (1 - step(y0 + l, y0 + l + 0.01, Y)))
-    decal("splat", blood, drops, 0.4, 724)
+    blood_decal("splat", blood, drops, 0.4, 724)
 
     # Manos: palma y cinco dedos, una de ellas resbalando.
     img = Image.new("L", (N, N), 0)
@@ -759,10 +999,11 @@ def decals():
             if slide:
                 x, y = at(ex, ey)
                 g.line([(x, y), (x + s * 0.1, y + s * slide * (1 + 0.2 * i))], fill=120, width=int(s * 0.10))
-    hand(300, 420, 190, -14, 0, 1)
-    hand(690, 360, 190, 10, 2.1, -1)
-    m = np.asarray(img.filter(ImageFilter.GaussianBlur(3))).astype(float) / 255
-    decal("hands", (0.19, 0.02, 0.014), m * step(0.30, 0.52, noise(60, 731, 3) * 0.6 + noise(12, 732, 4) * 0.5), 0.2, 733)
+    k = N / 1024
+    hand(300 * k, 420 * k, 190 * k, -14, 0, 1)
+    hand(690 * k, 360 * k, 190 * k, 10, 2.1, -1)
+    m = np.asarray(img.filter(ImageFilter.GaussianBlur(3 * k))).astype(float) / 255
+    blood_decal("hands", (0.19, 0.02, 0.014), m * step(0.30, 0.52, noise(60, 731, 3) * 0.6 + noise(12, 732, 4) * 0.5), 0.2, 733)
 
     claw = np.zeros((N, N))
     for i, (x0, w) in enumerate([(0.24, 0.012), (0.40, 0.017), (0.56, 0.016), (0.71, 0.011)]):
@@ -773,7 +1014,7 @@ def decals():
 
     r = np.hypot(X - 0.5, Y - 0.5) * 2
     soft = np.clip(1 - r, 0, 1) ** 2.8
-    Image.fromarray((np.dstack([np.ones((N, N, 3)), soft]) * 255).astype(np.uint8), "RGBA").resize((64, 64), Image.LANCZOS).save(f"{ROOT}/decal_dust.png", optimize=True)
+    Image.fromarray((np.dstack([np.ones((N, N, 3)), soft]) * 255).astype(np.uint8), "RGBA").resize((64, 64), Image.LANCZOS).save(f"{ROOT}/decal_dust.png", optimize=N <= 1024)
 
 
 # ---------------- Dibujos a cera de los pacientes ----------------
@@ -817,15 +1058,15 @@ def drawings():
 
     def sheet(name, seed, draw_fn, lines):
         rng = np.random.default_rng(seed)
-        img = Image.new("RGB", (512, 640), (206, 200, 180))
-        d = ImageDraw.Draw(img)
+        img = Image.new("RGB", (512 * Big.S, 640 * Big.S), (206, 200, 180))
+        d = Big(img)
         draw_fn(d, rng)
         for i, (text, y, size) in enumerate(lines):
             x = 40
             for ch in text:  # letra temblona
                 d.text((x, y + rng.normal() * 5), ch, font=font(int(size * (0.9 + rng.random() * 0.2)), False), fill=(34, 40, 96))
                 x += d.textlength(ch, font=font(size, False)) + 3
-        wear(img, seed, 0.5).save(f"{ROOT}/poster_{name}.png", optimize=True)
+        wear(img, seed, 0.5).save(f"{ROOT}/poster_{name}.png", optimize=N <= 1024)
 
     def hands(d, rng):
         friend(d, rng, 310, 560, 430)
@@ -852,11 +1093,15 @@ def drawings():
 
 if __name__ == "__main__":
     os.makedirs(ROOT, exist_ok=True)
+    at_size(2048, sharp=True)  # lo que se mira de cerca y ocupa media pantalla
     floor_tile()
-    tile_wet()
     concrete("concrete_floor", (0.40, 0.40, 0.39), 100)
     concrete("concrete_wall", (0.46, 0.46, 0.44), 120, (2, 2))
     wall_lab()
+    decals()
+    at_size(1024)
+    tile_wet()
+    cardboard()
     ceiling()
     metal_painted()
     metal_corrugated()
@@ -877,8 +1122,8 @@ if __name__ == "__main__":
     guest_hand()
     guest_eye()
     guest_tooth()
-    decals()
     drawings()
+    west_wing()
     A, B, R = (176, 138, 62), (92, 148, 150), (176, 74, 58)
     sign("entrada", "A", "ENTRADA", B)
     sign("pasillo", "B", "PASILLO CENTRAL", B)

@@ -28,6 +28,21 @@ namespace SomethingWaits.World
             ("trepador", "The Crawler"), ("residente", "The Dweller"), ("cabrio", "The Ram"),
         };
 
+        /// <summary>
+        /// Hasta cuántos metros ve cada una la luz que se escapa de un escondite (0 = no la ve). Es lo que lee el aviso del jugador;
+        /// manda <c>CreatureDefinition.LeakedLightDistance</c> y una prueba comprueba que coinciden.
+        /// </summary>
+        public static readonly (string Id, float Metres)[] HiddenLightReach =
+        {
+            ("rastreador", 9f), ("huesped", 9f), ("observador", 9f), ("cabrio", 9f), ("residente", 6f), ("trepador", 0f),
+        };
+
+        public static string CreatureName(string id)
+        {
+            foreach (var c in Creatures) if (Same(c.Id, id)) return c.Name;
+            return id;
+        }
+
         private static readonly List<string> chosen = new();
 
         public static MatchDifficulty Difficulty { get; set; } = MatchDifficulty.Normal;

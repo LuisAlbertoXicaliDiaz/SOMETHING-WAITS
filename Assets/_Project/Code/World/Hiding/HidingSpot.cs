@@ -31,7 +31,7 @@ namespace SomethingWaits.World
     {
         public const ulong Nobody = ulong.MaxValue;
         /// <summary>Lo que se tarda en entrar o salir (prototipo).</summary>
-        public const float MoveSeconds = 0.95f;
+        public const float MoveSeconds = 1.15f;
         public const float DragSeconds = 0.28f;
 
         [SerializeField] private HidingKind kind;
@@ -48,6 +48,7 @@ namespace SomethingWaits.World
         private float lidClock = float.PositiveInfinity;
         private Quaternion lidClosed;
         private bool shutLater;
+        private float ajar;
 
         private static readonly List<HidingSpot> Spots = new();
         public static IReadOnlyList<HidingSpot> All => Spots;
@@ -113,6 +114,7 @@ namespace SomethingWaits.World
         private void OnOccupant(ulong previous, ulong current)
         {
             lidClock = 0f;
+            namedFor = Nobody;
             shutLater = kind != HidingKind.Bed;
             PlaySound(kind == HidingKind.Bed ? ProceduralSounds.Footstep(2) : ProceduralSounds.Hatch, 0.35f);
         }
@@ -126,10 +128,13 @@ namespace SomethingWaits.World
         /// <summary>Se abre, deja pasar y se cierra. Cada equipo lo anima a partir del ocupante replicado.</summary>
         private void AnimateLid()
         {
-            if (lidClock > MoveSeconds + 0.5f) return;
+            // Con alguien dentro no cierra del todo: por ahí lo ven sus compañeros. En su propia pantalla sí, o taparía la vista.
+            float wanted = IsSpawned && IsOccupied && occupant.Value != NetworkManager.LocalClientId ? (kind == HidingKind.Locker ? 0.10f : 0.16f) : 0f;
+            if (lidClock > MoveSeconds + 0.5f && ajar == wanted) return;
+            ajar = Mathf.MoveTowards(ajar, wanted, Time.deltaTime * 0.5f);
             lidClock += Time.deltaTime;
             float open = Mathf.SmoothStep(0f, 1f, lidClock / 0.26f) * (1f - Mathf.SmoothStep(0f, 1f, (lidClock - MoveSeconds * 0.72f) / 0.34f));
-            if (lid != null) lid.localRotation = lidClosed * Quaternion.Euler(lidOpen * open);
+            if (lid != null) lid.localRotation = lidClosed * Quaternion.Euler(lidOpen * Mathf.Max(open, ajar));
             if (!shutLater || lidClock < MoveSeconds) return;
             shutLater = false;
             PlaySound(ProceduralSounds.Click, 0.25f);
@@ -139,13 +144,29 @@ namespace SomethingWaits.World
         {
             bool mine = IsOccupied && occupant.Value == NetworkManager.LocalClientId;
             if (mine) return "Salir";
-            if (IsOccupied) return "Ocupado";
+            if (IsOccupied) return OccupiedPrompt();
             return kind switch
             {
                 HidingKind.Locker => "Esconderse en la taquilla",
                 HidingKind.Bin => "Esconderse en el contenedor",
                 _ => "Esconderse debajo",
             };
+        }
+
+        private ulong namedFor = Nobody;
+        private string occupiedText;
+
+        private string OccupiedPrompt()
+        {
+            if (namedFor == occupant.Value) return occupiedText;
+            occupiedText = "Ocupado";
+            foreach (var body in PreyRegistry.All)
+                if (body is NetworkBehaviour net && net.OwnerClientId == occupant.Value && net.TryGetComponent(out IPlayerDisplayName who) && !string.IsNullOrEmpty(who.DisplayName))
+                {
+                    occupiedText = $"Aquí se esconde {who.DisplayName}";
+                    namedFor = occupant.Value;
+                }
+            return occupiedText;
         }
 
         protected override InteractionResult ServerCanInteract(ulong clientId)

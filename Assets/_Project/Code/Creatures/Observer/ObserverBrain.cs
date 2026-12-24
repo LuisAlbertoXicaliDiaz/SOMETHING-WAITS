@@ -5,7 +5,8 @@ namespace SomethingWaits.Creatures.Observer
 {
     /// <summary>
     /// Observador: elige a alguien desde lejos y se acerca solo cuando nadie lo mira. Si lo miran, no mueve ni un dedo;
-    /// si lo alumbran de cerca el tiempo suficiente, huye; si lo vigilan sin luz, acaba ahogando las lámparas.
+    /// si lo alumbran de cerca el tiempo suficiente, huye. Mirarlo sin luz solo lo detiene un momento: luego ahoga las lámparas
+    /// y viene de frente (usuario, 2026-12-23: quedarse sin linterna tiene que ser peligroso).
     /// Siempre va andando: no se teletransporta ni usa conductos, y los últimos metros los hace despacio.
     /// </summary>
     public sealed class ObserverBrain : CreatureBrain
@@ -15,7 +16,8 @@ namespace SomethingWaits.Creatures.Observer
         private readonly System.Random random;
         private readonly float[] lastVisit;
 
-        private float clock, hunger, held, burn, released, pause, nextSmother, veiledUntil = -1f, flankUntil = -1f;
+        private float clock, hunger, held, burn, released, pause, nextSmother, veiledUntil = -1f, flankUntil = -1f, unlit;
+        private bool bold; // ya no le importa que lo miren: solo lo para una luz
         private int roamIndex = -1, banished;
         private bool hasPrey;
         private Vector3 lastSeenAt;
@@ -37,6 +39,8 @@ namespace SomethingWaits.Creatures.Observer
         public override bool IsVeiled => clock < veiledUntil;
         /// <summary>Cuánto le falta para huir de la luz, 0–1 (depuración y pruebas).</summary>
         public float Burn01 => Mathf.Clamp01(burn / BurnLimit);
+        /// <summary>Lo han mirado a oscuras demasiado tiempo: viene aunque lo miren.</summary>
+        public bool IsBold => bold;
         /// <summary>Veces que lo han echado con luz.</summary>
         public int Banished => banished;
         private float BurnLimit => d.BurnSeconds * (1f + d.BurnResistance * banished);
@@ -54,8 +58,15 @@ namespace SomethingWaits.Creatures.Observer
             if (hasPrey && State != CreatureState.Retreat) hunger = Mathf.Min(1f, hunger + dt / d.HungerSeconds);
             if (State != CreatureState.Frozen) burn = Mathf.Max(0f, burn - dt * 0.4f);
 
-            // Huyendo ya no disimula. En cualquier otro momento, una mirada lo clava.
-            if (p.Observed && State is not (CreatureState.Frozen or CreatureState.Retreat or CreatureState.Recover))
+            if (p.InLight)
+            {
+                bold = false;
+                unlit = 0f;
+            }
+            else if (!p.Observed && !bold) unlit = Mathf.Max(0f, unlit - dt * 0.5f);
+
+            // Huyendo ya no disimula. En cualquier otro momento, una mirada lo clava, salvo que ya haya perdido el miedo a que lo miren sin luz.
+            if (p.Observed && !bold && State is not (CreatureState.Frozen or CreatureState.Retreat or CreatureState.Recover))
             {
                 Freeze();
                 return;
@@ -64,7 +75,10 @@ namespace SomethingWaits.Creatures.Observer
             switch (State)
             {
                 case CreatureState.Frozen: ThinkFrozen(dt, p); break;
-                case CreatureState.Roam: ThinkRoam(dt, p); break;
+                case CreatureState.Roam:
+                    if (!p.Observed) bold = false;
+                    ThinkRoam(dt, p);
+                    break;
                 case CreatureState.Investigate:
                     if (Notices(p)) break;
                     if (p.Heard) Goal = p.NoisePosition;
@@ -112,12 +126,9 @@ namespace SomethingWaits.Creatures.Observer
                     Flee(p.Self, "no aguanta la luz", true);
                     return;
                 }
-                // Vigilarlo a oscuras no basta: pierde la paciencia y se lleva la luz.
-                if (held < d.PatienceSeconds || clock < nextSmother || p.InLight) return;
-                held = 0f;
-                nextSmother = clock + d.SmotherCooldown;
-                veiledUntil = clock + d.SmotherSeconds;
-                Do(CreatureAction.Smother);
+                if (p.InLight) return;
+                unlit += dt;
+                if (unlit >= d.PatienceSeconds) Embolden(p);
                 return;
             }
             released += dt;
@@ -133,6 +144,34 @@ namespace SomethingWaits.Creatures.Observer
             }
             else Roam(p, "ya no la miran");
         }
+
+        /// <summary>Vigilarlo a oscuras no basta: pierde la paciencia, se lleva las luces si puede y viene de frente. Siempre avisa antes.</summary>
+        private void Embolden(in Percepts p)
+        {
+            bold = true;
+            held = 0f;
+            if (clock >= nextSmother)
+            {
+                nextSmother = clock + d.SmotherCooldown;
+                veiledUntil = clock + d.SmotherSeconds;
+                Do(CreatureAction.Smother);
+            }
+            else Do(CreatureAction.Coil);
+            // Si no la había visto, se guía por la mirada; si quien mira está escondido, sigue a lo suyo.
+            if (p.SeesPrey) lastSeenAt = p.PreyPosition;
+            else if (p.ObserverPosition.HasValue) lastSeenAt = p.ObserverPosition.Value;
+            else if (!hasPrey)
+            {
+                Roam(p, "la miran a oscuras y no sabe quién");
+                return;
+            }
+            hasPrey = true;
+            Approach("la miran sin luz: ya no le importa");
+            Speed = d.DarkSpeed;
+        }
+
+        /// <summary>Si la están mirando mientras viene, no corre: que dé tiempo a encender algo o a irse.</summary>
+        private float Pace(in Percepts p, float speed) => bold && p.Observed ? Mathf.Min(speed, d.DarkSpeed) : speed;
 
         // ---------------- Estados ----------------
 
@@ -178,9 +217,10 @@ namespace SomethingWaits.Creatures.Observer
             if (p.SeesPrey)
             {
                 Goal = p.PreyPosition;
-                Speed = p.PreyDistance < d.CloseDistance ? d.CloseSpeed : Mathf.Lerp(d.ApproachSpeed.x, d.ApproachSpeed.y, hunger);
+                Speed = Pace(p, p.PreyDistance < d.CloseDistance ? d.CloseSpeed : Mathf.Lerp(d.ApproachSpeed.x, d.ApproachSpeed.y, hunger));
                 if (p.PreyDistance > d.AttackDistance) return;
-                Enter(CreatureState.Attack, "a su alcance y sin que la miren");
+                TargetId = p.PreyId;
+                Enter(CreatureState.Attack, bold ? "a su alcance y sin luz que la pare" : "a su alcance y sin que la miren");
                 Facing = p.PreyPosition;
                 Speed = 0f;
                 Do(CreatureAction.WindUp);
@@ -188,7 +228,7 @@ namespace SomethingWaits.Creatures.Observer
             }
             Goal = p.Heard ? p.NoisePosition : lastSeenAt;
             if (p.Heard) lastSeenAt = p.NoisePosition;
-            Speed = Mathf.Lerp(d.ApproachSpeed.x, d.ApproachSpeed.y, hunger);
+            Speed = Pace(p, Mathf.Lerp(d.ApproachSpeed.x, d.ApproachSpeed.y, hunger));
             if (!p.Arrived || SecondsInState <= 0.5f) return;
             if (Patterns.Choose(p.Self, 0f, out var where) is HuntTactic.CutOff or HuntTactic.Ambush)
             {
@@ -271,7 +311,8 @@ namespace SomethingWaits.Creatures.Observer
             // Lejos, y sin pasar por delante de quien la echa.
             Vector3 threat = hasPrey ? lastSeenAt - from : Vector3.zero;
             hasPrey = false;
-            hunger = burn = held = 0f;
+            hunger = burn = held = unlit = 0f;
+            bold = false;
             Facing = null;
             Goal = from;
             float far = float.NegativeInfinity;
@@ -290,6 +331,7 @@ namespace SomethingWaits.Creatures.Observer
         {
             Enter(CreatureState.Roam, reason);
             hasPrey = false;
+            unlit = 0f;
             Facing = null;
             hunger *= 0.5f;
             pause = Mathf.Lerp(d.RoamPause.x, d.RoamPause.y, (float)random.NextDouble());

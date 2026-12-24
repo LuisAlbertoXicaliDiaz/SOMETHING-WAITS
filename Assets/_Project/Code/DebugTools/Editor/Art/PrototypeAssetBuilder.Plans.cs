@@ -15,6 +15,7 @@ namespace SomethingWaits.DebugTools.Editor
             FloorPlan(m, "Taller", "Taller", false, V(12.16f, 1.6f, -16.9f), Vector3.right);
             FloorPlan(m, "Recepcion", "Recepción", true, U(13.7f, 1.6f, -14.16f), Vector3.back);
             FloorPlan(m, "CruceEste", "Cruce este", true, U(23.7f, 1.6f, 2.84f), Vector3.back);
+            FloorPlan(m, "AlaOeste", "Ala oeste", true, U(WestHallX1 - 0.16f, 1.6f, -0.6f), Vector3.left);
             FloorPlan(m, "Muelle", "Muelle de carga", false, V(DockX0 + 0.16f, 1.6f, -5.5f), Vector3.right);
             FloorPlan(m, "Bioterio", "Bioterio", false, V(VivX0 + 0.16f, 1.6f, 36.5f), Vector3.right);
             FloorPlan(m, "Sotano", "Sótano inundado", false, B(-9.5f, 1.6f, -23.84f), Vector3.forward, basement: true);
@@ -26,7 +27,7 @@ namespace SomethingWaits.DebugTools.Editor
         private static void FloorPlan(PropMesh m, string id, string label, bool upper, Vector3 position, Vector3 normal, bool basement = false)
         {
             const float width = 0.96f, height = 1.2f;
-            // Límites de cada planta en floor_plans(): sótano x -22…32, z -26…14; baja x -27…67, z -33…64; alta x -27…43, z -25…23.
+            // Límites de cada planta en floor_plans(): sótano x -22…32, z -26…14; baja x -27…67, z -33…64; alta x -27…43, z -27…25.
             Vector2 center = basement ? new Vector2(5f, -6f) : upper ? new Vector2(8f, -1f) : new Vector2(20f, 15.5f);
             float metres = (basement ? Mathf.Min(944f / 54f, 960f / 40f) : upper ? 944f / 70f : Mathf.Min(944f / 94f, 960f / 97f)) * width / 1024f;
             string texName = basement ? "plan_sotano" : upper ? "plan_alta" : "plan_baja";

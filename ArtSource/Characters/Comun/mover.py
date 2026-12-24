@@ -163,9 +163,10 @@ GAITS = {
     "Andar": dict(v=1.5, L=1.45, duty=.61, lift=1., foot=[(0, 20), (.07, 2), (.13, 0), (.38, 0), (.48, -14), (.61, -56), (.70, -50), (.82, -8), (.92, 16)],
         hip=[(0, 27), (.12, 21), (.30, 3), (.50, -11), (.62, -1), (.75, 22), (.86, 30), (.94, 29)], knee=[(0, 6), (.13, 17), (.28, 10), (.42, 6), (.52, 16), (.62, 42), (.72, 62), (.82, 46), (.92, 12)],
         bob=.025, peak=.31, lean=3.5, pelvis=(8, 5.2, 1.8), side=.028, chest=9, arm=(24, -3), elbow=(23, 14), inn=9, press=1., drop=.008, nod=2.0),
-    "Ligero": dict(v=3.2, L=2.22, duty=.44, lift=1., foot=[(0, 12), (.06, 1), (.10, 0), (.23, 0), (.32, -18), (.44, -58), (.54, -72), (.70, -34), (.84, 2), (.94, 14)],
-        hip=[(0, 32), (.12, 25), (.25, 5), (.42, -13), (.52, -4), (.68, 28), (.80, 41), (.91, 37)], knee=[(0, 14), (.12, 33), (.22, 30), (.38, 16), (.48, 32), (.62, 78), (.72, 74), (.86, 30), (.95, 11)],
-        bob=.038, peak=.47, lean=8, pelvis=(10, 5.4, 2.6), side=.018, chest=14, arm=(35, -6), elbow=(72, 20), inn=21, press=.6, drop=.014, nod=2.8),
+    # La marcha normal del juego: paso largo y vivo, talón primero, rodilla casi recta al pisar y brazos sueltos (no de corredor).
+    "Deprisa": dict(v=3.2, L=2.02, duty=.50, lift=1., foot=[(0, 21), (.06, 4), (.11, 0), (.29, 0), (.39, -16), (.50, -57), (.60, -55), (.76, -12), (.89, 15)],
+        hip=[(0, 33), (.12, 25), (.27, 4), (.42, -14), (.52, -9), (.66, 21), (.80, 36), (.91, 36)], knee=[(0, 6), (.11, 20), (.23, 13), (.34, 9), (.43, 20), (.53, 46), (.64, 66), (.76, 48), (.90, 10)],
+        bob=.026, peak=.27, lean=5, pelvis=(12, 5.0, 2.0), side=.022, chest=12, arm=(29, -2), elbow=(34, 17), inn=11, press=.8, drop=.010, nod=2.0),
     "Correr": dict(v=5.2, L=3.25, duty=.33, lift=1., foot=[(0, 7), (.05, 0), (.08, 0), (.16, 0), (.24, -20), (.33, -60), (.45, -88), (.62, -58), (.80, -6), (.93, 10)],
         hip=[(0, 37), (.10, 28), (.20, 6), (.34, -18), (.44, -8), (.62, 38), (.75, 56), (.88, 48)], knee=[(0, 18), (.10, 38), (.18, 36), (.32, 18), (.42, 46), (.56, 104), (.66, 98), (.82, 44), (.94, 15)],
         bob=.050, peak=.415, lean=14, pelvis=(14, 6.4, 3.4), side=.012, chest=21, arm=(50, -8), elbow=(90, 24), inn=26, press=.5, drop=.020, nod=3.6),
@@ -211,12 +212,13 @@ def feet_of(rig, g, crouched):
 
 
 def gait(rig, who, name):
+    """Un paso completo hacia delante. De lado y en diagonal el juego usa estos mismos pasos y gira la cadera hacia donde se va."""
     g = dict(GAITS[name]); low = name == "Agachado"; duty = g["duty"]
     if not low: g["hipf"] = spline([a for a, _ in g["hip"]], [b for _, b in g["hip"]], 1.); g["kneef"] = spline([a for a, _ in g["knee"]], [b for _, b in g["knee"]], 1.)
     leg = sum(rig.leg_len); joint = rig.at["LeftUpperLeg"] - rig.at["Hips"]; lane = abs(rig.at["LeftFoot"].x)
     g["height"] = rig.ankle + leg * .95
     ankle, pitch = feet_of(rig, g, low); yaw_a, list_a, tilt_a = g["pelvis"]; list_a *= who.sway
-    width = lane + (.035 if low else (-.030 if name == "Andar" else -.045 if name == "Ligero" else -.055)) + who.wide * .3
+    width = lane + (.035 if low else (-.030 if name == "Andar" else -.045 if name == "Deprisa" else -.055)) + who.wide * .3
     def pelvis(p):
         c, s = math.cos(2 * math.pi * p), math.sin(2 * math.pi * p)
         yaw = -yaw_a * math.cos(2 * math.pi * (p - .02))        # al pisar con la izquierda, la cadera izquierda va por delante
@@ -262,35 +264,6 @@ def gait(rig, who, name):
             amp, mid = g["arm"]; amp *= who.swing; w = -math.cos(2 * math.pi * (q - .03)); lag = -math.cos(2 * math.pi * (q - .09)); late = -math.cos(2 * math.pi * (q - .15))
             flex = mid + amp * w + 2.5 * math.cos(4 * math.pi * (q - .1)); el, ea = g["elbow"]
             o.swing_arm(side, flex + (18 if low else 0), who.out * (.85 if not low else 1.1), el + ea * lag + (who.bend - 17), g["inn"] * (.7 + .3 * lag), 6 - 9 * late, 8)
-        return o
-    return pose
-
-
-LATERAL = dict(v=3.2, L=1.05, duty=.38, wide=.155)
-
-
-def sidestep(rig, who):
-    """Paso lateral hacia su derecha: el pie de delante abre, el otro cierra sin llegar a cruzarse. Peso bajo y tronco hacia donde va."""
-    L, D, C = LATERAL["L"], LATERAL["duty"], LATERAL["wide"]; leg = sum(rig.leg_len); half = L * D / 2; start = {"Left": .10, "Right": .34}
-    def foot(side, p):
-        s = 1 if side == "Left" else -1; q = (p - start[side]) % 1.; mid = s * (abs(rig.at["LeftFoot"].x) * .55 + C)
-        if q <= D: k = q / D; return mid - half + L * q, 0., (-24 * ease((k - .55) / .45) if side == "Left" else -10 * ease((k - .6) / .4)), True      # va hacia -X: el suelo corre hacia +X
-        t = (q - D) / (1 - D); T = 1 - D; x = hermite(mid + half, L * .8, mid - half, L * .8, T, q - D); air = math.sin(math.pi * t); return x, .075 * air ** 1.3, (-24 if side == "Left" else -10) * (1 - ease(t / .6)) + 5 * air, False
-    def body(p, z):
-        o = Pose(rig); w = 2 * math.pi * p; o.hips = Vector((-.02 + .018 * math.cos(w - .6), rig.at["Hips"].y, z + .020 * math.cos(2 * math.pi * (p - .02))))
-        o.q["Hips"] = turn(5, -14 + 3 * math.sin(w), -3 + 2.5 * math.cos(w)); o.q["Spine"] = turn(7, -9 + 1.5 * math.sin(w), -4); o.q["Chest"] = turn(8, -4 - 3 * math.sin(w), -4 - 1.5 * math.cos(w)); o.q["Neck"] = turn(4, -2, -1.5); o.q["Head"] = turn(0, 0, who.tilt * .5); return o
-    base = 9.
-    for i in range(120):
-        o = body(i / 120, 0.)
-        for side in ("Left", "Right"):
-            x, up, toe, down = foot(side, i / 120)
-            if down: r = o.pos(side + "UpperLeg"); base = min(base, rig.ankle + math.sqrt((leg * .975) ** 2 - (x - r.x) ** 2) - r.z)
-    def pose(p):
-        o = body(p, base); w = 2 * math.pi * p
-        for s, side in ((1, "Left"), (-1, "Right")):
-            x, up, toe, down = foot(side, p); q = R(X, -toe); off = -(q @ rig.ball) if toe < 0 else -rig.ball
-            o.foot(side, Vector((x, rig.at["LeftFoot"].y + off.y + rig.ball.y, off.z + up)), toe, -8 + s * 6, Vector((s * .22 - .05, -1, 0)))
-            o.swing_arm(side, 4 + 7 * math.sin(w + (0 if s > 0 else 2.4)), who.out + 7 + 5 * math.cos(w - .5), 48 + 7 * math.cos(w - .9), 14, 2, 8)
         return o
     return pose
 
@@ -469,7 +442,6 @@ def clips(rig, who):
     out = {}
     T = 16.; f = idle(rig, who, T); out["Reposo"] = (T, 10, 1, 0, 1, f)
     for n, g in GAITS.items(): t = g["L"] / g["v"]; f = gait(rig, who, n); out[n] = (t, 30 / t, 1, g["L"], g["duty"], lambda s, f=f, t=t: f(s / t))
-    t = LATERAL["L"] / LATERAL["v"]; f = sidestep(rig, who); out["Lateral"] = (t, 30 / t, 1, LATERAL["L"], LATERAL["duty"], lambda s, f=f, t=t: f(s / t))
     T = 8.; out["AgachadoQuieto"] = (T, 10, 1, 0, 1, crouched(rig, who, T))
     f = crawl(rig, who, False); out["Arrastrarse"] = (1.4, 24, 1, 1., 1, lambda s, f=f: f(s / 1.4))
     f2 = crawl(rig, who, True); out["Caido"] = (3., 12, 1, 0, 1, lambda s: f2(s / 3.))

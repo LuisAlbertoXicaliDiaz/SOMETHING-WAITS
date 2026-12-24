@@ -80,6 +80,10 @@ namespace SomethingWaits.DebugTools.Editor
             new ContainerSpec("Armario_Recepcion", Furniture.LowCabinet, LockBy.None, "Recepcion", U(19.5f, -23.4f)),
             new ContainerSpec("Vitrina_Quirofano", Furniture.Reagents, LockBy.None, "Quirofano", U(29.5f, -18.0f)),
             new ContainerSpec("Taquilla_Deposito", Furniture.Locker, LockBy.None, "Deposito", U(6.6f, -12.0f)),
+            new ContainerSpec("Armario_Celdas", Furniture.LowCabinet, LockBy.None, "Celdas", U(-4.5f, -5.0f)),
+            new ContainerSpec("Taquilla_Terapia_Pacientes", Furniture.Locker, LockBy.None, "Terapia", U(-4.4f, -14.0f)),
+            new ContainerSpec("Vitrina_Terapia", Furniture.Reagents, LockBy.Blue, "Terapia", U(-18.6f, -11.0f)),
+            new ContainerSpec("Armario_Archivo_Medico", Furniture.LowCabinet, LockBy.None, "ArchivoMedico", U(-0.5f, -16.4f)),
             new ContainerSpec("Taquilla_Observacion", Furniture.Locker, LockBy.None, "Observacion", U(17.5f, 8.0f)),
             new ContainerSpec("Cuadro_Subestacion", Furniture.Panel, LockBy.Yellow, "Subestacion", U(-3.6f, 8.0f)),
             new ContainerSpec("Nevera_Muestras", Furniture.Fridge, LockBy.None, "Muestras", U(30.5f, -10.0f)),
@@ -143,6 +147,7 @@ namespace SomethingWaits.DebugTools.Editor
             var zones = LabScatterZones().ToDictionary(z => z.Name);
             var doors = Object.FindObjectsByType<NetworkDoor>().Select(d => Bounds(d.gameObject).center).ToList();
             var hides = Object.FindObjectsByType<HidingSpot>().Select(h => h.transform.position).ToList();
+            hides.AddRange(UpperDuctMouths);
             hides.AddRange(vents); // las salidas de los conductos, despejadas: por ahí entra y sale la criatura
             var notes = Object.FindObjectsByType<Transform>().Where(t => t.name.StartsWith("Nota_")).Select(t => t.position).ToList();
             var reservedBodies = HorrorProps.ReservedBodies;
@@ -423,7 +428,7 @@ namespace SomethingWaits.DebugTools.Editor
                 }
                 default: // Caja de carga: la tapa se levanta
                 {
-                    var mat = spec.Lock == LockBy.Crowbar ? M.Cardboard : M.MetalTeal;
+                    var mat = spec.Lock == LockBy.Crowbar ? M.CratePanel : M.MetalTeal;
                     Carcass(mat, shelf: false);
                     body.Box(M.MetalBare, V(0f, h * 0.5f, d * 0.5f - 0.01f), V(w, 0.06f, 0.02f), 0.004f);
                     // La de la caja cerrada no tiene techo propio: lo hace la tapa.
@@ -444,7 +449,7 @@ namespace SomethingWaits.DebugTools.Editor
             {
                 // Sin techo: quitar el de la carcasa (la tapa cierra).
                 body = new PropMesh();
-                var mat = spec.Lock == LockBy.Crowbar ? M.Cardboard : M.MetalTeal;
+                var mat = spec.Lock == LockBy.Crowbar ? M.CratePanel : M.MetalTeal;
                 body.Solid(mat, V(0f, t * 0.5f, 0f), V(w, t, d), 0.006f);
                 foreach (float s in new[] { -1f, 1f })
                 {
@@ -453,8 +458,22 @@ namespace SomethingWaits.DebugTools.Editor
                     body.Box(M.MetalBare, V(s * (w * 0.5f + 0.005f), h * 0.5f, 0f), V(0.012f, h, 0.06f), 0.003f);
                 }
                 if (spec.Lock == LockBy.Crowbar)
+                {
                     foreach (float s in new[] { -0.3f, 0.3f }) // tablas clavadas por encima
-                        leaf.Box(M.Cardboard, V(s * w, 0.06f, d * 0.5f), V(0.12f, 0.04f, d + 0.06f), 0.006f);
+                    {
+                        leaf.Box(M.WoodWorn, V(s * w, 0.06f, d * 0.5f), V(0.12f, 0.04f, d + 0.06f), 0.006f);
+                        foreach (float nz in new[] { 0.05f, d - 0.05f })
+                            foreach (float nx in new[] { -0.03f, 0.03f })
+                                leaf.Cylinder(M.MetalRust, V(s * w + nx, 0.079f, nz), V(s * w + nx, 0.084f, nz), 0.007f, 8);
+                    }
+                    // Listones de refuerzo en las esquinas y arriba y abajo, como las cajas de carga del decorado.
+                    foreach (float sx in new[] { -1f, 1f })
+                        foreach (float sz in new[] { -1f, 1f })
+                            body.Box(M.WoodWorn, V(sx * (w * 0.5f - 0.03f), h * 0.5f, sz * (d * 0.5f + 0.004f)), V(0.07f, h, 0.022f), 0.004f);
+                    foreach (float sz in new[] { -1f, 1f })
+                        foreach (float y in new[] { 0.035f, h - 0.035f })
+                            body.Box(M.WoodWorn, V(0f, y, sz * (d * 0.5f + 0.003f)), V(w - 0.13f, 0.06f, 0.018f), 0.004f);
+                }
             }
 
             // Lector de color, cadena o candado: lo que lo cierra se ve.

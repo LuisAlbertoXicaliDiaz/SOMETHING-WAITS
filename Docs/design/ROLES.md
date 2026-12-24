@@ -1,29 +1,34 @@
 # Roles — SOMETHING WAITS
 
 > Sistema **híbrido** (aprobado): los roles dan ventajas, no exclusividad. Ningún rol es obligatorio; la partida es viable aunque falten roles.
-> Valores iniciales: propuestas sujetas a balance. Decisiones oficiales en [`../DECISIONS.md`](../DECISIONS.md).
+> Encargados por el usuario el 2026-12-23 («diseña e implementa los roles con sus habilidades») e **implementados en local; falta que los pruebe**.
+> Todas las cifras están en `Data/Players/RoleSettings.asset` y son de prototipo. Decisiones oficiales en [`../DECISIONS.md`](../DECISIONS.md).
 
 ## Reglas
-- Técnico, Médico, Investigador y Explorador: **únicos por equipo** (inicialmente).
-- Comunicador y Logística: **repetibles**, sin efectos acumulativos abusivos.
+- El rol es el del personaje elegido en la sala previa. Como los personajes no se repiten, **cada rol es único por equipo** (antes: Comunicador y Logística repetibles).
+- Habilidad con **Q**, o **↑** de la cruceta. El host comprueba y aplica. Si no sirve de nada en ese momento, avisa y no se gasta.
+- No se usan caído, sedado ni escondido. Nada de la misión pide un rol.
 
-| Rol | Especialidad | Activa | Pasiva | Limitación |
+| Rol | Habilidad | Espera | Ventaja | Límite |
 |---|---|---|---|---|
-| **Técnico** | Reparación y sistemas eléctricos | Reparación rápida temporal | Repara más rápido | Menos inventario |
-| **Médico** | Curación y estabilización | Estabilizar rápido a un compañero | Más eficiencia con objetos médicos | Menos almacenamiento |
-| **Investigador** | Rastros y anomalías | Analizar rastros de la criatura | Detecta anomalías con más facilidad | Algunas herramientas hacen ruido |
-| **Explorador** | Reconocimiento y movilidad | Desplazamiento silencioso temporal | Recupera resistencia más rápido | Menos capacidad de carga |
-| **Comunicador** | Coordinación del equipo (orientación aprobada, D-11) | Pendiente | Pendiente | Pendiente |
-| **Logística** | Transporte y recursos | Punto temporal de suministros | Carga objetos pesados con menos penalización | Pierde velocidad si carga demasiado |
+| **Técnico** (Tomás) | Recarga de emergencia: +30 % a las linternas a menos de 6 m, la suya incluida | 90 s | Generadores: arrancan en la mitad de tiempo y con un 40 % menos de ruido | Sus pasos suenan un 15 % más |
+| **Médica** (Elena) | Estabilizar: un caído a menos de 14 m no se desangra durante 30 s | 60 s | Reanima un 40 % más rápido | Correr la cansa un 20 % antes |
+| **Investigador** (Héctor) | Analizar rastros a menos de 6 m: hace cuánto pasó algo y hacia dónde iba. Con dos pruebas a 12 m o más una de otra, dice a todo el equipo qué criatura es | 30 s | Nota si algo ha pasado por donde pisa hace menos de 20 s | El aparato hace ruido |
+| **Explorador** (Damián) | Pasos callados: 10 s con el 15 % del ruido, también corriendo | 50 s | Recupera el aliento un 60 % más rápido | Baja sin batería de repuesto |
+| **Comunicadora** (Valeria) | Llamada de posición: 12 s en los que todo el equipo ve dónde está cada uno. A solas: a cuántos metros está el generador parado más cercano | 45 s | Siempre ve a los compañeros a menos de 25 m | Gasta un 8 % de su linterna |
+| **Logística** (Mateo) | Suministros: deja una batería en el suelo, 2 por partida | 60 s | Baja con una batería de más | Con los huecos llenos va un 8 % más despacio |
+
+La historia de cada personaje («Leer historia», en la sala previa) está en `CharacterStories.cs`. Textos provisionales.
 
 ### Investigador e identidad de la criatura (aprobado, D-07)
 La identidad de la criatura es desconocida al inicio. El Investigador puede **identificarla reuniendo evidencias**.
 - **Aprobado (D-17):** la identificación requiere **dos evidencias independientes**.
-- **Pendiente:** evidencias definitivas, condiciones de aparición y herramientas.
+- **Primera versión (2026-12-23):** las pruebas son las huellas que deja la criatura al andar; duran 90 s.
+- **Pendiente:** si harán falta otras evidencias o herramientas.
 
 ### Comunicador (D-11)
 - **Aprobado:** su orientación es la **coordinación del equipo**. Se considerarán repetidores, señales de emergencia y gestión de comunicaciones.
-- **Pendiente:** habilidades definitivas, valores y limitaciones.
+- **Primera versión (2026-12-23):** llamada de posición (ver la tabla). Falta que el usuario la pruebe.
 - Restricciones que el diseño debe respetar:
   - El chat de voz por proximidad existe para **todos** los jugadores; no es exclusivo del Comunicador.
   - Ninguna criatura imita voces ni manipula las comunicaciones con voces falsas.

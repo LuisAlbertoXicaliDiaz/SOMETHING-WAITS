@@ -2,6 +2,9 @@ import sys,bpy,math
 from mathutils import Vector,Matrix
 n,out=sys.argv[-2:]; sc=bpy.context.scene; D=bpy.data.objects
 for o in D: o.hide_render = o.name not in ("Body_LOD0","Accent")
+me=D["Body_LOD0"].data
+for i,m in enumerate(me.materials):                       # los materiales «Cerca» están vacíos en Blender
+    if m.name.endswith("Cerca"): me.materials[i]=bpy.data.materials[m.name[:-5]]
 A=D["Armature"]; A.data.pose_position="POSE"
 def turn(bone,axis,deg):
     bpy.context.view_layer.update(); b=A.pose.bones[bone]; h=b.matrix.translation.copy(); b.matrix=Matrix.Translation(h)@Matrix.Rotation(math.radians(deg),4,axis)@Matrix.Translation(-h)@b.matrix

@@ -241,6 +241,8 @@ namespace SomethingWaits.DebugTools.Editor
                 ("Luz_Quirofano_2", "Quirofano"),
                 ("Luz_Deposito_2", "Deposito"),
                 ("Luz_Observacion_3", "Observacion"),
+                ("Luz_Terapia_3", "Terapia"),
+                ("Luz_Oeste_Pasillo_1", "PasilloOeste"),
             };
             var lightSlots = new System.Collections.Generic.List<NetworkMatchVariations.LightVariationSlot>();
             foreach (var (lampName, zone) in lightNames)
@@ -257,6 +259,7 @@ namespace SomethingWaits.DebugTools.Editor
                 "Bombas", "Archivo", "Muelle", "Bioterio", "Sotano", "Despacho", "Invernadero", "Criogenia",
                 "Recepcion", "Quirofano", "Deposito", "Nido", "Observacion", "Subestacion", "Muestras",
                 "Entreplanta", "Direccion", "OficinaMuelle", "CasetaEntreplanta",
+                "PasilloOeste", "Celdas", "Terapia", "ArchivoMedico",
             };
             var goalZones = new[] { "Direccion", "Generador" };
 
@@ -283,6 +286,11 @@ namespace SomethingWaits.DebugTools.Editor
                 Edge("Main_Despacho_Criogenia", "Despacho", "Criogenia", MissionAccessFlags.RedKeycard, main: true),
                 Edge("Main_Deposito_Observacion", "Deposito", "Observacion", MissionAccessFlags.RedKeycard, main: true),
                 Edge("Main_Observacion_Subestacion", "Observacion", "Subestacion", MissionAccessFlags.RedKeycard, main: true),
+                Edge("Main_Deposito_PasilloOeste", "Deposito", "PasilloOeste", main: true),
+                Edge("Main_PasilloOeste_Celdas", "PasilloOeste", "Celdas", main: true),
+                Edge("Main_PasilloOeste_Terapia", "PasilloOeste", "Terapia", main: true),
+                Edge("Main_PasilloOeste_ArchivoMedico", "PasilloOeste", "ArchivoMedico", main: true),
+                Edge("Main_PasilloOeste_Subestacion", "PasilloOeste", "Subestacion", MissionAccessFlags.RedKeycard, main: true),
                 Edge("Main_Nido_Muestras", "Nido", "Muestras", MissionAccessFlags.BlueKeycard, main: true),
                 Edge("Main_Nido_Direccion", "Nido", "Direccion", MissionAccessFlags.FinalZone, main: true),
                 Edge("Main_Muelle_OficinaMuelle", "Muelle", "OficinaMuelle", MissionAccessFlags.GreenKeycard, main: true),

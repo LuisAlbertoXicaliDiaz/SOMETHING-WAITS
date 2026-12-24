@@ -271,13 +271,14 @@ namespace SomethingWaits.DebugTools.Editor
         {
             const float w = 0.80f, h = 2.05f;
             float c = w * 0.5f;
-            m.Box(M.MetalTeal, V(c, h * 0.5f + 0.04f, 0f), V(w - 0.02f, h - 0.04f, 0.026f), 0.006f);
-            for (int k = 0; k < 7; k++)
-            {
-                m.Box(M.Rubber, V(c, 1.80f - k * 0.055f, -0.014f), V(0.46f, 0.022f, 0.006f), 0f);
-                m.Box(M.Rubber, V(c, 1.80f - k * 0.055f, 0.014f), V(0.46f, 0.022f, 0.006f), 0f);
-                m.Box(M.MetalTeal, V(c, 1.815f - k * 0.055f, -0.022f), V(0.48f, 0.014f, 0.022f), 0.003f, Quaternion.Euler(28f, 0f, 0f));
-            }
+            // Rendijas de verdad a la altura de la cara: por ellas se ve si hay alguien dentro.
+            const float low = 0.06f, high = 2.07f, from = 1.44f, to = 1.84f, open = 0.46f;
+            void Panel(float x, float y0, float y1, float wide) => m.Box(M.MetalTeal, V(x, (y0 + y1) * 0.5f, 0f), V(wide, y1 - y0, 0.026f), 0.004f);
+            Panel(c, low, from, w - 0.02f);
+            Panel(c, to, high, w - 0.02f);
+            float jamb = (w - 0.02f - open) * 0.5f;
+            foreach (float s in new[] { -1f, 1f }) Panel(c + s * (open + jamb) * 0.5f, from, to, jamb);
+            for (int k = 0; k < 7; k++) m.Box(M.MetalTeal, V(c, 1.812f - k * 0.0575f, -0.004f), V(open + 0.01f, 0.006f, 0.034f), 0.002f, Quaternion.Euler(30f, 0f, 0f));
             for (int k = 0; k < 4; k++) m.Box(M.Rubber, V(c, 0.42f - k * 0.05f, -0.014f), V(0.34f, 0.016f, 0.006f), 0f);
             m.Box(M.MetalYellow, V(c, 1.27f, -0.015f), V(w - 0.07f, 0.07f, 0.006f), 0f);
             m.Box(M.MetalYellow, V(c + 0.27f, 1.05f, -0.037f), V(0.035f, 0.20f, 0.035f), 0.008f);

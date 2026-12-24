@@ -235,6 +235,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return TeleportLocal(new Vector3(2.5f, 0.05f, -25.6f));
             entry.ServerTryInteract(LocalClientId);
             yield return TeleportLocal(new Vector3(0f, 0.05f, 2f));
+            player.GetComponent<PlayerFlashlight>().ServerUse(); // con luz avisa antes de perseguir
             var agent = Spawn(new Vector3(0f, 0f, -8f), 0f);
             float spawned = Time.time;
             yield return Until(() => agent.State == CreatureState.Alert, 5f, "Debe verlo");
@@ -250,6 +251,20 @@ namespace SomethingWaits.Tests.PlayMode
             yield return new WaitForSeconds(Vitals.Settings.ProtectedSeconds + 0.1f);
             Assert.IsTrue(Vitals.ServerHit(Vector3.zero));
             yield return Until(() => LabMission.Instance.Stage == MissionStage.Failed, 4f, "La segunda caída es la derrota");
+        }
+
+        /// <summary>Usuario, 2026-12-23: sin linterna también ataca. Se acerca callado y salta desde la oscuridad.</summary>
+        [UnityTest]
+        public IEnumerator WithoutATorchItCreepsUpAndPounces()
+        {
+            yield return WaitGrounded();
+            yield return TeleportLocal(new Vector3(0f, 0.05f, 2f));
+            var agent = Spawn(new Vector3(0f, 0f, -8f), 0f);
+            float spawned = Time.time;
+            yield return Until(() => agent.State == CreatureState.Stalk, 5f, "Se acerca callado. " + agent.Brain.Reason);
+            yield return Until(() => agent.State == CreatureState.Pounce, 8f, "Salta sin avisar con un chillido");
+            yield return Until(() => Vitals.IsDowned, 12f, "Si no te mueves, te alcanza");
+            Assert.Greater(Time.time - spawned, 2.5f, "Nunca sin margen de reacción");
         }
 
         [UnityTest]

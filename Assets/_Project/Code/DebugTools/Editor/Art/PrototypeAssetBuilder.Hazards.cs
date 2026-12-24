@@ -19,6 +19,7 @@ namespace SomethingWaits.DebugTools.Editor
             Debris(root, "Cristales_Criogenia", DebrisKind.Glass, new Vector3(-17.8f, 0f, 19.0f), new Vector2(0.9f, 0.8f), 3);
             Debris(root, "Cristales_Invernadero", DebrisKind.Glass, new Vector3(24.7f, 0f, 15.4f), new Vector2(0.75f, 1.1f), 4);
             Debris(root, "Cristales_Quirofano", DebrisKind.Glass, U(23.4f, -18.2f), new Vector2(1.0f, 0.9f), 5);
+            Debris(root, "Cristales_Terapia", DebrisKind.Glass, U(-14.3f, -11.2f), new Vector2(0.8f, 0.7f), 9);
             Debris(root, "Latas_Almacen", DebrisKind.Cans, new Vector3(5.4f, 0f, -7.6f), new Vector2(0.9f, 0.7f), 6);
             Debris(root, "Latas_Vestuarios", DebrisKind.Cans, new Vector3(-8.6f, 0f, -18.6f), new Vector2(0.8f, 0.7f), 7);
             Debris(root, "Latas_Nido", DebrisKind.Cans, U(24.4f, -7.4f), new Vector2(0.8f, 0.7f), 8);

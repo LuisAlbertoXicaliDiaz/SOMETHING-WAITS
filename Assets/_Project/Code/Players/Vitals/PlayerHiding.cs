@@ -5,12 +5,16 @@ using UnityEngine;
 namespace SomethingWaits.Players
 {
     /// <summary>
-    /// El jugador cuando está escondido: el host lo lleva dentro, se ve cómo entra y, al cerrarse la puerta, su cuerpo
-    /// deja de verse. La linterna se queda como la llevara. El estado vive en <see cref="HidingSpot"/>.
+    /// El jugador cuando está escondido: el host lo lleva dentro y se ve cómo entra. Los compañeros lo siguen viendo ahí metido
+    /// (rendijas, tapa entreabierta, bajo la cama); en su propia pantalla no, porque taparía la vista. Las criaturas no miran
+    /// lo que se dibuja. La linterna se queda como la llevara. El estado vive en <see cref="HidingSpot"/>.
     /// </summary>
     [RequireComponent(typeof(ServerMovementGuard))]
     public sealed class PlayerHiding : NetworkBehaviour, IHides
     {
+        /// <summary>También el propio jugador dibuja su cuerpo dentro (capturas).</summary>
+        public static bool ShowOwnBody;
+
         private HidingSpot shown;
         private bool concealed;
         private float changedAt = float.NegativeInfinity;
@@ -43,7 +47,9 @@ namespace SomethingWaits.Players
             bool conceal = spot != null && t >= 0.92f;
             if (conceal == concealed) return;
             concealed = conceal;
-            foreach (var r in GetComponentsInChildren<Renderer>(true)) r.forceRenderingOff = conceal;
+            bool body = !IsOwner || ShowOwnBody;
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+                r.forceRenderingOff = conceal && !(body && r is SkinnedMeshRenderer && r.GetComponentInParent<CharacterSkeleton>(true) != null); // lo que lleva en las manos, guardado
         }
     }
 }

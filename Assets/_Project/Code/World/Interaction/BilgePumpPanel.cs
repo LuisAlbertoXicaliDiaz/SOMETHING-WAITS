@@ -50,11 +50,9 @@ namespace SomethingWaits.World
         private readonly NetworkVariable<bool> isDraining = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> isLocked = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
-        private static AudioClip pumpRoarClip;
         private AudioSource loopSource;
         private ILockPromptProvider lockPrompt;
         private float nextPulse;
-        private float nextClank;
         private ulong lastActor;
 
         public float WaterLevel01 => waterLevel01.Value;
@@ -66,7 +64,7 @@ namespace SomethingWaits.World
         private float DrainDuration => settings != null ? settings.DrainDurationSeconds : 40f;
         private float PulseInterval => settings != null ? settings.PumpPulseIntervalSeconds : 2.0f;
         private float FloodedHeight => settings != null ? settings.FloodedHeight : 0.15f;
-        private float Volume => settings != null ? settings.PumpSoundVolume : 0.90f;
+        private float Volume => settings != null ? settings.PumpSoundVolume : 1f;
 
         public override bool IsAvailable => !isDraining.Value && !IsDry;
 
@@ -101,15 +99,15 @@ namespace SomethingWaits.World
 
         private void OnDrainingChanged(bool previous, bool current)
         {
-            if (current)
-            {
-                PlaySound(ProceduralSounds.Hatch, Volume);
-                nextClank = Time.time + 0.5f;
-            }
-            UpdatePumpLoop(current);
+            if (current) PlaySound(ProceduralSounds.Hatch, Volume);
+            UpdatePumpLoop(current, fromStart: true);
         }
 
-        private void UpdatePumpLoop(bool running)
+        /// <summary>
+        /// La máquina: arranque, marcha sin corte y parada (Tools/audio/make_pump_sounds.py). Se oye desde toda la planta y por la escalera.
+        /// Quien entra con la bomba ya en marcha oye directamente la marcha.
+        /// </summary>
+        private void UpdatePumpLoop(bool running, bool fromStart = false)
         {
             if (running)
             {
@@ -117,47 +115,28 @@ namespace SomethingWaits.World
                 {
                     loopSource = gameObject.AddComponent<AudioSource>();
                     loopSource.spatialBlend = 1f;
-                    loopSource.minDistance = 4f;
-                    loopSource.maxDistance = 38f;
+                    loopSource.dopplerLevel = 0f;
+                    loopSource.minDistance = 6f;
+                    loopSource.maxDistance = 48f;
                     loopSource.loop = true;
                     loopSource.playOnAwake = false;
                 }
-                if (pumpRoarClip == null) pumpRoarClip = BuildPumpRoarClip();
-                loopSource.clip = pumpRoarClip;
+                loopSource.clip = SoundFiles.Get("achique_marcha");
                 loopSource.volume = Volume;
-                if (!loopSource.isPlaying) loopSource.Play();
+                if (loopSource.isPlaying) return;
+                var start = fromStart ? SoundFiles.Get("achique_arranque") : null;
+                if (start != null)
+                {
+                    loopSource.PlayOneShot(start);
+                    loopSource.PlayDelayed(start.length - 0.05f);
+                }
+                else loopSource.Play();
             }
             else if (loopSource != null && loopSource.isPlaying)
             {
                 loopSource.Stop();
+                if (IsSpawned) loopSource.PlayOneShot(SoundFiles.Get("achique_parada"));
             }
-        }
-
-        /// <summary>Rugido mecánico continuo de bombas industriales + succión grave de agua (bucle limpio de 2 s).</summary>
-        private static AudioClip BuildPumpRoarClip()
-        {
-            const int rate = 22050, samples = rate * 2;
-            var data = new float[samples];
-            var rng = new System.Random(4040);
-            float lp1 = 0f, lp2 = 0f;
-            for (int i = 0; i < samples; i++)
-            {
-                float t = i / (float)rate;
-                // Motor grave + pistón rítmico + cavitación de agua muy filtrada (sin estática aguda).
-                float motor = Mathf.Sin(t * Mathf.PI * 2f * 52f) * 0.44f
-                    + Mathf.Sin(t * Mathf.PI * 2f * 104f) * 0.24f
-                    + Mathf.Sin(t * Mathf.PI * 2f * 156f) * 0.10f;
-                float chug = 0.62f + 0.38f * Mathf.Sin(t * Mathf.PI * 2f * 3.0f);
-                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
-                lp1 += (white - lp1) * 0.045f;
-                lp2 += (lp1 - lp2) * 0.045f; // doble paso bajo: agua turbulenta grave, nada de siseo
-                float gurgle = 0.7f + 0.3f * Mathf.Sin(t * Mathf.PI * 2f * 5.5f);
-                data[i] = Mathf.Clamp((motor * chug + lp2 * 1.15f * gurgle) * 0.85f, -0.95f, 0.95f);
-            }
-            var clip = AudioClip.Create("Bomba_Achique_Rugido", samples, 1, rate, false);
-            clip.hideFlags = HideFlags.HideAndDontSave;
-            clip.SetData(data, 0);
-            return clip;
         }
 
         private void ApplyWaterLevel(float level)
@@ -201,11 +180,6 @@ namespace SomethingWaits.World
         private void Update()
         {
             if (!IsSpawned || !isDraining.Value) return;
-            if (Time.time >= nextClank)
-            {
-                nextClank = Time.time + 0.95f;
-                PlaySound(ProceduralSounds.Thunk, Volume * 0.8f);
-            }
             if (!IsServer) return;
             float next = BasementWaterLogic.AdvanceDrain(waterLevel01.Value, Time.deltaTime, DrainDuration);
             waterLevel01.Value = next;

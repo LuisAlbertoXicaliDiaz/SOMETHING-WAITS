@@ -94,7 +94,38 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.LessOrEqual(Vector3.Angle(spot.View.forward, player.transform.forward), 50f, "Solo mira por la rendija");
             var door = NetworkDoor.All[0];
             Assert.AreEqual(InteractionResult.NotAllowed, door.ServerTryInteract(LocalClientId));
-            Assert.IsTrue(player.GetComponentsInChildren<Renderer>(true).All(r => r.forceRenderingOff), "Su cuerpo no se ve");
+            Assert.IsTrue(player.GetComponentsInChildren<Renderer>(true).All(r => r.forceRenderingOff), "En su propia pantalla, su cuerpo no tapa la vista");
+        }
+
+        [UnityTest]
+        public IEnumerator TeammatesStillSeeTheBodyInsideAndItFitsTheHideout()
+        {
+            yield return WaitGrounded();
+            PlayerHiding.ShowOwnBody = true; // lo que dibujan los demás equipos
+            try
+            {
+                foreach (HidingKind kind in System.Enum.GetValues(typeof(HidingKind)))
+                {
+                    var spot = HidingSpot.All.First(s => s.Kind == kind && s.IsAvailable);
+                    yield return Enter(spot);
+                    yield return new WaitForSeconds(0.3f);
+                    var skins = player.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r => r.GetComponentInParent<CharacterSkeleton>() != null).ToArray();
+                    Assert.IsNotEmpty(skins);
+                    Assert.IsTrue(skins.All(r => !r.forceRenderingOff), $"{kind}: se ve el cuerpo");
+                    Assert.IsTrue(player.GetComponentsInChildren<MeshRenderer>(true).All(r => r.forceRenderingOff), $"{kind}: lo de las manos, guardado");
+                    var body = player.GetComponent<CharacterAnimator>();
+                    var room = kind switch { HidingKind.Locker => new Vector3(0.42f, 2.05f, 0.40f), HidingKind.Bin => new Vector3(0.66f, 1.10f, 0.45f), _ => new Vector3(1.00f, 0.47f, 0.50f) };
+                    foreach (CharacterBone bone in System.Enum.GetValues(typeof(CharacterBone)))
+                    {
+                        Vector3 at = spot.transform.InverseTransformPoint(body.Bone(bone).position);
+                        Assert.IsTrue(Mathf.Abs(at.x) <= room.x && Mathf.Abs(at.z) <= room.z && at.y >= 0f && at.y <= room.y, $"{kind}: {bone} se sale del mueble, {at}");
+                    }
+                    Assert.AreEqual(InteractionResult.Ok, spot.ServerTryInteract(LocalClientId));
+                    yield return new WaitForSeconds(HidingSpot.MoveSeconds + 0.3f);
+                    Assert.IsTrue(player.GetComponentsInChildren<Renderer>(true).All(r => !r.forceRenderingOff), $"{kind}: fuera se ve todo");
+                }
+            }
+            finally { PlayerHiding.ShowOwnBody = false; }
         }
 
         [UnityTest]

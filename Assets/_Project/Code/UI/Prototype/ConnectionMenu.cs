@@ -3,6 +3,7 @@ using SomethingWaits.Inventory;
 using SomethingWaits.Missions;
 using SomethingWaits.Net;
 using SomethingWaits.Players;
+using SomethingWaits.Roles;
 using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
@@ -26,9 +27,11 @@ namespace SomethingWaits.UI
         private string status;
         private static string carriedStatus; // sobrevive a la recarga de la escena
         private bool played;
+        private bool inLobby;
         private float stageChangedAt = float.NegativeInfinity;
         private string rejection;
         private float rejectionUntil;
+        private bool messageIsInfo;
         private bool showDebug;
         private bool pauseForControllerDisconnect;
         private int sourceMenuFocus;
@@ -59,6 +62,7 @@ namespace SomethingWaits.UI
         private PlayerFlashlight cachedFlashlight;
         private PlayerVitals cachedVitals;
         private PlayerHiding cachedHiding;
+        private PlayerRole cachedRole;
         private PlayerCameraRig cachedCameraRig;
 
         private bool cachedSessionIsHost, cachedSessionIsServer;
@@ -137,6 +141,7 @@ namespace SomethingWaits.UI
             if (session != null) session.SessionEnded += OnSessionEnded;
             NetworkInteractable.LocalInteractionRejectedWithMessage += OnRejected;
             PlayerFeedback.LocalMessage += ShowMessage;
+            PlayerFeedback.LocalInfo += ShowInfo;
             LabMission.StageChanged += OnStageChanged;
             status = carriedStatus;
             carriedStatus = null;
@@ -159,16 +164,26 @@ namespace SomethingWaits.UI
             if (session != null) session.SessionEnded -= OnSessionEnded;
             NetworkInteractable.LocalInteractionRejectedWithMessage -= OnRejected;
             PlayerFeedback.LocalMessage -= ShowMessage;
+            PlayerFeedback.LocalInfo -= ShowInfo;
             LabMission.StageChanged -= OnStageChanged;
             ControlInput.SetGameplayMenuOpen(false);
         }
 
         private void OnRejected(InteractionResult result, string message) => ShowMessage(string.IsNullOrEmpty(message) ? InteractionText.Describe(result) : message);
 
+        /// <summary>Avisos útiles (habilidades): en claro y con tiempo de leerlos.</summary>
+        private void ShowInfo(string message)
+        {
+            rejection = message;
+            messageIsInfo = true;
+            rejectionUntil = Time.unscaledTime + Mathf.Clamp(message.Length * 0.075f, 2.8f, 6.5f);
+        }
+
         private void ShowMessage(string message)
         {
             if (string.IsNullOrEmpty(message)) return;
             rejection = message;
+            messageIsInfo = false;
             rejectionUntil = Time.unscaledTime + 2.4f;
         }
 
@@ -208,6 +223,7 @@ namespace SomethingWaits.UI
             stepCompletedNotice = advanced && !MissionModel.IsOver(stage);
             if (advanced && !MissionModel.IsOver(stage)) PlayStepCompleteChime();
 
+            if (stage == MissionStage.Failed) DefeatHud.Begin();
             if (MissionModel.IsOver(stage))
             {
                 HudSkin.ResetFocus();
@@ -216,7 +232,9 @@ namespace SomethingWaits.UI
             }
         }
 
-        private void PlayStepCompleteChime()
+        private void PlayStepCompleteChime() => UiSound().PlayOneShot(ProceduralSounds.ConsoleBeep, 0.24f);
+
+        private AudioSource UiSound()
         {
             if (uiChimeSource == null)
             {
@@ -224,7 +242,7 @@ namespace SomethingWaits.UI
                 uiChimeSource.playOnAwake = false;
                 uiChimeSource.spatialBlend = 0f;
             }
-            uiChimeSource.PlayOneShot(ProceduralSounds.ConsoleBeep, 0.24f);
+            return uiChimeSource;
         }
 
         private static bool MissionOver => LabMission.Instance != null && MissionModel.IsOver(LabMission.Instance.Stage);
@@ -233,6 +251,14 @@ namespace SomethingWaits.UI
         {
             ControlInput.Observe();
             bool intro = IsConnected && IntroSequence.IsPlaying;
+            bool lobby = IsConnected && TeamLobby.IsOpen && !MissionOver;
+            if (lobby != inLobby)
+            {
+                inLobby = lobby;
+                if (lobby) LobbyHud.Begin();
+                else if (IsConnected && !MissionOver) PlayerCameraRig.SetCursorLocked(true); // el host ha dado la orden: a jugar
+            }
+            if (lobby && IsPlaying) PlayerCameraRig.SetCursorLocked(false);
             ControlInput.SetGameplayMenuOpen(IsConnected && (!IsPlaying || MissionOver || intro));
             var body = IsConnected ? session.Network.LocalClient?.PlayerObject : null;
             if (body != null && !played)
@@ -240,6 +266,11 @@ namespace SomethingWaits.UI
                 played = true;
                 if (body.TryGetComponent(out PlayerCameraRig rig) && rig.PlayerCamera != null)
                     GraphicsPreferences.ApplyTo(rig.PlayerCamera);
+            }
+            if (lobby)
+            {
+                ControlInput.BlockGameplayThisFrame();
+                return;
             }
             if (ControlInput.CancelPressed && !IsPlaying && !MissionOver)
             {
@@ -457,8 +488,8 @@ namespace SomethingWaits.UI
         private void DrawMenu()
         {
             // Crear partida: 4 del menú, personaje, dificultad, y las criaturas en dos columnas (6…12).
-            if (page == Page.Host) HudSkin.MenuGrid(6, HostChoices - 1, 2);
-            HudSkin.BeginMenu(page == Page.Options ? 0 : page == Page.Host ? 6 + HostChoices : page == Page.Join ? 6 : 4);
+            if (page == Page.Host) HudSkin.MenuGrid(5, HostChoices - 1, 2);
+            HudSkin.BeginMenu(page == Page.Options ? 0 : page == Page.Host ? 5 + HostChoices : page == Page.Join ? 5 : 4);
             float w = Screen.width, h = Screen.height;
             DrawMenuBackdrop(w, h, out float lightPower, out float glitch);
 
@@ -520,7 +551,7 @@ namespace SomethingWaits.UI
             else if (page != Page.Main)
             {
                 float pw = Mathf.Min(HudSkin.S(600f), w - px - HudSkin.S(48f));
-                float ch = HudSkin.S((page == Page.Host ? 706f : 466f) + PortraitRow);
+                float ch = HudSkin.S(page == Page.Host ? 706f : 466f);
                 DrawConnect(new Rect(Mathf.Round(px + HudSkin.S(24f)), Mathf.Round(Mathf.Min(h * 0.36f, h - ch - HudSkin.S(60f))), Mathf.Round(pw), Mathf.Round(ch)));
             }
         }
@@ -575,11 +606,10 @@ namespace SomethingWaits.UI
             }
             port = DrawUnderlinedField(x, ref y, w, "PUERTO", "field_port", port, t);
             y += HudSkin.S(26f);
-            DrawLookChoice(x, ref y, w, t);
             if (host) DrawMatchChoices(x, ref y, w, t);
 
             var connect = new Rect(x - HudSkin.S(8f), y, w, HudSkin.S(50f));
-            if (HudSkin.MenuItem(connect, host ? "Entrar al laboratorio" : "Unirse"))
+            if (HudSkin.MenuItem(connect, host ? "Reunir al equipo" : "Unirse"))
             {
                 bool ok = ushort.TryParse(port, out ushort p) && p > 0;
                 if (!ok) status = "El puerto debe ser un número entre 1 y 65535.";
@@ -597,55 +627,6 @@ namespace SomethingWaits.UI
                 HudSkin.Label(26f, HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.Display));
             HudSkin.Shadowed(new Rect(0f, Screen.height * 0.42f + HudSkin.S(42f), Screen.width, HudSkin.S(24f)), $"No puedes moverte · {Mathf.CeilToInt(seconds)} s",
                 HudSkin.Label(14f, HudSkin.TextDim, TextAnchor.MiddleCenter, HudSkin.Weight.Regular));
-        }
-
-        private static readonly Texture2D[] portraits = new Texture2D[PlayerAppearance.Count];
-        private static readonly float[] portraitBlend = new float[PlayerAppearance.Count];
-
-        /// <summary>Alto que añaden los retratos al panel de la partida.</summary>
-        private const float PortraitRow = 144f;
-
-        /// <summary>Personaje con el que entras: lo ven los demás. Se recuerda para la próxima vez. Un retrato por personaje.</summary>
-        private static void DrawLookChoice(float x, ref float y, float w, float alpha)
-        {
-            Color amber = HudSkin.Accent;
-            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(18f)), "PERSONAJE",
-                HudSkin.Label(11f, new Color(amber.r, amber.g, amber.b, 0.78f * alpha), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
-            y += HudSkin.S(24f);
-
-            var look = PlayerAppearance.Chosen;
-            float gap = HudSkin.S(8f), cw = (w - gap * (PlayerAppearance.Count - 1)) / PlayerAppearance.Count, ch = Mathf.Min(cw * 1.25f, HudSkin.S(108f));
-            for (int i = 0; i < PlayerAppearance.Count; i++)
-            {
-                var r = new Rect(Mathf.Round(x + i * (cw + gap)), Mathf.Round(y), Mathf.Round(cw), Mathf.Round(ch));
-                bool chosen = i == (int)look, over = r.Contains(Event.current.mousePosition);
-                if (Event.current.type == EventType.Repaint)
-                {
-                    portraitBlend[i] = Mathf.MoveTowards(portraitBlend[i], chosen ? 1f : over ? 0.55f : 0f, Time.unscaledDeltaTime * 7f);
-                    float b = portraitBlend[i];
-                    if (portraits[i] == null) portraits[i] = Resources.Load<Texture2D>("UI/Portraits/Retrato_" + (PlayerLook)i);
-                    if (chosen) HudSkin.GlowRect(new Rect(r.x - gap * 2f, r.y - gap * 2f, r.width + gap * 4f, r.height + gap * 4f), new Color(amber.r, amber.g, amber.b, 0.20f * alpha));
-                    HudSkin.Rect(r, Color.Lerp(new Color(0.03f, 0.036f, 0.04f, 0.85f * alpha), new Color(0.13f, 0.115f, 0.09f, 0.95f * alpha), b));
-                    if (portraits[i] != null)
-                    {
-                        var before = GUI.color;
-                        float lit = Mathf.Lerp(0.72f, 1f, b);
-                        GUI.color = new Color(lit, lit, lit, alpha);
-                        GUI.DrawTexture(r, portraits[i], ScaleMode.StretchToFill, true);
-                        GUI.color = before;
-                    }
-                    HudSkin.Border(r, chosen ? Mathf.Max(1.5f, HudSkin.S(2f)) : 1f, chosen ? new Color(amber.r, amber.g, amber.b, 0.9f * alpha) : new Color(1f, 1f, 1f, (0.10f + 0.2f * b) * alpha));
-                }
-                HudSkin.Shadowed(new Rect(r.x - gap * 0.5f, r.yMax + HudSkin.S(3f), r.width + gap, HudSkin.S(18f)), PlayerAppearance.PersonOf((PlayerLook)i),
-                    HudSkin.Label(12f, chosen ? new Color(amber.r, amber.g, amber.b, alpha) : new Color(HudSkin.TextDim.r, HudSkin.TextDim.g, HudSkin.TextDim.b, alpha), TextAnchor.MiddleCenter, HudSkin.Weight.Medium));
-                if (GUI.Button(r, GUIContent.none, GUIStyle.none)) PlayerAppearance.Chosen = look = (PlayerLook)i;
-            }
-            y += HudSkin.S(PortraitRow - 4f);
-
-            bool pick = HudSkin.MenuItem(new Rect(x - HudSkin.S(8f), y, w, HudSkin.S(38f)), $"<  {PlayerAppearance.PersonOf(look)} · {PlayerAppearance.NameOf(look)}  >", false, true, 21f);
-            if (pick || (HudSkin.LastItemFocused && HudSkin.MenuHorizontal != 0)) // con el mando, también izquierda/derecha
-                PlayerAppearance.Chosen = PlayerAppearance.Next(look, HudSkin.LastItemFocused && HudSkin.MenuHorizontal < 0 ? -1 : 1);
-            y += HudSkin.S(46f);
         }
 
         /// <summary>Dificultad (1) + «Al azar» y las seis criaturas (7).</summary>
@@ -765,6 +746,7 @@ namespace SomethingWaits.UI
                 cachedFlashlight = null;
                 cachedVitals = null;
                 cachedHiding = null;
+                cachedRole = null;
                 cachedCameraRig = null;
                 return;
             }
@@ -776,6 +758,7 @@ namespace SomethingWaits.UI
             local.TryGetComponent(out cachedVitals);
             local.TryGetComponent(out cachedHiding);
             local.TryGetComponent(out cachedCameraRig);
+            local.TryGetComponent(out cachedRole);
         }
 
         // ---------------- HUD en partida (atmosférico, sin cajas rígidas) ----------------
@@ -783,6 +766,13 @@ namespace SomethingWaits.UI
         private void DrawHud()
         {
             bool repaint = Event.current.type == EventType.Repaint;
+            if (inLobby)
+            {
+                var order = LobbyHud.Draw(session.Network.IsHost, UiSound());
+                if (order == LobbyHud.Command.Start) LabMission.Instance.ServerCloseLobby();
+                else if (order == LobbyHud.Command.Leave) session.Leave();
+                return;
+            }
             bool playingPassiveHud = IsPlaying && !MissionOver && !IntroSequence.IsPlaying;
             if (playingPassiveHud && !repaint) return;
 
@@ -851,6 +841,7 @@ namespace SomethingWaits.UI
                 if (motor != null) DrawStamina(motor);
                 if (inventory != null) DrawInventory(inventory);
                 if (flashlight != null && flashlight.IsEquipped) DrawFlashlight(flashlight, inventory);
+                RoleHud.Draw(downed ? null : cachedRole, cachedCameraRig != null ? cachedCameraRig.PlayerCamera : null);
                 NoteHud.Draw();
                 if (IsPlaying && !(ReadableNote.Open != null && ReadableNote.Open.IsMap)) DrawCrosshair(interactor);
             }
@@ -964,6 +955,11 @@ namespace SomethingWaits.UI
             bool won = mission.Stage == MissionStage.Completed;
             float since = Time.unscaledTime - stageChangedAt;
             if (EscapeSequence.Instance != null && EscapeSequence.Instance.HasFinished) since = Mathf.Min(since, EscapeSequence.Instance.SinceEnd);
+            if (mission.Stage == MissionStage.Failed)
+            {
+                if (DefeatHud.Draw(since, mission.ElapsedSeconds, UiSound())) session.Leave();
+                return;
+            }
             float k = Mathf.Clamp01(since / 2.2f);
             float w = Screen.width, h = Screen.height;
             HudSkin.Rect(new Rect(0, 0, w, h), new Color(0.004f, 0.006f, 0.008f, 0.94f * k));
@@ -1305,7 +1301,7 @@ namespace SomethingWaits.UI
         {
             if (string.IsNullOrEmpty(rejection) || Time.unscaledTime >= rejectionUntil) return;
             float a = Mathf.Clamp01((rejectionUntil - Time.unscaledTime) / 0.45f);
-            var c = HudSkin.Danger;
+            var c = messageIsInfo ? HudSkin.Accent : HudSkin.Danger;
             c.a = a;
             float cy = Screen.height * 0.5f;
             HudSkin.Shadowed(new Rect(0, cy + HudSkin.S(80f), Screen.width, HudSkin.S(26f)), rejection, HudSkin.Label(16f, c, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));

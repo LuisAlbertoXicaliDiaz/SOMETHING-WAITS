@@ -58,11 +58,11 @@ namespace SomethingWaits.DebugTools.Editor
 
             m = new PropMesh();
             m.At(V(0f, Upper, 0f));
-            Wall(m, true, -24f, 6f, 30f, con, lab);
+            Wall(m, true, -24f, 6f, 30f, con, lab, new Opening(DuctReceptionX, CrawlWidth, CrawlHeight), new Opening(DuctSurgeryX, CrawlWidth, CrawlHeight));
             Wall(m, true, -14f, 6f, 30f, lab, lab, new Opening(19f, 1.2f), new Opening(26f, 1.2f));
             Wall(m, true, 10f, 6f, 30f, lab, con);
-            Wall(m, false, 6f, -24f, 10f, con, lab, new Opening(3.7f, 1.2f));
-            Wall(m, false, 30f, -24f, SamplesZ0, lab, con);
+            Wall(m, false, 6f, -24f, 10f, con, lab, new Opening(DuctMorgueZ, CrawlWidth, CrawlHeight), new Opening(LinkDoorZ, 1.2f), new Opening(3.7f, 1.2f));
+            Wall(m, false, 30f, -24f, SamplesZ0, lab, con, new Opening(DuctSurgeryZ, CrawlWidth, CrawlHeight));
             Wall(m, false, 30f, SamplesZ0, 0f, lab, lab, new Opening(SamplesNestDoorZ, 1.2f)); // Ala técnica → Muestras
             Wall(m, false, 30f, 0f, 10f, lab, con, new Opening(1.5f, 1.2f));
             Wall(m, false, 12f, -24f, -14f, con, lab, new Opening(-22.3f, 1.2f));
@@ -92,6 +92,7 @@ namespace SomethingWaits.DebugTools.Editor
             Slab(m, 22f, 30f, -2f, 10f, M.FloorTile, M.Ceiling);
             foreach (var (x, z) in new[] { (9f, -19f), (33f, 5f) }) m.Solid(M.WallConcrete, V(x, WallHeight + 0.1f, z), V(6f, 0.2f, 10f), 0f);
             m.Build("Suelos_y_Techos_Alta", upperStatic, labMeshes);
+            BuildWestWingShell();
         }
 
         /// <summary>
@@ -180,7 +181,7 @@ namespace SomethingWaits.DebugTools.Editor
             var upperVis = upperStatic.gameObject.AddComponent<WingVisibility>();
             var uvso = new SerializedObject(upperVis);
             SetBounds(uvso, "volumes",
-                MinMax(-28f, 2.4f, -26f, 44f, 10f, 28f),
+                MinMax(-28f, 2.4f, -27f, 44f, 10f, 28f), // con los conductos largos
                 MinMax(5f, -0.5f, -25f, 13f, 8f, -13f),
                 MinMax(29f, -0.5f, -1f, 37f, 8f, 11f),
                 MinMax(-27f, -0.5f, 11f, -17f, 8f, 27f));
@@ -188,7 +189,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             Hide("Contenedor_Escalera_Este", HidingKind.Bin, V(34.5f, 0f, 5.35f), 0f);
             Hide("Taquilla_Recepcion", HidingKind.Locker, U(12.5f, -17.2f), -90f);
-            Hide("Contenedor_Quirofano", HidingKind.Bin, U(29.4f, -19.0f), 90f);
+            Hide("Contenedor_Quirofano", HidingKind.Bin, U(29.4f, -16.5f), 90f);
             Hide("Taquilla_Deposito", HidingKind.Locker, U(17.5f, -6.2f), 90f);
             Hide("Catre_Observacion_1", HidingKind.Bed, U(8.0f, 9.35f), 0f);
             Hide("Catre_Observacion_2", HidingKind.Bed, U(10.8f, 9.35f), 0f);
@@ -344,10 +345,11 @@ namespace SomethingWaits.DebugTools.Editor
             P.Bench(m.At(U(14.2f, -4.55f), 0f), 3.2f, sink: true);
             P.Glassware(m.At(U(13.4f, -4.6f)), 0.925f, 33);
             m.Build("Alta_Deposito_Mesa", upperStatic, labMeshes); m = new PropMesh();
-            H.BodyBag(m.At(U(7.2f, -5.0f), 0f), 0f);
-            H.BodyBag(m.At(U(7.3f, -5.7f), 4f), 0f);
-            H.BodyBag(m.At(U(7.2f, -5.3f), -3f), 0.24f);
-            H.BodyBag(m.At(U(6.9f, -7.0f), 80f), 0f);
+            // Amontonadas junto a la mesa: la puerta del Enlace (x 6, z -6,5) queda despejada.
+            H.BodyBag(m.At(U(11.2f, -4.6f), 0f), 0f);
+            H.BodyBag(m.At(U(11.3f, -5.3f), 4f), 0f);
+            H.BodyBag(m.At(U(11.2f, -4.9f), -3f), 0.24f);
+            H.BodyBag(m.At(U(10.6f, -6.0f), 14f), 0f);
             m.Build("Alta_Deposito_Bolsas", upperStatic, labMeshes); m = new PropMesh();
             Sign(m, "morgue", U(18.17f, 2.55f, -9f), Vector3.right);
             Sign(m, "observacion", U(9f, 2.62f, -4.17f), Vector3.back);
@@ -362,7 +364,7 @@ namespace SomethingWaits.DebugTools.Editor
             H.Floor(d, M.DecalSmear, U(13.6f, -10.0f), 98f, 1.2f, 3.2f);
             H.Floor(d, M.DecalSplat, U(14.6f, -7.1f), 0f, 1.5f, 1.5f);
             H.Wall(d, M.DecalHands, U(17.84f, 1.2f, -10.9f), Vector3.left, 1.2f, 1.1f);
-            H.Wall(d, M.DecalClaws, U(6.16f, 1.4f, -11.2f), Vector3.right, 1.6f, 1.4f);
+            H.Wall(d, M.DecalClaws, U(6.16f, 2.0f, -10.7f), Vector3.right, 1.6f, 1.2f); // arañazos sobre la boca del conducto
             BuildNoShadow(d, "Alta_Deposito_Manchas", upperStatic);
 
             var ice = new Color(0.66f, 0.88f, 1f);
@@ -646,6 +648,7 @@ namespace SomethingWaits.DebugTools.Editor
                 (V(6.6f, 0f, 9.85f), Vector3.back), (V(-19.85f, 0f, -12.6f), Vector3.right), (V(-13.0f, 0f, -23.85f), Vector3.forward), (V(23.5f, 0f, -13.85f), Vector3.forward),
                 (V(23.7f, 0f, 9.85f), Vector3.back), (V(24.6f, 0f, 23.85f), Vector3.back), (V(-14.4f, 0f, 12.15f), Vector3.forward),
                 (U(14.6f, -14.15f), Vector3.back), (U(6.15f, -9.0f), Vector3.right), (U(6.15f, 7.0f), Vector3.right), (U(21.85f, 5.6f), Vector3.left), (U(29.85f, -11.0f), Vector3.left),
+                (U(-18.85f, -3.5f), Vector3.right), (U(-18.85f, -13.6f), Vector3.right),
             };
             var m = new PropMesh();
             var fronts = new Vector3[places.Length];

@@ -393,6 +393,7 @@ namespace SomethingWaits.DebugTools.Editor
                 // Estímulos de pasos (Hito 5): los calcula el host a partir del movimiento observado.
                 root.AddComponent<PlayerNoiseEmitter>();
 
+                AddRole(root);
                 CharacterModels.Dress(root); // los seis personajes de Blender sustituyen a los cuerpos esculpidos
                 return PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
             }

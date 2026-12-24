@@ -31,6 +31,33 @@ namespace SomethingWaits.Players
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private MaterialPropertyBlock block;
+        private const string PrefKey = "player_name";
+        /// <summary>Letras que caben en la ficha.</summary>
+        public const int MaxName = 14;
+        private bool asked; // solo host: ya atendió el nombre que recordaba su equipo
+
+        /// <summary>Nombre elegido en este equipo; vacío si no ha elegido. Se recuerda entre partidas.</summary>
+        public static string ChosenName
+        {
+            get => Clean(PlayerPrefs.GetString(LocalProfile.Key(PrefKey), string.Empty));
+            set { PlayerPrefs.SetString(LocalProfile.Key(PrefKey), Clean(value)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Deja solo letras, números, espacios sueltos y - _ . ' con el largo máximo. Lo aplica también el host a lo que llega.</summary>
+        public static string Clean(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return string.Empty;
+            var kept = new System.Text.StringBuilder(MaxName);
+            foreach (char c in raw)
+            {
+                if (kept.Length >= MaxName) break;
+                if (char.IsLetterOrDigit(c) || c is '-' or '_' or '.' or '\'') kept.Append(c);
+                else if (char.IsWhiteSpace(c) && kept.Length > 0 && kept[^1] != ' ') kept.Append(' ');
+            }
+            string name = kept.ToString().TrimEnd();
+            while (System.Text.Encoding.UTF8.GetByteCount(name) > FixedString32Bytes.UTF8MaxLengthInBytes) name = name[..^1]; // alfabetos de 3 bytes por letra
+            return name;
+        }
 
         /// <summary>1..6, o 0 si aún no está asignado.</summary>
         public int PlayerNumber => playerNumber.Value;
@@ -43,8 +70,9 @@ namespace SomethingWaits.Players
                 var session = NetworkManager.GetComponent<SessionService>();
                 int slot = session != null && session.TryGetSlot(OwnerClientId, out int s) ? s : (int)OwnerClientId;
                 playerNumber.Value = slot + 1;
-                displayName.Value = new FixedString32Bytes($"Jugador {slot + 1}");
+                displayName.Value = new FixedString32Bytes(DefaultName);
             }
+            if (IsOwner && ChosenName.Length > 0) RequestNameRpc(ChosenName);
 
             playerNumber.OnValueChanged += OnNumberChanged;
             ApplyVisuals();
@@ -53,6 +81,28 @@ namespace SomethingWaits.Players
         public override void OnNetworkDespawn()
         {
             playerNumber.OnValueChanged -= OnNumberChanged;
+        }
+
+        private string DefaultName => $"Jugador {playerNumber.Value}";
+
+        /// <summary>Jugador local: pide llamarse así. Vacío: vuelve a «Jugador N».</summary>
+        public void RequestName(string value)
+        {
+            ChosenName = value;
+            RequestNameRpc(ChosenName);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void RequestNameRpc(string value) => ServerSetName(value);
+
+        /// <summary>Solo host. Al entrar siempre se atiende; después, solo con la sala previa abierta. Público para pruebas.</summary>
+        public bool ServerSetName(string value)
+        {
+            if (!IsServer || (asked && !TeamLobby.IsOpen)) return false;
+            asked = true;
+            string name = Clean(value);
+            displayName.Value = new FixedString32Bytes(name.Length > 0 ? name : DefaultName);
+            return true;
         }
 
         private void OnNumberChanged(int previous, int current) => ApplyVisuals();

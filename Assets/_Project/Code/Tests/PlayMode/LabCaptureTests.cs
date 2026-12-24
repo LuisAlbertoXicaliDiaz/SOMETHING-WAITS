@@ -175,7 +175,7 @@ namespace SomethingWaits.Tests.PlayMode
             foreach (var c in Object.FindObjectsByType<SomethingWaits.World.NetworkContainer>())
             {
                 var t = c.transform;
-                float floor = t.position.y < 2f ? 0f : 4f;
+                float floor = Mathf.Round(t.position.y / 4f) * 4f;
                 var stand = t.position + t.forward * 1.5f + t.right * 0.35f;
                 stand.y = floor + 0.05f;
                 yield return TeleportLocal(stand);
@@ -570,6 +570,64 @@ namespace SomethingWaits.Tests.PlayMode
                 yield return new WaitForSeconds(1f);
                 view.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
                 Save(name);
+            }
+        }
+
+        /// <summary>Los conductos largos de la planta alta: bocas, interior y el tramo que cuelga sobre el Muelle.</summary>
+        [UnityTest]
+        public IEnumerator CaptureUpperDucts()
+        {
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+            foreach (var (name, pos, yaw, pitch, height) in new[]
+            {
+                ("conducto_boca_deposito", new Vector3(9.4f, 4.05f, -9.6f), 250f, 8f, 0f),
+                ("conducto_boca_recepcion", new Vector3(15.0f, 4.05f, -20.6f), 175f, 12f, 0f),
+                ("conducto_boca_quirofano_sur", new Vector3(25.9f, 4.05f, -21.0f), 172f, 14f, 0f),
+                ("conducto_boca_quirofano_este", new Vector3(27.2f, 4.05f, -19.8f), 78f, 12f, 0f),
+                ("conducto_boca_entreplanta", new Vector3(37.4f, 4.05f, 0.6f), 183f, 14f, 0f),
+                ("conducto_dentro_oeste", new Vector3(4.5f, 4.05f, -12.0f), 180f, 0f, 0.95f),
+                ("conducto_dentro_cruce", new Vector3(12.6f, 4.05f, -25.5f), 90f, 0f, 0.95f),
+                ("conducto_dentro_muelle", new Vector3(37.2f, 4.05f, -17.6f), 0f, 0f, 0.95f),
+                ("conducto_desde_muelle", new Vector3(40.6f, 0.05f, -21.0f), -25f, -28f, 0f),
+            })
+            {
+                yield return TeleportLocal(pos);
+                player.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                yield return Frames(35);
+                view.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+                if (height > 0f) view.transform.position = player.transform.position + Vector3.up * height;
+                Save(name);
+            }
+        }
+
+        /// <summary>Ala oeste: enlace, pasillo, celdas, terapia y archivo médico, con linterna y con las luces dadas.</summary>
+        [UnityTest]
+        public IEnumerator CaptureWestWing()
+        {
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+            var shots = new[]
+            {
+                ("enlace", new Vector3(5.2f, 4.05f, -6.5f), 270f, 4f), ("puerta_deposito", new Vector3(9.0f, 4.05f, -7.0f), 275f, 4f),
+                ("pasillo_sur", new Vector3(-2.4f, 4.05f, -10.2f), 180f, 4f), ("pasillo_norte", new Vector3(-2.4f, 4.05f, -17.5f), 0f, 4f), ("pasillo_ventana", new Vector3(-2.2f, 4.05f, -18.6f), 183f, 6f),
+                ("celdas_entrada", new Vector3(-5.4f, 4.05f, -3.4f), 270f, 4f), ("celdas_fondo", new Vector3(-13.6f, 4.05f, -3.2f), 268f, 2f), ("celda_dibujos", new Vector3(-16.9f, 4.05f, -1.6f), 315f, 6f),
+                ("celda_acolchada", new Vector3(-14.4f, 4.05f, -2.6f), 0f, 10f), ("celda_dias", new Vector3(-10.9f, 4.05f, -0.9f), 318f, 6f), ("celda_bata", new Vector3(-8.0f, 4.05f, -2.9f), 4f, 6f),
+                ("celda_rota", new Vector3(-6.4f, 4.05f, -3.9f), 20f, 8f), ("celda_monitor", new Vector3(-14.0f, 4.05f, -4.2f), 185f, 10f), ("celda_raices", new Vector3(-17.9f, 4.05f, -4.6f), 180f, 14f), ("celdas_celador", new Vector3(-5.2f, 4.05f, -4.6f), 172f, 10f),
+                ("terapia_entrada", new Vector3(-5.4f, 4.05f, -16.0f), 262f, 4f), ("terapia_corro", new Vector3(-9.6f, 4.05f, -16.4f), 160f, 10f), ("terapia_pizarra", new Vector3(-8.6f, 4.05f, -21.0f), 172f, 0f), ("terapia_dentro", new Vector3(-8.0f, 4.05f, -17.8f), 112f, 0f),
+                ("terapia_banos", new Vector3(-13.0f, 4.05f, -17.4f), 232f, 10f), ("terapia_sillon", new Vector3(-14.6f, 4.05f, -15.6f), 335f, 8f), ("terapia_dibujo", new Vector3(-9.8f, 4.05f, -13.6f), 42f, 10f),
+                ("archivo_corcho", new Vector3(0.8f, 4.05f, -12.0f), 0f, 0f), ("archivo_sur", new Vector3(0.9f, 4.05f, -13.4f), 175f, 8f), ("archivo_conducto", new Vector3(0.5f, 4.05f, -18.4f), 58f, 14f), ("archivo_mesa", new Vector3(1.3f, 4.05f, -20.6f), 190f, 10f),
+                ("subestacion", new Vector3(-2.2f, 4.05f, 4.2f), 176f, 4f),
+            };
+            foreach (bool powered in new[] { false, true })
+            {
+                if (powered) yield return RestoreMissionPower();
+                foreach (var (name, pos, yaw, pitch) in shots)
+                {
+                    yield return TeleportLocal(pos);
+                    player.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                    yield return Frames(24);
+                    view.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+                    Save($"oeste_{(powered ? "luz" : "linterna")}_{name}");
+                }
             }
         }
 

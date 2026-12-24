@@ -1,0 +1,332 @@
+using System.Collections.Generic;
+using SomethingWaits.Inventory;
+using SomethingWaits.Players;
+using SomethingWaits.World;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace SomethingWaits.Roles
+{
+    /// <summary>
+    /// El rol del jugador: sale del personaje elegido. El propietario pide usar la habilidad; el host comprueba y la aplica.
+    /// Ventajas, no llaves: nada de la misión necesita un rol concreto (Docs/design/ROLES.md).
+    /// </summary>
+    [RequireComponent(typeof(PlayerAppearance))]
+    public sealed class PlayerRole : NetworkBehaviour, IRoleTraits
+    {
+        /// <summary>Tiempo para que llegue el personaje que pidió quien entra con la partida empezada.</summary>
+        private const float LoadoutDelay = 1f;
+
+        [SerializeField] private RoleSettings settings;
+
+        private readonly NetworkVariable<double> readyAt = new(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<double> activeUntil = new(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<byte> used = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+        private static readonly List<PlayerRole> all = new();
+        private static readonly CreatureTracks tracks = new();
+        private static EvidenceLog evidence = new();
+        private static bool listening;
+
+        private PlayerAppearance appearance;
+        private PlayerIdentity identity;
+        private PlayerVitals vitals;
+        private PlayerInventory inventory;
+        private PlayerFlashlight flashlight;
+        private bool equipped;
+        private float insideSince, senseAt;
+
+        public static IReadOnlyList<PlayerRole> All => all;
+        public RoleSettings Settings => settings;
+        public PlayerLook Look => appearance.Look;
+        public string DisplayName => identity != null ? identity.DisplayName : string.Empty;
+        public PlayerVitals Vitals => vitals;
+        private double Now => NetworkManager.ServerTime.Time;
+        public float CooldownLeft => IsSpawned ? Mathf.Max(0f, (float)(readyAt.Value - Now)) : 0f;
+        public float ActiveLeft => IsSpawned ? Mathf.Max(0f, (float)(activeUntil.Value - Now)) : 0f;
+        public bool IsActive => ActiveLeft > 0f;
+        /// <summary>Usos que le quedan, o -1 si no tienen límite.</summary>
+        public int UsesLeft { get { int max = settings.Of(Look).Uses; return max > 0 ? Mathf.Max(0, max - used.Value) : -1; } }
+        /// <summary>Nombre de la última criatura identificada por el equipo; vacío si ninguna.</summary>
+        public static string Identified { get; private set; } = string.Empty;
+
+        /// <summary>Alguien ha llamado a posición: todo el equipo se ve.</summary>
+        public static bool TeamCall
+        {
+            get
+            {
+                foreach (var r in all) if (r.Look == PlayerLook.Comunicador && r.IsActive) return true;
+                return false;
+            }
+        }
+
+        public RoleTraits Traits
+        {
+            get
+            {
+                if (settings == null) return RoleTraits.Neutral;
+                var t = settings.Of(Look).Traits;
+                if (Look == PlayerLook.Explorador && IsActive) t.StepNoise *= settings.QuietNoise;
+                if (Look == PlayerLook.Logistica && inventory != null && inventory.IsFull) t.Speed *= settings.LoadedSpeed;
+                return t;
+            }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            all.Clear();
+            listening = false; // IncidentSignals se vacía al arrancar
+            ForgetMatch();
+        }
+
+        private static void ForgetMatch()
+        {
+            tracks.Clear();
+            evidence = new EvidenceLog();
+            Identified = string.Empty;
+        }
+
+        private void Awake()
+        {
+            appearance = GetComponent<PlayerAppearance>();
+            identity = GetComponent<PlayerIdentity>();
+            vitals = GetComponent<PlayerVitals>();
+            inventory = GetComponent<PlayerInventory>();
+            flashlight = GetComponent<PlayerFlashlight>();
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            if (all.Count == 0) ForgetMatch();
+            all.Add(this);
+            equipped = false;
+            insideSince = -1f;
+            if (!IsServer || listening) return;
+            listening = true;
+            IncidentSignals.ServerCreatureSampled += OnCreature;
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            all.Remove(this);
+            if (all.Count > 0 || !listening) return;
+            listening = false;
+            IncidentSignals.ServerCreatureSampled -= OnCreature;
+        }
+
+        private static void OnCreature(ulong id, Vector3 position, bool seesAnyone, bool isPresent)
+        {
+            if (isPresent && all.Count > 0) tracks.Step(id, position, Time.timeAsDouble, all[0].settings.TrackSpacing);
+        }
+
+        private void Update()
+        {
+            if (!IsSpawned || !RoleTraits.Enabled) return;
+            if (IsOwner && Cursor.lockState == CursorLockMode.Locked && !ControlInput.GameplayBlocked && ControlInput.Pressed("Ability")) RequestUse();
+            if (!IsServer) return;
+            ServerLoadout();
+            if (Look == PlayerLook.Investigador) ServerSense();
+        }
+
+        /// <summary>Al bajar, una vez: baterías de más o de menos según el rol.</summary>
+        private void ServerLoadout()
+        {
+            if (equipped) return;
+            if (TeamLobby.IsOpen) { insideSince = -1f; return; }
+            if (insideSince < 0f) insideSince = Time.time;
+            if (Time.time - insideSince < LoadoutDelay) return;
+            equipped = true;
+            int extra = settings.Of(Look).ExtraBatteries, id = SupplyId;
+            for (; extra > 0; extra--) inventory.ServerTryAdd(id);
+            for (; extra < 0; extra++) inventory.ServerTryConsume(id);
+        }
+
+        private int SupplyId => settings.Supply != null ? inventory.Catalog.IdOf(settings.Supply) : 0;
+
+        private void ServerSense()
+        {
+            if (Time.time < senseAt || !CanAct) return;
+            senseAt = Time.time + 1f;
+            if (!tracks.TryFind(transform.position, settings.SenseRadius, Time.timeAsDouble, settings.SenseFreshSeconds, out _)) return;
+            senseAt = Time.time + settings.SensePause;
+            Tell(OwnerClientId, "Algo ha pasado por aquí hace muy poco");
+        }
+
+        private bool CanAct => !TeamLobby.IsOpen && !vitals.IsDowned && !vitals.IsDarted && HidingSpot.Of(OwnerClientId) == null;
+
+        /// <summary>Jugador local: pide usar su habilidad. No cambia nada aquí.</summary>
+        public void RequestUse()
+        {
+            if (IsSpawned) UseRpc();
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void UseRpc()
+        {
+            if (!ServerUse(out string message) && !string.IsNullOrEmpty(message)) RefuseRpc(message, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
+        }
+
+        /// <summary>Solo host: comprueba y aplica. Si no se puede, <paramref name="message"/> dice por qué y no se gasta. Público para pruebas.</summary>
+        public bool ServerUse(out string message)
+        {
+            message = null;
+            if (!IsServer || settings == null || !RoleTraits.Enabled || !CanAct) return false;
+            if (CooldownLeft > 0f) { message = $"{RoleText.Ability(Look)}: lista en {Mathf.CeilToInt(CooldownLeft)} s"; return false; }
+            if (UsesLeft == 0) { message = "No te quedan suministros"; return false; }
+            bool done = Look switch
+            {
+                PlayerLook.Tecnico => ServerRecharge(out message),
+                PlayerLook.Medico => ServerStabilise(out message),
+                PlayerLook.Investigador => ServerAnalyse(),
+                PlayerLook.Explorador => ServerQuiet(),
+                PlayerLook.Comunicador => ServerCall(out message),
+                _ => ServerSupply(out message),
+            };
+            if (!done) return false;
+            var role = settings.Of(Look);
+            readyAt.Value = Now + role.Cooldown;
+            if (role.Uses > 0) used.Value++;
+            UsedRpc();
+            return true;
+        }
+
+        // ---------------- Habilidades (solo host) ----------------
+
+        private bool ServerRecharge(out string message)
+        {
+            int helped = 0;
+            foreach (var other in all)
+            {
+                var torch = other.flashlight;
+                if (other.vitals.IsDead || !torch.IsEquipped || torch.IsRecharging || torch.Charge01 > 0.98f || Far(other, settings.RechargeRadius)) continue;
+                torch.ServerSetCharge(Mathf.Min(1f, torch.Charge01 + settings.RechargeAmount));
+                helped++;
+                if (other != this) Tell(other.OwnerClientId, $"{DisplayName} ha recargado tu linterna");
+            }
+            message = helped > 0 ? null : "Aquí ninguna linterna necesita carga";
+            if (helped > 0) Tell(OwnerClientId, helped == 1 ? "Una linterna recargada" : $"{helped} linternas recargadas");
+            return helped > 0;
+        }
+
+        private bool ServerStabilise(out string message)
+        {
+            PlayerRole nearest = null;
+            float best = settings.StabiliseRadius;
+            foreach (var other in all)
+            {
+                if (other == this || other.vitals.Life != LifeState.Downed || other.vitals.IsStabilised) continue;
+                float d = Vector3.Distance(transform.position, other.transform.position);
+                if (d > best) continue;
+                best = d;
+                nearest = other;
+            }
+            message = nearest != null ? null : $"No hay ningún compañero caído a menos de {settings.StabiliseRadius:0} m";
+            if (nearest == null) return false;
+            nearest.vitals.ServerStabilise(settings.StabiliseSeconds);
+            Tell(nearest.OwnerClientId, $"{DisplayName} te mantiene con vida: aguanta");
+            Tell(OwnerClientId, $"{nearest.DisplayName} aguantará {settings.StabiliseSeconds:0} s más");
+            return true;
+        }
+
+        private bool ServerAnalyse()
+        {
+            StimulusService.TryEmit(StimulusType.Switch, transform.position, OwnerClientId, settings.AnalysisNoise);
+            if (!tracks.TryFind(transform.position, settings.TrackRadius, Time.timeAsDouble, settings.TrackLifetime, out var track))
+            {
+                Tell(OwnerClientId, "Ningún rastro: por aquí no ha pasado nada hace poco");
+                return true;
+            }
+            string trail = $"Pasó hace {Mathf.Max(1, (int)(Time.timeAsDouble - track.Time))} s, {CreatureTracks.Direction(track.Heading, transform.forward)}";
+            string name = NameOf(track.Creature);
+            var result = name == null ? EvidenceLog.Result.SamePlace : evidence.Add(track.Creature, track.Position, settings.EvidenceSeparation);
+            Tell(OwnerClientId, result switch
+            {
+                EvidenceLog.Result.First => trail + ". Primera prueba: busca otra en otro sitio",
+                EvidenceLog.Result.AlreadyKnown => $"{trail}. Es {name}",
+                EvidenceLog.Result.SamePlace => trail + ". La segunda prueba tiene que ser de otro sitio",
+                _ => trail,
+            });
+            if (result == EvidenceLog.Result.Identified) IdentifiedRpc(name);
+            return true;
+        }
+
+        private string NameOf(ulong creature) =>
+            NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(creature, out var body) && body.TryGetComponent(out ICreatureIdentity who) && !string.IsNullOrEmpty(who.CreatureId)
+                ? MatchSetup.CreatureName(who.CreatureId) : null;
+
+        private bool ServerQuiet()
+        {
+            activeUntil.Value = Now + settings.QuietSeconds;
+            return true;
+        }
+
+        private bool ServerCall(out string message)
+        {
+            message = null;
+            if (!flashlight.IsEquipped || flashlight.IsRecharging || flashlight.Charge01 < settings.CallCharge)
+            {
+                message = "La radio necesita batería en tu linterna";
+                return false;
+            }
+            int others = 0;
+            foreach (var r in all) if (r != this && !r.vitals.IsDead) others++;
+            if (others == 0)
+            {
+                // A solas no hay a quién situar: la radio capta la maquinaria parada (la partida en solitario también cuenta con ella).
+                float metres = NetworkGenerator.NearestPending(transform.position);
+                if (float.IsInfinity(metres)) { message = "Nadie contesta"; return false; }
+                Tell(OwnerClientId, $"Nadie contesta. Interferencias de un generador parado, a unos {metres:0} m");
+            }
+            else
+            {
+                activeUntil.Value = Now + settings.CallSeconds;
+                foreach (var r in all) if (r != this) Tell(r.OwnerClientId, $"{DisplayName} pide posiciones");
+            }
+            flashlight.ServerSetCharge(flashlight.Charge01 - settings.CallCharge);
+            return true;
+        }
+
+        private bool ServerSupply(out string message)
+        {
+            message = null;
+            if (inventory.ServerSpawnInFront(SupplyId) != null) return true;
+            message = "Aquí no se puede";
+            return false;
+        }
+
+        private bool Far(PlayerRole other, float radius) => Vector3.Distance(transform.position, other.transform.position) > radius;
+
+        // ---------------- Avisos ----------------
+
+        private void Tell(ulong clientId, string text) => TellRpc(text, RpcTarget.Single(clientId, RpcTargetUse.Temp));
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void TellRpc(string text, RpcParams rpcParams) => PlayerFeedback.ShowInfo(text);
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void RefuseRpc(string text, RpcParams rpcParams) => PlayerFeedback.ShowLocal(text);
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void IdentifiedRpc(string creature)
+        {
+            Identified = creature;
+            PlayerFeedback.ShowInfo($"{DisplayName} lo ha identificado: es {creature}");
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void UsedRpc()
+        {
+            var clip = Look switch
+            {
+                PlayerLook.Tecnico => ProceduralSounds.Spark,
+                PlayerLook.Medico => ProceduralSounds.SyringeUse,
+                PlayerLook.Investigador => ProceduralSounds.ConsoleBeep,
+                PlayerLook.Explorador => ProceduralSounds.Bandage,
+                PlayerLook.Comunicador => ProceduralSounds.CctvStatic,
+                _ => ProceduralSounds.Thunk,
+            };
+            AudioSource.PlayClipAtPoint(clip, transform.position + Vector3.up * 1.2f, 0.5f);
+        }
+    }
+}

@@ -37,8 +37,6 @@ Descargadas por Antigravity; licencias anotadas en `C:\Users\Luiyi0\Downloads\So
 | `pisada_agua_1..4` | https://opengameart.org/content/footsteps-on-different-surfaces | congusbongus | **CC-BY 3.0** |
 | `lata_1`, `lata_2` | https://opengameart.org/content/27-metal-audio-samples-sfx | blacklodgegames | CC0 1.0 |
 | `lata_3`, `lata_4` | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | rubberduck | CC0 1.0 |
-| `dardo_disparo` | https://opengameart.org/content/silencers-by-emopreben | EmoPreben | CC0 1.0 |
-| `dardo_impacto` | https://opengameart.org/content/super-foley-pack | dklon | **CC-BY 3.0** |
 
 ## Cabrío con grabaciones reales (2026-12-15)
 
@@ -89,3 +87,19 @@ Escáner de Dirección: creados por `Tools/audio/make_scanner_sounds.py` (numpy)
 - `escaner_centrifuga.wav`: bucle de 4 s con un rotor que cojea, el cristal vibrando y un latido dentro. Sube de tono al avanzar el análisis.
 - `escaner_chirrido.wav`: chirrido del eje cada 2,5 s. Es el ruido que atrae a las criaturas.
 - `escaner_fin.wav`: frenazo, golpe del cierre y zumbador roto.
+
+## Lanzadardos (2026-12-23)
+
+Generados con `Tools/audio/make_dart_sounds.py`, sin grabaciones. Sustituyen a las de EmoPreben (CC0) y dklon (CC-BY 3.0), que ya no se usan: la del impacto duraba 18 s casi en silencio.
+
+- `dardo_disparo.wav`: gatillo, válvula y golpe de aire comprimido.
+- `dardo_impacto.wav`: en una criatura o un jugador, pinchazo y golpe sordo.
+- `dardo_pared.wav`: en pared, suelo u objeto, chasquido y rebotes.
+
+## Bombas de achique del sótano (2026-12-23)
+
+Generadas con `Tools/audio/make_pump_sounds.py`, sin grabaciones. Sustituyen al zumbido de 52 Hz, que en altavoces normales casi no se oía.
+
+- `achique_arranque.wav`: relé, dos intentos y coge velocidad.
+- `achique_marcha.wav`: bucle de 8 s con pistones, válvulas, carcasa suelta, engranajes y agua a golpes.
+- `achique_parada.wav`: pierde fuerza, traga aire y se para con un golpe.

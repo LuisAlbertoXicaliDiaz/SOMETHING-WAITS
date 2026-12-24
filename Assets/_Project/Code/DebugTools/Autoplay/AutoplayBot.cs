@@ -87,6 +87,7 @@ namespace SomethingWaits.DebugTools
             CreatureSpawner.ForcedId = Value("-creature");
             CreatureSpawner.Enabled = !args.Contains("-nocreature");
             IntroSequence.Enabled = false;
+            TeamLobby.Enabled = false;
             Application.runInBackground = true;
         }
 

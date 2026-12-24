@@ -46,6 +46,7 @@ namespace SomethingWaits.PrototypeSkeleton
             run.output = Value("-out", "rendimiento_esqueletos.txt");
             CreatureSpawner.Enabled = false;
             IntroSequence.Enabled = false;
+            TeamLobby.Enabled = false;
             Application.runInBackground = true;
         }
 #endif

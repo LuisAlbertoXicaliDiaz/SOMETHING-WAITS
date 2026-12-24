@@ -9,6 +9,7 @@
         "SomethingWaits.World",
         "SomethingWaits.Players",
         "SomethingWaits.Inventory",
+        "SomethingWaits.Roles",
         "SomethingWaits.Missions",
         "SomethingWaits.UI",
         "Unity.RenderPipelines.Core.Runtime",

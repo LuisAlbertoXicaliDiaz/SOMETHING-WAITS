@@ -425,13 +425,14 @@ namespace SomethingWaits.Creatures.Resident
             GoHome("se muda a otra parte del edificio");
         }
 
+        /// <summary>El sitio más cercano, antes de su planta que de otra: justo encima o debajo puede haber uno más próximo en línea recta.</summary>
         private Vector3 Closest(Vector3 from)
         {
             Vector3 best = from;
             float near = float.PositiveInfinity;
             foreach (var r in habitat.Rounds)
             {
-                float away = Vector3.Distance(r, from);
+                float away = Vector3.Distance(r, from) + (Mathf.Abs(r.y - from.y) > 2.5f ? 1000f : 0f);
                 if (away >= near) continue;
                 near = away;
                 best = r;

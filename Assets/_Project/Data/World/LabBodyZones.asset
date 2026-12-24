@@ -53,6 +53,22 @@ MonoBehaviour:
     HalfSize: {x: 0.44, y: 0.62}
     Yaw: 0
     Kind: Seated
+  - Center: {x: -14.5, y: 4, z: 1.2}
+    HalfSize: {x: 0.44, y: 0.62}
+    Yaw: 0
+    Kind: Seated
+  - Center: {x: -11.366642, y: 4, z: 0.34233043}
+    HalfSize: {x: 1.06, y: 0.58}
+    Yaw: 200
+    Kind: Sprawled
+  - Center: {x: -15.991531, y: 4.42, z: -13.226228}
+    HalfSize: {x: 0.44, y: 0.62}
+    Yaw: 20.000002
+    Kind: Seated
+  - Center: {x: -3.27, y: 4, z: -9.1}
+    HalfSize: {x: 0.44, y: 0.62}
+    Yaw: 270
+    Kind: Seated
   - Center: {x: 57.592327, y: 0, z: 10.666642}
     HalfSize: {x: 1.06, y: 0.58}
     Yaw: 290

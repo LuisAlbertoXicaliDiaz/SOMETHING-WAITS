@@ -10,6 +10,8 @@ namespace SomethingWaits.Creatures.Tracker
     [CreateAssetMenu(menuName = "SOMETHING WAITS/Criaturas/Rastreador", fileName = "Tracker")]
     public sealed class TrackerDefinition : CreatureDefinition
     {
+        public TrackerDefinition() => DarkAttention = 1.6f; // se fija antes en quien va sin luz (usuario, 2026-12-23)
+
         [Header("Velocidades (m/s)")]
         [Min(0f)] public float RoamSpeed = 1.5f;
         [Min(0f)] public float InvestigateSpeed = 2.7f;

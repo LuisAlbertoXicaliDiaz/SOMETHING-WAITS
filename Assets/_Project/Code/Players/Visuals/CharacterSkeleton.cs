@@ -173,6 +173,9 @@ namespace SomethingWaits.Players
         private string turned;
         private const float HandRadius = 0.032f, ThighRadius = 0.088f;
 
+        /// <summary>Lo más deprisa que se aparta la mano (m/s): con la cadera girada, el estorbo puede aparecer de golpe.</summary>
+        private const float ClearSpeed = 1.2f;
+
         private readonly Vector3[] aside = new Vector3[2], asideSpeed = new Vector3[2], carried = new Vector3[2]; // lo apartada que va cada mano, en el espacio del cuerpo
         private float striding = 1f;
         private readonly float[] loose = new float[2], looseSpeed = new float[2]; // cuánto cuelga suelta cada mano
@@ -192,7 +195,7 @@ namespace SomethingWaits.Players
             int leg = side == 0 ? (int)CharacterBone.LeftUpperLeg : (int)CharacterBone.RightUpperLeg;
             // La mano que solo cuelga baja recta: con los dedos hacia dentro habría que separar todo el brazo para no tocar la bolsa.
             Vector3 fingers = c.rotation * FingerDirection[side];
-            float inward = -s * Vector3.Dot(fingers, root.right), falls = Mathf.SmoothStep(0f, 1f, -Vector3.Dot(fingers, root.up) * 1.6f);
+            float inward = -s * Vector3.Dot(fingers, root.right), falls = Mathf.SmoothStep(0f, 1f, -Vector3.Dot(fingers, root.up) * 1.2f);
             // Entra y sale poco a poco: al empezar un gesto la mano no debe dar un tirón.
             loose[side] = Mathf.SmoothDamp(loose[side], striding * falls, ref looseSpeed[side], 0.22f, Mathf.Infinity, Mathf.Max(dt, 1e-4f));
             float hangs = loose[side] * weight * falls;
@@ -245,7 +248,7 @@ namespace SomethingWaits.Players
             Vector3 wanted = root.InverseTransformDirection(moved);
             carried[side] = wanted.sqrMagnitude >= carried[side].sqrMagnitude ? wanted : Vector3.Lerp(carried[side], wanted, 1f - Mathf.Exp(-dt / 1.2f));
             wanted = Vector3.Lerp(wanted, carried[side], striding);
-            aside[side] = Vector3.SmoothDamp(aside[side], wanted, ref asideSpeed[side], Mathf.Lerp(0.05f, 0.03f, striding), Mathf.Infinity, Mathf.Max(dt, 1e-4f));
+            aside[side] = Vector3.SmoothDamp(aside[side], wanted, ref asideSpeed[side], Mathf.Lerp(0.05f, 0.03f, striding), ClearSpeed, Mathf.Max(dt, 1e-4f));
             if (aside[side].sqrMagnitude < 1e-8f) return;
             Vector3 pole = b.position - (a.position + c.position) * 0.5f;
             if (pole.sqrMagnitude < 1e-6f) return;

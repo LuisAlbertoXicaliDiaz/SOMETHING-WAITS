@@ -1,0 +1,106 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 14b9bc12f7100574692300c5cbf3a860, type: 3}
+  m_Name: RoleSettings
+  m_EditorClassIdentifier: SomethingWaits.Roles::SomethingWaits.Roles.RoleSettings
+  Roles:
+  - Name: "T\xE9cnico"
+    Traits:
+      Speed: 1
+      StaminaDrain: 1
+      StaminaRecovery: 1
+      StepNoise: 1.15
+      ReviveTime: 1
+      GeneratorTime: 0.5
+      GeneratorNoise: 0.6
+    Cooldown: 90
+    Uses: 0
+    ExtraBatteries: 0
+  - Name: "M\xE9dica"
+    Traits:
+      Speed: 1
+      StaminaDrain: 1.2
+      StaminaRecovery: 1
+      StepNoise: 1
+      ReviveTime: 0.6
+      GeneratorTime: 1
+      GeneratorNoise: 1
+    Cooldown: 60
+    Uses: 0
+    ExtraBatteries: 0
+  - Name: Investigador
+    Traits:
+      Speed: 1
+      StaminaDrain: 1
+      StaminaRecovery: 1
+      StepNoise: 1
+      ReviveTime: 1
+      GeneratorTime: 1
+      GeneratorNoise: 1
+    Cooldown: 30
+    Uses: 0
+    ExtraBatteries: 0
+  - Name: Explorador
+    Traits:
+      Speed: 1
+      StaminaDrain: 1
+      StaminaRecovery: 1.6
+      StepNoise: 1
+      ReviveTime: 1
+      GeneratorTime: 1
+      GeneratorNoise: 1
+    Cooldown: 50
+    Uses: 0
+    ExtraBatteries: -1
+  - Name: Comunicadora
+    Traits:
+      Speed: 1
+      StaminaDrain: 1
+      StaminaRecovery: 1
+      StepNoise: 1
+      ReviveTime: 1
+      GeneratorTime: 1
+      GeneratorNoise: 1
+    Cooldown: 45
+    Uses: 0
+    ExtraBatteries: 0
+  - Name: "Log\xEDstica"
+    Traits:
+      Speed: 1
+      StaminaDrain: 1
+      StaminaRecovery: 1
+      StepNoise: 1
+      ReviveTime: 1
+      GeneratorTime: 1
+      GeneratorNoise: 1
+    Cooldown: 60
+    Uses: 2
+    ExtraBatteries: 1
+  RechargeRadius: 6
+  RechargeAmount: 0.3
+  StabiliseRadius: 14
+  StabiliseSeconds: 30
+  TrackRadius: 6
+  TrackLifetime: 90
+  TrackSpacing: 2
+  EvidenceSeparation: 12
+  AnalysisNoise: 1.5
+  SenseFreshSeconds: 20
+  SenseRadius: 4
+  SensePause: 30
+  QuietSeconds: 10
+  QuietNoise: 0.15
+  CallSeconds: 12
+  CallCharge: 0.08
+  SenseTeamRadius: 25
+  Supply: {fileID: 11400000, guid: 30ed302c0f920bc42a976989298af5bd, type: 2}
+  LoadedSpeed: 0.92

@@ -361,7 +361,7 @@ namespace SomethingWaits.Inventory
             if (body != null) end = origin + direction * bodyAt;
             var target = body ?? wall;
             struck = target != null && target.ServerDart(settings);
-            DartShotRpc(origin, end, struck);
+            DartShotRpc(origin, end, body != null ? DartEnd.Body : wallAt < settings.Range ? DartEnd.Hard : DartEnd.Air);
             return struck ? ItemUseResult.DartHit : ItemUseResult.DartMissed;
         }
 
@@ -647,16 +647,34 @@ namespace SomethingWaits.Inventory
             ServerSpawnItemAt(wedgeId, at);
         }
 
+        /// <summary>Dónde acaba el dardo: solo cambia cómo suena.</summary>
+        private enum DartEnd : byte { Air, Body, Hard }
+
         [Rpc(SendTo.Everyone)]
-        private void DartShotRpc(Vector3 origin, Vector3 end, bool struck)
+        private void DartShotRpc(Vector3 origin, Vector3 end, DartEnd into)
         {
-            var shot = SoundFiles.Get("dardo_disparo");
-            if (shot != null) AudioSource.PlayClipAtPoint(shot, origin, 0.8f);
-            if (struck)
-            {
-                var hit = SoundFiles.Get("dardo_impacto");
-                if (hit != null) AudioSource.PlayClipAtPoint(hit, end, 1f);
-            }
+            PlayAt("dardo_disparo", origin, 1f, 2.5f, 0f);
+            if (into == DartEnd.Air) return;
+            // El dardo tarda en llegar: a lo lejos, el golpe se oye después del disparo.
+            PlayAt(into == DartEnd.Body ? "dardo_impacto" : "dardo_pared", end, 1f, 5f, 0.05f + Vector3.Distance(origin, end) / 60f);
+        }
+
+        /// <summary>Sonido suelto en un punto. <paramref name="near"/>: hasta dónde se oye entero (PlayClipAtPoint usa 1 m y a diez ya no se nota).</summary>
+        private static void PlayAt(string clip, Vector3 at, float volume, float near, float delay)
+        {
+            var sound = SoundFiles.Get(clip);
+            if (sound == null) return;
+            var source = new GameObject("Sonido_" + clip).AddComponent<AudioSource>();
+            source.transform.position = at;
+            source.clip = sound;
+            source.volume = volume;
+            source.spatialBlend = 1f;
+            source.dopplerLevel = 0f;
+            source.minDistance = near;
+            source.maxDistance = 45f;
+            source.pitch = UnityEngine.Random.Range(0.96f, 1.04f);
+            source.PlayDelayed(delay);
+            Destroy(source.gameObject, delay + sound.length / 0.9f);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
@@ -867,6 +885,10 @@ namespace SomethingWaits.Inventory
             instance.Spawn(destroyWithScene: true);
             return pickup;
         }
+
+        /// <summary>Solo host: deja en el suelo, delante, un objeto que no sale del inventario (suministros de Logística).</summary>
+        public NetworkPickup ServerSpawnInFront(int itemId) =>
+            IsServer && pickupPrefab != null && catalog != null && catalog.Get(itemId) != null ? ServerSpawnPickup(itemId) : null;
 
         private NetworkPickup ServerSpawnPickup(int itemId)
         {

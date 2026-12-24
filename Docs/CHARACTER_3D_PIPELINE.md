@@ -699,13 +699,13 @@ Repetir la prueba: `SkeletonPostureTests` en PlayMode. Deja medidas en `BuildLog
 
 **Movimientos animados en Blender (2026-12-23, encargo del usuario: «naturales y fluidos como en la vida real»)**
 
-- **Fuente:** `ArtSource/Characters/<Nombre>/AN_<Nombre>.blend`, una acción por movimiento, con claves normales que se pueden retocar a mano. 24 por personaje: reposo, andar, trote ligero, correr, agachado (quieto y andando), paso lateral, caído, arrastrarse, reanimar, usar, cambiar la batería y los doce gestos.
+- **Fuente:** `ArtSource/Characters/<Nombre>/AN_<Nombre>.blend`, una acción por movimiento, con claves normales que se pueden retocar a mano. 23 por personaje: reposo, andar, andar deprisa, correr, agachado (quieto y andando), caído, arrastrarse, reanimar, usar, cambiar la batería y los doce gestos.
 - **Crear de cero** (borra los retoques hechos a mano): `blender -b CH_<Nombre>.blend --python ArtSource/Characters/Comun/mover.py -- crear <Nombre> AN_<Nombre>.blend`
 - **Llevar al juego después de retocar:** `blender -b AN_<Nombre>.blend --python ArtSource/Characters/Comun/mover.py -- exportar <Nombre> Assets/_Project/Art/Characters/<Nombre>/Movimientos_<Nombre>.bytes`. Si el archivo ya existía, no hay que tocar nada en Unity; si es nuevo, `CharacterModels.Install`.
 - **Formato** `.bytes` (`SWMV`, lo lee `MotionSet`): giro de los 17 huesos y sitio de la cadera por fotograma, metros por ciclo y parte del ciclo con el pie en el suelo.
-- **En el juego** (`CharacterAnimator`): `.Motion` elige y mezcla por velocidad y dirección, articulación a articulación; `.Feet` clava al suelo el pie que pisa y da pasos cortos al parar, girar o cambiar de rumbo; `.Gestures` decide cuándo toca un gesto. El brazo izquierdo se corrige para tocar de verdad la cabeza, la cadera o la linterna. Marcha atrás es la de frente al revés; el paso a la izquierda, el de la derecha en espejo.
-- **Cambia:** a 3,2 m/s (la velocidad normal del juego) el cuerpo hace un trote ligero, porque nadie anda a esa velocidad. La cadencia del sonido de pasos cambia con él.
-- **Pruebas:** `TheyMoveFluentlyWithoutSlidingOrJumping` y `GesturesFlowAndCanBeCut` (en `CharacterLineupCaptureTests`) recorren todos los movimientos con los seis y fallan si un pie apoyado resbala o un hueso cambia de giro de golpe. Con `SW_VIDEO=1` y `-Graphics` guardan los fotogramas.
+- **En el juego** (`CharacterAnimator`): `.Motion` elige y mezcla por velocidad y dirección, articulación a articulación; `.Feet` clava al suelo el pie que pisa y da pasos cortos al parar, girar o cambiar de rumbo; `.Gestures` decide cuándo toca un gesto. El brazo izquierdo se corrige para tocar de verdad la cabeza, la cadera o la linterna. Marcha atrás es la de frente al revés. **De lado y en diagonal no hay animación aparte**: son los mismos pasos a lo largo del rumbo, con la cadera girada hacia donde se va (52 %), los pies algo más y el pecho al frente. Con la linterna en la mano el tronco se balancea la mitad (`Steady`) y la mano acompaña un poco el sube y baja del cuerpo.
+- **A 3,2 m/s** (la velocidad normal del juego) el cuerpo anda deprisa («Deprisa»: paso largo, talón primero, brazos sueltos). Antes hacía un trote ligero y el usuario pidió que caminara. La cadencia del sonido de pasos sale de la animación.
+- **Pruebas:** `TheyMoveFluentlyWithoutSlidingOrJumping` y `GesturesFlowAndCanBeCut` (en `CharacterLineupCaptureTests`) recorren todos los movimientos con los seis y fallan si un pie apoyado resbala o un hueso cambia de giro de golpe. Con `SW_VIDEO=1` y `-Graphics` guardan los fotogramas; `FilmWalkingAndStrafing` graba solo los pasos, de frente y de perfil.
 
 **Sin validar:** rendimiento con seis jugadores visibles en el portátil y en un equipo modesto, y partida real entre varios equipos.
 
@@ -739,7 +739,7 @@ Sustituye al maniquí de Quaternius por una persona de **MPFB/MakeHuman**. De mo
 - **MPFB no está en el repositorio** (unos 500 MB en `C:\Proyectos\_herramientas\mpfb`): MPFB 2.0.18 (GPL 3, es la herramienta y no va en el juego) y los paquetes `system_assets`, `skins01`, `skins02`, `eyebrows01` y `eyelashes01`, todos CC0.
 - **Malla:** LOD0 unos 36.000 triángulos con pelo (objetivo 25.000, no es un límite), LOD1 9.800, LOD2 2.900.
 - **Agarre por objeto** (`CharacterModels.Grips.cs`): la mano en primera persona se calcula en el editor para cada objeto, cerrando los dedos hasta tocar su forma real; tarjetas y nota, en pinza. En la partida `PlayerAppearance` solo cambia de malla. Desde §16 lo tienen los seis. Si se cambia `Held…` de un objeto o su modelo, hay que repetir `CharacterModels.Install`.
-- **Movimiento:** `mover.py` tiene más vaivén, giro de cadera y hombros, inclinación y hundimiento al pisar en andar, trote y carrera. Solo está regenerado el de la Médica.
+- **Movimiento:** `mover.py` tiene más vaivén, giro de cadera y hombros, inclinación y hundimiento al pisar en andar, deprisa y carrera. Regenerado en los seis el 2026-12-23.
 - **Linterna:** margen de sombra propio (`TorchShadow`); con el general, la cara se hacía sombra a sí misma.
 - **Espejo:** su lámpara baja al acercarse y la luz de la linterna vuelve desde el reflejo. Junto a una pared, la mano propia baja en lugar de meterse en la cámara.
 
@@ -751,5 +751,8 @@ A petición del usuario, con sus imágenes de referencia: dedos separados y de d
 - **Montaje:** `acabado.py` llama a `manos.graft` (`manos.py`): quita la mano vieja, ajusta la nueva a la muñeca, pinta su textura y la une a LOD0 y LOD1. LOD2 conserva la vieja. `LOOKS` guarda por personaje el tamaño, los guantes y las uñas (Médica, rojo cereza; Comunicadora, turquesa).
 - **Huesos:** se añaden `SW_{Left,Right}{Ring,Pinky}{1,2,3}`; `Fingers` pasa a ser el dedo corazón.
 - **Material:** `M_<Nombre>_Manos`, siempre el último submesh, con texturas propias de 1024.
-- **Triángulos de LOD0:** Técnico 27.802, Médica 37.160, Investigador 23.956, Explorador 28.620, Comunicadora 34.325, Logística 24.675. El objetivo es 25.000 y no es un límite; falta medir los FPS.
+- **Triángulos de LOD0:** Técnico 27.802, Médica 43.884, Investigador 23.956, Explorador 28.620, Comunicadora 43.439, Logística 24.675. El objetivo es 25.000 y no es un límite; falta medir los FPS.
+- **Peinados (2026-12-23), en `acabado.py`:** `HAIR` guarda los valores de cada una. `bangs` hace el flequillo desde la raya; `braid`, la trenza de tres cabos con su goma. `puff`, `crown` y `flare` dan el volumen arriba, en la coronilla y bajo la oreja; `tip` limita hasta qué tono del degradado llega el flequillo. Las láminas de lejos llevan la marca de nivel 3 (solo LOD2).
+- **Cara y silueta:** `features` y `close_mouth` retocan la cara de quien esté en `FACE` (solo la Comunicadora). `volume` marca el talle, entalla la pernera y da cadera a la Comunicadora.
+- **Al cambiar a alguien:** repetir su retrato (`retratos/retrato.py` y `fondo.py`, que solo rehace los que encuentre), `Tools/generate-defeat-ui.py` (fotos del expediente) y `team_board` de `Tools/generate-textures.py` (corcho del Archivo médico).
 - **Agarre:** cada dedo se cierra por separado hasta tocar el objeto, en los seis personajes. Si cambian una mano, un objeto o su `Held…`, hay que repetir `CharacterModels.Install`.

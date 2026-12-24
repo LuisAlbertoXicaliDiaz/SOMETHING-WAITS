@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using SomethingWaits.Inventory;
 using SomethingWaits.World;
 using UnityEngine;
 
@@ -13,10 +14,13 @@ namespace SomethingWaits.DebugTools.Editor
     {
         private const int ConsolesPerRoom = 2;
 
+        /// <summary>La máscara de la partida tiene 31 bits: con dos en cada sala nueva no cabrían.</summary>
+        private static int ConsolesIn(string zone) => zone is "Bioterio" or "Sotano" ? 1 : ConsolesPerRoom;
+
         private static Object[] BuildGeneratorCandidates()
         {
             const MissionAccessFlags fuse = MissionAccessFlags.FuseInstalled;
-            var rooms = new (string zone, Rect area, float floor, MissionAccessFlags access)[]
+            var rooms = new (string zone, Rect area, float floor, MissionAccessFlags access)[] // las nuevas, al final: el índice es el bit de la máscara
             {
                 ("Generador", Rect.MinMaxRect(2f, -2f, 16f, 10f), 0f, fuse),
                 ("Bombas", Rect.MinMaxRect(16f, -14f, 30f, -1f), 0f, fuse),
@@ -33,6 +37,10 @@ namespace SomethingWaits.DebugTools.Editor
                 ("Observacion", Rect.MinMaxRect(6f, -4f, 18f, 10f), Upper, fuse | MissionAccessFlags.RedKeycard),
                 ("Subestacion", Rect.MinMaxRect(-4f, 2f, 6f, 15f), Upper, fuse | MissionAccessFlags.RedKeycard),
                 ("Deposito", Rect.MinMaxRect(6f, -14f, 18f, -4f), Upper, fuse),
+                // Corrales: se llega sin llaves por el Muelle y tiene cuatro salidas.
+                ("Bioterio", Rect.MinMaxRect(4f, 46f, 24f, VivZ1), 0f, fuse),
+                // Taller de mantenimiento: seco, aunque el resto esté inundado.
+                ("Sotano", Rect.MinMaxRect(BaseX0, BaseZ0, -4f, -6f), BaseY, fuse),
             };
 
             var probes = BuildProbes();
@@ -50,12 +58,13 @@ namespace SomethingWaits.DebugTools.Editor
                     for (float t = -length + 0.7f; t <= length - 0.7f; t += 0.2f)
                         if (ConsoleFits(center + along * t + back * depth, yaw, out var at) && !Carved(room.zone, at.x, at.z)) fits[at] = yaw; // D-20: no en la oficina verde
                 }
-                var chosen = Spread(fits.Keys.ToList(), ConsolesPerRoom, 2.5f);
+                var chosen = Spread(fits.Keys.ToList(), ConsolesIn(room.zone), 2.5f);
                 if (chosen.Count == 0) Debug.LogWarning($"[PrototypeAssetBuilder] Ninguna pared libre para una consola en {room.zone}");
                 for (int i = 0; i < chosen.Count; i++)
-                    found.Add(($"Gen_{room.zone}_{i + 1}", chosen[i], fits[chosen[i]], room.zone, room.floor > 1f ? 1 : 0, room.access));
+                    found.Add(($"Gen_{room.zone}_{i + 1}", chosen[i], fits[chosen[i]], room.zone, room.floor > 1f ? 1 : room.floor < -1f ? -1 : 0, room.access));
             }
             Object.DestroyImmediate(probes.gameObject);
+            if (found.Count > MissionLayoutPlan.MaxGeneratorBitIndex + 1) Debug.LogError($"[PrototypeAssetBuilder] Demasiadas consolas ({found.Count}): la máscara admite {MissionLayoutPlan.MaxGeneratorBitIndex + 1}.");
             Debug.Log($"[PrototypeAssetBuilder] Consolas de generador: {found.Count} sitios. " + string.Join(", ", found.Select(f => $"{f.name} {f.at} {f.yaw}")));
             return found.Select(f => (Object)BuildCandidateGenerator(f.name, f.at, f.yaw, f.zone, f.floor, f.access)).ToArray();
         }

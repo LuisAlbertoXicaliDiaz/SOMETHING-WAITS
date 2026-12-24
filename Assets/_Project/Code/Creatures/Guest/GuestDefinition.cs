@@ -21,6 +21,7 @@ namespace SomethingWaits.Creatures.Guest
             SmellRadius = 0f; // no huele: lo suyo es el oído
             AttackDistance = 1.35f;
             StrikeReach = 2.3f;
+            LungeSpeed = 5.2f; // lo mismo que corre un jugador: a bocajarro ya no se le echa encima más deprisa que él
             DoorSecondsCalm = 2.2f;
             DoorSecondsChasing = 1.4f;
             SmotherRadius = 0f;
@@ -32,7 +33,7 @@ namespace SomethingWaits.Creatures.Guest
         [Min(0f)] public float InvestigateSpeed = 2.3f;
         [Min(0f)] public float SearchSpeed = 1.9f;
         [Tooltip("Al empezar a perseguir y cuando lleva AccelerateSeconds viéndote sin parar. Esconderse de su vista lo devuelve al principio.")]
-        public Vector2 ChaseSpeed = new Vector2(2.9f, 5.0f);
+        public Vector2 ChaseSpeed = new Vector2(2.6f, 4.6f);
         [Min(0.1f)] public float AccelerateSeconds = 7f;
         [Min(0f)] public float LeaveSpeed = 2.2f;
 

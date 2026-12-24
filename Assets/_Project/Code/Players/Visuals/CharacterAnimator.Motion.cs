@@ -9,17 +9,19 @@ namespace SomethingWaits.Players
     public sealed partial class CharacterAnimator
     {
         private MotionSet motion;
-        private readonly MotionPose pose = new MotionPose(), ahead = new MotionPose(), back = new MotionPose(), side = new MotionPose(), still = new MotionPose(), spare = new MotionPose(), over = new MotionPose();
+        private readonly MotionPose pose = new MotionPose(), ahead = new MotionPose(), back = new MotionPose(), still = new MotionPose(), spare = new MotionPose(), over = new MotionPose();
         private MotionClip slowGait, fastGait;
         private float gaitMix, forwardStride, strideNow = 1f, slowness = 1f, planted = 0.5f;
         private Vector2 goSpeed;
         private float hipDrop, hipDropSpeed;
-        private float goX, goZ = 1f, backwards, backwardsSpeed, hipYaw, hipYawSpeed, moveSpeed, crouchSpeed, crawl;
+        private float goX, goZ = 1f, heading, headingSpeed, backwards, backwardsSpeed, hipYaw, hipYawSpeed, hipLevel,  moveSpeed, crouchSpeed, crawl;
         private Vector3 dangle, dangleVelocity;   // brazos sueltos: llegan tarde y se pasan un poco
         private readonly Vector3[] ideal = new Vector3[2], stand = new Vector3[2];
         private readonly Quaternion[] idealTurn = new Quaternion[2], standTurn = new Quaternion[2];
         private readonly bool[] contact = new bool[2];
-        private const float SideStart = 0.10f, SideClose = 0.34f; // cuándo pisa cada pie en el paso lateral de Blender
+        private bool retreating;
+        // De lado se camina con la cadera a medio girar hacia donde se va y los pies algo más; el pecho y la linterna siguen al frente.
+        private const float HipTurn = 0.52f, FootTurn = 1.45f;
 
         // Movimiento superpuesto (gesto, usar algo o cambiar la batería) y fundido al cambiar de uno a otro.
         private MotionClip overlay;
@@ -49,26 +51,32 @@ namespace SomethingWaits.Players
                 goX = go.x; goZ = go.y;
             }
             bool jog = speed < 3.2f;
-            slowGait = motion[jog ? "Andar" : "Ligero"];
-            fastGait = motion[jog ? "Ligero" : "Correr"];
+            slowGait = motion[jog ? "Andar" : "Deprisa"];
+            fastGait = motion[jog ? "Deprisa" : "Correr"];
             gaitMix = Mathf.SmoothStep(0f, 1f, jog ? Mathf.InverseLerp(1.6f, 3.0f, speed) : Mathf.InverseLerp(3.3f, 5.1f, speed));
             var low = motion["Agachado"];
             forwardStride = Mathf.Lerp(Mathf.Lerp(slowGait.Metres, fastGait.Metres, gaitMix), low.Metres, crouch);
             planted = Mathf.Lerp(Mathf.Lerp(slowGait.Planted, fastGait.Planted, gaitMix), low.Planted, crouch);
-            float sideStride = motion["Lateral"].Metres * Mathf.Clamp(speed / 3.2f, 0.75f, 1.35f) * Mathf.Lerp(1f, 0.85f, crouch);
+            // Cuánto se aparta el rumbo de la recta: 0 hacia delante o hacia atrás, ±90 de lado.
+            float aside = Mathf.Atan2(goX, Mathf.Abs(goZ)) * Mathf.Rad2Deg;
+            heading = Mathf.SmoothDamp(heading, aside, ref headingSpeed, 0.09f, 900f, dt);
+            if (goZ < -0.35f) retreating = true; else if (goZ > -0.12f) retreating = false; // con margen: de lado no duda entre los dos
             slowness = Mathf.Clamp(speed / Mathf.Lerp(1.5f, 1.8f, crouch), 0.45f, 1f);
-            strideNow = Mathf.Lerp(forwardStride, sideStride, goX * goX) * slowness;
-            backwards = Mathf.SmoothDamp(backwards, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, -0.2f, goZ)), ref backwardsSpeed, 0.08f, 20f, dt);
-            hipYaw = Mathf.SmoothDamp(hipYaw, 52f * goX * goZ * (1f - 0.4f * crouch) * (walking ? 1f : 0f), ref hipYawSpeed, 0.12f, 400f, dt);
+            strideNow = forwardStride * slowness * (1f - 0.20f * Sideways) * (1f - 0.12f * backwards);
+            backwards = Mathf.SmoothDamp(backwards, retreating ? 1f : 0f, ref backwardsSpeed, 0.08f, 20f, dt);
+            hipYaw = Mathf.SmoothDamp(hipYaw, aside * HipTurn * (retreating ? -1f : 1f) * (1f - 0.25f * crouch) * (walking ? 1f : 0f), ref hipYawSpeed, 0.13f, 400f, dt);
         }
+
+        /// <summary>0 hacia delante o hacia atrás, 1 completamente de lado.</summary>
+        private float Sideways { get { float s = Mathf.Sin(heading * Mathf.Deg2Rad); return s * s; } }
 
         /// <summary>Al echar a andar, primero sale el pie que está más atrás; el otro ya está a medio apoyo.</summary>
         private void StartPhase()
         {
             Vector3 way = transform.TransformDirection(new Vector3(goX, 0f, goZ));
             bool leftFirst = Vector3.Dot(feet[0].At - feet[1].At, way) < 0f;
-            if (Mathf.Abs(goX) > 0.7f) leftFirst = goX < 0f; // de lado abre el pie de ese lado
-            phase = Mathf.Repeat((Mathf.Abs(goX) > 0.7f ? SideStart + 0.03f : planted * 0.55f) + (leftFirst ? 0.5f : 0f), 1f);
+            if (Mathf.Abs(goX) > 0.7f) leftFirst = goX < 0f; // de lado sale el pie de ese lado y luego el otro cruza
+            phase = Mathf.Repeat(planted * 0.55f + (leftFirst ? 0.5f : 0f), 1f);
         }
 
         private void SampleWalk(float speed)
@@ -85,27 +93,38 @@ namespace SomethingWaits.Players
                 MotionPose.Mix(back, spare, gaitMix, back);
                 if (crouch > 0f) { low.Sample(p, spare); MotionPose.Mix(back, spare, crouch, back); }
             }
-            float sideways = Mathf.Abs(goX), k = sideways * sideways;
-            var lateral = motion[goX >= 0f ? "Lateral" : "LateralIzq"];
-            lateral.Sample(phase, side);
+            // De lado y en diagonal los pasos son los mismos, pero a lo largo del rumbo: un pie cruza por delante del otro como al andar.
+            Quaternion across = Yawed(heading * (1f - 2f * backwards));
+            var way = new Vector3(goX, 0f, goZ);
             for (int i = 0; i < 2; i++)
             {
                 int foot = i == 0 ? (int)CharacterBone.LeftFoot : (int)CharacterBone.RightFoot;
-                Vector3 home = rest[foot], a = ahead.Ankle[i], b = backwards > 0.001f ? back.Ankle[i] : a, l = side.Ankle[i];
-                float per = strideNow / forwardStride, wide = strideNow / lateral.Metres;
-                float along = ((a.z - home.z) * goZ * (1f - backwards) - (b.z - home.z) * goZ * backwards) * per;
-                float lane = Mathf.Lerp(a.x, b.x, backwards), across = l.x - home.x * 0.55f;
-                float height = Mathf.Lerp(Mathf.Lerp(a.y, b.y, backwards), l.y, k);
-                height = home.y + (height - home.y) * Mathf.Sqrt(slowness);
-                ideal[i] = Yawed(hipYaw) * new Vector3(lane * (1f - sideways), 0f, 0f) + new Vector3(sideways * (home.x * 0.55f + across * wide), height, home.z + along);
+                Vector3 home = rest[foot], a = ahead.Ankle[i], b = backwards > 0.001f ? back.Ankle[i] : a;
+                float reach = ((a.z - home.z) * (1f - backwards) - (b.z - home.z) * backwards) * strideNow / forwardStride;
+                float lane = Mathf.Lerp(a.x, b.x, backwards) + (i == 0 ? -0.03f : 0.03f) * Sideways;
+                float height = home.y + (Mathf.Lerp(a.y, b.y, backwards) - home.y) * Mathf.Sqrt(slowness);
+                ideal[i] = across * new Vector3(lane, 0f, 0f) + way * reach + new Vector3(0f, height, home.z);
                 Quaternion turn = backwards > 0.001f ? Quaternion.Slerp(ahead.Turn[foot], back.Turn[foot], backwards) : ahead.Turn[foot];
-                idealTurn[i] = Yawed(hipYaw) * Quaternion.Slerp(turn, side.Turn[foot], k);
-                float mine = Mathf.Repeat(phase + (i == 0 ? 0f : 0.5f), 1f);
-                float late = goX >= 0f ? (i == 0 ? SideStart : SideClose) : (i == 0 ? SideClose + 0.5f : SideStart + 0.5f);
-                contact[i] = sideways > 0.6f ? Mathf.Repeat(phase - late, 1f) < lateral.Planted + 0.02f : mine < planted + 0.02f;
+                idealTurn[i] = Yawed(hipYaw * FootTurn) * turn;
+                contact[i] = Mathf.Repeat(phase + (i == 0 ? 0f : 0.5f), 1f) < planted + 0.02f;
             }
             if (backwards > 0.001f) MotionPose.Mix(ahead, back, backwards, ahead);
-            if (k > 0f) MotionPose.Mix(ahead, side, k * (1f - crouch), ahead);
+            Steady();
+        }
+
+        /// <summary>
+        /// Con la linterna en la mano el tronco acompaña menos: las caderas andan y el pecho la mantiene apuntada.
+        /// Y de lado los brazos no dan brazadas hacia delante, que no es hacia donde se va.
+        /// </summary>
+        private void Steady()
+        {
+            float aim = Mathf.SmoothStep(0f, 1f, armed) * (1f - Mathf.InverseLerp(3.6f, 5f, Speed));
+            float twist = Mathf.DeltaAngle(0f, ahead.Turn[(int)CharacterBone.Chest].eulerAngles.y);
+            Quaternion calm = Yawed(-twist * 0.55f * aim);
+            for (int b = (int)CharacterBone.Chest; b <= (int)CharacterBone.RightHand; b++)
+                if (b != (int)CharacterBone.Head) ahead.Turn[b] = calm * ahead.Turn[b];
+            float loose = 0.5f * Sideways + 0.15f * aim;
+            for (int b = (int)CharacterBone.LeftUpperArm; b <= (int)CharacterBone.RightHand; b++) ahead.Turn[b] = Quaternion.Slerp(ahead.Turn[b], still.Turn[b], loose);
         }
 
         private void SampleStill()
@@ -144,13 +163,19 @@ namespace SomethingWaits.Players
             float pitch = Mathf.Clamp(motor.AimPitch, -75f, 75f) * upright * (1f - kneel);
             float pant = Mathf.Sin(Time.time * 4.4f) * effort * 2.4f * upright;
             Vector3 lean = sway * upright;
+            // Se echa un poco hacia donde camina: de lado, sobre ese costado; hacia atrás, el tronco va más recto.
+            lean += new Vector3(-4f * backwards, 0f, -3f * goX) * (move * upright * (1f - kneel));
+            float blade = -6f * Mathf.SmoothStep(0f, 1f, armed) * upright * (1f - kneel) * (1f - crouch); // el hombro de la linterna, algo adelantado
             Vector3 hips = rest[0] + Yawed(hipYaw * legs) * pose.Hips + hipDrift * legs + hipsNow * legs;
+            hips.y += 0.03f * Mathf.Max(Sideways, 0.6f * backwards) * move * legs * (1f - crouch); // con el paso más corto se va más erguido
             float needed = legs > 0.01f ? Mathf.Max(0f, hips.y - HipsWithinReach(hips)) * legs : 0f;
             hipDrop = Mathf.SmoothDamp(hipDrop, needed, ref hipDropSpeed, needed > hipDrop ? 0.035f : 0.08f, 3f, dt);
             hips.y -= hipDrop;
+            hipLevel = Mathf.Lerp(hipLevel, hips.y, 1f - Mathf.Exp(-4f * dt));
+            Bounce = Mathf.Clamp(hips.y - hipLevel, -0.03f, 0.03f) * move;
             Set(CharacterBone.Hips, hips, Yawed(hipYaw * legs + turnToPatient * 0.5f) * Quaternion.Euler(lean.x * 0.4f, lean.y * 0.35f, lean.z * 0.5f) * trunkNow[0] * pose.Turn[0]);
-            Rotate(CharacterBone.Spine, Yawed(hipYaw * 0.5f * legs + turnToPatient * 0.8f) * Quaternion.Euler(pitch * 0.12f + lean.x * 0.7f, lean.y * 0.7f, lean.z * 0.8f) * trunkNow[1] * pose.Turn[1]);
-            Quaternion chest = Yawed(hipYaw * 0.12f * legs + turnToPatient) * Quaternion.Euler(pitch * 0.28f + lean.x - pant, lean.y, lean.z) * trunkNow[2];
+            Rotate(CharacterBone.Spine, Yawed(hipYaw * 0.5f * legs + blade * 0.4f + turnToPatient * 0.8f) * Quaternion.Euler(pitch * 0.12f + lean.x * 0.7f, lean.y * 0.7f, lean.z * 0.8f) * trunkNow[1] * pose.Turn[1]);
+            Quaternion chest = Yawed(hipYaw * 0.12f * legs + blade + turnToPatient) * Quaternion.Euler(pitch * 0.28f + lean.x - pant, lean.y, lean.z) * trunkNow[2];
             Rotate(CharacterBone.Chest, chest * pose.Turn[2]);
             Rotate(CharacterBone.Neck, Yawed(turnToPatient) * Quaternion.Euler(pitch * 0.55f + lean.x * 0.3f, 0f, 0f) * trunkNow[3] * pose.Turn[3]);
             Quaternion head = Yawed(turnToPatient) * Quaternion.Euler(pitch * 0.85f - lean.x * 0.35f, -lean.y * 0.5f, -lean.z * 0.4f) * trunkNow[4] * pose.Turn[4];
@@ -213,7 +238,7 @@ namespace SomethingWaits.Players
             for (int i = 0; i < 2; i++)
             {
                 if (!FootDown(i)) continue;
-                float reach = PlantedHipHeight(hips, transform.InverseTransformPoint(feet[i].At), i == 0 ? CharacterBone.LeftUpperLeg : CharacterBone.RightUpperLeg);
+                float reach = PlantedHipHeight(hips, Yawed(hipYaw), transform.InverseTransformPoint(feet[i].At), i == 0 ? CharacterBone.LeftUpperLeg : CharacterBone.RightUpperLeg);
                 // Si para no soltar el pie habría que hundir el cuerpo, el pie se despega ya: nadie anda a tirones.
                 if (going && hips.y - reach > 0.05f) { feet[i].Loose = true; reach = hips.y - 0.05f; }
                 top = Mathf.Min(top, reach);

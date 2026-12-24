@@ -79,12 +79,13 @@ namespace SomethingWaits.UI
         private static readonly Dictionary<StyleKey, GUIStyle> LabelCache = new();
         private static readonly GUIContent TempContent = new();
         private static int builtForHeight;
+        private static float builtForText;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetNavigation()
         {
             menuFocus = menuIndex = menuCount = 0;
-            submitFrame = -1;
+            submitFrame = heldUntil = -1;
             nextRepeat = 0f;
             lastDirection = 0;
             Array.Clear(ItemBlend, 0, ItemBlend.Length);
@@ -96,12 +97,18 @@ namespace SomethingWaits.UI
             white = fade = fadeRight = fadeBottom = fadeCenter = fadeVertical = glow = fogTex = moteTex = menuBackdrop = null;
         }
 
+        private static int heldUntil = -1;
+        /// <summary>Mientras se escribe en un campo, las teclas son letras: no mueven el foco ni aceptan. Se llama en cada dibujado.</summary>
+        public static void HoldMenu() => heldUntil = Time.frameCount + 1;
+        private static bool MenuHeld => Time.frameCount <= heldUntil;
+
         public static void BeginMenu(int itemCount)
         {
             menuIndex = 0;
             menuCount = itemCount;
             if (menuCount <= 0) return;
             menuFocus = Mathf.Clamp(menuFocus, 0, menuCount - 1);
+            if (MenuHeld) { MenuHorizontal = 0; gridStart = -1; return; }
             int direction = 0;
             float y = ControlInput.Navigate.y;
             int axisDirection = y > 0.55f ? -1 : y < -0.55f ? 1 : 0;
@@ -366,8 +373,9 @@ namespace SomethingWaits.UI
         private static void EnsureStyles()
         {
             EnsureFonts();
-            if (baseLabel != null && builtForHeight == Screen.height) return;
+            if (baseLabel != null && builtForHeight == Screen.height && Mathf.Approximately(builtForText, TextScale)) return;
             builtForHeight = Screen.height;
+            builtForText = TextScale;
             LabelCache.Clear();
 
             var regular = FontFor(Weight.Regular);
@@ -405,9 +413,11 @@ namespace SomethingWaits.UI
             field = new GUIStyle(GUI.skin.textField)
             {
                 font = regular,
-                fontSize = Mathf.RoundToInt(S(18)),
-                fixedHeight = S(38),
-                padding = new RectOffset(4, 8, 7, 7),
+                fontSize = Mathf.RoundToInt(TS(18)),
+                fixedHeight = 0f,
+                // Sin margen arriba ni abajo: a 720p el de antes cortaba los rabos de «y», «g» y «j».
+                alignment = TextAnchor.MiddleLeft,
+                padding = new RectOffset(4, 8, 0, 0),
             };
             var fieldBg = Solid(new Color(0.012f, 0.016f, 0.018f, 0.20f));
             var fieldFocus = Solid(new Color(0.045f, 0.038f, 0.026f, 0.36f));
@@ -628,16 +638,40 @@ namespace SomethingWaits.UI
             Shadowed(new Rect(r.x + indent, r.y, r.width - indent, r.height), text, style);
 
             bool clicked = enabled && GUI.Button(r, GUIContent.none, GUIStyle.none);
-            bool submit = (ControlInput.SubmitPressed || (Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter))) && submitFrame != Time.frameCount;
-            if (submit && focused && enabled)
-            {
-                submitFrame = Time.frameCount;
-                ControlInput.BlockGameplayThisFrame();
-                if (Event.current.type == EventType.KeyDown) Event.current.Use();
-                return true;
-            }
+            if (focused && enabled && Submitted()) return true;
             if (clicked) { menuFocus = index; ControlInput.BlockGameplayThisFrame(); }
             return clicked;
+        }
+
+        /// <summary>
+        /// Zona pulsable sin dibujo propio (una foto, por ejemplo) que cuenta como entrada del menú: ratón, teclado y mando.
+        /// <paramref name="lit"/>: tiene el foco o el ratón encima. Sin <paramref name="enabled"/> se puede pasar por ella, pero no elegirla.
+        /// </summary>
+        public static bool MenuTile(Rect r, bool enabled, out bool lit)
+        {
+            int index = menuIndex++;
+            bool focused = menuCount > 0 && index == menuFocus;
+            LastItemFocused = focused;
+            lit = focused || (enabled && r.Contains(Event.current.mousePosition));
+            if (enabled && GUI.Button(r, GUIContent.none, GUIStyle.none))
+            {
+                menuFocus = index;
+                ControlInput.BlockGameplayThisFrame();
+                return true;
+            }
+            return focused && enabled && Submitted();
+        }
+
+        /// <summary>Aceptar pulsado en este fotograma; se atiende una sola vez.</summary>
+        private static bool Submitted()
+        {
+            if (MenuHeld) return false;
+            bool submit = (ControlInput.SubmitPressed || (Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter))) && submitFrame != Time.frameCount;
+            if (!submit) return false;
+            submitFrame = Time.frameCount;
+            ControlInput.BlockGameplayThisFrame();
+            if (Event.current.type == EventType.KeyDown) Event.current.Use();
+            return true;
         }
 
         /// <summary>Texto con sombra limpia de 1 px en coordenadas enteras (evita borrosidad subpíxel y doble contorno).</summary>

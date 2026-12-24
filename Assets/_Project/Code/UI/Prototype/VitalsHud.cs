@@ -113,7 +113,9 @@ namespace SomethingWaits.UI
                 ? "Segunda oportunidad: te estás levantando. No habrá otra."
                 : me.IsBeingRevived
                     ? "Te están reanimando"
-                    : $"Arrástrate y espera ayuda · {me.BleedLeft:0} s";
+                    : me.IsStabilised
+                        ? $"Te mantienen con vida: no te desangras durante {me.StabilisedSeconds:0} s"
+                        : $"Arrástrate y espera ayuda · {me.BleedLeft:0} s";
             HudSkin.Shadowed(new Rect(area.x + HudSkin.S(20f), area.y + HudSkin.TS(58f), area.width - HudSkin.S(40f), HudSkin.TS(28f)),
                 hint, HudSkin.Label(15f, HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.Medium));
 
@@ -188,7 +190,7 @@ namespace SomethingWaits.UI
 
             var identity = v.GetComponent<PlayerIdentity>();
             string name = identity != null ? identity.DisplayName : "Compañero";
-            string text = $"{name} · {(v.IsBeingRevived ? "reanimándose" : $"{v.BleedLeft:0} s")} · {distance:0} m";
+            string text = $"{name} · {(v.IsBeingRevived ? "reanimándose" : v.IsStabilised ? "estable" : $"{v.BleedLeft:0} s")} · {distance:0} m";
             HudSkin.Shadowed(new Rect(x - HudSkin.S(160f), y + HudSkin.S(14f), HudSkin.S(320f), HudSkin.S(22f)),
                 text, HudSkin.Label(14f, c, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
         }

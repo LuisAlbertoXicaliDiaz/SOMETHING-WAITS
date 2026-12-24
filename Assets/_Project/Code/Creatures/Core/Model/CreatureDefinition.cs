@@ -69,6 +69,8 @@ namespace SomethingWaits.Creatures.Core
         [Min(0f)] public float LeakedLightDistance = 9f;
         [Tooltip("Nota que la alumbran hasta esta distancia.")]
         [Min(0f)] public float LitDistance = 14f;
+        [Tooltip("Cuánto más deprisa se fija en quien va sin luz. 1 = igual que con luz.")]
+        [Min(0f)] public float DarkAttention = 1f;
         [Min(0f)] public float SmotherRadius = 13f;
         [Min(0f)] public float SmotherSeconds = 7f;
 

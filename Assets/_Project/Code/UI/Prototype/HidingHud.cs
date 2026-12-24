@@ -1,3 +1,4 @@
+using System.Linq;
 using SomethingWaits.World;
 using UnityEngine;
 
@@ -5,19 +6,35 @@ namespace SomethingWaits.UI
 {
     /// <summary>
     /// Vista desde dentro de un escondite + avisos difuminados sin cajas rígidas:
-    /// recuerda cómo salir y avisa en rojo si la linterna sigue encendida.
+    /// recuerda cómo salir y avisa en rojo si la linterna sigue encendida, con qué criaturas ven esa luz.
     /// </summary>
     internal static class HidingHud
     {
         private static readonly Color Solid = new Color(0.004f, 0.005f, 0.006f, 0.985f);
         private static readonly Color SolidEdge = new Color(0.055f, 0.075f, 0.075f, 0.95f);
         private static float breathePhase;
+        private static string[] seers;
+        /// <summary>Alto de pantalla que ocupa el aviso de la linterna, desde abajo. 0 = no se ve.</summary>
+        internal static float WarningHeight { get; private set; }
+
+        /// <summary>
+        /// Quién ve la luz desde fuera (usuario, 2026-12-23). Nombra a todas, no solo a las de la partida: así no destripa cuáles hay.
+        /// </summary>
+        internal static string[] WhoSeesTheLight() => seers ??= new[]
+        {
+            $"Ven la luz a {Reach("rastreador")} m: {Join(MatchSetup.HiddenLightReach.Where(c => c.Metres == Reach("rastreador")).Select(c => MatchSetup.CreatureName(c.Id)).ToArray())}.",
+            $"{MatchSetup.CreatureName("residente")}, a {Reach("residente")} m y solo fuera de la pared. {MatchSetup.CreatureName("trepador")} no la ve.",
+        };
+
+        private static float Reach(string id) => MatchSetup.HiddenLightReach.First(c => c.Id == id).Metres;
+        private static string Join(string[] names) => names.Length < 2 ? string.Concat(names) : string.Join(", ", names.Take(names.Length - 1)) + " y " + names[^1];
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => breathePhase = 0f;
+        private static void ResetStatics() => breathePhase = WarningHeight = 0f;
 
         public static void Draw(HidingSpot spot, float depth, bool flashlightOn)
         {
+            WarningHeight = 0f;
             float shut = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.74f, 1f, depth));
             if (spot == null || shut <= 0f) return;
 
@@ -62,18 +79,24 @@ namespace SomethingWaits.UI
                 float warnTextW = HudSkin.MeasureWidth(warnText, warnStyle);
                 float hintW = InputPromptIcons.MeasureHint(iconSize, "Apagar", 15f);
                 float totalW = iconSize + HudSkin.S(8f) + warnTextW + HudSkin.S(26f) + hintW;
-                float warnW = Mathf.Max(HudSkin.TS(450f), totalW + HudSkin.S(64f)), warnH = HudSkin.TS(46f);
+                var whoStyle = HudSkin.Label(14f, HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.Medium);
+                var who = WhoSeesTheLight();
+                float lineH = HudSkin.TS(23f), firstH = HudSkin.TS(46f), whoW = 0f;
+                foreach (string line in who) whoW = Mathf.Max(whoW, HudSkin.MeasureWidth(line, whoStyle));
+                float warnW = Mathf.Min(w, Mathf.Max(HudSkin.TS(450f), Mathf.Max(totalW, whoW) + HudSkin.S(64f))), warnH = firstH + lineH * who.Length + HudSkin.S(8f);
                 var warnRect = new Rect((w - warnW) * 0.5f, barY - warnH - HudSkin.S(10f), warnW, warnH);
+                WarningHeight = h - warnRect.y;
                 HudSkin.GlowRect(new Rect(warnRect.x - HudSkin.S(30f), warnRect.y - HudSkin.S(14f), warnRect.width + HudSkin.S(60f), warnRect.height + HudSkin.S(28f)), new Color(HudSkin.Danger.r, HudSkin.Danger.g, HudSkin.Danger.b, 0.22f));
                 HudSkin.SoftStrip(warnRect, 0.92f, danger: true, underline: true);
                 float sx = (w - totalW) * 0.5f;
-                float cy = warnRect.center.y;
+                float cy = warnRect.y + firstH * 0.5f;
 
                 InputPromptIcons.DrawTexture(new Rect(sx, cy - iconSize * 0.5f, iconSize, iconSize), ProceduralUiIcons.TorchOn, HudSkin.Danger);
                 sx += iconSize + HudSkin.S(8f);
-                HudSkin.Shadowed(new Rect(sx, warnRect.y, warnTextW + 4f, warnRect.height), warnText, warnStyle);
+                HudSkin.Shadowed(new Rect(sx, warnRect.y, warnTextW + 4f, firstH), warnText, warnStyle);
                 sx += warnTextW + HudSkin.S(26f);
                 InputPromptIcons.DrawHint(sx, cy, iconSize, "Flashlight", "Apagar", HudSkin.Accent, HudSkin.Text, 15f);
+                for (int i = 0; i < who.Length; i++) HudSkin.Shadowed(new Rect(warnRect.x, warnRect.y + firstH + lineH * i, warnRect.width, lineH), who[i], whoStyle);
             }
 
             // Franja inferior difuminada: estado + botón de salir.

@@ -115,6 +115,8 @@ namespace SomethingWaits.Creatures.Core
                 float angle = Vector3.Angle(new Vector3(root.forward.x, 0f, root.forward.z), flat);
                 float gain = SenseRules.AttentionPerSecond(flat.magnitude, angle, prey.Visibility, definition);
                 if (gain <= 0f || !CanSee(prey)) continue;
+                bool dark = !prey.TryGetBeam(out _, out _, out _);
+                if (dark) gain *= definition.DarkAttention;
                 float a = Mathf.Min(1.4f, AttentionOn(prey.PreyId) + (gain + definition.AttentionDecay) * dt);
                 attention[prey.PreyId] = a;
                 lastSeen[prey.PreyId] = clock;
@@ -127,6 +129,7 @@ namespace SomethingWaits.Creatures.Core
                 p.PreyPosition = prey.Feet;
                 p.PreyDistance = flat.magnitude;
                 p.PreyInHideout = false;
+                p.PreyInDark = dark;
             }
         }
 
@@ -203,8 +206,11 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>
         /// ¿La tiene alguien a la vista? Cuenta estar dentro de su campo de visión sin nada en medio, y lo bastante cerca o alumbrada.
         /// </summary>
-        public bool IsObserved(bool veiled, out float distance)
+        public bool IsObserved(bool veiled, out float distance) => IsObserved(veiled, out distance, out _);
+
+        public bool IsObserved(bool veiled, out float distance, out Vector3? from)
         {
+            from = null;
             distance = float.PositiveInfinity;
             if (definition.ObservedDistance <= 0f) return false;
             float naked = veiled ? definition.ObservedInDarkDistance : definition.ObservedDistance;
@@ -218,6 +224,7 @@ namespace SomethingWaits.Creatures.Core
                 if (apart > naked && !IsLitBy(prey)) continue;
                 if (!Glimpsed(root.position + up) && !Glimpsed(root.position + up * 0.55f) && !Glimpsed(root.position + up * 0.75f + side) && !Glimpsed(root.position + up * 0.75f - side)) continue;
                 distance = apart;
+                from = prey.CanBeHunted && !prey.IsHidden ? prey.Feet : null;
 
                 bool Glimpsed(Vector3 point) =>
                     Vector3.Angle(prey.Gaze, point - eyes) <= definition.ObserverHalfAngle && Obstacles(eyes, point, prey.Root) == 0;

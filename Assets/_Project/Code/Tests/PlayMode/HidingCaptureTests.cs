@@ -45,16 +45,38 @@ namespace SomethingWaits.Tests.PlayMode
                     yield return TeleportLocal(spot.ExitPosition);
                     player.transform.rotation = Quaternion.LookRotation(spot.transform.forward);
                     foreach (var r in player.GetComponentsInChildren<SkinnedMeshRenderer>()) r.enabled = !first;
+                    PlayerHiding.ShowOwnBody = !first;
+                    foreach (var r in player.GetComponentsInChildren<Renderer>(true)) if (r.name.StartsWith("FirstPersonArm")) r.enabled = first;
                     yield return new WaitForSeconds(0.5f);
                     Time.captureDeltaTime = 1f / 60f;
                     spot.ServerTryInteract(LocalClientId);
-                    for (int i = 0; i <= 66; i++)
+                    for (int i = 0; i <= 99; i++)
                     {
                         yield return null;
                         if (i % 11 == 0) Save(first ? own : outside, $"esconder_{name}_{(first ? "dentro" : "fuera")}_{i:00}");
                     }
+                    if (!first)
+                    {
+                        // Como lo ve un compañero: la puerta queda entornada (en la pantalla propia se cierra) y de cerca.
+                        var lid = spot.transform.Find("Puerta");
+                        if (lid != null) lid.localRotation *= Quaternion.Euler(name == "taquilla" ? new Vector3(0f, 11.2f, 0f) : new Vector3(9.9f, 0f, 0f));
+                        Vector3 far = outside.transform.position;
+                        Quaternion aim = outside.transform.rotation;
+                        outside.transform.position = spot.transform.TransformPoint(new Vector3(0.25f, name == "catre" ? 0.55f : name == "taquilla" ? 1.62f : 1.35f, name == "catre" ? -2.1f : -1.5f));
+                        outside.transform.LookAt(spot.transform.position + Vector3.up * (name == "catre" ? 0.25f : name == "taquilla" ? 1.4f : 0.9f));
+                        Save(outside, $"esconder_{name}_companero");
+                        if (lid != null) lid.gameObject.SetActive(false);
+                        Save(outside, $"esconder_{name}_sin_puerta");
+                        if (lid != null) lid.gameObject.SetActive(true);
+                        outside.transform.SetPositionAndRotation(far, aim);
+                    }
                     spot.ServerTryInteract(LocalClientId);
-                    for (int i = 0; i < 70; i++) yield return null;
+                    for (int i = 0; i < 80; i++)
+                    {
+                        yield return null;
+                        if (!first && i is 8 or 15 or 22 or 30 or 45) Save(outside, $"esconder_{name}_sale_{i:00}");
+                    }
+                    PlayerHiding.ShowOwnBody = false;
                     Time.captureDeltaTime = 0f;
                 }
                 Object.Destroy(lamp.gameObject);

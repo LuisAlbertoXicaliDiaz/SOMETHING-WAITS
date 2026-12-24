@@ -37,7 +37,7 @@ namespace SomethingWaits.DebugTools.Editor
             Wall(m, true, 15f, -20f, 6f, con, con);
             // Subestación.
             Wall(m, false, -4f, 2f, 15f, con, con, new Opening(13.5f, 1.8f, 2.3f));
-            Wall(m, true, 2f, -4f, 6f, con, con);
+            Wall(m, true, 2f, -4f, 6f, con, con, new Opening(WestSubstationDoorX, 1.2f)); // → ala oeste
             Wall(m, false, 6f, 10f, 15f, con, con);
             Slab(m, -20f, -4f, 12f, 15f, M.FloorConcrete, M.WallConcrete);
             Slab(m, -4f, 6f, 2f, 15f, M.FloorConcrete, M.WallConcrete);
@@ -55,7 +55,8 @@ namespace SomethingWaits.DebugTools.Editor
             // Dos filas de transformadores: se rodean por todos los lados.
             for (int i = 0; i < 3; i++) Transformer(m, U(-1.4f, 5.2f + i * 2.7f), 90f, i == 1);
             for (int i = 0; i < 2; i++) Transformer(m, U(2.4f, 6.6f + i * 2.7f), -90f, false);
-            foreach (float x in new[] { -2.9f, -1.9f, -0.9f }) P.ElectricalPanel(m.At(U(x, 2.15f), 180f), 1.45f);
+            foreach (float x in new[] { -1.3f, -0.4f }) P.ElectricalPanel(m.At(U(x, 2.15f), 180f), 1.45f);
+            P.ElectricalPanel(m.At(U(-3.85f, 5.5f), -90f), 1.45f);
             P.Rack(m.At(U(1.2f, 2.65f), 180f), 910);
             P.Rack(m.At(U(2.0f, 2.65f), 180f), 911);
             P.Bench(m.At(U(4.2f, 14.45f), 0f), 2.4f);
@@ -105,8 +106,8 @@ namespace SomethingWaits.DebugTools.Editor
             EmergencyLight("Emergencia_Subestacion", U(-3.82f, 2.5f, 7.0f), Vector3.right, generator);
             EmergencyLight("Emergencia_Galeria", U(-8f, 2.5f, 14.82f), Vector3.back, generator);
             EmergencyLight("Emergencia_Escalera_Noroeste", V(-25.82f, 2.5f, 13.4f), Vector3.right, generator);
-            PointGlow("Brillo_Subestacion", U(-1.9f, 1.5f, 2.9f), new Color(1f, 0.55f, 0.18f), 1.2f, 4f);
-            StatusLight("Estado_Subestacion", U(0.2f, 1.6f, 2.18f), generator, 180f);
+            PointGlow("Brillo_Subestacion", U(-0.8f, 1.5f, 2.9f), new Color(1f, 0.55f, 0.18f), 1.2f, 4f);
+            StatusLight("Estado_Subestacion", U(0.3f, 1.6f, 2.18f), generator, 180f);
             SteamLeak("Vapor_Galeria", U(-16.2f, 2.45f, 12.4f), new Vector3(0.2f, -0.8f, 1f));
 
             Hide("Taquilla_Subestacion", HidingKind.Locker, U(5.5f, 9.2f), 90f);

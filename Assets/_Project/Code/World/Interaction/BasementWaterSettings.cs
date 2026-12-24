@@ -22,7 +22,7 @@ namespace SomethingWaits.World
         [Tooltip("Factor de ruido al ir agachado por agua (poco ruido).")]
         [SerializeField, Range(0.2f, 1.2f)] private float crouchWaterFactor = 0.85f;
         [Tooltip("Volumen local del zumbido/golpe de las bombas de achique.")]
-        [SerializeField, Range(0f, 1f)] private float pumpSoundVolume = 0.90f;
+        [SerializeField, Range(0f, 1f)] private float pumpSoundVolume = 1f;
 
         public float DrainDurationSeconds => drainDurationSeconds;
         public float PumpPulseIntervalSeconds => pumpPulseIntervalSeconds;

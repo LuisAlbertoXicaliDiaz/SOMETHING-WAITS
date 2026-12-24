@@ -20,6 +20,7 @@ namespace SomethingWaits.Tests.PlayMode
     public class ScreenCaptureTests : HostSceneFixture
     {
         protected override string SceneToLoad => LabCaptureTests.LabScene;
+        protected override bool LobbyEnabled => TestContext.CurrentContext.Test.Name.StartsWith("CaptureLobby");
 
         [UnityTest]
         public IEnumerator CaptureMenuAndHud()
@@ -274,6 +275,92 @@ namespace SomethingWaits.Tests.PlayMode
                 AccessibilityPreferences.TextSize = before;
                 AccessibilityPreferences.SoundSubtitles = subtitles;
                 ConnectionMenu.SetPreviewDeviceForCapture(null);
+            }
+        }
+
+        /// <summary>Sala previa y derrota, con el equipo completo y en solitario, a 1080p y a 720p con la letra más grande.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator CaptureLobbyAndDefeat()
+        {
+            if (Application.isBatchMode) Assert.Ignore("Necesita el editor con ventana.");
+            var before = AccessibilityPreferences.TextSize;
+            ConnectionMenu.SetPreviewDeviceForCapture(ControlInput.DeviceKind.KeyboardMouse);
+            var others = new System.Collections.Generic.List<Unity.Netcode.NetworkObject>();
+            try
+            {
+                AccessibilityPreferences.TextSize = TextSizeOption.Normal;
+                SetGameView1080p();
+                yield return WaitGrounded();
+                yield return Shot("ui_sala_solo");
+                for (ulong id = 91; id < 94; id++)
+                {
+                    var o = Object.Instantiate(session.Network.NetworkConfig.PlayerPrefab, new Vector3(0f, 0.02f, -26f), Quaternion.identity).GetComponent<Unity.Netcode.NetworkObject>();
+                    o.SpawnWithOwnership(id, destroyWithScene: true);
+                    others.Add(o);
+                }
+                others[0].GetComponent<PlayerAppearance>().ServerSetReady(true);
+                others[2].GetComponent<PlayerAppearance>().ServerSetReady(true);
+                yield return Shot("ui_sala_equipo");
+                for (int i = 0; i < PlayerAppearance.Count; i++)
+                {
+                    LobbyHud.Reading = i;
+                    yield return new WaitForSeconds(0.3f);
+                    yield return Shot($"ui_historia_{(PlayerLook)i}");
+                }
+                LobbyHud.Reading = -1;
+                SetGameViewSize(1280, 720, "1280x720 Preview");
+                AccessibilityPreferences.TextSize = TextSizeOption.MuyGrande;
+                yield return Shot("ui_sala_720_letra_grande");
+                LobbyHud.Reading = (int)PlayerLook.Investigador;
+                yield return new WaitForSeconds(0.3f);
+                yield return Shot("ui_historia_720_letra_grande");
+                LobbyHud.Reading = -1;
+                AccessibilityPreferences.TextSize = TextSizeOption.Normal;
+                SetGameView1080p();
+
+                SomethingWaits.Missions.LabMission.Instance.ServerCloseLobby();
+                yield return new WaitForSeconds(0.5f);
+                yield return Shot("ui_sala_al_salir");
+                SomethingWaits.World.RoleTraits.Enabled = true;
+                others[0].GetComponent<PlayerMotor>().transform.position = player.transform.position + new Vector3(2f, 0f, 7f);
+                player.GetComponent<PlayerAppearance>().ServerSetLook(PlayerLook.Comunicador);
+                player.GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
+                yield return new WaitForSeconds(0.5f);
+                yield return Shot("ui_rol_lista");
+                Assert.IsTrue(player.GetComponent<SomethingWaits.Roles.PlayerRole>().ServerUse(out _));
+                yield return new WaitForSeconds(1f);
+                yield return Shot("ui_rol_activa");
+                SomethingWaits.World.RoleTraits.Enabled = false;
+                foreach (var o in others) o.Despawn();
+                var entry = SomethingWaits.Missions.LabMission.Instance.EntryConsole;
+                yield return TeleportLocal(new Vector3(2.5f, 0.05f, -25.6f));
+                entry.ServerTryInteract(LocalClientId);
+                var vitals = player.GetComponent<PlayerVitals>();
+                for (int i = 0; i <= vitals.Settings.RecoverableDowns; i++)
+                {
+                    if (i > 0) { vitals.ServerRecover(); yield return new WaitForSeconds(vitals.Settings.ProtectedSeconds + 0.1f); }
+                    vitals.ServerHit(player.transform.position + Vector3.forward);
+                }
+                float limit = Time.time + 20f;
+                while (SomethingWaits.Missions.LabMission.Instance.Stage != SomethingWaits.Missions.MissionStage.Failed && Time.time < limit) yield return null;
+                Assert.AreEqual(SomethingWaits.Missions.MissionStage.Failed, SomethingWaits.Missions.LabMission.Instance.Stage);
+                yield return new WaitForSeconds(4f);
+                yield return Shot("ui_derrota_solo");
+                var team = new System.Collections.Generic.List<DefeatHud.Member>();
+                for (int i = 0; i < PlayerAppearance.Count; i++) team.Add(new DefeatHud.Member($"Jugador {i + 1}", (PlayerLook)i));
+                DefeatHud.SetTeamForCapture(team.GetRange(0, 4));
+                yield return Shot("ui_derrota_cuatro");
+                DefeatHud.SetTeamForCapture(team);
+                yield return Shot("ui_derrota_seis");
+                SetGameViewSize(1280, 720, "1280x720 Preview");
+                AccessibilityPreferences.TextSize = TextSizeOption.MuyGrande;
+                yield return Shot("ui_derrota_720_letra_grande");
+            }
+            finally
+            {
+                AccessibilityPreferences.TextSize = before;
+                ConnectionMenu.SetPreviewDeviceForCapture(null);
+                SetGameView1080p();
             }
         }
 

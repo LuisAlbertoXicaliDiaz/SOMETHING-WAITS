@@ -34,7 +34,7 @@ namespace SomethingWaits.Creatures.Guest
         private BoneRig rig;
         private CreatureBodyPose bodyPose;
         private Vector3 lastPosition;
-        private float lean, tilt, smile, yaw, pitch, phase, walk, jerk, jerkUntil, nextJerk, hurry, reach, listen, crawl;
+        private float lean, tilt, smile, yaw, pitch, phase, walk, jerk, jerkUntil, nextJerk, hurry, reach, listen, crawl, gnash, bite;
 
         /// <summary>Lado por el que se asoma: -1 izquierda, 1 derecha, 0 de pie.</summary>
         public int Side { get; set; }
@@ -44,6 +44,8 @@ namespace SomethingWaits.Creatures.Guest
         public float TiltTarget { get; set; }
         /// <summary>Cuánto abre la boca, 0–1.</summary>
         public float SmileTarget { get; set; }
+        /// <summary>Muerde al aire con los colmillos, 0–1.</summary>
+        public float GnashTarget { get; set; }
         /// <summary>Levanta los brazos hacia delante para agarrar, 0–1.</summary>
         public float ReachTarget { get; set; }
         /// <summary>Se agacha y escucha con la cabeza vuelta, 0–1.</summary>
@@ -79,6 +81,7 @@ namespace SomethingWaits.Creatures.Guest
         {
             LookAt = look;
             ReachTarget = state == CreatureState.Chase ? 1f : 0f;
+            GnashTarget = state == CreatureState.Chase ? 0.7f : 0f;
             SmileTarget = 0.7f;
             TiltTarget = state == CreatureState.Chase ? 0f : 0.6f;
         }
@@ -91,7 +94,9 @@ namespace SomethingWaits.Creatures.Guest
             if (dt <= 0f) return;
             lean = Mathf.MoveTowards(lean, PeekTarget, dt * (PeekTarget > lean ? 0.55f : 2.6f));
             tilt = Mathf.MoveTowards(tilt, TiltTarget, dt * 0.28f);
-            smile = Mathf.MoveTowards(smile, SmileTarget, dt * 0.5f);
+            gnash = Mathf.MoveTowards(gnash, GnashTarget, dt * (GnashTarget > gnash ? 6f : 2f));
+            smile = Mathf.MoveTowards(smile, SmileTarget, dt * Mathf.Lerp(0.5f, 6f, gnash)); // sonríe despacio; para morder, de golpe
+            bite += dt * Mathf.Lerp(1.6f, 3.4f, gnash);
             reach = Mathf.MoveTowards(reach, ReachTarget, dt * (ReachTarget > reach ? 2.6f : 1.4f));
             listen = Mathf.MoveTowards(listen, ListenTarget, dt * 1.6f);
             Aim(1f - Mathf.Exp(-(3.5f + 5f * hurry) * dt));
@@ -158,7 +163,9 @@ namespace SomethingWaits.Creatures.Guest
             var crawlHead = Quaternion.Euler(0f, yaw * 0.75f, 0f) * Quaternion.Euler(CrawlHeadPitch + pitch * 0.4f + twitch * 4f, twitch * 7f, roll * 0.35f);
             // Un cuello tan largo tarda en llevar la cabeza y la deja balanceándose.
             var head = rig.Swing((int)GuestBone.Head, Quaternion.Slerp(standHead, crawlHead, crawl), twitch != 0f ? 9f : 2.6f + 2.6f * hurry, 0.48f);
-            rig.Rotate((int)GuestBone.Jaw, head * Quaternion.Euler(2f + breath * 1.5f + 36f * smile, 0f, 0f));
+            // Al morder abre más que en la sonrisa, hasta separar las dos filas de colmillos, y cierra de un chasquido.
+            float snap = gnash * JawShut(bite);
+            rig.Rotate((int)GuestBone.Jaw, head * Quaternion.Euler((2f + breath * 1.5f + (36f + 12f * gnash) * smile) * (1f - 0.94f * snap), 3f * gnash * Mathf.Sin(bite * 4.1f), 0f));
 
             // ---- Brazos: cuelgan muertos de pie; al gatear alternan en el suelo con la pierna opuesta ----
             Arm(GuestBone.LeftUpperArm, -1f, l * (side < 0f ? 1f : 0f), step, phase + 0.5f, twitch);
@@ -167,6 +174,13 @@ namespace SomethingWaits.Creatures.Guest
             // ---- Piernas: pasos cortos de pie; rodillas y pies en el suelo al gatear ----
             Leg(GuestBone.LeftThigh, -1f, phase);
             Leg(GuestBone.RightThigh, 1f, phase + 0.5f);
+        }
+
+        /// <summary>Un mordisco por vuelta: abierta la mayor parte, se cierra en seco y vuelve a abrirse.</summary>
+        public static float JawShut(float cycle)
+        {
+            float k = Mathf.Repeat(cycle, 1f);
+            return k < 0.52f ? 0f : k < 0.66f ? Mathf.SmoothStep(0f, 1f, (k - 0.52f) / 0.14f) : 1f - Mathf.SmoothStep(0f, 1f, (k - 0.70f) / 0.30f);
         }
 
         private void Arm(GuestBone upper, float side, float grip, float swing, float crawlPhase, float twitch)

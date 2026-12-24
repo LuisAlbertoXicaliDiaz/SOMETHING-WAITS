@@ -40,14 +40,22 @@ namespace SomethingWaits.Tests.PlayMode
         /// <summary>La introducción solo se ve en sus propias pruebas.</summary>
         protected virtual bool IntroEnabled => false;
 
+        /// <summary>La sala previa solo se ve en sus propias pruebas.</summary>
+        protected virtual bool LobbyEnabled => false;
+
+        /// <summary>Las ventajas de los roles, apagadas salvo en sus propias pruebas: cambian los valores comunes.</summary>
+        protected virtual bool RolesEnabled => false;
+
         [UnitySetUp]
         public IEnumerator SetUpHost()
         {
+            SomethingWaits.World.RoleTraits.Enabled = RolesEnabled;
             SomethingWaits.Creatures.Core.CreatureSpawner.Enabled = CreatureEnabled;
             SomethingWaits.Creatures.Core.CreatureSpawner.ForcedId = CreatureId;
             SomethingWaits.Creatures.Core.CreatureSpawner.PersistHistory = false;
             SomethingWaits.Inventory.ItemScatter.Enabled = ScatterEnabled;
             SomethingWaits.World.IntroSequence.Enabled = IntroEnabled;
+            SomethingWaits.World.TeamLobby.Enabled = LobbyEnabled;
 #if UNITY_EDITOR
             var op = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
                 SceneToLoad, new LoadSceneParameters(LoadSceneMode.Single));

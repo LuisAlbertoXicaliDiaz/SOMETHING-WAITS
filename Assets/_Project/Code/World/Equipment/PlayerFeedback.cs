@@ -10,6 +10,14 @@ namespace SomethingWaits.World
     {
         public static event Action<string> LocalMessage;
 
+        /// <summary>Lo mismo para algo útil o neutro, no un rechazo: la pantalla lo pinta en otro color.</summary>
+        public static event Action<string> LocalInfo;
+
+        public static void ShowInfo(string message)
+        {
+            if (!string.IsNullOrEmpty(message)) LocalInfo?.Invoke(message);
+        }
+
         public static void ShowLocal(string message)
         {
             if (!string.IsNullOrEmpty(message)) LocalMessage?.Invoke(message);

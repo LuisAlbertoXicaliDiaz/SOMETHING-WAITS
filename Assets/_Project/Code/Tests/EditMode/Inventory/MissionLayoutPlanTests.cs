@@ -114,6 +114,38 @@ namespace SomethingWaits.Tests.EditMode.Inventory
         }
 
         [Test]
+        public void AZoneWithOneConsoleComesUpAsOftenAsTheRestAndTheBasementIsNotAlwaysChosen()
+        {
+            // Como en el laboratorio: zonas con dos consolas y otras (Bioterio, Sótano) con una sola.
+            var gens = new List<GeneratorCandidateInfo>();
+            void Add(string zone, int floor, int count)
+            {
+                for (int i = 0; i < count; i++)
+                    gens.Add(new GeneratorCandidateInfo(gens.Count, $"Gen_{zone}_{i}", zone, floor, Vector3.zero, MissionAccessFlags.FuseInstalled));
+            }
+            foreach (var z in new[] { "Generador", "Bombas", "Almacen", "Laboratorio", "Archivo", "Muelle" }) Add(z, 0, 2);
+            foreach (var z in new[] { "Recepcion", "Quirofano", "Deposito" }) Add(z, 1, 2);
+            Add("Bioterio", 0, 1);
+            Add("Sotano", -1, 1);
+
+            var items = StandardItems();
+            var spots = StandardSpots();
+            const int matches = 1000;
+            var times = new Dictionary<string, int>();
+            for (int seed = 1; seed <= matches; seed++)
+            {
+                var res = MissionLayoutPlan.Generate(items, spots, gens, MissionLayoutRules.Default, seed);
+                Assert.IsTrue(res.IsValid, $"Semilla {seed}: {res.ErrorMessage}");
+                var chosen = res.ActiveGeneratorIndices.Select(i => gens[i]).ToList();
+                Assert.AreEqual(3, chosen.Select(g => g.Zone).Distinct().Count(), $"Semilla {seed}: zona repetida");
+                Assert.GreaterOrEqual(chosen.Select(g => g.Floor).Distinct().Count(), 2, $"Semilla {seed}: todo en una planta");
+                foreach (var g in chosen) times[g.Zone] = times.TryGetValue(g.Zone, out int n) ? n + 1 : 1;
+            }
+            Assert.That(times["Sotano"], Is.InRange(matches * 15 / 100, matches * 55 / 100), "El Sótano sale a veces, no siempre");
+            Assert.That(times["Bioterio"], Is.InRange(times["Muelle"] * 7 / 10, times["Muelle"] * 13 / 10), "Una consola o dos: la zona sale lo mismo");
+        }
+
+        [Test]
         public void GeneratorMaskUsesOriginalUnityIndicesWhenCandidatesContainNullGaps()
         {
             var created = new List<GameObject>();

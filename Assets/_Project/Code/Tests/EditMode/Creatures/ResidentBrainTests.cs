@@ -36,6 +36,17 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         private static Percepts Noise(float z) => new() { Heard = true, NoisePosition = new Vector3(0, 0, z), NoiseLoudness = 3f };
 
         [Test]
+        public void SettlesOnItsOwnFloorEvenIfARoomRightAboveIsCloser()
+        {
+            var rooms = new[] { new Vector3(1f, 4f, 0f), new Vector3(7f, 0f, 0f) };
+            brain = new ResidentBrain(d, new CreatureHabitat(rooms), 7);
+            brain.Tick(Dt, default);
+            Assert.AreEqual(rooms[1], brain.Home, "Su casa está en la planta donde aparece");
+            brain.Tick(Dt, Seen(2.5f));
+            Assert.AreEqual(CreatureState.Alert, brain.State);
+        }
+
+        [Test]
         public void OnlyCaresAboutNoisesInItsZone()
         {
             brain.Tick(Dt, Noise(d.StartRadius + 6f));

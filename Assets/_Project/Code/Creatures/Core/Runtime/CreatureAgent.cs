@@ -12,7 +12,7 @@ namespace SomethingWaits.Creatures.Core
     /// (NetworkTransform) y estado, y con eso la dibujan. Ningún cliente puede ordenarle nada.
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
-    public sealed class CreatureAgent : NetworkBehaviour, IBlocksDoors, IDartTarget
+    public sealed class CreatureAgent : NetworkBehaviour, IBlocksDoors, IDartTarget, ICreatureIdentity
     {
         private const float SenseInterval = 0.1f, StrikeInterval = 0.02f; // al atacar cuenta cada centésima
         /// <summary>Altura máxima de los sentidos al gatear dentro de un conducto (techo a 1,25 m).</summary>
@@ -120,6 +120,7 @@ namespace SomethingWaits.Creatures.Core
 
         /// <summary>Solo host: identificador de esta criatura en MatchSetup.Creatures.</summary>
         public void ServerSetCreatureId(string id) => creatureId = id;
+        public string CreatureId => creatureId;
 
         /// <summary>Solo host, antes de aparecer en la red.</summary>
         /// <param name="speedScale">De la dificultad de la partida (1 = normal).</param>
@@ -244,7 +245,7 @@ namespace SomethingWaits.Creatures.Core
 
             senseTimer += dt;
             // Que la miren se comprueba en cada fotograma: reacciona al instante, no en el siguiente turno de pensar.
-            bool observed = senses.IsObserved(Brain.IsVeiled, out float observer);
+            bool observed = senses.IsObserved(Brain.IsVeiled, out float observer, out var observerAt);
             bool striking = Brain.State is CreatureState.Attack or CreatureState.Pounce;
             if (striking) Brain.LatencyGrace = Mathf.Min(definition.MaxLatencyGrace, RoundTrip(Brain.TargetId));
             if (senseTimer >= (striking ? StrikeInterval : SenseInterval) || observed != percepts.Observed)
@@ -253,6 +254,7 @@ namespace SomethingWaits.Creatures.Core
                 IncidentSignals.NotifyServerCreatureSample(NetworkObjectId, transform.position, percepts.SeesPrey, !inDuct.Value);
                 percepts.Observed = observed;
                 percepts.ObserverDistance = observer;
+                percepts.ObserverPosition = observerAt;
                 percepts.Blocked = blocked;
                 percepts.InWalls = InWalls;
                 percepts.WallReach = percepts.InWalls && percepts.SeesPrey && wall.CanReach(percepts.PreyPosition);

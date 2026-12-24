@@ -118,6 +118,8 @@ namespace SomethingWaits.DebugTools.Editor
             Puddle(water, "Charco_Invernadero", new Vector3(24.8f, 0f, 12.2f), new Vector2(1.8f, 1.0f), 37);
             Puddle(water, "Charco_Muelle", new Vector3(53.4f, 0f, -28.6f), new Vector2(2.2f, 1.4f), 47);
             Puddle(water, "Charco_Deposito", U(12.8f, -10.6f), new Vector2(1.6f, 0.9f), 41);
+            Puddle(water, "Charco_Terapia", U(-14.4f, -20.9f), new Vector2(1.5f, 1.2f), 53);
+            Puddle(water, "Charco_Celdas", U(-12.4f, -3.0f), new Vector2(1.4f, 0.9f), 59);
             Puddle(water, "Charco_Observacion", U(11.2f, 2.0f), new Vector2(1.3f, 1.1f), 43);
 
             var go = new GameObject("Criatura");
@@ -127,7 +129,7 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(spawner, "roster", AssetDatabase.LoadAssetAtPath<CreatureRoster>(RosterPath)); // al crear la escena Unity descarga la copia en memoria
             SetRef(spawner, "trigger", entry);
             SetFloat(spawner, "delaySeconds", 25f);
-            SetArray(spawner, "spawnPoints", Points(go.transform, "Aparicion", new Vector3(-17.2f, 0f, -3.4f), new Vector3(13.0f, 0f, -11.6f), new Vector3(12.4f, 0f, 0.4f), new Vector3(27.6f, 0f, -11.6f), new Vector3(-15f, 0f, -11.4f), new Vector3(24.0f, 0f, 6.4f), U(16.0f, -18.5f), U(25.4f, -9.2f), U(12.0f, -8.0f), new Vector3(60f, 0f, 15f), new Vector3(39f, 0f, -20f)));
+            SetArray(spawner, "spawnPoints", Points(go.transform, "Aparicion", new Vector3(-17.2f, 0f, -3.4f), new Vector3(13.0f, 0f, -11.6f), new Vector3(12.4f, 0f, 0.4f), new Vector3(27.6f, 0f, -11.6f), new Vector3(-15f, 0f, -11.4f), new Vector3(24.0f, 0f, 6.4f), U(16.0f, -18.5f), U(25.4f, -9.2f), U(12.0f, -8.0f), U(-10.0f, -15.8f), new Vector3(60f, 0f, 15f), new Vector3(39f, 0f, -20f)));
             SetArray(spawner, "ducts", Points(go.transform, "Rejilla", vents));
             SetArray(spawner, "territory", Points(go.transform, "Ronda",
                 new Vector3(0f, 0f, -18.6f), new Vector3(0f, 0f, -8f), new Vector3(0f, 0f, 1.5f), new Vector3(0f, 0f, 10.5f),
@@ -140,6 +142,8 @@ namespace SomethingWaits.DebugTools.Editor
                 new Vector3(19.0f, 0f, 12.2f), new Vector3(27.8f, 0f, 21.0f), new Vector3(-16.4f, 0f, 14.2f), new Vector3(-15.2f, 0f, 21.0f),
                 U(14.6f, -21.4f), U(17.6f, -15.8f), U(22.4f, -21.0f), U(26.8f, -17.0f), U(20.2f, -10.4f), U(20f, -2.0f), U(19.8f, 4.4f), U(16.4f, -10.2f), U(10.6f, -5.8f),
                 U(12.4f, 4.2f), U(8.4f, 2.0f), U(25.6f, -5.4f), U(24.4f, -8.8f), U(25.4f, 1.0f), U(28.8f, 1.4f), U(0.5f, 12.6f), U(0.5f, 4.0f), U(-12f, 13.5f),
+                // Ala oeste: enlace, pasillo, celdas, terapia y archivo médico.
+                U(3.4f, -6.6f), U(-2.4f, -1.0f), U(-2.4f, -11.4f), U(-2.6f, -20.4f), U(-12.6f, -3.6f), U(-6.4f, -4.2f), U(-17.4f, -3.4f), U(-9.6f, -16.0f), U(-14.6f, -20.6f), U(-6.0f, -16.8f), U(-16.6f, -15.4f), U(1.2f, -12.8f), U(1.0f, -19.6f),
                 // Muelle y sus dos pasillos.
                 new Vector3(33f, 0f, DockPumpsDoorZ), new Vector3(WorkshopSouthDoorX, 0f, -24.5f), new Vector3(28f, 0f, DockWorkshopDoorZ),
                 new Vector3(39f, 0f, -12f), new Vector3(45f, 0f, -13f), new Vector3(51f, 0f, -5f), new Vector3(57f, 0f, -13f), new Vector3(63f, 0f, -5f),
@@ -279,7 +283,9 @@ namespace SomethingWaits.DebugTools.Editor
             // Muelle: lo que hay por encima de la cabeza (estanterías, grúa, techo de la oficina) no es suelo.
             // La entreplanta y su escalera (x 36…41,4, z -10…13,5) quedan fuera: allí sí se anda por arriba.
             foreach (var (x0, x1, z0, z1, y0, y1) in new[] { (MezzX1 + 0.2f, DockX1, DockZ0, DockZ1, 1.0f, DockHeight + 0.5f),
-                (DockX0, MezzX1 + 0.2f, DockZ0, MezzStairZ0 - 0.6f, 1.0f, DockHeight + 0.5f), (DockX0, MezzX1 + 0.2f, MezzZ1 + 0.5f, DockZ1, 1.0f, DockHeight + 0.5f),
+                // El conducto alto cruza la franja oeste: debajo y al lado no se anda; dentro, sí.
+                (DockX0, MezzX1 + 0.2f, DockZ0, DuctSurgeryZ - DuctOuter - 0.1f, 1.0f, DockHeight + 0.5f), (DuctDockX + DuctOuter + 0.1f, MezzX1 + 0.2f, DuctSurgeryZ - DuctOuter - 0.1f, MezzStairZ0 - 0.6f, 1.0f, DockHeight + 0.5f),
+                (DockX0, DuctDockX + DuctOuter + 0.1f, DuctSurgeryZ - DuctOuter - 0.1f, MezzStairZ0 - 0.6f, 1.0f, Upper - 0.35f), (DockX0, MezzX1 + 0.2f, MezzZ1 + 0.5f, DockZ1, 1.0f, DockHeight + 0.5f),
                 (DockX0, MezzX1 + 0.2f, MezzZ0 - 0.1f, MezzZ1 + 0.5f, Upper + 1.2f, DockHeight + 0.5f), (29.9f, DockX0, DockPumpsDoorZ - 1.2f, DockPumpsDoorZ + 1.2f, 3.0f, 3.8f), (18.8f, DockX0, DockWorkshopDoorZ - 1.2f, -21.8f, 3.0f, 3.8f) })
                 sources.Add(new NavMeshBuildSource
                 {
@@ -306,6 +312,13 @@ namespace SomethingWaits.DebugTools.Editor
                     shape = NavMeshBuildSourceShape.ModifierBox, area = MetalCrawlway.NavArea, size = b.size + new Vector3(0f, 0.6f, 0f),
                     transform = Matrix4x4.Translate(b.center),
                 });
+                // Encima de la chapa no se anda.
+                if (b.center.y > Upper)
+                    sources.Add(new NavMeshBuildSource
+                    {
+                        shape = NavMeshBuildSourceShape.ModifierBox, area = 1, size = new Vector3(b.size.x + 0.4f, 0.4f, b.size.z + 0.4f),
+                        transform = Matrix4x4.Translate(new Vector3(b.center.x, b.max.y + 0.3f, b.center.z)),
+                    });
             }
             var bounds = new Bounds(new Vector3(20f, 1.5f, 15f), new Vector3(96f, 14f, 102f)); // x -28…68, y -5,5…8,5, z -36…66: incluye Sótano, Muelle y Bioterio
             var data = UnityEngine.AI.NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);

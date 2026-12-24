@@ -32,6 +32,13 @@ namespace SomethingWaits.DebugTools.Editor
                 "Hora 0: sin pulso.\nHora 2: sin pulso.\nHora 5: abre los ojos.\nHora 6: pide que apaguemos la lámpara. No tiene lengua.\nHora 7: la cirujana ya no contesta.");
             Note("Deposito", U(17.84f, 1.5f, -7.6f), Vector3.left, "Registro del depósito",
                 "Nichos ocupados al empezar el turno: cinco.\nNichos ocupados al terminarlo: tres.\n\nNo ha entrado nadie. Las puertas se abren desde dentro, lo he comprobado.\n\nDejad el suelo mojado. Donde hay agua se pierde el rastro.");
+            // Ala oeste (2026-12-23). Enlazan con CharacterStories: Marcos es el hermano del técnico; la cirujana, la maestra de la médica.
+            Note("Celdas", U(-9.3f, 1.5f, -8.84f), Vector3.forward, "Relevo de celadores · Ala oeste",
+                "Ocho celdas, siete ingresados. En la quinta no hay nadie desde el lunes y aun así alguien se come la bandeja.\n\nMarcos, el de mantenimiento, ha pedido dormir aquí. Dice que los barrotes son lo único que no cruje por la noche. Le he dejado la primera, la de la cama.\n\nSi os escondéis en una celda, apagad la linterna: la reja no tapa la luz.");
+            Note("Terapia", U(-10.0f, 1.5f, -9.16f), Vector3.back, "Actas de grupo · Sesión 14",
+                "Nueve sillas, ocho pacientes. Al sentarse, todos han dejado libre la misma.\n\nLes pido que me cuenten qué ven en ella. Contestan a la vez y con las mismas palabras. Ninguno mueve la boca.\n\nSuspendo la hidroterapia: la número tres ha roto la lona desde dentro. Que nadie llene las bañeras.");
+            Note("ArchivoMedico", U(-0.84f, 1.5f, -11.95f), Vector3.right, "Archivo médico · Nota sin firma",
+                "El conducto de este archivo da la vuelta por fuera: Depósito, Recepción y Quirófano. Se cabe agachado. Es la única salida si alguien se queda en la puerta.\n\nMe mandan retirar las seis fichas del corcho antes de que lleguen. No son pacientes. No lo han sido nunca.\n\nHe mirado las fechas. Los eligieron antes de que pasara nada.");
             Note("Observacion", U(17.84f, 1.5f, 4.4f), Vector3.left, "Diario de observación",
                 "El paciente solo dibuja a uno. Siempre el mismo, y cada día más cerca.\n\nLe hemos preguntado quién es. Ha señalado el cristal, a nuestra espalda.\n\nDesde hoy nadie se sienta en la cabina de espaldas a la puerta.");
             Note("Direccion", U(24.9f, 1.5f, 3.16f), Vector3.forward, "Último informe del director",

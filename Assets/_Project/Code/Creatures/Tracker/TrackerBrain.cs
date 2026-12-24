@@ -285,10 +285,14 @@ namespace SomethingWaits.Creatures.Tracker
 
         // ---------------- Habilidades ----------------
 
+        /// <summary>Usuario, 2026-12-23: a quien va sin luz no lo deja marchar. Mirar e irse, solo con quien lleva luz.</summary>
+        protected override bool LetsGo(in Percepts p) => !p.PreyInDark;
+
         /// <summary>Está segura de ver a alguien: si está lejos y no la han alumbrado, se lo calla y se acerca.</summary>
         private void Notice(in Percepts p)
         {
-            if (p.InLight || p.PreyDistance < d.StalkFrom || random.NextDouble() > d.StalkChance + d.StalkChancePerLevel * Level)
+            // Sin luz que la descubra, siempre se acerca callada.
+            if (p.InLight || p.PreyDistance < d.StalkFrom || (!p.PreyInDark && random.NextDouble() > d.StalkChance + d.StalkChancePerLevel * Level))
             {
                 Alert(p);
                 return;
@@ -312,6 +316,13 @@ namespace SomethingWaits.Creatures.Tracker
                 unseenFor = 0f;
                 TargetId = p.PreyId;
                 Goal = p.PreyPosition;
+                // A quien va a oscuras le salta desde la oscuridad, sin chillido: se la oye encogerse justo antes.
+                if (!p.InLight && p.PreyInDark && p.PreyDistance <= d.StalkUntil && p.PreyDistance >= d.PounceRange.x && clock >= nextPounce)
+                {
+                    lastSeenAt = p.PreyPosition;
+                    Coil(p);
+                    return;
+                }
                 // La alumbran, ya está encima o se cansa de esperar: se acabó disimular.
                 if (p.InLight || p.PreyDistance <= d.StalkUntil || SecondsInState >= d.StalkSeconds) Alert(p);
                 return;

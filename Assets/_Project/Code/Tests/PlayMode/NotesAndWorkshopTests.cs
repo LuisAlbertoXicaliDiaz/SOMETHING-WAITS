@@ -33,7 +33,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return WaitGrounded();
             yield return new WaitForSeconds(0.5f);
             var notes = Object.FindObjectsByType<ReadableNote>().Where(n => !n.IsMap).ToArray();
-            Assert.AreEqual(29, notes.Length); // 24, las 3 de fallos del encargo 010 y las 2 de la Muestra 07 (encargo 013)
+            Assert.AreEqual(32, notes.Length); // 24, las 3 de fallos del encargo 010, las 2 de la Muestra 07 (encargo 013) y las 3 del ala oeste
             Assert.IsTrue(notes.Any(n => n.name == "Nota_Muestras_07"), "Falta la nota de la Muestra 07 en Muestras");
             Assert.IsTrue(notes.Any(n => n.name == "Nota_Direccion_Muestra07"), "Falta la nota junto al cadáver de Dirección");
             var expectedCreatures = new[]
@@ -105,7 +105,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return WaitGrounded();
             yield return new WaitForSeconds(0.4f);
             var plans = Object.FindObjectsByType<ReadableNote>().Where(n => n.IsMap).ToArray();
-            Assert.AreEqual(7, plans.Length, "Deben existir los 7 planos de pared (con muelle, bioterio y sótano)");
+            Assert.AreEqual(8, plans.Length, "Deben existir los 8 planos de pared (con muelle, bioterio, sótano y ala oeste)");
             foreach (var name in new[] { "Plano_Seguridad", "Plano_Taller", "Plano_Recepcion", "Plano_CruceEste", "Plano_Muelle", "Plano_Bioterio", "Plano_Sotano" })
                 Assert.IsTrue(plans.Any(p => p.name == name), $"Falta el plano interactuable: {name}");
 

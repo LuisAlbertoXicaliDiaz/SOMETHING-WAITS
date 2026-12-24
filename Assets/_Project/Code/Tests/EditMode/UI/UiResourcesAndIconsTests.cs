@@ -14,7 +14,7 @@ namespace SomethingWaits.Tests.EditMode.UI
         private static readonly string[] AllActions =
         {
             "Interact", "Crouch", "UseSelected", "Flashlight", "Battery",
-            "Drop", "Previous", "Next", "Pause", "SpectatorPrevious", "SpectatorNext",
+            "Drop", "Ability", "Previous", "Next", "Pause", "SpectatorPrevious", "SpectatorNext",
             "Submit", "Cancel", "Move", "Look", "Sprint", "Navigate",
             "Select1", "Select2", "Select3", "Select4",
         };

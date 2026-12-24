@@ -213,7 +213,7 @@ namespace SomethingWaits.Players
             at.y += up > 0f ? 0.20f * up : 0.06f * up;
             at.z += up > 0f ? -0.06f * up : 0.05f * -up;
             at += new Vector3(0.05f * near / BodyRetract, -0.14f * near / BodyRetract, -near); // sin sitio delante, baja hacia el costado
-            at += new Vector3(0.008f * swing, 0.010f * Mathf.Abs(swing) + breath, swing * Mathf.Lerp(0.018f, 0.055f, running)) + new Vector3(0f, 0.05f, -0.07f) * running;
+            at += new Vector3(0.008f * swing, (body != null ? body.Bounce * 0.55f : 0f) + breath, swing * Mathf.Lerp(0.018f, 0.055f, running)) + new Vector3(0f, 0.05f, -0.07f) * running;
             at += new Vector3(-0.07f, 0.03f, -0.04f) * down + new Vector3(0.03f, -0.20f, -0.14f) * stowed + kick;
             // Los ojos de los demás cambian de altura de golpe al agacharse; el brazo, no.
             eyes = eyes <= 0f ? pivot.localPosition.y : Mathf.SmoothDamp(eyes, pivot.localPosition.y, ref eyesSpeed, 0.09f);

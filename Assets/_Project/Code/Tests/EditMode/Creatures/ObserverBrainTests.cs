@@ -44,7 +44,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             Assert.AreEqual(CreatureState.Frozen, brain.State, "En cuanto lo miran");
             Assert.Zero(brain.Speed);
             Assert.IsNull(brain.Facing, "Ni siquiera se gira");
-            Run(3f, Seen(10f, observed: true));
+            Run(d.PatienceSeconds - 0.5f, Seen(10f, observed: true));
             Assert.Zero(brain.Speed);
             Run(d.ReleaseSeconds + 0.2f, Seen(10f));
             Assert.AreEqual(CreatureState.Stalk, brain.State);
@@ -59,7 +59,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             brain.TakeAction();
             brain.Tick(Dt, Seen(1.2f, observed: true));
             Assert.AreEqual(CreatureState.Frozen, brain.State);
-            Run(3f, Seen(1.2f, observed: true));
+            Run(d.PatienceSeconds - 0.5f, Seen(1.2f, observed: true));
             Assert.AreEqual(CreatureAction.None, brain.TakeAction());
         }
 
@@ -113,6 +113,60 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             Assert.IsFalse(brain.IsVeiled, "La oscuridad dura poco");
         }
 
+        /// <summary>Usuario, 2026-12-23: quedarse sin linterna tiene que ser peligroso.</summary>
+        [Test]
+        public void StaringAtItWithoutALightOnlyBuysAMoment()
+        {
+            Run(1f, Seen(9f));
+            bool warned = false;
+            for (float t = 0f; t < d.PatienceSeconds + 0.3f; t += Dt)
+            {
+                brain.Tick(Dt, Seen(9f, observed: true));
+                warned |= brain.TakeAction() is CreatureAction.Smother or CreatureAction.Coil;
+            }
+            Assert.IsTrue(warned, "Avisa antes de venir");
+            Assert.AreEqual(CreatureState.Stalk, brain.State, "Viene aunque la miren");
+            Assert.Greater(brain.Speed, 1f);
+            Assert.LessOrEqual(brain.Speed, d.DarkSpeed);
+            bool struck = false;
+            for (float t = 0f; t < 2f; t += Dt)
+            {
+                brain.Tick(Dt, Seen(1.2f, observed: true));
+                struck |= brain.TakeAction() == CreatureAction.Strike;
+            }
+            Assert.IsTrue(struck, "Y golpea mirándola a la cara");
+        }
+
+        [Test]
+        public void ALightStopsItAgainEvenAfterItLostItsPatience()
+        {
+            Run(1f, Seen(9f));
+            Run(d.PatienceSeconds + 0.5f, Seen(9f, observed: true));
+            Assert.IsTrue(brain.IsBold);
+            brain.Tick(Dt, Seen(6f, observed: true, lit: true));
+            Assert.AreEqual(CreatureState.Frozen, brain.State);
+            Assert.Zero(brain.Speed);
+            Run(d.PatienceSeconds - 0.5f, Seen(6f, observed: true));
+            Assert.AreEqual(CreatureState.Frozen, brain.State, "Al apagar vuelve a contar desde cero");
+        }
+
+        [Test]
+        public void WatchedFromBehindInTheDarkItTurnsOnWhoeverLooks()
+        {
+            var at = new Vector3(4f, 0f, -7f);
+            Run(d.PatienceSeconds + 0.3f, new Percepts { Observed = true, ObserverDistance = 8f, ObserverPosition = at });
+            Assert.AreEqual(CreatureState.Stalk, brain.State);
+            Assert.AreEqual(at, brain.Goal);
+        }
+
+        [Test]
+        public void SomeoneHiddenIsNotGivenAwayByLooking()
+        {
+            Run(d.PatienceSeconds + 0.3f, new Percepts { Observed = true, ObserverDistance = 3f });
+            Assert.AreNotEqual(CreatureState.Stalk, brain.State);
+            Assert.AreNotEqual(CreatureState.Frozen, brain.State, "Tampoco se queda plantada delante para siempre");
+        }
+
         [Test]
         public void TheLastMetresAreSlow()
         {
@@ -127,7 +181,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         public void AfterALongStareItGoesRoundBehindYou()
         {
             Run(1f, Seen(8f));
-            Run(d.FlankAfterSeconds + 0.5f, Seen(8f, observed: true));
+            Run(d.FlankAfterSeconds + 0.5f, Seen(8f, observed: true, lit: true));
             Assert.AreEqual(CreatureState.Frozen, brain.State);
             Run(d.ReleaseSeconds + 0.2f, Seen(8f));
             Assert.AreEqual(CreatureState.Stalk, brain.State);

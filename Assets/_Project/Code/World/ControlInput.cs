@@ -129,7 +129,7 @@ namespace SomethingWaits.World
         public static string PromptFor(string action, DeviceKind device) => device != DeviceKind.KeyboardMouse ? ButtonFor(action, device) : action switch
         {
             "Interact" => "E", "Crouch" => "C", "UseSelected" => "Clic", "Flashlight" => "F",
-            "Battery" => "R", "Drop" => "G", "Previous" => "rueda ↑", "Next" => "rueda ↓", "Pause" => "Esc",
+            "Battery" => "R", "Drop" => "G", "Ability" => "Q", "Previous" => "rueda ↑", "Next" => "rueda ↓", "Pause" => "Esc",
             "SpectatorPrevious" => "clic derecho", "Aim" => "clic derecho", "SpectatorNext" => "clic izquierdo", _ => action,
         };
     }

@@ -87,6 +87,7 @@ namespace SomethingWaits.UI
                     "L3" => "playstation_button_l3_outline",
                     "R3" => "playstation_stick_r",
                     "↓" => "playstation_dpad_down_outline",
+                    "↑" => "playstation_dpad_up_outline",
                     "Options" => "playstation5_button_options_outline",
                     _ => null,
                 };
@@ -105,6 +106,7 @@ namespace SomethingWaits.UI
                 "L3" => "xbox_stick_l_press",
                 "R3" => "xbox_stick_r",
                 "↓" => "xbox_dpad_down_outline",
+                "↑" => "xbox_dpad_up_outline",
                 "Menu" => "xbox_button_menu_outline",
                 _ => null,
             };
@@ -117,6 +119,7 @@ namespace SomethingWaits.UI
             "F" => "keyboard_f_outline",
             "R" => "keyboard_r_outline",
             "G" => "keyboard_g_outline",
+            "Q" => "keyboard_q_outline",
             "Esc" => "keyboard_escape_outline",
             "Enter" => "keyboard_enter_outline",
             "Clic" or "clic izquierdo" => "mouse_left_outline",

@@ -97,6 +97,7 @@ namespace SomethingWaits.Creatures.Observer
                 case CreatureAction.WindUp: mouth.PlayOneShot(ObserverSounds.Rip, 1f); break;
                 case CreatureAction.Strike: mouth.PlayOneShot(ObserverSounds.Roar, 0.8f); break;
                 case CreatureAction.Smother: mouth.PlayOneShot(ObserverSounds.Surge, 0.6f); break;
+                case CreatureAction.Coil: mouth.PlayOneShot(ObserverSounds.Surge, 1f); break; // deja de importarle que lo miren sin luz
             }
         }
 

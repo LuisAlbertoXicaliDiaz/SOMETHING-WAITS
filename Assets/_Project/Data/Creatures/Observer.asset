@@ -43,7 +43,8 @@ MonoBehaviour:
   CloseSpeed: 1.9
   FleeSpeed: 4.8
   ReleaseSeconds: 0.35
-  PatienceSeconds: 6
+  PatienceSeconds: 3
+  DarkSpeed: 2.6
   SmotherCooldown: 24
   BurnDistance: 9
   BurnSeconds: 4.5

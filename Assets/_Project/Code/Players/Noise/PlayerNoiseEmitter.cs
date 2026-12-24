@@ -64,14 +64,15 @@ namespace SomethingWaits.Players
                 float waterFactor = 1f;
                 bool inWater = FloodedWaterZone.TryGetStepFactor(transform.position, CurrentStep.Value, out waterFactor);
                 // Sobre cristales o latas se oye lo más fuerte de los dos: el paso o los restos.
+                float quiet = RoleTraits.Of(this).StepNoise;
                 var debris = NoisyGround.At(transform.position);
                 float factor = service.Settings.DebrisFactor(CurrentStep.Value);
-                if (debris != null && service.IntensityOf(debris.Stimulus) * factor > service.IntensityOf(CurrentStep.Value) * waterFactor)
+                if (debris != null && service.IntensityOf(debris.Stimulus) * factor > service.IntensityOf(CurrentStep.Value) * waterFactor * quiet)
                     StimulusService.TryEmit(debris.Stimulus, transform.position, OwnerClientId, factor);
                 else if (inWater)
-                    StimulusService.TryEmit(CurrentStep.Value, transform.position, OwnerClientId, waterFactor);
+                    StimulusService.TryEmit(CurrentStep.Value, transform.position, OwnerClientId, waterFactor * quiet);
                 else
-                    StimulusService.TryEmit(CurrentStep.Value, transform.position, OwnerClientId);
+                    StimulusService.TryEmit(CurrentStep.Value, transform.position, OwnerClientId, quiet);
             }
         }
     }

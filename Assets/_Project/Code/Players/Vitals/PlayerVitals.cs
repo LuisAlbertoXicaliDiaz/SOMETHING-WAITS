@@ -43,6 +43,7 @@ namespace SomethingWaits.Players
         public bool IsDowned => life.Value != LifeState.Standing;
 
         private readonly NetworkVariable<double> dartedUntil = new(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<double> stabilisedUntil = new(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         /// <summary>Segundos que le quedan dormido por un dardo (0 si nada).</summary>
         public float DartedSeconds => IsSpawned ? Mathf.Max(0f, (float)(dartedUntil.Value - NetworkManager.ServerTime.Time)) : 0f;
@@ -53,6 +54,17 @@ namespace SomethingWaits.Players
         {
             if (!IsServer || IsDead) return false;
             dartedUntil.Value = NetworkManager.ServerTime.Time + darts.PlayerSeconds;
+            return true;
+        }
+        /// <summary>Segundos que le quedan sin desangrarse.</summary>
+        public float StabilisedSeconds => IsSpawned && life.Value == LifeState.Downed ? Mathf.Max(0f, (float)(stabilisedUntil.Value - NetworkManager.ServerTime.Time)) : 0f;
+        public bool IsStabilised => StabilisedSeconds > 0f;
+
+        /// <summary>Solo host: durante estos segundos, derribado, no se desangra.</summary>
+        public bool ServerStabilise(float seconds)
+        {
+            if (!IsServer || life.Value != LifeState.Downed) return false;
+            stabilisedUntil.Value = NetworkManager.ServerTime.Time + seconds;
             return true;
         }
         public bool IsDead => life.Value == LifeState.Dead;
@@ -149,7 +161,7 @@ namespace SomethingWaits.Players
         public bool ServerBeginRevive(ulong clientId)
         {
             if (!IsServer || life.Value != LifeState.Downed || IsBeingRevived || clientId == OwnerClientId || !CanRevive(clientId)) return false;
-            reviveDurationOverride = 0f;
+            reviveDurationOverride = settings.ReviveSeconds * RoleTraits.Of(NetworkManager.ConnectedClients[clientId].PlayerObject).ReviveTime;
             reviveCanContinue = null;
             reviveOnCompleted = null;
             progress.Value = 0f;
@@ -187,7 +199,7 @@ namespace SomethingWaits.Players
             if (life.Value != LifeState.Downed) return;
             if (!IsBeingRevived) TrySecondWind();
             if (IsBeingRevived && !WillRecover && !(CanRevive(reviver.Value) && StandsStill(reviver.Value) && (reviveCanContinue == null || reviveCanContinue()))) ServerStopRevive();
-            if (model.Tick(Time.deltaTime, IsBeingRevived))
+            if (model.Tick(Time.deltaTime, IsBeingRevived || IsStabilised))
             {
                 Publish();
                 ServerDied?.Invoke();
@@ -225,6 +237,7 @@ namespace SomethingWaits.Players
             bool revivedByTeammate = IsBeingRevived && !WillRecover;
             protectedUntil = Time.time + settings.ProtectedSeconds;
             ServerStopRevive();
+            stabilisedUntil.Value = 0d;
             Publish();
             if (revivedByTeammate) IncidentSignals.NotifyServerRevived();
         }

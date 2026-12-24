@@ -38,12 +38,15 @@ namespace SomethingWaits.DebugTools.Editor
         {
             public readonly float Center, Width, Height;
             public readonly bool Frame;
-            public Opening(float center, float width, float height = DoorHeight, bool frame = true)
+            /// <summary>Alto del antepecho: 0 en puertas; más, en huecos a media pared.</summary>
+            public readonly float Sill;
+            public Opening(float center, float width, float height = DoorHeight, bool frame = true, float sill = 0f)
             {
                 Center = center;
                 Width = width;
                 Height = height;
                 Frame = frame;
+                Sill = sill;
             }
         }
 
@@ -133,10 +136,12 @@ namespace SomethingWaits.DebugTools.Editor
             var systems = BuildWings(mission);
             BuildHidingSpots();
             BuildUpperFloor(mission);
+            BuildUpperDucts();
             BuildTraces();
             BuildDebris();
             BuildWorkshop(mission);
             BuildSubstation(mission);
+            BuildWestWing(mission);
             BuildDock(mission);
             BuildVivarium(mission);
             BuildBasement(mission);
@@ -219,7 +224,7 @@ namespace SomethingWaits.DebugTools.Editor
             "Muros_Sur", "Muros_Pasillo", "Muros_Laboratorio", "Muros_Este", "Muros_Norte", "Suelos_y_Techos",
             "Muros_Ala_Oeste", "Muros_Ala_Este", "Muros_Criogenia", "Suelos_y_Techos_Alas",
             "Muros_Taller",
-            "Muros_Alta_1", "Muros_Alta_2", "Suelos_y_Techos_Alta", "Muros_Subestacion",
+            "Muros_Alta_1", "Muros_Alta_2", "Suelos_y_Techos_Alta", "Muros_Subestacion", "Muros_Alta_Oeste", "Suelos_y_Techos_Alta_Oeste",
             "Muros_Muelle", "Pasillos_Muelle",
             "Muros_Bioterio", "Pasillos_Bioterio",
             "Muros_Sotano",
@@ -369,6 +374,7 @@ namespace SomethingWaits.DebugTools.Editor
             {
                 float a = o.Center - o.Width * 0.5f, b = o.Center + o.Width * 0.5f;
                 Piece(start, a, 0f, wallTop);
+                Piece(a, b, 0f, o.Sill);
                 Piece(a, b, o.Height, wallTop);
                 if (o.Frame)
                 {

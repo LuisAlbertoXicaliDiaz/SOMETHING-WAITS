@@ -33,6 +33,8 @@ namespace SomethingWaits.Creatures.Core
         public float PreyDistance;
         /// <summary>No la ve: la vio meterse en un escondite y sabe que sigue ahí. <see cref="PreyPosition"/> es el sitio delante.</summary>
         public bool PreyInHideout;
+        /// <summary>La presa que ve no lleva ninguna luz encendida.</summary>
+        public bool PreyInDark;
         /// <summary>Una linterna la está alumbrando: sabe que la han visto.</summary>
         public bool InLight;
         /// <summary>De dónde viene esa luz. No dice quién la lleva.</summary>
@@ -40,6 +42,8 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Alguien la tiene a la vista. Solo lo notan las criaturas a las que les importa.</summary>
         public bool Observed;
         public float ObserverDistance;
+        /// <summary>De dónde viene la mirada. Vacío si quien mira está escondido o caído: eso no lo delata.</summary>
+        public Vector3? ObserverPosition;
 
         // Oído: el ruido más fuerte desde el último instante.
         public bool Heard;

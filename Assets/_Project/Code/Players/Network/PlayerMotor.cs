@@ -118,6 +118,7 @@ namespace SomethingWaits.Players
         public void Simulate(PlayerInputFrame frame, float deltaTime)
         {
             if (!IsOwner || deltaTime <= 0f) return;
+            var traits = RoleTraits.Of(this);
 
             if (vitals != null && vitals.IsDead) frame = default; // ya no hay nadie que mover
             if (vitals != null && vitals.IsDarted)
@@ -130,7 +131,7 @@ namespace SomethingWaits.Players
             if (gliding)
             {
                 Mode = MovementMode.Idle;
-                stamina.Tick(deltaTime, false);
+                stamina.Tick(deltaTime, false, 1f, traits.StaminaRecovery);
                 Glide(deltaTime);
                 return;
             }
@@ -141,7 +142,7 @@ namespace SomethingWaits.Players
                 // Escondido: solo puede mirar por la rendija.
                 crouchToggle.Clear();
                 horizontalVelocity = Vector3.zero;
-                stamina.Tick(deltaTime, false);
+                stamina.Tick(deltaTime, false, 1f, traits.StaminaRecovery);
                 Mode = MovementMode.Idle;
                 if (!crouching.Value) crouching.Value = true; // respira bajo y no llama la atención
                 cameraPivot.position = inside.View.position;
@@ -179,13 +180,13 @@ namespace SomethingWaits.Players
                 CrouchActive = crouching.Value,
             };
             Mode = MovementModel.ResolveMode(intent, stamina.CanSprint);
-            stamina.Tick(deltaTime, Mode == MovementMode.Run);
+            stamina.Tick(deltaTime, Mode == MovementMode.Run, traits.StaminaDrain, traits.StaminaRecovery);
             if (stamina.IsExhausted && !wasExhausted) PlayExhaustedGasp();
             wasExhausted = stamina.IsExhausted;
 
             Vector3 wishDir = transform.right * frame.Move.x + transform.forward * frame.Move.y;
             if (wishDir.sqrMagnitude > 1f) wishDir.Normalize();
-            Vector3 targetVelocity = wishDir * MovementModel.TargetSpeed(Mode, settings);
+            Vector3 targetVelocity = wishDir * MovementModel.TargetSpeed(Mode, settings) * traits.Speed;
             horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, targetVelocity, settings.Acceleration * deltaTime);
 
             if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;

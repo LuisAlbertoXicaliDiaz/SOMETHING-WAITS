@@ -98,6 +98,20 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.AreEqual(CreatureState.Retreat, agent.State);
         }
 
+        /// <summary>Usuario, 2026-12-23: sin linterna, mirarlo ya no te salva.</summary>
+        [UnityTest]
+        public IEnumerator StaringAtItInTheDarkDoesNotSaveYou()
+        {
+            yield return WaitGrounded();
+            yield return TeleportLocal(new Vector3(0f, 0.05f, 2f));
+            Face(180f);
+            var agent = Spawn(new Vector3(0f, 0f, -7f), 0f);
+            yield return Until(() => agent.State == CreatureState.Frozen, 2f, "Primero se queda quieto. " + agent.Brain.Reason);
+            float start = Time.time;
+            yield return Until(() => player.GetComponent<PlayerVitals>().IsDowned, 14f, "Viene aunque lo mires");
+            Assert.Greater(Time.time - start, ((ObserverDefinition)agent.Definition).PatienceSeconds + 1.5f, "Con tiempo para reaccionar");
+        }
+
         [UnityTest]
         public IEnumerator WallsDoNotCountAsWatching()
         {

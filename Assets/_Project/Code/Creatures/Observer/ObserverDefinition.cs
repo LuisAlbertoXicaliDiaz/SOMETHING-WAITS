@@ -42,8 +42,10 @@ namespace SomethingWaits.Creatures.Observer
         [Header("Mirada")]
         [Tooltip("Desde que dejas de mirarlo hasta que se mueve.")]
         [Min(0f)] public float ReleaseSeconds = 0.35f;
-        [Tooltip("Cuánto aguanta quieto antes de ahogar las luces.")]
-        [Min(0f)] public float PatienceSeconds = 6f;
+        [Tooltip("Mirarlo sin alumbrarlo lo detiene solo estos segundos. Después ahoga las luces y viene aunque lo miren: solo lo para una luz.")]
+        [Min(0f)] public float PatienceSeconds = 3f;
+        [Tooltip("A qué velocidad viene cuando lo miran sin luz: menos que andar, así que retroceder sirve y quedarse quieto no.")]
+        [Min(0f)] public float DarkSpeed = 2.6f;
         [Min(0f)] public float SmotherCooldown = 24f;
         [Tooltip("Si lo han mirado al menos esto seguido, al apartar la vista se cambia de sitio: a la espalda de quien miraba.")]
         [Min(0f)] public float FlankAfterSeconds = 3.5f;
