@@ -16,15 +16,19 @@ MonoBehaviour:
     Flares: 2
     Syringes: 2
     Wedges: 2
+    DartGuns: 4
   Normal:
     Flares: 2
     Syringes: 1
     Wedges: 2
+    DartGuns: 3
   Dificil:
     Flares: 1
     Syringes: 1
     Wedges: 1
+    DartGuns: 2
   Pesadilla:
     Flares: 1
     Syringes: 1
     Wedges: 0
+    DartGuns: 1

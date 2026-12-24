@@ -33,13 +33,20 @@ namespace SomethingWaits.Roles
         [Min(0f)] public float RechargeRadius = 6f;
         [Range(0f, 1f)] public float RechargeAmount = 0.30f;
 
-        [Header("Médica · estabilizar")]
+        [Header("Médica · primeros auxilios")]
+        [Tooltip("A cuántos metros puede curar una herida. Gasta un uso.")]
+        [Min(0f)] public float HealRadius = 4f;
+        [Tooltip("A cuántos metros evita que un caído se desangre. No gasta usos.")]
         [Min(0f)] public float StabiliseRadius = 14f;
         [Min(0f)] public float StabiliseSeconds = 30f;
 
         [Header("Investigador · analizar rastros")]
         [Tooltip("A cuántos metros de sus pies alcanza el análisis.")]
         [Min(0f)] public float TrackRadius = 6f;
+        [Tooltip("Hasta dónde se iluminan las huellas del suelo. Más lejos que el análisis: hay que acercarse para tomar la prueba.")]
+        [Min(0f)] public float TrailRadius = 16f;
+        [Tooltip("Segundos que se ven las huellas iluminadas.")]
+        [Min(3f)] public float TrailSeconds = 14f;
         [Tooltip("Segundos hasta que se borra una huella de la criatura.")]
         [Min(1f)] public float TrackLifetime = 90f;
         [Min(0.5f)] public float TrackSpacing = 2f;
@@ -78,7 +85,7 @@ namespace SomethingWaits.Roles
                 new() { Name = name, Traits = RoleTraits.Neutral, Cooldown = cooldown, Uses = uses, ExtraBatteries = batteries };
             var all = new[]
             {
-                Make("Técnico", 90f), Make("Médica", 60f), Make("Investigador", 30f),
+                Make("Técnico", 90f), Make("Médica", 60f, uses: 2), Make("Investigador", 30f),
                 Make("Explorador", 50f, batteries: -1), Make("Comunicadora", 45f), Make("Logística", 60f, uses: 2, batteries: 1),
             };
             all[0].Traits.GeneratorTime = 0.5f;

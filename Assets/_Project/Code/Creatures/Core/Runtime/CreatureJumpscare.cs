@@ -126,7 +126,7 @@ namespace SomethingWaits.Creatures.Core
             body.updateWhenOffscreen = true;
             ducked = true;
             AudioMix.Duck = DuckLevel;
-            scream.volume = AudioMix.Master;
+            scream.volume = AudioMix.ScareGain;
             if (Roar != null) scream.PlayOneShot(Roar, 1f);
         }
 

@@ -17,6 +17,9 @@ namespace SomethingWaits.UI
         public const string CodeNoteAfter =
             "Dentro está lo que nos mandaron guardar antes del corte de luz. Si alguien encuentra esto, no abráis la contención. Ya no somos los únicos que respiran aquí abajo.\n\n— R.";
 
+        /// <summary>Hay algo que leer en el lado derecho de la pantalla.</summary>
+        public static bool IsReading => ReadableNote.Open != null || NetworkScanner.OpenScreen != null || Inventory.PlayerInventory.ReadingCodeNote;
+
         public static void Draw()
         {
             if (NetworkScanner.OpenScreen != null && ReadableNote.Open == null)

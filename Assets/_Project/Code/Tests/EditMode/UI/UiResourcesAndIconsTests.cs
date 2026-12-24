@@ -1,4 +1,6 @@
 using NUnit.Framework;
+using SomethingWaits.Players;
+using SomethingWaits.Roles;
 using SomethingWaits.UI;
 using SomethingWaits.World;
 using UnityEngine;
@@ -14,7 +16,7 @@ namespace SomethingWaits.Tests.EditMode.UI
         private static readonly string[] AllActions =
         {
             "Interact", "Crouch", "UseSelected", "Flashlight", "Battery",
-            "Drop", "Ability", "Previous", "Next", "Pause", "SpectatorPrevious", "SpectatorNext",
+            "Drop", "Ability", "AbilityInfo", "Previous", "Next", "Pause", "SpectatorPrevious", "SpectatorNext",
             "Submit", "Cancel", "Move", "Look", "Sprint", "Navigate",
             "Select1", "Select2", "Select3", "Select4",
         };
@@ -106,6 +108,10 @@ namespace SomethingWaits.Tests.EditMode.UI
                 ProceduralUiIcons.FuseColor,
                 ProceduralUiIcons.BatteryColor,
                 ProceduralUiIcons.TorchColor,
+                AbilityIcons.Of(PlayerLook.Tecnico), AbilityIcons.Of(PlayerLook.Medico), AbilityIcons.Of(PlayerLook.Investigador),
+                AbilityIcons.Of(PlayerLook.Explorador), AbilityIcons.Of(PlayerLook.Comunicador), AbilityIcons.Of(PlayerLook.Logistica),
+                AbilityIcons.Of(AbilityFact.Reach), AbilityIcons.Of(AbilityFact.Lasts), AbilityIcons.Of(AbilityFact.Wait), AbilityIcons.Of(AbilityFact.Uses),
+                AbilityIcons.Always, AbilityIcons.Against,
             };
             System.IO.Directory.CreateDirectory("BuildLogs/Captures/iconos");
             foreach (var icon in icons)

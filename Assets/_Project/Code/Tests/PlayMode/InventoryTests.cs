@@ -207,7 +207,7 @@ namespace SomethingWaits.Tests.PlayMode
         {
             // Criterio 12: todo estado replicado lo escribe solo el host, salvo el agachado del propio jugador
             // y la inclinación de su mirada (movimiento con autoridad del propietario, propuesta T-22).
-            var allowedOwnerWrite = new HashSet<string> { "PlayerMotor.crouching", "PlayerMotor.aimPitch" };
+            var allowedOwnerWrite = new HashSet<string> { "PlayerMotor.crouching", "PlayerMotor.aimPitch", "PlayerInventory.aiming" };
             var checkedFields = new List<string>();
 
             foreach (var behaviour in Object.FindObjectsByType<NetworkBehaviour>(FindObjectsSortMode.None))

@@ -155,7 +155,7 @@ namespace SomethingWaits.World
             if (IsDry) return "Sótano drenado";
             if (isDraining.Value) return $"Bombas de achique en marcha ({Mathf.RoundToInt(waterLevel01.Value * 100f)} % agua)";
             if (IsLocked) return lockPrompt != null ? $"{lockPrompt.GetLockedPrompt()} (activar bombas de achique)" : "Panel de achique cerrado";
-            return "Activar bombas de achique (vacía el sótano · mucho ruido)";
+            return "Activar bombas de achique (vacía el sótano y suelta la compuerta · mucho ruido)";
         }
 
         protected override InteractionResult ServerCanInteract(ulong clientId) =>

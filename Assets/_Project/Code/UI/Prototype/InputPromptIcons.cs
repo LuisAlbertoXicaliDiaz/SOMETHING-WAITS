@@ -45,7 +45,7 @@ namespace SomethingWaits.UI
                     bool left = GamepadLayouts.ControlFor(action) == "leftStick"; // en la zurda se cambian
                     return (device == ControlInput.DeviceKind.PlayStation ? "playstation_stick_" : "xbox_stick_") + (left ? "l" : "r");
                 case "Sprint":
-                    return device == ControlInput.DeviceKind.KeyboardMouse ? "keyboard_shift_outline"
+                    return device == ControlInput.DeviceKind.KeyboardMouse ? FromKeyboardPrompt(ControlInput.PromptFor(action, device))
                         : FromGamepadButton(ControlInput.ButtonFor("SprintToggle", device), device);
                 case "Navigate":
                     return device switch
@@ -88,6 +88,7 @@ namespace SomethingWaits.UI
                     "R3" => "playstation_stick_r",
                     "↓" => "playstation_dpad_down_outline",
                     "↑" => "playstation_dpad_up_outline",
+                    "→" => "playstation_dpad_right_outline",
                     "Options" => "playstation5_button_options_outline",
                     _ => null,
                 };
@@ -107,6 +108,7 @@ namespace SomethingWaits.UI
                 "R3" => "xbox_stick_r",
                 "↓" => "xbox_dpad_down_outline",
                 "↑" => "xbox_dpad_up_outline",
+                "→" => "xbox_dpad_right_outline",
                 "Menu" => "xbox_button_menu_outline",
                 _ => null,
             };
@@ -114,12 +116,19 @@ namespace SomethingWaits.UI
 
         private static string FromKeyboardPrompt(string label) => label switch
         {
+            "W" => "keyboard_w_outline",
+            "A" => "keyboard_a_outline",
+            "S" => "keyboard_s_outline",
+            "D" => "keyboard_d_outline",
+            "Mayús" or "Mayús der." => "keyboard_shift_outline",
+            "clic central" => "mouse_scroll_vertical_outline",
             "E" => "keyboard_e_outline",
             "C" => "keyboard_c_outline",
             "F" => "keyboard_f_outline",
             "R" => "keyboard_r_outline",
             "G" => "keyboard_g_outline",
             "Q" => "keyboard_q_outline",
+            "H" => "keyboard_h_outline",
             "Esc" => "keyboard_escape_outline",
             "Enter" => "keyboard_enter_outline",
             "Clic" or "clic izquierdo" => "mouse_left_outline",
@@ -149,6 +158,7 @@ namespace SomethingWaits.UI
         /// <summary>Dibuja el icono del botón para la acción actual, con sombra discreta para leerse sobre el escenario.</summary>
         public static void Draw(Rect rect, string action, Color tint)
         {
+            if (action == "Move" && (PreviewDevice ?? ControlInput.LastDevice) == ControlInput.DeviceKind.KeyboardMouse) action = KeyboardBindings.Forward;
             var tex = Get(action);
             if (tex != null)
             {
@@ -159,10 +169,23 @@ namespace SomethingWaits.UI
             string fallback = action == "Submit" ? (ControlInput.IsGamepad ? ControlInput.MenuButton(true, ControlInput.LastDevice) : "Enter")
                 : action == "Cancel" ? (ControlInput.IsGamepad ? ControlInput.MenuButton(false, ControlInput.LastDevice) : "Esc")
                 : ControlInput.Prompt(action);
-            HudSkin.Rect(rect, new Color(0.04f, 0.05f, 0.06f, 0.85f * tint.a));
-            HudSkin.Border(rect, Mathf.Max(1f, HudSkin.S(1f)), tint);
-            HudSkin.Shadowed(rect, fallback, HudSkin.Label(13, tint, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
+            // Teclas elegidas por la persona: el mismo dibujo de tecla, con su letra escrita encima.
+            DrawTexture(rect, OptionIcons.BlankKey, tint);
+            string cap = CapOf(fallback);
+            float size = rect.height * 0.42f / HudSkin.TS(1f);
+            var style = HudSkin.Label(size, tint, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold);
+            float wide = HudSkin.MeasureWidth(cap, style), room = rect.width * 0.60f;
+            if (wide > room) style = HudSkin.Label(size * room / wide, tint, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold);
+            HudSkin.Shadowed(rect, cap, style);
         }
+
+        /// <summary>Lo que cabe escrito en una tecla pequeña.</summary>
+        private static string CapOf(string label) => label switch
+        {
+            "Espacio" => "Esp", "Retroceso" => "Ret", "Bloq Mayús" => "Blq", "Ctrl der." => "Ctrl", "Insert" => "Ins", "Inicio" => "Ini",
+            "Re Pág" => "RePg", "Av Pág" => "AvPg", "lateral 1" => "M4", "lateral 2" => "M5",
+            _ => label != null && label.StartsWith("Núm ") ? "N" + label.Substring(4) : label,
+        };
 
         public static void DrawTexture(Rect rect, Texture2D tex, Color tint)
         {

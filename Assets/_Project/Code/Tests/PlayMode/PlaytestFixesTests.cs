@@ -272,6 +272,66 @@ namespace SomethingWaits.Tests.PlayMode
             target.Release();
         }
 
+        /// <summary>Usuario, 2026-12-23: al apuntar a un compañero, él no lo veía. El arma sube a la altura de los ojos y mira hacia donde mira el jugador.</summary>
+        [UnityTest]
+        public IEnumerator TeammatesSeeTheDartGunBeingAimed()
+        {
+            bool images = SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -19f));
+            var go = Object.Instantiate(session.Network.NetworkConfig.PlayerPrefab, player.transform.position + new Vector3(0f, 0f, 2.4f), Quaternion.Euler(0f, 180f, 0f));
+            go.GetComponent<Unity.Netcode.NetworkObject>().SpawnWithOwnership(99, destroyWithScene: true);
+            var other = go.GetComponent<PlayerInventory>();
+            int id = Enumerable.Range(1, other.Catalog.Count).First(i => other.Catalog.Get(i).Kind == ItemKind.DartGun);
+            other.ServerSelect(other.ServerTryAdd(id));
+            var item = other.Catalog.Get(id);
+            var held = go.GetComponent<HeldItemVisuals>();
+            var rig = go.GetComponent<HandRig>();
+            var near = new GameObject("Cerca").AddComponent<Camera>();
+            near.fieldOfView = 40f; near.nearClipPlane = 0.02f; near.enabled = false;
+            var lamp = new GameObject("Foco").AddComponent<Light>();
+            lamp.range = 5f; lamp.intensity = 2f;
+            var target = images ? new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) : null;
+            void Picture(string name)
+            {
+                if (!images) return;
+                foreach (var (side, from) in new[] { ("frente", new Vector3(0f, 1.6f, 2.0f)), ("lado", new Vector3(-1.9f, 1.5f, 0.5f)) })
+                {
+                    near.transform.position = go.transform.TransformPoint(from);
+                    near.transform.LookAt(go.transform.position + Vector3.up * 1.25f);
+                    lamp.transform.position = near.transform.position + Vector3.up * 0.3f;
+                    Shoot(near, target, $"apuntar_{name}_{side}");
+                }
+            }
+            for (int look = 0; look < PlayerAppearance.Count; look++)
+            {
+                go.GetComponent<PlayerAppearance>().ServerSetLook((PlayerLook)look);
+                held.AimForTests = false;
+                yield return new WaitForSeconds(0.8f);
+                var model = go.GetComponentsInChildren<Transform>().First(t => t.name.StartsWith("EnMano_"));
+                float low = model.TransformPoint(item.SightPoint).y;
+                Assert.IsFalse(held.IsAiming);
+                if (look == 0) Picture("bajada");
+                held.AimForTests = true;
+                yield return new WaitForSeconds(0.8f);
+                Vector3 sight = model.TransformPoint(item.SightPoint);
+                Assert.IsTrue(held.IsAiming);
+                Assert.Greater(sight.y, low + 0.15f, $"{(PlayerLook)look}: el arma sube");
+                Assert.Less(Mathf.Abs(sight.y - rig.Pivot.position.y), 0.15f, $"{(PlayerLook)look}: a la altura de los ojos");
+                Assert.Greater(Vector3.Dot(model.TransformDirection(item.SightForward), rig.Pivot.forward), 0.99f, $"{(PlayerLook)look}: el cañón mira hacia donde mira él");
+                Vector3 wrist = go.GetComponent<CharacterAnimator>().Bone(CharacterBone.LeftHand).position;
+                Assert.Less(Vector3.Distance(wrist, held.ItemGrip.position), 0.06f, $"{(PlayerLook)look}: la mano llega al arma");
+                Picture(((PlayerLook)look).ToString());
+            }
+            go.GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
+            go.GetComponent<PlayerFlashlight>().ServerUse();
+            yield return new WaitForSeconds(0.8f);
+            Picture("con_linterna");
+            held.AimForTests = false;
+            yield return new WaitForSeconds(0.6f);
+            Assert.AreEqual(0f, rig.Raised, 1e-3f, "Al dejar de apuntar la baja");
+            if (target != null) target.Release();
+        }
+
         private static void Shoot(Camera cam, RenderTexture target, string name)
         {
             var screen = cam.targetTexture;

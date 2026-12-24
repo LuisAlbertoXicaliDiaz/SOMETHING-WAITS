@@ -40,6 +40,20 @@ namespace SomethingWaits.Tests.EditMode.Players
         }
 
         [Test]
+        public void HealingGivesBackOneFall()
+        {
+            var m = new LifeModel(1, 60f);
+            Assert.IsFalse(m.Heal(), "Sin heridas");
+            m.Hit();
+            Assert.IsFalse(m.Heal(), "Caído, primero hay que levantarlo");
+            m.Recover();
+            Assert.IsTrue(m.Heal());
+            Assert.AreEqual(0, m.Downs);
+            m.Hit();
+            Assert.AreEqual(LifeState.Downed, m.State, "Vuelve a aguantar esa caída");
+        }
+
+        [Test]
         public void ZeroRecoverableDownsMeansTheFirstKills()
         {
             var m = new LifeModel(0, 60f);

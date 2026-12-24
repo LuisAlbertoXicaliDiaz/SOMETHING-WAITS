@@ -198,6 +198,9 @@ namespace SomethingWaits.Tests.PlayMode
             Save("emergencia_dentro");
             yield return Look(new Vector3(door.x - 2f, 4.05f, door.z), door);
             Save("emergencia_fuera");
+            var bald = Object.FindAnyObjectByType<CapsuleScare>().Figure(0).position;
+            yield return Look(new Vector3(bald.x + 1.5f, 0.05f, bald.z), bald + Vector3.up * 1.4f);
+            Save("capsula_calvo");
             var tank = Object.FindAnyObjectByType<CapsuleScare>().Figure(1).position;
             yield return Look(new Vector3(tank.x + 1.6f, 0.05f, tank.z), tank + Vector3.up * 1.4f);
             Save("capsula_normal");

@@ -12,8 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 93846eba0f3b02c47941e9ba1f0e3891, type: 3}
   m_Name: FeedDispenserSettings
   m_EditorClassIdentifier: SomethingWaits.World::SomethingWaits.World.FeedDispenserSettings
-  noiseDurationSeconds: 5.5
+  noiseDurationSeconds: 6
   pulseIntervalSeconds: 1.4
-  cooldownSeconds: 25
+  cooldownSeconds: 60
   stimulus: 8
-  soundVolume: 0.85
+  soundVolume: 1
+  eatSeconds: 16
+  comeSpeed: 3.8

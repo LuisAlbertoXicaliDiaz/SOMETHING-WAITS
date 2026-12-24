@@ -12,7 +12,7 @@ namespace SomethingWaits.Creatures.Core
     /// (NetworkTransform) y estado, y con eso la dibujan. Ningún cliente puede ordenarle nada.
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
-    public sealed class CreatureAgent : NetworkBehaviour, IBlocksDoors, IDartTarget, ICreatureIdentity
+    public sealed class CreatureAgent : NetworkBehaviour, IBlocksDoors, IDartTarget, IFeedTarget, ICreatureIdentity
     {
         private const float SenseInterval = 0.1f, StrikeInterval = 0.02f; // al atacar cuenta cada centésima
         /// <summary>Altura máxima de los sentidos al gatear dentro de un conducto (techo a 1,25 m).</summary>
@@ -195,6 +195,26 @@ namespace SomethingWaits.Creatures.Core
             requestedGoal = Vector3.positiveInfinity;
             Brain?.OnStunned();
             state.Value = CreatureState.Recover;
+            return true;
+        }
+
+        public bool IsCalledToEat => IsServer && Brain != null && Brain.IsCalledToEat;
+        public bool IsEating => IsCalledToEat && Brain.State == CreatureState.Feed;
+
+        /// <summary>Sirena de comida del Bioterio. No la oye dentro de un conducto o de una pared, ni acude si no hay camino.</summary>
+        public bool ServerCallToEat(Vector3 trough, Vector3 facing, float speed, float eatSeconds)
+        {
+            if (!IsServer || !IsSpawned || Brain == null || inDuct.Value || InWalls || IsDarted || !nav.isOnNavMesh) return false;
+            if (!NavMesh.SamplePosition(trough, out var hit, 1.5f, NavMesh.AllAreas) || !nav.CalculatePath(hit.position, interceptProbePath)
+                || interceptProbePath.status != NavMeshPathStatus.PathComplete) return false;
+            float way = 0f;
+            var corners = interceptProbePath.corners;
+            for (int i = 1; i < corners.Length; i++) way += Vector3.Distance(corners[i - 1], corners[i]);
+            // De sobra para el camino, con sus puertas por forzar.
+            if (!Brain.CallToEat(hit.position, facing, speed, eatSeconds, way / (speed * speedScale) * 1.5f + 15f, percepts)) return false;
+            forcing = null;
+            forceLeft = 0f;
+            requestedGoal = Vector3.positiveInfinity;
             return true;
         }
 

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace SomethingWaits.World
 {
     /// <summary>
-    /// Cantidades por partida de los tres objetos de apoyo (bengala, jeringa y cuña) según la dificultad.
+    /// Cantidades por partida de los objetos de apoyo (bengala, jeringa, cuña y lanzadardos) según la dificultad.
     /// En solitario la jeringa no aparece y en su lugar sale una cuña adicional.
     /// </summary>
     [CreateAssetMenu(menuName = "SOMETHING WAITS/Objetos/Reparto de objetos de apoyo", fileName = "SupportItemsSettings")]
@@ -16,20 +16,23 @@ namespace SomethingWaits.World
             [Min(0)] public int Flares;
             [Min(0)] public int Syringes;
             [Min(0)] public int Wedges;
+            [Tooltip("Además del que siempre está en Seguridad.")]
+            [Min(0)] public int DartGuns;
 
-            public Counts(int flares, int syringes, int wedges)
+            public Counts(int flares, int syringes, int wedges, int dartGuns)
             {
                 Flares = flares;
                 Syringes = syringes;
                 Wedges = wedges;
+                DartGuns = dartGuns;
             }
         }
 
         [Header("Cantidades por dificultad")]
-        public Counts Facil = new(2, 2, 2);
-        public Counts Normal = new(2, 1, 2);
-        public Counts Dificil = new(1, 1, 1);
-        public Counts Pesadilla = new(1, 1, 0);
+        public Counts Facil = new(2, 2, 2, 4);
+        public Counts Normal = new(2, 1, 2, 3);
+        public Counts Dificil = new(1, 1, 1, 2);
+        public Counts Pesadilla = new(1, 1, 0, 1);
 
         private static SupportItemsSettings defaults;
 

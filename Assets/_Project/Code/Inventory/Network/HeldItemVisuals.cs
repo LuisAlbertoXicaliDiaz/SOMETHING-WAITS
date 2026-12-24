@@ -62,6 +62,8 @@ namespace SomethingWaits.Inventory
         private float aim, baseFov;
         private bool zoomed;
 
+        /// <summary>Apuntando con el arma, visto desde cualquier equipo.</summary>
+        public bool IsAiming { get; private set; }
         /// <summary>Pruebas: apunta sin pulsar nada.</summary>
         public bool AimForTests { get; set; }
         /// <summary>0 = a la cadera, 1 = con la mira en el centro de la vista (solo el propietario).</summary>
@@ -664,8 +666,11 @@ namespace SomethingWaits.Inventory
 
         private void Finish(ItemDefinition item)
         {
-            bool aiming = item != null && item.CanAim && inventory.IsOwner && view != null && (AimForTests || ControlInput.Held("Aim"));
-            aim = Mathf.MoveTowards(aim, aiming ? 1f : 0f, Time.deltaTime / AimSeconds);
+            bool weapon = item != null && item.CanAim, own = inventory.IsOwner;
+            IsAiming = weapon && (AimForTests || (own ? view != null && ControlInput.Held("Aim") : inventory.IsAiming));
+            if (own) inventory.ShowAiming(IsAiming);
+            // Llevar la mira al centro de la vista es solo para quien la mira; el cuerpo que ven los demás lo levanta HandRig.
+            aim = Mathf.MoveTowards(aim, IsAiming && own && view != null ? 1f : 0f, Time.deltaTime / AimSeconds);
             Zoom();
             bool arm = ShowsItem && inventory.IsOwner;
             if (firstPersonArm.activeSelf != arm) firstPersonArm.SetActive(arm);
@@ -677,6 +682,7 @@ namespace SomethingWaits.Inventory
             if (zoomed && view != null) view.fieldOfView = baseFov;
             zoomed = false;
             aim = 0f;
+            IsAiming = false;
             StopHandFlare();
             StopHandVial();
         }
@@ -716,6 +722,19 @@ namespace SomethingWaits.Inventory
             palm.rotation = Quaternion.Slerp(Quaternion.identity, wanted * Quaternion.Inverse(now), s) * palm.rotation;
             Vector3 sight = model.TransformPoint(item.SightPoint);
             palm.position += (eye.position + eye.forward * AimDistance - sight) * s;
+        }
+
+        /// <summary>El arma y la mano son rígidas entre sí: se gira y se mueve la mano hasta que la mira queda donde se pide.</summary>
+        public bool AimPose(Vector3 sight, Quaternion look, out Pose hand)
+        {
+            hand = default;
+            var item = inventory.Catalog != null && ShowsItem ? inventory.Catalog.Get(shown) : null;
+            if (item == null || !item.CanAim || !models.TryGetValue(shown, out var go) || go == null) return false;
+            var model = go.transform;
+            Quaternion now = Quaternion.LookRotation(model.TransformDirection(item.SightForward), model.TransformDirection(item.SightUp));
+            Quaternion turn = look * Quaternion.Inverse(now);
+            hand = new Pose(sight - turn * (model.TransformPoint(item.SightPoint) - palm.position), turn * palm.rotation);
+            return true;
         }
 
         public void PlayUse()

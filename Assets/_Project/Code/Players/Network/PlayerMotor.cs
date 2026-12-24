@@ -201,6 +201,7 @@ namespace SomethingWaits.Players
         public void GlideOwner(Vector3 position, float seconds)
         {
             if (!IsOwner) return;
+            crouchToggle.Clear(); // aunque lo saquen a rastras antes de acabar de entrar
             glideFrom = transform.position;
             glideTo = position;
             eyeFrom = cameraPivot.position;
@@ -315,11 +316,15 @@ namespace SomethingWaits.Players
         /// <summary>Grados por unidad de ratón, con la preferencia de esta persona.</summary>
         public float LookSensitivity => settings.LookSensitivity * PlayerPreferences.LookMultiplier;
 
+        private IHeldItem held;
+
         private void ApplyLook(Vector2 look, bool alreadyDegrees = false)
         {
             if (look == Vector2.zero) return;
             float sens = alreadyDegrees ? 1f : LookSensitivity;
+            if (IsOwner && (held ??= GetComponent<IHeldItem>()) != null && held.IsAiming) sens *= PlayerPreferences.AimLook;
             float lookY = !alreadyDegrees && PlayerPreferences.InvertMouseY ? -look.y : look.y;
+            if (!alreadyDegrees) lookY *= PlayerPreferences.LookVertical;
             transform.Rotate(0f, look.x * sens, 0f, Space.Self);
             float limit = inside != null ? HiddenPitch : settings.MaxPitch;
             pitch = Mathf.Clamp(pitch - lookY * sens, -limit, limit);

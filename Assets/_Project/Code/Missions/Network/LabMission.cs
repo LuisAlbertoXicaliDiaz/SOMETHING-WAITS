@@ -118,9 +118,9 @@ namespace SomethingWaits.Missions
             int s1 = (floorPacked >> 8) & 0x0F;
             if (pb == 0 && p1 == 0 && s1 == 0) return baseText;
             var parts = new List<string>(3);
-            if (s1 > 0) parts.Add($"{s1} Sótano");
-            if (pb > 0) parts.Add($"{pb} PB");
-            if (p1 > 0) parts.Add($"{p1} P1");
+            if (s1 > 0) parts.Add($"{s1} en Sótano");
+            if (pb > 0) parts.Add($"{pb} en Planta Baja");
+            if (p1 > 0) parts.Add($"{p1} en Planta Alta");
             if (parts.Count == 1)
                 return s1 > 0 ? $"{baseText} ({s1} en Sótano · testigo ámbar)"
                     : pb > 0 ? $"{baseText} ({pb} en Planta Baja · testigo ámbar)"

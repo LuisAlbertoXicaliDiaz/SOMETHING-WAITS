@@ -10,7 +10,7 @@ Registro de recursos usados para la interfaz (Parte 2). Solo se incluyen en el r
 | **Fondo del menú principal** (`menu_backdrop.png`) | Generado a medida para el proyecto (autorizado por el usuario) | — | Propiedad del proyecto | Permitido | 2026-12-13 | `Assets/_Project/Resources/UI/Backdrop/menu_backdrop.png` |
 
 ## Notas de verificación
-- **Kenney Input Prompts:** `License.txt` leído el 2026-12-13; confirma *Creative Commons Zero, CC0*, libre para uso personal, educativo y comercial.
+- **Kenney Input Prompts:** `License.txt` leído el 2026-12-13; confirma *Creative Commons Zero, CC0*, libre para uso personal, educativo y comercial. `keyboard_h_outline` y los dos `*_dpad_right_outline` (2026-12-23) son adaptaciones propias de otros iconos del mismo paquete.
 - **Special Elite:** `LICENSE.txt` leído el 2026-12-13; confirma *Apache License, Version 2.0*. Soporta `á, é, í, ó, ú, ñ, ¿, ¡`.
 - **IBM Plex Mono:** `OFL.txt` leído el 2026-12-13; confirma *SIL Open Font License Version 1.1*. Soporta `á, é, í, ó, ú, ñ, ¿, ¡`.
 - El resto de elementos de la interfaz (niebla, polvo flotante, viñetas, degradados, barras e iconos técnicos de linterna/batería/sigilo/objetos) se generan por código propio en `Assets/_Project/Code/UI/`.

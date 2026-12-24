@@ -51,6 +51,14 @@ namespace SomethingWaits.Players
             return true;
         }
 
+        /// <summary>Le curan una herida: vuelve a aguantar una caída más. Falso si no tenía o no está en pie.</summary>
+        public bool Heal()
+        {
+            if (State != LifeState.Standing || Downs == 0) return false;
+            Downs--;
+            return true;
+        }
+
         public bool Recover()
         {
             if (State != LifeState.Downed) return false;

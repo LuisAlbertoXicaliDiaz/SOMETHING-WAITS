@@ -62,8 +62,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             // Suelos del sótano (en coordenadas absolutas: reseteamos m.At antes de usar B(...)).
             m.At(Vector3.zero);
-            m.Solid(M.FloorConcrete, new Vector3((BaseX0 + BaseX1) * 0.5f, BaseY - 0.1f, (BaseZ0 + BaseZ1) * 0.5f),
-                new Vector3(BaseX1 - BaseX0, 0.2f, BaseZ1 - BaseZ0), 0f);
+            BasementFloorWithHatch(m);
             // Plataforma seca elevada en Cuadros eléctricos (x 14,1…29,9, z -23,9…-10,1, +0,30 m) + rampas suaves.
             m.Solid(M.FloorConcrete, B(22f, 0.15f, -17f), V(15.6f, 0.30f, 13.6f), 0f);
             // Rellanos secos bajo las dos puertas: están a la altura de la sala, así la hoja gira sobre suelo llano y la rampa queda fuera.
@@ -356,6 +355,7 @@ namespace SomethingWaits.DebugTools.Editor
             rso.ApplyModifiedPropertiesWithoutUndo();
 
             BuildBilgePumpPanel(B(25.6f, 0.18f, 5.0f), waterSettings, zone, surface.transform);
+            BuildDrainHatch();
             ChainedDoor(LabDoor("Puerta_Jaula_Achique", B(23.1f, 0.18f, 5.0f - 0.7f), -90f, 1.4f, 100f, locked: true, paint: M.MetalGrey, light: M.GlowAmber));
 
             // Fugas de vapor en Galería de tuberías y extractores dinámicos en ductos del Sótano.

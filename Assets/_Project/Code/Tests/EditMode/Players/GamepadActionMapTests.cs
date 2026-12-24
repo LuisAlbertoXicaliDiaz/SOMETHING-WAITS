@@ -40,6 +40,7 @@ namespace SomethingWaits.Tests.EditMode
         [TestCase("leftStickPress", "SprintToggle")]
         [TestCase("start", "Pause")]
         [TestCase("dpad/up", "Ability")]
+        [TestCase("dpad/right", "AbilityInfo")]
         public void GamepadControlActivatesOnlyItsAssignedAction(string controlPath, string expectedAction)
         {
             var pad = InputSystem.AddDevice<Gamepad>();

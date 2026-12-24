@@ -75,7 +75,7 @@ namespace SomethingWaits.Tests.PlayMode
             agent.GetComponent<SomethingWaits.Creatures.Core.CreatureJumpscare>().Play(player.GetComponent<SomethingWaits.Players.PlayerCameraRig>().PlayerCamera);
             yield return Frames(2);
             Assert.Less(AudioListener.volume, normal * 0.1f, "Solo se oye la captura: no se suma nada que sature");
-            Assert.AreEqual(normal, SomethingWaits.Players.PlayerPreferences.Volume, 0.001f, "El ajuste de la persona no cambia");
+            Assert.AreEqual(normal, SomethingWaits.Players.PlayerPreferences.Volume * AudioMix.Effects, 0.001f, "El ajuste de la persona no cambia");
             yield return new WaitForSeconds(SomethingWaits.Creatures.Core.CreatureJumpscare.Seconds + 1.5f);
             Assert.AreEqual(normal, AudioListener.volume, 0.001f, "Vuelve");
         }

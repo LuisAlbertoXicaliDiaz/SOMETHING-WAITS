@@ -3,23 +3,79 @@ using UnityEngine;
 
 namespace SomethingWaits.Roles
 {
+    /// <summary>Lo que se puede contar en cifras de una habilidad.</summary>
+    public enum AbilityFact : byte { Reach = 0, Lasts = 1, Wait = 2, Uses = 3 }
+
     /// <summary>Textos de cada rol. Las cifras salen de <see cref="RoleSettings"/>: si cambian allí, cambian aquí.</summary>
     public static class RoleText
     {
         private static readonly string[] Abilities =
         {
-            "Recarga de emergencia", "Estabilizar", "Analizar rastros", "Pasos callados", "Llamada de posición", "Suministros",
+            "Recarga de emergencia", "Primeros auxilios", "Analizar rastros", "Pasos callados", "Llamada de posición", "Suministros",
         };
 
         public static string Ability(PlayerLook look) => Abilities[Mathf.Clamp((int)look, 0, Abilities.Length - 1)];
 
+        /// <summary>Qué hace la habilidad, dicho a quien la tiene. Las cifras van aparte, en <see cref="Facts"/>.</summary>
+        public static string Yours(PlayerLook look, RoleSettings s) => look switch
+        {
+            PlayerLook.Tecnico => $"Recarga un {s.RechargeAmount * 100f:0} % tu linterna y las de quienes tengas cerca.",
+            PlayerLook.Medico => "Cura una herida, tuya o de quien tengas al lado. Si hay un compañero caído cerca, evita que se desangre, y eso no gasta usos.",
+            PlayerLook.Investigador => "Ilumina en el suelo las huellas recientes y ves hacia dónde fue. Con dos pruebas de sitios distintos sabes qué criatura es.",
+            PlayerLook.Explorador => "Tus pasos casi no se oyen, ni corriendo.",
+            PlayerLook.Comunicador => "Todo el equipo ve la silueta de cada compañero a través de las paredes.",
+            _ => "Dejas en el suelo una batería para quien la necesite.",
+        };
+
+        public static string YourPassive(PlayerLook look, RoleSettings s) => look switch
+        {
+            PlayerLook.Tecnico => "tus generadores arrancan antes y hacen menos ruido.",
+            PlayerLook.Medico => $"ves quién está herido y reanimas un {(1f - s.Of(look).Traits.ReviveTime) * 100f:0} % más rápido.",
+            PlayerLook.Investigador => "notas si algo acaba de pasar por donde pisas.",
+            PlayerLook.Explorador => "recuperas el aliento mucho antes.",
+            PlayerLook.Comunicador => $"sabes dónde están los compañeros a menos de {s.SenseTeamRadius:0} m.",
+            _ => "bajas con una batería de más.",
+        };
+
+        public static string YourLimit(PlayerLook look) => look switch
+        {
+            PlayerLook.Tecnico => "tus pasos suenan un poco más.",
+            PlayerLook.Medico => "correr te cansa antes.",
+            PlayerLook.Investigador => "tu aparato hace ruido al analizar.",
+            PlayerLook.Explorador => "bajas sin batería de repuesto.",
+            PlayerLook.Comunicador => "la radio gasta batería de tu linterna.",
+            _ => "con todos los huecos llenos vas más despacio.",
+        };
+
+        /// <summary>Alcance, duración, espera y usos: solo los que tiene esa habilidad.</summary>
+        public static (AbilityFact Fact, string Value)[] Facts(PlayerLook look, RoleSettings s)
+        {
+            var list = new System.Collections.Generic.List<(AbilityFact, string)>(4);
+            float reach = look switch { PlayerLook.Tecnico => s.RechargeRadius, PlayerLook.Medico => s.HealRadius, PlayerLook.Investigador => s.TrailRadius, _ => 0f };
+            float lasts = look switch { PlayerLook.Explorador => s.QuietSeconds, PlayerLook.Comunicador => s.CallSeconds, PlayerLook.Investigador => s.TrailSeconds, _ => 0f };
+            var role = s.Of(look);
+            if (reach > 0f) list.Add((AbilityFact.Reach, $"{reach:0} m"));
+            if (lasts > 0f) list.Add((AbilityFact.Lasts, $"{lasts:0} s"));
+            if (role.Cooldown > 0f) list.Add((AbilityFact.Wait, $"{role.Cooldown:0} s"));
+            if (role.Uses > 0) list.Add((AbilityFact.Uses, $"{role.Uses}"));
+            return list.ToArray();
+        }
+
+        public static string Name(AbilityFact fact) => fact switch
+        {
+            AbilityFact.Reach => "alcance",
+            AbilityFact.Lasts => "duración",
+            AbilityFact.Wait => "espera",
+            _ => "por partida",
+        };
+
         public static string Active(PlayerLook look, RoleSettings s) => look switch
         {
             PlayerLook.Tecnico => $"Recarga un {s.RechargeAmount * 100f:0} % la linterna de todos los que estén a menos de {s.RechargeRadius:0} m, él incluido.",
-            PlayerLook.Medico => $"Un compañero caído a menos de {s.StabiliseRadius:0} m deja de desangrarse durante {s.StabiliseSeconds:0} s, sin tener que llegar hasta él.",
-            PlayerLook.Investigador => "Busca huellas a su alrededor y dice cuánto hace que pasó algo y hacia dónde iba. Con dos pruebas de sitios distintos sabe qué criatura es.",
+            PlayerLook.Medico => $"Cura una herida suya o de alguien a menos de {s.HealRadius:0} m: aguanta una caída más. {s.Of(look).Uses} por partida. Si hay un caído a menos de {s.StabiliseRadius:0} m, evita que se desangre durante {s.StabiliseSeconds:0} s.",
+            PlayerLook.Investigador => "Ilumina en el suelo las huellas recientes: se ve por dónde pasó algo y hacia dónde iba. Con dos pruebas de sitios distintos sabe qué criatura es.",
             PlayerLook.Explorador => $"Durante {s.QuietSeconds:0} s sus pasos casi no se oyen, ni corriendo.",
-            PlayerLook.Comunicador => $"Durante {s.CallSeconds:0} s todo el equipo ve dónde está cada uno, a través de las paredes.",
+            PlayerLook.Comunicador => $"Durante {s.CallSeconds:0} s todo el equipo ve la silueta de cada compañero a través de las paredes.",
             _ => $"Deja en el suelo una batería para quien la necesite. {s.Of(look).Uses} por partida.",
         };
 
@@ -29,7 +85,7 @@ namespace SomethingWaits.Roles
             return look switch
             {
                 PlayerLook.Tecnico => "Los generadores que enciende arrancan antes y hacen menos ruido.",
-                PlayerLook.Medico => $"Reanima un {(1f - role.Traits.ReviveTime) * 100f:0} % más rápido.",
+                PlayerLook.Medico => $"Ve quién está herido cerca de ella y reanima un {(1f - role.Traits.ReviveTime) * 100f:0} % más rápido.",
                 PlayerLook.Investigador => "Nota si algo acaba de pasar por donde pisa.",
                 PlayerLook.Explorador => "Recupera el aliento mucho antes.",
                 PlayerLook.Comunicador => $"Siempre sabe dónde están los compañeros a menos de {s.SenseTeamRadius:0} m.",

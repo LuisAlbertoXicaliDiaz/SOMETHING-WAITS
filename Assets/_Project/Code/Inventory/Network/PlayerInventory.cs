@@ -33,6 +33,8 @@ namespace SomethingWaits.Inventory
         [SerializeField] private ItemDefinition[] startingItems = new ItemDefinition[0];
 
         private readonly NetworkList<int> slots = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        // Apuntando con el arma: lo escribe el propietario, como la inclinación de la mirada. Solo se ve; no decide nada del disparo.
+        private readonly NetworkVariable<bool> aiming = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<byte> heldSlot = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<sbyte> litFlareSlot = new(-1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<double> litFlareStartedAt = new(-1d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -287,6 +289,15 @@ namespace SomethingWaits.Inventory
             // Doble comprobación: solo el dueño de este inventario puede soltar sus objetos.
             if (rpcParams.Receive.SenderClientId != OwnerClientId || IsIncapacitated || HidingSpot.Of(OwnerClientId) != null) return;
             ServerDrop(slot);
+        }
+
+        /// <summary>Está apuntando con el arma (en todos los equipos).</summary>
+        public bool IsAiming => aiming.Value;
+
+        /// <summary>El propietario avisa a los demás de que apunta o deja de apuntar.</summary>
+        internal void ShowAiming(bool on)
+        {
+            if (IsSpawned && IsOwner && aiming.Value != on) aiming.Value = on;
         }
 
         /// <summary>Pide al host usar el objeto del hueco elegido (batería: recargar). La linterna solo va con F.</summary>

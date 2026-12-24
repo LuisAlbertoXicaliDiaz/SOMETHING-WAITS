@@ -81,6 +81,8 @@ namespace SomethingWaits.Tests.PlayMode
         [UnityTearDown]
         public IEnumerator TearDownHost()
         {
+            // Si la prueba salió de la partida, el menú ya recargó la escena: hay que cerrar la sesión nueva, no la vieja.
+            if (session == null) session = Object.FindAnyObjectByType<SessionService>();
             if (session != null)
             {
                 var nm = session.Network;

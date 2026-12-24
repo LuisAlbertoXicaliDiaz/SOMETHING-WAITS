@@ -12,6 +12,15 @@ namespace SomethingWaits.World
     }
 
     /// <summary>
+    /// Algo cerrado que se abre a mano, en pantalla, antes de pedir nada al host: el teclado de la caja fuerte.
+    /// </summary>
+    public interface ILocalLockPanel
+    {
+        /// <summary>Solo en el equipo de quien lo usa. Verdadero si se ha hecho cargo de la pulsación.</summary>
+        bool OpenPanel();
+    }
+
+    /// <summary>
     /// Permite a una cerradura (p. ej. <c>KeyLock</c> en Inventory) describir qué objeto necesita una puerta
     /// sin que el módulo World dependa de Inventory.
     /// </summary>

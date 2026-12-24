@@ -171,6 +171,14 @@ namespace SomethingWaits.Players
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         private void RequestLookRpc(byte value) => ServerTryTake((PlayerLook)value);
 
+        /// <summary>El cuerpo que lleva puesto, con sus niveles de detalle, para perfilarlo.</summary>
+        public void CollectBody(System.Collections.Generic.List<LODGroup> into)
+        {
+            into.Clear();
+            int now = Mathf.Clamp(look.Value, 0, Count - 1);
+            if (now < looks.Length && looks[now] != null) looks[now].GetComponentsInChildren(false, into);
+        }
+
         private void OnLookChanged(byte previous, byte current) => Apply();
 
         private void Apply()

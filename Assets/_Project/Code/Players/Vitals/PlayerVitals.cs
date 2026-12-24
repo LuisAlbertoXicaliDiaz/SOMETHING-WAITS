@@ -230,6 +230,15 @@ namespace SomethingWaits.Players
             reviver.Value = OwnerClientId;
         }
 
+        /// <summary>Solo host: le curan una herida. En solitario le devuelve también la segunda oportunidad.</summary>
+        public bool ServerHeal()
+        {
+            if (!IsServer || !model.Heal()) return false;
+            secondWindUsed = false;
+            Publish();
+            return true;
+        }
+
         /// <summary>Solo host: vuelve a estar en pie.</summary>
         public void ServerRecover()
         {

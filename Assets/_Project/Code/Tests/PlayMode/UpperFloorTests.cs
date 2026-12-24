@@ -280,5 +280,52 @@ namespace SomethingWaits.Tests.PlayMode
             }
             Assert.IsEmpty(bad, $"{bad.Count} sitios no se alcanzan: {string.Join("; ", bad)}");
         }
+
+        /// <summary>
+        /// Como se juega: con los muebles cerrados, la tarjeta roja se coge en todo sitio libre que no sea el interior de un mueble,
+        /// y si toca dentro de uno, ese mueble se abre sin nada. La prueba anterior abre todos y no vería un mueble que tapa a su vecino.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheRedCardCanBeTakenWithTheFurnitureClosed()
+        {
+            yield return WaitGrounded();
+            var scatter = Object.FindAnyObjectByType<ItemScatter>();
+            var card = scatter.Items.First(i => i.InitialRole == MissionItemRole.RedKeycard);
+            var interactor = player.GetComponent<PlayerInteractor>();
+            var eyes = (Transform)typeof(PlayerInteractor).GetField("viewPoint", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(interactor);
+            foreach (var other in Object.FindObjectsByType<NetworkPickup>()) if (other != card) other.transform.position = new Vector3(0f, -50f, 0f);
+            var decor = Object.FindObjectsByType<MeshRenderer>().Where(r => r.enabled && r.bounds.size.magnitude < 3f && !r.transform.IsChildOf(card.transform)).ToArray();
+            var bad = new List<string>();
+            var buried = new List<string>();
+            int tried = 0;
+            foreach (var spot in scatter.Spots)
+            {
+                if (scatter.IsUnused(spot.Id) || (spot.AllowedRoles & MissionItemRole.RedKeycard) == 0 || scatter.AccessOf(spot.Zone, spot.RequiredAccess) != MissionAccessFlags.None) continue;
+                tried++;
+                if ((spot.Surface ?? "").StartsWith(ItemScatter.SurfaceContainer))
+                {
+                    var box = NetworkContainer.All.OrderBy(c => (c.Inside - spot.Position).sqrMagnitude).First();
+                    if (box.IsLocked) bad.Add($"{spot.Zone} {spot.Position}: {box.name} pide llave");
+                    continue;
+                }
+                card.transform.position = spot.Position;
+                Assert.IsTrue(UnityEngine.AI.NavMesh.SamplePosition(new Vector3(spot.Position.x, spot.Floor * 4f, spot.Position.z), out var stand, 1.2f, UnityEngine.AI.NavMesh.AllAreas));
+                yield return TeleportLocal(stand.position + Vector3.up * 0.05f);
+                Physics.SyncTransforms();
+                bool found = false;
+                foreach (float lift in new[] { 0.10f, 0.22f })
+                {
+                    eyes.rotation = Quaternion.LookRotation(spot.Position + Vector3.up * lift - eyes.position);
+                    found |= interactor.FindTarget() == card;
+                }
+                if (!found) bad.Add($"{spot.Zone} {spot.Position} -> {interactor.FindTarget()}, tapada por un mueble: {NetworkContainer.Hides(spot.Position)}");
+                var top = spot.Position + Vector3.up * 0.09f;
+                foreach (var r in decor) if (r.bounds.Contains(top)) buried.Add($"{spot.Zone} {spot.Position} en {r.transform.parent?.name}/{r.name} {r.bounds.size}");
+            }
+            Debug.Log($"[TarjetaRoja] {tried} sitios; dentro de otra pieza: {buried.Count}");
+            foreach (string b in buried) Debug.Log("[TarjetaRoja] " + b);
+            Assert.Greater(tried, 100);
+            Assert.IsEmpty(bad, $"{bad.Count} de {tried}: {string.Join("; ", bad)}");
+        }
     }
 }

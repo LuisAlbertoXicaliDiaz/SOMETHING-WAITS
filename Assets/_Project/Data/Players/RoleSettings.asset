@@ -35,7 +35,7 @@ MonoBehaviour:
       GeneratorTime: 1
       GeneratorNoise: 1
     Cooldown: 60
-    Uses: 0
+    Uses: 2
     ExtraBatteries: 0
   - Name: Investigador
     Traits:
@@ -87,9 +87,12 @@ MonoBehaviour:
     ExtraBatteries: 1
   RechargeRadius: 6
   RechargeAmount: 0.3
+  HealRadius: 4
   StabiliseRadius: 14
   StabiliseSeconds: 30
   TrackRadius: 6
+  TrailRadius: 16
+  TrailSeconds: 14
   TrackLifetime: 90
   TrackSpacing: 2
   EvidenceSeparation: 12

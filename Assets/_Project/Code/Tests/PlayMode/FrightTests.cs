@@ -128,7 +128,7 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ACaptureLeavesBloodAndALitTorch()
+        public IEnumerator ACaptureLeavesBloodButNoTorch()
         {
             yield return WaitGrounded();
             yield return TeleportLocal(new Vector3(0f, 0.05f, -4f));
@@ -137,9 +137,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return Frames(3);
             var trail = GameObject.Find("Rastro_Captura");
             Assert.IsNotNull(trail, "Queda rastro donde cayó");
-            Assert.GreaterOrEqual(trail.GetComponentsInChildren<MeshRenderer>().Length, 2, "Sangre y linterna");
-            var beam = trail.GetComponentInChildren<Light>();
-            Assert.IsTrue(beam != null && beam.enabled && beam.intensity > 0f, "La linterna sigue encendida");
+            Assert.IsNull(trail.GetComponentInChildren<Light>(), "Pedido del usuario (2026-12-23): no queda ninguna linterna en el suelo");
         }
 
         /// <summary>De cerca y con luz propia, para revisar la figura y la postura.</summary>

@@ -390,6 +390,26 @@ namespace SomethingWaits.DebugTools.Editor
             return this;
         }
 
+        /// <summary>Añade una malla hecha en Blender (formato SWM1, ver ArtSource/Creatures/Tubos/sujetos.py). Cada material se busca por nombre.</summary>
+        public PropMesh Import(string file, System.Func<string, Material> material)
+        {
+            using var r = new System.IO.BinaryReader(System.IO.File.OpenRead(file));
+            if (new string(r.ReadChars(4)) != "SWM1") throw new System.IO.InvalidDataException($"[PropMesh] '{file}' no es una malla SWM1.");
+            for (int groups = r.ReadInt32(); groups > 0; groups--)
+            {
+                var p = For(material(System.Text.Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()))));
+                int vertices = r.ReadInt32(), indices = r.ReadInt32(), first = p.Positions.Count;
+                for (int i = 0; i < vertices; i++)
+                {
+                    p.Positions.Add(Matrix.MultiplyPoint3x4(new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle())));
+                    p.Normals.Add(Matrix.MultiplyVector(new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle())).normalized);
+                    p.Uvs.Add(new Vector2(r.ReadSingle(), r.ReadSingle()));
+                }
+                for (int i = 0; i < indices; i++) p.Triangles.Add(first + r.ReadInt32());
+            }
+            return this;
+        }
+
         // ---------------- Salida ----------------
 
         public Mesh ToMesh(string name, out Material[] materials)

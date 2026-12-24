@@ -151,6 +151,9 @@ namespace SomethingWaits.Players
                 if (Held[grasp].Bend > 0f && left >= 1f) FollowForearm(Held[grasp].Bend, dt);
             }
             else if (HumanGrip && holdsItem) Hold(0, item, hands.ToBody(palm.rotation) * Vector3.forward, left);
+            // Apuntando sin linterna, la derecha abraza el puño que lleva el arma.
+            float support = HumanGrip && free && holdsItem ? hands.Raised * left * (1f - right) : 0f;
+            if (support > 0f) Support(Mathf.SmoothStep(0f, 1f, support));
             if (free)
             {
                 Clear(0, 1f - Mathf.SmoothStep(0f, 1f, left), dt);
@@ -164,7 +167,7 @@ namespace SomethingWaits.Players
                 bool own = !f.Right && grasp >= 0 && n < Held[grasp].Fingers.Length;
                 f.Bone.localRotation = own
                     ? Quaternion.Slerp(f.Rest * Quaternion.AngleAxis(f.Relaxed, f.Axis), Held[grasp].Fingers[n], left)
-                    : f.Rest * Quaternion.AngleAxis(Mathf.Lerp(f.Relaxed, f.Closed, f.Right ? right : left), f.Axis);
+                    : f.Rest * Quaternion.AngleAxis(Mathf.Lerp(f.Relaxed, f.Closed, f.Right ? Mathf.Max(right, support * 0.72f) : left), f.Axis);
                 if (!f.Right) n++;
             }
         }
@@ -326,6 +329,22 @@ namespace SomethingWaits.Players
             if (pole.sqrMagnitude < 1e-6f) return;
             pole = pole.normalized + (s * 0.3f * root.right - root.up) * weight; // el codo cae, no se levanta como un ala
             TwoBone.Solve(a, b, c, point - along * PalmReach - inward * PalmDepth, pole, weight);
+            c.rotation = hand;
+        }
+
+        /// <summary>La mano derecha rodea por delante los dedos de la izquierda, como al empuñar una pistola con las dos.</summary>
+        private void Support(float weight)
+        {
+            const int i = (int)CharacterBone.RightUpperArm;
+            Transform a = Real[i], b = Real[i + 1], c = Real[i + 2], fist = Real[(int)CharacterBone.LeftHand], root = hands.transform;
+            Vector3 centre = fist.position + fist.rotation * FingerDirection[0] * PalmReach;
+            Vector3 inward = (-root.right + root.up * 0.20f - root.forward * 0.35f).normalized; // los dedos cierran por delante
+            Vector3 along = Vector3.ProjectOnPlane(root.forward + root.up * 0.45f - root.right * 0.15f, inward).normalized;
+            Quaternion hand = Quaternion.LookRotation(along, inward) * Quaternion.Inverse(Quaternion.LookRotation(FingerDirection[1], PalmNormal[1]));
+            hand = Quaternion.Slerp(c.rotation, hand, weight);
+            Vector3 wrist = centre - inward * (PalmDepth - 0.010f) - along * PalmReach * 0.8f - root.up * 0.012f;
+            Vector3 pole = (root.right * 0.45f - root.up * 0.9f - root.forward * 0.2f).normalized;
+            TwoBone.Solve(a, b, c, wrist, pole, weight);
             c.rotation = hand;
         }
 

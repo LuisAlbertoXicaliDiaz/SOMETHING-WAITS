@@ -75,7 +75,8 @@ namespace SomethingWaits.World
             a.playOnAwake = false;
             a.spatialBlend = 0f;
             a.priority = 8;
-            a.volume = clip == null ? 1f : 0f;
+            a.ignoreListenerVolume = true; // la música tiene su propio volumen (AudioMix)
+            a.volume = 0f;
             a.loop = clip != null;
             a.clip = clip;
             if (clip != null) a.Play();
@@ -85,7 +86,8 @@ namespace SomethingWaits.World
         private void Update()
         {
             if (!IsReady) return;
-            float dt = Time.deltaTime, mix = AudioMix.Music * (ThreatSense.IsScaring ? 0f : 1f), level = ThreatSense.Level;
+            accents.volume = AudioMix.MusicGain;
+            float dt = Time.deltaTime, mix = ThreatSense.IsScaring ? 0f : 1f, level = ThreatSense.Level;
             bool inMenu = Unity.Netcode.NetworkManager.Singleton == null || !Unity.Netcode.NetworkManager.Singleton.IsListening;
             if (inMenu)
             {
@@ -130,6 +132,14 @@ namespace SomethingWaits.World
             }
         }
 
-        private static void Fade(AudioSource a, float target, float step) => a.volume = Mathf.MoveTowards(a.volume, target, ThreatSense.IsScaring ? 1f : step);
+        private readonly System.Collections.Generic.Dictionary<AudioSource, float> levels = new();
+
+        /// <summary>La mezcla cambia despacio; el volumen que elige la persona, al momento.</summary>
+        private void Fade(AudioSource a, float target, float step)
+        {
+            levels.TryGetValue(a, out float level);
+            levels[a] = level = Mathf.MoveTowards(level, target, ThreatSense.IsScaring ? 1f : step);
+            a.volume = level * AudioMix.MusicGain;
+        }
     }
 }

@@ -58,10 +58,42 @@ namespace SomethingWaits.Players
         public Vector3 ToBody(Vector3 world)
         {
             if (outside) return world;
-            Vector3 hang = item != null ? item.position : world;
-            return At(rig.InverseTransformPoint(hang)) + transform.rotation * ItemLift + ToBody(Quaternion.identity) * (world - hang);
+            if (item == null) return At(rig.InverseTransformPoint(world)) + transform.rotation * ItemLift;
+            Pose to = ItemOutside();
+            return to.position + to.rotation * (Quaternion.Inverse(item.rotation) * (world - item.position));
         }
-        public Quaternion ToBody(Quaternion world) => outside ? world : Turned * Body.rotation * Quaternion.Inverse(rig.rotation) * world;
+        public Quaternion ToBody(Quaternion world) =>
+            outside ? world : item == null ? Carried(world) : ItemOutside().rotation * Quaternion.Inverse(item.rotation) * world;
+
+        private Quaternion Carried(Quaternion world) => Turned * Body.rotation * Quaternion.Inverse(rig.rotation) * world;
+
+        /// <summary>Dónde lleva el cuerpo lo que cuelga de la mano izquierda: delante de la cintura o, apuntando, a la altura de los ojos.</summary>
+        private Pose ItemOutside()
+        {
+            var at = new Pose(At(rig.InverseTransformPoint(item.position)) + transform.rotation * ItemLift, Carried(item.rotation));
+            float k = Raised;
+            if (k <= 0f || !held.AimPose(AimedSight(), pivot.rotation, out var aimed)) return at;
+            return new Pose(Vector3.Lerp(at.position, aimed.position, k), Quaternion.Slerp(at.rotation, aimed.rotation, k));
+        }
+
+        /// <summary>
+        /// La mira, a un brazo de los ojos y algo por debajo. Mirando muy arriba o muy abajo el cañón gira del todo, pero los brazos
+        /// solo hasta <see cref="AimSlope"/>: así el arma no se mete en el pecho.
+        /// </summary>
+        private Vector3 AimedSight()
+        {
+            float slope = Mathf.Clamp(pivot.forward.y, -AimSlope, AimSlope);
+            Vector3 way = transform.forward * Mathf.Sqrt(1f - slope * slope) + transform.up * slope;
+            return eyeAt + way * (AimReach - Mathf.Min(retract, BodyRetract)) + transform.rotation * AimShift;
+        }
+
+        private const float AimReach = 0.42f, AimSlope = 0.62f, RaiseSeconds = 0.24f, LowerSeconds = 0.15f; // bajarla no dura más que guardarla
+        private static readonly Vector3 AimShift = new Vector3(-0.045f, -0.05f, 0f);
+        private float raise;
+        private Vector3 eyeAt;
+
+        /// <summary>0 = el arma a la cintura, 1 = apuntando, visto desde fuera.</summary>
+        public float Raised => Mathf.SmoothStep(0f, 1f, raise);
 
         /// <summary>
         /// El cuerpo lleva el objeto de la izquierda algo más alto y más adelante que la vista propia: así el antebrazo sale
@@ -88,21 +120,19 @@ namespace SomethingWaits.Players
         public void ShowOutside(bool on)
         {
             if (on == outside) return;
-            if (item == null && held?.ItemGrip != null) item = held.ItemGrip.parent;
             var beam = flashlight.Beam.transform;
             if (on) seen = new Pose(rig.position, rig.rotation);
             Pose light = new Pose(seen.position + seen.rotation * beamRest, seen.rotation);
-            Pose to = on ? Body : seen;
+            Pose to = on ? Body : seen, hand = on && item != null ? ItemOutside() : default;
             rig.SetPositionAndRotation(to.position, to.rotation);
             if (item != null)
             {
                 if (on)
                 {
                     itemSeen = item.localPosition;
-                    item.position += transform.rotation * ItemLift;
-                    itemOutside = item.localPosition;
                     itemSeenTurn = item.localRotation;
-                    item.rotation = Turned * item.rotation;
+                    item.SetPositionAndRotation(hand.position, hand.rotation);
+                    itemOutside = item.localPosition;
                     itemOutsideTurn = item.localRotation;
                 }
                 else if (item.localPosition == itemOutside && item.localRotation == itemOutsideTurn) item.SetLocalPositionAndRotation(itemSeen, itemSeenTurn); // si no, la mano ya se ha vuelto a colocar
@@ -142,7 +172,10 @@ namespace SomethingWaits.Players
         {
             float dt = Time.deltaTime;
             if (!IsSpawned || dt <= 0f) return;
+            if (item == null && held?.ItemGrip != null) item = held.ItemGrip.parent;
             ShowOutside(false);
+            bool aiming = held != null && held.IsAiming;
+            raise = Mathf.MoveTowards(raise, aiming ? 1f : 0f, dt / (aiming ? RaiseSeconds : LowerSeconds));
 
             // Guardada si se ha elegido otra cosa y no se está usando: encendida o cambiando la batería, sigue en la mano.
             bool equipped = flashlight.IsEquipped && (held == null || held.EquipmentSelected || flashlight.IsOn || flashlight.IsRecharging);
@@ -217,7 +250,8 @@ namespace SomethingWaits.Players
             at += new Vector3(-0.07f, 0.03f, -0.04f) * down + new Vector3(0.03f, -0.20f, -0.14f) * stowed + kick;
             // Los ojos de los demás cambian de altura de golpe al agacharse; el brazo, no.
             eyes = eyes <= 0f ? pivot.localPosition.y : Mathf.SmoothDamp(eyes, pivot.localPosition.y, ref eyesSpeed, 0.09f);
-            Body = new Pose(pivot.position + transform.up * (eyes - pivot.localPosition.y) + transform.rotation * at, rig.rotation);
+            eyeAt = pivot.position + transform.up * (eyes - pivot.localPosition.y);
+            Body = new Pose(eyeAt + transform.rotation * at, rig.rotation);
             KeepArmOpen();
         }
 

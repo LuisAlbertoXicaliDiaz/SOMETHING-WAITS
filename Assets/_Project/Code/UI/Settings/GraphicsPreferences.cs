@@ -20,7 +20,7 @@ namespace SomethingWaits.UI
 
         private static RenderPipelineAsset original;
         private static UniversalRenderPipelineAsset copy;
-        private static ColorAdjustments exposure;
+        private static Volume picture;
         private static Volume lightEffects;
         private static ScriptableRendererFeature ambientOcclusion;
         private static bool ambientOcclusionWasActive;
@@ -28,7 +28,12 @@ namespace SomethingWaits.UI
 
         private static float renderScale = 1f, brightness;
         private static int shadows = 2, antialiasing = 2, effects = 2, frameLimit;
-        private static bool vsync = true, showFps;
+        private static int textures = 2, crosshair, colorFilter;
+        private static float shadowLight, colorIntensity = 1f, hudOpacity = HudSkin.DefaultCornerRest;
+        private static bool vsync = true, showFps, showAbility = true, bloom = true, grain = true, vignette = true;
+
+        /// <summary>Exposición del laboratorio (PrototypeAssetBuilder.Lab): el brillo se suma a ella, no la sustituye.</summary>
+        private const float SceneExposure = 0.55f;
 
         /// <summary>Nitidez: parte de la resolución a la que se dibuja la escena.</summary>
         public static float RenderScale { get { Load(); return renderScale; } set => Store(ref renderScale, Mathf.Round(Mathf.Clamp(value, 0.5f, 1f) * 20f) / 20f, "scale"); }
@@ -47,6 +52,24 @@ namespace SomethingWaits.UI
         /// <summary>Índice en <see cref="FrameLimits"/>. 0 = sin límite.</summary>
         public static int FrameLimit { get { Load(); return frameLimit; } set => Store(ref frameLimit, Mathf.Clamp(value, 0, FrameLimits.Length - 1), "limit"); }
         public static bool ShowFps { get { Load(); return showFps; } set => Store(ref showFps, value, "fps"); }
+        /// <summary>La ficha que explica la habilidad del personaje, encima de la linterna.</summary>
+        public static bool ShowAbilityCard { get { Load(); return showAbility; } set => Store(ref showAbility, value, "ability"); }
+
+        /// <summary>0 bajas, 1 medias, 2 altas: cuántos niveles de detalle se cargan.</summary>
+        public static int Textures { get { Load(); return textures; } set => Store(ref textures, Mathf.Clamp(value, 0, 2), "tex"); }
+        /// <summary>Aclara solo lo oscuro.</summary>
+        public static float ShadowLight { get { Load(); return shadowLight; } set => Store(ref shadowLight, Mathf.Clamp(value, -0.3f, 0.5f), "gamma"); }
+        /// <summary>0 = blanco y negro, 1 = como es.</summary>
+        public static float ColorIntensity { get { Load(); return colorIntensity; } set => Store(ref colorIntensity, Mathf.Clamp(value, 0f, 1.6f), "color"); }
+        /// <summary>Ayuda para daltonismo, índice en <see cref="ColorVision.Names"/>.</summary>
+        public static int ColorFilter { get { Load(); return colorFilter; } set => Store(ref colorFilter, Mathf.Clamp(value, 0, ColorVision.Names.Length - 1), "vision"); }
+        public static bool Bloom { get { Load(); return bloom; } set => Store(ref bloom, value, "bloom"); }
+        public static bool Grain { get { Load(); return grain; } set => Store(ref grain, value, "grain"); }
+        public static bool Vignette { get { Load(); return vignette; } set => Store(ref vignette, value, "vignette"); }
+        /// <summary>Forma del punto de mira, índice en <see cref="UI.Crosshair.Names"/>.</summary>
+        public static int Crosshair { get { Load(); return crosshair; } set => Store(ref crosshair, Mathf.Clamp(value, 0, UI.Crosshair.Names.Length - 1), "cross"); }
+        /// <summary>Opacidad en reposo de la linterna y la habilidad.</summary>
+        public static float HudOpacity { get { Load(); return hudOpacity; } set => Store(ref hudOpacity, Mathf.Clamp(value, 0.3f, 1f), "hud"); }
 
         public static GraphicsLevel Level
         {
@@ -96,6 +119,13 @@ namespace SomethingWaits.UI
             VSync = true;
             FrameLimit = 0;
             ShowFps = false;
+            ShowAbilityCard = true;
+            Textures = 2;
+            ShadowLight = 0f;
+            ColorIntensity = 1f;
+            ColorFilter = Crosshair = 0;
+            Bloom = Grain = Vignette = true;
+            HudOpacity = HudSkin.DefaultCornerRest;
         }
 
         // ---------------- Guardar y aplicar ----------------
@@ -106,7 +136,7 @@ namespace SomethingWaits.UI
             loaded = false;
             copy = null;
             original = null;
-            exposure = null;
+            picture = null;
             lightEffects = null;
             ambientOcclusion = null;
         }
@@ -133,6 +163,16 @@ namespace SomethingWaits.UI
             vsync = PlayerPrefs.GetInt(Prefix + "vsync", 1) == 1;
             frameLimit = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "limit", 0), 0, FrameLimits.Length - 1);
             showFps = PlayerPrefs.GetInt(Prefix + "fps", 0) == 1;
+            showAbility = PlayerPrefs.GetInt(Prefix + "ability", 1) == 1;
+            textures = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "tex", 2), 0, 2);
+            shadowLight = Mathf.Clamp(PlayerPrefs.GetFloat(Prefix + "gamma", 0f), -0.3f, 0.5f);
+            colorIntensity = Mathf.Clamp(PlayerPrefs.GetFloat(Prefix + "color", 1f), 0f, 1.6f);
+            colorFilter = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "vision", 0), 0, ColorVision.Names.Length - 1);
+            bloom = PlayerPrefs.GetInt(Prefix + "bloom", 1) == 1;
+            grain = PlayerPrefs.GetInt(Prefix + "grain", 1) == 1;
+            vignette = PlayerPrefs.GetInt(Prefix + "vignette", 1) == 1;
+            crosshair = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "cross", 0), 0, UI.Crosshair.Names.Length - 1);
+            hudOpacity = Mathf.Clamp(PlayerPrefs.GetFloat(Prefix + "hud", HudSkin.DefaultCornerRest), 0.3f, 1f);
         }
 
         /// <summary>
@@ -165,8 +205,9 @@ namespace SomethingWaits.UI
         {
             QualitySettings.vSyncCount = vsync ? 1 : 0;
             Application.targetFrameRate = FrameLimits[frameLimit] == 0 ? -1 : FrameLimits[frameLimit];
+            QualitySettings.globalTextureMipmapLimit = 2 - textures;
             ApplyPipeline();
-            ApplyBrightness();
+            ApplyPicture();
             ApplyEffects();
             foreach (var cam in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include)) ApplyTo(cam);
         }
@@ -211,9 +252,11 @@ namespace SomethingWaits.UI
         {
             EffectsQuality.Level = effects;
             SetAmbientOcclusion(effects >= 1);
+            bool noGrain = effects <= 1 || !grain, noBloom = effects == 0 || !bloom;
+            bool any = noGrain || noBloom || effects <= 1 || !vignette;
             if (lightEffects == null)
             {
-                if (effects >= 2) return;
+                if (!any) return;
                 var go = new GameObject("Efectos (ajustes)") { hideFlags = HideFlags.DontSave };
                 Object.DontDestroyOnLoad(go);
                 lightEffects = go.AddComponent<Volume>();
@@ -223,18 +266,22 @@ namespace SomethingWaits.UI
                 lightEffects.profile.Add<Bloom>();
                 lightEffects.profile.Add<FilmGrain>();
                 lightEffects.profile.Add<ChromaticAberration>();
+                lightEffects.profile.Add<Vignette>();
             }
             var profile = lightEffects.profile;
-            profile.TryGet<Bloom>(out var bloom);
-            profile.TryGet<FilmGrain>(out var grain);
+            profile.TryGet<Bloom>(out var glow);
+            profile.TryGet<FilmGrain>(out var film);
             profile.TryGet<ChromaticAberration>(out var lens);
-            bloom.active = effects == 0;
-            bloom.intensity.Override(0f);
-            grain.active = effects <= 1;
-            grain.intensity.Override(0f);
+            profile.TryGet<Vignette>(out var corners);
+            glow.active = noBloom;
+            glow.intensity.Override(0f);
+            film.active = noGrain;
+            film.intensity.Override(0f);
+            corners.active = !vignette;
+            corners.intensity.Override(0f);
             lens.active = effects <= 1;
             lens.intensity.Override(0f);
-            lightEffects.enabled = effects < 2;
+            lightEffects.enabled = any;
         }
 
         /// <summary>
@@ -259,21 +306,40 @@ namespace SomethingWaits.UI
             ambientOcclusion.SetActive(on && ambientOcclusionWasActive);
         }
 
-        private static void ApplyBrightness()
+        /// <summary>
+        /// Brillo, sombras y color, en un volumen propio de prioridad alta. Cada parte se activa solo si se ha cambiado:
+        /// el tono de cada zona del laboratorio se conserva.
+        /// </summary>
+        private static void ApplyPicture()
         {
-            if (exposure == null)
+            bool light = !Mathf.Approximately(brightness, 0f), dark = !Mathf.Approximately(shadowLight, 0f);
+            bool tint = colorFilter > 0 || !Mathf.Approximately(colorIntensity, 1f);
+            if (picture == null)
             {
-                if (Mathf.Approximately(brightness, 0f)) return;
-                var go = new GameObject("Brillo (ajustes)") { hideFlags = HideFlags.DontSave };
+                if (!light && !dark && !tint) return;
+                var go = new GameObject("Imagen (ajustes)") { hideFlags = HideFlags.DontSave };
                 Object.DontDestroyOnLoad(go);
-                var volume = go.AddComponent<Volume>();
-                volume.isGlobal = true;
-                volume.priority = 50f;
-                var profile = ScriptableObject.CreateInstance<VolumeProfile>();
-                volume.profile = profile;
-                exposure = profile.Add<ColorAdjustments>();
+                picture = go.AddComponent<Volume>();
+                picture.isGlobal = true;
+                picture.priority = 50f;
+                picture.profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                picture.profile.Add<ColorAdjustments>();
+                picture.profile.Add<LiftGammaGain>();
+                picture.profile.Add<ChannelMixer>();
             }
-            exposure.postExposure.Override(brightness);
+            picture.enabled = light || dark || tint;
+            picture.profile.TryGet<ColorAdjustments>(out var exposure);
+            picture.profile.TryGet<LiftGammaGain>(out var curve);
+            picture.profile.TryGet<ChannelMixer>(out var mixer);
+            exposure.active = light;
+            exposure.postExposure.Override(SceneExposure + brightness);
+            curve.active = dark;
+            curve.gamma.Override(new Vector4(1f, 1f, 1f, shadowLight));
+            mixer.active = tint;
+            var rows = ColorVision.Matrix(colorFilter, colorIntensity);
+            mixer.redOutRedIn.Override(rows[0].x * 100f); mixer.redOutGreenIn.Override(rows[0].y * 100f); mixer.redOutBlueIn.Override(rows[0].z * 100f);
+            mixer.greenOutRedIn.Override(rows[1].x * 100f); mixer.greenOutGreenIn.Override(rows[1].y * 100f); mixer.greenOutBlueIn.Override(rows[1].z * 100f);
+            mixer.blueOutRedIn.Override(rows[2].x * 100f); mixer.blueOutGreenIn.Override(rows[2].y * 100f); mixer.blueOutBlueIn.Override(rows[2].z * 100f);
         }
 
         /// <summary>Al parar en el editor, la calidad del proyecto vuelve a apuntar a su asset.</summary>
@@ -287,6 +353,7 @@ namespace SomethingWaits.UI
             copy = null;
             original = null;
             QualitySettings.vSyncCount = 0;
+            QualitySettings.globalTextureMipmapLimit = 0;
         }
     }
 }

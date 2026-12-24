@@ -406,26 +406,15 @@ namespace SomethingWaits.DebugTools.Editor
                     break;
                 }
                 case Furniture.Safe:
-                {
-                    Carcass(M.MetalDark, shelf: false);
-                    body.Box(M.Rubber, V(0f, 0.01f, 0f), V(w + 0.04f, 0.02f, d + 0.04f), 0.004f); // base
+                    Carcass(M.SafeEnamel, shelf: false);
+                    SafeBody(body, w, h, d, t);
                     hinge.localPosition = V(-w * 0.5f, 0f, d * 0.5f + 0.02f);
-                    leaf.Solid(M.MetalGrey, V(w * 0.5f, h * 0.5f, 0f), V(w, h, 0.06f), 0.01f);
-                    leaf.Cylinder(M.Chrome, V(w * 0.62f, h * 0.55f, 0.03f), V(w * 0.62f, h * 0.55f, 0.06f), 0.07f, 20, 0.004f);
-                    for (int i = 0; i < 3; i++)
-                        leaf.Box(M.Chrome, V(w * 0.62f, h * 0.55f, 0.07f), V(0.16f, 0.018f, 0.018f), 0.004f, Quaternion.Euler(0f, 0f, i * 60f));
-                    // Teclado: tres filas de cuatro.
-                    leaf.Box(M.MetalDark, V(w * 0.22f, h * 0.62f, 0.035f), V(0.13f, 0.17f, 0.012f), 0.003f);
-                    for (int r = 0; r < 4; r++)
-                        for (int c = 0; c < 3; c++)
-                            leaf.Box(M.MetalWhite, V(w * 0.22f - 0.035f + c * 0.035f, h * 0.62f + 0.055f - r * 0.035f, 0.043f), V(0.024f, 0.022f, 0.006f), 0.002f);
-                    leaf.Box(M.GlowGreen, V(w * 0.22f, h * 0.62f + 0.1f, 0.043f), V(0.09f, 0.022f, 0.004f), 0f);
+                    SafeDoor(leaf, w, h);
                     inside = V(0f, t + 0.004f, d * 0.5f - 0.13f); // junto a la puerta: la caja es baja
                     noise = StimulusType.Switch;
                     sound = 2;
                     open = -100f;
                     break;
-                }
                 default: // Caja de carga: la tapa se levanta
                 {
                     var mat = spec.Lock == LockBy.Crowbar ? M.CratePanel : M.MetalTeal;
@@ -505,6 +494,12 @@ namespace SomethingWaits.DebugTools.Editor
                 lockedParts.Add(chain.Build("Cadena", hinge, labMeshes, isStatic: false));
             }
 
+            if (spec.Kind == Furniture.Safe)
+            {
+                lockedParts.Add(SafeDisplay(M.GlowAmber, w, h).Build("Pantalla_Cerrada", hinge, labMeshes, isStatic: false));
+                unlockedParts.Add(SafeDisplay(M.GlowGreen, w, h).Build("Pantalla_Abierta", hinge, labMeshes, isStatic: false));
+            }
+
             body.Fill(root, labMeshes);
             var leafGo = new GameObject("Leaf");
             leafGo.transform.SetParent(hinge, false);
@@ -531,6 +526,12 @@ namespace SomethingWaits.DebugTools.Editor
                 case LockBy.BoltCutter: WithLock(container, boltCutterItem, consume: false); break;
                 case LockBy.Crowbar: WithLock(container, crowbarItem, consume: false); break;
                 case LockBy.Code: root.AddComponent<CodeLock>(); break;
+            }
+            if (spec.Kind == Furniture.Safe)
+            {
+                var wheel = root.AddComponent<SafeWheel>();
+                SetRef(wheel, "safe", container);
+                SetRef(wheel, "wheel", SafeHandwheel().Build("Volante", hinge, labMeshes, V(w * 0.70f, h * 0.60f, 0.046f), isStatic: false).transform);
             }
             if (lockedParts.Count + unlockedParts.Count > 0)
             {

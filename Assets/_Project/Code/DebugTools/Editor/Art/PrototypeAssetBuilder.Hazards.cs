@@ -96,7 +96,7 @@ namespace SomethingWaits.DebugTools.Editor
                     var pose = new GameObject(awake ? "Despierto" : "Dormido");
                     pose.transform.SetParent(figure.transform, false);
                     var m = new PropMesh();
-                    H.Subject(m, awake, i == 1 ? -1f : 1f);
+                    H.Subject(m, awake, hair: i == 1);
                     m.Fill(pose, labMeshes);
                     pose.SetActive(!awake);
                     (awake ? awakes : sleepers).Add(pose);

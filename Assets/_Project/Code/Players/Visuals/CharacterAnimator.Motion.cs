@@ -70,6 +70,9 @@ namespace SomethingWaits.Players
         /// <summary>0 hacia delante o hacia atrás, 1 completamente de lado.</summary>
         private float Sideways { get { float s = Mathf.Sin(heading * Mathf.Deg2Rad); return s * s; } }
 
+        /// <summary>La muñeca derecha respecto a la izquierda al sujetar el arma con las dos manos.</summary>
+        private static readonly Vector3 SupportHand = new Vector3(0.085f, -0.055f, -0.015f);
+
         /// <summary>Al echar a andar, primero sale el pie que está más atrás; el otro ya está a medio apoyo.</summary>
         private void StartPhase()
         {
@@ -118,7 +121,7 @@ namespace SomethingWaits.Players
         /// </summary>
         private void Steady()
         {
-            float aim = Mathf.SmoothStep(0f, 1f, armed) * (1f - Mathf.InverseLerp(3.6f, 5f, Speed));
+            float aim = Mathf.Max(Mathf.SmoothStep(0f, 1f, armed), handRig.Raised) * (1f - Mathf.InverseLerp(3.6f, 5f, Speed));
             float twist = Mathf.DeltaAngle(0f, ahead.Turn[(int)CharacterBone.Chest].eulerAngles.y);
             Quaternion calm = Yawed(-twist * 0.55f * aim);
             for (int b = (int)CharacterBone.Chest; b <= (int)CharacterBone.RightHand; b++)
@@ -165,7 +168,9 @@ namespace SomethingWaits.Players
             Vector3 lean = sway * upright;
             // Se echa un poco hacia donde camina: de lado, sobre ese costado; hacia atrás, el tronco va más recto.
             lean += new Vector3(-4f * backwards, 0f, -3f * goX) * (move * upright * (1f - kneel));
-            float blade = -6f * Mathf.SmoothStep(0f, 1f, armed) * upright * (1f - kneel) * (1f - crouch); // el hombro de la linterna, algo adelantado
+            // El hombro de la linterna, algo adelantado; apuntando, el del arma y bastante más.
+            float raised = handRig.Raised * upright * (1f - kneel);
+            float blade = Mathf.Lerp(-6f * Mathf.SmoothStep(0f, 1f, armed) * upright * (1f - kneel) * (1f - crouch), 15f, raised);
             Vector3 hips = rest[0] + Yawed(hipYaw * legs) * pose.Hips + hipDrift * legs + hipsNow * legs;
             hips.y += 0.03f * Mathf.Max(Sideways, 0.6f * backwards) * move * legs * (1f - crouch); // con el paso más corto se va más erguido
             float needed = legs > 0.01f ? Mathf.Max(0f, hips.y - HipsWithinReach(hips)) * legs : 0f;
@@ -196,6 +201,9 @@ namespace SomethingWaits.Players
                 if (handRig.ItemGrip != null) carryAt = transform.InverseTransformPoint(handRig.ToBody(handRig.ItemGrip.position));
                 float k = Mathf.SmoothStep(0f, 1f, carrying) * (overlay != null && overlay.Name == "Bateria" ? 0f : 1f);
                 BlendArm(CharacterBone.LeftUpperArm, carryAt, new Vector3(-0.20f, -0.60f, -0.80f), k);
+                // Apuntando sin linterna, la otra mano sujeta la del arma por debajo.
+                if (raised > 0f && armed < 1f)
+                    BlendArm(CharacterBone.RightUpperArm, Local(CharacterBone.LeftHand) + SupportHand, new Vector3(0.55f, -0.85f, -0.35f), raised * k * (1f - Mathf.SmoothStep(0f, 1f, armed)));
             }
             if (armed > 0f)
             {

@@ -58,7 +58,8 @@ namespace SomethingWaits.World
         /// <summary>Llamado por el jugador local. No cambia nada: pide al host que lo haga.</summary>
         public void RequestInteract()
         {
-            if (IsSpawned) InteractRpc();
+            if (!IsSpawned || IsLocked && TryGetComponent(out ILocalLockPanel panel) && panel.OpenPanel()) return;
+            InteractRpc();
         }
 
         [Rpc(SendTo.Server)]

@@ -46,7 +46,7 @@ namespace SomethingWaits.Creatures.Climber
             if (action == CreatureAction.Leap) fell = true;
         }
 
-        private static bool Hangs(CreatureState state) => state is not (CreatureState.Recover or CreatureState.Chase or CreatureState.Attack);
+        private static bool Hangs(CreatureState state) => state is not (CreatureState.Recover or CreatureState.Chase or CreatureState.Attack or CreatureState.Feed);
         private bool CanHang(CreatureState state) => Hangs(state) && (agent == null || !agent.IsCrawling);
 
         /// <summary>Colocación inmediata (al aparecer, al salir de un conducto, capturas).</summary>

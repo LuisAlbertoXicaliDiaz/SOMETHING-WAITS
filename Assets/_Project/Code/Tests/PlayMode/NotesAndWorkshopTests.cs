@@ -33,7 +33,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return WaitGrounded();
             yield return new WaitForSeconds(0.5f);
             var notes = Object.FindObjectsByType<ReadableNote>().Where(n => !n.IsMap).ToArray();
-            Assert.AreEqual(32, notes.Length); // 24, las 3 de fallos del encargo 010, las 2 de la Muestra 07 (encargo 013) y las 3 del ala oeste
+            Assert.AreEqual(54, notes.Length); // 25 (con la de los tubos), las 21 de historia (Lore_), las 3 de fallos del encargo 010, las 2 de la Muestra 07 (encargo 013) y las 3 del ala oeste
             Assert.IsTrue(notes.Any(n => n.name == "Nota_Muestras_07"), "Falta la nota de la Muestra 07 en Muestras");
             Assert.IsTrue(notes.Any(n => n.name == "Nota_Direccion_Muestra07"), "Falta la nota junto al cadáver de Dirección");
             var expectedCreatures = new[]
@@ -369,6 +369,31 @@ namespace SomethingWaits.Tests.PlayMode
             Object.FindAnyObjectByType<NetworkElevator>().ServerCall();
             yield return Look(new Vector3(11f, 0.05f, 21.0f), new Vector3(11f, 1.8f, 26f));
             Save("ascensor_sirena");
+        }
+
+        [UnityTest]
+        public IEnumerator CaptureLoreNotes()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica (-Graphics).");
+            yield return WaitGrounded();
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+            var safe = Find<NetworkContainer>("CajaFuerte_Despacho");
+            for (int i = 0; i < 2; i++)
+            {
+                Vector3 side = safe.transform.forward * 1.25f + safe.transform.right * 0.35f;
+                yield return Look(safe.transform.position + side + Vector3.up * 0.05f, safe.transform.position + Vector3.up * 0.45f);
+                Save(i == 0 ? "caja_3d_cerrada" : "caja_3d_abierta");
+                if (i > 0) break;
+                safe.GetComponent<CodeLock>().RequestCode(SafeCombination.Code);
+                yield return new WaitForSeconds(2.5f); // el código correcto ya la abre
+            }
+            foreach (var note in Object.FindObjectsByType<ReadableNote>().Where(n => n.name.StartsWith("Nota_Lore_") || n.name == "Nota_Criogenia_Tubos"))
+            {
+                Vector3 at = note.transform.position, from = at - note.transform.forward * 1.4f;
+                from.y = (at.y > 4f ? 4f : at.y < -1f ? -4f : 0f) + 0.05f;
+                yield return Look(from, at);
+                Save(note.name);
+            }
         }
 
         private IEnumerator Look(Vector3 from, Vector3 at)

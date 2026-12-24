@@ -72,7 +72,7 @@ namespace SomethingWaits.UI
         internal static int FocusIndex => menuFocus;
 
         // ---------------- Caché de recursos ----------------
-        private static Texture2D white, fade, fadeRight, fadeBottom, fadeCenter, fadeVertical, glow, fogTex, moteTex, menuBackdrop;
+        private static Texture2D white, fade, fadeRight, fadeBottom, fadeCenter, fadeVertical, glow, fogTex, moteTex, menuBackdrop, corner;
         private static Font fontDisplay, fontRegular, fontMedium, fontSemiBold;
         private static bool fontsLoaded, backdropLoaded;
         private static GUIStyle baseLabel, title, button, field, invisibleTrack;
@@ -94,7 +94,7 @@ namespace SomethingWaits.UI
             builtForHeight = 0;
             fontsLoaded = backdropLoaded = false;
             fontDisplay = fontRegular = fontMedium = fontSemiBold = null;
-            white = fade = fadeRight = fadeBottom = fadeCenter = fadeVertical = glow = fogTex = moteTex = menuBackdrop = null;
+            white = fade = fadeRight = fadeBottom = fadeCenter = fadeVertical = glow = fogTex = moteTex = menuBackdrop = corner = null;
         }
 
         private static int heldUntil = -1;
@@ -303,6 +303,50 @@ namespace SomethingWaits.UI
             }
         }
 
+        /// <summary>Fondo de los bloques de la esquina derecha: opaco, con el lado izquierdo y los bordes de arriba y abajo difuminados.</summary>
+        private static Texture2D CornerTex
+        {
+            get
+            {
+                if (corner != null) return corner;
+                const int w = 128, h = 64;
+                corner = new Texture2D(w, h, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        float v = (y + 0.5f) / h, side = Mathf.SmoothStep(0f, 1f, (x + 0.5f) / w / 0.16f), edge = Mathf.SmoothStep(0f, 1f, Mathf.Min(v, 1f - v) / 0.14f);
+                        corner.SetPixel(x, y, new Color(1f, 1f, 1f, side * edge));
+                    }
+                corner.Apply(false);
+                return corner;
+            }
+        }
+
+        /// <summary>Lo menos que se atenúan los bloques de la esquina derecha (linterna y habilidad): siempre se tienen que poder leer.</summary>
+        public const float DefaultCornerRest = 0.92f;
+        public static float CornerRest => GraphicsPreferences.HudOpacity;
+
+        /// <summary>Oscurece detrás de <paramref name="area"/>, hasta el borde derecho de la pantalla.</summary>
+        public static void CornerShade(Rect area, float alpha)
+        {
+            if (alpha <= 0.001f || Event.current.type != EventType.Repaint) return;
+            float left = area.x - S(46f);
+            var old = GUI.color;
+            GUI.color = new Color(0.010f, 0.013f, 0.015f, 0.80f * alpha);
+            GUI.DrawTexture(new Rect(left, area.y - S(16f), Screen.width - left, area.height + S(32f)), CornerTex);
+            GUI.color = old;
+        }
+
+        /// <summary>Lo mismo hacia el borde izquierdo.</summary>
+        public static void CornerShadeLeft(Rect area, float alpha)
+        {
+            if (alpha <= 0.001f || Event.current.type != EventType.Repaint) return;
+            var old = GUI.color;
+            GUI.color = new Color(0.010f, 0.013f, 0.015f, 0.80f * alpha);
+            GUI.DrawTextureWithTexCoords(new Rect(0f, area.y - S(16f), area.xMax + S(46f), area.height + S(32f)), CornerTex, new Rect(1f, 0f, -1f, 1f));
+            GUI.color = old;
+        }
+
         /// <summary>Halo radial difuso (brillo cálido del título, bombilla, texto elegido o alertas suaves).</summary>
         public static Texture2D Glow
         {
@@ -459,7 +503,7 @@ namespace SomethingWaits.UI
                 };
                 LabelCache[key] = s;
             }
-            s.normal.textColor = color;
+            s.normal.textColor = s.hover.textColor = color; // sin esto, el texto se vuelve blanco con el ratón encima
             return s;
         }
 
@@ -682,9 +726,9 @@ namespace SomethingWaits.UI
             if (fg.a <= 0.004f) return;
             TempContent.text = text;
             var crisp = new Rect(Mathf.Round(r.x), Mathf.Round(r.y), Mathf.Round(r.width), Mathf.Round(r.height));
-            style.normal.textColor = new Color(0f, 0f, 0f, 0.72f * fg.a);
+            style.normal.textColor = style.hover.textColor = new Color(0f, 0f, 0f, 0.72f * fg.a);
             GUI.Label(new Rect(crisp.x + 1f, crisp.y + 1f, crisp.width, crisp.height), TempContent, style);
-            style.normal.textColor = fg;
+            style.normal.textColor = style.hover.textColor = fg;
             GUI.Label(crisp, TempContent, style);
         }
     }

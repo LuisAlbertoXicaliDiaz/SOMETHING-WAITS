@@ -4,6 +4,7 @@ using System.Linq;
 using NUnit.Framework;
 using SomethingWaits.Inventory;
 using SomethingWaits.Missions;
+using SomethingWaits.Players;
 using SomethingWaits.World;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -38,6 +39,28 @@ namespace SomethingWaits.Tests.PlayMode
             at.y = (t.position.y < 2f ? 0f : 4f) + 0.05f;
             yield return TeleportLocal(at);
             yield return new WaitForSeconds(0.6f); // el enfriamiento entre acciones
+        }
+
+        /// <summary>Usuario, 2026-12-24: las dos cajas fuertes guardan siempre un objeto, toque o no la tarjeta negra.</summary>
+        [UnityTest]
+        public IEnumerator BothSafesAlwaysHoldAnItem()
+        {
+            yield return WaitGrounded();
+            foreach (var name in new[] { "CajaFuerte_Despacho", "CajaFuerte_Oficina_Muelle" })
+            {
+                var safe = Find<NetworkContainer>(name);
+                var item = Find<NetworkPickup>("Objeto_" + name);
+                Assert.IsTrue(NetworkContainer.Hides(item.transform.position), $"{name}: está dentro y cerrada no se coge");
+                Assert.Greater(Vector3.Distance(item.transform.position, safe.Inside), 0.15f, $"{name}: deja libre el sitio de la tarjeta negra");
+                safe.ServerSetLocked(false);
+                safe.ServerSetOpen(true);
+                yield return StandBefore(safe, 0.95f);
+                yield return new WaitForSeconds(0.8f);
+                Assert.IsFalse(NetworkContainer.Hides(item.transform.position), $"{name}: abierta se ve");
+                PropPhoto.Take(safe.transform.TransformPoint(new Vector3(-0.25f, 0.75f, 1.3f)), item.transform.position, "guardado_" + name, 5f);
+                Assert.AreEqual(InteractionResult.Ok, item.ServerTryInteract(LocalClientId), $"{name}: se coge");
+                yield return new WaitForSeconds(0.5f);
+            }
         }
 
         [UnityTest]
@@ -160,19 +183,34 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator TheSafeOpensOnlyForWhoeverHasTheCode()
+        public IEnumerator TheSafeOpensOnlyWithTheCodeTypedByHand()
         {
             yield return WaitGrounded();
             var safe = Find<NetworkContainer>("CajaFuerte_Despacho");
             yield return StandBefore(safe);
             Assert.AreEqual(InteractionResult.Locked, safe.ServerTryInteract(LocalClientId));
-            Assert.AreEqual("Teclado de la caja fuerte · falta el código", safe.GetPrompt());
+            Assert.AreEqual("Marcar el código", safe.GetPrompt());
             Give(MissionItemRole.CodeNote);
             yield return new WaitForSeconds(0.6f);
             Assert.IsTrue(SafeCombination.Known);
-            Assert.AreEqual($"Marcar {SafeCombination.Spaced(SafeCombination.Code)}", safe.GetPrompt());
-            Assert.AreEqual(InteractionResult.Ok, safe.ServerTryInteract(LocalClientId));
+            // Usuario, 2026-12-23: el código se marca a mano. Llevar la nota ya no la abre sola, ni el aviso enseña el número.
+            Assert.AreEqual("Marcar el código", safe.GetPrompt());
+            Assert.AreEqual(InteractionResult.Locked, safe.ServerTryInteract(LocalClientId));
+            safe.RequestInteract();
+            Assert.AreEqual(safe.GetComponent<CodeLock>(), CodeLock.Open, "Se abre el teclado");
+            yield return null;
+            yield return null;
+            void Type(int code) { foreach (char c in code.ToString()) SomethingWaits.UI.KeypadHud.Press(c == '0' ? SomethingWaits.UI.KeypadHud.Zero : c - '1'); }
+            Type(SafeCombination.Code == 1234 ? 4321 : 1234);
+            yield return new WaitForSeconds(1.2f);
+            Assert.IsTrue(safe.IsLocked, "Con otro número sigue cerrada");
+            Assert.IsNotNull(CodeLock.Open, "Y se puede volver a probar");
+            Assert.IsEmpty(SomethingWaits.UI.KeypadHud.Typed);
+            Type(SafeCombination.Code);
+            yield return new WaitForSeconds(1.2f);
+            Assert.IsFalse(safe.IsLocked);
             Assert.IsTrue(safe.IsOpen);
+            Assert.IsNull(CodeLock.Open, "Al abrirse se quita el teclado");
             Assert.IsTrue(Inventory.ServerHas(IdOf(MissionItemRole.CodeNote)), "La nota no se gasta");
             // Usuario, 2026-12-17: el código se lee en la propia hoja, con la nota en la mano; no en el aviso de recogerla.
             var note = Object.FindObjectsByType<NetworkPickup>().First(p => p.InitialRole == MissionItemRole.CodeNote);
@@ -186,6 +224,30 @@ namespace SomethingWaits.Tests.PlayMode
             Inventory.Select((slot + 1) % Inventory.Capacity);
             yield return null;
             Assert.IsFalse(PlayerInventory.ReadingCodeNote, "Cambiar de objeto la cierra");
+        }
+
+        [UnityTest]
+        public IEnumerator TheKeypadClosesWhenYouWalkAwayOrFall()
+        {
+            yield return WaitGrounded();
+            var safe = Find<NetworkContainer>("CajaFuerte_Despacho");
+            var keypad = safe.GetComponent<CodeLock>();
+            yield return StandBefore(safe);
+            safe.RequestInteract();
+            Assert.IsNotNull(CodeLock.Open);
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -19f));
+            yield return null;
+            yield return null;
+            Assert.IsNull(CodeLock.Open);
+            Assert.AreEqual(InteractionResult.TooFar, keypad.ServerTryCode(LocalClientId, SafeCombination.Code), "De lejos no vale");
+            yield return StandBefore(safe);
+            safe.RequestInteract();
+            Assert.IsNotNull(CodeLock.Open);
+            player.GetComponent<PlayerVitals>().ServerHit(Vector3.zero);
+            yield return null;
+            yield return null;
+            Assert.IsNull(CodeLock.Open, "Derribado no se marca nada");
+            Assert.IsTrue(safe.IsLocked);
         }
 
         [UnityTest]

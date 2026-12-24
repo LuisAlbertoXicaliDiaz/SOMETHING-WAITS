@@ -2,7 +2,7 @@
     "name": "SomethingWaits.Tests.PlayMode",
     "rootNamespace": "SomethingWaits.Tests.PlayMode",
     "references": [
-        "UnityEngine.TestRunner",
+        "Unity.InputSystem", "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "SomethingWaits.Core",
         "SomethingWaits.Net",

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace SomethingWaits.Inventory
 {
     /// <summary>
-    /// Reparto determinista por semilla de los objetos de apoyo (bengala, jeringa, cuña) sobre los sitios libres
+    /// Reparto determinista por semilla de los objetos de apoyo (bengala, jeringa, cuña, lanzadardos) sobre los sitios libres
     /// que quedan después de los obligatorios, las pilas y los señuelos.
     /// </summary>
     public static class SupportItemPlan
@@ -22,7 +22,7 @@ namespace SomethingWaits.Inventory
         }
 
         /// <summary>
-        /// Asigna bengalas, jeringas y cuñas a índices de <paramref name="zoneOfFreeSpot"/> sin repetir sitio
+        /// Asigna bengalas, jeringas, cuñas y lanzadardos a índices de <paramref name="zoneOfFreeSpot"/> sin repetir sitio
         /// y repartiendo primero por zonas distintas (favoreciendo las zonas grandes si existen).
         /// </summary>
         public static Assignment[] Choose(
@@ -31,9 +31,10 @@ namespace SomethingWaits.Inventory
             int syringes,
             int wedges,
             int seed,
-            IReadOnlyList<string> favoredZones = null)
+            IReadOnlyList<string> favoredZones = null,
+            int dartGuns = 0)
         {
-            int total = Math.Max(0, flares) + Math.Max(0, syringes) + Math.Max(0, wedges);
+            int total = Math.Max(0, flares) + Math.Max(0, syringes) + Math.Max(0, wedges) + Math.Max(0, dartGuns);
             if (zoneOfFreeSpot == null || zoneOfFreeSpot.Count == 0 || total == 0)
                 return Array.Empty<Assignment>();
 
@@ -41,6 +42,7 @@ namespace SomethingWaits.Inventory
             for (int i = 0; i < flares; i++) kinds.Add(ItemKind.Flare);
             for (int i = 0; i < syringes; i++) kinds.Add(ItemKind.Syringe);
             for (int i = 0; i < wedges; i++) kinds.Add(ItemKind.DoorWedge);
+            for (int i = 0; i < dartGuns; i++) kinds.Add(ItemKind.DartGun);
 
             var byZone = new SortedDictionary<string, List<int>>(StringComparer.Ordinal);
             for (int i = 0; i < zoneOfFreeSpot.Count; i++)

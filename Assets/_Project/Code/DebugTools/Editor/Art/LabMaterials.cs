@@ -15,6 +15,7 @@ namespace SomethingWaits.DebugTools.Editor
         public static Material FloorTile, FloorConcrete, WallLab, WallConcrete, Ceiling, Grate, Hazard;
         public static Material MetalDark, MetalGrey, MetalTeal, MetalYellow, MetalRed, MetalWhite, MetalBare, MetalBlue, MetalGreen;
         public static Material MetalCorrugatedTeal, MetalRust, WoodWorn, CratePanel, TileWet;
+        public static Material SafeEnamel, SafeFelt, SafeKey, SafeBone;
         public static Material ToolBlue, ToolYellow, Chrome, ToolTipDark;
         public static Material Rubber, Plastic, Cardboard, Paper, Glass, GlassGreen, Copper, Ceramic;
         public static Material Suit, SuitDark, Glove, Helmet, Visor, Accent, Hair, Reflective;
@@ -27,6 +28,7 @@ namespace SomethingWaits.DebugTools.Editor
         public static Material ObserverSkin, ObserverFlesh, ObserverEye, ObserverTooth, ObserverNail;
         public static Material GuestSkin, GuestGown, GuestHair, GuestEye, GuestPupil, GuestTooth, GuestLip, GuestBruise, GuestThroat, GuestFace, GuestRobe, GuestHand, GuestNail, GuestStrand;
         public static Material ClimberEye, ClimberTooth, ClimberClaw, ClimberDrool, ResidentIron, ResidentCopper, GoatFur, GoatMane, GoatBlood;
+        public static Material TankSkinA, TankSkinB, TankEye, TankIris, TankLid, TankThread, TankBlood, TankFlesh, TankHair;
         public static Material DecalPool, DecalSmear, DecalSplat, DecalHands, DecalClaws, DecalTally, DecalNoSleep, DecalInside, Dust, Spark;
         public static Material Leaf, LeafDry, Fern, FernDry, Stem, StemDry, Soil, SoilDry, GlowViolet;
 
@@ -107,6 +109,21 @@ namespace SomethingWaits.DebugTools.Editor
             ToyVest = Plain("ToyVest", new Color(0.58f, 0.43f, 0.08f), 0.15f);
             ToyRed = Plain("ToyRed", new Color(0.40f, 0.045f, 0.035f), 0.30f);
             ToyWhite = Plain("ToyWhite", new Color(0.66f, 0.60f, 0.48f), 0.25f);
+            // Caja fuerte: esmalte verde de caja antigua, forro de fieltro y baquelita.
+            SafeEnamel = Lit("SafeEnamel", "metal_painted", new Color(0.055f, 0.170f, 0.130f), 1.1f);
+            SafeFelt = Plain("SafeFelt", new Color(0.17f, 0.035f, 0.040f), 0.04f);
+            SafeKey = Plain("SafeKey", new Color(0.035f, 0.032f, 0.030f), 0.62f);
+            SafeBone = Plain("SafeBone", new Color(0.78f, 0.73f, 0.60f), 0.35f);
+            // Sujetos de los tubos: piel horneada en Blender y piezas lisas (hilos, ojos, pelo mojado).
+            TankSkinA = Baked("TuboPiel_A", "tubo_A", 0.46f);
+            TankSkinB = Baked("TuboPiel_B", "tubo_B", 0.46f);
+            TankEye = Plain("TuboOjo", new Color(0.74f, 0.72f, 0.64f), 0.90f);
+            TankIris = Plain("TuboIris", new Color(0.40f, 0.47f, 0.48f), 0.92f);
+            TankLid = Plain("TuboParpado", new Color(0.36f, 0.27f, 0.29f), 0.45f);
+            TankThread = Plain("TuboHilo", new Color(0.05f, 0.04f, 0.04f), 0.20f);
+            TankBlood = Plain("TuboSangre", new Color(0.36f, 0.03f, 0.035f), 0.75f);
+            TankFlesh = Plain("TuboCarne", new Color(0.38f, 0.12f, 0.12f), 0.70f);
+            TankHair = Plain("TuboPelo", new Color(0.045f, 0.040f, 0.042f), 0.42f);
             ToyBrass = Metallic("ToyBrass", new Color(0.62f, 0.46f, 0.20f), 1f, 0.48f);
             ToyEye = Plain("ToyEye", new Color(0.80f, 0.72f, 0.56f), 0.92f);
             ToyPupil = Plain("ToyPupil", new Color(0.01f, 0.008f, 0.006f), 0.97f);
@@ -232,6 +249,45 @@ namespace SomethingWaits.DebugTools.Editor
             if (glow <= 0f) mat.SetFloat("_Smoothness", 0.3f);
             EditorUtility.SetDirty(mat);
             return Images[texture] = mat;
+        }
+
+        /// <summary>Material de los sujetos de los tubos por el nombre que llevan en Blender.</summary>
+        public static Material TankSubject(string name) => name switch
+        {
+            "TuboPiel_A" => TankSkinA, "TuboPiel_B" => TankSkinB, "TuboOjo" => TankEye, "TuboIris" => TankIris, "TuboParpado" => TankLid,
+            "TuboHilo" => TankThread, "TuboSangre" => TankBlood, "TuboCarne" => TankFlesh, "GuestHair" => TankHair, "GuestPupil" => GuestPupil,
+            "GuestTooth" => ToyTooth, "GuestThroat" => GuestThroat, "Rubber" => Rubber, "MetalBare" => Chrome,
+            _ => throw new System.ArgumentException($"[LabMaterials] Material de Blender sin equivalente: {name}"),
+        };
+
+        /// <summary>Piel con color y relieve horneados en Blender para una malla concreta.</summary>
+        private static Material Baked(string name, string set, float smoothness)
+        {
+            const string folder = "Assets/_Project/Art/Creatures/Tubos";
+            Texture2D Map(string kind)
+            {
+                string path = $"{folder}/{set}_{kind}.png";
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                var type = kind == "normal" ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                if (importer.textureType != type || importer.anisoLevel != 8)
+                {
+                    importer.textureType = type;
+                    importer.sRGBTexture = kind != "normal";
+                    importer.anisoLevel = 8;
+                    importer.textureCompression = TextureImporterCompression.CompressedHQ;
+                    importer.SaveAndReimport();
+                }
+                return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            }
+            var mat = Asset(name, "Universal Render Pipeline/Lit");
+            mat.SetColor("_BaseColor", new Color(0.62f, 0.62f, 0.62f)); // la luz del tubo está a un palmo: en blanco se quemaba
+            mat.SetTexture("_BaseMap", Map("color"));
+            mat.SetTexture("_BumpMap", Map("normal"));
+            mat.SetFloat("_BumpScale", 1f);
+            mat.EnableKeyword("_NORMALMAP");
+            mat.SetFloat("_Smoothness", smoothness);
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         public static Texture2D Texture(string name)

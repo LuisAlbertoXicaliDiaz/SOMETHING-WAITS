@@ -358,6 +358,19 @@ namespace SomethingWaits.Tests.PlayMode
         protected override string SceneToLoad => LabCaptureTests.LabScene;
         protected override bool ScatterEnabled => true;
 
+        /// <summary>Usuario, 2026-12-23: más lanzadardos por el mapa, no solo el de Seguridad.</summary>
+        [UnityTest]
+        public IEnumerator DartGunsAreSpreadAroundTheMap()
+        {
+            yield return WaitGrounded();
+            yield return Frames(3);
+            var guns = UnityEngine.Object.FindObjectsByType<NetworkPickup>(FindObjectsSortMode.None).Where(p => p.IsSpawned && !p.IsTaken && p.Item != null && p.Item.Kind == ItemKind.DartGun).ToArray();
+            foreach (var g in guns) Debug.Log($"[LANZADARDOS] {g.transform.position}");
+            Assert.AreEqual(1 + SupportItemsSettings.Or(null).CountsFor(MatchSetup.Difficulty, 2).DartGuns, guns.Length);
+            for (int i = 0; i < guns.Length; i++)
+                for (int j = i + 1; j < guns.Length; j++) Assert.Greater(Vector3.Distance(guns[i].transform.position, guns[j].transform.position), 3f, "Repartidos, no juntos");
+        }
+
         [UnityTest]
         public IEnumerator SyringesComeBackWhenATeammateJoins()
         {

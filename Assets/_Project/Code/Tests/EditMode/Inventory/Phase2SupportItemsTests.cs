@@ -60,18 +60,23 @@ namespace SomethingWaits.Tests.EditMode.Inventory
                 Assert.AreEqual(0, solo.Syringes, $"En solitario ({diff}) no debe salir ninguna jeringa");
                 Assert.AreEqual(coop.Wedges + coop.Syringes, solo.Wedges, $"En solitario ({diff}) la jeringa pasa a cuña");
                 Assert.AreEqual(coop.Flares, solo.Flares);
+                Assert.AreEqual(coop.DartGuns, solo.DartGuns);
+                Assert.GreaterOrEqual(coop.DartGuns, 1, $"{diff}: hay más lanzadardos que el de Seguridad");
 
                 for (int seed = 1; seed <= 500; seed++)
                 {
-                    var coopPlan = SupportItemPlan.Choose(freeZones, coop.Flares, coop.Syringes, coop.Wedges, seed, favored);
-                    Assert.AreEqual(coop.Flares + coop.Syringes + coop.Wedges, coopPlan.Length, $"Coop {diff} semilla {seed}");
+                    var coopPlan = SupportItemPlan.Choose(freeZones, coop.Flares, coop.Syringes, coop.Wedges, seed, favored, coop.DartGuns);
+                    Assert.AreEqual(coop.Flares + coop.Syringes + coop.Wedges + coop.DartGuns, coopPlan.Length, $"Coop {diff} semilla {seed}");
                     Assert.AreEqual(coop.Flares, coopPlan.Count(a => a.Kind == ItemKind.Flare));
                     Assert.AreEqual(coop.Syringes, coopPlan.Count(a => a.Kind == ItemKind.Syringe));
                     Assert.AreEqual(coop.Wedges, coopPlan.Count(a => a.Kind == ItemKind.DoorWedge));
+                    var guns = coopPlan.Where(a => a.Kind == ItemKind.DartGun).Select(a => freeZones[a.SpotIndex]).ToArray();
+                    Assert.AreEqual(coop.DartGuns, guns.Length);
+                    if (coopPlan.Length <= 8) CollectionAssert.AllItemsAreUnique(guns, "Un lanzadardos por zona mientras haya zonas");
                     CollectionAssert.AllItemsAreUnique(coopPlan.Select(a => a.SpotIndex).ToArray(), "Nunca repite sitio");
 
                     // Determinismo.
-                    var repeat = SupportItemPlan.Choose(freeZones, coop.Flares, coop.Syringes, coop.Wedges, seed, favored);
+                    var repeat = SupportItemPlan.Choose(freeZones, coop.Flares, coop.Syringes, coop.Wedges, seed, favored, coop.DartGuns);
                     CollectionAssert.AreEqual(coopPlan.Select(a => a.SpotIndex).ToArray(), repeat.Select(a => a.SpotIndex).ToArray());
 
                     // Solitario.

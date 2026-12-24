@@ -204,8 +204,10 @@ namespace SomethingWaits.DebugTools.Editor
             BuildMatchVariations(missionGo);
             // Lanzadardos (fuera del reparto de la misión): en la estantería de Seguridad, donde se empieza.
             Pickup(pickups, pickupPrefab, "Lanzadardos", dartGunItem, new Vector3(-2.63f, 1.08f, -19.72f));
+            BuildGuaranteedLoot(pickups, pickupPrefab);
             BuildDecoyScatter(pickupPrefab);
             BuildSupportItemScatter(pickupPrefab);
+            BuildLoreNotes();
             bakedNavigation.Remove();
             BuildLabSession(playerPrefab);
             ConfigureStaticOcclusionFlags();
@@ -523,7 +525,7 @@ namespace SomethingWaits.DebugTools.Editor
             // Pared oeste: tanques de especímenes.
             P.SpecimenTank(m.At(new Vector3(-18.9f, 0f, -2.4f), 0f), broken: false);
             P.SpecimenTank(m.At(new Vector3(-18.9f, 0f, 0.2f), 40f), broken: true);
-            P.SpecimenTank(m.At(new Vector3(-18.9f, 0f, 2.8f), -30f), broken: false);
+            P.SpecimenTank(m.At(new Vector3(-18.9f, 0f, 2.8f), -30f), broken: false, hair: true);
             // Pared norte, junto al despacho.
             P.Shelf(m.At(new Vector3(-10.9f, 0f, 11.5f)), 2.6f, 31);
             P.Bench(m.At(new Vector3(-7.4f, 0f, 11.4f)), 3.4f);
@@ -655,7 +657,7 @@ namespace SomethingWaits.DebugTools.Editor
             P.Cell(m.At(new Vector3(-6.0f, 0f, 24.45f)), 3.4f, 2.7f, open: true);
             P.Cell(m.At(new Vector3(-2.1f, 0f, 24.45f)), 3.4f, 2.7f, open: false);
             P.SpecimenTank(m.At(new Vector3(-10.6f, 0f, 15.6f), 20f), broken: true);
-            P.SpecimenTank(m.At(new Vector3(-8.6f, 0f, 15.4f), 160f), broken: false);
+            P.SpecimenTank(m.At(new Vector3(-8.6f, 0f, 15.4f), 160f), broken: false, hair: true);
             P.Desk(m.At(new Vector3(-4.6f, 0f, 18.6f), 180f), 2.6f);
             P.Monitor(m.At(new Vector3(-5.1f, 0f, 18.45f), 0f), 0.765f, "screen_wave");
             P.Monitor(m.At(new Vector3(-4.2f, 0f, 18.45f), 0f), 0.765f, "screen_log");

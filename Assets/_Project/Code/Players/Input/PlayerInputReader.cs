@@ -80,7 +80,8 @@ namespace SomethingWaits.Players
             bool canToggleSprint = sprintToggle != null && ControlInput.IsGameplayActionAllowed(sprintToggle);
             if (!canMove || (sprint != null && !ControlInput.IsGameplayActionAllowed(sprint))) sprintLatched = false;
             Vector2 movement = canMove ? move.ReadValue<Vector2>() : Vector2.zero;
-            if (canToggleSprint && sprintToggle.WasPressedThisFrame())
+            bool sprintAllowed = sprint != null && ControlInput.IsGameplayActionAllowed(sprint), oneTap = PlayerPreferences.SprintToggle;
+            if ((canToggleSprint && sprintToggle.WasPressedThisFrame()) || (oneTap && sprintAllowed && sprint.WasPressedThisFrame()))
             {
                 sprintLatched = !sprintLatched;
                 sprintMovementSeen = false;
@@ -96,7 +97,7 @@ namespace SomethingWaits.Players
                 Move = movement,
                 Look = Cursor.lockState == CursorLockMode.Locked && look != null && ControlInput.IsGameplayActionAllowed(look) ? look.ReadValue<Vector2>() : Vector2.zero,
                 LookFromStick = look != null && ControlInput.IsGameplayActionAllowed(look) && look.activeControl != null && look.activeControl.device is Gamepad,
-                SprintHeld = (sprint != null && ControlInput.IsGameplayActionAllowed(sprint) && sprint.IsPressed()) || sprintLatched,
+                SprintHeld = (!oneTap && sprintAllowed && sprint.IsPressed()) || sprintLatched,
                 CrouchHeld = crouch != null && ControlInput.IsGameplayActionAllowed(crouch) && crouch.IsPressed(),
                 CrouchPressed = crouch != null && ControlInput.IsGameplayActionAllowed(crouch) && crouch.WasPressedThisFrame(),
                 InteractPressed = interact != null && ControlInput.IsGameplayActionAllowed(interact) && interact.WasPressedThisFrame(),

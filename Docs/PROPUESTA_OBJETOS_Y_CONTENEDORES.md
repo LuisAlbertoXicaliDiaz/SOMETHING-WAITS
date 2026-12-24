@@ -119,7 +119,7 @@ Entre bloques: pruebas EditMode y PlayMode de lo afectado, y prueba del usuario 
   - Cerradas, cortan el paso a la criatura, igual que las de la tarjeta roja.
 - **Segundo fusible:** el panel central muestra cuántos van, por ejemplo «(1/2)».
 - **Vial:** se analiza en el escáner de Dirección. Sin él, con la luz ya de vuelta, el ascensor no responde.
-- **Nota con el código:** 4 cifras que cambian en cada partida. Basta con que la lleve alguien a menos de 6 m.
+- **Nota con el código:** 4 cifras que cambian en cada partida. Desde el 2026-12-23 se marca a mano en el teclado: basta con saber el número, sin llevar la nota.
 - **Reparto:** cada objeto entra solo en el mueble que le corresponde. Las tarjetas de color van en muebles; el vial, en una nevera; el segundo fusible, en un cuadro. Se comprueba con 120 semillas por dificultad, sin partidas imposibles.
 - **Cinemática inicial:**
   - primero, cámaras de vigilancia con la radio de Central en subtítulos;

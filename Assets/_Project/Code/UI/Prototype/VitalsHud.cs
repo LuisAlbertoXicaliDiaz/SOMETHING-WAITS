@@ -19,7 +19,9 @@ namespace SomethingWaits.UI
         private static void ResetStatics()
         {
             vignette = null;
-            threat = 0f;
+            threat = phase = 0f;
+            toldDowns = toldLeft = -1;
+            fade.Reset(1f);
         }
 
         public static void Draw(NetworkObject local, bool crouched)
@@ -55,46 +57,80 @@ namespace SomethingWaits.UI
             DrawDownedOverlay(me);
         }
 
-        /// <summary>Esquina inferior izquierda sin cajas rígidas: caídas (peligro permanente) y postura agachada.</summary>
+        private static HudAutoFade fade;
+        private static float phase;
+        private static int toldDowns = -1, toldLeft = -1;
+        private static string title = string.Empty, holds = string.Empty;
+
+        /// <summary>Cómo estás y cuántas caídas aguantas: lo que hay que saber antes de arriesgarse.</summary>
+        internal static (string Title, string Holds) Describe(int downs, int left)
+        {
+            return (left == 0 ? "Última oportunidad" : downs == 0 ? "Sin heridas" : "Con heridas",
+                left == 0 ? "La próxima caída es la última" : $"Aguantas {left} {(left == 1 ? "caída" : "caídas")}{(downs > 0 ? " más" : string.Empty)}");
+        }
+
+        /// <summary>
+        /// Caídas de las que aún se puede volver. En solitario solo levanta la segunda oportunidad, una vez;
+        /// y si los demás han muerto, ya no queda quien reanime.
+        /// </summary>
+        internal static int FallsLeft(int downs, int recoverable, int mates, int matesAlive, bool secondWind)
+        {
+            if (matesAlive > 0) return Mathf.Max(0, recoverable - downs);
+            return mates == 0 && secondWind && downs == 0 ? Mathf.Min(1, recoverable) : 0;
+        }
+
+        private static int FallsLeft(PlayerVitals me)
+        {
+            int mates = 0, alive = 0;
+            foreach (var role in SomethingWaits.Roles.PlayerRole.All)
+            {
+                if (role.Vitals == null || role.Vitals == me) continue;
+                mates++;
+                if (!role.Vitals.IsDead) alive++;
+            }
+            return FallsLeft(me.Downs, me.Settings.RecoverableDowns, mates, alive, me.Settings.SecondWindSeconds > 0f);
+        }
+
+        /// <summary>Esquina inferior izquierda, espejo de la linterna: las marcas del emblema son las vidas que quedan, y el pulso se acelera con las heridas y el miedo.</summary>
         private static void DrawVitalStatus(PlayerVitals me, bool crouched)
         {
-            float m = HudSkin.S(32f);
-            float y = Screen.height - m - HudSkin.S(46f);
-
-            if (me.Downs > 0)
+            int left = FallsLeft(me);
+            bool last = left == 0, hurt = me.Downs > 0;
+            if (me.Downs != toldDowns || left != toldLeft)
             {
-                bool last = me.IsLastChance;
-                float pw = HudSkin.TS(last ? 280f : 200f), ph = HudSkin.TS(46f);
-                var area = new Rect(m - HudSkin.S(8f), y, pw, ph);
-                if (last) HudSkin.GlowRect(new Rect(area.x - HudSkin.S(24f), area.y - HudSkin.S(16f), area.width, area.height + HudSkin.S(32f)), new Color(HudSkin.Danger.r, HudSkin.Danger.g, HudSkin.Danger.b, 0.22f));
-                HudSkin.FadeRect(area, new Color(0.012f, 0.015f, 0.017f, 0.72f));
-
-                int total = Mathf.Max(1, me.Settings.RecoverableDowns);
-                float pipW = HudSkin.S(18f), pipH = HudSkin.S(4f), pipGap = HudSkin.S(5f);
-                for (int i = 0; i < total; i++)
-                {
-                    bool used = i < me.Downs;
-                    var pipColor = used ? HudSkin.Danger : new Color(HudSkin.TextDim.r, HudSkin.TextDim.g, HudSkin.TextDim.b, 0.25f);
-                    HudSkin.Rect(new Rect(m + i * (pipW + pipGap), y + HudSkin.S(8f), pipW, pipH), pipColor);
-                }
-
-                string label = last ? "ÚLTIMA OPORTUNIDAD" : "HERIDO";
-                var color = last ? HudSkin.Danger : HudSkin.Accent;
-                HudSkin.Shadowed(new Rect(m, y + HudSkin.S(16f), pw - HudSkin.S(12f), HudSkin.TS(24f)),
-                    label, HudSkin.Label(14f, color, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
-                y -= ph + HudSkin.S(8f);
+                if (toldDowns >= 0) fade.Wake(Time.unscaledTime, 8f);
+                (toldDowns, toldLeft) = (me.Downs, left);
+                (title, holds) = Describe(toldDowns, left);
             }
-
-            if (crouched)
+            float alpha = fade.Alpha;
+            if (Event.current.type == EventType.Repaint)
             {
-                float iconS = HudSkin.S(22f);
-                float cy = y + HudSkin.S(26f);
-                float crouchW = HudSkin.TS(156f);
-                HudSkin.FadeRect(new Rect(m - HudSkin.S(10f), cy - HudSkin.TS(15f), crouchW, HudSkin.TS(30f)), new Color(0.010f, 0.012f, 0.014f, 0.56f));
-                InputPromptIcons.DrawTexture(new Rect(m, cy - iconS * 0.5f, iconS, iconS), ProceduralUiIcons.Crouch, HudSkin.TextDim);
-                HudSkin.Shadowed(new Rect(m + iconS + HudSkin.S(8f), cy - HudSkin.TS(11f), crouchW - iconS, HudSkin.TS(22f)),
-                    "AGACHADO", HudSkin.Label(13f, HudSkin.TextDim, TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
+                alpha = fade.Tick(Time.unscaledTime, Time.unscaledDeltaTime, urgent: hurt || last, restAlpha: HudSkin.CornerRest);
+                phase = Mathf.Repeat(phase + Time.unscaledDeltaTime * ((last ? 118f : hurt ? 92f : 64f) + 46f * threat) / 60f, 1000f);
             }
+            float dial = HudGauge.Dial, x = HudGauge.Margin, h = HudGauge.Head, y = Screen.height - HudGauge.Margin - h;
+            var area = new Rect(x, y, HudGauge.Full, h);
+            HudSkin.CornerShadeLeft(area, alpha);
+            var tone = last ? HudSkin.Danger : HudSkin.Accent;
+            var ink = last ? HudSkin.Danger : hurt ? HudSkin.Accent : HudSkin.Text;
+            if (last) HudSkin.GlowRect(new Rect(x - HudSkin.S(30f), y - HudSkin.S(22f), area.width, h + HudSkin.S(44f)), HudGauge.Of(HudSkin.Danger, 0.20f * alpha));
+
+            float beat = Mathf.Clamp01(HudGauge.Beat(phase + 0.05f));
+            RoleHud.Dial(new Rect(x, y + (h - dial) * 0.5f, dial, dial), ObjectiveIcons.Heart, (left + 1f) / (left + 1f + me.Downs), hurt || last, HudGauge.Of(ink, alpha * (0.72f + 0.28f * beat)), alpha, tone);
+
+            float tx = x + dial + HudGauge.Gap, w = HudGauge.Width, trace = HudSkin.S(96f);
+            var name = HudSkin.Label(16f, HudGauge.Of(ink, alpha), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold);
+            float nameW = HudSkin.MeasureWidth(title, name) + HudSkin.S(14f);
+            HudSkin.Shadowed(new Rect(tx, y, w, h * 0.5f), title, name);
+            trace = Mathf.Min(trace, w - nameW);
+            if (trace > HudSkin.S(30f)) HudGauge.Pulse(new Rect(tx + nameW, y, trace, h * 0.5f), phase, 1.6f, tone, alpha);
+            HudSkin.Shadowed(new Rect(tx, y + h * 0.52f, w, h * 0.48f), holds, HudSkin.Label(14f, HudGauge.Of(last ? HudSkin.Text : HudSkin.TextDim, alpha), TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
+
+            if (!crouched) return;
+            float icon = HudSkin.TS(24f), cy = y - HudSkin.S(26f) - icon * 0.5f;
+            var dim = Color.Lerp(HudSkin.TextDim, HudSkin.Text, 0.35f);
+            InputPromptIcons.DrawTexture(new Rect(x + (dial - icon) * 0.5f, cy - icon * 0.5f, icon, icon), ProceduralUiIcons.Crouch, dim);
+            HudSkin.Shadowed(new Rect(tx, cy - icon * 0.5f, w, icon), "En cuclillas", HudSkin.Label(14f, dim, TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
         }
 
         private static void DrawDownedOverlay(PlayerVitals me)
@@ -110,7 +146,7 @@ namespace SomethingWaits.UI
                 "DERRIBADO", HudSkin.Label(36f, HudSkin.Danger, TextAnchor.MiddleCenter, HudSkin.Weight.Display));
 
             string hint = me.WillRecover
-                ? "Segunda oportunidad: te estás levantando. No habrá otra."
+                ? "Segunda oportunidad: te estás levantando."
                 : me.IsBeingRevived
                     ? "Te están reanimando"
                     : me.IsStabilised
@@ -126,9 +162,7 @@ namespace SomethingWaits.UI
             else if (!me.WillRecover && me.Settings != null && me.Settings.BleedOutSeconds > 0f)
             {
                 float bw = HudSkin.S(320f), left = Mathf.Clamp01(me.BleedLeft / me.Settings.BleedOutSeconds);
-                var bar = new Rect((Screen.width - bw) * 0.5f, area.y + HudSkin.TS(96f), bw, HudSkin.S(4f));
-                HudSkin.Rect(bar, new Color(1f, 1f, 1f, 0.12f));
-                HudSkin.Rect(new Rect(bar.x, bar.y, bar.width * left, bar.height), HudSkin.Danger);
+                HudGauge.TickBar(new Rect((Screen.width - bw) * 0.5f, area.y + HudSkin.TS(94f), bw, HudSkin.S(9f)), left, HudSkin.Danger, 1f);
             }
 
             if (me.IsLastChance && !me.WillRecover)
@@ -181,6 +215,7 @@ namespace SomethingWaits.UI
             if (s.z <= 0f) s = new Vector3(Screen.width - s.x, 0f, 1f);
             float x = Mathf.Clamp(s.x, margin, Screen.width - margin);
             float y = Mathf.Clamp(Screen.height - s.y, margin, Screen.height - HudSkin.S(220f));
+            if (SomethingWaits.Roles.PlayerRole.TeamCall) y = Mathf.Max(margin, y - HudSkin.S(58f)); // encima de su silueta
             float distance = Vector3.Distance(cam.transform.position, v.transform.position);
             float pulse = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 5f);
 
@@ -197,12 +232,12 @@ namespace SomethingWaits.UI
 
         private static void Progress(string title, float value)
         {
-            float w = HudSkin.S(300f), h = HudSkin.S(6f), y = Screen.height * 0.64f;
+            float w = HudSkin.S(300f), h = HudSkin.S(10f), y = Screen.height * 0.64f;
             var r = new Rect((Screen.width - w) * 0.5f, y, w, h);
             if (title != null)
                 HudSkin.Shadowed(new Rect(0, y - HudSkin.S(28f), Screen.width, HudSkin.S(22f)), title, HudSkin.Label(14f, HudSkin.Accent, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
-            HudSkin.Rect(r, new Color(0f, 0f, 0f, 0.65f));
-            HudSkin.Rect(new Rect(r.x, r.y, r.width * Mathf.Clamp01(value), r.height), HudSkin.Accent);
+            HudSkin.FadeCenterRect(new Rect(r.x - HudSkin.S(40f), r.y - HudSkin.S(10f), r.width + HudSkin.S(80f), r.height + HudSkin.S(20f)), new Color(0f, 0f, 0f, 0.6f));
+            HudGauge.TickBar(r, value, HudSkin.Accent, 1f);
         }
 
         private static void Vignette(Color color)

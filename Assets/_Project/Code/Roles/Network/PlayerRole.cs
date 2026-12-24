@@ -60,6 +60,17 @@ namespace SomethingWaits.Roles
             }
         }
 
+        /// <summary>Segundos que le quedan a la llamada; 0 si no hay ninguna.</summary>
+        public static float TeamCallLeft
+        {
+            get
+            {
+                float left = 0f;
+                foreach (var r in all) if (r.Look == PlayerLook.Comunicador) left = Mathf.Max(left, r.ActiveLeft);
+                return left;
+            }
+        }
+
         public RoleTraits Traits
         {
             get
@@ -173,11 +184,12 @@ namespace SomethingWaits.Roles
             message = null;
             if (!IsServer || settings == null || !RoleTraits.Enabled || !CanAct) return false;
             if (CooldownLeft > 0f) { message = $"{RoleText.Ability(Look)}: lista en {Mathf.CeilToInt(CooldownLeft)} s"; return false; }
-            if (UsesLeft == 0) { message = "No te quedan suministros"; return false; }
+            if (UsesLeft == 0 && Look != PlayerLook.Medico) { message = "No te quedan suministros"; return false; }
+            spends = true;
             bool done = Look switch
             {
                 PlayerLook.Tecnico => ServerRecharge(out message),
-                PlayerLook.Medico => ServerStabilise(out message),
+                PlayerLook.Medico => ServerFirstAid(out message),
                 PlayerLook.Investigador => ServerAnalyse(),
                 PlayerLook.Explorador => ServerQuiet(),
                 PlayerLook.Comunicador => ServerCall(out message),
@@ -186,7 +198,7 @@ namespace SomethingWaits.Roles
             if (!done) return false;
             var role = settings.Of(Look);
             readyAt.Value = Now + role.Cooldown;
-            if (role.Uses > 0) used.Value++;
+            if (role.Uses > 0 && spends) used.Value++;
             UsedRpc();
             return true;
         }
@@ -209,6 +221,25 @@ namespace SomethingWaits.Roles
             return helped > 0;
         }
 
+        private bool spends; // si esta vez la habilidad gasta uno de sus usos
+
+        /// <summary>Primero, quien se desangra; si nadie ha caído, una herida: la de quien peor esté, y a igualdad la de un compañero.</summary>
+        private bool ServerFirstAid(out string message)
+        {
+            if (ServerStabilise(out message)) { spends = false; return true; }
+            PlayerRole worst = null;
+            foreach (var other in all)
+            {
+                if (other.vitals.Life != LifeState.Standing || other.vitals.Downs == 0 || Far(other, settings.HealRadius)) continue;
+                if (worst == null || other.vitals.Downs > worst.vitals.Downs || other.vitals.Downs == worst.vitals.Downs && worst == this) worst = other;
+            }
+            message = worst == null ? "Nadie necesita curas por aquí" : UsesLeft == 0 ? "No te quedan vendajes" : null;
+            if (message != null || !worst.vitals.ServerHeal()) return false;
+            if (worst != this) Tell(worst.OwnerClientId, $"{DisplayName} te ha curado una herida");
+            Tell(OwnerClientId, worst == this ? "Te has curado una herida" : $"Has curado una herida a {worst.DisplayName}");
+            return true;
+        }
+
         private bool ServerStabilise(out string message)
         {
             PlayerRole nearest = null;
@@ -221,7 +252,7 @@ namespace SomethingWaits.Roles
                 best = d;
                 nearest = other;
             }
-            message = nearest != null ? null : $"No hay ningún compañero caído a menos de {settings.StabiliseRadius:0} m";
+            message = null;
             if (nearest == null) return false;
             nearest.vitals.ServerStabilise(settings.StabiliseSeconds);
             Tell(nearest.OwnerClientId, $"{DisplayName} te mantiene con vida: aguanta");
@@ -232,9 +263,10 @@ namespace SomethingWaits.Roles
         private bool ServerAnalyse()
         {
             StimulusService.TryEmit(StimulusType.Switch, transform.position, OwnerClientId, settings.AnalysisNoise);
+            ServerReveal();
             if (!tracks.TryFind(transform.position, settings.TrackRadius, Time.timeAsDouble, settings.TrackLifetime, out var track))
             {
-                Tell(OwnerClientId, "Ningún rastro: por aquí no ha pasado nada hace poco");
+                Tell(OwnerClientId, near.Count > 0 ? "Hay huellas algo más lejos: acércate a ellas para tomar una prueba" : "Ningún rastro: por aquí no ha pasado nada hace poco");
                 return true;
             }
             string trail = $"Pasó hace {Mathf.Max(1, (int)(Time.timeAsDouble - track.Time))} s, {CreatureTracks.Direction(track.Heading, transform.forward)}";
@@ -250,6 +282,32 @@ namespace SomethingWaits.Roles
             if (result == EvidenceLog.Result.Identified) IdentifiedRpc(name);
             return true;
         }
+
+        private const int MaxPrints = 48; // caben en un mensaje de alrededor de 1 KB
+        private readonly List<CreatureTrack> near = new();
+
+        /// <summary>Manda las huellas cercanas a quien usa el aparato, y solo a él.</summary>
+        private void ServerReveal()
+        {
+            double now = Time.timeAsDouble;
+            tracks.Collect(transform.position, settings.TrailRadius, now, settings.TrackLifetime, MaxPrints, near);
+            var at = new Vector3[near.Count];
+            var marks = new Vector2[near.Count];
+            var kinds = new byte[near.Count];
+            for (int i = 0; i < near.Count; i++)
+            {
+                var t = near[i];
+                at[i] = t.Position;
+                marks[i] = new Vector2(Mathf.Atan2(t.Heading.x, t.Heading.z) * Mathf.Rad2Deg, 1f - (float)((now - t.Time) / settings.TrackLifetime));
+                kinds[i] = NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(t.Creature, out var body) && body.TryGetComponent(out ICreatureIdentity who)
+                    ? TrailPrints.KindOf(who.CreatureId) : TrailPrints.Unknown;
+            }
+            RevealRpc(at, marks, kinds, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void RevealRpc(Vector3[] at, Vector2[] marks, byte[] kinds, RpcParams rpcParams) =>
+            TrailView.Show(transform.position, settings.TrailRadius, settings.TrailSeconds, settings.TrackSpacing, at, marks, kinds);
 
         private string NameOf(ulong creature) =>
             NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(creature, out var body) && body.TryGetComponent(out ICreatureIdentity who) && !string.IsNullOrEmpty(who.CreatureId)

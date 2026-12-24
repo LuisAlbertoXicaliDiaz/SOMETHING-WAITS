@@ -28,6 +28,9 @@ namespace SomethingWaits.DebugTools.Editor
                 "Las lámparas violetas tienen circuito propio: aquí siempre habrá algo de luz.\n\nCuidado con los cristales entre bancales. Crujen mucho más de lo que parece.\n\nLas plantas se inclinan hacia la pared este. Al otro lado no hay nada.");
             Note("Criogenia", V(-13.4f, 1.5f, 12.16f), Vector3.forward, "Criogenia · Revisión",
                 "Cápsula 3: rota desde dentro. Las otras tres, estables.\n\nNo os quedéis mirándolas. No es una norma de seguridad, es un favor que os pido.\n\nEl sellado de la celda central de Contención sigue sin arreglar. Avisado tres veces.");
+            // El susto de los tubos (CapsuleScare): cambia de tubo cada partida y despierta al que lo mira de cerca unos diez segundos.
+            Note("Criogenia_Tubos", V(-12.16f, 1.5f, 16.0f), Vector3.left, "Criogenia · Escrito a mano",
+                "Tres tubos ocupados. Dos duermen. El otro lo finge, y cada noche es uno distinto.\n\nTiene los ojos cosidos y aun así sabe quién lo mira. Si te acercas y le aguantas la mirada, empieza a contar. Yo conté con él.\n\nLlegamos a diez.\n\nEl cristal aguantó. Yo no he vuelto a dormir.");
             Note("Quirofano", U(24.7f, 1.5f, -14.16f), Vector3.back, "Hoja clínica · Sujeto 07",
                 "Hora 0: sin pulso.\nHora 2: sin pulso.\nHora 5: abre los ojos.\nHora 6: pide que apaguemos la lámpara. No tiene lengua.\nHora 7: la cirujana ya no contesta.");
             Note("Deposito", U(17.84f, 1.5f, -7.6f), Vector3.left, "Registro del depósito",

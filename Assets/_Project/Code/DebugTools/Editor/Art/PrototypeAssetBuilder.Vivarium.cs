@@ -466,7 +466,8 @@ namespace SomethingWaits.DebugTools.Editor
         private static void BuildFeedDispenser(Vector3 position)
         {
             var root = Interactive("Dispensador_Pienso", position, 0f, out var audio);
-            audio.maxDistance = 30f;
+            audio.minDistance = 9f;
+            audio.maxDistance = 95f; // se oye en toda la planta
             var m = new PropMesh();
             // Cuerpo industrial con tolva superior, tubo de bajada, palanca lateral, comedero con pienso y piloto ámbar.
             m.Solid(M.MetalRust, V(0f, 0.90f, 0f), V(0.85f, 1.80f, 0.72f), 0.03f);
@@ -478,7 +479,26 @@ namespace SomethingWaits.DebugTools.Editor
             m.Pipe(M.MetalRed, 0.025f, V(0.45f, 1.15f, -0.10f), V(0.62f, 1.15f, -0.10f), V(0.62f, 1.48f, -0.25f)); // palanca
             m.Solid(M.MetalDark, V(0f, 0.22f, -0.52f), V(0.82f, 0.38f, 0.42f), 0.015f); // comedero inferior
             m.Box(M.Cardboard, V(0f, 0.36f, -0.52f), V(0.72f, 0.10f, 0.32f), 0.02f);    // pienso dentro
+            // Dos bocinas y un rotativo ámbar encima: se ve de lejos para qué sirve.
+            foreach (float s in new[] { -1f, 1f })
+            {
+                m.Cylinder(M.MetalDark, V(s * 0.40f, 1.78f, -0.22f), V(s * 0.40f, 2.00f, -0.22f), 0.022f, 10);
+                m.Lathe(M.MetalRed, V(s * 0.40f, 2.04f, -0.17f), Vector3.back, new[] { new Vector2(0f, 0f), new Vector2(0.045f, 0f), new Vector2(0.050f, 0.10f), new Vector2(0.075f, 0.20f), new Vector2(0.155f, 0.32f), new Vector2(0.160f, 0.325f), new Vector2(0.140f, 0.31f), new Vector2(0.060f, 0.20f), new Vector2(0f, 0.18f) }, 24, smooth: true);
+            }
+            m.Box(M.MetalDark, V(0f, 1.755f, -0.45f), V(0.17f, 0.03f, 0.20f), 0.006f);
+            m.Cylinder(M.GlowAmber, V(0f, 1.77f, -0.47f), V(0f, 1.89f, -0.47f), 0.055f, 20, 0.012f);
             m.Build("Malla_Dispensador", root.transform, labMeshes, isStatic: false);
+            var beacon = new GameObject("Rotativo").AddComponent<Light>();
+            beacon.transform.SetParent(root.transform, false);
+            beacon.transform.localPosition = V(0f, 1.95f, -0.60f);
+            beacon.transform.localRotation = Quaternion.Euler(12f, 180f, 0f);
+            beacon.type = LightType.Spot;
+            beacon.spotAngle = 88f;
+            beacon.range = 13f;
+            beacon.intensity = 9f;
+            beacon.color = new Color(1f, 0.55f, 0.14f);
+            beacon.shadows = LightShadows.None;
+            beacon.enabled = false;
 
             var trigger = root.AddComponent<BoxCollider>();
             trigger.isTrigger = true;
@@ -489,6 +509,7 @@ namespace SomethingWaits.DebugTools.Editor
             var settings = GetOrCreate<FeedDispenserSettings>(FeedDispenserDataPath);
             SetRef(dispenser, "audioSource", audio);
             SetRef(dispenser, "settings", settings);
+            SetRef(dispenser, "beacon", beacon);
         }
 
         /// <summary>Puerta de jaula real de barrotes metálicos (sin hoja maciza ni dintel luminoso).</summary>

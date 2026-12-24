@@ -12,7 +12,7 @@ namespace SomethingWaits.World
 
         private const int FarSounds = 8;
         private AudioSource source, air, far;
-        private float nextDistant;
+        private float nextDistant, airLevel;
         private int lastFar = -1;
 
         private void Start()
@@ -22,7 +22,8 @@ namespace SomethingWaits.World
             source.clip = ProceduralSounds.Ambience;
             source.loop = true;
             source.spatialBlend = 0f;
-            source.volume = volume;
+            source.ignoreListenerVolume = true; // el ambiente tiene su propio volumen (AudioMix)
+            source.volume = volume * AudioMix.AmbienceGain;
             source.Play();
             air = Extra();
             air.clip = SoundFiles.Get("ambiente_fondo");
@@ -39,6 +40,7 @@ namespace SomethingWaits.World
             var a = gameObject.AddComponent<AudioSource>();
             a.playOnAwake = false;
             a.spatialBlend = 0f;
+            a.ignoreListenerVolume = true;
             return a;
         }
 
@@ -47,9 +49,11 @@ namespace SomethingWaits.World
             // En el susto todo lo demás calla: el grito llega desde el silencio.
             // Y con algo muy cerca, el edificio entero contiene la respiración.
             float quiet = ThreatSense.IsScaring ? 0f : 1f - ThreatSense.Silence;
-            source.volume = volume * quiet;
-            far.volume = quiet;
-            air.volume = Mathf.MoveTowards(air.volume, airVolume * AudioMix.Music * quiet, quiet > 0f ? Time.deltaTime * 0.15f : 1f);
+            float gain = AudioMix.AmbienceGain;
+            source.volume = volume * quiet * gain;
+            far.volume = quiet * gain;
+            airLevel = Mathf.MoveTowards(airLevel, airVolume * 0.8f * quiet, quiet > 0f ? Time.deltaTime * 0.15f : 1f);
+            air.volume = airLevel * gain;
             if (Time.time < nextDistant || quiet < 0.5f) return;
             if (Random.value < 0.3f) source.PlayOneShot(ProceduralSounds.DistantClang, Random.Range(0.8f, 1.6f));
             else

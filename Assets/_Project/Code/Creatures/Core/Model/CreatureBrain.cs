@@ -78,6 +78,67 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Se marcha tras haber mirado.</summary>
         public bool IsLeaving => !IsWatching && lifeClock < leaveUntil;
 
+        // Sirena de comida del Bioterio (usuario, 2026-12-24): acude desde donde esté y se queda comiendo.
+        private const float MealNear = 4.5f;
+        private float mealUntil = -1f, eatSeconds, mealSpeed;
+        private Vector3 mealAt, mealFacing;
+        private bool hungry;
+
+        /// <summary>Va al comedero o está comiendo: manda esto, no su forma de cazar.</summary>
+        public bool IsCalledToEat => hungry;
+
+        /// <summary>El host la llama a comer. No deja a medias un golpe ni a quien tiene delante.</summary>
+        public bool CallToEat(Vector3 at, Vector3 facing, float speed, float seconds, float giveUp, in Percepts p)
+        {
+            if (hungry || State is CreatureState.Attack or CreatureState.Pounce or CreatureState.Duct) return false;
+            if (p.SeesPrey && p.PreyDistance < MealNear) return false;
+            OnStunned(); // suelta lo que estuviera haciendo
+            Enter(CreatureState.Investigate, "acude a la sirena de comida");
+            hungry = true;
+            mealAt = at;
+            mealFacing = facing;
+            mealSpeed = speed;
+            eatSeconds = seconds;
+            mealUntil = lifeClock + giveUp;
+            return true;
+        }
+
+        /// <summary>Devuelve true mientras manda la comida. Acercarse mucho, o alumbrarla mientras come, la saca de ahí.</summary>
+        private bool Eat(in Percepts p)
+        {
+            if (!hungry) return false;
+            bool eating = State == CreatureState.Feed;
+            if (lifeClock >= mealUntil) return Leave(eating ? "ha terminado de comer" : "tarda demasiado en llegar");
+            if (p.SeesPrey && p.PreyDistance < MealNear || eating && p.InLight) return Leave("la molestan");
+            Rush = null;
+            if (eating || p.Observed) // a la que se queda quieta cuando la miran, la sirena no le quita la costumbre
+            {
+                Speed = 0f;
+                Goal = p.Self;
+                Facing = eating ? mealFacing : null;
+                return true;
+            }
+            Vector3 left = mealAt - p.Self;
+            if (Mathf.Abs(left.y) < 1.5f && new Vector2(left.x, left.z).magnitude < 1.1f)
+            {
+                Enter(CreatureState.Feed, "come del comedero");
+                mealUntil = lifeClock + eatSeconds;
+                return true;
+            }
+            if (p.Arrived && SecondsInState > 1f && (Goal - mealAt).sqrMagnitude < 0.01f) return Leave("no llega al comedero");
+            Goal = mealAt;
+            Speed = mealSpeed;
+            Facing = null;
+            return true;
+        }
+
+        private bool Leave(string reason)
+        {
+            OnStunned();
+            Reason = reason;
+            return false;
+        }
+
         private bool striking, hasPendingDodge;
         private float pendingDodge;
         private Vector3 strikeLine, strikeAt;
@@ -116,6 +177,7 @@ namespace SomethingWaits.Creatures.Core
             Speed = 0f;
             Unmasked = null;
             watchUntil = leaveUntil = -1f;
+            hungry = false;
             TakeAction();
             // Desde cualquier estado: Recover es quien decide hacia dónde tirar y con qué velocidad al despertar.
             Enter(CreatureState.Recover, "aturdida por un dardo");
@@ -142,7 +204,7 @@ namespace SomethingWaits.Creatures.Core
             lifeClock += dt;
             Adaptation?.Observe(dt, percepts);
             Patterns?.Observe(dt, percepts);
-            if (Watch(percepts)) return;
+            if (Eat(percepts) || Watch(percepts)) return;
             Think(dt, percepts);
             LearnFrom(percepts);
         }

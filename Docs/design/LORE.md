@@ -1,0 +1,36 @@
+# Historia del laboratorio
+
+> **PROVISIONAL.** Propuesta de Claude a petición del usuario (2026-12-24, «mas notas interactivas en todo el mapa explicando el LORE»). Sin aprobar.
+> Los textos están en `PrototypeAssetBuilder.Lore.cs` y `PrototypeAssetBuilder.Notes.cs`; las biografías, en `CharacterStories` y `CreatureStories`. Si cambia uno, hay que mirar los demás.
+
+## Lo que pasó
+
+1. **La habitación.** Al excavar los cimientos de la Instalación 04 apareció una habitación sin puerta, con una mesa, una silla y un plato puesto. Algo espera en ella. Nunca se dice qué es ni se le ve.
+2. **La casa.** El edificio entero se levantó alrededor. El maestro de obras bajó a despedirse y no volvió: es El Residente.
+3. **El Programa Espera.** Las criaturas llegaron de sitios distintos (compradas, en cápsulas, algunas ya estaban). Tras dormir encima de la habitación, todas empiezan a «ensayar» con la gente.
+4. **Lo que aprende.** Cada criatura olvida al amanecer lo que aprendió esa noche. No se pierde: se lo queda lo de abajo. *«Le hemos enseñado a encontrarnos»* es el lema del juego («You taught it how to find you») y explica que las criaturas no recuerden nada entre partidas (GDD, regla 7).
+5. **Las otras instalaciones.** La 01 duró nueve años; la 02, cuatro; la 03, siete meses. Cada vez aprende más deprisa.
+6. **Los seis.** Lo de abajo pidió seis nombres. La Central los dio. A cada uno le falta alguien que entró allí o algo que oyó: vienen solos y creen que fue idea suya.
+7. **El director** se arrepintió: quitó el fusible, ató el ascensor al escáner y pidió por escrito que no mandaran a nadie.
+
+## Dónde se lee
+
+| Hilo | Notas |
+|---|---|
+| La obra | Sótano (hojas 1 y 2), Generador (última hoja) |
+| El Programa | Recepción, Archivo, Laboratorio, pasillo del ala oeste (fax de la 03), Dirección |
+| Lo que espera | Observación, Celdas, Extracción, Nido, Invernadero |
+| Tomás, el técnico | Vestuarios (carta de Marcos) |
+| Elena, la médica | Quirófano (carta de la cirujana) |
+| Héctor, el investigador | Muestras (informe 07) |
+| Damián, el explorador | Depósito (hoja de conductos) |
+| Valeria, la comunicadora | Entreplanta (registro de radio de las 3:12) |
+| Mateo, el transportista | Muelle (hoja de ruta) |
+| El Cabrío y su hermano | Bioterio |
+| El susto de los tubos | Criogenia |
+
+## Reglas de los textos
+
+- Nunca dicen dónde hay un objeto, qué criatura ha tocado ni cómo se comporta (D-07).
+- Ninguna criatura habla ni imita voces (GDD, regla 9): escriben, golpean, respiran o hacen señas.
+- Entre 60 y 650 letras, para que se lean de pie y sin pausa.

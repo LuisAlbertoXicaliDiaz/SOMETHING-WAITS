@@ -53,6 +53,32 @@ namespace SomethingWaits.Tests.EditMode
         }
 
         [Test]
+        public void TheTrailShowsTheNewestNearbyStepsInOrder()
+        {
+            var tracks = new CreatureTracks(64);
+            for (int i = 0; i <= 20; i++) tracks.Step(7, new Vector3(i * 2.5f, 0f, 0f), i, 2f);
+            var trail = new System.Collections.Generic.List<CreatureTrack>();
+            tracks.Collect(new Vector3(10f, 0f, 0f), 6f, 21d, 90f, 48, trail);
+            Assert.That(trail.Count, Is.InRange(4, 5), "Solo las cercanas");
+            for (int i = 1; i < trail.Count; i++) Assert.Greater(trail[i].Time, trail[i - 1].Time, "De la más vieja a la más nueva");
+            tracks.Collect(new Vector3(25f, 0f, 0f), 100f, 21d, 90f, 5, trail);
+            Assert.AreEqual(5, trail.Count);
+            Assert.AreEqual(20d, trail[4].Time, "Si no caben, se quedan las más nuevas");
+            tracks.Collect(new Vector3(10f, 4f, 0f), 6f, 21d, 90f, 48, trail);
+            Assert.IsEmpty(trail, "Otra planta");
+        }
+
+        [Test]
+        public void EveryCreatureLeavesItsOwnPrint()
+        {
+            var kinds = SomethingWaits.World.MatchSetup.Creatures.Select(x => TrailPrints.KindOf(x.Id)).ToArray();
+            CollectionAssert.AllItemsAreUnique(kinds);
+            CollectionAssert.DoesNotContain(kinds, TrailPrints.Unknown);
+            Assert.AreEqual(TrailPrints.Unknown, TrailPrints.KindOf("otra"));
+            CollectionAssert.AllItemsAreUnique(kinds.Select(TrailPrints.Uv).ToArray());
+        }
+
+        [Test]
         public void TwoSeparateEvidencesIdentifyACreature()
         {
             var log = new EvidenceLog();
@@ -76,7 +102,8 @@ namespace SomethingWaits.Tests.EditMode
                 var role = s.Of(look);
                 Assert.AreEqual(PlayerAppearance.NameOf(look), role.Name);
                 Assert.Greater(role.Cooldown, 0f, role.Name);
-                foreach (string text in new[] { RoleText.Ability(look), RoleText.Active(look, s), RoleText.Passive(look, s), RoleText.Limit(look, s) }) Assert.IsNotEmpty(text);
+                foreach (string text in new[] { RoleText.Ability(look), RoleText.Active(look, s), RoleText.Passive(look, s), RoleText.Limit(look, s), RoleText.Yours(look, s), RoleText.YourPassive(look, s), RoleText.YourLimit(look) }) Assert.IsNotEmpty(text);
+                Assert.That(RoleText.Facts(look, s).Length, Is.InRange(1, 3), "En la ficha caben tres datos por fila");
                 var t = role.Traits;
                 foreach (float f in new[] { t.Speed, t.StaminaDrain, t.StaminaRecovery, t.StepNoise, t.ReviveTime, t.GeneratorTime, t.GeneratorNoise })
                     Assert.That(f, Is.InRange(0.4f, 2f), $"{role.Name}: ventajas, no poderes");

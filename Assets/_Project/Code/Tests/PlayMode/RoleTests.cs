@@ -72,6 +72,33 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator TheMedicHealsWounds()
+        {
+            yield return Become(PlayerLook.Medico);
+            var ready = (Unity.Netcode.NetworkVariable<double>)typeof(PlayerRole).GetField("readyAt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(Me);
+            var other = SpawnOther(player.transform.position + Vector3.right * 2f);
+            yield return Frames(2);
+            foreach (var who in new[] { Me, other })
+            {
+                Assert.IsTrue(who.Vitals.ServerHit(Vector3.zero));
+                who.Vitals.ServerRecover();
+                Assert.AreEqual(1, who.Vitals.Downs);
+            }
+            Assert.IsTrue(Me.ServerUse(out _));
+            Assert.AreEqual(0, other.Vitals.Downs, "Primero, el compañero");
+            Assert.AreEqual(1, Me.Vitals.Downs);
+            ready.Value = 0d;
+            Assert.IsTrue(Me.ServerUse(out _));
+            Assert.AreEqual(0, Me.Vitals.Downs, "También a sí misma");
+            Assert.AreEqual(0, Me.UsesLeft);
+            yield return new WaitForSeconds(other.Vitals.Settings.ProtectedSeconds + 0.2f);
+            ready.Value = 0d;
+            Assert.IsTrue(other.Vitals.ServerHit(Vector3.zero));
+            Assert.IsTrue(Me.ServerUse(out _), "Sin vendajes sigue evitando que se desangre");
+            Assert.IsTrue(other.Vitals.IsStabilised);
+        }
+
+        [UnityTest]
         public IEnumerator TheInvestigatorReadsTracks()
         {
             yield return Become(PlayerLook.Investigador);
@@ -87,6 +114,7 @@ namespace SomethingWaits.Tests.PlayMode
             }
             finally { PlayerFeedback.LocalInfo -= Listen; }
             StringAssert.StartsWith("Pasó hace", told);
+            Assert.Greater(TrailView.Shown, 0, "Las huellas se ven en el suelo");
         }
 
         [UnityTest]
@@ -119,6 +147,7 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.IsTrue(Me.ServerUse(out _));
             yield return Frames(2);
             Assert.IsTrue(PlayerRole.TeamCall);
+            Assert.Greater(PlayerRole.TeamCallLeft, 10f);
             Assert.AreEqual(0.6f - Me.Settings.CallCharge, torch.Charge01, 0.02f);
         }
 

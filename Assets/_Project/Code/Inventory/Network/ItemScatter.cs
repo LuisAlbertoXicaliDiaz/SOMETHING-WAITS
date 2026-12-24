@@ -282,7 +282,7 @@ namespace SomethingWaits.Inventory
                         if (rules.BlackKeyInSafe) surface = SurfaceSafe;
                         break;
                     case MissionItemRole.CodeNote:
-                        mandatory = rules.BlackKeyInSafe;
+                        mandatory = true; // las cajas fuertes siempre guardan algo (usuario, 2026-12-24): tienen que poder abrirse
                         break;
                 }
                 specs[i] = new MissionItemSpec(i, role, mandatory, MissionItemSpec.DefaultGrants(role), surface);

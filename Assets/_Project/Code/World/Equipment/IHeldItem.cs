@@ -18,5 +18,12 @@ namespace SomethingWaits.World
         string ShownName { get; }
         /// <summary>Muñeca de la mano que lo sujeta.</summary>
         Transform ItemGrip { get; }
+        /// <summary>Está apuntando con el arma. Lo saben todos los equipos.</summary>
+        bool IsAiming { get; }
+        /// <summary>
+        /// Dónde tiene que ir lo que cuelga de la mano (el padre de <see cref="ItemGrip"/>) para que la mira quede en
+        /// <paramref name="sight"/> y el cañón mire hacia <paramref name="look"/>. Falso si no lleva un arma.
+        /// </summary>
+        bool AimPose(Vector3 sight, Quaternion look, out Pose hand);
     }
 }

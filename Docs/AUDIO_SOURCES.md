@@ -29,7 +29,7 @@ Los `_golpe` y `_grito` anteriores ya no suenan en el juego, pero siguen en el r
 
 ## Grabaciones con licencia libre (2026-12-14)
 
-Descargadas por Antigravity; licencias anotadas en `C:\Users\Luiyi0\Downloads\Sonidos\Licenciados\LICENCIAS.md` (sin comprobar una por una por Claude). Las CC-BY obligan a citar al autor en los créditos.
+Descargadas por Antigravity; licencias anotadas en `C:\Users\Luiyi0\Downloads\Sonidos\Licenciados\LICENCIAS.md` (sin comprobar una por una por Claude). Las CC-BY obligan a citar al autor: están en el juego, en Opciones → Créditos (`GameCredits.cs`).
 
 | Archivo en el juego | Origen | Autor | Licencia |
 |---|---|---|---|
@@ -103,3 +103,15 @@ Generadas con `Tools/audio/make_pump_sounds.py`, sin grabaciones. Sustituyen al 
 - `achique_arranque.wav`: relé, dos intentos y coge velocidad.
 - `achique_marcha.wav`: bucle de 8 s con pistones, válvulas, carcasa suelta, engranajes y agua a golpes.
 - `achique_parada.wav`: pierde fuerza, traga aire y se para con un golpe.
+
+## Sujeto que despierta en un tubo (2026-12-23)
+
+`tubo_grito`: alarido agudo generado con código (`Tools/audio/make_tank_scream.py`, numpy), sin grabaciones ni licencias de terceros.
+
+## Sirena de comida y compuerta (2026-12-24)
+
+Generados con código (numpy), sin grabaciones ni licencias de terceros.
+
+- `comedero_sirena`: sirena mecánica de tres llamadas con pienso cayendo (`Tools/audio/make_feed_siren.py`).
+- `comedero_comer`: bucle de mordiscos, crujidos y gruñido (`Tools/audio/make_feed_siren.py`).
+- `compuerta_suelta`: golpe de hierro, volante y aire (`Tools/audio/make_hatch_sound.py`).

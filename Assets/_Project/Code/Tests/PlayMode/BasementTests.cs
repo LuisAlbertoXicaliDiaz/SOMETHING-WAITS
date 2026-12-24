@@ -155,6 +155,48 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.IsFalse(FloodedWaterZone.TryGetStepFactor(dryPos, StimulusType.Walk, out _), "En seco no amplifica");
         }
 
+        /// <summary>Usuario, 2026-12-24: compuerta bajo el agua, que solo se abre con el sótano vacío y siempre guarda algo.</summary>
+        [UnityTest]
+        public IEnumerator TheHatchOpensOnlyOnceTheWaterIsGoneAndHoldsItems()
+        {
+            yield return WaitGrounded();
+            var panel = Find<BilgePumpPanel>("Panel_Achique");
+            var hatch = Find<NetworkContainer>("Compuerta_Cisterna");
+            var gun = Find<NetworkPickup>("Objeto_Compuerta_Lanzadardos");
+            var syringe = Find<NetworkPickup>("Objeto_Compuerta_Jeringa");
+            Vector3 mouth = new Vector3(hatch.transform.position.x, -4f, hatch.transform.position.z);
+
+            // Pasar por encima de la tapa no hace caer a nadie.
+            yield return TeleportLocal(mouth + Vector3.up * 0.15f);
+            yield return Frames(20);
+            Assert.Greater(player.transform.position.y, -4.05f, "Se puede pisar la tapa");
+            yield return TeleportLocal(mouth + new Vector3(0f, 0.05f, 1.1f));
+            yield return new WaitForSeconds(0.6f);
+            Assert.AreEqual(InteractionResult.Locked, hatch.ServerTryInteract(LocalClientId), "Con agua no se abre");
+            StringAssert.Contains("vaciar el sótano", hatch.GetPrompt());
+            PropPhoto.Take(mouth + new Vector3(0.9f, 1.5f, 1.6f), mouth, "compuerta_con_agua");
+            Assert.IsTrue(NetworkContainer.Hides(gun.transform.position), "Con la tapa cerrada no se coge lo de dentro");
+
+            panel.ServerSetWaterLevel(0f);
+            yield return new WaitForSeconds(0.6f);
+            Assert.IsFalse(hatch.IsLocked, "En seco se suelta sola");
+            Assert.IsFalse(hatch.IsOpen, "Pero la abre el jugador");
+            PropPhoto.Take(mouth + new Vector3(0.9f, 1.5f, 1.6f), mouth, "compuerta_seca", 6f);
+            Assert.AreEqual(InteractionResult.Ok, hatch.ServerTryInteract(LocalClientId), "En seco se abre");
+            yield return new WaitForSeconds(1.6f);
+            Assert.IsFalse(NetworkContainer.Hides(gun.transform.position), "Abierta se ve lo de dentro");
+            PropPhoto.Take(mouth + new Vector3(0.35f, 1.5f, 1.0f), mouth, "compuerta_abierta", 6f);
+            foreach (var item in new[] { gun, syringe })
+            {
+                Assert.AreEqual(InteractionResult.Ok, item.ServerTryInteract(LocalClientId), $"Se coge {item.name}");
+                yield return new WaitForSeconds(0.6f);
+            }
+            // Con el hueco abierto, tampoco cabe una persona.
+            yield return TeleportLocal(mouth + Vector3.up * 0.15f);
+            yield return Frames(40);
+            Assert.Greater(player.transform.position.y, -4.25f, "Nadie se cae dentro");
+        }
+
         [UnityTest]
         public IEnumerator BilgePumpDrainsWaterEmitsNoiseAndIsOptionalForMission()
         {

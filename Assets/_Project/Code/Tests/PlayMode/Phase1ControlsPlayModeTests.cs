@@ -108,6 +108,30 @@ namespace SomethingWaits.Tests.PlayMode
             }
         }
 
+        /// <summary>La tecla elegida en Opciones llega a las acciones que lee el jugador, y cambiar la distribución del mando no la borra.</summary>
+        [UnityTest]
+        public IEnumerator ChosenKeyReachesTheRealActionsAndSurvivesAGamepadLayoutChange()
+        {
+            yield return WaitGrounded();
+            string before = KeyboardBindings.PathFor("Crouch");
+            int layout = GamepadLayouts.Current;
+            var crouch = UnityEngine.InputSystem.InputSystem.actions.FindAction("Player/Crouch", true);
+            bool Has(string path) { foreach (var b in crouch.bindings) if (b.effectivePath == path) return true; return false; }
+            try
+            {
+                Assert.IsTrue(KeyboardBindings.Set("Crouch", "<Keyboard>/space", out _));
+                Assert.IsTrue(Has("<Keyboard>/space"), "La tecla nueva funciona al momento");
+                GamepadLayouts.Current = (layout + 1) % GamepadLayouts.All.Length;
+                Assert.IsTrue(Has("<Keyboard>/space"), "Cambiar el mando no toca el teclado");
+            }
+            finally
+            {
+                GamepadLayouts.Current = layout;
+                KeyboardBindings.Set("Crouch", before, out _);
+            }
+            Assert.IsTrue(Has(before), "Y vuelve a la de antes");
+        }
+
         [UnityTest]
         public IEnumerator InvertMouseYIsIndependentOfStickInvertY()
         {

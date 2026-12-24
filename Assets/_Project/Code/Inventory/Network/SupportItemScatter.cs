@@ -7,7 +7,7 @@ namespace SomethingWaits.Inventory
 {
     /// <summary>
     /// Solo host: tras el reparto de los objetos obligatorios, las pilas y el mono de cuerda, coloca las bengalas,
-    /// jeringas y cuñas en sitios que hayan quedado libres usando la misma semilla de la partida.
+    /// jeringas, cuñas y lanzadardos en sitios que hayan quedado libres usando la misma semilla de la partida.
     /// En solitario la jeringa no aparece y en su lugar sale una cuña adicional; en cuanto entra un compañero, vuelve a ser jeringa.
     /// </summary>
     [DefaultExecutionOrder(10)] // después de DecoyScatter: los monos no miran si hay otro objeto en el sitio
@@ -29,9 +29,10 @@ namespace SomethingWaits.Inventory
         public static int LastFlares { get; private set; }
         public static int LastSyringes { get; private set; }
         public static int LastWedges { get; private set; }
+        public static int LastDartGuns { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStats() => LastFlares = LastSyringes = LastWedges = 0;
+        private static void ResetStats() => LastFlares = LastSyringes = LastWedges = LastDartGuns = 0;
 
         private void Update()
         {
@@ -71,7 +72,7 @@ namespace SomethingWaits.Inventory
 
         private void Spawn(ItemScatter scatter, SupportItemsSettings.Counts counts, bool solo)
         {
-            LastFlares = LastSyringes = LastWedges = 0;
+            LastFlares = LastSyringes = LastWedges = LastDartGuns = 0;
             if (pickupPrefab == null || catalog == null) return;
 
             // Recoge posiciones de pickups ya existentes en escena (obligatorios, pilas, lanzadardos, monos).
@@ -110,7 +111,9 @@ namespace SomethingWaits.Inventory
                 counts.Syringes,
                 counts.Wedges,
                 scatter.ActiveSeed ^ 0x53757070,
-                scatter.FavoredZones);
+                scatter.FavoredZones,
+                counts.DartGuns);
+            var dartGunItem = OfKind(ItemKind.DartGun);
 
             foreach (var a in assignments)
             {
@@ -121,6 +124,7 @@ namespace SomethingWaits.Inventory
                     ItemKind.Flare => flareItem,
                     ItemKind.Syringe => syringeItem,
                     ItemKind.DoorWedge => doorWedgeItem,
+                    ItemKind.DartGun => dartGunItem,
                     _ => null,
                 };
                 if (def == null) continue;
@@ -137,7 +141,15 @@ namespace SomethingWaits.Inventory
                 if (kind == ItemKind.Flare) LastFlares++;
                 else if (kind == ItemKind.Syringe) LastSyringes++;
                 else if (kind == ItemKind.DoorWedge) LastWedges++;
+                else if (kind == ItemKind.DartGun) LastDartGuns++;
             }
+        }
+
+        /// <summary>El objeto de ese tipo, del catálogo: así la escena no necesita otra referencia.</summary>
+        private ItemDefinition OfKind(ItemKind kind)
+        {
+            for (int i = 1; i <= catalog.Count; i++) if (catalog.Get(i) is { } item && item.Kind == kind) return item;
+            return null;
         }
     }
 }

@@ -86,6 +86,8 @@ El laboratorio está generado por código propio. Personajes y criaturas se hace
 
 Para generar un ejecutable en `Builds/Windows/`: **SOMETHING WAITS → Compilar juego para Windows**.
 
+Las teclas se pueden cambiar en **Opciones → Controles**; estas son las de fábrica.
+
 | Tecla | Acción |
 |---|---|
 | WASD · ratón | Moverse · mirar |
@@ -93,7 +95,7 @@ Para generar un ejecutable en `Builds/Windows/`: **SOMETHING WAITS → Compilar 
 | E | Interactuar · reanimar a un compañero · esconderse y salir |
 | 1–4 · G | Elegir objeto · soltarlo |
 | F · R | Linterna · cambiar batería |
-| Q | Habilidad del personaje |
+| Q · H | Habilidad del personaje · mostrar u ocultar qué hace |
 | Esc | Pausa y opciones: gráficos, sonido y controles |
 | Clic | Usar el objeto elegido |
 | Rueda del ratón | Cambiar de objeto |

@@ -216,7 +216,7 @@ namespace SomethingWaits.UI
         }
 
         /// <summary>Enlace a tinta con su subrayado, pequeño, bajo cada foto.</summary>
-        private static bool StoryLink(Rect r, float k)
+        internal static bool StoryLink(Rect r, float k)
         {
             bool over = r.Contains(Event.current.mousePosition);
             var ink = over ? CaseFile.InkBlue : CaseFile.InkSoft;

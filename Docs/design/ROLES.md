@@ -7,15 +7,16 @@
 ## Reglas
 - El rol es el del personaje elegido en la sala previa. Como los personajes no se repiten, **cada rol es único por equipo** (antes: Comunicador y Logística repetibles).
 - Habilidad con **Q**, o **↑** de la cruceta. El host comprueba y aplica. Si no sirve de nada en ese momento, avisa y no se gasta.
+- Encima de la linterna, una ficha dice qué hace la habilidad. **H**, o **→** de la cruceta, la muestra y la oculta. Textos en `RoleText.cs`.
 - No se usan caído, sedado ni escondido. Nada de la misión pide un rol.
 
 | Rol | Habilidad | Espera | Ventaja | Límite |
 |---|---|---|---|---|
 | **Técnico** (Tomás) | Recarga de emergencia: +30 % a las linternas a menos de 6 m, la suya incluida | 90 s | Generadores: arrancan en la mitad de tiempo y con un 40 % menos de ruido | Sus pasos suenan un 15 % más |
-| **Médica** (Elena) | Estabilizar: un caído a menos de 14 m no se desangra durante 30 s | 60 s | Reanima un 40 % más rápido | Correr la cansa un 20 % antes |
-| **Investigador** (Héctor) | Analizar rastros a menos de 6 m: hace cuánto pasó algo y hacia dónde iba. Con dos pruebas a 12 m o más una de otra, dice a todo el equipo qué criatura es | 30 s | Nota si algo ha pasado por donde pisa hace menos de 20 s | El aparato hace ruido |
+| **Médica** (Elena) | Primeros auxilios: cura una herida (una caída más de aguante) suya o de alguien a menos de 4 m, 2 por partida. Si hay un caído a menos de 14 m, evita que se desangre durante 30 s, sin gastar usos | 60 s | Ve quién está herido cerca de ella y reanima un 40 % más rápido | Correr la cansa un 20 % antes |
+| **Investigador** (Héctor) | Ilumina en el suelo las huellas a menos de 16 m durante 14 s; a menos de 6 m, además, dice hace cuánto pasó algo y hacia dónde iba. Con dos pruebas a 12 m o más una de otra, dice a todo el equipo qué criatura es | 30 s | Nota si algo ha pasado por donde pisa hace menos de 20 s | El aparato hace ruido |
 | **Explorador** (Damián) | Pasos callados: 10 s con el 15 % del ruido, también corriendo | 50 s | Recupera el aliento un 60 % más rápido | Baja sin batería de repuesto |
-| **Comunicadora** (Valeria) | Llamada de posición: 12 s en los que todo el equipo ve dónde está cada uno. A solas: a cuántos metros está el generador parado más cercano | 45 s | Siempre ve a los compañeros a menos de 25 m | Gasta un 8 % de su linterna |
+| **Comunicadora** (Valeria) | Llamada de posición: 12 s en los que todo el equipo ve la silueta de cada uno a través de las paredes. A solas: a cuántos metros está el generador parado más cercano | 45 s | Siempre ve a los compañeros a menos de 25 m | Gasta un 8 % de su linterna |
 | **Logística** (Mateo) | Suministros: deja una batería en el suelo, 2 por partida | 60 s | Baja con una batería de más | Con los huecos llenos va un 8 % más despacio |
 
 La historia de cada personaje («Leer historia», en la sala previa) está en `CharacterStories.cs`. Textos provisionales.
@@ -23,7 +24,7 @@ La historia de cada personaje («Leer historia», en la sala previa) está en `C
 ### Investigador e identidad de la criatura (aprobado, D-07)
 La identidad de la criatura es desconocida al inicio. El Investigador puede **identificarla reuniendo evidencias**.
 - **Aprobado (D-17):** la identificación requiere **dos evidencias independientes**.
-- **Primera versión (2026-12-23):** las pruebas son las huellas que deja la criatura al andar; duran 90 s.
+- **Primera versión (2026-12-23):** las pruebas son las huellas que deja la criatura al andar; duran 90 s. Cada criatura deja una forma distinta (`TrailPrints.cs`): es una pista, no la identificación.
 - **Pendiente:** si harán falta otras evidencias o herramientas.
 
 ### Comunicador (D-11)

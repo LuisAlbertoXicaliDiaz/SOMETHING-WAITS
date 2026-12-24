@@ -31,7 +31,7 @@ namespace SomethingWaits.Tests.EditMode.Inventory
             Assert.AreEqual(1, easyFuses, "Fácil: un fusible");
             Assert.IsFalse(easy.First(s => s.Role == R.YellowKeycard).Mandatory, "Fácil: la amarilla sobra");
             Assert.AreEqual(1, easy.Count(s => s.Role == R.Fuse && s.Mandatory));
-            Assert.IsFalse(easy.First(s => s.Role == R.CodeNote).Mandatory);
+            Assert.IsTrue(easy.First(s => s.Role == R.CodeNote).Mandatory, "Las cajas fuertes siempre guardan algo: el código tiene que estar");
 
             var normal = ItemScatter.SpecsFor(LabRoles, Rules(MatchDifficulty.Normal), out int normalFuses);
             Assert.AreEqual(2, normalFuses);

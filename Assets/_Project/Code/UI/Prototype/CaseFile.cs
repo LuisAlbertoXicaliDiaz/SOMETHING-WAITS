@@ -61,12 +61,14 @@ namespace SomethingWaits.UI
         }
 
         /// <summary>Foto con su margen blanco. Devuelve el grosor del margen.</summary>
-        public static float DrawPhoto(Rect r, PlayerLook look, float light, float alpha)
+        public static float DrawPhoto(Rect r, PlayerLook look, float light, float alpha) => DrawPhoto(r, Photo(look), light, alpha);
+
+        public static float DrawPhoto(Rect r, Texture2D photo, float light, float alpha)
         {
             float edge = Mathf.Max(2f, Mathf.Round(r.width * 0.035f));
             HudSkin.Rect(new Rect(r.x - edge + 2f, r.y - edge + 3f, r.width + edge * 2f, r.height + edge * 2f), new Color(0f, 0f, 0f, 0.30f * alpha));
             HudSkin.Rect(new Rect(r.x - edge, r.y - edge, r.width + edge * 2f, r.height + edge * 2f), new Color(0.86f * light, 0.84f * light, 0.77f * light, alpha));
-            Image(r, Photo(look), new Color(light, light, light), alpha);
+            Image(r, photo, new Color(light, light, light), alpha);
             return edge;
         }
 
@@ -105,6 +107,7 @@ namespace SomethingWaits.UI
         {
             if (string.IsNullOrEmpty(text)) return 0f;
             ink.a *= alpha;
+            r.width = Mathf.Round(r.width); // medir y dibujar con el mismo ancho: si no, una palabra puede saltar de renglón y se corta el final
             var style = HudSkin.Label(size, ink, TextAnchor.UpperLeft, weight, wrap: true);
             float tall = HudSkin.MeasureHeight(text, style, r.width);
             for (; tall > r.height && size > 9f; size -= 0.5f)
@@ -112,7 +115,7 @@ namespace SomethingWaits.UI
                 style = HudSkin.Label(size, ink, TextAnchor.UpperLeft, weight, wrap: true);
                 tall = HudSkin.MeasureHeight(text, style, r.width);
             }
-            if (Event.current.type == EventType.Repaint) GUI.Label(new Rect(Mathf.Round(r.x), Mathf.Round(r.y), Mathf.Round(r.width), Mathf.Ceil(tall)), text, style);
+            if (Event.current.type == EventType.Repaint) GUI.Label(new Rect(Mathf.Round(r.x), Mathf.Round(r.y), r.width, Mathf.Ceil(Mathf.Max(tall, r.height))), text, style);
             return tall;
         }
 
@@ -129,12 +132,12 @@ namespace SomethingWaits.UI
             HudSkin.FadeRect(new Rect(r.x, r.yMax + HudSkin.S(12f), r.width * 0.8f, Mathf.Max(1f, HudSkin.S(2f))), new Color(colour.r, colour.g, colour.b, 0.6f * alpha));
         }
 
-        private static void Image(Rect r, Texture2D tex, Color tint, float alpha)
+        public static void Image(Rect r, Texture2D tex, Color tint, float alpha, bool flipped = false)
         {
             if (tex == null || Event.current.type != EventType.Repaint) return;
             var old = GUI.color;
             GUI.color = new Color(tint.r, tint.g, tint.b, alpha);
-            GUI.DrawTexture(r, tex, ScaleMode.StretchToFill, true);
+            GUI.DrawTextureWithTexCoords(r, tex, flipped ? new Rect(1f, 0f, -1f, 1f) : new Rect(0f, 0f, 1f, 1f), true);
             GUI.color = old;
         }
     }

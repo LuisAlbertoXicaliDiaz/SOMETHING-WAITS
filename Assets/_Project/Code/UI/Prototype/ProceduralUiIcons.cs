@@ -106,19 +106,20 @@ namespace SomethingWaits.UI
             _ => GenericItem,
         };
 
-        private static Texture2D Create(string name, System.Action<Color[]> draw)
+        internal static Texture2D Create(string name, System.Action<Color[]> draw, bool mips = false)
         {
             var pixels = new Color[Size * Size];
             draw(pixels);
-            var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, mipChain: false)
+            var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, mipChain: mips)
             {
                 name = name,
                 hideFlags = HideFlags.HideAndDontSave,
                 wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear,
+                ignoreMipmapLimit = true, // la calidad de las texturas no toca los iconos
+                filterMode = mips ? FilterMode.Trilinear : FilterMode.Bilinear, // con mipmaps: los que se dibujan muy pequeños
             };
             tex.SetPixels(pixels);
-            tex.Apply(updateMipmaps: false);
+            tex.Apply(updateMipmaps: mips);
             return tex;
         }
 
@@ -130,7 +131,7 @@ namespace SomethingWaits.UI
             p[idx] = new Color(1f, 1f, 1f, a);
         }
 
-        private static void FillRect(Color[] p, float x0, float y0, float x1, float y1, float alpha = 1f)
+        internal static void FillRect(Color[] p, float x0, float y0, float x1, float y1, float alpha = 1f)
         {
             int ix0 = Mathf.Clamp(Mathf.FloorToInt(x0), 0, Size - 1);
             int ix1 = Mathf.Clamp(Mathf.CeilToInt(x1), 0, Size - 1);
@@ -149,7 +150,7 @@ namespace SomethingWaits.UI
             FillRect(p, x1 - t, y0, x1, y1);
         }
 
-        private static void Line(Color[] p, Vector2 a, Vector2 b, float radius, float alpha = 1f)
+        internal static void Line(Color[] p, Vector2 a, Vector2 b, float radius, float alpha = 1f)
         {
             Vector2 ab = b - a;
             float lenSq = Mathf.Max(0.0001f, ab.sqrMagnitude);
@@ -168,7 +169,7 @@ namespace SomethingWaits.UI
                 }
         }
 
-        private static void Disc(Color[] p, Vector2 center, float radius, float alpha = 1f)
+        internal static void Disc(Color[] p, Vector2 center, float radius, float alpha = 1f)
         {
             for (int y = 0; y < Size; y++)
                 for (int x = 0; x < Size; x++)

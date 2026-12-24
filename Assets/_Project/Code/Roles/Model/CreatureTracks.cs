@@ -67,6 +67,26 @@ namespace SomethingWaits.Roles
             return any;
         }
 
+        /// <summary>Las más recientes al alcance, en la misma planta, de la más vieja a la más nueva.</summary>
+        public void Collect(Vector3 feet, float radius, double now, float lifetime, int max, List<CreatureTrack> into)
+        {
+            into.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                var t = tracks[i];
+                Vector3 d = t.Position - feet;
+                if (now - t.Time > lifetime || Mathf.Abs(d.y) > FloorHeight || d.x * d.x + d.z * d.z > radius * radius) continue;
+                into.Add(t);
+            }
+            into.Sort((a, b) => a.Creature != b.Creature ? a.Creature.CompareTo(b.Creature) : a.Time.CompareTo(b.Time));
+            if (into.Count <= max) return;
+            var newest = new List<CreatureTrack>(into);
+            newest.Sort((a, b) => b.Time.CompareTo(a.Time));
+            double oldest = newest[max - 1].Time;
+            into.RemoveAll(t => t.Time < oldest);
+            if (into.Count > max) into.RemoveRange(0, into.Count - max);
+        }
+
         /// <summary>Hacia dónde iba, dicho desde donde mira el jugador.</summary>
         public static string Direction(Vector3 heading, Vector3 gaze)
         {

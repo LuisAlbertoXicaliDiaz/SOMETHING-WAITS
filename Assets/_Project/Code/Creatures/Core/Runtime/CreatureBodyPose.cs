@@ -10,6 +10,7 @@ namespace SomethingWaits.Creatures.Core
     /// · Aturdida por un dardo (<see cref="CreatureAgent.TryGetStun"/>): respingo, se tambalea, se viene abajo a su manera
     ///   (el Cabrío de rodillas, el Trepador caído del techo y temblando en el suelo, el Rastreador de costado con espasmos…),
     ///   respira con fuerza, con el dardo clavado, y al rehacerse sacude la cabeza.
+    /// · Comer del comedero del Bioterio: dobla la espalda y el cuello hasta meter la cabeza dentro, sin mover los pies.
     /// Trabaja con los huesos de sus mallas, así que sirve para las seis. Es solo dibujo y sonido.
     /// </summary>
     [DefaultExecutionOrder(110)]
@@ -42,12 +43,22 @@ namespace SomethingWaits.Creatures.Core
 
         private CreatureAgent agent;
         private Collapse collapse;
+        private bool grazes; // el Cabrío
         private Transform[] tops = System.Array.Empty<Transform>();
         private Transform[] all = System.Array.Empty<Transform>();
         private Vector3[] savedPosition = System.Array.Empty<Vector3>();
         private Quaternion[] savedRotation = System.Array.Empty<Quaternion>();
+        // Lo que se dobla para comer, de la espalda a la cabeza.
+        private Transform[] neck = System.Array.Empty<Transform>();
+        private Quaternion[] savedNeck = System.Array.Empty<Quaternion>();
+        private float[] bent = System.Array.Empty<float>();
+        private Transform[] arms = System.Array.Empty<Transform>(); // vacío en las que se apoyan en ellos
+        private Quaternion[] savedArms = System.Array.Empty<Quaternion>();
+        private readonly Quaternion[] hang = new Quaternion[2];
+        private float reach = 0.72f;
+        private bool grazed;
         private bool applied, wasStunned;
-        private float crawl, stun;
+        private float crawl, stun, meal;
         private int seed;
 
         private Transform dart;
@@ -70,6 +81,7 @@ namespace SomethingWaits.Creatures.Core
         {
             agent = GetComponent<CreatureAgent>();
             collapse = For(agent != null ? agent.Definition : null);
+            grazes = agent != null && agent.Definition != null && agent.Definition.GetType().Name == "GoatDefinition";
             var set = new HashSet<Transform>();
             foreach (var skin in GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 foreach (var b in skin.bones)
@@ -83,6 +95,28 @@ namespace SomethingWaits.Creatures.Core
             savedPosition = new Vector3[tops.Length];
             savedRotation = new Quaternion[tops.Length];
             seed = Random.Range(0, 97);
+
+            // Las que van a cuatro patas solo doblan el cuello: con la espalda se llevarían las manos por debajo del suelo.
+            string kind = agent != null && agent.Definition != null ? agent.Definition.GetType().Name : "";
+            bool onAllFours = kind is "TrackerDefinition" or "ClimberDefinition";
+            string[] names = onAllFours ? new[] { "Neck", "Neck2", "Head" } : new[] { "Spine", "Chest", "Neck", "Neck2", "Head" };
+            var bones = new List<Transform>();
+            foreach (var n in names)
+                foreach (var b in all)
+                    if (b.name == n) { bones.Add(b); break; }
+            if (bones.Count < 2 || bones[^1].name != "Head") return;
+            neck = bones.ToArray();
+            savedNeck = new Quaternion[neck.Length];
+            bent = new float[neck.Length];
+            if (onAllFours)
+            {
+                reach = 0.98f;
+                return;
+            }
+            var hanging = new List<Transform>();
+            foreach (var b in all) if (b.name is "LeftUpperArm" or "RightUpperArm") hanging.Add(b);
+            arms = hanging.ToArray();
+            savedArms = new Quaternion[arms.Length];
         }
 
         /// <summary>Antes de animar: actualiza la mezcla de gateo y deja los huesos como los dejó su animación.</summary>
@@ -91,6 +125,12 @@ namespace SomethingWaits.Creatures.Core
             float dt = Time.deltaTime;
             bool crawling = agent != null && agent.IsCrawling && !agent.IsInDuct;
             crawl = Mathf.MoveTowards(crawl, crawling ? 1f : 0f, dt / CrawlBlend);
+            if (grazed)
+            {
+                for (int i = 0; i < neck.Length; i++) neck[i].localRotation = savedNeck[i];
+                for (int i = 0; i < arms.Length; i++) arms[i].localRotation = savedArms[i];
+            }
+            grazed = false;
             if (!applied) return;
             for (int i = 0; i < tops.Length; i++) tops[i].SetLocalPositionAndRotation(savedPosition[i], savedRotation[i]);
             applied = false;
@@ -132,6 +172,9 @@ namespace SomethingWaits.Creatures.Core
             LastLowered = 0f;
 
             // El gateo ya lo hace el animador de cada criatura leyendo Amount; aquí solo se aplica el aturdimiento.
+            // Comer agachada: el Cabrío ya tiene su propia animación.
+            meal = Mathf.MoveTowards(meal, agent != null && agent.State == CreatureState.Feed && !grazes ? 1f : 0f, dt / 0.8f);
+            if (meal > 0f && neck.Length > 0) Graze(Mathf.SmoothStep(0f, 1f, meal) * (1f - Mathf.SmoothStep(0f, 1f, stun)));
             if (stun <= 0f || tops.Length == 0) return;
             for (int i = 0; i < tops.Length; i++)
             {
@@ -147,13 +190,13 @@ namespace SomethingWaits.Creatures.Core
             float ws = Mathf.SmoothStep(0f, 1f, stun);
             float tNow = elapsed + seed;
             // Respingo: echa el cuerpo atrás de golpe antes de venirse abajo.
-            float flinch = elapsed < 0.35f ? Mathf.Sin(elapsed / 0.35f * Mathf.PI) * 14f : 0f;
+            float flinch = stunned && elapsed < 0.35f ? Mathf.Sin(elapsed / 0.35f * Mathf.PI) * 14f : 0f;
             float sway = Mathf.Sin(tNow * 1.3f) * collapse.Sway + Mathf.Sin(tNow * 0.47f) * collapse.Sway * 0.4f;
             float breathe = Mathf.Sin(tNow * 2.6f) * 2.2f;
-            float spasm = collapse.Spasm > 0f && Mathf.Repeat(tNow * 0.9f, 2.3f) < 0.16f ? Mathf.Sin(tNow * 70f) * 6f * collapse.Spasm : 0f;
+            float spasm = stunned && collapse.Spasm > 0f && Mathf.Repeat(tNow * 0.9f, 2.3f) < 0.16f ? Mathf.Sin(tNow * 70f) * 6f * collapse.Spasm : 0f;
             // Al rehacerse sacude la cabeza (el cuerpo entero, de lado a lado).
             float shake = left < StunOut && left > 0f ? Mathf.Sin(left * 30f) * 9f * (left / StunOut) : 0f;
-            var turn = Quaternion.AngleAxis(sway * 0.35f + shake, transform.up)
+            var turn = Quaternion.AngleAxis(sway * 0.35f * ws + shake, transform.up)
                 * Quaternion.AngleAxis((collapse.Roll + sway) * ws + spasm, transform.forward)
                 * Quaternion.AngleAxis((collapse.Tilt + breathe) * ws - flinch, transform.right);
             float drop = collapse.Drop * ws + Mathf.Sin(tNow * 2.6f) * 0.015f * ws;
@@ -181,6 +224,40 @@ namespace SomethingWaits.Creatures.Core
             foreach (var t in tops) t.position += Vector3.down * down;
             LastHeight = high - down - floor;
             LastLowered = raw - floor - LastHeight;
+        }
+
+        /// <summary>Lleva la cabeza al comedero que tiene delante, doblando cada hueso un poco y solo hacia delante o hacia atrás.</summary>
+        private void Graze(float weight)
+        {
+            for (int i = 0; i < neck.Length; i++)
+            {
+                savedNeck[i] = neck[i].localRotation;
+                bent[i] = 0f;
+            }
+            // Los brazos no siguen a la espalda: cuelgan como estaban, un poco hacia delante.
+            for (int i = 0; i < arms.Length; i++)
+            {
+                savedArms[i] = arms[i].localRotation;
+                hang[i] = arms[i].rotation;
+            }
+            grazed = true;
+            float time = Time.time + seed;
+            var head = neck[^1];
+            Vector3 side = transform.right;
+            Vector3 trough = transform.position + transform.forward * reach + Vector3.up * (0.62f + Mathf.Sin(time * 2.1f) * 0.05f);
+            for (int turn = 0; turn < 5; turn++)
+                for (int i = neck.Length - 2; i >= 0; i--)
+                {
+                    Vector3 now = Vector3.ProjectOnPlane(head.position - neck[i].position, side), want = Vector3.ProjectOnPlane(trough - neck[i].position, side);
+                    if (now.sqrMagnitude < 1e-5f || want.sqrMagnitude < 1e-5f) continue;
+                    float next = Mathf.Clamp(bent[i] + Mathf.Clamp(Vector3.SignedAngle(now, want, side), -18f, 18f), -10f, 62f);
+                    neck[i].rotation = Quaternion.AngleAxis(next - bent[i], side) * neck[i].rotation;
+                    bent[i] = next;
+                }
+            // El hocico abajo, arrancando a tirones.
+            head.rotation = Quaternion.AngleAxis(Mathf.Sin(time * 9f) * 5f + Mathf.Sin(time * 3.3f) * 6f, side) * head.rotation;
+            for (int i = 0; i < neck.Length; i++) neck[i].localRotation = Quaternion.Slerp(savedNeck[i], neck[i].localRotation, weight);
+            for (int i = 0; i < arms.Length; i++) arms[i].rotation = Quaternion.AngleAxis(-22f * weight, side) * hang[i];
         }
 
         // ---------------- Dardo y sonido ----------------

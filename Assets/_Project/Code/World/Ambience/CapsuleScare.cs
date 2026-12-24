@@ -10,7 +10,7 @@ namespace SomethingWaits.World
     [RequireComponent(typeof(NetworkObject))]
     public sealed class CapsuleScare : NetworkBehaviour
     {
-        private const float LungeSeconds = 0.09f, HoldSeconds = 0.5f, ReturnSeconds = 1.6f;
+        private const float LungeSeconds = 0.09f, HoldSeconds = 0.85f, ReturnSeconds = 1.35f, NearDistance = 7f;
 
         [SerializeField] private Transform[] figures = new Transform[0];
         [SerializeField] private GameObject[] sleeping = new GameObject[0];
@@ -27,9 +27,11 @@ namespace SomethingWaits.World
         private float stared;
         private int playing = -1;
         private float clock, baseIntensity;
-        private Vector3 restPosition;
+        private Vector3 restPosition, restLight;
         private Quaternion restRotation, facing;
         private Vector3 toViewer;
+        private AudioSource scream;
+        private bool ducked;
 
         public int Count => figures.Length;
         public Transform Figure(int index) => figures[index];
@@ -94,11 +96,48 @@ namespace SomethingWaits.World
             toViewer = Vector3.ProjectOnPlane(viewer - restPosition, Vector3.up).normalized;
             facing = Quaternion.LookRotation(-toViewer); // la figura mira hacia su -Z
             baseIntensity = lights[index].intensity;
+            restLight = lights[index].transform.position;
+            lights[index].transform.position = restPosition + toViewer * 0.36f + Vector3.up * 1.48f; // bajo la barbilla; por fuera del cristal lo blanquea entero
             SetAwake(index, true);
             if (audioSource == null) return;
             audioSource.transform.position = restPosition + Vector3.up * 1.5f;
             audioSource.PlayOneShot(ProceduralSounds.GlassThud, 1f);
+            Scream();
         }
+
+        /// <summary>Alarido agudo, con el volumen de los sustos. De cerca suena casi dentro de la cabeza y lo demás se aparta un momento.</summary>
+        private void Scream()
+        {
+            if (scream == null)
+            {
+                scream = audioSource.gameObject.AddComponent<AudioSource>();
+                scream.playOnAwake = false;
+                scream.priority = 0;
+                scream.ignoreListenerVolume = true; // no se agacha con lo demás
+                scream.rolloffMode = AudioRolloffMode.Linear;
+                scream.minDistance = 3f;
+                scream.maxDistance = 26f;
+                scream.dopplerLevel = 0f;
+            }
+            var listener = FindAnyObjectByType<AudioListener>();
+            bool near = listener != null && (listener.transform.position - audioSource.transform.position).magnitude < NearDistance;
+            scream.spatialBlend = near ? 0.35f : 1f;
+            scream.volume = AudioMix.ScareGain;
+            scream.clip = SoundFiles.Get("tubo_grito");
+            scream.Play();
+            if (!near) return;
+            ducked = true;
+            AudioMix.Duck = 0.25f;
+        }
+
+        private void Unduck()
+        {
+            if (!ducked) return;
+            ducked = false;
+            AudioMix.Duck = 1f;
+        }
+
+        private void OnDisable() => Unduck();
 
         private void SetAwake(int index, bool value)
         {
@@ -111,11 +150,16 @@ namespace SomethingWaits.World
             clock += Time.deltaTime;
             float back = Mathf.Clamp01((clock - LungeSeconds - HoldSeconds) / ReturnSeconds);
             float k = Mathf.Clamp01(clock / LungeSeconds) * (1f - Mathf.SmoothStep(0f, 1f, back));
-            if (back > 0f) SetAwake(playing, false); // se apaga la luz y, al volver, duerme como si nada
+            if (back > 0.5f) Unduck();
+            if (back > 0f && awake[playing].activeSelf) // se apaga la luz y, al volver, duerme como si nada
+            {
+                SetAwake(playing, false);
+                lights[playing].transform.position = restLight;
+            }
             var figure = figures[playing];
             Vector3 tremble = back <= 0f ? new Vector3(Mathf.Sin(clock * 91f), 0f, Mathf.Sin(clock * 77f)) * 0.008f : Vector3.zero;
             figure.SetPositionAndRotation(restPosition + toViewer * (lunge * k) + tremble * k, Quaternion.Slerp(restRotation, facing, k));
-            lights[playing].intensity = baseIntensity * (back >= 1f ? 1f : clock < LungeSeconds + HoldSeconds ? (Mathf.Sin(clock * 70f) > 0f ? 3f : 0.15f) : Mathf.Lerp(0.15f, 1f, back));
+            lights[playing].intensity = baseIntensity * (back >= 1f ? 1f : clock < LungeSeconds + HoldSeconds ? (AccessibilityPreferences.ReduceFlicker || Mathf.Sin(clock * 70f) > 0f ? 1.7f : 0.15f) : Mathf.Lerp(0.15f, 1f, back));
             if (back >= 1f) playing = -1;
         }
     }
