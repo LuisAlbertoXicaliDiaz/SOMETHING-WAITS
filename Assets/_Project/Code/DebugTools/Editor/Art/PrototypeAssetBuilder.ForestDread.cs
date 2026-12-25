@@ -46,7 +46,7 @@ namespace SomethingWaits.DebugTools.Editor
             LowMist();
 
             var dread = new GameObject("Inquietud").AddComponent<ForestDread>();
-            SetRef(dread, "figure", WatcherFigure(dread.transform.parent));
+            SetRef(dread, "figure", WatcherFigure());
             SetRef(dread, "eyes", WatcherEyes());
         }
 
@@ -243,22 +243,8 @@ namespace SomethingWaits.DebugTools.Editor
             return (mesh, materials);
         }
 
-        /// <summary>Alguien demasiado alto, con los brazos hasta las rodillas y la cabeza torcida. Se asoma y se esconde: no da tiempo a verle la cara, que no tiene.</summary>
-        private static Transform WatcherFigure(Transform parent)
-        {
-            var m = new PropMesh();
-            var body = Union(0.06f, Ellipsoid(V(0f, 1.42f, 0f), V(0.17f, 0.30f, 0.11f)), Ellipsoid(V(0f, 1.05f, 0f), V(0.12f, 0.17f, 0.09f)), Limb(V(0f, 1.68f, 0.01f), V(0.05f, 1.90f, 0.05f), 0.055f, 0.045f));
-            body = Union(0.02f, body, Turned(V(0.10f, 2.02f, 0.06f), V(0.085f, 0.135f, 0.10f), Quaternion.Euler(0f, 0f, -34f)));
-            foreach (float s in new[] { -1f, 1f })
-                body = Union(0.03f, body, Limb(V(s * 0.17f, 1.62f, 0f), V(s * 0.27f, 1.12f, 0.02f), 0.050f, 0.034f), Limb(V(s * 0.27f, 1.12f, 0.02f), V(s * 0.25f, 0.58f, 0.10f), 0.034f, 0.026f),
-                    Limb(V(s * 0.25f, 0.58f, 0.10f), V(s * 0.24f, 0.36f, 0.13f), 0.022f, 0.008f), Limb(V(s * 0.26f, 0.58f, 0.10f), V(s * 0.31f, 0.38f, 0.12f), 0.018f, 0.007f),
-                    Limb(V(s * 0.09f, 0.98f, 0f), V(s * 0.12f, 0.50f, 0.03f), 0.072f, 0.045f), Limb(V(s * 0.12f, 0.50f, 0.03f), V(s * 0.11f, 0.02f, 0f), 0.045f, 0.034f));
-            m.Sculpt(M.Silhouette, body, Box(V(-0.42f, -0.06f, -0.20f), V(0.42f, 2.24f, 0.26f)), 0.026f);
-            var go = m.Build("Silueta", labDynamic, labMeshes, isStatic: false);
-            foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
-            go.SetActive(false);
-            return go.transform;
-        }
+        /// <summary>Alguien demasiado alto y demasiado flaco, con el pelo mojado por la cara y sin ojos. Se asoma y se esconde: no da tiempo a verlo bien.</summary>
+        private static Transform WatcherFigure() => BakedProps.Watcher(labDynamic, labMeshes);
 
         private static Transform WatcherEyes()
         {

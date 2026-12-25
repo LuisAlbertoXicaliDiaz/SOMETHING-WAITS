@@ -97,6 +97,18 @@ MonoBehaviour:
     Cooldown: 25
     Uses: 4
     ExtraBatteries: 0
+  - Name: "Vig\xEDa forestal"
+    Traits:
+      Speed: 1
+      StaminaDrain: 0.8
+      StaminaRecovery: 1
+      StepNoise: 1
+      ReviveTime: 1
+      GeneratorTime: 1.25
+      GeneratorNoise: 1
+    Cooldown: 50
+    Uses: 0
+    ExtraBatteries: 0
   RechargeRadius: 6
   RechargeAmount: 0.3
   HealRadius: 4

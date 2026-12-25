@@ -30,7 +30,7 @@ def head(skin, eyes, brows, J):
         cheek = ez - 0.052 - 0.020 * bell(ax, 0.036, 0.018) + 0.032 * smooth(-0.05, 0.0, y) + w           # borde alto de la barba
         jaw = smooth(cheek + 0.003, cheek - 0.004, z) * smooth(-0.006, 0.006, z + w - (1.521 + 0.46 * np.maximum(y - ey - 0.02, 0))) * smooth(0.010, 0.0, y) * smooth(0.018, 0.026, ax + 3 * np.maximum(0, (ez - 0.082) - z) + 0.2 * np.maximum(0, y - ey - 0.02))
         mous = bell(z, ez - 0.0615 - 0.10 * ax, 0.0068) * smooth(0.033, 0.026, ax) * smooth(ey + 0.03, ey + 0.01, y) * (z < ez - 0.053)
-        sm = (g['face'] or {}).get('smile', 0); lips = np.exp(-((ax / (0.026 + 0.0028 * sm)) ** 4)) * bell(z, ez - 0.0745 + 0.0036 * sm * cuerpo.smile_curve(ax) + 0.0055 * bool(sm), (0.0068 + 0.0010 * bool(sm)) * (1 - 0.45 * bool(sm) * np.clip(ax / 0.027, 0, 1) ** 2)) * (y < ey + 0.01)
+        sm = (g['face'] or {}).get('smile', 0); lips = np.exp(-((ax / (0.026 + 0.0028 * sm)) ** 4)) * bell(z, ez - 0.0745 + g.get('lipz', 0) + 0.0036 * sm * cuerpo.smile_curve(ax) + 0.0055 * bool(sm), (0.0068 + 0.6 * g.get('lipz', 0) + 0.0010 * bool(sm)) * (1 - 0.45 * bool(sm) * np.clip(ax / 0.027, 0, 1) ** 2)) * (y < ey + 0.01)
         beard = np.clip(np.maximum(jaw, mous) * (1 - lips), 0, 1)
         hair = smooth(-0.020, -0.012, y + w - 0.6 * np.maximum(0, z - ez - 0.02)) * smooth(1.572, 1.584, z + w - 0.035 * smooth(0.04, 0.0, y))
         if g['beard'] != 'barba': beard = beard * 0
@@ -49,6 +49,8 @@ def head(skin, eyes, brows, J):
     C = mix(C, rgb(118, 80, 72), 0.55 * ball(np.c_[ax, y, z], (ex, ey - 0.01, ez - 0.013), (0.018, 0.02, 0.0065)) + 0.35 * ball(np.c_[ax, y, z], (ex - 0.016, ey, ez), (0.006, 0.02, 0.008)))
     if g.get('makeup'):                                                             # párpado y línea de pestañas, muy discretos
         A = np.c_[ax, y, z]; C = mix(C, skinc * [0.62, 0.50, 0.46], 0.55 * ball(A, (ex + 0.002, ey, ez + 0.0095), (0.017, 0.03, 0.0055))); C = mix(C, skinc * ([1.0, 0.72, 0.66] if g.get('fine') else [1.0, 0.66, 0.60]), (0.24 if g.get('fine') else 0.40) * ball(A, (0.050, ey + 0.005, ez - 0.034), (0.017, 0.03, 0.014)))
+    if g.get('freckles'):                                                           # pecas sobre la nariz y los pómulos
+        zone = ball(np.c_[ax, y, z], (0.020, ey - 0.012, ez - 0.030), (0.036, 0.040, 0.015)); C = mix(C, skinc * [0.62, 0.42, 0.34], g['freckles'] * zone * smooth(0.42, 0.56, noise(P, 520, 63)))
     stub = smooth(ez - 0.04, ez - 0.06, z) * smooth(0.01, -0.01, y) * smooth(-0.006, 0.012, z - (1.514 + 0.46 * np.maximum(y - ey - 0.02, 0))) * (1 - lips); C = mix(C, rgb(112, 92, 84), g['stubble'] * stub)
     if g.get('fine'): hairc = hairc * 0.72
     grey = np.clip(0.35 + 0.55 * noise(P * [1, 1, 0.3], 300, 77) + 0.45 * bell(ax, 0.018, 0.014) * (z < ez - 0.08) + 0.25 * (y > -0.02), 0, 1)
@@ -152,13 +154,13 @@ def lashes(E, fy, fz_):
     """Pestañas finas, una a una, y una línea muy delgada en el borde del párpado."""
     R = np.random.default_rng(6); a, b = E[0, 0], E[-1, 0]; S, V, F = [], [], []; at = lambda x: np.array([x, np.polyval(fy, x), np.polyval(fz_, x)])
     for sg in (1, -1):
-        L_ = np.array([at(x) for x in np.linspace(a, b, 24)]) + [0, -0.0005, 0.0003]; L_[:, 0] *= sg; S.append((L_, 0.00065 * (0.35 + 0.65 * np.sin(np.linspace(0.15, 2.9, 24))), np.tile([0, -0.8, 0.6], (24, 1)), 1.0))
+        L_ = np.array([at(x) for x in np.linspace(a, b, 24)]) + [0, -0.0005, 0.0003]; L_[:, 0] *= sg; S.append((L_, 0.00065 * LOOK.get('lash', 1) ** 1.8 * (0.35 + 0.65 * np.sin(np.linspace(0.15, 2.9, 24))), np.tile([0, -0.8, 0.6], (24, 1)), 1.0))
         for u in np.sort(R.random(72)):
-            x = a + u * (b - a); p = at(x) + [0, -0.0004, 0.0001]; ln = (0.0036 + 0.0032 * smooth(0.1, 0.85, np.array([u]))[0]) * R.uniform(0.75, 1.1); fan = -0.25 + 0.85 * u + R.normal(0, 0.10); q = np.linspace(0, 1, 6)
-            Q = p + np.stack([fan * ln * q, -ln * 0.85 * q, ln * (0.02 * q + 0.62 * q ** 2)], 1); Q[:, 0] *= sg; S.append((Q, 0.00020 * np.array([1, 1, 0.9, 0.7, 0.45, 0.1]), np.tile([0, -0.5, 0.85], (6, 1)), 1.0))
+            x = a + u * (b - a); p = at(x) + [0, -0.0004, 0.0001]; ln = LOOK.get('lash', 1) * (0.0036 + 0.0032 * smooth(0.1, 0.85, np.array([u]))[0]) * R.uniform(0.75, 1.1); fan = -0.25 + 0.85 * u + R.normal(0, 0.10); q = np.linspace(0, 1, 6)
+            Q = p + np.stack([fan * ln * q, -ln * 0.85 * q, ln * (0.02 * q + 0.62 * q ** 2)], 1); Q[:, 0] *= sg; S.append((Q, 0.00020 * LOOK.get('lash', 1) * np.array([1, 1, 0.9, 0.7, 0.45, 0.1]), np.tile([0, -0.5, 0.85], (6, 1)), 1.0))
         o0 = len(V)
         for x in np.linspace(a, b, 9):
-            u = (x - a) / (b - a); ln = 0.0034 + 0.0030 * u
+            u = (x - a) / (b - a); ln = LOOK.get('lash', 1) * (0.0034 + 0.0030 * u)
             for q in (0, 0.55, 1.0): p = at(x) + np.array([(-0.25 + 0.85 * u) * ln * q, -0.0004 - ln * 0.85 * q, ln * 0.62 * q * q]); V.append((p[0] * sg, p[1], p[2]))
         F += [(o0 + 3 * i + j, o0 + 3 * i + 3 + j, o0 + 3 * i + 4 + j, o0 + 3 * i + 1 + j)[::sg] for i in range(8) for j in (0, 1)]
     add("Pestanas", strands_mesh("ps", S, rgb(34, 24, 20), 0.8), mesh("pl", V, F), "Cabeza"); rigid(PART("Pestanas")[2], "SW_Head")

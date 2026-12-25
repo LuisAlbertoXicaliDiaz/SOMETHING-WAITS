@@ -128,7 +128,7 @@ namespace SomethingWaits.DebugTools.Editor
         {
             public readonly Mesh Mesh, Far;
             public readonly Material[] Materials, FarMaterials;
-            /// <summary>Radio y alto del tronco sólido (0: se atraviesa; menos de 0: roca).</summary>
+            /// <summary>Radio y alto del tronco sólido (0: abeto joven, sin tronco a la vista; menos de 0: roca).</summary>
             public readonly float Radius, Height;
             public Species((Mesh mesh, Material[] materials, float radius, float height) near, (Mesh mesh, Material[] materials, float, float) far)
             {
@@ -206,7 +206,11 @@ namespace SomethingWaits.DebugTools.Editor
             var group = go.AddComponent<LODGroup>();
             // Un pino pasa a la versión lejana hacia los 20 m y un abeto hacia los 14, cuando la niebla ya se come el detalle.
             float size = Mathf.Max(s.Mesh.bounds.size.x, Mathf.Max(s.Mesh.bounds.size.y, s.Mesh.bounds.size.z));
-            group.SetLODs(new[] { new LOD(Mathf.Clamp(0.2f + size * 0.05f, 0.2f, 0.95f), new Renderer[] { near }), new LOD(0.012f, new Renderer[] { far }) });
+            // Una se funde en la otra a lo largo de varios metros: antes cambiaba de golpe y se notaba al acercarse (usuario, 2026-12-24).
+            float last = Mathf.Clamp(0.2f + size * 0.05f, 0.2f, 0.95f) * 0.78f, first = Mathf.Min(0.98f, last * 1.4f);
+            group.fadeMode = LODFadeMode.CrossFade;
+            group.animateCrossFading = false;
+            group.SetLODs(new[] { new LOD(last, new Renderer[] { near }) { fadeTransitionWidth = (first - last) / (1f - last) }, new LOD(0.012f, new Renderer[] { far }) { fadeTransitionWidth = 0f } });
             group.RecalculateBounds();
             if (!solid) return go;
             if (s.Radius > 0f)
@@ -215,6 +219,14 @@ namespace SomethingWaits.DebugTools.Editor
                 c.radius = s.Radius;
                 c.height = s.Height + s.Radius * 2f;
                 c.center = Vector3.up * (s.Height * 0.5f);
+            }
+            else if (s.Radius == 0f)
+            {
+                // Abeto joven: no se atraviesa (usuario, 2026-12-24). El grueso de las ramas, no solo el tallo.
+                var c = go.AddComponent<CapsuleCollider>();
+                c.radius = 0.34f;
+                c.height = s.Mesh.bounds.max.y;
+                c.center = Vector3.up * (c.height * 0.5f);
             }
             else if (s.Radius < 0f)
             {
@@ -235,7 +247,7 @@ namespace SomethingWaits.DebugTools.Editor
             float ravine = RectDistance(Rect.MinMaxRect(-25.5f, 38f, -16.5f, 62f), x, z);
             float shore = (LakeRatio(x, z) - 1f) * 14f;
             float pier = RectDistance(Rect.MinMaxRect(-9f, 25f, -2f, 38f), x, z);
-            return Mathf.Min(Mathf.Min(SiteDistance(x, z) - 0.9f, Mathf.Min(camp, mast)), Mathf.Min(Mathf.Min(gate, ravine), Mathf.Min(shore, pier)));
+            return Mathf.Min(Mathf.Min(Mathf.Min(SiteDistance(x, z), TowerDistance(x, z)) - 0.9f, Mathf.Min(camp, mast)), Mathf.Min(Mathf.Min(gate, ravine), Mathf.Min(shore, pier)));
         }
 
         private static Species[] escapePines;
@@ -276,6 +288,7 @@ namespace SomethingWaits.DebugTools.Editor
                 .Concat(ForestSpecimens.Where(s => s.y != null).Select(s => (at: new Vector2(s.x, s.z), r: 3.2f)))
                 .Concat(new (Vector2 at, float r)[] { (new Vector2(-19.5f, 27.5f), 5.5f), (new Vector2(38f, 21f), 5.5f), (new Vector2(0f, -12f), 5.5f), (new Vector2(17f, -22f), 5f) })
                 .Concat(ErrandSpots().Select(p => (at: p, r: 2.6f)))
+                .Concat(ForestContainers().Where(c => c.Outside).Select(c => (at: new Vector2(c.Hint.x, c.Hint.z), r: 1.9f)))
                 .Concat(DreadSpots()).ToArray();
             bool Opening(float x, float z, float margin) => open.Any(o => (o.at - new Vector2(x, z)).sqrMagnitude < (o.r + margin) * (o.r + margin));
 
@@ -294,6 +307,7 @@ namespace SomethingWaits.DebugTools.Editor
                 if (Mathf.Abs(over) < 0.7f || over > 16f) continue;
                 float clear = ClearOf(x, z, out float trail);
                 if (clear < 1.5f || trail < 1.15f || over <= 0f && Opening(x, z, 0f)) continue;
+                if ((new Vector2(x, z) - new Vector2(TowerAt.x, TowerAt.z)).sqrMagnitude < 110f) continue; // que las ramas no tapen lo que se ve desde la torre
                 // Rodales y claros: la distancia entre troncos cambia por zonas.
                 float dense = Mathf.PerlinNoise(x * 0.075f + 3f, z * 0.075f + 51f);
                 float gap = over > 0f ? 2.2f : Mathf.Lerp(4.3f, 2.3f, Smooth(0.25f, 0.65f, dense));
@@ -313,12 +327,12 @@ namespace SomethingWaits.DebugTools.Editor
             {
                 float x = R(f.x0 + 0.8f, f.x1 - 0.8f), z = R(f.z0 + 0.8f, f.z1 - 0.8f);
                 float clear = ClearOf(x, z, out float trail);
-                if (clear < 1.5f || trail < 1.0f || Opening(x, z, 0.4f)) continue;
+                if (clear < 1.5f || trail < 1.3f || Opening(x, z, 0.4f)) continue;
                 if (Mathf.PerlinNoise(x * 0.13f + 60f, z * 0.13f + 8f) < 0.46f) continue; // en manchas: tapan la vista a trozos
                 var at = new Vector2(x, z);
-                if (!Free(at, 1.25f)) continue;
+                if (!Free(at, 1.75f)) continue; // son sólidos: entre uno y otro se tiene que caber
                 Take(at);
-                Grow(small, young[rng.Next(young.Length)], new Vector3(x, GroundHeight(x, z) - 0.03f, z), R(0f, 360f), R(0.75f, 1.2f), solid: false);
+                Grow(small, young[rng.Next(young.Length)], new Vector3(x, GroundHeight(x, z) - 0.03f, z), R(0f, 360f), R(0.75f, 1.2f));
                 firs++;
             }
             for (int i = 0, n = 0; i < 4000 && n < 74; i++)
@@ -328,7 +342,7 @@ namespace SomethingWaits.DebugTools.Editor
                 bool shore = Mathf.Abs(LakeRatio(x, z) - 1.02f) < 0.05f && SiteDistance(x, z) > 2f && !(x > -9f && x < -2f);
                 if (!shore && (clear < 0.8f || trail < 0.8f) || trail < 0.5f || Opening(x, z, 0f)) continue;
                 var at = new Vector2(x, z);
-                if (!Free(at, 1.5f)) continue;
+                if (!Free(at, 1.5f) || (at - new Vector2(-11.6f, 24.6f)).sqrMagnitude < 6.8f) continue; // la barca volcada, a la vista
                 Take(at);
                 bool stump = !shore && n % 3 == 0;
                 Grow(small, stump ? stumps[rng.Next(stumps.Length)] : rocks[rng.Next(rocks.Length)], new Vector3(x, GroundHeight(x, z) - 0.04f, z), R(0f, 360f), stump ? 1f : R(0.35f, 1.15f));
@@ -392,6 +406,7 @@ namespace SomethingWaits.DebugTools.Editor
             parent.SetParent(forestNature, false);
             const float cell = 14f;
             int total = 0;
+            var bare = ForestContainers().Where(c => c.Outside).Select(c => (at: new Vector2(c.Hint.x, c.Hint.z), r: 0.85f)).Concat(SignalFires.Select(s => (at: new Vector2(s.x, s.z), r: 1.15f))).ToArray(); // nada de hierba dentro de una hielera
             for (float x0 = -50f; x0 < 50f; x0 += cell)
                 for (float z0 = -50f; z0 < 48f; z0 += cell)
                 {
@@ -402,6 +417,7 @@ namespace SomethingWaits.DebugTools.Editor
                         float site = SiteDistance(x, z), trail = TrailDistance(x, z, out bool slab), lake = LakeRatio(x, z);
                         if (site < 0.22f || lake < 0.96f || BunkerMouth(x, z) < 0.1f || trail < (slab ? -1.5f : -0.1f)) continue;
                         if (x > -5f && x < 5f && z < -33f && z > -46f && trail < 1f) continue;
+                        if (bare.Any(b => (b.at - new Vector2(x, z)).sqrMagnitude < b.r * b.r)) continue;
                         float patch = Mathf.PerlinNoise(x * 0.16f + 81f, z * 0.16f + 14f);
                         bool reed = lake < 1.10f, edge = trail < 1.3f || site < 1f;
                         if (!reed && patch < (edge ? 0.42f : 0.36f)) continue;

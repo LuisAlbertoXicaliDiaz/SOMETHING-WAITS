@@ -11,7 +11,7 @@ namespace SomethingWaits.Roles
     {
         private static readonly string[] Abilities =
         {
-            "Recarga de emergencia", "Primeros auxilios", "Analizar rastros", "Pasos callados", "Llamada de posición", "Suministros", "Farol de sendero",
+            "Recarga de emergencia", "Primeros auxilios", "Analizar rastros", "Pasos callados", "Llamada de posición", "Suministros", "Farol de sendero", "Ojo de venado",
         };
 
         public static string Ability(PlayerLook look) => Abilities[Mathf.Clamp((int)look, 0, Abilities.Length - 1)];
@@ -25,6 +25,7 @@ namespace SomethingWaits.Roles
             PlayerLook.Explorador => "Tus pasos casi no se oyen, ni corriendo.",
             PlayerLook.Comunicador => "Todo el equipo ve la silueta de cada compañero a través de las paredes.",
             PlayerLook.Guardabosques => "Dejas en el suelo un farol encendido. Alumbra toda la partida y el equipo lo distingue desde lejos.",
+            PlayerLook.Vigia => "Das un chiflido y se levanta una luz roja sobre todo lo que se mueve: el equipo entero la ve a través de paredes y niebla, y la sigue mientras dura. No se distingue qué es.",
             _ => "Dejas en el suelo una batería para quien la necesite.",
         };
 
@@ -36,6 +37,7 @@ namespace SomethingWaits.Roles
             PlayerLook.Explorador => "recuperas el aliento mucho antes.",
             PlayerLook.Comunicador => $"sabes dónde están los compañeros a menos de {s.SenseTeamRadius:0} m.",
             PlayerLook.Guardabosques => "pisas con cuidado: tus pasos se oyen menos.",
+            PlayerLook.Vigia => "estás acostumbrada a subir montes: correr te cansa menos.",
             _ => "bajas con una batería de más.",
         };
 
@@ -47,6 +49,7 @@ namespace SomethingWaits.Roles
             PlayerLook.Explorador => "bajas sin batería de repuesto.",
             PlayerLook.Comunicador => "la radio gasta batería de tu linterna.",
             PlayerLook.Guardabosques => "los años pesan: correr te cansa antes.",
+            PlayerLook.Vigia => "las máquinas no son lo tuyo: los generadores te llevan más tiempo.",
             _ => "con todos los huecos llenos vas más despacio.",
         };
 
@@ -54,8 +57,8 @@ namespace SomethingWaits.Roles
         public static (AbilityFact Fact, string Value)[] Facts(PlayerLook look, RoleSettings s)
         {
             var list = new System.Collections.Generic.List<(AbilityFact, string)>(4);
-            float reach = look switch { PlayerLook.Tecnico => s.RechargeRadius, PlayerLook.Medico => s.HealRadius, PlayerLook.Investigador => s.TrailRadius, _ => 0f };
-            float lasts = look switch { PlayerLook.Explorador => s.QuietSeconds, PlayerLook.Comunicador => s.CallSeconds, PlayerLook.Investigador => s.TrailSeconds, _ => 0f };
+            float reach = look switch { PlayerLook.Tecnico => s.RechargeRadius, PlayerLook.Medico => s.HealRadius, PlayerLook.Investigador => s.TrailRadius, PlayerLook.Vigia => s.LookoutRadius, _ => 0f };
+            float lasts = look switch { PlayerLook.Explorador => s.QuietSeconds, PlayerLook.Comunicador => s.CallSeconds, PlayerLook.Investigador => s.TrailSeconds, PlayerLook.Vigia => s.LookoutSeconds, _ => 0f };
             var role = s.Of(look);
             if (reach > 0f) list.Add((AbilityFact.Reach, $"{reach:0} m"));
             if (lasts > 0f) list.Add((AbilityFact.Lasts, $"{lasts:0} s"));
@@ -80,6 +83,7 @@ namespace SomethingWaits.Roles
             PlayerLook.Explorador => $"Durante {s.QuietSeconds:0} s sus pasos casi no se oyen, ni corriendo.",
             PlayerLook.Comunicador => $"Durante {s.CallSeconds:0} s todo el equipo ve la silueta de cada compañero a través de las paredes.",
             PlayerLook.Guardabosques => $"Deja en el suelo un farol encendido que alumbra toda la partida y que el equipo distingue desde lejos. {s.Of(look).Uses} por partida.",
+            PlayerLook.Vigia => $"Da un chiflido y, durante {s.LookoutSeconds:0} s, todo el equipo ve una luz roja sobre lo que se mueve a menos de {s.LookoutRadius:0} m, a través de paredes y niebla. No dice qué es.",
             _ => $"Deja en el suelo una batería para quien la necesite. {s.Of(look).Uses} por partida.",
         };
 
@@ -94,6 +98,7 @@ namespace SomethingWaits.Roles
                 PlayerLook.Explorador => "Recupera el aliento mucho antes.",
                 PlayerLook.Comunicador => $"Siempre sabe dónde están los compañeros a menos de {s.SenseTeamRadius:0} m.",
                 PlayerLook.Guardabosques => "Pisa con cuidado: sus pasos se oyen menos.",
+                PlayerLook.Vigia => "Acostumbrada a subir montes: correr la cansa menos.",
                 _ => "Baja con una batería de más.",
             };
         }
@@ -106,6 +111,7 @@ namespace SomethingWaits.Roles
             PlayerLook.Explorador => "Viaja ligero: baja sin batería de repuesto.",
             PlayerLook.Comunicador => "La radio gasta batería de su linterna.",
             PlayerLook.Guardabosques => "Los años pesan: correr lo cansa antes.",
+            PlayerLook.Vigia => "Las máquinas no son lo suyo: tarda más en encender un generador.",
             _ => "Con todos los huecos llenos va más despacio.",
         };
     }

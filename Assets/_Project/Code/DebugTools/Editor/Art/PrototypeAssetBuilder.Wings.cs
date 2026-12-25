@@ -338,8 +338,9 @@ namespace SomethingWaits.DebugTools.Editor
         {
             var root = Interactive("Escondite_" + name, position, yaw, out var audio);
             var m = new PropMesh();
-            if (kind == HidingKind.Locker) P.HideLocker(m);
-            else if (kind == HidingKind.Bin) P.HideBin(m);
+            bool wood = name.StartsWith("Bosque_Torre"); // los de la torre, de tablas
+            if (kind == HidingKind.Locker) P.HideLocker(m, wood);
+            else if (kind == HidingKind.Bin) P.HideBin(m, wood);
             else P.Cot(m, name[name.Length - 1] * 3);
             m.Fill(root, labMeshes);
             Transform lid = null;
@@ -350,8 +351,8 @@ namespace SomethingWaits.DebugTools.Editor
                 lid.localPosition = kind == HidingKind.Locker ? V(-0.40f, 0f, -0.338f) : V(0f, 0.97f, 0.42f);
                 lid.localRotation = kind == HidingKind.Locker ? Quaternion.identity : Quaternion.Euler(12f, 0f, 0f);
                 var leaf = new PropMesh();
-                if (kind == HidingKind.Locker) P.HideLockerDoor(leaf);
-                else P.HideBinLid(leaf);
+                if (kind == HidingKind.Locker) P.HideLockerDoor(leaf, wood);
+                else P.HideBinLid(leaf, wood);
                 leaf.Fill(lid.gameObject, labMeshes);
             }
             var view = new GameObject("Vista").transform;
@@ -364,6 +365,7 @@ namespace SomethingWaits.DebugTools.Editor
             var spot = root.AddComponent<HidingSpot>();
             SetRef(spot, "audioSource", audio);
             SetProperty(spot, "kind", p => p.enumValueIndex = (int)kind);
+            if (wood && kind != HidingKind.Bed) SetString(spot, "place", kind == HidingKind.Locker ? "el ropero" : "la leñera");
             SetRef(spot, "view", view);
             SetRef(spot, "exit", exit);
             if (lid != null) SetRef(spot, "lid", lid);

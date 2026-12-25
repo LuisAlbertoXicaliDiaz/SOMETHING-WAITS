@@ -18,6 +18,7 @@
 | **Explorador** (Damián) | Pasos callados: 10 s con el 15 % del ruido, también corriendo | 50 s | Recupera el aliento un 60 % más rápido | Baja sin batería de repuesto |
 | **Comunicadora** (Valeria) | Llamada de posición: 12 s en los que todo el equipo ve la silueta de cada uno a través de las paredes. A solas: a cuántos metros está el generador parado más cercano (en el bosque, la muestra del 07 más cercana) | 45 s | Siempre ve a los compañeros a menos de 25 m | Gasta un 8 % de su linterna |
 | **Guardabosques** (Andrés), *cifras de Claude, sin confirmar* | Farol de sendero: deja un farol encendido en el suelo, 4 por partida. No se apaga y se ve de lejos | 25 s | Sus pasos hacen un 20 % menos de ruido | Se cansa un 15 % antes |
+| **Vigía forestal** (Vanesa), *cifras de Claude, sin confirmar* | Ojo de venado (la semilla que se lleva contra el mal de ojo): un chiflido, la niebla se abre y durante 9 s **todo el equipo** ve una columna de luz roja donde se mueve cada cosa, hasta 60 m, con los metros que faltan. No dice qué es | 50 s | Correr la cansa un 20 % menos | Arranca los generadores un 25 % más despacio |
 | **Logística** (Mateo) | Suministros: deja una batería en el suelo, 2 por partida | 60 s | Baja con una batería de más | Con los huecos llenos va un 8 % más despacio |
 
 La historia de cada personaje («Leer historia», en la sala previa) está en `CharacterStories.cs`. Textos provisionales.

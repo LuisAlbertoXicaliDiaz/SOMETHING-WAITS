@@ -6,8 +6,9 @@ namespace SomethingWaits.DebugTools.Editor
     /// <summary>Materiales del mapa del bosque (texturas de Tools/generate-forest-textures.py).</summary>
     internal static partial class LabMaterials
     {
-        public static Material ForestGround, NightSky, Bark, BarkDead, Logs, Boards, BoardsDark, Shingle, Pine, PineYoung, ForestFern, FogBank, Grass, ChainLink, Lake, Rock, MossRoof, Canvas, WindowGlow, Ember, Charred, Flame, CampSmoke, CampSpark, Silhouette, EyeShine, OldBone, DryMeat, PigLeather;
+        public static Material ForestGround, NightSky, Bark, BarkDead, Logs, Boards, BoardsDark, Shingle, Pine, PineYoung, ForestFern, FogBank, RainDrops, Grass, ChainLink, Lake, Rock, MossRoof, Canvas, WindowGlow, Ember, Charred, Flame, CampSmoke, CampSpark, Silhouette, EyeShine, OldBone, DryMeat, PigLeather;
 
+        public static Material FogSea, SignalSmoke;
         public static readonly Color ForestFog = new(0.285f, 0.314f, 0.338f);
         /// <summary>Hacia dónde está la luna: la luz direccional y el disco del cielo usan la misma.</summary>
         public static readonly Vector3 MoonDirection = new Vector3(-0.42f, 0.60f, 0.50f).normalized;
@@ -59,6 +60,9 @@ namespace SomethingWaits.DebugTools.Editor
             Flame = Asset("Flame", "SomethingWaits/Campfire");
             CampSmoke = Asset("CampSmoke", "SomethingWaits/CampSmoke");
             FogBank = Asset("FogBank", "SomethingWaits/FogBank");
+            FogSea = Asset("MarDeNiebla", "SomethingWaits/FogSea");
+            SignalSmoke = Asset("HumoSenal", "SomethingWaits/SignalSmoke");
+            RainDrops = Asset("LluviaBosque", "SomethingWaits/ForestRain");
             CampSpark = Asset("CampSpark", "SomethingWaits/CampSmoke");
             CampSpark.SetFloat("_Spark", 1f);
             CampSpark.SetFloat("_Strength", 3.2f);

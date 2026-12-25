@@ -22,6 +22,8 @@ namespace SomethingWaits.UI
             public readonly Vector2 Photo, Cell;
             /// <summary>Alto de los dos letreros de cada ficha juntos: el jugador, encima de la foto; el personaje, debajo.</summary>
             public readonly float NameHeight;
+            /// <summary>Alto del oficio, en su propio renglón bajo el nombre: en uno solo, los de fichas vecinas se juntaban (usuario, 2026-12-24).</summary>
+            public readonly float JobHeight;
             /// <summary>Alto de «Leer historia», bajo el nombre del personaje.</summary>
             public readonly float StoryHeight;
             private readonly float lift;
@@ -45,8 +47,9 @@ namespace SomethingWaits.UI
                 Grid = new Rect(Sheet.x + padX, top, inner, bottom - top);
                 Cell = new Vector2(inner / Columns, Grid.height / Rows);
                 NameHeight = 46f * ts;
+                JobHeight = 18f * ts;
                 StoryHeight = 20f * ts;
-                float ph = Mathf.Min((Cell.y - NameHeight - StoryHeight - 22f * scale) / 1.07f, Cell.x * 0.86f * 1.25f);
+                float ph = Mathf.Min((Cell.y - NameHeight - JobHeight - StoryHeight - 22f * scale) / 1.07f, Cell.x * 0.86f * 1.25f);
                 Photo = new Vector2(ph / 1.25f, ph);
                 lift = NameHeight * 0.5f + Photo.x * 0.035f + 7f * scale;
             }
@@ -65,7 +68,7 @@ namespace SomethingWaits.UI
             public Rect StoryAt(int i)
             {
                 var r = PhotoAt(i);
-                return new Rect(r.x, Mathf.Round(r.yMax + Photo.x * 0.035f + 2f + NameHeight * 0.5f), r.width, StoryHeight);
+                return new Rect(r.x, Mathf.Round(r.yMax + Photo.x * 0.035f + 2f + NameHeight * 0.5f + JobHeight), r.width, StoryHeight);
             }
 
             /// <summary>Con una historia abierta: elegir, pasar de ficha y volver, en la columna izquierda.</summary>
@@ -82,7 +85,7 @@ namespace SomethingWaits.UI
         private static readonly PlayerAppearance[] owners = new PlayerAppearance[PlayerAppearance.Count];
         private static readonly float[] stampAge = new float[PlayerAppearance.Count];
         private static readonly float[] glow = new float[PlayerAppearance.Count];
-        private static readonly string[] names = new string[PlayerAppearance.Count];
+        private static readonly string[] names = new string[PlayerAppearance.Count], jobs = new string[PlayerAppearance.Count];
         private static float opened;
         private static int reading = -1; // historia abierta, o -1
         private static float readingSince;
@@ -149,7 +152,7 @@ namespace SomethingWaits.UI
                 var owner = owners[i];
                 bool isMine = owner != null && owner == mine, free = owner == null;
                 var r = at.PhotoAt(i);
-                var hit = new Rect(r.x, at.OwnerAt(i).y, r.width, r.yMax + at.NameHeight * 0.5f - at.OwnerAt(i).y);
+                var hit = new Rect(r.x, at.OwnerAt(i).y, r.width, r.yMax + at.NameHeight * 0.5f + at.JobHeight - at.OwnerAt(i).y);
                 bool clicked = HudSkin.MenuTile(hit, free || isMine, out bool lit);
                 if (clicked && free && mine != null)
                 {
@@ -173,11 +176,14 @@ namespace SomethingWaits.UI
                 else if (lit)
                     HudSkin.Border(new Rect(r.x - edge, r.y - edge, r.width + edge * 2f, r.height + edge * 2f), Mathf.Max(2f, HudSkin.S(2f)), new Color(CaseFile.Ink.r, CaseFile.Ink.g, CaseFile.Ink.b, 0.8f * k));
 
-                float row = at.NameHeight * 0.5f, x = at.CellX(i), y = r.yMax + edge + HudSkin.S(2f);
-                names[i] ??= $"{PlayerAppearance.PersonOf(look)}, {PlayerAppearance.NameOf(look).ToLowerInvariant()}";
-                CaseFile.Write(new Rect(x + HudSkin.S(7f), y, at.Cell.x - HudSkin.S(14f), row), names[i], 18f, free || isMine ? CaseFile.Ink : CaseFile.InkSoft, k, TextAnchor.MiddleCenter, HudSkin.Weight.Display);
+                // Nombre y oficio, uno debajo del otro y con aire a los lados: dos fichas seguidas nunca se leen como una.
+                float row = at.NameHeight * 0.5f, side = HudSkin.S(16f), x = at.CellX(i) + side, wide = at.Cell.x - side * 2f, y = r.yMax + edge + HudSkin.S(2f);
+                names[i] ??= PlayerAppearance.PersonOf(look);
+                jobs[i] ??= PlayerAppearance.NameOf(look);
+                CaseFile.Write(new Rect(x, y, wide, row), names[i], 18f, free || isMine ? CaseFile.Ink : CaseFile.InkSoft, k, TextAnchor.MiddleCenter, HudSkin.Weight.Display);
+                CaseFile.Write(new Rect(x, y + row, wide, at.JobHeight), jobs[i], 13.5f, CaseFile.InkSoft, k, TextAnchor.UpperCenter, HudSkin.Weight.Medium);
                 if (!free)
-                    CaseFile.Write(at.OwnerAt(i), isMine ? myTag : PlayerName(owner), 18f, CaseFile.InkBlue, k, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold);
+                    CaseFile.Write(new Rect(x, at.OwnerAt(i).y, wide, at.OwnerAt(i).height), isMine ? myTag : PlayerName(owner), 18f, CaseFile.InkBlue, k, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold);
 
                 bool stamped = owner != null && IsReady(owner);
                 float before = stampAge[i];

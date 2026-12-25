@@ -11,7 +11,7 @@ def turn(bone,axis,deg):
 def d(bone): bpy.context.view_layer.update(); b=A.pose.bones[bone]; return (b.tail-b.head).normalized()
 for s in ("Left","Right"):
     v=d(f"SW_{s}UpperArm"); goal=Vector((math.copysign(.20,v.x),0.02,-1)).normalized(); q=v.rotation_difference(goal); turn(f"SW_{s}UpperArm",q.axis,math.degrees(q.angle))
-turn("SW_Neck","Z",-5); turn("SW_Head","Z",-9); turn("SW_Head","Y",3 if n in("Medico","Comunicador") else -2)
+turn("SW_Neck","Z",-5); turn("SW_Head","Z",-9); turn("SW_Head","Y",3 if n in("Medico","Comunicador","Vigia") else -2)
 bpy.context.view_layer.update(); eye=A.matrix_world@A.pose.bones["SW_Head"].head
 e=D["Body_LOD0"].evaluated_get(bpy.context.evaluated_depsgraph_get()); top=max((e.matrix_world@v.co).z for v in e.data.vertices); eye=Vector((eye.x,eye.y-.06,top-.125))
 sc.render.engine="CYCLES"; p=bpy.context.preferences.addons["cycles"].preferences; p.compute_device_type="OPTIX"; p.get_devices()

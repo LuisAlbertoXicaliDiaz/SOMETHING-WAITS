@@ -9,8 +9,8 @@ using M = SomethingWaits.DebugTools.Editor.LabMaterials;
 namespace SomethingWaits.DebugTools.Editor
 {
     /// <summary>
-    /// Tres encargos para explorar el bosque (usuario, 2026-12-24). Ninguno hace falta para escapar:
-    /// la ronda del guarda (cinco relojes), la línea de la antena (tres cajas, en su orden) y la luz del lago (tres faroles).
+    /// Encargos para explorar el bosque (usuario, 2026-12-24). Ninguno hace falta para escapar:
+    /// la ronda del guarda (cinco relojes), la línea de la antena (tres cajas, en su orden) la luz del lago (tres faroles) y las tres columnas de humo que se miran desde la torre (PrototypeAssetBuilder.ForestTower).
     /// </summary>
     public static partial class PrototypeAssetBuilder
     {
@@ -34,7 +34,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         /// <summary>Donde no conviene que crezca nada delante.</summary>
         private static IEnumerable<Vector2> ErrandSpots() =>
-            RoundClocks.Concat(LineBoxes).Concat(LakeLanterns).Select(s => new Vector2(s.x, s.z)).Append(new Vector2(ShoreCrateAt.x, ShoreCrateAt.z));
+            RoundClocks.Concat(LineBoxes).Concat(LakeLanterns).Select(s => new Vector2(s.x, s.z)).Append(new Vector2(ShoreCrateAt.x, ShoreCrateAt.z)).Concat(SignalFires.Select(s => new Vector2(s.x, s.z)));
 
         private static readonly List<(NetworkContainer container, ItemDefinition[] items, string note, string title, string body)> errandRewards = new();
 
@@ -59,6 +59,8 @@ namespace SomethingWaits.DebugTools.Editor
             // ---- 3. La luz del lago ----
             var lamps = LakeLanterns.Select((s, i) => BuildHookLantern(s.name, V(s.x, s.name == "Muelle" ? 0f : GroundHeight(s.x, s.z), s.z), s.yaw, i)).ToArray();
             Errand("Encargo_3_Lago", "Los faroles del lago", "Los tres faroles encendidos: algo se mueve bajo el agua y ha dejado una caja abierta en la orilla", lamps, crate, null, BuildLakeLight());
+            // ---- 4. Las tres columnas ----
+            BuildTowerErrand();
             Physics.SyncTransforms();
             return line;
         }
@@ -89,8 +91,8 @@ namespace SomethingWaits.DebugTools.Editor
         {
             var box = BuildContainer(new ContainerSpec(name, Furniture.Crate, LockBy.None, string.Empty, at), at, yaw);
             SetBool(box, "startLocked", true);
-            SetString(box, "noun", name == "Arcon_Guarda" ? "arcón" : "caja");
-            SetString(box.gameObject.AddComponent<ErrandLock>(), "noun", name == "Arcon_Guarda" ? "Arcón del guarda" : "Caja de la orilla");
+            SetString(box, "noun", name.StartsWith("Arcon_") ? "arcón" : "caja");
+            SetString(box.gameObject.AddComponent<ErrandLock>(), "noun", name switch { "Arcon_Guarda" => "Arcón del guarda", "Arcon_Torre" => "Arcón de la torre", _ => "Caja de la orilla" });
             return box;
         }
 

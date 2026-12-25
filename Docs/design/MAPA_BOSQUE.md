@@ -29,27 +29,39 @@ Se orienta uno por tres siluetas (antena con pilotos rojos, chimenea de calderas
 - No hay fusibles, generadores ni escáner. Las tarjetas y herramientas abren la enfermería, Dirección, la cámara fría, el almacén, la cabaña del guarda, la transmisión y el búnker.
 - D-13 se mantiene: las rejillas solo están en interiores.
 
-## Encargos: tres misiones opcionales de exploración
+## Encargos: cuatro misiones opcionales de exploración
 
-Pedido por el usuario el 2026-12-24 («buenas misiones de exploracion»). **Las tres las propuso Claude y están sin confirmar.** Ninguna hace falta para escapar. Las hace el equipo entre todos; al empezar una, aparece debajo del objetivo con lo que falta.
+Pedido por el usuario el 2026-12-24 («buenas misiones de exploracion»). **Las propuso Claude y están sin confirmar**; la de la torre la pidió el usuario y su contenido lo eligió Claude. Ninguna hace falta para escapar. Las hace el equipo entre todos; al empezar una, aparece debajo del objetivo con lo que falta.
 
 | Encargo | Qué se hace | Qué se gana |
 |---|---|---|
 | **La ronda del guarda** | Firmar cinco relojes de ronda en cualquier orden: verja, comedor, cabañas, lago y antena | Se abre el arcón del vestíbulo: lanzadardos, jeringa, batería y la última nota del guarda |
 | **La línea de la antena** | Conectar tres cajas en su orden: garaje, estación y antena. Fuera de orden salta entera y hace ruido. El orden lo da una nota y las muescas de cada caja | La antena dice **en qué edificio** está cada muestra que falta |
 | **Los faroles del lago** | Encender los tres faroles: acampada, cabaña 3 y muelle. Se quedan encendidos | Aparece la luz del lago y se abre la caja de la orilla: señuelo, jeringa, batería y otra nota |
+| **Las tres columnas** | Encender tres señales de humo (sur, oeste y lago) y marcarlas desde lo alto de la torre, en la mesa del buscador de incendios. La mesa no responde hasta que arden las tres | El arcón de la torre: lanzadardos, jeringa, batería y una nota. Se enciende el farol de la caseta |
 
-Código en `World/Errands/` y montaje en `PrototypeAssetBuilder.ForestErrands.cs`.
+Código en `World/Errands/` y montaje en `PrototypeAssetBuilder.ForestErrands.cs` (la torre, en `ForestTower.cs`).
+
+## Torre de vigilancia
+
+Pedida por el usuario el 2026-12-24. Está al este de la carretera, con sendero y rótulo propios. De madera, con cuatro tramos de escalera, balcón y caseta acristalada de 7 × 6,5 m a 10,4 m de altura (agrandada el mismo día: «la torre esta muy chica no hay nada que ver»): radio, estufa, librería, tablero de fotos, alcoba, catalejo y campana. Cuatro escondites: ropero, catre, leñera del balcón y leñera del cobertizo del pie. **Desde arriba la niebla queda debajo como un mar que tapa el suelo**; solo asoman las copas y las columnas de humo. Las criaturas también pueden subir.
+
+## Dónde buscar objetos
+
+Pedido por el usuario el 2026-12-24 («mas lugares para buscar objetos mas acordes al bosque y no tanto los del laboratorio»). En cabañas, comedor, garaje, calderas, archivo y casa de botes: roperos, alacenas, baúles y leñeras en lugar de taquillas y armarios de chapa. Al aire libre, junto a los senderos: tocones huecos, mochilas, una hielera, una caja de pesca, leñeras, colmenas y una despensa contra osos. La enfermería, el laboratorio, la transmisión y el búnker conservan los suyos. Lista en `ForestContainers()` y formas en `PrototypeAssetBuilder.ForestContainers.cs`.
 
 ## Ambiente
 
 Pedido por el usuario el 2026-12-24 («un poco mas de luz y haz mas tenebroso el bosque»). **Los detalles los eligió Claude y están sin confirmar.** Nada de esto da pistas de la misión.
 
+- **Interiores oscuros** (usuario, 2026-12-24: «son muy iluminados por dentro y de nada sirve la linterna»): dentro de un edificio llega un 14 % de la luz de la noche, y las lámparas y luces de emergencia alumbran cerca de la mitad. Solo en el bosque; `FogBanks` y `PoweredAmbient`.
 - Luna y luz ambiental algo más altas; niebla a ras de suelo en doce hondonadas.
-- **Niebla densa** (usuario: «que parezca como en sillent hill»): a 8 m se ve, a 15 m queda una sombra y a 20 m, nada; dentro de los edificios afloja. Bancos que cruzan despacio alrededor de cada jugador; no entran en los edificios. Solo afecta a lo que ven los jugadores, no a los sentidos de las criaturas.
-- **Árboles, rocas y suelo** hechos en Blender a partir de fotos ([`TEXTURE_SOURCES.md`](../TEXTURE_SOURCES.md)); de lejos usan una versión ligera.
+- **Niebla densa** (usuario: «que parezca como en sillent hill»): a 8 m se ve, a 13 m queda una sombra y a 18 m, nada (el 2026-12-24 pidió un 15 % más); dentro de los edificios afloja. Bancos que cruzan despacio alrededor de cada jugador; no entran en los edificios. Solo afecta a lo que ven los jugadores, no a los sentidos de las criaturas.
+- **Árboles, rocas y suelo** hechos en Blender a partir de fotos ([`TEXTURE_SOURCES.md`](../TEXTURE_SOURCES.md)); de lejos usan una versión ligera, y una se funde en la otra a lo largo de varios metros. **Los abetos jóvenes son sólidos**, con al menos 1,75 m entre uno y otro.
 - Muñecos de ramas y hueso colgados sobre los senderos, seis calaveras en estacas y un matadero abandonado al oeste de la acampada.
-- `ForestDread`: de vez en cuando unos ojos o una silueta se asoman tras un pino y se esconden al mirarlos; a veces suenan dos o tres pasos detrás al pararse. Cada equipo ve y oye los suyos; no hacen daño ni atraen criaturas.
+- `ForestDread`: de vez en cuando unos ojos o una silueta se asoman tras un pino y se esconden al mirarlos; la silueta es un modelo con huesos (`ArtSource/Props/Siluetas`, `WatcherPose`) que asoma agarrado al tronco; a veces suenan dos o tres pasos detrás al pararse. Cada equipo ve y oye los suyos; no hacen daño ni atraen criaturas.
+- **Chaparrones** (`ForestRain`): uno en los primeros minutos y después en dos de cada tres tandas de cinco minutos y medio. Salen del reloj de la partida: llueve a la vez para todos. No cae ni moja bajo techo, y no cambia lo que oyen o ven las criaturas.
+- Tres camionetas de los guardas y tres barcas, modeladas en Blender (`ArtSource/Props/Camioneta` y `Barca`).
 - Criatura propia: el Carnicero ([`CREATURES.md`](CREATURES.md)). También es quien cruza la carretera al final de la cinemática inicial.
 
 ## Huida y variaciones

@@ -166,7 +166,7 @@ namespace SomethingWaits.DebugTools.Editor
                 }
             }
             Object.DestroyImmediate(probes.gameObject);
-            spots.AddRange(ContainerSpots(zones.ToDictionary(z => z.Name)));
+            spots.AddRange(ContainerSpots(WithOutdoors(zones)));
 
             var layoutConfig = GetOrCreate<MissionLayoutConfig>(forest ? ForestLayoutConfigPath : MissionLayoutConfigPath);
             EditorUtility.SetDirty(layoutConfig);

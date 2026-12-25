@@ -92,7 +92,7 @@ namespace SomethingWaits.Tests.PlayMode
         [UnityTest]
         public IEnumerator TheRoundAndTheLakeOpenTheirBoxes()
         {
-            Assert.AreEqual(3, NetworkErrand.All.Count);
+            Assert.AreEqual(4, NetworkErrand.All.Count);
             var lake = Object.FindObjectsByType<LakeLight>(FindObjectsInactive.Include).Single();
             foreach (var name in new[] { "Encargo_1_Ronda", "Encargo_3_Lago" })
             {
@@ -251,6 +251,26 @@ namespace SomethingWaits.Tests.PlayMode
             Shoot("bosque_43_garita", new Vector3(4.4f, 1.6f, -36.9f), Quaternion.Euler(16f, 0f, 0f), flashlight: true);
             Shoot("bosque_44_bunker_sur", new Vector3(36.4f, 1.6f, 20.4f), Quaternion.Euler(12f, 0f, 0f), flashlight: true);
             Shoot("bosque_45_bunker_oeste", new Vector3(22.4f, 1.6f, 29.5f), Quaternion.Euler(12f, 90f, 0f), flashlight: true);
+            // Las tres camionetas y las barcas, de cerca.
+            foreach (var (name, at, yaw, from) in new (string, Vector3, float, Vector3)[]
+            {
+                ("50_camioneta_verde", new(-3.4f, 0f, -42.6f), 12f, new(-2.7f, 1.6f, 4.3f)), ("51_camioneta_amarilla", new(26.2f, 0f, -25.2f), -86f, new(2.9f, 1.7f, 4.1f)),
+                ("52_camioneta_blanca", new(12.4f, 0f, -22.6f), 118f, new(2.9f, 1.7f, 4.3f)), ("53_barca_volcada", new(-11.6f, 0.2f, 24.6f), 34f, new(2.4f, 1.5f, -2.6f)), ("54_barca_hundida", new(-1.2f, -0.6f, 29.2f), -28f, new(1.2f, 3.0f, 3.6f)),
+            })
+            {
+                Vector3 eye = at + Quaternion.Euler(0f, yaw, 0f) * from;
+                Shoot("bosque_" + name, eye, Quaternion.LookRotation(at + Vector3.up * (name.Contains("camioneta") ? 0.8f : 0.2f) - eye), flashlight: true);
+            }
+            // Lloviendo.
+            ForestRain.Forced = 1f;
+            try
+            {
+                yield return new WaitForSeconds(4f);
+                Shoot("bosque_55_lluvia_senda", new Vector3(10f, 1.6f, 16f), Quaternion.Euler(-2f, 70f, 0f), flashlight: true);
+                Shoot("bosque_56_lluvia_garita", new Vector3(4.4f, 1.6f, -36.9f), Quaternion.Euler(4f, 0f, 0f), flashlight: true);
+                Shoot("bosque_57_lluvia_dentro", new Vector3(2.6f, 1.6f, -1.4f), Quaternion.Euler(4f, 12f, 0f), flashlight: true);
+            }
+            finally { ForestRain.Forced = -1f; }
             var dolls = GameObject.Find("Munecos").transform.Cast<Transform>().Where(t => t.name.StartsWith("Muneco_")).ToArray();
             for (int i = 0; i < 3; i++)
             {

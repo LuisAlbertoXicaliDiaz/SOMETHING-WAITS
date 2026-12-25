@@ -19,6 +19,8 @@ namespace SomethingWaits.Tests.EditMode.UI
             var at = new HostSetupHud.Layout(w, h, Mathf.Clamp(h / 1080f, 0.70f, 2f), text, MatchSetup.CountIn(map));
             Assert.Less(at.Status.yMax, h - 40f, "La columna no llega al pie");
             Assert.Less(at.Main.xMax, at.Sheet.x);
+            Assert.GreaterOrEqual(at.Map.height, 50f, "Las fotos de los mapas se ven");
+            Assert.LessOrEqual(at.Map.yMax, at.LevelLabel.y);
             Assert.Less(at.ReadingItem(3).yMax, h - 40f);
             Assert.Greater(at.Photo.x, w * 0.055f, "Las fotos se ven");
             for (int i = 0; i < MatchSetup.CountIn(map); i++)

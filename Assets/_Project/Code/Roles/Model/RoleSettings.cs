@@ -7,7 +7,7 @@ using UnityEngine;
 namespace SomethingWaits.Roles
 {
     /// <summary>
-    /// Los siete roles: ventajas, límites y habilidad de cada uno (Docs/design/ROLES.md).
+    /// Los ocho roles: ventajas, límites y habilidad de cada uno (Docs/design/ROLES.md).
     /// Valores de PROTOTIPO, pendientes de que el usuario los pruebe. Ningún rol es necesario para terminar la partida.
     /// </summary>
     [CreateAssetMenu(menuName = "SOMETHING WAITS/Ajustes de roles", fileName = "RoleSettings")]
@@ -81,6 +81,14 @@ namespace SomethingWaits.Roles
         [Tooltip("El farol encendido que deja en el suelo. Solo aspecto: cada equipo pone el suyo.")]
         public GameObject Lantern;
 
+        [Header("Vigía · ojo de venado")]
+        [Tooltip("Hasta dónde distingue que algo se mueve.")]
+        [Min(0f)] public float LookoutRadius = 60f;
+        [Tooltip("La distancia se dice redondeada a tantos metros: es una estimación, no un radar.")]
+        [Min(1f)] public float LookoutStep = 5f;
+        [Tooltip("Segundos que todo el equipo ve la señal de lo que se mueve y se le abre la niebla.")]
+        [Min(0f)] public float LookoutSeconds = 9f;
+
         public Role Of(PlayerLook look) => Roles != null && (int)look < Roles.Length ? Roles[(int)look] : new Role { Traits = RoleTraits.Neutral };
 
         private static Role[] Defaults()
@@ -91,7 +99,7 @@ namespace SomethingWaits.Roles
             {
                 Make("Técnico", 90f), Make("Médica", 60f, uses: 2), Make("Investigador", 30f),
                 Make("Explorador", 50f, batteries: -1), Make("Comunicadora", 45f), Make("Logística", 60f, uses: 2, batteries: 1),
-                Make("Guardabosques", 25f, uses: 4),
+                Make("Guardabosques", 25f, uses: 4), Make("Vigía forestal", 50f),
             };
             all[0].Traits.GeneratorTime = 0.5f;
             all[0].Traits.GeneratorNoise = 0.6f;
@@ -101,6 +109,8 @@ namespace SomethingWaits.Roles
             all[3].Traits.StaminaRecovery = 1.6f;
             all[6].Traits.StepNoise = 0.8f;
             all[6].Traits.StaminaDrain = 1.15f;
+            all[7].Traits.StaminaDrain = 0.8f;
+            all[7].Traits.GeneratorTime = 1.25f;
             return all;
         }
     }

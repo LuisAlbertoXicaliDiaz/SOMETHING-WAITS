@@ -88,6 +88,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             BuildForestGround();
             BuildForestShells();
+            BuildForestTower();
             Physics.SyncTransforms();
             BuildForestMission(playerPrefab, pickupPrefab, scene);
         }
@@ -101,7 +102,7 @@ namespace SomethingWaits.DebugTools.Editor
             RenderSettings.ambientEquatorColor = new Color(0.285f, 0.345f, 0.425f);
             RenderSettings.ambientGroundColor = new Color(0.150f, 0.168f, 0.185f);
             RenderSettings.fogColor = LabMaterials.ForestFog;
-            RenderSettings.fogDensity = 0.075f; // «como en Silent Hill» (usuario, 2026-12-24): a 8 m se ve, a 15 m es una sombra y a 20 m, nada
+            RenderSettings.fogDensity = 0.086f; // «como en Silent Hill» y después «un 15 % más» (usuario, 2026-12-24): a 8 m se ve, a 13 m es una sombra y a 18 m, nada
             Object.FindAnyObjectByType<Volume>().sharedProfile = LabPostProcess();
 
             var moon = new GameObject("Luna").AddComponent<Light>();
@@ -130,6 +131,7 @@ namespace SomethingWaits.DebugTools.Editor
             new GameObject("Sombras").AddComponent<LampShadows>();
             BuildAirDust();
             BuildFogBanks();
+            BuildRain();
             BuildFalseScares();
         }
 
@@ -167,7 +169,43 @@ namespace SomethingWaits.DebugTools.Editor
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             var banks = go.AddComponent<FogBanks>();
-            var so = new SerializedObject(banks);
+            SetRooms(banks);
+            SetRef(banks, "sea", BuildFogSea());
+        }
+
+        /// <summary>Chaparrones: una malla de trazos que el sombreador enrolla alrededor de la cámara.</summary>
+        private static void BuildRain()
+        {
+            const int count = 5200;
+            var rng = new System.Random(4242);
+            var at = new Vector3[count * 4];
+            var seed = new Color[count * 4];
+            var uv = new Vector2[count * 4];
+            var tri = new int[count * 6];
+            for (int i = 0; i < count; i++)
+            {
+                var c = new Color((float)rng.NextDouble(), (float)rng.NextDouble(), (float)rng.NextDouble(), (i + 0.5f) / count);
+                for (int k = 0; k < 4; k++) (seed[i * 4 + k], uv[i * 4 + k]) = (c, new Vector2(k & 1, k >> 1));
+                for (int k = 0; k < 6; k++) tri[i * 6 + k] = i * 4 + new[] { 0, 2, 1, 1, 2, 3 }[k];
+            }
+            var mesh = new Mesh { name = "Lluvia_Trazos", vertices = at, colors = seed, uv = uv, triangles = tri, bounds = new Bounds(Vector3.zero, Vector3.one * 400f) }; // siempre a la vista
+            AssetDatabase.AddObjectToAsset(mesh, labMeshes);
+            var go = new GameObject("Lluvia");
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var drops = go.AddComponent<MeshRenderer>();
+            drops.sharedMaterial = M.RainDrops;
+            drops.shadowCastingMode = ShadowCastingMode.Off;
+            drops.receiveShadows = false;
+            drops.enabled = false;
+            var rain = go.AddComponent<ForestRain>();
+            SetRef(rain, "drops", drops);
+            SetRooms(rain);
+        }
+
+        /// <summary>Los edificios donde no entra la niebla ni la lluvia.</summary>
+        private static void SetRooms(Object target)
+        {
+            var so = new SerializedObject(target);
             var rooms = so.FindProperty("rooms");
             rooms.arraySize = plan.sites.Length;
             for (int i = 0; i < plan.sites.Length; i++)
@@ -175,6 +213,8 @@ namespace SomethingWaits.DebugTools.Editor
                 var s = plan.sites[i];
                 rooms.GetArrayElementAtIndex(i).vector4Value = new Vector4(s.x0, s.z0, s.x1, s.z1);
             }
+            so.FindProperty("cabin").vector4Value = TowerCabin;
+            so.FindProperty("deck").floatValue = TowerDeck;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -226,7 +266,7 @@ namespace SomethingWaits.DebugTools.Editor
             float camp = Vector2.Distance(new Vector2(x, z), new Vector2(plan.camp.cx, plan.camp.cz)) - plan.camp.r;
             float mast = Vector2.Distance(new Vector2(x, z), new Vector2(34f, 9f)) - 3.4f;
             float gate = RectDistance(Rect.MinMaxRect(-6.5f, -47f, 6.5f, -33f), x, z);
-            float flat = Mathf.Min(Mathf.Min(site - 0.6f, trail - 0.2f), Mathf.Min(camp, Mathf.Min(mast, gate)));
+            float flat = Mathf.Min(Mathf.Min(site - 0.6f, trail - 0.2f), Mathf.Min(Mathf.Min(camp, TowerDistance(x, z)), Mathf.Min(mast, gate)));
 
             float hills = Mathf.PerlinNoise(x * 0.055f + 40f, z * 0.055f + 17f) * 2.6f + Mathf.PerlinNoise(x * 0.17f + 5f, z * 0.17f + 71f) * 0.55f - 0.75f;
             float h = Mathf.Max(hills, 0f) * Smooth(0f, 5.5f, flat) * Smooth(1.02f, 1.45f, lake);

@@ -37,7 +37,7 @@ namespace SomethingWaits.DebugTools.Editor
             P.Shelf(m.At(V(4.3f, 0f, -37.2f), 180f), 1.6f, 33);
             P.Extinguisher(m.At(V(2.85f, 0f, -37.1f), -90f));
             m.At(Vector3.zero);
-            Truck(m.At(V(-3.4f, 0f, -42.6f), 12f), M.MetalGreen);
+            Truck(m.At(V(-3.4f, 0f, -42.6f), 12f), "verde");
             m.At(Vector3.zero);
             m.Build("Llegada", labStatic, labMeshes);
             // La única luz de la garita, de pilas: se entra viendo algo.
@@ -344,7 +344,7 @@ namespace SomethingWaits.DebugTools.Editor
             m.Build("Transmision_Muebles", labStatic, labMeshes);
 
             m = new PropMesh();
-            Truck(m.At(V(26.2f, 0f, -25.2f), -86f), M.MetalYellow, hood: true);
+            Truck(m.At(V(26.2f, 0f, -25.2f), -86f), "amarilla", hood: true);
             P.Shelf(m.At(V(23.2f, 0f, -28.4f), 180f), 2.0f, 94);
             P.Barrel(m.At(V(19.7f, 0f, -22.0f)), M.MetalRed);
             P.Barrel(m.At(V(20.3f, 0f, -21.7f)), M.MetalYellow);
@@ -445,7 +445,7 @@ namespace SomethingWaits.DebugTools.Editor
         {
             var m = new PropMesh();
             // Los postes, en los cruces: el nombre de la tabla es el mismo que el del edificio y el del plano.
-            SignPost(m, 3.6f, -21.4f, ("estacion", 0f), ("garaje", 95f), ("salida", 180f));
+            SignPost(m, 3.6f, -21.4f, ("estacion", 0f), ("torre", 64f), ("garaje", 95f), ("salida", 180f));
             SignPost(m, -2.6f, -10.9f, ("comedor", -90f), ("cabanas", -70f), ("estacion", 25f));
             SignPost(m, -26.6f, 11.6f, ("cabanas", -40f), ("teleferico", 5f), ("comedor", 165f), ("estacion", 110f));
             SignPost(m, -1.2f, 14.4f, ("lago", -10f), ("teleferico", -80f), ("bunker", 80f));
@@ -474,7 +474,7 @@ namespace SomethingWaits.DebugTools.Editor
             WoodPile(m.At(V(-33.2f, 0f, 3.2f), 0f), 2.4f, 113);
             WoodPile(m.At(V(-28.4f, 0f, -4.35f)), 3.0f, 114);
             WoodPile(m.At(V(-31.6f, 0f, 33.4f), 90f), 2.0f, 115);
-            Truck(m.At(V(12.4f, 0f, -22.6f), 118f), M.MetalWhite);
+            Truck(m.At(V(12.4f, 0f, -22.6f), 118f), "blanca");
             // Depósitos de gas junto a la estación.
             foreach (float z in new[] { 5.2f, 7.0f })
             {

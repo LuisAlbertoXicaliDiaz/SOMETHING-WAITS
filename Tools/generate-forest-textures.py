@@ -249,6 +249,14 @@ def trail_map():
     for ox, oy in ((-13, 4), (13, 2), (0, -11)):
         d.polygon([(tx + ox, ty + oy - 9), (tx + ox - 9, ty + oy + 6), (tx + ox + 9, ty + oy + 6)], fill=(150, 126, 92), outline=ink, width=2)
     T.centered(d, (tx - 80, ty + 28, tx + 80, ty + 52), "ACAMPADA", T.font(22), ink)
+    wx, wy = at(L["tower"]["cx"], L["tower"]["cz"])
+    d.rectangle((wx - 27, wy - 34, wx + 27, wy + 30), fill=(206, 196, 158))
+    for s in (-1, 1):
+        d.line([(wx + s * 17, wy + 26), (wx + s * 11, wy - 8)], fill=ink, width=4)
+        d.line([(wx - s * 16, wy + 20), (wx + s * 12, wy - 4)], fill=soft, width=2)
+    d.rectangle((wx - 16, wy - 22, wx + 16, wy - 8), fill=(150, 126, 92), outline=ink, width=3)
+    d.polygon([(wx, wy - 36), (wx - 21, wy - 22), (wx + 21, wy - 22)], fill=(150, 126, 92), outline=ink)
+    T.centered(d, (wx - 60, wy + 28, wx + 60, wy + 52), "TORRE", T.font(22), ink)
     mx, my = at(34, 9)
     d.polygon([(mx, my - 24), (mx - 12, my + 14), (mx + 12, my + 14)], outline=(150, 40, 28), width=4)
     d.ellipse((mx - 5, my - 31, mx + 5, my - 21), fill=(170, 40, 28))
@@ -269,6 +277,11 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["plano"]:       # solo el plano: basta cuando cambia forest-layout.json
         trail_map()
         sys.exit()
+    if sys.argv[1:] == ["torre"]:       # los rótulos de la torre
+        wood_sign("torre", "TORRE DE VIGILANCIA")
+        wood_sign("torre_i", "TORRE", -1)
+        wood_sign("torre_d", "TORRE", 1)
+        sys.exit()
     if sys.argv[1:] == ["etiqueta"]:
         label07()
         sys.exit()
@@ -276,10 +289,10 @@ if __name__ == "__main__":
     moss(); logs(); boards(); shingle()
     chain()
     for n, t in (("estacion", "ESTACIÓN FORESTAL 02"), ("comedor", "COMEDOR"), ("cabana1", "CABAÑA 1"), ("cabana2", "CABAÑA 2"), ("cabana3", "CABAÑA 3"),
-                 ("guarda", "GUARDA"), ("embarcadero", "CASA DE BOTES"), ("garaje", "GARAJE"), ("calderas", "CALDERAS"), ("teleferico", "TELEFÉRICO")):
+                 ("guarda", "GUARDA"), ("embarcadero", "CASA DE BOTES"), ("garaje", "GARAJE"), ("calderas", "CALDERAS"), ("teleferico", "TELEFÉRICO"), ("torre", "TORRE DE VIGILANCIA")):
         wood_sign(n, t)
     for n, t in (("estacion", "ESTACIÓN"), ("comedor", "COMEDOR"), ("cabanas", "CABAÑAS"), ("lago", "LAGO"), ("antena", "ANTENA"),
-                 ("garaje", "GARAJE"), ("calderas", "CALDERAS"), ("bunker", "BÚNKER"), ("teleferico", "TELEFÉRICO"), ("salida", "CARRETERA")):
+                 ("garaje", "GARAJE"), ("calderas", "CALDERAS"), ("bunker", "BÚNKER"), ("teleferico", "TELEFÉRICO"), ("salida", "CARRETERA"), ("torre", "TORRE")):
         wood_sign(n + "_i", t, -1)
         wood_sign(n + "_d", t, 1)
     A, B, R = (176, 138, 62), (92, 148, 150), (176, 74, 58)

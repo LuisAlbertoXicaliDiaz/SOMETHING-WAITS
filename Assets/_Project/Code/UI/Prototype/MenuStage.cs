@@ -36,6 +36,7 @@ namespace SomethingWaits.UI
         private static MenuStage current;
         private static bool missing;
 
+        private WatcherPose pose;
         private Camera[] others = System.Array.Empty<Camera>();
         private AmbientMode oldMode;
         private Color oldFog, oldSky, oldEquator, oldGround;
@@ -105,6 +106,7 @@ namespace SomethingWaits.UI
             sound = gameObject.AddComponent<AudioSource>();
             sound.playOnAwake = false;
             sound.spatialBlend = 0f;
+            pose = figure.GetComponent<WatcherPose>();
             figure.gameObject.SetActive(false);
             eyes.gameObject.SetActive(false);
             nextEvent = born + 6f;
@@ -208,8 +210,9 @@ namespace SomethingWaits.UI
                     const float walk = 7.5f;
                     figure.gameObject.SetActive(s < walk);
                     float along = s / walk;
-                    figure.localPosition = Vector3.Lerp(walkFrom, walkTo, along) + Vector3.up * (0.035f * Mathf.Abs(Mathf.Sin(s * 3.1f)));
-                    figure.localRotation = Quaternion.LookRotation(walkTo - walkFrom) * Quaternion.Euler(0f, 0f, 3f * Mathf.Sin(s * 3.1f));
+                    figure.localPosition = Vector3.Lerp(walkFrom, walkTo, along);
+                    figure.localRotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(walkTo - walkFrom, Vector3.up));
+                    pose.Walk((walkTo - walkFrom).magnitude * along);
                     if (s >= walk) Done(t);
                     break;
                 case Event.Eyes:
@@ -228,6 +231,7 @@ namespace SomethingWaits.UI
                     figure.gameObject.SetActive(there);
                     figure.localPosition = standAt;
                     figure.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(view.transform.position - figure.position, Vector3.up));
+                    pose.Stand(Mathf.Clamp01((s - Dark - 0.5f) / 1.7f), t); // tuerce la cabeza al notar que se la mira
                     if (s > Dark + 2.7f) Done(t);
                     break;
             }

@@ -367,7 +367,7 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.Less(worst, 16f, "Salto brusco: " + where);
         }
 
-        /// <summary>Las dos melenas a la luz de la linterna del juego, por delante, de lado y por detrás (pelo_*.png).</summary>
+        /// <summary>Las melenas a la luz de la linterna del juego, por delante, de lado y por detrás (pelo_*.png).</summary>
         [UnityTest]
         public IEnumerator CaptureTheLongHairUnderTheTorch()
         {
@@ -379,7 +379,7 @@ namespace SomethingWaits.Tests.PlayMode
             foreach (var b in lamp.GetComponents<MonoBehaviour>()) if (b is not UnityEngine.Rendering.Universal.UniversalAdditionalLightData) Object.Destroy(b); // ahí va su margen de sombra
             foreach (Transform c in lamp.transform) c.gameObject.SetActive(false);
             lamp.enabled = true;
-            foreach (int i in new[] { (int)PlayerLook.Medico, (int)PlayerLook.Comunicador })
+            foreach (int i in new[] { (int)PlayerLook.Medico, (int)PlayerLook.Comunicador, (int)PlayerLook.Vigia })
                 foreach (float yaw in new[] { 15f, 100f, 180f })
                 {
                     all[i].transform.rotation = Quaternion.Euler(0f, yaw, 0f);
@@ -395,7 +395,7 @@ namespace SomethingWaits.Tests.PlayMode
                 }
         }
 
-        private static Vector3 Spot(int i) => Stage + new Vector3(3.0f - 1.2f * i, 0.02f, 0f);
+        private static Vector3 Spot(int i) => Stage + new Vector3(0.6f * (PlayerAppearance.Count - 1) - 1.2f * i, 0.02f, 0f);
 
         private IEnumerator Pose(string name, float yaw, float speed, int frames)
         {
@@ -406,7 +406,7 @@ namespace SomethingWaits.Tests.PlayMode
                 yield return null;
             }
             cam.fieldOfView = 24f;
-            cam.transform.position = Stage + new Vector3(0f, 1.15f, 8.2f);
+            cam.transform.position = Stage + new Vector3(0f, 1.15f, 11.2f);
             cam.transform.LookAt(Stage + Vector3.up * 0.9f);
             Shot(cam, "seis_" + name);
         }

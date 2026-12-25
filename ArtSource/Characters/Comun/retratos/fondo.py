@@ -1,8 +1,8 @@
 import sys,os,numpy as np
 from PIL import Image,ImageFilter
 S,O=sys.argv[1:3]
-C=dict(Tecnico=(176,120,30),Medico=(58,120,150),Investigador=(150,124,70),Explorador=(88,116,84),Comunicador=(36,140,134),Logistica=(74,98,160),Guardabosques=(120,104,62))
-y,x=np.mgrid[0:640,0:512]; W=Image.new("RGB",(1792,320))
+C=dict(Tecnico=(176,120,30),Medico=(58,120,150),Investigador=(150,124,70),Explorador=(88,116,84),Comunicador=(36,140,134),Logistica=(74,98,160),Guardabosques=(120,104,62),Vigia=(146,78,44))
+y,x=np.mgrid[0:640,0:512]; W=Image.new("RGB",(2048,320))
 r=np.clip(1-np.hypot((x-256)/330,(y-250)/420),0,1)**1.25
 for i,(n,c) in enumerate(C.items()):
     if not os.path.exists(f"{S}/r_{n}.png"): continue          # solo los que se hayan vuelto a fotografiar

@@ -90,6 +90,18 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator TheLookoutTellsWhereSomethingMoves()
+        {
+            yield return Become(PlayerLook.Vigia);
+            Assert.AreEqual("algo se mueve a tu izquierda, a unos 35 m", PlayerRole.Bearing(Vector3.zero, Vector3.forward, new Vector3(-34f, 3f, 2f), 5f));
+            Assert.AreEqual("algo se mueve a tu espalda, a unos 5 m", PlayerRole.Bearing(Vector3.zero, Vector3.forward, new Vector3(0f, 0f, -1f), 5f));
+            Assert.AreEqual("algo se mueve delante de ti, a unos 20 m", PlayerRole.Bearing(Vector3.zero, Vector3.right, new Vector3(21f, 0f, 0f), 5f));
+            Assert.IsTrue(Me.ServerUse(out string why), why);
+            Assert.Greater(Me.CooldownLeft, 10f);
+            Assert.Less(Me.Traits.StaminaDrain, 1f);
+        }
+
+        [UnityTest]
         public IEnumerator TheMedicHealsWounds()
         {
             yield return Become(PlayerLook.Medico);

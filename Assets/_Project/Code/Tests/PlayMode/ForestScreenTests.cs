@@ -41,9 +41,17 @@ namespace SomethingWaits.Tests.PlayMode
                 }
                 typeof(ConnectionMenu).GetField("port", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(menu, TestPort.ToString());
                 typeof(ConnectionMenu).GetMethod("Connect", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(menu, new object[] { true });
+                Assert.IsTrue(LoadingScreen.Covers, "La carga lo tapa desde el primer momento");
+                if (!Application.isBatchMode)
+                {
+                    yield return new WaitForSecondsRealtime(1.1f);
+                    yield return ScreenCaptureTests.Shot("carga_bosque");
+                }
                 for (float t = 0f; t < 30f && !(MatchMaps.Current == MatchMap.Bosque && LabMission.Instance != null && LabMission.Instance.IsSpawned); t += Time.unscaledDeltaTime) yield return null;
                 Assert.AreEqual(MatchMap.Bosque, MatchMaps.Current, "Se abre el mapa elegido");
-                yield return new WaitForSeconds(2f);
+                Assert.IsTrue(LoadingScreen.IsOpen, "Sigue tapando mientras se crea la partida");
+                yield return new WaitForSeconds(3f);
+                Assert.IsFalse(LoadingScreen.IsOpen, "Y se quita cuando ya hay algo que ver");
                 session = Object.FindObjectsByType<SessionService>().Single();
                 Assert.IsTrue(session.Network.IsHost, "Y la partida queda creada");
                 Assert.IsNotNull(session.Network.LocalClient.PlayerObject);

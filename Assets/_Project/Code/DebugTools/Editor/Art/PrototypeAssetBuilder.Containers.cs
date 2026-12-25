@@ -18,7 +18,7 @@ namespace SomethingWaits.DebugTools.Editor
     /// </summary>
     public static partial class PrototypeAssetBuilder
     {
-        private enum Furniture { Locker, LowCabinet, Reagents, Fridge, Panel, Cage, Safe, Crate }
+        private enum Furniture { Locker, LowCabinet, Reagents, Fridge, Panel, Cage, Safe, Crate, Wardrobe, Cupboard, Trunk, Stump, Backpack, Cooler, TackleBox, WoodBox, BearLocker, Beehive }
         private enum LockBy { None, Blue, Green, Yellow, BoltCutter, Crowbar, Code }
 
         private readonly struct ContainerSpec
@@ -27,9 +27,12 @@ namespace SomethingWaits.DebugTools.Editor
             public readonly Furniture Kind;
             public readonly LockBy Lock;
             public readonly Vector3 Hint;
-            public ContainerSpec(string name, Furniture kind, LockBy lockBy, string zone, Vector3 hint)
+            /// <summary>Con giro, va justo ahí; sin él, busca una pared libre cerca.</summary>
+            public readonly float? Yaw;
+            public bool Outside => Zone == OutdoorZone;
+            public ContainerSpec(string name, Furniture kind, LockBy lockBy, string zone, Vector3 hint, float? yaw = null)
             {
-                Name = name; Kind = kind; Lock = lockBy; Zone = zone; Hint = hint;
+                Name = name; Kind = kind; Lock = lockBy; Zone = zone; Hint = hint; Yaw = yaw;
             }
         }
 
@@ -102,6 +105,16 @@ namespace SomethingWaits.DebugTools.Editor
             Furniture.Panel => (V(0.62f, 0.78f, 0.24f), 0.95f),
             Furniture.Cage => (V(1.30f, 2.00f, 1.10f), 0f),
             Furniture.Safe => (V(0.62f, 0.70f, 0.58f), 0f),
+            Furniture.Wardrobe => (V(0.78f, 1.88f, 0.54f), 0f),
+            Furniture.Cupboard => (V(0.88f, 0.92f, 0.50f), 0f),
+            Furniture.Trunk => (V(0.98f, 0.52f, 0.70f), 0f),
+            Furniture.Stump => (V(0.92f, 0.58f, 0.92f), 0f),
+            Furniture.Backpack => (V(0.48f, 0.60f, 0.38f), 0f),
+            Furniture.Cooler => (V(0.74f, 0.44f, 0.46f), 0f),
+            Furniture.TackleBox => (V(0.60f, 0.30f, 0.40f), 0f),
+            Furniture.WoodBox => (V(1.24f, 0.82f, 0.77f), 0f),
+            Furniture.BearLocker => (V(0.94f, 1.12f, 0.72f), 0f),
+            Furniture.Beehive => (V(0.54f, 0.98f, 0.54f), 0f),
             _ => (V(1.10f, 0.74f, 0.80f), 0f),
         };
 
@@ -112,6 +125,10 @@ namespace SomethingWaits.DebugTools.Editor
             {
                 Furniture.Locker => cards | R.BoltCutter | R.Screwdriver | R.Credential | R.CodeNote | R.Battery | R.BlackKeycard,
                 Furniture.LowCabinet => cards | R.BoltCutter | R.Screwdriver | R.Crank | R.Credential | R.CodeNote | R.Battery | R.BlackKeycard,
+                Furniture.Wardrobe => cards | R.BoltCutter | R.Screwdriver | R.Credential | R.CodeNote | R.Battery | R.BlackKeycard,
+                Furniture.Cupboard => cards | R.BoltCutter | R.Screwdriver | R.Crank | R.Credential | R.CodeNote | R.Battery | R.BlackKeycard,
+                Furniture.Trunk or Furniture.WoodBox or Furniture.BearLocker => cards | R.BoltCutter | R.Crank | R.Crowbar | R.Screwdriver | R.CodeNote | R.Battery,
+                Furniture.Stump or Furniture.Backpack or Furniture.Cooler or Furniture.TackleBox or Furniture.Beehive => cards | R.Screwdriver | R.CodeNote | R.Battery,
                 Furniture.Reagents => cards | R.CodeNote | R.Battery | R.Credential | R.BlackKeycard,
                 Furniture.Fridge => R.Vial,
                 Furniture.Panel => R.Fuse,
@@ -144,7 +161,7 @@ namespace SomethingWaits.DebugTools.Editor
         {
             builtContainers.Clear();
             Physics.SyncTransforms();
-            var zones = LabScatterZones().ToDictionary(z => z.Name);
+            var zones = WithOutdoors(LabScatterZones());
             var doors = Object.FindObjectsByType<NetworkDoor>().Select(d => Bounds(d.gameObject).center).ToList();
             var hides = Object.FindObjectsByType<HidingSpot>().Select(h => h.transform.position).ToList();
             if (!forest) hides.AddRange(UpperDuctMouths);
@@ -162,7 +179,15 @@ namespace SomethingWaits.DebugTools.Editor
                     Debug.LogError($"[PrototypeAssetBuilder] {spec.Name}: no existe la zona {spec.Zone}");
                     continue;
                 }
-                if (!FindFurnitureSpot(spec, zone, doors, hides, notes, reservedBodies, out var at, out float yaw)
+                Vector3 at;
+                float yaw;
+                if (spec.Yaw is float set)
+                {
+                    at = spec.Hint;
+                    yaw = set;
+                    if (spec.Outside && !FindOutdoorSpot(spec, ref at)) { Debug.LogWarning($"[PrototypeAssetBuilder] Sin hueco para {spec.Name} al aire libre"); continue; }
+                }
+                else if (!FindFurnitureSpot(spec, zone, doors, hides, notes, reservedBodies, out at, out yaw)
                     && !FindFurnitureSpot(spec, zone, doors, hides, notes, reservedBodies, out at, out yaw, 18f)) // si cerca no cabe, en cualquier pared de la sala
                 {
                     Debug.LogWarning($"[PrototypeAssetBuilder] Sin hueco para {spec.Name} en {spec.Zone}");
@@ -173,7 +198,7 @@ namespace SomethingWaits.DebugTools.Editor
                 container.transform.SetParent(parent, true);
                 builtContainers.Add((spec, container));
                 Physics.SyncTransforms();
-                WarnIfCrossed(spec, at, yaw);
+                if (!spec.Outside) WarnIfCrossed(spec, at, yaw);
             }
             Object.DestroyImmediate(probes.gameObject);
         }
@@ -415,6 +440,23 @@ namespace SomethingWaits.DebugTools.Editor
                     sound = 2;
                     open = -100f;
                     break;
+                case Furniture.Wardrobe:
+                case Furniture.Cupboard:
+                case Furniture.BearLocker:
+                    inside = CampCabinet(spec.Kind, body, leaf, hinge, paint, w, h, d);
+                    break;
+                case Furniture.Trunk:
+                case Furniture.Stump:
+                case Furniture.Backpack:
+                case Furniture.Cooler:
+                case Furniture.TackleBox:
+                case Furniture.WoodBox:
+                case Furniture.Beehive:
+                    inside = CampChest(spec.Kind, body, leaf, hinge, w, h, d);
+                    axis = Vector3.right;
+                    open = LidGap(spec.Kind) > 0f ? -90f : -100f; // las que van contra la pared, a plomo
+                    sound = 1;
+                    break;
                 default: // Caja de carga: la tapa se levanta
                 {
                     var mat = spec.Lock == LockBy.Crowbar ? M.CratePanel : M.MetalTeal;
@@ -425,7 +467,7 @@ namespace SomethingWaits.DebugTools.Editor
                     leaf.Solid(mat, V(0f, 0.02f, d * 0.5f), V(w + 0.02f, 0.04f, d + 0.02f), 0.006f);
                     leaf.Box(M.Hazard, V(0f, 0.042f, d * 0.5f), V(w * 0.6f, 0.002f, 0.12f), 0f);
                     axis = Vector3.right;
-                    open = -100f;
+                    open = forest ? -88f : -100f; // las paredes del bosque son de tabla fina
                     inside = V(0f, t + 0.004f, 0f);
                     noise = spec.Lock == LockBy.Crowbar ? StimulusType.StructureHit : StimulusType.DoorFast;
                     sound = 1;
@@ -552,6 +594,16 @@ namespace SomethingWaits.DebugTools.Editor
             Furniture.Panel => "cuadro eléctrico",
             Furniture.Cage => "jaula",
             Furniture.Safe => "caja fuerte",
+            Furniture.Wardrobe => "ropero",
+            Furniture.Cupboard => "alacena",
+            Furniture.Trunk => "baúl",
+            Furniture.Stump => "tocón hueco",
+            Furniture.Backpack => "mochila",
+            Furniture.Cooler => "hielera",
+            Furniture.TackleBox => "caja de pesca",
+            Furniture.WoodBox => "leñera",
+            Furniture.BearLocker => "despensa contra osos",
+            Furniture.Beehive => "colmena",
             _ => "caja",
         };
 

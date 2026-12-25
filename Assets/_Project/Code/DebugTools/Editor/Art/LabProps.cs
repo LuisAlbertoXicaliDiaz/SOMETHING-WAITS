@@ -252,13 +252,15 @@ namespace SomethingWaits.DebugTools.Editor
         }
 
         /// <summary>Taquilla grande en la que cabe una persona. Franja y tirador ámbar: se distingue de las cerradas.</summary>
-        public static void HideLocker(PropMesh m)
+        public static void HideLocker(PropMesh m, bool wood = false)
         {
+            Material shell = wood ? M.BoardsDark : M.MetalGrey;
+            Material floor = wood ? M.WoodWorn : M.MetalDark;
             const float w = 0.80f, h = 2.05f, d = 0.66f, t = 0.025f;
-            foreach (float s in new[] { -1f, 1f }) m.Box(M.MetalGrey, V(s * (w - t) * 0.5f, h * 0.5f + 0.04f, 0.01f), V(t, h, d - 0.02f), 0.006f);
-            m.Box(M.MetalGrey, V(0f, h * 0.5f + 0.04f, d * 0.5f - t * 0.5f), V(w, h, t), 0.006f);
-            m.Box(M.MetalGrey, V(0f, h + 0.04f - t * 0.5f, 0.01f), V(w, t, d - 0.02f), 0.006f);
-            m.Box(M.MetalDark, V(0f, 0.055f, 0.01f), V(w, 0.03f, d - 0.02f), 0.006f);
+            foreach (float s in new[] { -1f, 1f }) m.Box(shell, V(s * (w - t) * 0.5f, h * 0.5f + 0.04f, 0.01f), V(t, h, d - 0.02f), 0.006f);
+            m.Box(shell, V(0f, h * 0.5f + 0.04f, d * 0.5f - t * 0.5f), V(w, h, t), 0.006f);
+            m.Box(shell, V(0f, h + 0.04f - t * 0.5f, 0.01f), V(w, t, d - 0.02f), 0.006f);
+            m.Box(floor, V(0f, 0.055f, 0.01f), V(w, 0.03f, d - 0.02f), 0.006f);
             // Por dentro: barra, una percha torcida y arañazos.
             m.Cylinder(M.MetalBare, V(-w * 0.5f + t, 1.86f, 0.10f), V(w * 0.5f - t, 1.86f, 0.10f), 0.012f, 10);
             m.Pipe(M.MetalBare, 0.004f, V(0.12f, 1.87f, 0.10f), V(0.12f, 1.80f, 0.10f), V(0.26f, 1.73f, 0.13f), V(-0.02f, 1.73f, 0.08f), V(0.12f, 1.80f, 0.10f));
@@ -267,50 +269,56 @@ namespace SomethingWaits.DebugTools.Editor
         }
 
         /// <summary>Puerta de la taquilla. El origen está en la bisagra (lado izquierdo de frente a ella).</summary>
-        public static void HideLockerDoor(PropMesh m)
+        public static void HideLockerDoor(PropMesh m, bool wood = false)
         {
+            Material leaf = wood ? M.Boards : M.MetalTeal;
+            Material band = wood ? M.WoodWorn : M.MetalYellow;
             const float w = 0.80f, h = 2.05f;
             float c = w * 0.5f;
             // Rendijas de verdad a la altura de la cara: por ellas se ve si hay alguien dentro.
             const float low = 0.06f, high = 2.07f, from = 1.44f, to = 1.84f, open = 0.46f;
-            void Panel(float x, float y0, float y1, float wide) => m.Box(M.MetalTeal, V(x, (y0 + y1) * 0.5f, 0f), V(wide, y1 - y0, 0.026f), 0.004f);
+            void Panel(float x, float y0, float y1, float wide) => m.Box(leaf, V(x, (y0 + y1) * 0.5f, 0f), V(wide, y1 - y0, 0.026f), 0.004f);
             Panel(c, low, from, w - 0.02f);
             Panel(c, to, high, w - 0.02f);
             float jamb = (w - 0.02f - open) * 0.5f;
             foreach (float s in new[] { -1f, 1f }) Panel(c + s * (open + jamb) * 0.5f, from, to, jamb);
-            for (int k = 0; k < 7; k++) m.Box(M.MetalTeal, V(c, 1.812f - k * 0.0575f, -0.004f), V(open + 0.01f, 0.006f, 0.034f), 0.002f, Quaternion.Euler(30f, 0f, 0f));
+            for (int k = 0; k < 7; k++) m.Box(leaf, V(c, 1.812f - k * 0.0575f, -0.004f), V(open + 0.01f, 0.006f, 0.034f), 0.002f, Quaternion.Euler(30f, 0f, 0f));
             for (int k = 0; k < 4; k++) m.Box(M.Rubber, V(c, 0.42f - k * 0.05f, -0.014f), V(0.34f, 0.016f, 0.006f), 0f);
-            m.Box(M.MetalYellow, V(c, 1.27f, -0.015f), V(w - 0.07f, 0.07f, 0.006f), 0f);
-            m.Box(M.MetalYellow, V(c + 0.27f, 1.05f, -0.037f), V(0.035f, 0.20f, 0.035f), 0.008f);
+            m.Box(band, V(c, 1.27f, -0.015f), V(w - 0.07f, 0.07f, 0.006f), 0f);
+            m.Box(band, V(c + 0.27f, 1.05f, -0.037f), V(0.035f, 0.20f, 0.035f), 0.008f);
             foreach (float y in new[] { 0.35f, 1.75f }) m.Cylinder(M.MetalBare, V(0.02f, y - 0.06f, -0.006f), V(0.02f, y + 0.06f, -0.006f), 0.016f, 10);
         }
 
         /// <summary>Contenedor industrial con la tapa entreabierta: cabe alguien agachado.</summary>
-        public static void HideBin(PropMesh m)
+        public static void HideBin(PropMesh m, bool wood = false)
         {
+            Material side = wood ? M.WoodWorn : M.MetalYellow;
+            Material trim = wood ? M.BoardsDark : M.MetalDark;
+            Material strip = wood ? M.BoardsDark : M.Hazard;
             const float w = 1.30f, d = 0.74f, t = 0.03f;
-            foreach (float s in new[] { -1f, 1f }) m.Box(M.MetalYellow, V(s * (w - t) * 0.5f, 0.50f, 0.02f), V(t, 0.78f, d), 0.01f);
-            foreach (float s in new[] { -1f, 1f }) m.Box(M.MetalYellow, V(0f, 0.50f, 0.02f + s * (d - t) * 0.5f), V(w, 0.78f, t), 0.01f);
-            m.Box(M.MetalDark, V(0f, 0.125f, 0.02f), V(w - 0.02f, 0.03f, d - 0.02f), 0f);
+            foreach (float s in new[] { -1f, 1f }) m.Box(side, V(s * (w - t) * 0.5f, 0.50f, 0.02f), V(t, 0.78f, d), 0.01f);
+            foreach (float s in new[] { -1f, 1f }) m.Box(side, V(0f, 0.50f, 0.02f + s * (d - t) * 0.5f), V(w, 0.78f, t), 0.01f);
+            m.Box(trim, V(0f, 0.125f, 0.02f), V(w - 0.02f, 0.03f, d - 0.02f), 0f);
             // Reborde y restos en el fondo.
             foreach (float s in new[] { -1f, 1f })
             {
-                m.Box(M.MetalDark, V(s * 0.66f, 0.905f, 0.02f), V(0.05f, 0.05f, 0.80f), 0.012f);
-                m.Box(M.MetalDark, V(0f, 0.905f, 0.02f + s * 0.38f), V(1.36f, 0.05f, 0.05f), 0.012f);
+                m.Box(trim, V(s * 0.66f, 0.905f, 0.02f), V(0.05f, 0.05f, 0.80f), 0.012f);
+                m.Box(trim, V(0f, 0.905f, 0.02f + s * 0.38f), V(1.36f, 0.05f, 0.05f), 0.012f);
             }
             m.Box(M.Cardboard, V(-0.25f, 0.19f, 0.06f), V(0.5f, 0.08f, 0.4f), 0.01f, Quaternion.Euler(4f, 20f, 3f));
             m.Box(M.SuitDark, V(0.28f, 0.18f, -0.02f), V(0.55f, 0.07f, 0.45f), 0.03f, Quaternion.Euler(-3f, -14f, 0f));
-            foreach (float x in new[] { -0.42f, 0f, 0.42f }) m.Box(M.MetalDark, V(x, 0.50f, -0.355f), V(0.07f, 0.74f, 0.04f), 0.01f);
-            m.Box(M.Hazard, V(0f, 0.78f, -0.378f), V(1.20f, 0.09f, 0.006f), 0f);
+            foreach (float x in new[] { -0.42f, 0f, 0.42f }) m.Box(trim, V(x, 0.50f, -0.355f), V(0.07f, 0.74f, 0.04f), 0.01f);
+            m.Box(strip, V(0f, 0.78f, -0.378f), V(1.20f, 0.09f, 0.006f), 0f);
             foreach (float x in new[] { -0.5f, 0.5f })
                 foreach (float z in new[] { -0.24f, 0.26f }) m.Cylinder(M.Rubber, V(x - 0.03f, 0.06f, z), V(x + 0.03f, 0.06f, z), 0.06f, 16);
             m.Collider(V(0f, 0.58f, 0.01f), V(1.36f, 1.16f, 0.84f));
         }
 
         /// <summary>Tapa del contenedor, entreabierta. El origen está en la bisagra trasera.</summary>
-        public static void HideBinLid(PropMesh m)
+        public static void HideBinLid(PropMesh m, bool wood = false)
         {
-            m.Box(M.MetalYellow, V(0f, 0.02f, -0.40f), V(1.36f, 0.045f, 0.82f), 0.014f);
+            Material top = wood ? M.BoardsDark : M.MetalYellow;
+            m.Box(top, V(0f, 0.02f, -0.40f), V(1.36f, 0.045f, 0.82f), 0.014f);
             m.Box(M.MetalDark, V(0f, -0.005f, -0.40f), V(1.26f, 0.01f, 0.72f), 0f);
             m.Cylinder(M.MetalBare, V(-0.35f, 0f, -0.83f), V(0.35f, 0f, -0.83f), 0.014f, 10);
             foreach (float x in new[] { -0.45f, 0.45f }) m.Cylinder(M.MetalDark, V(x - 0.06f, 0f, 0f), V(x + 0.06f, 0f, 0f), 0.022f, 12);

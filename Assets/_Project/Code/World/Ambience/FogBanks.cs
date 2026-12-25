@@ -3,13 +3,14 @@ using UnityEngine;
 namespace SomethingWaits.World
 {
     /// <summary>
-    /// Los bancos de niebla del bosque acompañan a la cámara de cada equipo. Solo imagen: no tapan nada a las criaturas.
-    /// Dentro de las cabañas y del búnker no entran, y la niebla del fondo afloja: si no, las habitaciones quedan lechosas.
+    /// El aire del bosque visto por la cámara de cada equipo. Solo imagen: no tapa nada a las criaturas.
+    /// Fuera, bancos de niebla que la acompañan. Dentro de un edificio la niebla afloja y llega muy poca luz de la noche: hace
+    /// falta la linterna (usuario, 2026-12-24). En lo alto de la torre la niebla queda debajo, como un mar que esconde el suelo.
     /// </summary>
     public sealed class FogBanks : MonoBehaviour
     {
         private const int MaxRooms = 16;
-        private static readonly int Rooms = Shader.PropertyToID("_FogRooms"), Count = Shader.PropertyToID("_FogRoomCount");
+        private static readonly int Rooms = Shader.PropertyToID("_FogRooms"), Count = Shader.PropertyToID("_FogRoomCount"), SkyDim = Shader.PropertyToID("_SkyDim");
 
         [Tooltip("Edificios (x0, z0, x1, z1): ahí no entra.")]
         [SerializeField] private Vector4[] rooms = System.Array.Empty<Vector4>();
@@ -17,11 +18,35 @@ namespace SomethingWaits.World
         [SerializeField] private float lowest = -1.4f;
 
         [SerializeField, Range(0f, 1f)] private float indoors = 0.55f;
+        [Tooltip("Luz de la noche que entra en un edificio. 0,14 deja los cuartos como los del laboratorio.")]
+        [SerializeField, Range(0f, 1f)] private float roomLight = 0.14f;
+        [Tooltip("Lo que aclara la niebla dentro: con toda, los cuartos quedan lechosos.")]
+        [SerializeField, Range(0f, 1f)] private float roomHaze = 0.26f;
+
+        [Header("Torre de vigilancia")]
+        [Tooltip("Caseta de arriba (x0, z0, x1, z1) y altura de su suelo. 0: no hay torre.")]
+        [SerializeField] private Vector4 cabin;
+        [SerializeField] private float deck;
+        [SerializeField, Range(0f, 1f)] private float cabinLight = 0.38f;
+        [Tooltip("El mar de niebla que se ve desde arriba.")]
+        [SerializeField] private MeshRenderer sea;
+        [SerializeField] private float seaLevel = 6.3f;
+        [Tooltip("Por encima del mar, el aire está más limpio.")]
+        [SerializeField, Range(0f, 1f)] private float above = 0.36f;
+
+        private static float thinUntil;
 
         private ParticleSystem system;
         private ParticleSystemRenderer shown;
-        private float fullRate, outside, mine;
+        private Color haze;
+        private float fullRate, outside, mine, light = 1f, veil = 1f, thin = 1f;
         private int fullMax;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => thinUntil = 0f;
+
+        /// <summary>La niebla se abre unos segundos (el aviso de la vigía).</summary>
+        public static void Thin(float seconds) => thinUntil = Time.time + seconds;
 
         private void Awake()
         {
@@ -30,16 +55,25 @@ namespace SomethingWaits.World
             fullRate = system.emission.rateOverTimeMultiplier;
             fullMax = system.main.maxParticles;
             outside = mine = RenderSettings.fogDensity;
+            haze = RenderSettings.fogColor;
             var all = new Vector4[MaxRooms];
             int n = Mathf.Min(rooms.Length, MaxRooms);
             System.Array.Copy(rooms, all, n);
+            if (deck > 0f && n < MaxRooms) all[n++] = cabin;
             Shader.SetGlobalVectorArray(Rooms, all);
             Shader.SetGlobalFloat(Count, n);
+            Shader.SetGlobalFloat(SkyDim, 0f);
+            if (sea != null) sea.enabled = false;
             EffectsQuality.Changed += ApplyQuality;
             ApplyQuality();
         }
 
-        private void OnDestroy() => EffectsQuality.Changed -= ApplyQuality;
+        private void OnDestroy()
+        {
+            EffectsQuality.Changed -= ApplyQuality;
+            PoweredAmbient.Reaching = 1f;
+            Shader.SetGlobalFloat(SkyDim, 0f);
+        }
 
         /// <summary>En equipos modestos, menos bancos; la niebla del fondo es la misma para todos.</summary>
         private void ApplyQuality()
@@ -51,19 +85,31 @@ namespace SomethingWaits.World
             main.maxParticles = Mathf.Max(8, Mathf.RoundToInt(fullMax * share));
         }
 
+        private static bool Within(Vector4 r, Vector3 at) => at.x > r.x && at.z > r.y && at.x < r.z && at.z < r.w;
+
         private void LateUpdate()
         {
             var cam = ActiveCameraCache.Get();
             if (cam == null) return;
             Vector3 at = cam.transform.position;
+            float high = deck > 0f ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(seaLevel - 1.2f, seaLevel + 2.4f, at.y)) : 0f;
             shown.enabled = at.y > lowest;
-            transform.position = new Vector3(at.x, Mathf.Min(at.y, 4f), at.z);
+            transform.position = new Vector3(at.x, Mathf.Min(at.y, 4f) - high * 2.2f, at.z);
+            if (sea != null && sea.enabled != high > 0f) sea.enabled = high > 0f;
             // La cinemática y el menú ponen su propia niebla: mientras no sea la nuestra, no se toca.
             if (!Mathf.Approximately(RenderSettings.fogDensity, mine)) return;
-            bool inside = at.y <= lowest;
-            for (int i = 0; i < rooms.Length && !inside; i++)
-                inside = at.x > rooms[i].x && at.z > rooms[i].y && at.x < rooms[i].z && at.z < rooms[i].w;
-            RenderSettings.fogDensity = mine = Mathf.MoveTowards(mine, inside ? outside * indoors : outside, outside * 0.8f * Time.deltaTime);
+
+            bool cabinet = deck > 0f && at.y > deck && Within(cabin, at), inside = at.y <= lowest;
+            if (at.y < 5f) for (int i = 0; i < rooms.Length && !inside; i++) inside = Within(rooms[i], at);
+            float dt = Time.deltaTime;
+            light = Mathf.MoveTowards(light, inside ? roomLight : cabinet ? cabinLight : 1f, dt * 1.5f);
+            veil = Mathf.MoveTowards(veil, inside ? roomHaze : 1f, dt * 1.5f);
+            thin = Mathf.MoveTowards(thin, Time.time < thinUntil ? 0.5f : 1f, dt * 0.7f);
+            PoweredAmbient.Reaching = light;
+            RenderSettings.fogColor = haze * veil;
+            Shader.SetGlobalFloat(SkyDim, 1f - Mathf.Lerp(0.35f, 1f, Mathf.InverseLerp(roomHaze, 1f, veil)));
+            float goal = (inside ? outside * indoors : outside * Mathf.Lerp(1f, above, high)) * thin;
+            RenderSettings.fogDensity = mine = Mathf.MoveTowards(mine, goal, outside * 0.8f * dt);
         }
     }
 }

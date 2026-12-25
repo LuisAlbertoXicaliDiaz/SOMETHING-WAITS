@@ -220,6 +220,27 @@ namespace SomethingWaits.World
             float hit2 = t2 > 0f ? (Mathf.Sin(Tau * 2840f * t2) * 0.45f + Mathf.Sin(Tau * 4420f * t2) * 0.25f + Noise(i + 131) * 0.06f) * Mathf.Exp(-t2 * 42f) : 0f;
             return hit1 + hit2;
         }, 0.001f));
+        private static AudioClip whistle;
+        /// <summary>Chiflido con los dedos, de dos golpes: el de avisar («aguas»).</summary>
+        public static AudioClip Whistle
+        {
+            get
+            {
+                if (whistle != null) return whistle;
+                float phase = 0f;
+                return whistle = Soft("chiflido", 0.98f, 0.62f, 9000f, (t, i) =>
+                {
+                    bool second = t > 0.40f;
+                    float at = second ? t - 0.40f : t, lasts = second ? 0.52f : 0.30f, u = at / lasts;
+                    if (u >= 1f) return 0f;
+                    float f = second ? Mathf.Lerp(1750f, 3050f, Mathf.Clamp01(u * 3.2f)) - 1250f * Mathf.Clamp01((u - 0.42f) / 0.58f) : Mathf.Lerp(1500f, 2700f, Mathf.SmoothStep(0f, 1f, u));
+                    phase += f * (1f + 0.006f * Mathf.Sin(Tau * 27f * t)) / Rate;
+                    phase -= Mathf.Floor(phase);
+                    float body = Mathf.Sin(Tau * phase) + 0.16f * Mathf.Sin(Tau * 2f * phase);
+                    return (body * 0.62f + Noise(i) * 0.07f) * Mathf.Clamp01(u * 16f) * Mathf.Pow(1f - u, 0.45f);
+                }, 0.004f);
+            }
+        }
         /// <summary>Raspado inicial y chispazo al encender una bengala de emergencia.</summary>
         public static AudioClip FlareIgnite => Ensure(ref flareIgnite, () => Soft("flare_ignite", 0.45f, 0.72f, 7500f, (t, i) =>
         {

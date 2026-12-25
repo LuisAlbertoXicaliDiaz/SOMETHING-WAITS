@@ -28,7 +28,8 @@ namespace SomethingWaits.World
         private Transform[] firs = Array.Empty<Transform>();
         private AudioSource voice;
         private Transform shown;
-        private Vector3 aside, lastAt;
+        private Vector3 aside, lastAt, spot;
+        private WatcherPose pose;
         private float next, nextSteps, watched, life, leaving = -1f, walked, blink, soundAt = -1f;
         private int stepsLeft;
         private Vector3 stepsFrom;
@@ -45,12 +46,13 @@ namespace SomethingWaits.World
             voice.minDistance = 1.5f;
             voice.maxDistance = 30f;
             voice.dopplerLevel = 0f;
+            if (figure != null) pose = figure.GetComponent<WatcherPose>();
             Hide();
             var low = GameObject.Find("Sotobosque");
             if (low != null) firs = low.transform.Cast<Transform>().Where(t => t.name.StartsWith("Abeto")).ToArray();
         }
 
-        /// <summary>Los abetos bajos no tienen collider: sus ramas taparían lo que se asoma.</summary>
+        /// <summary>Los abetos bajos solo tienen sólido el centro: sus ramas taparían lo que se asoma.</summary>
         private bool Covered(Vector3 from, Vector3 to)
         {
             Vector3 way = to - from;
@@ -113,7 +115,7 @@ namespace SomethingWaits.World
             for (int k = 0; k < 60; k++)
             {
                 // Al borde de la vista, no en el centro: hay que darse cuenta.
-                float turn = Random.Range(9f, 32f) * (Random.value < 0.5f ? -1f : 1f), away = onlyEyes ? Random.Range(9f, 14f) : Random.Range(11f, 16f);
+                float turn = Random.Range(9f, 32f) * (Random.value < 0.5f ? -1f : 1f), away = onlyEyes ? Random.Range(8.5f, 12.5f) : Random.Range(9f, 13f);
                 Vector3 around = eye + Quaternion.Euler(0f, turn, 0f) * Flat(view.forward) * away;
                 int n = Physics.OverlapSphereNonAlloc(around, 3f, Near, Solid, QueryTriggerInteraction.Ignore);
                 for (int i = 0; i < n; i++)
@@ -131,6 +133,8 @@ namespace SomethingWaits.World
                     what.localScale = Vector3.one;
                     what.gameObject.SetActive(true);
                     shown = what;
+                    spot = what.position;
+                    if (what == figure && pose != null) pose.Peek(Side, 1f, 0f);
                     watched = life = 0f;
                     leaving = -1f;
                     blink = Random.Range(1.5f, 3.5f);
@@ -139,6 +143,9 @@ namespace SomethingWaits.World
             }
             return false;
         }
+
+        /// <summary>A qué lado de la figura queda el tronco.</summary>
+        private float Side => Vector3.Dot(aside, figure.right) > 0f ? 1f : -1f;
 
         private void Watch(Camera cam)
         {
@@ -156,7 +163,14 @@ namespace SomethingWaits.World
                     if (life > blink + 0.1f) blink = life + Random.Range(2f, 5f);
                     shown.localScale = new Vector3(1f, shut, 1f);
                 }
-                if (watched > 0.55f || to.sqrMagnitude < 64f || !Calm()) leaving = 0f;
+                else if (pose != null)
+                {
+                    // Sale despacio de detrás del tronco y ahí se queda.
+                    float out01 = Mathf.Clamp01(life / 1.4f);
+                    shown.position = spot + aside * (0.45f * (1f - Mathf.SmoothStep(0f, 1f, out01)));
+                    pose.Peek(Side, out01, life);
+                }
+                if (watched > 0.8f || to.sqrMagnitude < 64f || !Calm()) leaving = 0f;
                 else if (life > 14f && angle > 50f) Hide(); // no la ha visto: se va igual que vino
                 if (leaving < 0f) return;
                 Play(shown.position, SoundFiles.Get($"bosque_rama_{Random.Range(1, 4)}"), 0.75f, Random.Range(0.8f, 0.95f));
@@ -170,6 +184,7 @@ namespace SomethingWaits.World
             }
             // Se mete detrás del tronco, sin prisa al principio.
             shown.position += aside * (dt * Mathf.Lerp(0.4f, 3.2f, leaving / 0.25f));
+            if (pose != null) pose.Peek(Side, 1f - leaving / 0.34f, life);
             if (leaving > 0.34f) Hide();
         }
 

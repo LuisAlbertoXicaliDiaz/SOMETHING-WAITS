@@ -31,7 +31,7 @@ namespace SomethingWaits.UI
         public static void Draw(PlayerRole me, Camera view)
         {
             if (me == null || me.Settings == null || !RoleTraits.Enabled || Event.current.type != EventType.Repaint) return;
-            if (view != null) DrawTeam(me, view);
+            if (view != null) { DrawTeam(me, view); DrawWarned(view); }
 
             float active = me.ActiveLeft, wait = me.CooldownLeft;
             int uses = me.UsesLeft;
@@ -176,7 +176,39 @@ namespace SomethingWaits.UI
             InputPromptIcons.DrawTexture(new Rect(r.center.x - size * 0.5f, r.center.y - size * 0.5f, size, size), icon, ink);
         }
 
-        private static float Length(PlayerRole me) => me.Look == PlayerLook.Explorador ? me.Settings.QuietSeconds : me.Settings.CallSeconds;
+        private static float Length(PlayerRole me) => me.Look switch
+        {
+            PlayerLook.Explorador => me.Settings.QuietSeconds,
+            PlayerLook.Vigia => me.Settings.LookoutSeconds,
+            _ => me.Settings.CallSeconds,
+        };
+
+        private static readonly string[] metresText = new string[100];
+
+        /// <summary>Con el ojo de venado en marcha: a cuántos metros está cada luz roja y, si cae fuera de la vista, por qué lado.</summary>
+        private static void DrawWarned(Camera view)
+        {
+            float margin = HudSkin.S(90f), low = Screen.height - HudSkin.S(230f);
+            foreach (var mark in WatchView.Marks)
+            {
+                Vector3 at = mark + Vector3.up * 2.4f, s = view.WorldToScreenPoint(at);
+                bool ahead = s.z > 0f && s.x > 0f && s.x < Screen.width && s.y > 0f && s.y < Screen.height;
+                if (s.z <= 0f) s = new Vector3(Screen.width - s.x, 0f, 1f);
+                float x = Mathf.Clamp(s.x, margin, Screen.width - margin), y = Mathf.Clamp(Screen.height - s.y, margin, low);
+                var c = HudSkin.Danger;
+                if (!ahead)
+                {
+                    float size = HudSkin.S(15f);
+                    HudSkin.GlowRect(new Rect(x - size * 2f, y - size * 2f, size * 4f, size * 4f), new Color(c.r, c.g, c.b, 0.5f));
+                    var before = GUI.matrix;
+                    GUIUtility.RotateAroundPivot(45f, new Vector2(x, y));
+                    HudSkin.Rect(new Rect(x - size * 0.5f, y - size * 0.5f, size, size), c);
+                    GUI.matrix = before;
+                }
+                int m = Mathf.Clamp(Mathf.RoundToInt(Vector3.Distance(view.transform.position, mark)), 0, metresText.Length - 1);
+                HudSkin.Shadowed(new Rect(x - HudSkin.S(80f), y + HudSkin.S(ahead ? 0f : 12f), HudSkin.S(160f), HudSkin.TS(24f)), metresText[m] ??= $"{m} m", HudSkin.Label(16f, HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
+            }
+        }
 
         /// <summary>La Médica ve quién lleva heridas: un corazón sobre su cabeza, rojo si la próxima caída es la última.</summary>
         private static void DrawWounded(PlayerRole me, Camera view)

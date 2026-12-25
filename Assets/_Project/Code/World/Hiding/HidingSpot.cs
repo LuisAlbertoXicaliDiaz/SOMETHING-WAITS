@@ -35,6 +35,8 @@ namespace SomethingWaits.World
         public const float DragSeconds = 0.28f;
 
         [SerializeField] private HidingKind kind;
+        [Tooltip("Cómo se llama («el ropero»). Vacío: taquilla o contenedor.")]
+        [SerializeField] private string place = string.Empty;
         [Tooltip("Desde dónde se mira estando dentro. Su frente es hacia fuera.")]
         [SerializeField] private Transform view;
         [Tooltip("Dónde se queda de pie al salir. Debe estar despejado.")]
@@ -145,6 +147,7 @@ namespace SomethingWaits.World
             bool mine = IsOccupied && occupant.Value == NetworkManager.LocalClientId;
             if (mine) return "Salir";
             if (IsOccupied) return OccupiedPrompt();
+            if (!string.IsNullOrEmpty(place)) return "Esconderse en " + place;
             return kind switch
             {
                 HidingKind.Locker => "Esconderse en la taquilla",

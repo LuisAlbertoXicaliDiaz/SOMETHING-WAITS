@@ -11,6 +11,10 @@ namespace SomethingWaits.World
         [SerializeField, Min(0)] private int index;
         [SerializeField] private Kind kind;
         [SerializeField] private string prompt = "Usar";
+        [Tooltip("El último: no se puede hacer hasta que estén todos los demás.")]
+        [SerializeField] private bool needsRest;
+        [Tooltip("Lo que dice mientras faltan los demás.")]
+        [SerializeField] private string missing = string.Empty;
         [Tooltip("Palanca o llave que gira al hacerlo. Opcional.")]
         [SerializeField] private Transform moving;
         [SerializeField] private Vector3 turned = new(0f, 0f, 90f);
@@ -25,9 +29,11 @@ namespace SomethingWaits.World
 
         public bool IsDone => errand != null && errand.IsSpawned && errand.Has(index);
         public override bool IsAvailable => !IsDone;
-        public override string GetPrompt() => prompt;
+        /// <summary>Es el último y todavía faltan otros.</summary>
+        public bool IsWaiting => needsRest && errand != null && errand.IsSpawned && !IsDone && errand.Done < errand.Total - 1;
+        public override string GetPrompt() => IsWaiting ? $"{missing} ({errand.Done} de {errand.Total - 1})" : prompt;
 
-        protected override InteractionResult ServerCanInteract(ulong clientId) => errand == null || IsDone ? InteractionResult.Busy : InteractionResult.Ok;
+        protected override InteractionResult ServerCanInteract(ulong clientId) => errand == null || IsDone ? InteractionResult.Busy : IsWaiting ? InteractionResult.NotAllowed : InteractionResult.Ok;
 
         protected override void ServerInteract(ulong clientId)
         {

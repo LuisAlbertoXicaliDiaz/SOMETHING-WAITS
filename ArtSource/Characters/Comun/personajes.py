@@ -1,4 +1,4 @@
-"""Los siete personajes. Cada función viste el mismo cuerpo común con su cara, ropa y equipo."""
+"""Los ocho personajes. Cada función viste el mismo cuerpo común con su cara, ropa y equipo."""
 import equipo, ropa
 from equipo import *
 from pelo import melena
@@ -359,9 +359,9 @@ def logistica(b):
     acc = armband(tr, J, 0.56, BLACK); acc.append(backmark(tr, wc)); ropa.BOOTS.update(main=rgb(46, 45, 45), toe=rgb(58, 58, 58), tongue=rgb(38, 38, 38), line=rgb(30, 30, 30), straps=False); boots(J); return acc, [mid, full]
 
 
-def hat(tree, color, band_, pin):
+def hat(tree, color, band_, pin, pad=0.0, up=0.0):
     """Sombrero de guarda: ala plana y ancha, copa alta con cuatro pellizcos y cinta de cuero."""
-    c = Vector((0, -0.012, 0)); level = lambda y: 1.702 - 0.12 * (y + 0.11)
+    c = Vector((0, -0.012, 0)); level = lambda y: 1.702 + up - 0.12 * (y + 0.11)                      # pad y up: sitio para la melena
     PROF = [(0.000, -0.004, 0), (0.030, -0.003, 0), (0.060, 0.000, 0), (0.084, 0.004, 0), (0.088, 0.0065, 0), (0.084, 0.0085, 0), (0.060, 0.0045, 0), (0.030, 0.002, 0), (0.0045, 0.002, 0), (0.0035, 0.012, 0), (0.0030, 0.030, 0), (-0.001, 0.052, 0.10), (-0.007, 0.076, 0.45), (-0.018, 0.098, 0.9), (-0.034, 0.114, 1.0), (-0.052, 0.119, 0.8), (-0.078, 0.112, 0.2)]
     def make(fine):
         na = 288 if fine else 28; prof = PROF
@@ -373,7 +373,7 @@ def hat(tree, color, band_, pin):
                 q = c + d * 0.3; h, *_ = tree.ray_cast(Vector((q.x, q.y, level(d.y * 0.095) + dz)), -d, 0.3)
                 if h: r.append(math.hypot(h.x - c.x, h.y - c.y))
             R.append(max(r))
-        R = np.array(R) + 0.006
+        R = np.array(R) + 0.006 + pad
         for _ in range(60 if fine else 2): R = 0.5 * R + 0.25 * (np.roll(R, 1) + np.roll(R, -1))
         V = []
         for dr, dz, dent in prof:
@@ -385,9 +385,9 @@ def hat(tree, color, band_, pin):
         o = mesh("Sombrero", V, F); only(o); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode="OBJECT"); return shade(o)
     def col(P):
         h = P[:, 2] - level(P[:, 1]); r = np.hypot(P[:, 0], P[:, 1] + 0.012); C = flat(len(P), color) * (1 + 0.16 * fbm(P, 60, 12) + 0.08 * noise(P, 420, 13))[:, None]
-        sweat = smooth(0.052, 0.034, h + 0.006 * noise(P, 40, 15)) * (h > 0.02) * (r < 0.125); C = mix(C, C * 0.62, sweat); C = mix(C, band_, smooth(0.0265, 0.0255, h) * (h > 0.004) * (r < 0.118)); return mix(C, C * 0.5, line(h - 0.0265, 0.0012) * (r < 0.118))
+        sweat = smooth(0.052, 0.034, h + 0.006 * noise(P, 40, 15)) * (h > 0.02) * (r < 0.125 + pad); C = mix(C, C * 0.62, sweat); C = mix(C, band_, smooth(0.0265, 0.0255, h) * (h > 0.004) * (r < 0.118 + pad)); return mix(C, C * 0.5, line(h - 0.0265, 0.0012) * (r < 0.118 + pad))
     solid("Sombrero", make, col, head_w, 0.92, 0, 0.6, dirt=0.9)
-    h, *_ = tree.ray_cast(Vector((0, -0.4, level(-0.11) + 0.016)), Vector((0, 1, 0)), 0.6); y = (h.y if h else -0.115) - 0.0125
+    h, *_ = tree.ray_cast(Vector((0, -0.4, level(-0.11) + 0.016)), Vector((0, 1, 0)), 0.6); y = (h.y if h else -0.115) - 0.0125 - pad
     solid("Insignia", lambda f: lathe("i", frame(Vector((0, y, level(-0.11) + 0.016)), (0, 0, 1), (0, -1, 0.05)), [(0.0095, 0.0), (0.0105, 0.0016), (0.0085, 0.0030), (0.0010, 0.0034)], 40 if f else 8), pin, head_w, 0.35, 0.9)
 
 
@@ -442,6 +442,47 @@ def guardabosques(b):
     ropa.BOOTS.update(main=rgb(86, 62, 42), toe=rgb(70, 52, 38), tongue=rgb(60, 46, 34), line=rgb(44, 34, 26), straps=False); boots(J); return acc, [mid, full]
 
 
-SEX = dict(Medico="M", Comunicador="M")
-HEIGHT = dict(Tecnico=1.0, Medico=0.955, Investigador=1.0, Explorador=1.005, Comunicador=0.965, Logistica=1.008, Guardabosques=1.004)      # escala final del conjunto
-BODY = dict(Tecnico={}, Medico=dict(limb=0.97, arms=0.85, fem=1.0), Investigador=dict(girth=0.94, limb=0.94), Explorador=dict(girth=1.04, limb=1.04), Comunicador=dict(arms=0.88, fem=1.0), Logistica=dict(girth=1.02, limb=1.06), Guardabosques=dict(girth=1.05, limb=1.02))
+def vigia(b):
+    """Vanesa Robles, 20 años, vigía de incendios: camisa caqui remangada, pantalón verde de monte, pañuelo, sombrero de guarda, prismáticos y melena cobriza."""
+    J = b.J; tone = rgb(222, 172, 150); hc = rgb(150, 68, 40); shirt = rgb(150, 134, 100); pants = rgb(62, 72, 52); LEA = rgb(104, 64, 38); BRASS = rgb(176, 140, 70); RUST = rgb(158, 58, 34)
+    look(skin=tone, hair=hc, lip=rgb(206, 96, 84), lips=0.95, iris=rgb(42, 96, 152), lash=1.5, lipz=0.0034, brow=(1.0, 0.0012), arch=0.015, pore=0.18, makeup=True, fine=True, neck=False, skin_r=0.118, sunk=-0.0006, rosy=0.85, comb=[1.0, 0.18, 0.55], edge=0.4, freckles=0.50,
+         face=dict(jaw=-0.7, chin=-0.5, papada=-0.4, alae=-0.6, tip=-0.2, bridge=-0.5, brow=-1.0, bags=-0.3, cheek=0.0, mouth=-1.1, thin=-0.7, wide=0.026, long=-0.030, cheekbone=0.6, eye=0.36, soft=1.15, lipfull=1.3, slim=0.075, lipopen=1),
+         cut=lambda ax, y, z, x: 0.0010 + 0.002 * smooth(0.03, 0.09, z))
+    ropa.CFG.update(arm=("Lower", 0.20), leg="libre", relax=8, inflate=0.010, legs=0.009, belly=0.0, blouse=0.35, folds=0.85, neck=0.080, clamp=False)
+    def cloth(P, q, C):
+        ax, y, z, s, sl, arm, front = q; low = smooth(0.985, 0.980, z) * ~arm; C = mix(C, pants, low); f = front & ~arm; x = P[:, 0]
+        v = 1.375 + 1.25 * ax - z; open_ = smooth(-0.0026, 0.0026, -v) * front * (z > 1.35) * (ax < 0.085); C = mix(C, tone, open_); C = mix(C, C * 0.70, line(v - 0.008, 0.014) * front * (z > 1.34) * (ax < 0.09))
+        pl = line(x - 0.016, 0.0016) * f * (z > 0.985) * (z < 1.375); C = mix(C, C * 0.5, pl); bt = np.zeros(len(P))
+        for k in (1.345, 1.275, 1.205, 1.135, 1.065): bt = np.maximum(bt, smooth(0.0056, 0.0048, np.hypot(x, z - k)) * f)
+        yoke = line(z - 1.372 - 0.05 * ax, 0.0018) * ~arm * (ax > 0.05); side = line(y - 0.004, 0.0030) * (ax > 0.09) * (z < 0.95); mud = smooth(0.36, 0.14, z + 0.05 * noise(P, 22, 4)) * low
+        C = mix(C, DIRT * 1.1, 0.45 * mud); C = mix(C, C * 0.55, np.maximum(yoke, side)); return mix(C, BONE * 0.6, bt), 0.002 * bt - 0.001 * pl - 0.004 * open_
+    mid = build_coverall(b.skin, J, painter=garment(shirt, cloth, 0.45)); tr = bvh(mid); wc = lambda o: weights_from(o, mid, tr, True)
+    full, eye = head(b.skin, b.eyes, b.brows, J); th = bvh(full); ex, ey, ez = eye
+    melena("Melena", [th, tr], full, eye, hc, part=0.0, count=160, length=(0.40, 0.52), width=0.0120, wave=0.0010, curl=0.30, lift=(0.0010, 0.005), gravity=0.17, seed=11, floor=1.20, tips=rgb(196, 96, 52), puff=0.002, baby=0)
+    for o in PART("Cabeza")[1:3]: q = np.array([f.center for f in o.data.polygons]); keep_faces(o, (np.hypot(q[:, 0], q[:, 1]) < 0.104) | (q[:, 2] > 1.50))
+    hat(th, rgb(134, 104, 70), LEA * 0.8, BRASS, pad=0.0125, up=0.010)
+    cuff(tr, J, 0.095, shirt * 0.86, None, 0.030, "LowerArm", "Hand", 0.0050, "Remangue"); bare_arm(b.skin, J, 0.06, tone, "Lower", True, 0.05)
+    # galones de tela en el hombro, bolsillos del pecho y chapa
+    for s in (1, -1):
+        n = "ID"[s < 0]; dm = (0.082, 0.088, 0.008); c = (0.084 * s, -0.14, 1.292); inn = (-0.20 * s, 1, 0.10); plate("BolsilloPecho" + n, tr, shirt * 0.92, wc, dm, (4, 4), center=c, inward=inn, up=(0, 0, 1), look=stitched(dm), bevel=0.006, round_=0.010, sink=0.008); f = (0.086, 0.030, 0.012)
+        plate("TapaPecho" + n, tr, shirt * 0.84, wc, f, (4, 2), center=(c[0], c[1], c[2] + 0.034), inward=inn, up=(0, 0, 1), look=stitched(f), bevel=0.005, round_=0.008, sink=0.008)
+        dm = (0.112, 0.135, 0.008); plate("BolsaPierna" + n, tr, pants * 0.90, lambda o, s=s: rigid(o, f"SW_{'Left' if s > 0 else 'Right'}UpperLeg"), dm, (3, 3), center=(0.180 * s, -0.020, 0.740), inward=(-1 * s, 0.4, 0), up=(0, 0, 1), look=stitched(dm), bevel=0.007, round_=0.008, sink=0.010)
+    badge(tr, wc, (0.100, -0.15, 1.352), BRASS)
+    # pañuelo anudado
+    neck_ring(lambda P: mix(flat(len(P), RUST), BONE * 0.8, (np.hypot((P[:, 0] * 60) % 1 - 0.5, (P[:, 2] * 60) % 1 - 0.5) < 0.16) * 0.7), 0.083, 0.024, True, 0.6, flare=0.006, lift=-0.010)
+    h, *_ = tr.ray_cast(Vector((0, -0.45, 1.405)), Vector((0, 1, 0)), 0.6); y0 = min((h.y if h else -0.08), -0.075) - 0.010
+    solid("Nudo", lambda f: join([lathe("n", frame(Vector((0, y0 + 0.002, 1.426)), (0, -1, 0), (1, 0, 0)), [(0.001, -0.015), (0.011, -0.010), (0.013, 0.0), (0.011, 0.010), (0.001, 0.015)], 28 if f else 9)] + [tube("n", [(0.004 * s, y0, 1.420), (0.014 * s, y0 - 0.004, 1.392), (0.022 * s, y0 - 0.001, 1.366)], 0.0085, 12 if f else 5) for s in (1, -1)]), RUST, wc, 0.85, 0, 0.8)
+    belt = Belt(tr, LEA * 0.9, None, 0.042, metal=BRASS); belt.pouch("Cartuchera", 52, -0.045, (0.090, 0.040, 0.085), LEA, LEA * 0.8); belt.pouch("BolsaTrasera", 168, -0.045, (0.120, 0.045, 0.090), LEA * 0.8, LEA)
+    M2 = belt.at(-60, -0.045, 0.022); solid("Walkie", lambda f: join([box("w", M2, (0.044, 0.026, 0.100), 0.005, 3 if f else 1), lathe("w", M2 @ Matrix.Translation((0.012, 0, 0.05)), [(0.005, 0), (0.0045, 0.055), (0.001, 0.057)], 16 if f else 6)]), GREY * 0.8, belt.hip, 0.5)
+    # bandolera con los prismáticos en la cadera
+    n = Vector((0.50, 0, 0.27)); STRAP("Bandolera", tr, Vector((0.045, -0.010, 1.185)), n, (0, -1, 0), 0.024, 0.0045, LEA * 0.8, lambda o: weights_from(o, mid, tr), 40, outer=0.42, hug=True, off=0.004)
+    M = belt.at(98, -0.060, 0.036)
+    def glass(f): k = 36 if f else 11; return join([lathe("g", M @ Matrix.Translation((s * 0.021, 0, 0)), [(0.001, -0.052), (0.021, -0.052), (0.022, -0.030), (0.016, -0.012), (0.014, 0.028), (0.017, 0.032), (0.017, 0.046), (0.001, 0.046)], k) for s in (1, -1)] + [box("g", M, (0.030, 0.014, 0.034), 0.003, 3 if f else 1)])
+    solid("Prismaticos", glass, BLACK * 1.4, belt.hip, 0.45, 0.1)
+    acc = armband(tr, J, 0.50, LEA * 0.6, 0.034); acc.append(backmark(tr, wc))
+    ropa.BOOTS.update(main=rgb(112, 74, 44), toe=rgb(88, 58, 36), tongue=rgb(74, 52, 34), line=rgb(52, 38, 28), top=0.150, width=0.90, straps=False); boots(J); return acc, [mid, full]
+
+
+SEX = dict(Medico="M", Comunicador="M", Vigia="M")
+HEIGHT = dict(Tecnico=1.0, Medico=0.955, Investigador=1.0, Explorador=1.005, Comunicador=0.965, Logistica=1.008, Guardabosques=1.004, Vigia=0.965)      # escala final del conjunto
+BODY = dict(Tecnico={}, Medico=dict(limb=0.97, arms=0.85, fem=1.0), Investigador=dict(girth=0.94, limb=0.94), Explorador=dict(girth=1.04, limb=1.04), Comunicador=dict(arms=0.88, fem=1.0), Logistica=dict(girth=1.02, limb=1.06), Guardabosques=dict(girth=1.05, limb=1.02), Vigia=dict(limb=0.99, arms=0.88, fem=1.0))

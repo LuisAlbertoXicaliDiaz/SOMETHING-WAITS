@@ -25,6 +25,8 @@ HAIR = {
                    fall=dict(cols=10, end=1.215, clear=0.014, locks=16), bangs=[(1, 1.42, 1.0), (-1, 1.42, 1.0)], tip=0.74),
     "Comunicador": dict(part=-0.026, length=0.34, floor=1.514, round=0.004, taper=0.34, back=-0.012, clear=0.010, wave=0.0040, curl=0.110, puff=0.0125, arch=0.018, root=0.80, crown=0.0060, color=[(33, 25, 23), (45, 33, 29), (66, 46, 37), (96, 66, 49)], locks=72, seed=8, headset=True,
                         bangs=[(1, 0.62, 1.25), (-1, 0.55, 0.80)], braid=dict(side=1, end=1.165, clear=0.021, r=0.0125, turn=0.052)),
+    # bajo el sombrero no hay sitio para volumen: se abre de la oreja para abajo. Peinada hacia atrás y ondulada (2026-12-24)
+    "Vigia": dict(part=0.0, length=0.54, floor=1.190, round=0.040, taper=-0.52, back=0.030, clear=0.016, wave=0.0165, curl=0.150, ramp=(0.20, 0.50), puff=0.0095, flare=0.030, arch=-0.004, root=0.80, crown=0.0, color=[(92, 40, 27), (136, 62, 40), (166, 84, 54), (190, 110, 72)], locks=170, seed=21, late=0.06, tip=0.93, bangs=[(1, 0.34, 1.10), (-1, 0.34, 1.10)]),
 }
 
 
@@ -83,11 +85,11 @@ def melena(H):
         if not H.get("headset"): r = np.maximum(r, sample(over, D) + np.minimum(off, 0.004))
         return c + D * r[..., None]
     along = lambda P, m: np.stack([np.interp(np.linspace(0, 1, m), np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))] / np.linalg.norm(np.diff(P, axis=0), axis=1).sum(), P[:, q]) for q in range(3)], 1)
-    part, ns, MH, MF = H["part"], 28, 19, 17; M = MH + MF; low = ez - 0.050; zf = ez + 0.054 + H["arch"] * 0.5
+    part, ns, MH, MF = H["part"], 28, 19, 27; M = MH + MF; low = ez - 0.050; zf = ez + 0.054 + H["arch"] * 0.5
     zero = np.zeros(1); fy = np.linspace(ey - 0.01, ey + 0.08, 200); front = min((on(np.array([[part, y, z]]), zero)[0] for y in fy[::4] for z in (zf,)), key=lambda p: abs(p[2] - zf)); crown = on(np.array([[part * 0.3, ey + 0.135, ez + 0.13]]), zero)[0]
     sheets = []
     for sg in (1, -1):
-        d = np.array([0.012, 0.030, 0.050, 0.068, 0.083, 0.097, 0.106]); z = np.array([0.060, 0.051, 0.038, 0.022, 0.002, -0.026, -0.050]) - 0.003; X = []
+        d = np.array([0.000, 0.012, 0.028, 0.046, 0.064, 0.080, 0.096, 0.108]); z = np.array([0.0500, 0.0410, 0.0290, 0.0140, -0.0010, -0.0160, -0.0340, -0.0500]); X = []
         for dd, zz in zip(d, z):                                                   # borde delantero: el nacimiento pintado y, después, por encima de la oreja
             x = 0.07
             for _ in range(12):
@@ -119,7 +121,7 @@ def melena(H):
     def outward(P): D = P - center; D[..., 2] = np.where(D[..., 2] > 0, D[..., 2], 0); return D / (np.linalg.norm(D, axis=-1, keepdims=True) + 1e-9)
     tm = np.r_[np.linspace(0, 0.36, MH), 0.36 + 0.64 * np.linspace(0, 1, MF + 1)[1:]]
     def wavy(P, phase, amp=1.0, tt=None):
-        tt = tm if tt is None else tt; z = tt * H["length"] / H["curl"] * 2 * math.pi + phase; e = smooth(0.30, 0.75, tt) * H["wave"] * amp; O = outward(P); T = np.gradient(P, axis=-2); T /= np.linalg.norm(T, axis=-1, keepdims=True) + 1e-9; B = np.cross(T, O); return P + B * (e * np.sin(z))[..., None] + O * (e * (0.5 + 0.5 * np.cos(z)))[..., None]
+        tt = tm if tt is None else tt; z = tt * H["length"] / H["curl"] * 2 * math.pi + phase; e = smooth(*H.get("ramp", (0.30, 0.75)), tt) * H["wave"] * amp; O = outward(P); T = np.gradient(P, axis=-2); T /= np.linalg.norm(T, axis=-1, keepdims=True) + 1e-9; B = np.cross(T, O); return P + B * (e * np.sin(z))[..., None] + O * (e * (0.5 + 0.5 * np.cos(z)))[..., None]
     VV, UU, NN, FF, LOD = [], [], [], [], []; count = 0
     def grid(P, uv, level, own=0.55, axis=None):
         nonlocal count; a, b = P.shape[:2]; du = np.gradient(P, axis=0); dv = np.gradient(P, axis=1); N = np.cross(du, dv); N /= np.linalg.norm(N, axis=-1, keepdims=True) + 1e-9; O = outward(P) if axis is None else (P - axis) / (np.linalg.norm(P - axis, axis=-1, keepdims=True) + 1e-9); flip = (N * O).sum() < 0; N = -N if flip else N; N = np.where((N * O).sum(-1, keepdims=True) < 0.15, O, N); N = N * own + O * (1 - own); N /= np.linalg.norm(N, axis=-1, keepdims=True)
@@ -139,9 +141,9 @@ def melena(H):
     def lock_at(C, tt, w, level): nonlocal lv; lv = level; lock(C, tt, w, tt)
     lv = 0
     for q in range(H["locks"]):
-        lv = 0 if q % 2 else 1; G, sg = sheets[q % 2]; m = 15; s0 = (q // 2 + R.uniform(0.1, 0.9)) / (H["locks"] / 2) * (ns - 1.2); drift = R.normal(0, 0.9); a = H.get("late", 0) + (0.0 if q % 3 == 0 else R.uniform(0.05, 0.30)); b = R.uniform(0.86, 1.0); tt = np.linspace(a, b, m); col = np.clip(s0 + drift * tt, 0.6, ns - 1.01); i = col.astype(int); f = (col - i)[:, None]
+        lv = 0 if q % 2 else 1; G, sg = sheets[q % 2]; m = 24; s0 = (q // 2 + R.uniform(0.1, 0.9)) / (H["locks"] / 2) * (ns - 1.2); drift = R.normal(0, 0.9); a = H.get("late", 0) + (0.0 if q % 3 == 0 else R.uniform(0.05, 0.30)); b = R.uniform(0.86, 1.0); tt = np.linspace(a, b, m); col = np.clip(s0 + drift * tt, 0.6, ns - 1.01); i = col.astype(int); f = (col - i)[:, None]
         At = np.stack([np.stack([np.interp(tt, tm, G[k, :, e]) for e in range(3)], 1) for k in range(ns)]); r = np.arange(m); C = At[i, r] * (1 - f) + At[i + 1, r] * f; e = (tt - a) / (b - a); fly = q % 9 == 4
-        rise = np.interp(e, (0, 0.12, 0.9, 1), (-0.0015, 1, 1, 0.6)) * (R.uniform(0.0008, 0.0030) + (0.004 * e if fly else 0)); C = wavy(C, R.uniform(0, 6.28), R.uniform(0.8, 1.8), tt) + outward(C) * rise[:, None]; lock(C, tt, (0.0035 if fly else R.uniform(0.0060, 0.0100)) * np.interp(e, (0, 0.15, 0.6, 1), (0.45, 1, 1, 0.5)), tt)
+        rise = np.interp(e, (0, 0.12, 0.9, 1), (-0.0015, 1, 1, 0.6)) * (R.uniform(0.0008, 0.0030) + (0.004 * e if fly else 0)); C = wavy(C, s0 / (ns - 1) * 2.6 + sg + R.normal(0, 0.55), R.uniform(0.8, 1.35), tt) + outward(C) * rise[:, None]; lock(C, tt, (0.0035 if fly else R.uniform(0.0060, 0.0100)) * np.interp(e, (0, 0.15, 0.6, 1), (0.45, 1, 1, 0.5)), tt)
     for sg, reach, sweep in H.get("bangs", ()): bangs(sg, reach, sweep, H, front, crown, c, on, scalp, grid, wavy, uvs, outward, lock_at, R)
     if "braid" in H: braid(H["braid"], body, scalp, along, grid, uvs, lock_at, R)
     if "fall" in H: front_fall(H["fall"], H, sheets, tm, on, body, grid, both, wavy, uvs, outward, lambda C, tt, w, level: lock_at(C, tt, w, level), R, MH)
@@ -171,6 +173,7 @@ def bangs(sg, reach, sweep, H, front, crown, c, on, scalp, grid, wavy, uvs, outw
         o = q[i]; e = 0.50 + (o - 0.50) * 0.14                                     # abajo se junta en un mechón
         way = np.array([root, root + [sg * 0.011, -0.012 * (1 - 0.6 * o), 0.0115 + 0.003 * o], [sg * (0.027 + 0.020 * o) * sweep, ey - 0.020 + 0.046 * o, ez + 0.071 + 0.006 * o], [sg * (0.054 + 0.016 * o), ey - 0.002 + 0.052 * o, ez + 0.036 + 0.010 * o],
                         [sg * (0.0710 + 0.010 * o), ey + 0.014 + 0.050 * o, ez - 0.004 - 0.30 * low + 0.006 * o], [sg * (0.0740 + 0.012 * e), ey + 0.012 + 0.052 * e, ez - 0.72 * low], [sg * (0.0850 + 0.014 * e), ey + 0.010 + 0.052 * e, ez - low - 0.034 * o * (1.6 - o)]]); A[i] = through(way, M)
+    slim = 1 - 0.72 * smooth(0.55, 1.0, np.linspace(0, 1, M))[None, :, None]; core = A[n // 2][None]; A = core + (A - core) * slim
     gap = (0.0062 + (0.92 * H["puff"] + 0.0015) * smooth(0, 0.65, q))[:, None] * smooth(-0.02, 0.10, np.linspace(0, 1, M))[None]
     for _ in range(6):
         for i in range(n):
@@ -178,7 +181,7 @@ def bangs(sg, reach, sweep, H, front, crown, c, on, scalp, grid, wavy, uvs, outw
                 h, nn, _, dist = scalp.find_nearest(Vector(A[i, k]))
                 if h is not None and dist < 0.04 and (Vector(A[i, k]) - h).dot(nn) < gap[i, k]: A[i, k] = np.array(h + nn * gap[i, k])
         B = A.copy(); B[1:-1, 1:-1] = (A[:-2, 1:-1] + A[2:, 1:-1] + A[1:-1, :-2] + A[1:-1, 2:]) / 4; B[[0, -1], 1:-1] = (A[[0, -1], :-2] + 2 * A[[0, -1], 1:-1] + A[[0, -1], 2:]) / 4; A = B
-    tip = H.get("tip", 0.97); tt = np.linspace(0.02, tip, M); u0, u1 = (0.10, 0.27) if sg > 0 else (0.46, 0.63); grid(wavy(A, sg * 0.8, 0.35, tt), uvs(n, tt, u0, u1), 2); D = A - outward(A) * 0.0028; grid(D, uvs(n, tt * 0.95, u1, u0), 0)
+    tip = H.get("tip", 0.97); tt = np.linspace(0.02, tip, M); u0, u1 = (0.10, 0.27) if sg > 0 else (0.46, 0.63); grid(wavy(A, sg * 0.8, 0.30, tt), uvs(n, tt, u0, u1), 2); D = A - outward(A) * 0.0028; grid(D, uvs(n, tt * 0.95, u1, u0), 0)
     for k in range(14):
         m = 16; a, b = R.uniform(0.0, 0.16), R.uniform(0.84, 1.0); e = np.linspace(a, b, m); col = np.clip((k + R.uniform(0.1, 0.9)) / 14 * (n - 1) + R.normal(0, 0.35) * e, 0.05, n - 1.05); i = col.astype(int); f = (col - i)[:, None]; x = e * (M - 1); j = np.minimum(x.astype(int), M - 2); g = (x - j)[:, None]
         C = (A[i, j] * (1 - g) + A[i, j + 1] * g) * (1 - f) + (A[i + 1, j] * (1 - g) + A[i + 1, j + 1] * g) * f; z = (e - a) / (b - a); C = C + outward(C) * (np.interp(z, (0, 0.15, 1), (-0.001, 1, 1.6)) * R.uniform(0.0008, 0.0026))[:, None]; lock(C, 0.02 + (tip - 0.02) * e, R.uniform(0.0048, 0.0080) * np.interp(z, (0, 0.15, 0.6, 1), (0.5, 1, 1, 0.35)), k % 2)
@@ -248,13 +251,13 @@ def front_fall(K, H, sheets, tm, on, body, grid, both, wavy, uvs, outward, lock,
 
 
 # Volumen del cuerpo de la Médica, en metros: el mismo campo mueve piel, casaca, bandolera, fonendo y cinturón, así nada se atraviesa.
-FRONT = {"Medico": 0.040, "Comunicador": 0.022}.get(NAME, 0.0)            # cuánto sale el pecho (la Médica, 0,030 hasta el 2026-12-23)
+FRONT = {"Medico": 0.040, "Comunicador": 0.022, "Vigia": 0.032}.get(NAME, 0.0)            # cuánto sale el pecho (la Médica, 0,030 hasta el 2026-12-23)
 def volume(P):
     x, y, z = P.T; s = np.tanh(x / 0.02); g = lambda v, c, lo, hi: np.exp(-((v - c) / np.where(v < c, lo, hi)) ** 2); D = np.zeros_like(P); ax = np.abs(x); near = smooth(0.24, 0.19, ax)
     front = smooth(0.03, -0.06, y) * g(ax, 0.078, 0.075, 0.058) * g(z, 1.268, 0.062, 0.088); D[:, 1] -= FRONT * front; D[:, 0] += 0.23 * FRONT * s * front; D[:, 2] -= 0.13 * FRONT * front
     waist = g(z, 1.085, 0.085, 0.090) * near * smooth(0.16, 0.12, np.abs(y)); knee = smooth(0.70, 0.60, z) * smooth(0.12, 0.22, z) * near      # talle marcado y pernera entallada
     D[:, 0] -= 0.06 * x * waist; D[:, 1] -= 0.04 * y * waist; D[:, 0] -= 0.085 * (x - s * 0.095) * knee; D[:, 1] -= 0.06 * (y + 0.01) * knee
-    if NAME != "Medico":
+    if NAME not in ("Medico", "Vigia"):
         rear = smooth(0.0, 0.07, y) * g(ax, 0.070, 0.080, 0.060) * g(z, 0.895, 0.088, 0.075); D[:, 1] += 0.018 * rear; hip = g(z, 0.885, 0.16, 0.085) * near; D[:, 0] += 0.045 * x * hip; return D
     rear = smooth(0.0, 0.07, y) * g(ax, 0.070, 0.080, 0.060) * g(z, 0.895, 0.088, 0.100); D[:, 1] += 0.040 * rear; D[:, 0] += 0.004 * s * rear
     hip = g(z, 0.875, 0.17, 0.10) * near; D[:, 0] += 0.085 * x * hip
@@ -264,7 +267,7 @@ def volume(P):
 
 
 # La Médica no está: el usuario probó una sonrisa y rasgos más finos y prefirió su cara (2026-12-22).
-FACE = {"Comunicador": dict(eye=1.07, lid=0.0014, brow=0.0036, slim=0.070, nose=0.15)}
+FACE = {"Comunicador": dict(eye=1.07, lid=0.0014, brow=0.0036, slim=0.070, nose=0.15), "Vigia": dict(eye=1.07, lid=0.0008, brow=0.0028, slim=0.030, nose=0.15, up=0.0021, shut=0.0062, round=1.0)}
 def features(P):
     """Rasgos más dulces: ojos algo mayores, cejas sin fruncir, mandíbula fina, nariz menuda y comisuras hacia arriba."""
     F = FACE[NAME]; D = np.zeros_like(P); ax = np.abs(P[:, 0]); s = np.sign(P[:, 0]); A = np.c_[ax, P[:, 1], P[:, 2]]; c = np.array([ex, ey + 0.009, ez]); d = np.linalg.norm((A - c) * [1, 0.8, 1], axis=1); w = smooth(0.034, 0.0172, d)[:, None]; E = (A - c) * (F["eye"] - 1) * w; E[:, 0] *= s; D += E
@@ -273,12 +276,17 @@ def features(P):
     D[:, 2] += F["lid"] * ball(A, (ex, ey + 0.002, ez + 0.0090), (0.016, 0.016, 0.0062))   # párpado de arriba
     D[:, 2] += F["brow"] * ball(A, (0.017, ey - 0.004, ez + 0.025), (0.017, 0.032, 0.012)) - 0.0006 * ball(A, (0.048, ey, ez + 0.026), (0.014, 0.032, 0.012))
     k = ball(A, (0.0245, ey - 0.001, ez - 0.066), (0.013, 0.022, 0.012)); D[:, 2] += 0.0026 * k; D[:, 0] += 0.0010 * s * k; cheek = ball(A, (0.045, ey + 0.004, ez - 0.034), (0.020, 0.030, 0.017)); D[:, 1] -= 0.0014 * cheek; D[:, 0] += 0.0010 * s * cheek
+    r = F.get("round", 0)                                                          # cara más redonda: mejillas llenas, mandíbula ancha y barbilla corta
+    if r:
+        z = P[:, 2] - ez; wide = np.exp(-((z + 0.058) / 0.027) ** 2) * face_ * smooth(0.029, 0.050, ax); D[:, 0] += r * 0.0040 * s * wide
+        D[:, 1] -= r * 0.0016 * ball(A, (0.044, ey + 0.008, ez - 0.050), (0.026, 0.036, 0.026))
+        chin = smooth(-0.070, -0.106, z) * smooth(-0.150, -0.114, z) * smooth(ey + 0.095, ey + 0.045, P[:, 1]); D[:, 2] += r * 0.0036 * chin; D[:, 0] += r * 0.0016 * s * smooth(0.002, 0.016, ax) * chin
     return D
 
 
 def close_mouth(o):
     """La boca del modelo base venía entreabierta 4 mm y se veía un hueco negro: el labio de abajo sube y el de arriba baja hasta tocarse."""
-    P = verts(o); N = corner_normals(o.data).copy(); ax = np.abs(P[:, 0]); z = P[:, 2] - ez; on_ = (P[:, 1] < ey + 0.020) & (ax < 0.030); gap = 0.0044 * np.clip(1 - (ax / 0.0235) ** 2, 0, None) * on_; mid = -0.0668
+    P = verts(o); N = corner_normals(o.data).copy(); ax = np.abs(P[:, 0]); z = P[:, 2] - ez - FACE[NAME].get("up", 0); on_ = (P[:, 1] < ey + 0.020) & (ax < 0.030); gap = FACE[NAME].get("shut", 0.0044) * np.clip(1 - (ax / 0.0235) ** 2, 0, None) * on_; mid = -0.0668
     D = np.where(z < mid, 0.64 * gap * smooth(-0.108, -0.074, z), -0.36 * gap * smooth(-0.050, -0.0625, z)); P[:, 2] += D; P[:, 1] -= 0.0012 * ball(np.c_[ax, P[:, 1:]], (0, ey - 0.016, ez - 0.066), (0.019, 0.016, 0.011)); set_verts(o, P); o.data.normals_split_custom_set(N.tolist())
 
 
@@ -374,7 +382,7 @@ _mi = {}
 
 def texture(path, H):
     """2048 x 1024: a la izquierda la lámina (1536), a la derecha cuatro mechones, abajo las pestañas."""
-    w, h = 2048, 1024; R = np.random.default_rng(7); G = np.array([rgb(*c) for c in H["color"]]); base = np.stack([np.interp(np.linspace(0, 1, h), np.linspace(0, 1, len(G)), G[:, k]) for k in range(3)], 1); C = np.repeat(base[:, None] * (0.78 if NAME != "Medico" else 0.80), w, 1); A = np.zeros((h, w))
+    w, h = 2048, 1024; R = np.random.default_rng(7); G = np.array([rgb(*c) for c in H["color"]]); base = np.stack([np.interp(np.linspace(0, 1, h), np.linspace(0, 1, len(G)), G[:, k]) for k in range(3)], 1); C = np.repeat(base[:, None] * (0.78 if NAME not in ("Medico", "Vigia") else 0.80), w, 1); A = np.zeros((h, w))
     clump = np.interp(np.arange(1536), np.linspace(0, 1535, 61), R.uniform(-1, 1, 61)); low = np.interp(np.arange(1536), np.linspace(0, 1535, 23), R.uniform(-1, 1, 23))
     def stroke(x0, end, first, wide, tone, wob, lo_, hi__):
         y = np.arange(first, end); u = y / h; x = x0 + wob[0] * np.sin(u * wob[1] + wob[2]) * u + wob[3] * u * u; ww = wide * (1 - 0.8 * smooth(0.80, 1.0, (y - first) / max(1, end - first))) * smooth(-0.02, 0.03, (y - first) / h); L = int(math.ceil(wide)) + 1; X = np.floor(x).astype(int)[:, None] + np.arange(-L, L + 1); a = np.clip(ww[:, None] - np.abs(X - x[:, None]) + 0.5, 0, 1); ok = (X >= lo_) & (X < hi__); Y = np.repeat(y[:, None], X.shape[1], 1)
@@ -384,6 +392,8 @@ def texture(path, H):
         if edge < 70 and R.random() > edge / 70: continue
         end = int(h * np.clip(0.86 + 0.09 * clump[xi] + R.normal(0, 0.055), 0.45, 0.995)); tone = R.uniform(0.62, 1.34) * (1 + 0.20 * low[xi]) * (1 + 0.10 * clump[xi]); stroke(x, end, int(R.uniform(0, 14)), R.uniform(1.0, 2.1), tone, (R.uniform(0, 7), R.uniform(3, 9), R.uniform(0, 6), R.normal(0, 9)), 0, 1536)
     A[:int(h * 0.50), 70:1466] = np.maximum(A[:int(h * 0.50), 70:1466], np.linspace(0.3, 1, 12).repeat(1396).reshape(12, 1396)[np.minimum(np.arange(int(h * 0.50)), 11)] * smooth(h * 0.50, h * 0.42, np.arange(int(h * 0.50)))[:, None])    # maciza hasta media altura
+    if NAME == "Vigia":                                                             # mechones gruesos y enteros, con las puntas juntas
+        m = np.arange(int(h * 0.90)); A[:len(m), 40:1496] = np.maximum(A[:len(m), 40:1496], (smooth(0, 14, m) * smooth(h * 0.90, h * 0.80, m))[:, None])
     for v in range(4):
         x0 = 1546 + v * 124
         for q in range(105): o = np.clip(R.normal(0, 0.42), -0.95, 0.95); stroke(x0 + 57 + o * 50, int(h * (R.uniform(0.70, 0.97) - 0.08 * abs(o))), int(R.uniform(0, 50)), R.uniform(0.9, 1.9), R.uniform(0.75, 1.45), (R.uniform(0, 5), R.uniform(3, 8), R.uniform(0, 6), R.normal(0, 7)), x0, x0 + 114)
@@ -444,7 +454,7 @@ def ball_at(P, c, r): return ball(P, c, r)
 if NAME in FACE:
     for o in bodies: close_mouth(o); shape(o, features)
     V = verts(bodies[0])
-if NAME == "Medico":
+if NAME in ("Medico", "Vigia"):
     arms([*bodies, bpy.data.objects["Accent"]])
     for o in bodies: tuck_tube(o)
     for o in [*bodies, bpy.data.objects["Accent"]]: shape(o)
@@ -456,8 +466,9 @@ if NAME in HAIR:
     for i, o in enumerate(bodies): replace_hair(o, (0, 1, 2)[i], new)
     for im in bpy.data.images:
         if im.filepath and "_Pelo_" in im.filepath: im.filepath = path; im.reload()
-if NAME == "Medico": neckline(bodies[0]); neckline(bodies[1])
+if NAME in ("Medico", "Vigia"): neckline(bodies[0]); neckline(bodies[1])
 manos.graft(arm, bodies, NAME, TEX, HERE, png)
+if NAME == "Vigia": import vanesa; vanesa.dress(bodies, (ex, ey, ez), TEX, png)
 face(bodies[0])
 for o in bodies[:2]: no_shadow(o)
 bpy.data.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=OUT, compress=True)

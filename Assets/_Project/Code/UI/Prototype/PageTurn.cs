@@ -15,6 +15,7 @@ namespace SomethingWaits.UI
 
         private static Phase phase;
         private static float t;
+        private static float speed = 1f;
         private static bool drawnBlack;
         private static Func<bool> atBlack;
 
@@ -29,14 +30,24 @@ namespace SomethingWaits.UI
         {
             if (Leaving) return;
             Go(Phase.Out);
+            speed = 1f;
             drawnBlack = false;
             atBlack = change;
+        }
+
+        /// <summary>De una página a otra del menú: el mismo apagón, más corto, y la luz vuelve sola.</summary>
+        public static void Flip(Action change)
+        {
+            if (Leaving) return;
+            Leave(() => { change(); return false; });
+            speed = 1.9f;
         }
 
         /// <summary>La pantalla nueva ya está: vuelve la luz.</summary>
         public static void Arrive()
         {
             atBlack = null;
+            if (phase is Phase.None or Phase.In) speed = 1f;
             Go(Phase.In);
         }
 
@@ -45,7 +56,7 @@ namespace SomethingWaits.UI
         public static void Tick(float seconds)
         {
             if (phase == Phase.None) return;
-            t += Mathf.Min(seconds, 0.05f); // el fotograma largo de crear la partida no se come la entrada
+            t += Mathf.Min(seconds, 0.05f) * speed; // el fotograma largo de crear la partida no se come la entrada
             if (phase == Phase.Out && t >= OutSeconds && (drawnBlack || t > OutSeconds + 0.5f))
             {
                 Go(Phase.Hold);

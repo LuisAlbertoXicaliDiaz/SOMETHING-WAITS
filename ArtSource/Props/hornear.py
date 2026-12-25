@@ -1,6 +1,7 @@
 """De las piezas de un objeto (PIECES, TUF, RAMP, STRIP, JO) a una malla ligera por parte, con un atlas. Lo ejecuta mono.py.
 Formato de salida .bin: nº de partes; por parte: nombre (int + utf8), vértices, triángulos, posiciones, normales, uv, índices. Ejes de Unity, origen en la articulación."""
 import struct
+if "CAGE" not in globals(): CAGE,RAY,AOD=.0008,.0025,.035                              # jaula, alcance y sombra de contacto (metros), según el tamaño del objeto
 NAME=globals().get("NAME","Mono"); DEST=os.path.normpath(HERE_+f"/../../../Assets/_Project/Art/Models/{NAME}")+"/"; os.makedirs(DEST,exist_ok=True); os.makedirs(HERE_+"/salida",exist_ok=True)
 dg=lambda: bpy.context.evaluated_depsgraph_get(); LO=[]
 for part,o,goal in PIECES:
@@ -34,11 +35,11 @@ for l in LO: l.data.materials.append(tm)
 for k in im:
     mode(k); tn.image=im[k]
     if k=="sombra":                                                                      # la sombra de contacto, con todas las piezas a la vista
-        sc.cycles.samples=48; sc.world=sc.world or bpy.data.worlds.new("w"); sc.world.light_settings.distance=.035; bk.use_selected_to_active=False
+        sc.cycles.samples=48; sc.world=sc.world or bpy.data.worlds.new("w"); sc.world.light_settings.distance=AOD; bk.use_selected_to_active=False
         for o in bpy.data.objects: o.hide_render=o not in LO
         for l in LO: bpy.ops.object.select_all(action="DESELECT"); l.select_set(True); bpy.context.view_layer.objects.active=l; bpy.ops.object.bake(type="AO")
     else:
-        bk.use_selected_to_active=True; bk.cage_extrusion=.0008; bk.max_ray_distance=.0025
+        bk.use_selected_to_active=True; bk.cage_extrusion=CAGE; bk.max_ray_distance=RAY
         for o in bpy.data.objects: o.hide_render=True
         for l,(_,o,_) in zip(LO,PIECES): bpy.ops.object.select_all(action="DESELECT"); o.hide_render=l.hide_render=False; o.select_set(True); l.select_set(True); bpy.context.view_layer.objects.active=l; bpy.ops.object.bake(type="NORMAL" if k=="normal" else "EMIT"); o.hide_render=l.hide_render=True
     say("textura",k)

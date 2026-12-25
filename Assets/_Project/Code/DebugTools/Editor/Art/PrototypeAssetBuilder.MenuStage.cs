@@ -162,22 +162,22 @@ namespace SomethingWaits.DebugTools.Editor
             glow.shadowCastingMode = ShadowCastingMode.Off;
             halo.transform.localScale = Vector3.one * 0.85f;
 
-            // Muñecos de ramas colgados más atrás.
+            // Dos cuerpos amortajados, colgados por los pies de los pinos de atrás (usuario, 2026-12-24: los de ramas «se sienten bien feos»).
+            var shrouds = BakedProps.Load("ArtSource/Props/Siluetas/salida/Colgado.bin", labMeshes);
             var dolls = new List<Transform>();
-            foreach (var (x, y, z, kind) in new[] { (1.62f, 2.35f, 4.3f, 1), (3.1f, 2.75f, 5.6f, 2), (0.15f, 2.9f, 6.1f, 0) })
+            foreach (var (x, y, z, kind) in new[] { (0.74f, 3.40f, 5.0f, "ColgadoA"), (-0.60f, 3.45f, 5.8f, "ColgadoB"), (2.75f, 3.75f, 6.8f, "ColgadoB") })
             {
-                var (mesh, mats) = EffigyMesh(kind);
-                var pivot = new GameObject("Muneco_" + kind).transform;
+                var pivot = new GameObject(kind).transform;
                 pivot.SetParent(stage, false);
                 pivot.localPosition = new Vector3(x, y, z);
-                pivot.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-                pivot.gameObject.AddComponent<MeshRenderer>().sharedMaterials = mats;
+                pivot.gameObject.AddComponent<MeshFilter>().sharedMesh = shrouds[kind];
+                pivot.gameObject.AddComponent<MeshRenderer>().sharedMaterial = BakedProps.Skin("Colgado");
                 dolls.Add(pivot);
             }
 
             var keep = labDynamic;
             labDynamic = stage;
-            var figure = WatcherFigure(stage);
+            var figure = WatcherFigure();
             var eyes = WatcherEyes();
             labDynamic = keep;
 

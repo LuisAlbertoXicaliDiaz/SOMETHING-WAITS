@@ -32,6 +32,7 @@ namespace SomethingWaits.UI
                 PlayerLook.Explorador => Make("explorador", QuietSteps),
                 PlayerLook.Comunicador => Make("comunicadora", Radio),
                 PlayerLook.Guardabosques => Make("guardabosques", Lantern),
+                PlayerLook.Vigia => Make("vigia", Binoculars),
                 _ => Make("logistica", Supplies),
             };
         }
@@ -163,6 +164,19 @@ namespace SomethingWaits.UI
             Line(p, V(110, 58), V(120, 58), 4.4f);
             Line(p, V(22, 32), V(13, 25), 4.4f);
             Line(p, V(106, 32), V(115, 25), 4.4f);
+        }
+
+        /// <summary>Prismáticos de frente, con un ojo encendido.</summary>
+        private static void Binoculars(Color[] p)
+        {
+            foreach (float s in new[] { -1f, 1f })
+            {
+                Arc(p, V(64 + s * 27, 42), 23f, 0f, 360f, 5.5f);
+                Path(p, 5.5f, V(64 + s * 48, 52), V(64 + s * 38, 96), V(64 + s * 18, 96), V(64 + s * 10, 60));
+                Line(p, V(64 + s * 36, 106), V(64 + s * 20, 106), 5.5f);
+            }
+            Path(p, 6f, V(56, 74), V(72, 74));
+            ProceduralUiIcons.Disc(p, V(37, 42), 9f);
         }
 
         // ---------------- Datos ----------------

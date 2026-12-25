@@ -42,6 +42,7 @@ namespace SomethingWaits.DebugTools.Editor
                 new ScatterZone("Garaje", 23.7f, 29.8f, -28.8f, -17.2f, allowedRoles: t0),
                 new ScatterZone("GarajeOeste", 19.2f, 23.6f, -28.8f, -21.2f, allowedRoles: t0),
                 new ScatterZone("Calderas", 30.2f, 38.8f, -28.8f, -17.2f, allowedRoles: t0),
+                new ScatterZone("Torre", TowerAt.x - CabinX + 0.1f, TowerAt.x + CabinX - 0.1f, TowerAt.z + CabinFront + 0.1f, TowerAt.z + CabinRear - 0.1f, floor: TowerDeck, allowedRoles: t0),
 
                 new ScatterZone("Enfermeria", -12.8f, -4.2f, 3.6f, 9.8f, requiredAccess: MissionAccessFlags.Screwdriver, allowedRoles: tool),
                 new ScatterZone("CabanaGuarda", -40.8f, -34.2f, 30.2f, 35.8f, requiredAccess: MissionAccessFlags.Crowbar, allowedRoles: tool),
@@ -57,28 +58,48 @@ namespace SomethingWaits.DebugTools.Editor
         {
             new ContainerSpec("Armario_Vestibulo", Furniture.LowCabinet, LockBy.None, "Vestibulo", V(-3.4f, 0f, -5.4f)),
             new ContainerSpec("Vitrina_Laboratorio", Furniture.Reagents, LockBy.None, "Laboratorio", V(-4.7f, 0f, -4.8f)),
-            new ContainerSpec("Armario_Archivo", Furniture.LowCabinet, LockBy.None, "Archivo", V(-3.4f, 0f, 7.6f)),
+            new ContainerSpec("Armario_Archivo", Furniture.Cupboard, LockBy.None, "Archivo", V(-3.4f, 0f, 7.6f)),
             new ContainerSpec("Nevera_Enfermeria", Furniture.Fridge, LockBy.None, "Enfermeria", V(-4.6f, 0f, 7.2f)),
             new ContainerSpec("Vitrina_Enfermeria", Furniture.Reagents, LockBy.Blue, "Enfermeria", V(-12.4f, 0f, 8.8f)),
-            new ContainerSpec("Armario_Comedor", Furniture.LowCabinet, LockBy.None, "Comedor", V(-22.6f, 0f, -12.4f)),
-            new ContainerSpec("Taquilla_Comedor", Furniture.Locker, LockBy.None, "Comedor", V(-26.8f, 0f, -15.4f)),
+            new ContainerSpec("Armario_Comedor", Furniture.Cupboard, LockBy.None, "Comedor", V(-22.6f, 0f, -12.4f)),
+            new ContainerSpec("Taquilla_Comedor", Furniture.Wardrobe, LockBy.None, "Comedor", V(-26.8f, 0f, -15.4f)),
             new ContainerSpec("Nevera_CamaraFria", Furniture.Fridge, LockBy.None, "CamaraFria", V(-35.4f, 0f, -7.6f)),
-            new ContainerSpec("Taquilla_Cabana1", Furniture.Locker, LockBy.None, "Cabana1", V(-37.0f, 0f, 9.0f)),
-            new ContainerSpec("Taquilla_Cabana2", Furniture.Locker, LockBy.Green, "Cabana2", V(-33.6f, 0f, 17.4f)),
-            new ContainerSpec("Armario_Cabana3", Furniture.LowCabinet, LockBy.None, "Cabana3", V(-20.6f, 0f, 18.0f)),
+            new ContainerSpec("Taquilla_Cabana1", Furniture.Trunk, LockBy.None, "Cabana1", V(-37.0f, 0f, 9.0f)),
+            new ContainerSpec("Taquilla_Cabana2", Furniture.Wardrobe, LockBy.Green, "Cabana2", V(-33.6f, 0f, 17.4f)),
+            new ContainerSpec("Armario_Cabana3", Furniture.Trunk, LockBy.None, "Cabana3", V(-20.6f, 0f, 18.0f)),
             new ContainerSpec("CajaFuerte_Guarda", Furniture.Safe, LockBy.Code, "CabanaGuarda", V(-34.6f, 0f, 32.0f)),
-            new ContainerSpec("Taquilla_Guarda", Furniture.Locker, LockBy.None, "CabanaGuarda", V(-37.4f, 0f, 35.4f)),
+            new ContainerSpec("Taquilla_Guarda", Furniture.Wardrobe, LockBy.None, "CabanaGuarda", V(-37.4f, 0f, 35.4f)),
             new ContainerSpec("Caja_Embarcadero", Furniture.Crate, LockBy.Crowbar, "Embarcadero", V(-2.8f, 0f, 24.8f)),
-            new ContainerSpec("Armario_Embarcadero", Furniture.LowCabinet, LockBy.None, "Embarcadero", V(-2.6f, 0f, 21.6f)),
-            new ContainerSpec("Taquilla_Garaje", Furniture.Locker, LockBy.None, "GarajeOeste", V(19.6f, 0f, -28.0f)),
+            new ContainerSpec("Armario_Embarcadero", Furniture.Trunk, LockBy.None, "Embarcadero", V(-2.6f, 0f, 21.6f)),
+            new ContainerSpec("Taquilla_Garaje", Furniture.Trunk, LockBy.None, "GarajeOeste", V(19.6f, 0f, -28.0f)),
             new ContainerSpec("Jaula_Garaje", Furniture.Cage, LockBy.BoltCutter, "Garaje", V(24.6f, 0f, -17.6f)),
             new ContainerSpec("CajaFuerte_Garaje", Furniture.Safe, LockBy.Code, "AlmacenGaraje", V(23.0f, 0f, -19.2f)),
-            new ContainerSpec("Taquilla_AlmacenGaraje", Furniture.Locker, LockBy.None, "AlmacenGaraje", V(21.6f, 0f, -17.6f)),
-            new ContainerSpec("Armario_Calderas", Furniture.LowCabinet, LockBy.None, "Calderas", V(38.4f, 0f, -20.6f)),
+            new ContainerSpec("Taquilla_AlmacenGaraje", Furniture.Cupboard, LockBy.None, "AlmacenGaraje", V(21.6f, 0f, -17.6f)),
+            new ContainerSpec("Armario_Calderas", Furniture.WoodBox, LockBy.None, "Calderas", V(38.4f, 0f, -20.6f)),
             new ContainerSpec("Armario_Bunker", Furniture.LowCabinet, LockBy.None, "Bunker", V(30.6f, 0f, 31.5f)),
             new ContainerSpec("Caja_Bunker", Furniture.Crate, LockBy.Crowbar, "Bunker", V(26.8f, 0f, 24.8f)),
             new ContainerSpec("Vitrina_Bunker", Furniture.Reagents, LockBy.Blue, "Bunker", V(33.5f, 0f, 32.4f)),
             new ContainerSpec("Taquilla_Transmision", Furniture.Locker, LockBy.None, "Transmision", V(31.4f, 0f, -2.2f)),
+            // La torre.
+            new ContainerSpec("Baul_Torre", Furniture.Trunk, LockBy.None, "Torre", TowerAt + V(CabinX - 0.40f, TowerDeck, -0.55f), -90f),
+            new ContainerSpec("Alacena_Torre", Furniture.Cupboard, LockBy.None, "Torre", TowerAt + V(-2.95f, TowerDeck, CabinRear - 0.30f), 180f),
+            new ContainerSpec("Lenera_Torre", Furniture.WoodBox, LockBy.None, "Torre", TowerAt + V(1.42f, TowerDeck, CabinFront + 0.44f), 0f),
+            new ContainerSpec("Baul_Cobertizo", Furniture.Trunk, LockBy.None, OutdoorZone, TowerAt + V(1.55f, 0f, -1.26f), 180f),
+            // Al aire libre, a un paso de los senderos (usuario, 2026-12-24: menos muebles de laboratorio y más de bosque).
+            new ContainerSpec("Hielera_Acampada", Furniture.Cooler, LockBy.None, OutdoorZone, V(-25.7f, 0f, -23.9f), 180f),
+            new ContainerSpec("Mochila_Acampada", Furniture.Backpack, LockBy.None, OutdoorZone, V(-19.4f, 0f, -27.0f), -20f),
+            new ContainerSpec("Tocon_Cabanas", Furniture.Stump, LockBy.None, OutdoorZone, V(-27.2f, 0f, 15.8f), 215f),
+            new ContainerSpec("Tocon_Oeste", Furniture.Stump, LockBy.None, OutdoorZone, V(-20.9f, 0f, 1.2f), -80f),
+            new ContainerSpec("Colmena_Guarda", Furniture.Beehive, LockBy.None, OutdoorZone, V(-34.2f, 0f, 26.7f), 10f),
+            new ContainerSpec("CajaPesca_Orilla", Furniture.TackleBox, LockBy.None, OutdoorZone, V(10.2f, 0f, 17.9f), 195f),
+            new ContainerSpec("Lenera_Comedor", Furniture.WoodBox, LockBy.None, OutdoorZone, V(-36.9f, 0f, -8.6f), -90f),
+            new ContainerSpec("Lenera_Cabana1", Furniture.WoodBox, LockBy.None, OutdoorZone, V(-38.6f, 0f, 10.4f), 0f),
+            new ContainerSpec("Osera_Merendero", Furniture.BearLocker, LockBy.None, OutdoorZone, V(9.2f, 0f, 12.6f), 10f),
+            new ContainerSpec("Tocon_Este", Furniture.Stump, LockBy.None, OutdoorZone, V(21.9f, 0f, 13.6f), -85f),
+            new ContainerSpec("Mochila_Bunker", Furniture.Backpack, LockBy.None, OutdoorZone, V(34.2f, 0f, 15.1f), -40f),
+            new ContainerSpec("Mochila_Torre", Furniture.Backpack, LockBy.None, OutdoorZone, V(9.2f, 0f, -20.6f), 0f),
+            new ContainerSpec("Tocon_Calderas", Furniture.Stump, LockBy.None, OutdoorZone, V(26.2f, 0f, -9.9f), 205f),
+            new ContainerSpec("Colmena_Mantenimiento", Furniture.Beehive, LockBy.None, OutdoorZone, V(39.2f, 0f, -5.5f), -90f),
         };
 
         /// <summary>Dónde puede haber una muestra: zona (SpecimenHunt.Areas), si está bajo llave, y el sitio. Con altura, es ese punto exacto; sin ella, el apoyo libre más cercano.</summary>
@@ -221,6 +242,8 @@ namespace SomethingWaits.DebugTools.Editor
             V(0f, 0f, -2.6f), V(-8f, 0f, -3.8f), V(9.6f, 0f, -2.4f), V(0f, 0f, 2.2f), V(-10f, 0f, 2.2f), V(10f, 0f, 2.2f), V(-0.6f, 0f, 6.4f),
             V(-26.8f, 0f, -10.6f), V(-32.4f, 0f, -13.6f), V(-37.4f, 0f, 6.8f), V(-36f, 0f, 19.6f), V(-23f, 0f, 19.8f), V(-5.6f, 0f, 22.4f),
             V(22f, 0f, -24.4f), V(27.4f, 0f, -20.4f), V(33f, 0f, -21f), V(29f, 0f, 29.5f), V(37f, 0f, 29.5f), V(36.4f, 0f, 32.4f), V(28f, 0f, 1f),
+            // La torre, al pie y arriba.
+            TowerAt + V(0f, 0f, -5.2f), TowerAt + V(-4.15f, TowerDeck, -0.8f),
         };
 
         private static void BuildForestPuddles(Transform parent)
@@ -295,7 +318,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             var returning = GameObject.Find("Ambiente").AddComponent<PoweredAmbient>();
             SetRef(returning, "source", mission);
-            SetFloat(returning, "poweredMultiplier", 1.6f); // es de noche: solo se nota la luz de los edificios
+            SetFloat(returning, "poweredMultiplier", 1.2f); // es de noche: solo se nota la luz de los edificios
             BuildForestRooms(mission);
             BuildForestPlans();
             SetRef(mission, "signal", BuildForestErrands());
@@ -336,6 +359,7 @@ namespace SomethingWaits.DebugTools.Editor
                     Pickup(pickups, pickupPrefab, spec.Name, spec.Zone == "AlmacenGaraje" ? dartGunItem : syringeItem, safe.transform.TransformPoint(V(0f, 0.034f, -0.12f)));
             FillErrandRewards(pickups, pickupPrefab);
             Note("Bosque_Relojes", V(2.76f, 1.5f, -37.0f), Vector3.right, "Orden de ronda", "Cinco relojes: verja, comedor, cabañas, lago y antena. Se gira la llave en cada uno, da igual el orden. Con los cinco firmados se abre el arcón del vestíbulo de la estación.\n\nSi un reloj aparece ya firmado y no has sido tú, no lo borres. Apunta la hora y sigue.\n\nA. Robles, guardabosques");
+            BuildTowerNotes();
             BuildDecoyScatter(pickupPrefab);
             BuildSupportItemScatter(pickupPrefab);
             BuildLoreNotes();
@@ -363,6 +387,7 @@ namespace SomethingWaits.DebugTools.Editor
             Plan("Comedor", V(-23.4f, 1.6f, -15.84f), Vector3.forward, 0.72f);
             Plan("Calderas", V(36.4f, 1.6f, -17.16f), Vector3.back, 0.84f);
             Plan("Embarcadero", V(-7.4f, 1.6f, 25.34f), Vector3.back, 0.72f);
+            Plan("Torre", TowerAt + V(0.50f, TowerDeck + 1.56f, CabinRear - 0.05f), Vector3.back, 0.62f);
             foreach (var (id, x, z, yaw) in new[] { ("Cabanas", -31.2f, 11.6f, 100f), ("Antena", 24.6f, 7.1f, 200f), ("Acampada", -18.4f, -25.6f, 30f) })
             {
                 // Tablón de sendero con tejadillo.
@@ -443,7 +468,7 @@ namespace SomethingWaits.DebugTools.Editor
             settings.overrideVoxelSize = true;
             settings.voxelSize = 0.06f;
             settings.minRegionArea = 0.5f;
-            var bounds = new Bounds(V(-0.5f, 1f, -3f), V(92f, 14f, 90f));
+            var bounds = new Bounds(V(-0.5f, 4f, -3f), V(92f, 20f, 90f)); // hasta lo alto de la torre: arriba tampoco se está a salvo
             var data = UnityEngine.AI.NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
             data.name = "NavMesh_Forest";
             AssetDatabase.DeleteAsset(ForestNavPath);

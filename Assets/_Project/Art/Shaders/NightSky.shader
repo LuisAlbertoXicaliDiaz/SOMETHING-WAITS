@@ -24,6 +24,7 @@ Shader "SOMETHING WAITS/Night Sky"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Horizon, _Zenith, _Moon; float4 _MoonDir; half _Haze;
             CBUFFER_END
+            float _SkyDim; // desde dentro de un edificio, el cielo de la ventana no deslumbra (FogBanks)
             struct V { float4 p : SV_POSITION; float3 d : TEXCOORD0; };
             V vert(float4 p : POSITION)
             {
@@ -61,7 +62,7 @@ Shader "SOMETHING WAITS/Night Sky"
                 col += _Moon.rgb * halo * (0.55 + 0.9 * cloud);
                 col += _Horizon.rgb * cloud * 0.22 * smoothstep(0.05, 0.4, up);
                 col = lerp(col, _Horizon.rgb, _Haze * (1 - 0.35 * smoothstep(0.35, 1.0, up)));
-                return half4(col, 1);
+                return half4(col * (1 - _SkyDim), 1);
             }
             ENDHLSL
         }

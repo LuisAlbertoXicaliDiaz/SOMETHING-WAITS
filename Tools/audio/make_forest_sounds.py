@@ -1,5 +1,5 @@
 """Sonidos del mapa del bosque (usuario, 2026-12-24). Generados con numpy, sin grabaciones.
-Escribe: bosque_viento.wav y bosque_hoguera.wav (bucles), bosque_hoguera_plano.wav, bosque_rama_1..3.wav y bosque_paso_1..6.wav · Uso: python Tools/audio/make_forest_sounds.py"""
+Escribe: bosque_viento.wav , bosque_hoguera.wav y bosque_lluvia.wav (bucles), bosque_hoguera_plano.wav, bosque_rama_1..3.wav y bosque_paso_1..6.wav · Uso: python Tools/audio/make_forest_sounds.py"""
 import os, wave
 import numpy as np
 
@@ -78,3 +78,15 @@ save("bosque_hoguera", np.tanh(fire * .32), .85)
 cut = np.tanh(fire * .32)[:int(4.6 * SR)].copy(); m = int(.7 * SR)
 cut[:m] *= np.linspace(0, 1, m); cut[-m:] *= np.linspace(1, 0, m)
 save("bosque_hoguera_plano", cut, .8)
+
+# Lluvia (usuario, 2026-12-24): el manto lejano, las gotas en las agujas y goterones sueltos en la hojarasca. Bucle de 17 s.
+rng = np.random.default_rng(1224); SECONDS = 17; N = SECONDS * SR; t = np.arange(N) / SR
+sheet = shape(rng.standard_normal(N), lambda f: bell(f, 900, 900) + .55 * bell(f, 3600, 2600) + .25 * bell(f, 8200, 3200))
+rumble = shape(rng.standard_normal(N), lambda f: bell(f, 210, 150))
+rain = .55 * sheet / sheet.std() * swell([(1, 1, .4), (3, .6, 2.0), (5, .3, 1.1)], .72) + .20 * rumble / rumble.std()
+drops = np.zeros(N)
+for count, lo, hi, loud in ((5200, 2400, 7000, .35), (900, 700, 2300, .8)):
+    for _ in range(count):
+        n = int(rng.uniform(.002, .012) * SR); i = (rng.integers(N) + np.arange(n)) % N; f0 = rng.uniform(lo, hi)
+        np.add.at(drops, i, loud * rng.random() ** 2.5 * np.sin(2 * np.pi * f0 * (1 + .25 * np.arange(n) / n) * np.arange(n) / SR + rng.uniform(0, 6)) * np.exp(-np.arange(n) / (n * .25)))
+save("bosque_lluvia", np.tanh((rain + 2.2 * drops) * .45), .8)

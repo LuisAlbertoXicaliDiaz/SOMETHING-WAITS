@@ -124,6 +124,7 @@ Generados con código (`Tools/audio/make_forest_sounds.py`, numpy), sin grabacio
 - `bosque_rama_1` a `bosque_rama_3`: chasquidos lejanos con eco. No son pistas ni estímulos.
 - `bosque_hoguera` (bucle de 14 s) y `bosque_hoguera_plano` (4,6 s, para la cinemática): soplo, siseo y chasquidos de la leña. No es un estímulo.
 - `bosque_paso_1` a `bosque_paso_6`: pasos sobre hojarasca, solo al aire libre.
+- `bosque_lluvia` (bucle de 17 s): manto de lluvia, gotas en las agujas y goterones en la hojarasca. Bajo techo se oye apagada. No es un estímulo.
 
 ## El Carnicero, criatura del bosque (2026-12-24)
 

@@ -137,6 +137,7 @@ def bark_height(u,v):
     global DISP
     if DISP is None: DISP=half(arr(img("pine_bark_Displacement.jpg",True)),512)[...,0]; DISP=DISP-DISP.mean()
     return DISP[(v%1*512).astype(int)%512,(u%1*512).astype(int)%512]
+LITE=False   # la versión de lejos: el mismo árbol, rama a rama, con menos triángulos
 class Tree:
     def __init__(s,seed): s.R=np.random.default_rng(seed); s.sub={}; s.seed=seed
     def r(s,a,b): return float(s.R.uniform(a,b))
@@ -144,14 +145,19 @@ class Tree:
         v,n,uv,f=(np.asarray(x) for x in(v,n,uv,f)); g=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]); bad=np.einsum("ij,ij->i",g,n[f].sum(1))<0; f=f.copy(); f[bad]=f[bad][:,[0,2,1]]; L=s.sub.setdefault(m,[[],[],[],[],0]); L[0].append(v);L[1].append(n);L[2].append(uv);L[3].append(f+L[4]);L[4]+=len(v)
     def trunk(s,m,at,thick,ys,sides,flares=(),amp=.012,wob=.10,top=None):
         """Tronco con raíces que salen de él y la corteza en relieve."""
-        ys=np.asarray(ys,float); an=np.linspace(0,2*np.pi,sides+1); r0=thick(1.); turns=max(1,round(r0*2*np.pi/1.2)); A,Y=np.meshgrid(an,ys); base=np.array([thick(max(y,0)) for y in ys])[:,None]; k=np.stack([np.cos(A),Y*.55,np.sin(A)],-1).reshape(-1,3); lump=(noise(k+s.seed,1.6,3)-.5).reshape(A.shape)
+        ys=np.asarray(ys,float); full=sides
+        if LITE: sides=7 if full>10 else 4; ys=np.r_[ys[:-1:3],ys[-1]]
+        an=np.linspace(0,2*np.pi,sides+1); r0=thick(1.); turns=max(1,round(r0*2*np.pi/1.2)); A,Y=np.meshgrid(an,ys); base=np.array([thick(max(y,0)) for y in ys])[:,None]; k=np.stack([np.cos(A),Y*.55,np.sin(A)],-1).reshape(-1,3); lump=(noise(k+s.seed,1.6,3)-.5).reshape(A.shape)
         rad=base*(1+lump*wob*2)
         for a,L_,h in flares: rad=rad+L_*np.clip(1-Y/h,0,1.35)**2.4*.42*np.maximum(0,np.cos(A-a))**9
         U,W=turns*A/2/np.pi,Y/1.2; rad=rad+bark_height(U,W)*amp*2*np.clip(base/.12,0,1)
-        if top is not None: Y=Y.copy(); jag=s.R.uniform(-1,1,sides); jag=(np.roll(jag,1)+2*jag+np.roll(jag,-1))/4+(s.R.random(sides)<.12)*1.2; Y[-1,:-1]+=jag*top; Y[-1,-1]=Y[-1,0]
+        if top is not None: Y=Y.copy(); jag=s.R.uniform(-1,1,full); jag=(np.roll(jag,1)+2*jag+np.roll(jag,-1))/4+(s.R.random(full)<.12)*1.2; jag=jag[np.arange(sides)*full//sides]; Y[-1,:-1]+=jag*top; Y[-1,-1]=Y[-1,0]
         c=np.array([at(y) for y in ys]); P=np.stack([c[:,0:1]+np.cos(A)*rad,c[:,1:2]+(Y-ys[:,None]),c[:,2:3]+np.sin(A)*rad],-1); du=np.gradient(P,axis=1); du[:,0]=du[:,-1]=P[:,1]-P[:,-2]; dv=np.gradient(P,axis=0); n=np.cross(dv,du); n/=np.maximum(np.linalg.norm(n,axis=2,keepdims=True),1e-9); out=np.stack([np.cos(A),A*0,np.sin(A)],-1); n*=np.sign((n*out).sum(-1,keepdims=True)+1e-9)
         w=sides+1; I=(np.arange(len(ys)-1)[:,None]*w+np.arange(sides)).ravel(); f=np.concatenate([np.stack([I,I+1,I+w],1),np.stack([I+1,I+w+1,I+w],1)]); s.add(m,P.reshape(-1,3),n.reshape(-1,3),np.stack([U,W],-1).reshape(-1,2)*1.2,f); return P[-1]
     def tube(s,m,p,r,sides,v0=0.):
+        if LITE:
+            if r[0]<.0085: return
+            sides=3; p=np.asarray(p,float); p=p[[0,len(p)//2,-1]]
         p=np.asarray(p,float); r=np.interp(np.linspace(0,1,len(p)),np.linspace(0,1,len(r)),r); t=np.gradient(p,axis=0); t/=np.maximum(np.linalg.norm(t,axis=1,keepdims=True),1e-9); a=np.cross(t,[0,1,0] if abs(t[0][1])<.9 else [1,0,0]); a/=np.maximum(np.linalg.norm(a,axis=1,keepdims=True),1e-9); b=np.cross(t,a); an=np.linspace(0,2*np.pi,sides+1); n=np.cos(an)[None,:,None]*a[:,None]+np.sin(an)[None,:,None]*b[:,None]; al=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]
         w=sides+1; I=(np.arange(len(p)-1)[:,None]*w+np.arange(sides)).ravel(); f=np.concatenate([np.stack([I,I+1,I+w],1),np.stack([I+1,I+w+1,I+w],1)]); s.add(m,(p[:,None]+n*r[:,None,None]).reshape(-1,3),n.reshape(-1,3),np.stack(np.broadcast_arrays(np.linspace(0,.3,sides+1)[None],al[:,None]+v0),-1).reshape(-1,2),f)
     def branch(s,m,o,d,l,r,subs,sides=5,far=False):
@@ -165,7 +171,8 @@ class Tree:
         return p
     def bough(s,at,yaw,pitch,roll,L,W,cell,droop,vol,seg=3,fold=.16,m="Pine"):
         """Rama con agujas: lámina doblada en V que se arquea y cae en la punta."""
-        E=Euler((0,0,0)); cy,sy,cp,sp=math.cos(yaw),math.sin(yaw),math.cos(pitch),math.sin(pitch); fw=np.array([sy*cp,-sp,cy*cp]); rt=np.array([cy,0,-sy]); up=np.cross(fw,rt); up*=np.sign(up[1]+1e-9); rt,up=rt*math.cos(roll)+up*math.sin(roll),up*math.cos(roll)-rt*math.sin(roll); g=np.linspace(0,1,seg+1); lat=np.array([-.5,0,.5] if fold else [-.5,.5]); G_,X=np.meshgrid(g,lat,indexing="ij"); P=np.asarray(at,float)+G_[...,None]*L*fw+X[...,None]*W*rt-(np.abs(X)*2*fold*W)[...,None]*up-np.array([0,1.,0])*(droop*L*(G_**2.2))[...,None]
+        if LITE: seg=min(seg,2); at=np.asarray(at,float)-[0,fold*W*.45,0]; fold=0
+        cy,sy,cp,sp=math.cos(yaw),math.sin(yaw),math.cos(pitch),math.sin(pitch); fw=np.array([sy*cp,-sp,cy*cp]); rt=np.array([cy,0,-sy]); up=np.cross(fw,rt); up*=np.sign(up[1]+1e-9); rt,up=rt*math.cos(roll)+up*math.sin(roll),up*math.cos(roll)-rt*math.sin(roll); g=np.linspace(0,1,seg+1); lat=np.array([-.5,0,.5] if fold else [-.5,.5]); G_,X=np.meshgrid(g,lat,indexing="ij"); P=np.asarray(at,float)+G_[...,None]*L*fw+X[...,None]*W*rt-(np.abs(X)*2*fold*W)[...,None]*up-np.array([0,1.,0])*(droop*L*(G_**2.2))[...,None]
         n=up*(1-vol)+vol*(fw*.65+np.array([0,.85,0]))+X[...,None]*rt*.9; n/=np.linalg.norm(n,axis=-1,keepdims=True); cx,cy_=cell%2,cell//2; uv=np.stack([(cx+.5+X*.985)/2,(cy_+.004+G_*.985)/2],-1); w=len(lat); q=np.arange(seg)[:,None]*w+np.arange(w-1); q=q.ravel(); s.add(m,P.reshape(-1,3),n.reshape(-1,3),uv.reshape(-1,2),np.concatenate([np.stack([q,q+1,q+w],1),np.stack([q+1,q+w+1,q+w],1)]))
 UP=np.array([0,1.,0]); MESH=[]    # (nombre, radio, alto, Tree)
 def tall(seed,far):
@@ -212,15 +219,16 @@ def rock(seed,far):
     for k in range(11): d=t.R.normal(0,1,3); d/=np.linalg.norm(d); c=t.r(.62,.90); s_=v@d; v=v-np.maximum(s_-c,0)[:,None]*d*.92                       # caras partidas
     v=v*(1+(noise(n*1.6+seed,1,4)-.5)*.42+(noise(n*7+seed,1,3)-.5)*.085)[:,None]*st*.95; v[:,1]=np.maximum(v[:,1],-.32); g=np.zeros_like(v); c=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]); [np.add.at(g,f[:,i],c) for i in range(3)]; g/=np.maximum(np.linalg.norm(g,axis=1,keepdims=True),1e-9); ax=np.argmax(np.abs(c),1); vi=f.ravel(); P=v[vi]; A=np.repeat(ax,3); uv=np.where((A==0)[:,None],P[:,[2,1]],np.where((A==1)[:,None],P[:,[0,2]],P[:,[0,1]])); key=np.c_[vi,A]; _,first,inv=np.unique(key,axis=0,return_index=True,return_inverse=True); t.add("Rock",P[first],g[vi[first]],uv[first],inv.reshape(-1,3)); return t,-1.,.8
 def build():
+    global LITE
     for name,fn,seeds in(("Pino",tall,[101+i*7 for i in range(7)]),("Abeto",young,[201+i*5 for i in range(6)]),("Seco",dead,[301,304,307,310]),("Tocon",stump,[401,402,403]),("Roca",rock,[501,502,503,504,505])):
         for sd in seeds:
-            for far in(False,True): t,r,h=fn(sd,far); MESH.append((f"{name}_{sd}"+("_lejos" if far else ""),r,h,t))
+            for far in(False,True): LITE=far; t,r,h=fn(sd,far and name=="Roca"); LITE=False; MESH.append((f"{name}_{sd}"+("_lejos" if far else ""),r,h,t))
 def sub(t,m): L=t.sub[m]; return [np.concatenate(L[i]) for i in range(4)]
 if MODE=="tex": textures(); say("listo")
 else:
     if MODE=="malla": reset()
     else: sc=reset()
-    build(); [say(n,{m:sum(len(x) for x in L[3]) for m,L in t.sub.items()},"alto",round(h,1)) for n,r,h,t in MESH if n[-3:] in("101","ejos") and "101" in n or n in("Abeto_201","Seco_301","Tocon_401","Roca_501")]
+    build(); [say(n,{m:sum(len(x) for x in L[3]) for m,L in t.sub.items()},"alto",round(h,1)) for n,r,h,t in MESH if any(k in n for k in("101","201","301","401","501"))]
     with open(HERE_+"/salida/Bosque.bin","wb") as fo:
         S=lambda x:fo.write(struct.pack("<i",len(x.encode()))+x.encode()); fo.write(struct.pack("<i",len(MESH)))
         for n,r,h,t in MESH:

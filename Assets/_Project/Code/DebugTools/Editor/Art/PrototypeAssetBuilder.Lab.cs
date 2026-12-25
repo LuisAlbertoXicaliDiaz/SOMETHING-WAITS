@@ -809,7 +809,7 @@ namespace SomethingWaits.DebugTools.Editor
             light.spotAngle = angle;
             light.innerSpotAngle = angle * 0.55f;
             light.range = range;
-            light.intensity = intensity * 2.4f;
+            light.intensity = intensity * (forest ? 1.3f : 2.4f); // en el bosque, lámparas flojas: la linterna sigue haciendo falta (usuario, 2026-12-24)
             light.color = color;
             light.shadows = shadows ? LightShadows.Soft : LightShadows.None;
             light.shadowStrength = 0.92f;
@@ -892,7 +892,7 @@ namespace SomethingWaits.DebugTools.Editor
             bulb.Box(M.GlowRed, normal * 0.045f, new Vector3(0.20f, 0.10f, 0.05f), 0.02f, rot);
             var lens = bulb.Build("Piloto", root.transform, labMeshes, isStatic: false).GetComponent<Renderer>();
             lens.shadowCastingMode = ShadowCastingMode.Off;
-            var light = PointLight(root.transform, normal * 0.35f, new Color(1f, 0.16f, 0.08f), intensity, range);
+            var light = PointLight(root.transform, normal * 0.35f, new Color(1f, 0.16f, 0.08f), intensity * (forest ? 0.45f : 1f), range * (forest ? 0.68f : 1f));
             if (offWhenPowered == null) return;
             var powered = root.AddComponent<PoweredLights>();
             SetRef(powered, "source", offWhenPowered);
@@ -1222,7 +1222,7 @@ namespace SomethingWaits.DebugTools.Editor
             RenderSettings.ambientEquatorColor = new Color(0.041f, 0.050f, 0.058f);
             RenderSettings.ambientGroundColor = new Color(0.024f, 0.028f, 0.032f);
             RenderSettings.fogColor = new Color(0.016f, 0.022f, 0.023f);
-            RenderSettings.fogDensity = 0.034f;
+            RenderSettings.fogDensity = 0.039f; // «un 15 % más de niebla» (usuario, 2026-12-24)
             Object.FindAnyObjectByType<Volume>().sharedProfile = LabPostProcess();
             // Cada sala con su propio aire: frío en Criogenia, enfermizo en Contención, rojo de alarma en Seguridad.
             ZoneGradeVolume("Ambiente_Criogenia", new Vector3(-16f, 1.6f, 19f), new Vector3(8f, 3.2f, 14f), new Color(0.80f, 0.94f, 1.12f), -8f, 4f, new Vector4(0.86f, 0.97f, 1.10f, 0f));

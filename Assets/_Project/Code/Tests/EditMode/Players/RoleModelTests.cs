@@ -121,7 +121,7 @@ namespace SomethingWaits.Tests.EditMode
                 Assert.IsNotEmpty(all[i].Job);
                 Assert.Greater(all[i].Text.Length, 150);
             }
-            Assert.AreEqual(all.Length, all.Select(s => s.Surname).Distinct().Count());
+            Assert.AreEqual(all.Length, all.Select(s => s.Name + " " + s.Surname).Distinct().Count()); // Vanesa y Andrés comparten apellido: es su nieta
         }
     }
 }

@@ -258,7 +258,7 @@ namespace SomethingWaits.DebugTools.Editor
                 lightSlots.Add(new NetworkMatchVariations.LightVariationSlot { Id = lampName, Zone = zone, Light = pl });
             }
 
-            var allZones = forest ? ForestZones().Select(z => z.Name).ToArray() : new[]
+            var allZones = forest ? ForestZones().Select(z => z.Name).Append(OutdoorZone).ToArray() : new[]
             {
                 "Seguridad", "Pasillo", "Laboratorio", "Almacen", "Generador", "Taller", "Vestuarios", "Dormitorios",
                 "Bombas", "Archivo", "Muelle", "Bioterio", "Sotano", "Despacho", "Invernadero", "Criogenia",
@@ -270,6 +270,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             // En el bosque todo se une por fuera: cada edificio tiene su entrada, y los atajos son solo puertas de dentro.
             var edges = forest ? ForestZones().Where(z => z.Name != "Vestibulo").Select(z => Edge("Main_Vestibulo_" + z.Name, "Vestibulo", z.Name, z.RequiredAccess, main: true))
+                .Append(Edge("Main_Vestibulo_" + OutdoorZone, "Vestibulo", OutdoorZone, main: true))
                 .Concat(shortcutSpecs.Concat(grateSpecs).Select(s => Edge(s.Item2, "Vestibulo", s.Item3))).ToArray() : new[]
 
             {

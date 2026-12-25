@@ -29,6 +29,7 @@ namespace SomethingWaits.Roles
 
         private static readonly List<PlayerRole> all = new();
         private static readonly CreatureTracks tracks = new();
+        private static readonly Dictionary<ulong, Vector3> seen = new(); // solo host: dónde está ahora mismo cada criatura
         private static EvidenceLog evidence = new();
         private static bool listening;
 
@@ -98,6 +99,7 @@ namespace SomethingWaits.Roles
         private static void ForgetMatch()
         {
             tracks.Clear();
+            seen.Clear();
             evidence = new EvidenceLog();
             Identified = string.Empty;
         }
@@ -143,6 +145,8 @@ namespace SomethingWaits.Roles
 
         private static void OnCreature(ulong id, Vector3 position, bool seesAnyone, bool isPresent)
         {
+            if (isPresent) seen[id] = position;
+            else seen.Remove(id);
             if (isPresent && all.Count > 0) tracks.Step(id, position, Time.timeAsDouble, all[0].settings.TrackSpacing);
         }
 
@@ -209,6 +213,7 @@ namespace SomethingWaits.Roles
                 PlayerLook.Explorador => ServerQuiet(),
                 PlayerLook.Comunicador => ServerCall(out message),
                 PlayerLook.Guardabosques => ServerLantern(out message),
+                PlayerLook.Vigia => ServerLookout(),
                 _ => ServerSupply(out message),
             };
             if (!done) return false;
@@ -375,6 +380,52 @@ namespace SomethingWaits.Roles
             return false;
         }
 
+        // ---------------- Ojo de venado ----------------
+
+        private const int MaxWarned = 12;
+
+        /// <summary>
+        /// Lo que se mueve cerca de la vigía: a cada uno se le dice por dónde tiene lo más próximo a ella, y todos ven una luz sobre cada cosa.
+        /// </summary>
+        private bool ServerLookout()
+        {
+            float best = settings.LookoutRadius;
+            Vector3? found = null;
+            var marks = new List<Vector3>();
+            foreach (var pair in seen)
+            {
+                if (!NetworkManager.SpawnManager.SpawnedObjects.ContainsKey(pair.Key)) continue;
+                float d = Vector3.Distance(transform.position, pair.Value);
+                if (d <= settings.LookoutRadius && marks.Count < MaxWarned) marks.Add(pair.Value);
+                if (d > best) continue;
+                best = d;
+                found = pair.Value;
+            }
+            if (marks.Count > 0) activeUntil.Value = Now + settings.LookoutSeconds;
+            WatchRpc(transform.position, marks.ToArray());
+            foreach (var r in all)
+            {
+                if (r.vitals.IsDead) continue;
+                string who = r == this ? string.Empty : $"{DisplayName}: ";
+                Tell(r.OwnerClientId, found == null ? who + "nada se mueve por aquí cerca" : who + "¡ojo! " + Bearing(r.transform.position, r.transform.forward, found.Value, settings.LookoutStep));
+            }
+            return true;
+        }
+
+        /// <summary>Todos ven la onda que sale de la vigía y, si la hay, la luz sobre cada cosa que se mueve.</summary>
+        [Rpc(SendTo.ClientsAndHost)]
+        private void WatchRpc(Vector3 from, Vector3[] at) => WatchView.Show(from, at, settings.LookoutRadius, settings.LookoutSeconds);
+
+        /// <summary>«algo se mueve a tu izquierda, a unos 35 m». Público para pruebas.</summary>
+        public static string Bearing(Vector3 from, Vector3 forward, Vector3 to, float step)
+        {
+            Vector3 way = to - from;
+            way.y = forward.y = 0f;
+            float metres = Mathf.Max(step, Mathf.Round(way.magnitude / step) * step), angle = Vector3.SignedAngle(forward, way, Vector3.up), wide = Mathf.Abs(angle);
+            string where = wide < 35f ? "delante de ti" : wide > 145f ? "a tu espalda" : angle < 0f ? "a tu izquierda" : "a tu derecha";
+            return $"algo se mueve {where}, a unos {metres:0} m";
+        }
+
         // ---------------- Faroles ----------------
 
         private const int Solid = ~((1 << 1) | (1 << 2));
@@ -438,6 +489,7 @@ namespace SomethingWaits.Roles
                 PlayerLook.Explorador => ProceduralSounds.Bandage,
                 PlayerLook.Comunicador => ProceduralSounds.CctvStatic,
                 PlayerLook.Guardabosques => ProceduralSounds.Click,
+                PlayerLook.Vigia => ProceduralSounds.Whistle,
                 _ => ProceduralSounds.Thunk,
             };
             AudioSource.PlayClipAtPoint(clip, transform.position + Vector3.up * 1.2f, 0.5f);

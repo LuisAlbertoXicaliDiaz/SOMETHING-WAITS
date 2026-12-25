@@ -47,6 +47,10 @@ namespace SomethingWaits.UI
             new("Andrés", "Robles", 61, "Guardabosques",
                 "Treinta años cuidando el mismo monte, hasta que vallaron la mitad y le enseñaron un papel con el nombre de una estación que nadie había construido. Se quedó de guarda. Aguantó cuatro inviernos.\n\n" +
                 "Una noche ardieron tres tiendas en un claro y al amanecer volvían a estar en pie. En una había una mochila con su nombre bordado. Devolvió las llaves ese mismo día. Todavía sueña con una luz en el agua."),
+            new("Vanesa", "Robles", 20, "Guardabosques, vigía de incendios",
+                "Aprendió a leer el monte antes que los libros, subida a los hombros de su abuelo Andrés. A los dieciocho pidió la torre que nadie quería: cuatro meses sola, unos prismáticos y una radio.\n\n" +
+                "La última noche de temporada apuntó una columna de humo donde no hay camino. La vio encenderse, apagarse y volver a encenderse en el mismo sitio, tres veces. Avisó. Le contestaron que ese valle no existe. " +
+                "Su abuelo leyó el cuaderno, se quedó blanco y le pidió que no volviera. Ella ya tenía hecha la mochila."),
         };
 
         public static Story Of(PlayerLook look) => All[Mathf.Clamp((int)look, 0, All.Length - 1)];

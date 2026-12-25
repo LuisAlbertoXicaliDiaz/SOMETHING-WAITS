@@ -84,6 +84,7 @@ namespace SomethingWaits.UI
             LabMission.StageChanged += OnStageChanged;
             status = carriedStatus;
             carriedStatus = null;
+            LoadingScreen.Greet();
 
             staminaFade.Reset(0f);
             FlashlightHud.Reset();
@@ -152,10 +153,7 @@ namespace SomethingWaits.UI
             carriedStatus = status;
             while (session.Network.ShutdownInProgress) yield return null;
             yield return null;
-            string scene = SceneManager.GetActiveScene().path;
-            Destroy(gameObject);
-            PageTurn.Arrive(); // y al volver al menú, igual
-            SceneManager.LoadScene(scene);
+            LoadingScreen.Travel(SceneManager.GetActiveScene().path, null, "Volviendo al menú", () => Destroy(gameObject));
         }
 
         private int reachedStages; // etapas ya vistas en esta partida: volver atrás (soltar el fusible) no es completar un paso
@@ -205,7 +203,7 @@ namespace SomethingWaits.UI
             ControlInput.Observe();
             PageTurn.Tick(Time.unscaledDeltaTime);
             // Un instante de margen: quien entra directo a una partida no llega a cargarla. Crear partida tiene su propia pantalla.
-            bool menu = !IsConnected && pendingHost == 0 && Time.timeSinceLevelLoad > 0.1f && !Application.isBatchMode;
+            bool menu = !IsConnected && pendingHost == 0 && !LoadingScreen.IsTravelling && Time.timeSinceLevelLoad > 0.1f && !Application.isBatchMode;
             if (!menu || page != Page.Host) MenuStage.Show(menu);
             MenuStage.Lean(page == Page.Main ? 0f : 1f);
             bool intro = IsConnected && IntroSequence.IsPlaying;
@@ -218,7 +216,11 @@ namespace SomethingWaits.UI
                     LobbyHud.Begin();
                     PageTurn.Arrive();
                 }
-                else if (IsConnected && !MissionOver) PlayerCameraRig.SetCursorLocked(true); // el host ha dado la orden: a jugar
+                else if (IsConnected && !MissionOver)
+                {
+                    PlayerCameraRig.SetCursorLocked(true); // el host ha dado la orden: a jugar
+                    PageTurn.Arrive(); // y se entra desde la oscuridad
+                }
             }
             if (lobby && IsPlaying) PlayerCameraRig.SetCursorLocked(false);
             bool keypad = IsConnected && IsPlaying && !MissionOver && !intro && !lobby && KeypadHud.IsOpen;
@@ -230,6 +232,7 @@ namespace SomethingWaits.UI
                 if (body.TryGetComponent(out PlayerCameraRig rig) && rig.PlayerCamera != null)
                     GraphicsPreferences.ApplyTo(rig.PlayerCamera);
             }
+            if (Uncover(body != null, lobby || intro)) return;
             if (lobby)
             {
                 ControlInput.BlockGameplayThisFrame();
@@ -268,6 +271,22 @@ namespace SomethingWaits.UI
             }
             if (Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame) showDebug = !showDebug;
             if (IsPlaying && !MissionOver && !intro) RoleHud.ReadToggle(cachedRole);
+        }
+
+        private float bodySince = -1f;
+
+        /// <summary>Quita la pantalla de carga cuando ya hay algo detrás. Devuelve si todavía tapa.</summary>
+        private bool Uncover(bool hasBody, bool showing)
+        {
+            float now = Time.unscaledTime;
+            if (!hasBody) bodySince = -1f;
+            else if (bodySince < 0f) bodySince = now;
+            if (!LoadingScreen.Covers || LoadingScreen.IsTravelling) return LoadingScreen.IsTravelling;
+            bool ready = IsConnected ? hasBody && (showing || now - bodySince > 0.5f)
+                : pendingHost == 0 && (MenuStage.Current != null || Time.timeSinceLevelLoad > 1.5f);
+            if (ready) LoadingScreen.Close();
+            else if (LoadingScreen.CanCancel && ControlInput.CancelPressed) session.Leave();
+            return !ready;
         }
 
         private void OnInputDeviceChange(InputDevice device, InputDeviceChange change)
@@ -352,7 +371,14 @@ namespace SomethingWaits.UI
         /// <summary>Solo para las capturas automáticas: fuerza iconos de Teclado, Xbox o PlayStation (null = automático).</summary>
         public static void SetPreviewDeviceForCapture(ControlInput.DeviceKind? device) => InputPromptIcons.PreviewDevice = device;
 
+        /// <summary>«Crear partida» ocupa toda la pantalla: se llega y se vuelve con un apagón corto. Lo demás se abre al lado.</summary>
         private void Go(Page next)
+        {
+            if (page == Page.Host || next == Page.Host) PageTurn.Flip(() => Open(next));
+            else Open(next);
+        }
+
+        private void Open(Page next)
         {
             if (page == Page.Main && next != Page.Main) sourceMenuFocus = next == Page.Host ? 0 : next == Page.Join ? 1 : 2;
             page = page == next ? Page.Main : next;
@@ -383,6 +409,7 @@ namespace SomethingWaits.UI
 
         private void DrawMenu()
         {
+            if (pendingHost != 0) return; // cargando el mapa elegido
             if (page == Page.Host)
             {
                 var order = HostSetupHud.Draw(ref port, status, UiSound());
@@ -521,12 +548,12 @@ namespace SomethingWaits.UI
             if (host && MatchMaps.Current != MatchSetup.Map)
             {
                 pendingHost = p;
-                Destroy(gameObject);
-                SceneManager.LoadScene(MatchMaps.SceneOf(MatchSetup.Map));
+                LoadingScreen.Travel(MatchMaps.SceneOf(MatchSetup.Map), MatchSetup.Map, "Reuniendo al equipo", () => Destroy(gameObject));
                 return true;
             }
             bool ok = host ? session.StartHost(p) : session.StartClient(address.Trim(), p);
             status = host ? ok ? null : "No se pudo crear la partida: ¿el puerto está en uso?" : ok ? "Conectando..." : "No se pudo conectar.";
+            if (ok && !host) LoadingScreen.Follow(session.Network);
             return ok;
         }
 

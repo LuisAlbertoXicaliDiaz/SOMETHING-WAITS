@@ -271,24 +271,19 @@ namespace SomethingWaits.DebugTools.Editor
             m.Build("Embarcadero_Muelle", labStatic, labMeshes);
             // Barca volcada en la orilla y otra hundida a medias.
             var b = new PropMesh();
-            Boat(b.At(V(-11.6f, 0.52f, 24.6f), 34f), flipped: true);
-            Boat(b.At(V(-1.2f, -0.42f, 29.2f), -28f), flipped: false);
+            Boat(b.At(V(-11.6f, 0.64f, 24.6f), 34f), flipped: true, Quaternion.Euler(4f, 0f, 3f));
+            Boat(b.At(V(-1.2f, -0.72f, 29.2f), -28f), flipped: false, Quaternion.Euler(-13f, 0f, 17f)); // la popa, en el fondo
             b.At(Vector3.zero);
             b.Collider(V(-11.6f, 0.3f, 24.6f), V(1.7f, 0.6f, 2.6f));
             b.Build("Barcas", labStatic, labMeshes);
         }
 
-        private static void Boat(PropMesh m, bool flipped)
+        /// <summary>Barca de remos (ArtSource/Props/Barca/barca.py), con la proa hacia +Z y la quilla en y = 0. <paramref name="tilt"/>: varada o medio hundida.</summary>
+        private static void Boat(PropMesh m, bool flipped, Quaternion? tilt = null)
         {
-            var rings = new Vector3[8][];
-            float up = flipped ? -1f : 1f;
-            for (int i = 0; i < 8; i++)
-            {
-                float t = i / 7f, z = Mathf.Lerp(-1.7f, 1.8f, t), w = 0.62f * Mathf.Sin(Mathf.Clamp01(0.32f + t * 0.68f) * Mathf.PI) + 0.03f, lift = Mathf.Pow(t, 3f) * 0.22f;
-                rings[i] = new[] { V(-w, (0.46f + lift) * up, z), V(-w * 0.82f, 0.18f * up, z), V(-w * 0.3f, lift * 0.6f * up, z), V(w * 0.3f, lift * 0.6f * up, z), V(w * 0.82f, 0.18f * up, z), V(w, (0.46f + lift) * up, z), V(w * 0.90f, (0.44f + lift) * up, z), V(0f, (0.10f + lift) * up, z), V(-w * 0.90f, (0.44f + lift) * up, z) };
-            }
-            m.Loft(M.WoodWorn, rings, smooth: false);
-            if (!flipped) foreach (float z in new[] { -0.8f, 0.4f }) m.Box(M.WoodWorn, V(0f, 0.32f, z), V(1.0f, 0.04f, 0.24f), 0.006f);
+            var mesh = BakedProps.Load("ArtSource/Props/Barca/salida/Barca.bin", labMeshes).Values.First();
+            var turn = m.Matrix.rotation * (tilt ?? Quaternion.identity) * (flipped ? Quaternion.Euler(0f, 0f, 180f) : Quaternion.identity);
+            BakedProps.Put("Barca", labStatic, mesh, BakedProps.Skin("Barca"), m.Matrix.GetPosition(), turn, isStatic: true);
         }
 
         /// <summary>Cables y postes que se pierden en el barranco, y la rueda motriz dentro de la estación.</summary>
@@ -404,34 +399,21 @@ namespace SomethingWaits.DebugTools.Editor
             SetFloat(f, "instability", flicker);
         }
 
-        /// <summary>Camioneta de los guardas (frente +Z).</summary>
-        private static void Truck(PropMesh m, Material paint, bool hood = false)
+        /// <summary>
+        /// Camioneta de los guardas (frente +Z), modelada en Blender (ArtSource/Props/Camioneta/camioneta.py) con tres pinturas:
+        /// «verde», «amarilla» y «blanca». Con <paramref name="hood"/>, el capó levantado y el motor a la vista.
+        /// </summary>
+        private static void Truck(PropMesh m, string paint, bool hood = false)
         {
-            m.Box(M.MetalDark, V(0f, 0.55f, 0f), V(1.6f, 0.22f, 4.7f), 0.03f);
-            m.Box(paint, V(0f, 0.92f, 1.55f), V(1.86f, 0.62f, 1.55f), 0.09f);
-            m.Box(paint, V(0f, 0.98f, 0.12f), V(1.88f, 0.76f, 1.45f), 0.06f);
-            m.Box(paint, V(0f, 1.86f, -0.02f), V(1.62f, 0.10f, 1.22f), 0.04f);
-            foreach (float x in new[] { -0.8f, 0.8f })
-                foreach (var (z, tilt) in new[] { (0.72f, -28f), (-0.56f, 6f) }) m.Box(paint, V(x, 1.60f, z), V(0.07f, 0.60f, 0.08f), 0.01f, Quaternion.Euler(tilt, 0f, 0f));
-            m.Box(M.Visor, V(0f, 1.60f, 0.74f), V(1.52f, 0.58f, 0.02f), 0f, Quaternion.Euler(-28f, 0f, 0f));
-            m.Box(M.Visor, V(0f, 1.60f, -0.57f), V(1.52f, 0.46f, 0.02f), 0f);
-            foreach (float x in new[] { -0.82f, 0.82f }) m.Box(M.Visor, V(x, 1.59f, 0.06f), V(0.02f, 0.44f, 1.0f), 0f);
-            m.Box(M.MetalDark, V(0f, 0.86f, -1.55f), V(1.72f, 0.10f, 1.95f), 0.01f); // caja
-            foreach (float x in new[] { -0.89f, 0.89f }) m.Box(paint, V(x, 1.08f, -1.55f), V(0.08f, 0.48f, 1.98f), 0.02f);
-            m.Box(paint, V(0f, 1.08f, -2.52f), V(1.80f, 0.46f, 0.07f), 0.02f);
-            m.Box(M.MetalBare, V(0f, 0.62f, 2.36f), V(1.84f, 0.18f, 0.12f), 0.03f);
-            m.Box(M.MetalDark, V(0f, 0.95f, 2.335f), V(1.0f, 0.24f, 0.03f), 0.01f);
-            foreach (float x in new[] { -0.68f, 0.68f })
-            {
-                m.Cylinder(M.Paper, V(x, 0.97f, 2.32f), V(x, 0.97f, 2.36f), 0.12f, 18);
-                m.Box(M.MetalRed, V(x * 1.18f, 1.0f, -2.56f), V(0.12f, 0.20f, 0.02f), 0.004f);
-                foreach (float z in new[] { 1.5f, -1.5f })
-                {
-                    m.Cylinder(M.Rubber, V(x * 1.02f, 0.36f, z), V(x * 1.38f, 0.36f, z), 0.37f, 24, 0.05f);
-                    m.Cylinder(M.MetalBare, V(x * 1.36f, 0.36f, z), V(x * 1.40f, 0.36f, z), 0.19f, 16);
-                }
-            }
-            if (hood) m.Box(paint, V(0f, 1.72f, 1.12f), V(1.74f, 0.05f, 1.35f), 0.02f, Quaternion.Euler(-58f, 0f, 0f));
+            var parts = BakedProps.Load("ArtSource/Props/Camioneta/salida/Camioneta.bin", labMeshes);
+            var skin = BakedProps.Skin("Camioneta", paint);
+            var root = new GameObject("Camioneta_" + paint).transform;
+            root.SetParent(labStatic, false);
+            root.localPosition = m.Matrix.GetPosition();
+            root.localRotation = m.Matrix.rotation;
+            BakedProps.Put("Cuerpo", root, parts["Cuerpo"], skin, Vector3.zero, Quaternion.identity, isStatic: true);
+            BakedProps.Put("Capo", root, parts["Capo"], skin, V(0f, 1.075f, 1.03f), Quaternion.Euler(hood ? -52f : 0f, 0f, 0f), isStatic: true);
+            BakedProps.Put("Vidrio", root, parts["Vidrio"], BakedProps.Skin("Camioneta", paint, "Camioneta_Vidrio", clear: 0.62f), Vector3.zero, Quaternion.identity, isStatic: true, shadows: false);
             m.Collider(V(0f, 0.75f, 0f), V(1.95f, 1.2f, 4.9f));
             m.Collider(V(0f, 1.5f, 0.05f), V(1.75f, 0.9f, 1.5f));
         }
