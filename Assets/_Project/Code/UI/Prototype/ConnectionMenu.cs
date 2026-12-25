@@ -283,7 +283,7 @@ namespace SomethingWaits.UI
             else if (bodySince < 0f) bodySince = now;
             if (!LoadingScreen.Covers || LoadingScreen.IsTravelling) return LoadingScreen.IsTravelling;
             bool ready = IsConnected ? hasBody && (showing || now - bodySince > 0.5f)
-                : pendingHost == 0 && (MenuStage.Current != null || Time.timeSinceLevelLoad > 1.5f);
+                : pendingHost == 0 && (MenuStage.Current != null || MenuStage.IsMissing || (page == Page.Host || Application.isBatchMode) && Time.timeSinceLevelLoad > 1.5f);
             if (ready) LoadingScreen.Close();
             else if (LoadingScreen.CanCancel && ControlInput.CancelPressed) session.Leave();
             return !ready;
@@ -397,8 +397,13 @@ namespace SomethingWaits.UI
             bool live = MenuStage.Current != null;
             lightPower = live ? MenuStage.Power : 1f;
             glitch = live && !AccessibilityPreferences.ReduceFlicker && lightPower < 0.55f ? 1f - lightPower : 0f;
-            var bg = HudSkin.MenuBackdrop;
-            if (!live && bg != null) GUI.DrawTexture(new Rect(0f, 0f, w, h), bg, ScaleMode.ScaleAndCrop);
+            if (!live)
+            {
+                // Mientras llega la escena, negro: la imagen de antes asomaba al abrir el juego (usuario, 2026-12-24).
+                HudSkin.Rect(new Rect(0f, 0f, w, h), new Color(0.004f, 0.005f, 0.006f, 1f));
+                var bg = MenuStage.IsMissing ? HudSkin.MenuBackdrop : null;
+                if (bg != null) GUI.DrawTexture(new Rect(0f, 0f, w, h), bg, ScaleMode.ScaleAndCrop);
+            }
 
             // La columna del menú se lee sobre la sombra; con un panel abierto, la sombra llega más lejos.
             menuShade = Mathf.MoveTowards(menuShade, page == Page.Main ? 0f : 1f, Event.current.type == EventType.Repaint ? Time.unscaledDeltaTime * 3f : 0f);
@@ -461,9 +466,9 @@ namespace SomethingWaits.UI
                 HudSkin.Shadowed(new Rect(x, y + HudSkin.S(18f), w * 0.42f, HudSkin.S(28f)), status,
                     HudSkin.Label(16f, HudSkin.Accent, TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
 
-            // Pie limpio sin cajas: "Prototipo" e iconos nítidos.
+            // Pie limpio sin cajas: versión e iconos nítidos.
             float footerY = h - HudSkin.S(78f);
-            HudSkin.Shadowed(new Rect(x, footerY, HudSkin.S(240f), HudSkin.S(22f)), "Prototipo",
+            HudSkin.Shadowed(new Rect(x, footerY, HudSkin.S(240f), HudSkin.S(22f)), "Beta 2.0",
                 HudSkin.Label(13f, HudSkin.TextDim, TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
 
             float hintY = h - HudSkin.S(38f);

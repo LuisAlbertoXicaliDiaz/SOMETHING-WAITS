@@ -174,7 +174,7 @@ Todos necesitan **la misma versión**. La conexión es directa por IP: funciona 
 1. Abre el proyecto y elige **SOMETHING WAITS → Abrir laboratorio (Lab_01)** o **Abrir bosque (Forest_01)**.
 2. Pulsa Play (con Multiplayer Play Mode para varios jugadores).
 
-Para generar un ejecutable en `Builds/Windows/`: **SOMETHING WAITS → Compilar juego para Windows**.
+Para generar un ejecutable en `Builds/Windows/`: **SOMETHING WAITS → Compilar juego para Windows**. Con las ayudas de desarrollo, en `Builds/Pruebas/`: **Compilar versión de pruebas (con F4)**.
 
 ### Controles
 Se pueden cambiar en **Opciones → Controles**; estos son los de fábrica.
@@ -190,7 +190,7 @@ Se pueden cambiar en **Opciones → Controles**; estos son los de fábrica.
 | Q · H | Habilidad del personaje · mostrar u ocultar qué hace |
 | Esc | Pausa y opciones |
 | F2 · F3 | Ver los ruidos · ver qué percibe la criatura (solo el anfitrión) |
-| F4 | Prueba: uno de cada objeto en el suelo delante de ti (solo el anfitrión; editor y versiones de desarrollo) |
+| F4 | Prueba: uno de cada objeto en el suelo delante de ti (solo el anfitrión; en Unity y en la versión de pruebas) |
 
 ## Cómo está hecho
 - **Mapas:** los genera código propio del proyecto.
