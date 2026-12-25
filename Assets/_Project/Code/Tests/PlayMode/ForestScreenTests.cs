@@ -61,6 +61,49 @@ namespace SomethingWaits.Tests.PlayMode
             finally { MatchSetup.Map = MatchMap.Laboratorio; }
         }
 
+        /// <summary>Usuario, 2026-12-24: tras el logo de Unity asomaba la imagen antigua del menú. Aquí la escena tarda más que el plazo de la cortina.</summary>
+        [UnityTest, Timeout(180000)]
+        public IEnumerator FromTheMenu_OpeningTheGameShowsOnlyBlackUntilTheStage()
+        {
+            if (Application.isBatchMode) Assert.Ignore("Necesita el editor con ventana.");
+            yield return WaitGrounded();
+            session.Leave();
+            yield return new WaitForSeconds(4f);
+            Object.Destroy(Object.FindAnyObjectByType<ConnectionMenu>().gameObject);
+            MenuStage.Show(false);
+            yield return null;
+            typeof(LoadingScreen).GetMethod("ResetStatics", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
+
+            void Stall(Scene scene, LoadSceneMode mode) => System.Threading.Thread.Sleep(5000);
+            SceneManager.sceneLoaded += Stall;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync(LabCaptureTests.LabScene);
+                var end = new WaitForEndOfFrame();
+                float brightest = 0f;
+                int black = 0, seen = 0;
+                for (int i = 0; i < 240 && seen < 5; i++)
+                {
+                    yield return end;
+                    if (MenuStage.Current != null) seen++; else black++;
+                    var shot = ScreenCapture.CaptureScreenshotAsTexture();
+                    // La mitad derecha, sin el contador de fotogramas: ahí están el pasillo antiguo y el farol.
+                    foreach (var c in shot.GetPixels(shot.width / 2, shot.height / 8, shot.width / 2, shot.height * 3 / 4)) brightest = Mathf.Max(brightest, c.maxColorComponent);
+                    Object.Destroy(shot);
+                }
+                Debug.Log($"[ARRANQUE] fotogramas sin escena {black}, con escena {seen}, lo más claro {brightest:0.000}");
+                Assert.AreEqual(5, seen, "Llega la escena del menú");
+                Assert.Less(brightest, 0.10f, "Hasta que llega, y en sus primeros fotogramas, solo negro");
+                yield return new WaitForSeconds(2f);
+                Assert.IsFalse(LoadingScreen.IsOpen, "La cortina se quita");
+            }
+            finally
+            {
+                SceneManager.sceneLoaded -= Stall;
+                session = Object.FindObjectsByType<SessionService>().Single();
+            }
+        }
+
         [UnityTest, Timeout(180000)]
         public IEnumerator HudOfTheErrandsAndTheRanger()
         {

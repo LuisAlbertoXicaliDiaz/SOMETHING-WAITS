@@ -54,6 +54,8 @@ namespace SomethingWaits.UI
         /// <summary>Luz del farol, de 0 a 1: el rótulo late con ella. Sin escena, 1.</summary>
         public static float Power { get; private set; } = 1f;
         public static MenuStage Current => current;
+        /// <summary>No hay escena que cargar: el menú usa la imagen fija.</summary>
+        public static bool IsMissing => missing;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -103,6 +105,9 @@ namespace SomethingWaits.UI
             restRight = armRight.localRotation;
             flameHome = flame.intensity;
             fillHome = fill.intensity;
+            // Apagado desde el primer fotograma: antes salía uno con el farol a plena luz.
+            Power = flame.intensity = fill.intensity = 0f;
+            foreach (var r in glowing) if (r != null) r.enabled = false;
             sound = gameObject.AddComponent<AudioSource>();
             sound.playOnAwake = false;
             sound.spatialBlend = 0f;

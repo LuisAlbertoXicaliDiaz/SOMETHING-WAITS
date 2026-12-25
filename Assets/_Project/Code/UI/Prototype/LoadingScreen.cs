@@ -15,8 +15,8 @@ namespace SomethingWaits.UI
     public sealed class LoadingScreen : MonoBehaviour
     {
         private const float FadeIn = 0.28f, FadeOut = 0.65f, AtLeast = 1.7f;
-        /// <summary>Solo negro, al abrir el juego: si el menú no llega, se quita igual.</summary>
-        private const float DarkAtMost = 2.5f;
+        /// <summary>Solo negro, al abrir el juego: si el menú no llega, se quita igual. Cuenta fotogramas ya dibujados, no el logo de Unity.</summary>
+        private const float DarkAtMost = 4f;
 
         private static readonly string[] Tips =
         {
@@ -34,7 +34,7 @@ namespace SomethingWaits.UI
         private MatchMap? map;
         private string line;
         private bool dark, instant, closing, travelling;
-        private float opened, closedAt, progress, shownProgress, photoAt;
+        private float opened, clock, closedAt, progress, shownProgress, photoAt;
         private NetworkManager followed;
         private NetworkSceneManager scenes;
         private AsyncOperation networkLoad;
@@ -148,7 +148,7 @@ namespace SomethingWaits.UI
             if (current == null || current.closing || current.travelling) return;
             current.Unfollow();
             current.closing = true;
-            current.closedAt = Time.unscaledTime;
+            current.closedAt = current.clock;
         }
 
         private void OnDestroy()
@@ -162,15 +162,16 @@ namespace SomethingWaits.UI
             get
             {
                 float now = Time.unscaledTime;
-                if (closing) return 1f - Mathf.SmoothStep(0f, 1f, (now - closedAt) / FadeOut);
+                if (closing) return 1f - Mathf.SmoothStep(0f, 1f, (clock - closedAt) / FadeOut);
                 return instant ? 1f : Mathf.SmoothStep(0f, 1f, (now - opened) / FadeIn);
             }
         }
 
         private void Update()
         {
-            if (closing && Time.unscaledTime - closedAt >= FadeOut) { Destroy(gameObject); return; }
-            if (dark && !closing && Time.unscaledTime - opened > DarkAtMost) { Close(); return; }
+            clock += Mathf.Min(Time.unscaledDeltaTime, 0.05f); // un tirón de carga no se come el fundido
+            if (closing && clock - closedAt >= FadeOut) { Destroy(gameObject); return; }
+            if (dark && !closing && clock > DarkAtMost) { Close(); return; }
             if (networkLoad != null) progress = Mathf.Max(progress, networkLoad.progress * 0.9f);
             else if (followed != null) progress = Mathf.Min(0.35f, (Time.unscaledTime - opened) * 0.05f);
             if (closing) progress = 1f;
@@ -189,8 +190,8 @@ namespace SomethingWaits.UI
 
             // La foto aparece despacio y se acerca muy poco a poco.
             float seen = Mathf.SmoothStep(0f, 1f, (now - photoAt) / 0.7f) * a, push = 1.03f + 0.05f * (1f - Mathf.Exp(-(now - photoAt) * 0.10f)) * AccessibilityPreferences.MotionScale;
-            var photo = map.HasValue ? MapPhotos.Of(map.Value) : HudSkin.MenuBackdrop;
-            if (photo != null) MapPhotos.Fill(new Rect(0f, 0f, w, h), photo, push, 0f, new Color(1f, 1f, 1f, (map.HasValue ? 0.92f : 0.45f) * seen));
+            var photo = map.HasValue ? MapPhotos.Of(map.Value) : null; // sin mapa todavía, o de vuelta al menú: solo negro
+            if (photo != null) MapPhotos.Fill(new Rect(0f, 0f, w, h), photo, push, 0f, new Color(1f, 1f, 1f, 0.92f * seen));
             HudSkin.FadeBottomRect(new Rect(0f, h * 0.38f, w, h * 0.62f), new Color(0.004f, 0.005f, 0.006f, 0.94f * a));
             HudSkin.FadeRect(new Rect(0f, 0f, w * 0.7f, h), new Color(0.004f, 0.005f, 0.006f, 0.55f * a));
 
