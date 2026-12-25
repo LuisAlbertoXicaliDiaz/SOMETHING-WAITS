@@ -1,0 +1,355 @@
+using System.Collections;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using SomethingWaits.Missions;
+using SomethingWaits.Net;
+using SomethingWaits.Players;
+using SomethingWaits.World;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.Rendering;
+using UnityEngine.TestTools;
+
+namespace SomethingWaits.Tests.PlayMode
+{
+    /// <summary>El mapa del bosque: la misión de las seis muestras de principio a fin y capturas para mirarlo.</summary>
+    public class ForestTests : HostSceneFixture
+    {
+        protected override string SceneToLoad => "Assets/_Project/Scenes/Forest_01.unity";
+        protected override bool ScatterEnabled => true;
+
+        private static LabMission Mission => LabMission.Instance;
+
+        private IEnumerator Until(System.Func<bool> condition, float seconds, string what)
+        {
+            for (float t = 0f; t < seconds && !condition(); t += Time.unscaledDeltaTime) yield return null;
+            Assert.IsTrue(condition(), what);
+        }
+
+        [UnityTest]
+        public IEnumerator SixSamplesBringTheLightBackAndOpenTheWayOut()
+        {
+            Assert.AreEqual(MatchMap.Bosque, MatchMaps.Current);
+            Assert.IsTrue(Mission.LayoutValid, Mission.LayoutErrorMessage);
+            var here = Mission.Specimens.Where(s => s.IsWaiting).ToArray();
+            Assert.AreEqual(SpecimenHunt.Required, here.Length);
+            Assert.AreEqual(SpecimenHunt.Required, here.Select(s => s.Area).Distinct().Count());
+            Assert.IsFalse(Mission.IsPowered);
+
+            Mission.EntryConsole.GetType();
+            yield return TeleportLocal(new Vector3(4.6f, 0.05f, -36.5f));
+            Assert.AreEqual(InteractionResult.Ok, Mission.EntryConsole.ServerTryInteract(LocalClientId));
+            yield return Until(() => Mission.Stage == MissionStage.CollectSpecimens, 3f, "Al abrir la verja empieza la búsqueda");
+            foreach (var s in here)
+            {
+                Assert.AreEqual(MissionStage.CollectSpecimens, Mission.Stage);
+                Assert.IsTrue(NavMesh.SamplePosition(Floor(s.transform.position), out var stand, 2.2f, NavMesh.AllAreas), $"Se llega a {s.name}");
+                yield return TeleportLocal(stand.position + Vector3.up * 0.05f);
+                Assert.AreEqual(InteractionResult.Ok, s.ServerTryInteract(LocalClientId), s.name);
+                yield return null;
+                Assert.IsFalse(s.IsAvailable);
+            }
+            yield return Until(() => Mission.Stage == MissionStage.ActivateExtraction, 3f, "Con las seis, a la salida");
+            Assert.IsTrue(Mission.IsPowered);
+            yield return TeleportLocal(new Vector3(-18f, 0.05f, 36.3f));
+            Assert.AreEqual(InteractionResult.Ok, Mission.ExtractionConsole.ServerTryInteract(LocalClientId));
+            yield return Until(() => Mission.Stage == MissionStage.WaitForElevator, 3f, "El teleférico está en camino");
+        }
+
+        [UnityTest]
+        public IEnumerator EverySampleSpotCanBeReachedByHand()
+        {
+            foreach (var s in Mission.Specimens)
+            {
+                Assert.IsTrue(NavMesh.SamplePosition(Floor(s.transform.position), out var stand, 2.2f, NavMesh.AllAreas), s.name);
+                Vector3 eye = stand.position + Vector3.up * 1.6f, to = s.transform.position + Vector3.up * 0.2f - eye;
+                Assert.Less(to.magnitude, 2.5f, s.name);
+                foreach (var hit in Physics.RaycastAll(eye, to, to.magnitude - 0.12f, ~0, QueryTriggerInteraction.Ignore))
+                    if (!hit.collider.transform.IsChildOf(s.transform) && !hit.collider.transform.IsChildOf(player.transform)) Assert.Fail($"{s.name}: {hit.collider.name} tapa la mano");
+            }
+            yield return null;
+        }
+
+        private IEnumerator Do(ErrandPoint p)
+        {
+            Assert.IsTrue(NavMesh.SamplePosition(p.transform.position + p.transform.forward * 0.8f, out var stand, 1.2f, NavMesh.AllAreas), $"Se llega a {p.name}");
+            Vector3 eye = stand.position + Vector3.up * 1.6f, hand = p.transform.position + p.transform.forward * 0.3f + Vector3.up * 1.4f;
+            foreach (var hit in Physics.RaycastAll(eye, hand - eye, (hand - eye).magnitude - 0.1f, ~0, QueryTriggerInteraction.Ignore))
+                if (!hit.collider.transform.IsChildOf(p.transform) && !hit.collider.transform.IsChildOf(player.transform)) Assert.Fail($"{p.name}: {hit.collider.name} tapa la mano");
+            yield return TeleportLocal(stand.position + Vector3.up * 0.05f);
+            yield return new WaitForSeconds(0.6f); // la espera entre usos
+            Assert.AreEqual(InteractionResult.Ok, p.ServerTryInteract(LocalClientId), p.name);
+            yield return Frames(2);
+        }
+
+        /// <summary>El suelo de debajo: encima de las mesas también hay navegación, y ahí no se está de pie.</summary>
+        private static Vector3 Floor(Vector3 at) => at.y > 0.6f ? at + Vector3.down * 0.95f : at;
+
+        private static NetworkErrand Errand(string name) => NetworkErrand.All.Single(e => e.name == name);
+
+        [UnityTest]
+        public IEnumerator TheRoundAndTheLakeOpenTheirBoxes()
+        {
+            Assert.AreEqual(3, NetworkErrand.All.Count);
+            var lake = Object.FindObjectsByType<LakeLight>(FindObjectsInactive.Include).Single();
+            foreach (var name in new[] { "Encargo_1_Ronda", "Encargo_3_Lago" })
+            {
+                var errand = Errand(name);
+                Assert.IsFalse(errand.IsComplete, name);
+                Assert.IsTrue(errand.Reward.IsLocked, "Cerrado hasta acabar");
+                foreach (var p in errand.Points.Reverse()) // da igual el orden
+                {
+                    yield return Do(p);
+                    Assert.IsTrue(p.IsDone, p.name);
+                    Assert.IsFalse(p.IsAvailable);
+                }
+                Assert.IsTrue(errand.IsComplete);
+                Assert.IsFalse(errand.Reward.IsLocked);
+                Assert.AreEqual(3, Object.FindObjectsByType<Inventory.NetworkPickup>().Count(p => p.name.Contains(errand.Reward.name)));
+                Vector3 front = errand.Reward.transform.position + errand.Reward.transform.forward * -0.9f, back = errand.Reward.transform.position + errand.Reward.transform.forward * 0.9f;
+                Assert.IsTrue(NavMesh.SamplePosition(front, out var stand, 0.6f, NavMesh.AllAreas) || NavMesh.SamplePosition(back, out stand, 0.6f, NavMesh.AllAreas), errand.Reward.name);
+                yield return TeleportLocal(stand.position + Vector3.up * 0.05f);
+                Assert.AreEqual(InteractionResult.Ok, errand.Reward.ServerTryInteract(LocalClientId), "Se abre a mano");
+            }
+            Assert.IsTrue(lake.gameObject.activeSelf, "Algo se mueve en el lago");
+        }
+
+        [UnityTest]
+        public IEnumerator TheAntennaLineWantsItsOrderAndNamesThePlaces()
+        {
+            yield return TeleportLocal(new Vector3(4.6f, 0.05f, -36.5f));
+            Mission.EntryConsole.ServerTryInteract(LocalClientId);
+            yield return Until(() => Mission.Stage == MissionStage.CollectSpecimens, 3f, "Empieza la búsqueda");
+            var line = Errand("Encargo_2_Linea");
+            yield return Do(line.Points[0]);
+            Assert.AreEqual(1, line.Done);
+            yield return Do(line.Points[2]);
+            Assert.AreEqual(0, line.Done, "A destiempo salta entera");
+            StringAssert.Contains("faltan", Mission.Objective);
+            foreach (var p in line.Points) yield return Do(p);
+            Assert.IsTrue(Mission.SignalFound);
+            StringAssert.Contains("la antena las oye en", Mission.Objective);
+            foreach (var s in Mission.Specimens.Where(s => s.IsWaiting)) StringAssert.Contains(s.Place, Mission.Objective);
+        }
+
+        /// <summary>De la carretera a cada muestra y a cada punto de encargo andando: nada invisible ni ninguna rama cierra el paso.</summary>
+        [UnityTest]
+        public IEnumerator EveryPlaceCanBeWalkedTo()
+        {
+            NavMesh.SamplePosition(new Vector3(0f, 0f, -30f), out var from, 2f, NavMesh.AllAreas);
+            var bad = new System.Collections.Generic.SortedSet<string>();
+            var goals = Mission.Specimens.Where(s => !s.Locked).Select(s => (s.name, at: s.transform.position)).Concat(NetworkErrand.All.SelectMany(e => e.Points).Select(p => (p.name, at: p.transform.position + p.transform.forward * 0.8f)));
+            foreach (var (name, at) in goals)
+            {
+                var path = new NavMeshPath();
+                if (!NavMesh.SamplePosition(Floor(at), out var to, 2.2f, NavMesh.AllAreas) || !NavMesh.CalculatePath(from.position, to.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete) { bad.Add($"{name}: sin camino, se corta en {(path.corners.Length > 0 ? path.corners[^1] : Vector3.zero)} hacia {to.position}; cerradas: {string.Join(", ", Object.FindObjectsByType<NetworkDoor>().Where(d => d.IsLocked).Select(d => d.name))}"); continue; }
+                for (int i = 1; i < path.corners.Length; i++)
+                    for (float d = 0f, l = Vector3.Distance(path.corners[i - 1], path.corners[i]); d < l; d += 0.3f)
+                    {
+                        Vector3 p = Vector3.Lerp(path.corners[i - 1], path.corners[i], d / l);
+                        if (NavMesh.SamplePosition(p, out var ground, 2.5f, NavMesh.AllAreas)) p.y = ground.position.y;
+                        foreach (var c in Physics.OverlapCapsule(p + Vector3.up * 0.7f, p + Vector3.up * 1.55f, 0.2f, ~0, QueryTriggerInteraction.Ignore))
+                            if (c.transform.root.name != name && c.name != name && !c.name.StartsWith("Terreno") && c.GetComponentInParent<NetworkDoor>() == null && c.GetComponentInParent<Unity.Netcode.NetworkObject>()?.IsPlayerObject != true && c.GetComponentInParent<CharacterController>() == null && c.GetComponentInParent<NavMeshAgent>() == null)
+                                bad.Add($"{name}: {c.name} en ({p.x:0.0}, {p.z:0.0})");
+                    }
+            }
+            Assert.IsEmpty(bad, string.Join("\n", bad.Take(30)));
+            yield return null;
+        }
+
+        private static readonly (float at, string name)[] EscapeShots = { (6.0f, "anden"), (15.4f, "subida"), (17.9f, "foso"), (20.2f, "foso_arriba"), (26.6f, "salida"), (31.6f, "remate") };
+
+        [UnityTest]
+        public IEnumerator PhotosOfTheEscape()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica.");
+            var seq = EscapeSequence.Instance;
+            Assert.IsNotNull(seq, "El bosque también tiene final");
+            var view = Object.FindAnyObjectByType<EscapeCamera>(FindObjectsInactive.Include);
+            seq.ServerPlay(new[] { LocalClientId }, totalPlayersOverride: 1);
+            yield return Frames(3);
+            try
+            {
+                foreach (var (at, name) in EscapeShots)
+                {
+                    for (float t = at - 1f; t < at; t += Time.deltaTime) { EscapeCamera.PreviewTime = t; yield return null; }
+                    yield return null;
+                    var cam = view.Camera;
+                    Shoot("bosque_huida_" + name, cam.transform.position, cam.transform.rotation, flashlight: false, fov: cam.fieldOfView);
+                }
+            }
+            finally { EscapeCamera.PreviewTime = null; }
+        }
+
+        /// <summary>La cinemática de inicio, con la cámara de verdad: tres fotos por plano y el cruce de la carretera.</summary>
+        [UnityTest, Timeout(180000)]
+        public IEnumerator PhotosOfTheIntro()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica.");
+            var intro = Object.FindAnyObjectByType<IntroSequence>();
+            var camera = intro.GetComponent<IntroCamera>();
+            camera.enabled = false; // la coloca la prueba
+            float fog = RenderSettings.fogDensity;
+            Assert.IsTrue(IntroCamera.Shots.All(s => s.Cinema), "En el bosque no hay cámaras de vigilancia");
+            Assert.AreEqual(intro.Duration, IntroCamera.Shots[^1].End, 0.5f);
+            var times = IntroCamera.Shots.SelectMany((s, i) => new[] { (i, 0.1f), (i, 0.55f), (i, 0.95f) }.Select(p => ($"{p.i + 1}_{s.Name}_{(int)(p.Item2 * 100):00}", Mathf.Lerp(s.Start, s.End, p.Item2))))
+                .Append(("7_cruza", IntroCamera.GlimpseFrom + 1.2f)).Append(("8_mira", IntroCamera.GlimpseBolt - 0.1f)).Append(("9_huye", IntroCamera.GlimpseTo - 0.25f)).ToArray();
+            yield return new WaitForSeconds(2f); // que las hogueras tengan ya su humo
+            foreach (var (name, at) in times)
+            {
+                for (int k = 6; k >= 0; k--) { camera.ApplyPose(at - k * 0.02f, intro.Duration); yield return null; }
+                var cam = camera.transform.Find("IntroCamera").GetComponent<Camera>(); // hay otra, la del final
+                Shoot("bosque_intro_" + name, cam.transform.position, cam.transform.rotation, flashlight: false, fov: cam.fieldOfView);
+            }
+            camera.enabled = true;
+            yield return Frames(2);
+            Assert.AreEqual(fog, RenderSettings.fogDensity, 1e-4f, "La niebla del mapa vuelve a su sitio");
+        }
+
+        /// <summary>Las bocas del búnker, llanas: la tierra no se mete por delante de las puertas.</summary>
+        [UnityTest]
+        public IEnumerator TheBunkerDoorsStandOnLevelGround()
+        {
+            yield return Frames(5);
+            foreach (var (from, to, side) in new[] { (new Vector3(36.4f, 2f, 21.4f), new Vector3(36.4f, 2f, 23.7f), Vector3.right), (new Vector3(23.4f, 2f, 29.5f), new Vector3(25.7f, 2f, 29.5f), Vector3.forward) })
+                for (float t = 0f; t <= 1f; t += 0.125f)
+                    foreach (float s in new[] { -0.85f, -0.4f, 0f, 0.4f, 0.85f })
+                    {
+                        Vector3 at = Vector3.Lerp(from, to, t) + side * s;
+                        float highest = Physics.RaycastAll(at, Vector3.down, 3f, ~0, QueryTriggerInteraction.Ignore).Where(h => h.collider.name.StartsWith("Terreno")).Select(h => h.point.y).DefaultIfEmpty(-1f).Max();
+                        Assert.That(highest, Is.InRange(-0.1f, 0.05f), $"Suelo en {at}");
+                    }
+        }
+
+        private static readonly (string name, Vector3 eye, float yaw, float pitch)[] Views =
+        {
+            ("01_verja", new(1.6f, 1.6f, -41.5f), -8f, 0f), ("02_carretera", new(1.2f, 1.6f, -30f), 0f, -3f), ("03_cruce", new(1.5f, 1.6f, -23.5f), 20f, 0f), ("04_estacion", new(1.0f, 1.6f, -15f), -4f, -4f),
+            ("05_vestibulo", new(2.4f, 1.6f, -5.2f), -28f, 4f), ("06_laboratorio", new(-4.8f, 1.6f, -0.6f), 240f, 8f), ("07_pasillo", new(-12.2f, 1.6f, 2.2f), 90f, 2f), ("08_enfermeria", new(-6f, 1.6f, 4.2f), -50f, 6f),
+            ("09_archivo", new(-0.4f, 1.6f, 4f), 10f, 8f), ("10_direccion", new(5f, 1.6f, 4.4f), 60f, 6f), ("11_control", new(4.8f, 1.6f, -0.6f), 125f, 6f),
+            ("12_comedor_fuera", new(-13.5f, 1.6f, -8.4f), 262f, -2f), ("13_comedor", new(-22.8f, 1.6f, -10.4f), 262f, 4f), ("14_cocina", new(-31.6f, 1.6f, -9.8f), 225f, 6f), ("15_camara", new(-33.4f, 1.6f, -8.4f), 10f, 4f),
+            ("16_acampada", new(-19.6f, 1.6f, -24.4f), 245f, 8f), ("17_cabanas", new(-25.6f, 1.6f, 7f), -60f, 0f), ("18_cabana1", new(-35.6f, 1.6f, 6.8f), 262f, 8f), ("19_cabana2", new(-36f, 1.6f, 17.2f), 5f, 8f),
+            ("20_cabana3", new(-23f, 1.6f, 17.8f), 12f, 8f), ("21_guarda", new(-37.4f, 1.6f, 30.8f), 15f, 8f), ("22_lago", new(-10.4f, 1.6f, 26.4f), 40f, 2f), ("23_botes", new(-5.5f, 1.6f, 20f), 0f, 6f),
+            ("24_muelle", new(-5.5f, 1.6f, 26.4f), 5f, 4f), ("25_teleferico_fuera", new(-20.6f, 1.6f, 25.5f), 0f, -4f), ("26_teleferico", new(-17f, 1.6f, 31.8f), -40f, 4f), ("27_antena", new(23.5f, 1.6f, 13f), 112f, -14f),
+            ("28_transmision", new(28f, 1.6f, 2.9f), 190f, 8f), ("29_garaje_fuera", new(14f, 1.6f, -19.5f), 128f, 0f), ("30_garaje", new(19.8f, 1.6f, -25.6f), 78f, 4f), ("31_calderas", new(30.8f, 1.6f, -19f), 135f, 4f),
+            ("32_bunker_fuera", new(37.6f, 1.6f, 16.5f), -8f, 0f), ("33_bunker_pasillo", new(26.8f, 1.6f, 29.5f), 90f, 2f), ("34_bunker_sala", new(34f, 1.6f, 31.6f), 40f, 6f), ("35_senda_norte", new(10f, 1.6f, 16f), 70f, -2f),
+            ("36_senda_oeste", new(-14f, 1.6f, -24f), -75f, 0f), ("37_menu", new(-10.6f, 1.8f, 26.6f), 46f, -2f),
+            ("38_reloj", new(1.9f, 1.6f, -32.2f), 90f, 4f), ("39_linea", new(24.2f, 1.6f, -12.6f), 200f, 0f), ("40_farol", new(-7.4f, 1.5f, 31.2f), 90f, 6f), ("46_matadero", new(-33.2f, 1.6f, -24.2f), 222f, 6f), ("47_calavera", new(-9.4f, 1.6f, -21.4f), -45f, 2f), ("49_niebla", new(18f, 1.6f, 13f), 20f, 6f), ("41_arcon", new(2.6f, 1.6f, -1.4f), 12f, 22f), ("42_orilla", new(-12.4f, 1.6f, 19.6f), 55f, 14f),
+        };
+
+        [UnityTest]
+        public IEnumerator Photos()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica.");
+            foreach (var s in Mission.Specimens) s.ServerSetPresent(true);
+            foreach (var p in Errand("Encargo_3_Lago").Points) Errand("Encargo_3_Lago").ServerDo(System.Array.IndexOf(Errand("Encargo_3_Lago").Points, p));
+            yield return Frames(20);
+            foreach (var (name, eye, yaw, pitch) in Views)
+                Shoot("bosque_" + name, eye, Quaternion.Euler(pitch, yaw, 0f), flashlight: true);
+            Shoot("bosque_intro_hoguera_cerca", new Vector3(-22.1f, 1.5f, -25.6f), Quaternion.LookRotation(new Vector3(-1.9f, -0.9f, -1.4f)), flashlight: false, fov: 55f);
+            Shoot("bosque_43_garita", new Vector3(4.4f, 1.6f, -36.9f), Quaternion.Euler(16f, 0f, 0f), flashlight: true);
+            Shoot("bosque_44_bunker_sur", new Vector3(36.4f, 1.6f, 20.4f), Quaternion.Euler(12f, 0f, 0f), flashlight: true);
+            Shoot("bosque_45_bunker_oeste", new Vector3(22.4f, 1.6f, 29.5f), Quaternion.Euler(12f, 90f, 0f), flashlight: true);
+            var dolls = GameObject.Find("Munecos").transform.Cast<Transform>().Where(t => t.name.StartsWith("Muneco_")).ToArray();
+            for (int i = 0; i < 3; i++)
+            {
+                Vector3 doll = dolls[i * 5].position + Vector3.down * 0.75f, from = doll + dolls[i * 5].parent.TransformDirection(Quaternion.Euler(0f, i * 70f, 0f) * new Vector3(0f, 0f, 2.6f));
+                from.y = doll.y - 0.75f;
+                Shoot($"bosque_48_muneco_{i}", from, Quaternion.LookRotation(doll - from), flashlight: true);
+            }
+            var one = Mission.Specimens.First(s => s.name == "Muestra_Merendero").transform.position;
+            Shoot("bosque_muestra", one + new Vector3(0.25f, 0.35f, -0.62f), Quaternion.LookRotation(new Vector3(-0.25f, -0.20f, 0.62f)), flashlight: true, fov: 45f);
+        }
+
+        /// <summary>Lo que se asoma: aparece tras un pino que se ve y se esconde en cuanto se le mira.</summary>
+        [UnityTest]
+        public IEnumerator SomethingPeeksFromTheTreesAndHidesWhenLookedAt([Values(true, false)] bool onlyEyes)
+        {
+            var dread = Object.FindAnyObjectByType<ForestDread>();
+            yield return TeleportLocal(new Vector3(-9f, 0.05f, -20.8f));
+            yield return Frames(3);
+            var view = new GameObject("Mirada").transform;
+            view.SetPositionAndRotation(new Vector3(-9f, 1.6f, -20.8f), Quaternion.Euler(0f, 250f, 0f));
+            bool found = false;
+            for (int i = 0; i < 12 && !found; i++) { view.rotation = Quaternion.Euler(0f, 250f + i * 30f, 0f); found = dread.TryPeek(onlyEyes, view); }
+            Assert.IsTrue(found, "Encuentra un pino");
+            Vector3 at = dread.Shown.position + Vector3.up * (onlyEyes ? 0f : 1.7f);
+            Assert.IsFalse(Physics.Linecast(view.position, at, ~((1 << 1) | (1 << 2)), QueryTriggerInteraction.Ignore), "Se ve");
+            if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+            {
+                Shoot("bosque_asoma_" + (onlyEyes ? "ojos" : "silueta"), view.position, view.rotation, flashlight: false);
+                Shoot("bosque_asoma_" + (onlyEyes ? "ojos" : "silueta") + "_cerca", view.position, Quaternion.LookRotation(at - view.position), flashlight: false, fov: 16f);
+            }
+            var rig = player.GetComponent<PlayerCameraRig>();
+            float end = Time.time + 6f;
+            while (dread.Shown != null && Time.time < end)
+            {
+                rig.PlayerCamera.transform.rotation = Quaternion.LookRotation(at - rig.PlayerCamera.transform.position);
+                yield return null;
+                rig.PlayerCamera.transform.rotation = Quaternion.LookRotation(at - rig.PlayerCamera.transform.position);
+            }
+            Assert.IsNull(dread.Shown, "Se esconde");
+        }
+
+        /// <summary>Vista desde arriba con sol: la distribución entera.</summary>
+        [UnityTest]
+        public IEnumerator PhotoFromAbove()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica.");
+            var sun = new GameObject("Sol").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.6f;
+            sun.transform.rotation = Quaternion.Euler(60f, 30f, 0f);
+            bool fog = RenderSettings.fog;
+            RenderSettings.fog = false;
+            RenderSettings.ambientSkyColor = RenderSettings.ambientEquatorColor = Color.gray;
+            yield return Frames(3);
+            Shoot("bosque_desde_arriba", new Vector3(0f, 92f, -62f), Quaternion.Euler(58f, 0f, 0f), flashlight: false, fov: 60f);
+            RenderSettings.fog = fog;
+        }
+
+        private static void Shoot(string file, Vector3 eye, Quaternion look, bool flashlight, float fov = 70f)
+        {
+            var go = new GameObject("Camara_Prueba");
+            var cam = go.AddComponent<Camera>();
+            cam.fieldOfView = fov;
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = 1000f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Color.black;
+            UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam).renderPostProcessing = true;
+            go.transform.SetPositionAndRotation(eye, look);
+            // Lo que mira a la cámara mira a la del jugador: aquí se gira hacia la de la foto.
+            var halos = Object.FindObjectsByType<Renderer>().Where(r => r.name is "Resplandor" or "Cuerpo").ToArray();
+            foreach (var h in halos) h.transform.rotation = Quaternion.LookRotation(h.transform.position - eye);
+            if (flashlight)
+            {
+                var lamp = new GameObject("Linterna").AddComponent<Light>();
+                lamp.transform.SetParent(go.transform, false);
+                lamp.transform.localPosition = new Vector3(0.2f, -0.2f, 0.2f);
+                lamp.type = LightType.Spot;
+                lamp.spotAngle = 58f;
+                lamp.innerSpotAngle = 20f;
+                lamp.range = 24f;
+                // Como la del juego: de cerca baja para no quemar lo que se lee.
+                float near = Physics.Raycast(eye, look * Vector3.forward, out var wall, 5f) ? wall.distance : 5f;
+                lamp.intensity = 120f * Mathf.Clamp(near * near / 25f, 0.08f, 1f);
+                lamp.shadows = LightShadows.Soft;
+            }
+            var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+            Directory.CreateDirectory("BuildLogs/Captures");
+            File.WriteAllBytes($"BuildLogs/Captures/{file}.png", tex.EncodeToPNG());
+            Object.Destroy(tex);
+            Object.Destroy(go);
+            rt.Release();
+        }
+    }
+}

@@ -38,7 +38,7 @@ namespace SomethingWaits.UI
             }),
             ("Modelos y programas", new[]
             {
-                new Entry("MakeHuman y MPFB", "Comunidad MakeHuman", "La base de los seis personajes y de sus manos.", "Recursos CC0", "static.makehumancommunity.org"),
+                new Entry("MakeHuman y MPFB", "Comunidad MakeHuman", "La base de los personajes y de sus manos.", "Recursos CC0", "static.makehumancommunity.org"),
                 new Entry("Blender", "Blender Foundation", "Personajes, criaturas y animaciones.", null, "blender.org"),
                 new Entry("Unity 6 y Netcode", "Unity Technologies", "Motor del juego y partidas en red.", null, "unity.com"),
             }),

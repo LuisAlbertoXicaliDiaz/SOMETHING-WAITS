@@ -3,6 +3,7 @@ using NUnit.Framework;
 using SomethingWaits.Creatures.Climber;
 using SomethingWaits.Creatures.Core;
 using SomethingWaits.Creatures.Goat;
+using SomethingWaits.Creatures.Swine;
 using SomethingWaits.Creatures.Guest;
 using SomethingWaits.Creatures.Observer;
 using SomethingWaits.Creatures.Resident;
@@ -37,6 +38,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
                 case "Observer": { var d = ScriptableObject.CreateInstance<ObserverDefinition>(); definition = d; return new ObserverBrain(d, habitat, seed); }
                 case "Climber": { var d = ScriptableObject.CreateInstance<ClimberDefinition>(); definition = d; return new ClimberBrain(d, habitat, seed); }
                 case "Resident": { var d = ScriptableObject.CreateInstance<ResidentDefinition>(); definition = d; return new ResidentBrain(d, habitat, seed); }
+                case "Swine": { var d = ScriptableObject.CreateInstance<SwineDefinition>(); definition = d; return new SwineBrain(d, habitat, seed); }
                 default: { var d = ScriptableObject.CreateInstance<GoatDefinition>(); definition = d; return new GoatBrain(d, habitat, seed); }
             }
         }
@@ -87,6 +89,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         [TestCase("Climber", S.Roam, S.Listen, S.Investigate, S.Stalk, S.Pounce, S.Retreat, S.Duct)]
         [TestCase("Resident", S.Roam, S.Listen, S.Investigate, S.Alert, S.Chase, S.Attack, S.Search, S.Retreat)]
         [TestCase("Goat", S.Feed, S.Roam, S.Investigate, S.Alert, S.Chase, S.Inspect, S.Attack, S.Pounce, S.Search, S.Retreat)]
+        [TestCase("Swine", S.Feed, S.Roam, S.Investigate, S.Alert, S.Chase, S.Inspect, S.Attack, S.Search, S.Retreat)]
         public void MovesAgainAfterADart(string who, params S[] states)
         {
             var stuck = new System.Text.StringBuilder();
@@ -126,6 +129,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         /// <summary>Sin haber visto a nadie no tiene un "último sitio": vuelve a lo suyo, no al origen del mapa.</summary>
         [TestCase("Resident")]
         [TestCase("Goat")]
+        [TestCase("Swine")]
         public void DartedWhileCalmItDoesNotWanderToNowhere(string who)
         {
             var brain = Make(who, 7);

@@ -11,20 +11,20 @@ using Object = UnityEngine.Object;
 namespace SomethingWaits.DebugTools.Editor
 {
     /// <summary>
-    /// Cuerpos de las seis criaturas hechos en Blender (ArtSource/Creatures/Rediseno). El esqueleto es el de siempre: sus animadores,
+    /// Cuerpos de las criaturas hechos en Blender (ArtSource/Creatures/Rediseno). El esqueleto es el de siempre: sus animadores,
     /// su inteligencia y su red no cambian. Export saca los cuerpos esculpidos por código, que son el punto de partida en Blender.
     /// </summary>
     public static partial class CreatureModels
     {
         public const string Source = "ArtSource/Creatures/Rediseno/";
-        public static readonly string[] Names = { "Tracker", "Guest", "Observer", "Climber", "Resident", "Goat" };
+        public static readonly string[] Names = { "Tracker", "Guest", "Observer", "Climber", "Resident", "Goat", "Swine" };
         private static string Prefab(string name) => $"Assets/_Project/Prefabs/Creatures/{name}.prefab";
 
         /// <summary>Malla en reposo, pesos y huesos de cada criatura.</summary>
         public static void Export()
         {
             Directory.CreateDirectory(Source + "reposo");
-            foreach (string name in Names)
+            foreach (string name in Names.Where(n => n != "Swine")) // el Carnicero nació en Blender: no hay cuerpo por código que sacar
             {
                 var root = AssetDatabase.LoadAssetAtPath<GameObject>(Prefab(name));
                 using var w = new BinaryWriter(File.Create($"{Source}reposo/{name}.bin"));
@@ -164,6 +164,7 @@ namespace SomethingWaits.DebugTools.Editor
                 {
                     "lengua" when name == "Climber" => (0.02f, 170f), // vive boca abajo: todo le cae hacia la cabeza
                     _ when name == "Climber" => (0.012f, 175f),
+                    "mandil" => (0.02f, 96f), // en reposo va pegado a la tripa: a cuatro patas cae hasta casi el suelo
                     "pelo" => (0.10f, 38f),
                     "tiras" => (0.05f, 70f),
                     "lengua" => (0.12f, 30f),
@@ -190,7 +191,7 @@ namespace SomethingWaits.DebugTools.Editor
         }
 
         /// <summary>Malla y material a partir de lo que deja juego.py.</summary>
-        private static void Skin(string name)
+        internal static void Skin(string name)
         {
             AssetDatabase.Refresh();
             var info = Read(name);

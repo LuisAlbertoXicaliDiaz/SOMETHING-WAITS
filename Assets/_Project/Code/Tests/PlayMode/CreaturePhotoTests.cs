@@ -8,6 +8,7 @@ using SomethingWaits.Creatures.Goat;
 using SomethingWaits.Creatures.Guest;
 using SomethingWaits.Creatures.Observer;
 using SomethingWaits.Creatures.Resident;
+using SomethingWaits.Creatures.Swine;
 using SomethingWaits.Creatures.Tracker;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -49,7 +50,7 @@ namespace SomethingWaits.Tests.PlayMode
                 var prefab = session.Network.NetworkConfig.Prefabs.NetworkPrefabsLists.SelectMany(l => l.PrefabList).Select(p => p.Prefab).First(p => p.GetComponent<T>() != null);
                 var go = Object.Instantiate(prefab, Center, Quaternion.identity);
                 foreach (var b in go.GetComponents<Behaviour>())
-                    if (b is CreatureAgent or GuestPresence or ObserverPresence or ClimberPresence or ResidentPresence or ResidentWallBody or GoatPresence or UnityEngine.AI.NavMeshAgent) b.enabled = false;
+                    if (b is CreatureAgent or GuestPresence or ObserverPresence or ClimberPresence or ResidentPresence or ResidentWallBody or GoatPresence or SwinePresence or UnityEngine.AI.NavMeshAgent) b.enabled = false;
                 foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { r.gameObject.SetActive(true); r.enabled = true; } // el Residente empieza oculto en la pared
                 return go;
             }
@@ -112,6 +113,9 @@ namespace SomethingWaits.Tests.PlayMode
             var goat = Make<GoatAnimator>();
             var gb = goat.GetComponent<GoatAnimator>();
             yield return Photo("cabrio", goat, 24f, 80, () => gb.Shown = CreatureState.Roam, null, 0, new Vector3(0.1f, 0f, 2.1f), 0.12f, 38f, 22f);
+            var swine = Make<SwineAnimator>();
+            var sw = swine.GetComponent<SwineAnimator>();
+            yield return Photo("carnicero", swine, 14f, 130, () => sw.Shown = CreatureState.Alert, null, 0, new Vector3(0.1f, 0f, 1.75f), 0.05f, 36f, 18f);
             target.Release();
         }
     }

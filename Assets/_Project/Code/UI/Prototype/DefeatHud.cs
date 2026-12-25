@@ -95,8 +95,8 @@ namespace SomethingWaits.UI
         }
 
         public static string ReasonFor(int members) => members > 1
-            ? "Todo el equipo cayó antes de llegar al ascensor."
-            : "Caíste antes de llegar al ascensor.";
+            ? $"Todo el equipo cayó antes de llegar al {MatchMaps.Exit}."
+            : $"Caíste antes de llegar al {MatchMaps.Exit}.";
 
         /// <summary>Dibuja la pantalla. Devuelve true al pulsar «Volver al menú».</summary>
         public static bool Draw(float since, float missionSeconds, AudioSource sound)

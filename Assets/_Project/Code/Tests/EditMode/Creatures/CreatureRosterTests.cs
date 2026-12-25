@@ -11,7 +11,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
     /// <summary>Reparto de criaturas por partida y memoria anti-repetición del anfitrión (Parte 4).</summary>
     public class CreatureRosterTests
     {
-        private static CreatureCandidate[] SixEqualCreatures() => MatchSetup.Creatures
+        private static CreatureCandidate[] SixEqualCreatures() => MatchSetup.Creatures.Take(MatchSetup.CountIn(MatchMap.Laboratorio))
             .Select(c => new CreatureCandidate(c.Id, 1f))
             .ToArray();
 

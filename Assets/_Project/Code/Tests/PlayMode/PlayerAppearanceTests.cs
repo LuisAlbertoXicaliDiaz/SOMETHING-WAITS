@@ -75,8 +75,8 @@ namespace SomethingWaits.Tests.PlayMode
         [Test]
         public void ChoosingGoesRoundTheSix()
         {
-            Assert.AreEqual(PlayerLook.Tecnico, PlayerAppearance.Next(PlayerLook.Logistica, 1));
-            Assert.AreEqual(PlayerLook.Logistica, PlayerAppearance.Next(PlayerLook.Tecnico, -1));
+            Assert.AreEqual(PlayerLook.Tecnico, PlayerAppearance.Next(PlayerLook.Guardabosques, 1));
+            Assert.AreEqual(PlayerLook.Guardabosques, PlayerAppearance.Next(PlayerLook.Tecnico, -1));
             Assert.AreEqual(PlayerAppearance.Count, System.Enum.GetValues(typeof(PlayerLook)).Length);
         }
 

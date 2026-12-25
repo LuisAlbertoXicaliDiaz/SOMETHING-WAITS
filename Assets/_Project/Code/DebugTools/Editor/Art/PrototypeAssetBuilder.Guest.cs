@@ -122,7 +122,7 @@ namespace SomethingWaits.DebugTools.Editor
             foreach (var (id, prefab) in creatures)
             {
                 int i = entries.FindIndex(e => e.Id == id);
-                var entry = i >= 0 ? entries[i] : new CreatureRoster.Entry { Id = id, Weight = 1f };
+                var entry = i >= 0 ? entries[i] : new CreatureRoster.Entry { Id = id, Weight = id == SomethingWaits.World.MatchSetup.ForestOnly ? 2f : 1f };
                 entry.Prefab = prefab.GetComponent<NetworkObject>();
                 if (i >= 0) entries[i] = entry;
                 else entries.Add(entry);

@@ -44,6 +44,9 @@ namespace SomethingWaits.UI
             new("Mateo", "Cruz", 35, "Transportista y encargado de carga",
                 "Ha firmado todas sus entregas menos una: cuatro cápsulas selladas para la Instalación 04. Una golpeaba por dentro. Dejó el albarán en blanco, tiró una caja de latas al salir y no aceptó más viajes allí.\n\n" +
                 "La semana siguiente fue su compañero en su lugar. El camión sigue en el Muelle. Él no."),
+            new("Andrés", "Robles", 61, "Guardabosques",
+                "Treinta años cuidando el mismo monte, hasta que vallaron la mitad y le enseñaron un papel con el nombre de una estación que nadie había construido. Se quedó de guarda. Aguantó cuatro inviernos.\n\n" +
+                "Una noche ardieron tres tiendas en un claro y al amanecer volvían a estar en pie. En una había una mochila con su nombre bordado. Devolvió las llaves ese mismo día. Todavía sueña con una luz en el agua."),
         };
 
         public static Story Of(PlayerLook look) => All[Mathf.Clamp((int)look, 0, All.Length - 1)];

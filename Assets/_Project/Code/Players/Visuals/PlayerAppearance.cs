@@ -13,6 +13,7 @@ namespace SomethingWaits.Players
         Explorador = 3,
         Comunicador = 4,
         Logistica = 5,
+        Guardabosques = 6,
     }
 
     /// <summary>
@@ -68,9 +69,9 @@ namespace SomethingWaits.Players
         }
 
         /// <summary>Cuántos personajes hay.</summary>
-        public const int Count = 6;
-        private static readonly string[] Names = { "Técnico", "Médica", "Investigador", "Explorador", "Comunicadora", "Logística" };
-        private static readonly string[] People = { "Tomás", "Elena", "Héctor", "Damián", "Valeria", "Mateo" };
+        public const int Count = 7;
+        private static readonly string[] Names = { "Técnico", "Médica", "Investigador", "Explorador", "Comunicadora", "Logística", "Guardabosques" };
+        private static readonly string[] People = { "Tomás", "Elena", "Héctor", "Damián", "Valeria", "Mateo", "Andrés" };
 
         private readonly NetworkVariable<byte> look = new NetworkVariable<byte>(
             0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);

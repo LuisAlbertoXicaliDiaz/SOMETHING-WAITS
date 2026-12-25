@@ -19,7 +19,7 @@ namespace SomethingWaits.UI
             MissionStage.FindCredentials => Get(2, "credencial", Badge),
             MissionStage.FindFuse or MissionStage.DeliverFuse => Get(3, "fusible", Fuse),
             MissionStage.StartGenerator or MissionStage.ActivateGenerators => Generator,
-            MissionStage.ScanSample => Get(5, "vial", Vial),
+            MissionStage.ScanSample or MissionStage.CollectSpecimens => Get(5, "vial", Vial),
             MissionStage.WaitForElevator => Get(6, "resistir", Hold),
             MissionStage.Gather => People,
             _ => Get(8, "ascensor", Lift),

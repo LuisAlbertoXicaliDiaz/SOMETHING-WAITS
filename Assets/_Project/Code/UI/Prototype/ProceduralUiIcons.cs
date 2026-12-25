@@ -538,53 +538,70 @@ namespace SomethingWaits.UI
 
         private static Texture2D BuildDecoy() => Create("ui_decoy", p =>
         {
-            // Mono de cuerda de frente: pelo marrón, cara clara, chaleco rojo, platillos dorados y la llave a un lado.
-            var fur = new Color(0.50f, 0.30f, 0.16f, 1f);
-            var furDark = new Color(0.30f, 0.17f, 0.09f, 1f);
-            var face = new Color(0.93f, 0.78f, 0.58f, 1f);
-            var vest = new Color(0.82f, 0.14f, 0.14f, 1f);
-            var gold = new Color(0.98f, 0.80f, 0.28f, 1f);
-            var goldDark = new Color(0.70f, 0.52f, 0.12f, 1f);
-            var steel = new Color(0.78f, 0.80f, 0.85f, 1f);
-            // Llave de cuerda detrás.
-            LineColor(p, new Vector2(64, 60), new Vector2(110, 60), 2.6f, steel);
-            DiscColor(p, new Vector2(112, 66), 6f, steel);
-            DiscColor(p, new Vector2(112, 54), 6f, steel);
-            // Piernas y pies.
-            LineColor(p, new Vector2(56, 44), new Vector2(52, 20), 6f, fur);
-            LineColor(p, new Vector2(72, 44), new Vector2(76, 20), 6f, fur);
-            RoundRectColor(p, 42, 12, 58, 20, 3f, furDark);
-            RoundRectColor(p, 70, 12, 86, 20, 3f, furDark);
-            // Cuerpo con chaleco y botones.
-            DiscColor(p, new Vector2(64, 56), 17f, fur);
-            RoundRectColor(p, 50, 40, 78, 70, 8f, vest);
-            FillRectColor(p, 63, 42, 65, 68, new Color(0.55f, 0.08f, 0.08f, 1f));
-            DiscColor(p, new Vector2(60, 52), 1.8f, gold);
-            DiscColor(p, new Vector2(60, 60), 1.8f, gold);
+            // Mono de cuerda sentado, de frente: pelo oscuro, cara rosada, ojos con aro rojo, dientes, chaleco amarillo y pantalón de rayas.
+            var fur = new Color(0.20f, 0.14f, 0.12f, 1f);
+            var furLight = new Color(0.34f, 0.24f, 0.20f, 1f);
+            var face = new Color(0.90f, 0.70f, 0.62f, 1f);
+            var lip = new Color(0.96f, 0.78f, 0.70f, 1f);
+            var ear = new Color(0.84f, 0.50f, 0.40f, 1f);
+            var red = new Color(0.74f, 0.13f, 0.12f, 1f);
+            var vest = new Color(0.90f, 0.70f, 0.20f, 1f);
+            var cloth = new Color(0.92f, 0.88f, 0.80f, 1f);
+            var gold = new Color(0.98f, 0.80f, 0.34f, 1f);
+            var goldDark = new Color(0.62f, 0.44f, 0.14f, 1f);
+            // Piernas abiertas, con rayas, y pies.
+            foreach (float s in new[] { -1f, 1f })
+            {
+                Vector2 hip = new(64 + s * 8, 24), foot = new(64 + s * 42, 14);
+                LineColor(p, hip, foot, 9f, cloth);
+                for (int i = 0; i < 5; i++)
+                {
+                    var at = Vector2.Lerp(hip, foot, 0.10f + i * 0.21f);
+                    LineColor(p, at + new Vector2(s * 2f, 8f), at - new Vector2(s * 2f, 8f), 1.7f, red);
+                }
+                DiscColor(p, foot + new Vector2(s * 9f, -1f), 7f, fur);
+                for (int i = 0; i < 3; i++) DiscColor(p, foot + new Vector2(s * (10f + i * 2.5f), -6f + i * 4f), 2.4f, ear);
+            }
+            // Cuerpo, chaleco y botones.
+            DiscColor(p, new Vector2(64, 44), 20f, fur);
+            RoundRectColor(p, 47, 24, 81, 56, 8f, vest);
+            DiscColor(p, new Vector2(64, 58), 9f, fur);
+            DiscColor(p, new Vector2(64, 40), 3f, red);
+            DiscColor(p, new Vector2(64, 30), 3f, red);
             // Brazos y platillos.
-            LineColor(p, new Vector2(50, 62), new Vector2(30, 60), 5f, fur);
-            LineColor(p, new Vector2(78, 62), new Vector2(98, 60), 5f, fur);
-            DiscColor(p, new Vector2(24, 60), 14f, goldDark);
-            DiscColor(p, new Vector2(24, 60), 11.5f, gold);
-            DiscColor(p, new Vector2(24, 60), 3f, goldDark);
-            DiscColor(p, new Vector2(104, 60), 14f, goldDark);
-            DiscColor(p, new Vector2(104, 60), 11.5f, gold);
-            DiscColor(p, new Vector2(104, 60), 3f, goldDark);
-            // Cabeza: orejas, cara, ojos, boca y gorro.
-            DiscColor(p, new Vector2(42, 92), 9f, fur);
-            DiscColor(p, new Vector2(42, 92), 5f, face);
-            DiscColor(p, new Vector2(86, 92), 9f, fur);
-            DiscColor(p, new Vector2(86, 92), 5f, face);
-            DiscColor(p, new Vector2(64, 90), 19f, fur);
-            DiscColor(p, new Vector2(64, 86), 13f, face);
-            DiscColor(p, new Vector2(57, 92), 3.4f, Color.white);
-            DiscColor(p, new Vector2(71, 92), 3.4f, Color.white);
-            DiscColor(p, new Vector2(57, 92), 1.8f, furDark);
-            DiscColor(p, new Vector2(71, 92), 1.8f, furDark);
-            RoundRectColor(p, 56, 77, 72, 83, 3f, new Color(0.55f, 0.12f, 0.12f, 1f));
-            FillRectColor(p, 58, 81, 70, 83, Color.white);
-            RoundRectColor(p, 56, 106, 72, 120, 2f, vest);
-            FillRectColor(p, 52, 105, 76, 108, gold);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                LineColor(p, new Vector2(64 + s * 18, 52), new Vector2(64 + s * 34, 40), 6f, fur);
+                DiscColor(p, new Vector2(64 + s * 38, 42), 15f, goldDark);
+                DiscColor(p, new Vector2(64 + s * 38, 42), 13f, gold);
+                DiscColor(p, new Vector2(64 + s * 38, 42), 8f, goldDark);
+                DiscColor(p, new Vector2(64 + s * 38, 42), 7f, gold);
+                DiscColor(p, new Vector2(64 + s * 38, 42), 2.8f, goldDark);
+            }
+            // Cabeza: orejas, cara, ojos y la risa.
+            foreach (float s in new[] { -1f, 1f })
+            {
+                DiscColor(p, new Vector2(64 + s * 28, 95), 9.5f, ear);
+                DiscColor(p, new Vector2(64 + s * 28, 95), 5f, new Color(0.64f, 0.32f, 0.26f, 1f));
+            }
+            DiscColor(p, new Vector2(64, 96), 25.5f, furLight);
+            DiscColor(p, new Vector2(64, 95), 24f, fur);
+            DiscColor(p, new Vector2(56, 98), 12f, face);
+            DiscColor(p, new Vector2(72, 98), 12f, face);
+            RoundRectColor(p, 50, 78, 78, 98, 5f, face);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                var at = new Vector2(64 + s * 8.5f, 99);
+                DiscColor(p, at, 7.6f, fur);
+                DiscColor(p, at, 6.4f, cloth);
+                DiscColor(p, at, 4.8f, red);
+                DiscColor(p, at, 3.8f, cloth);
+                DiscColor(p, at, 2.2f, Color.black);
+            }
+            RoundRectColor(p, 42, 70, 86, 89, 9f, lip);
+            RoundRectColor(p, 46, 74, 82, 85, 5f, new Color(0.30f, 0.05f, 0.05f, 1f));
+            RoundRectColor(p, 48, 75, 80, 84, 4f, cloth);
+            for (int i = 0; i < 5; i++) FillRectColor(p, 53 + i * 5, 75, 54 + i * 5, 84, red);
         });
 
         private static Texture2D BuildBadgeColor() => Create("ui_badge_color", p =>

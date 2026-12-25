@@ -1,0 +1,103 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3ad72e66edae41d479483d6852a11b0a, type: 3}
+  m_Name: Swine
+  m_EditorClassIdentifier: SomethingWaits.Creatures.Swine::SomethingWaits.Creatures.Swine.SwineDefinition
+  ViewDistance: 17
+  ViewHalfAngle: 60
+  PeripheralHalfAngle: 110
+  TouchDistance: 0.9
+  CertaintySeconds: {x: 0.3, y: 2}
+  AttentionDecay: 0.4
+  WitnessSeconds: 0.8
+  HideoutMemorySeconds: 16
+  HearingThreshold: 1.6
+  WallTransmission: 0.6
+  SmellRadius: 0
+  BloodRadius: 60
+  BloodSeconds: 180
+  AttackDistance: 1.9
+  StrikeReach: 2.4
+  LungeSpeed: 5.6
+  LungeFraction: 0.85
+  MaxLatencyGrace: 0.15
+  WatchChance: 0
+  WatchAfterSeconds: 45
+  WatchLeaveSpeed: 2.2
+  DoorSecondsCalm: 2.4
+  DoorSecondsChasing: 1
+  DoorSecondsRetreating: 0.6
+  SealRadius: 0
+  LeakedLightDistance: 9
+  LitDistance: 14
+  DarkAttention: 1
+  SmotherRadius: 13
+  SmotherSeconds: 7
+  ObservedDistance: 0
+  ObservedInDarkDistance: 4.5
+  ObserverHalfAngle: 48
+  Adaptation:
+    Enabled: 1
+    SampleSpacing: 1
+    LoopReturnRadius: 2.6
+    LoopMinPerimeter: 7.5
+    LoopMaxAgeSeconds: 24
+    BriefOcclusionGraceSeconds: 2.6
+    MaxOcclusionJumpDistance: 7.5
+    LoopConfidencePerCycle: 0.48
+    LoopConfidenceDecayPerSecond: 0.025
+    LoopInterceptThreshold: 0.75
+    LoopInterceptDuration: 3.2
+    LoopInterceptCooldown: 8
+    LoopInterceptMinDistance: 2.2
+    LoopInterceptReverseDegrees: 105
+    HideoutEvidenceRadius: 3.2
+    HideoutNoiseWeight: 0.75
+    HideoutTrailWeight: 0.5
+    HideoutLostSightWeight: 0.55
+    HideoutLightWeight: 1
+    HideoutSuspicionDecayPerSecond: 0.02
+    HideoutInspectThreshold: 0.45
+    HideoutInspectCooldown: 25
+    MaxHideoutsPerSearch: 2
+    LastKnownMemorySeconds: 18
+    MaxTraceSamples: 40
+  Patterns:
+    Enabled: 1
+    RoamWeight: 45
+    ForgetHalfLife: 240
+    RoutesToPredict: 2
+    HidesToSuspect: 1.5
+    TacticSeconds: 22
+    AmbushSeconds: {x: 9, y: 16}
+    DodgeLead: 0.6
+  StillSpeed: 0.45
+  SniffDistance: 1.7
+  SniffSeconds: 4.5
+  BoredSeconds: 14
+  FeedSeconds: {x: 7, y: 13}
+  FeedHearing: 6
+  BloodDelay: 22
+  RoamSpeed: 1.3
+  InvestigateSpeed: 2.3
+  ChaseSpeed: 4.1
+  RetreatSpeed: 2.6
+  AlertSeconds: 1.9
+  WindUpSeconds: 0.75
+  HitRecoverSeconds: 2
+  MissRecoverSeconds: 1.3
+  PostAttackRetreatSeconds: 9
+  InspectRadius: 10
+  InspectSeconds: 2.8
+  LoseSightSeconds: 5
+  SearchSeconds: 10
+  CallInterval: {x: 12, y: 24}

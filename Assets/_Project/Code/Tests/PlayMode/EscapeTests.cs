@@ -46,7 +46,7 @@ namespace SomethingWaits.Tests.PlayMode
             // Comprueba que cada una de las 6 criaturas queda seleccionada y replicada en EscapeSequence + EscapeCamera,
             // y que omitir en distintos instantes deja todo completamente recogido.
             float[] skipMoments = { 1.2f, 6.7f, 10.5f, 15.0f, 18.8f, 31.2f };
-            for (byte i = 0; i < MatchSetup.Creatures.Length; i++)
+            for (byte i = 0; i < MatchSetup.CountIn(MatchMap.Laboratorio); i++)
             {
                 seq.ServerResetForTests();
                 EscapeCreatureTracker.Reset();
@@ -85,7 +85,7 @@ namespace SomethingWaits.Tests.PlayMode
             try
             {
                 // 1) Las 6 criaturas en el rellano (garra/carrera) y en el fondo del hueco.
-                for (byte c = 0; c < MatchSetup.Creatures.Length; c++)
+                for (byte c = 0; c < MatchSetup.CountIn(MatchMap.Laboratorio); c++)
                 {
                     seq.ServerResetForTests();
                     EscapeCamera.PreviewPlayerCount = 2;

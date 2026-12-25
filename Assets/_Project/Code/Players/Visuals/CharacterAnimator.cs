@@ -275,7 +275,8 @@ namespace SomethingWaits.Players
             if (feetAudio == null) return;
             float volume = Mathf.Lerp(Mathf.Lerp(0.16f, 0.30f, run), 0.04f, crouch) * Mathf.Clamp01(speed / 1.5f);
             feetAudio.pitch = 0.94f + 0.12f * Mathf.PerlinNoise(stepCount * 0.73f, 4f);
-            feetAudio.PlayOneShot(ProceduralSounds.Footstep(stepCount * 5 + (stepCount >> 2)), volume);
+            if (LeafLitter.Covers(transform.position)) feetAudio.PlayOneShot(Recorded("bosque_paso_", 6, ProceduralSounds.Footstep(0)), Mathf.Clamp01(volume * 1.6f));
+            else feetAudio.PlayOneShot(ProceduralSounds.Footstep(stepCount * 5 + (stepCount >> 2)), volume);
             if (MetalCrawlway.Covers(transform.position)) feetAudio.PlayOneShot(ProceduralSounds.DuctStep, Mathf.Clamp01(0.10f + volume * 2f));
             if (ScentBreaker.Covers(transform.position)) feetAudio.PlayOneShot(Recorded("pisada_agua_", 4, ProceduralSounds.Splash), Mathf.Clamp01(0.10f + volume * 2.2f));
             var debris = NoisyGround.At(transform.position);

@@ -28,6 +28,10 @@ namespace SomethingWaits.Missions
         [SerializeField] private NetworkElevator elevator;
         [Tooltip("D-20: escáner del vial. Sin muestra analizada no hay extracción. Vacío = no hace falta.")]
         [SerializeField] private NetworkScanner scanner;
+        [Tooltip("Bosque: sitios donde puede haber una muestra del 07. Si hay alguno, la misión es juntarlas y no hay generadores.")]
+        [SerializeField] private NetworkSpecimen[] specimens = Array.Empty<NetworkSpecimen>();
+        [Tooltip("Encargo que, completo, dice en qué edificio está cada muestra. Opcional.")]
+        [SerializeField] private NetworkErrand signal;
         [Tooltip("Segundos que todos deben permanecer dentro antes de cerrar (prototipo, Claude Code).")]
         [SerializeField, Min(0f)] private float gatherSeconds = 3f;
         [Tooltip("Segundos con todos derribados antes de perder (prototipo, Claude Code).")]
@@ -43,6 +47,8 @@ namespace SomethingWaits.Missions
         private readonly NetworkVariable<int> generatorsRequired = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> layoutValid = new(true, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<byte> credentialsMask = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        /// <summary>Zonas (<see cref="SpecimenHunt.Areas"/>) cuya muestra ya tiene el equipo.</summary>
+        private readonly NetworkVariable<byte> specimenMask = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<ushort> pendingFloorSummary = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         /// <summary>El equipo sigue en la sala previa, repartiéndose los personajes.</summary>
@@ -94,6 +100,11 @@ namespace SomethingWaits.Missions
         public int GeneratorsRequired => generatorsRequired.Value;
         public bool LayoutValid => layoutValid.Value;
         public byte CredentialsMask => credentialsMask.Value;
+        public bool HuntsSpecimens => specimens != null && specimens.Length > 0;
+        public NetworkSpecimen[] Specimens => specimens;
+        public byte SpecimenMask => specimenMask.Value;
+        /// <summary>La antena vuelve a oír: ya se sabe en qué edificio está cada muestra.</summary>
+        public bool SignalFound => signal != null && signal.IsComplete;
         public string LayoutErrorMessage => layoutErrorMessage;
 
         public string Objective => stage.Value switch
@@ -102,6 +113,9 @@ namespace SomethingWaits.Missions
                 systems.Count(s => s.IsActivated),
                 systems.Length,
                 string.Join(", ", systems.Where(s => !s.IsActivated).Select(s => s.DisplayName))),
+            MissionStage.CollectSpecimens => SignalFound
+                ? SpecimenHunt.DescribeExact(specimenMask.Value, specimens.Where(s => s != null && s.IsWaiting).OrderBy(s => s.Area).Select(s => s.Place))
+                : SpecimenHunt.Describe(specimenMask.Value),
             MissionStage.FindCredentials => DescribeMissingCredentials(credentialsMask.Value),
             MissionStage.ActivateGenerators => DescribeActiveGenerators(generatorsRunning.Value, generatorsRequired.Value, pendingFloorSummary.Value),
             MissionStage.FindFuse or MissionStage.DeliverFuse when generator != null && generator.FusesRequired > 1 =>
@@ -174,6 +188,7 @@ namespace SomethingWaits.Missions
             if (entryConsole != null) entryConsole.ServerActivated -= OnStarted;
             if (extractionConsole != null) extractionConsole.ServerActivated -= OnExtractionRequested;
             if (intro != null) intro.ServerFinished -= Begin;
+            foreach (var s in specimens) if (s != null) s.ServerTaken -= OnSpecimenTaken;
             if (Instance == this) Instance = null;
         }
 
@@ -227,6 +242,11 @@ namespace SomethingWaits.Missions
             layoutErrorMessage = string.Empty;
 
             var layoutProvider = FindLayoutProvider();
+            if (HuntsSpecimens)
+            {
+                InitializeSpecimens(layoutProvider);
+                return;
+            }
             if (!variableFlowActive && (layoutProvider == null || !layoutProvider.UsesVariableLayout))
             {
                 layoutValid.Value = true;
@@ -297,6 +317,30 @@ namespace SomethingWaits.Missions
                 stage.Value = MissionStage.LayoutError;
             }
         }
+
+        /// <summary>Bosque: el reparto de llaves y herramientas de siempre y, con la misma semilla, una muestra en cada zona.</summary>
+        private void InitializeSpecimens(IMissionLayoutProvider layoutProvider)
+        {
+            variableFlowActive = false;
+            activeGeneratorMask.Value = generatorsRequired.Value = generatorsRunning.Value = 0;
+            specimenMask.Value = 0;
+            bool ok = layoutProvider == null || layoutProvider.ServerEnsureLayout(Array.Empty<GeneratorCandidateInfo>());
+            matchSeed.Value = layoutProvider != null ? layoutProvider.ActiveSeed : UnityEngine.Random.Range(int.MinValue, int.MaxValue);
+            SafeCombination.SetSeed(matchSeed.Value);
+            var chosen = SpecimenHunt.Pick(specimens.Select(s => (s.Area, s.Locked)).ToArray(), matchSeed.Value);
+            for (int i = 0; i < specimens.Length; i++)
+            {
+                specimens[i].ServerSetPresent(chosen.Contains(i));
+                specimens[i].ServerTaken += OnSpecimenTaken;
+            }
+            layoutValid.Value = ok && chosen.Count == SpecimenHunt.Required;
+            if (layoutValid.Value) return;
+            layoutErrorMessage = ok ? "Alguna zona no tiene sitio para su muestra." : layoutProvider.LastLayoutError;
+            Debug.LogError($"[LabMission] No se puede iniciar la partida: {layoutErrorMessage}");
+            stage.Value = MissionStage.LayoutError;
+        }
+
+        private void OnSpecimenTaken(NetworkSpecimen taken) => specimenMask.Value |= (byte)(1 << taken.Area);
 
         private void ApplyGeneratorMask()
         {
@@ -454,6 +498,8 @@ namespace SomethingWaits.Missions
                 CredentialAcquired = credentialAcquired,
                 ActiveGeneratorsRunning = runningCount,
                 RequiredGenerators = generatorsRequired.Value,
+                SpecimensRequired = HuntsSpecimens ? SpecimenHunt.Required : 0,
+                SpecimensFound = SpecimenHunt.Count(specimenMask.Value),
                 SampleMissing = scanner != null && !scanner.IsScanned,
             });
             if (next == stage.Value) return;

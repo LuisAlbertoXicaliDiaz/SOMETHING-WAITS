@@ -34,6 +34,8 @@ namespace SomethingWaits.Players
                 Habits = new[] { IdleGesture.TouchEar, IdleGesture.LookAround, IdleGesture.FixGlasses, IdleGesture.TouchEar, IdleGesture.CheckWrist, IdleGesture.LookBehind } },
             new Manner { Torch = new Vector3(0.24f, -0.46f, 0.36f),
                 Habits = new[] { IdleGesture.LookAround, IdleGesture.RollShoulders, IdleGesture.FixStrap, IdleGesture.HandOnHip, IdleGesture.WipeForehead, IdleGesture.TapTorch } },
+            new Manner { Torch = new Vector3(0.22f, -0.45f, 0.38f),
+                Habits = new[] { IdleGesture.LookAround, IdleGesture.LookBehind, IdleGesture.HandOnHip, IdleGesture.RubNeck, IdleGesture.WipeForehead, IdleGesture.CheckWrist } },
         };
 
         private Manner manner = Manners[0];

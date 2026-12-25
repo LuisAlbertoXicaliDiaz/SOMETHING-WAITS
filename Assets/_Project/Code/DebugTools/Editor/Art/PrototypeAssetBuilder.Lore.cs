@@ -67,14 +67,14 @@ namespace SomethingWaits.DebugTools.Editor
         private static void BuildLoreNotes()
         {
             var zones = LabScatterZones().ToDictionary(z => z.Name, z => (z.Area, z.Floor));
-            zones["Extraccion"] = (Rect.MinMaxRect(6.2f, 14.2f, 15.8f, 25.8f), 0f); // sin reparto de objetos: no está en la lista
+            if (!forest) zones["Extraccion"] = (Rect.MinMaxRect(6.2f, 14.2f, 15.8f, 25.8f), 0f); // sin reparto de objetos: no está en la lista
             var taken = Object.FindObjectsByType<ReadableNote>().Select(n => n.transform.position).ToList();
             var doors = Object.FindObjectsByType<NetworkDoor>().Select(d => d.transform.position).ToArray();
             var hides = Object.FindObjectsByType<HidingSpot>().Select(h => h.transform.position).ToArray();
             var probes = BuildProbes();
             Physics.SyncTransforms();
             var placed = new List<(string id, string title, string body, Vector3 at, Vector3 normal)>();
-            foreach (var (id, zone, title, body) in LoreNotes)
+            foreach (var (id, zone, title, body) in forest ? ForestLore : LoreNotes)
             {
                 var (area, floor) = zones[zone];
                 float best = -1f;

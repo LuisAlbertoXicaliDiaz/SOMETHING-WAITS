@@ -14,7 +14,7 @@ namespace SomethingWaits.UI
 {
     /// <summary>
     /// Menú principal, pausa y HUD del prototipo (IMGUI).
-    /// Menú principal: fondo tétrico con niebla y polvo animados, tipografía Special Elite sin cajas.
+    /// Menú principal: escena en vivo (<see cref="MenuStage"/>), tipografía Special Elite sin cajas.
     /// HUD: estilo limpio y atmosférico en IBM Plex Mono, con atenuación automática en calma;
     /// los avisos de peligro nunca se ocultan. Esc: pausa. F1: datos de depuración.
     /// </summary>
@@ -26,6 +26,7 @@ namespace SomethingWaits.UI
         private string port = SessionService.DefaultPort.ToString();
         private string status;
         private static string carriedStatus; // sobrevive a la recarga de la escena
+        private static ushort pendingHost; // puerto de la partida que se abre en cuanto cargue el mapa elegido
         private bool played;
         private bool inLobby;
         private float stageChangedAt = float.NegativeInfinity;
@@ -35,7 +36,7 @@ namespace SomethingWaits.UI
         private bool showDebug;
         private bool pauseForControllerDisconnect;
         private int sourceMenuFocus;
-        private float connectBlend, pauseBlend;
+        private float connectBlend, pauseBlend, menuShade;
 
         // Atenuación automática del HUD (Alien: Isolation / GTFO).
         private HudAutoFade staminaFade;
@@ -43,7 +44,7 @@ namespace SomethingWaits.UI
 
         // Caché simple para no regenerar textos ni buscar componentes en cada fotograma.
         private MissionStage cachedObjectiveStage = (MissionStage)255;
-        private int cachedObjectiveInside = -1, cachedObjectiveTotal = -1, cachedSystemsMask = -1;
+        private int cachedObjectiveInside = -1, cachedObjectiveTotal = -1, cachedSystemsMask = -1, cachedSpecimensWaiting = -1;
         private int cachedGeneratorsRunning = -1, cachedGeneratorsRequired = -1, cachedCredentialsMask = -1;
         private string cachedObjectiveText = string.Empty;
 
@@ -64,42 +65,6 @@ namespace SomethingWaits.UI
         private string cachedSessionText = string.Empty;
         private int cachedFpsValue = -1;
         private string cachedFpsText = "0 FPS";
-
-
-        // Motas de polvo deterministas para la atmósfera del menú principal (0 asignaciones).
-        private readonly struct DustMote
-        {
-            public readonly float X, Y, SpeedY, Drift, Size, Phase, Alpha;
-            public DustMote(float x, float y, float sy, float drift, float size, float phase, float alpha)
-            {
-                X = x; Y = y; SpeedY = sy; Drift = drift; Size = size; Phase = phase; Alpha = alpha;
-            }
-        }
-
-        private static readonly DustMote[] MenuDust = BuildMenuDust();
-
-        private static DustMote[] BuildMenuDust()
-        {
-            var list = new DustMote[30];
-            uint s = 2463534242u;
-            float Next()
-            {
-                s ^= s << 13; s ^= s >> 17; s ^= s << 5;
-                return (s & 0xFFFFu) / 65535f;
-            }
-            for (int i = 0; i < list.Length; i++)
-            {
-                list[i] = new DustMote(
-                    x: 0.10f + Next() * 0.86f,
-                    y: Next(),
-                    sy: 0.008f + Next() * 0.016f,
-                    drift: 0.006f + Next() * 0.014f,
-                    size: 4f + Next() * 9f,
-                    phase: Next() * Mathf.PI * 2f,
-                    alpha: 0.18f + Next() * 0.42f);
-            }
-            return list;
-        }
 
         private void Awake()
         {
@@ -124,6 +89,25 @@ namespace SomethingWaits.UI
             FlashlightHud.Reset();
             InventoryHud.Reset();
             lastStamina = 1f;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            carriedStatus = null;
+            pendingHost = 0;
+        }
+
+        /// <summary>El mapa elegido no era el abierto: ya ha cargado, así que ahora sí se crea la partida.</summary>
+        private IEnumerator Start()
+        {
+            if (pendingHost == 0) yield break;
+            port = pendingHost.ToString();
+            pendingHost = 0;
+            page = Page.Host;
+            HostSetupHud.Begin();
+            yield return null;
+            if (!Connect(host: true)) PageTurn.Arrive();
         }
 
         private void OnDisable()
@@ -220,6 +204,10 @@ namespace SomethingWaits.UI
         {
             ControlInput.Observe();
             PageTurn.Tick(Time.unscaledDeltaTime);
+            // Un instante de margen: quien entra directo a una partida no llega a cargarla. Crear partida tiene su propia pantalla.
+            bool menu = !IsConnected && pendingHost == 0 && Time.timeSinceLevelLoad > 0.1f && !Application.isBatchMode;
+            if (!menu || page != Page.Host) MenuStage.Show(menu);
+            MenuStage.Lean(page == Page.Main ? 0f : 1f);
             bool intro = IsConnected && IntroSequence.IsPlaying;
             bool lobby = IsConnected && TeamLobby.IsOpen && !MissionOver;
             if (lobby != inLobby)
@@ -368,6 +356,7 @@ namespace SomethingWaits.UI
         {
             if (page == Page.Main && next != Page.Main) sourceMenuFocus = next == Page.Host ? 0 : next == Page.Join ? 1 : 2;
             page = page == next ? Page.Main : next;
+            if (page != Page.Main) MenuStage.Clap(1);
             if (page == Page.Options) OptionsPanel.ResetFocus();
             else if (page == Page.Join) connectBlend = 0f;
             status = null;
@@ -376,109 +365,20 @@ namespace SomethingWaits.UI
             GUI.FocusControl(null);
         }
 
+        /// <summary>Detrás del menú está la escena en vivo (<see cref="MenuStage"/>); si no carga, la imagen fija de antes.</summary>
         private void DrawMenuBackdrop(float w, float h, out float lightPower, out float glitch)
         {
-            float t = Time.unscaledTime;
-            if (AccessibilityPreferences.ReduceFlicker)
-            {
-                lightPower = 0.88f + 0.08f * Mathf.Sin(t * 0.9f);
-                glitch = 0f;
-            }
-            else
-            {
-                // Ciclo irregular de parpadeo eléctrico y apagones breves (cada ~6,5 s un corte nervioso, más micro-parpadeos).
-                float cycle = t % 6.8f;
-                float dip = (cycle > 5.75f && cycle < 5.90f) || (cycle > 6.02f && cycle < 6.10f) || (cycle > 6.22f && cycle < 6.27f)
-                    ? 0.22f
-                    : (cycle > 2.30f && cycle < 2.38f ? 0.55f : 1f);
-                float buzz = 0.88f + 0.12f * Mathf.PerlinNoise(t * 9.5f, 1.3f);
-                lightPower = Mathf.Clamp01(dip * buzz);
-                glitch = dip < 0.6f ? 1f - dip : 0f;
-            }
-
+            bool live = MenuStage.Current != null;
+            lightPower = live ? MenuStage.Power : 1f;
+            glitch = live && !AccessibilityPreferences.ReduceFlicker && lightPower < 0.55f ? 1f - lightPower : 0f;
             var bg = HudSkin.MenuBackdrop;
-            if (bg != null)
-            {
-                // Respiración tensa y ligero balanceo de cámara de mano en el pasillo subterráneo (respeta Reducir movimiento).
-                float motion = AccessibilityPreferences.MotionScale;
-                float scale = 1.045f + (Mathf.Sin(t * 0.28f) * 0.016f + glitch * 0.008f) * motion;
-                float aspect = bg.width / (float)Mathf.Max(1, bg.height);
-                float drawW = w * scale, drawH = drawW / aspect;
-                if (drawH < h * scale) { drawH = h * scale; drawW = drawH * aspect; }
-                float panX = (Mathf.Sin(t * 0.19f) * HudSkin.S(14f) + (glitch > 0f ? Mathf.Sin(t * 73f) * HudSkin.S(3f) : 0f)) * motion;
-                float panY = Mathf.Cos(t * 0.15f) * HudSkin.S(8f) * motion;
-                var rect = new Rect((w - drawW) * 0.5f + panX, (h - drawH) * 0.5f + panY, drawW, drawH);
+            if (!live && bg != null) GUI.DrawTexture(new Rect(0f, 0f, w, h), bg, ScaleMode.ScaleAndCrop);
 
-                var old = GUI.color;
-                GUI.color = new Color(lightPower, lightPower * 0.96f, lightPower * 0.91f, 1f);
-                GUI.DrawTexture(rect, bg, ScaleMode.StretchToFill);
-
-                // Halo cálido ámbar alrededor de la bombilla colgante: se apaga y chisporrotea con la tensión.
-                float bulbX = rect.x + rect.width * 0.724f;
-                float bulbY = rect.y + rect.height * 0.258f;
-                float bulbR = HudSkin.S((240f + 36f * Mathf.Sin(t * 2.4f)) * (0.55f + 0.45f * lightPower));
-                HudSkin.GlowRect(new Rect(bulbX - bulbR, bulbY - bulbR, bulbR * 2f, bulbR * 2f),
-                    new Color(1f, 0.64f, 0.24f, (0.28f * lightPower) + 0.08f * (AccessibilityPreferences.ReduceFlicker ? 0.5f : Mathf.PerlinNoise(t * 11f, 4.7f))));
-
-                // Durante los apagones breves asoma un resplandor rojo de emergencia al fondo del pasillo.
-                float redPulse = 0.07f + 0.05f * Mathf.Sin(t * 1.1f) + glitch * 0.24f;
-                float redR = HudSkin.S(360f);
-                HudSkin.GlowRect(new Rect(w * 0.76f - redR, h * 0.52f - redR, redR * 2f, redR * 2f),
-                    new Color(0.88f, 0.12f, 0.08f, redPulse));
-
-                // Dos capas de niebla desplazándose en sentidos opuestos por el pasillo.
-                float fogScrollA = (t * 0.018f) % 1f;
-                float fogScrollB = (1f - (t * 0.011f) % 1f);
-                GUI.color = new Color(0.55f, 0.62f, 0.58f, 0.16f);
-                GUI.DrawTextureWithTexCoords(new Rect(0f, h * 0.40f, w, h * 0.60f), HudSkin.FogTex, new Rect(fogScrollA, 0f, 1.35f, 1f));
-                GUI.color = new Color(0.42f, 0.48f, 0.52f, 0.10f);
-                GUI.DrawTextureWithTexCoords(new Rect(0f, h * 0.12f, w, h * 0.50f), HudSkin.FogTex, new Rect(fogScrollB, 0f, 1.1f, 1f));
-
-                // Sombra fugaz al fondo del pasillo que cruza despacio cada ~15 s.
-                float shadowCycle = (t % 15f) / 15f;
-                if (shadowCycle > 0.72f && shadowCycle < 0.88f)
-                {
-                    float u = (shadowCycle - 0.72f) / 0.16f;
-                    float sx = Mathf.Lerp(w * 0.62f, w * 0.84f, u);
-                    float sAlpha = Mathf.Sin(u * Mathf.PI) * 0.55f;
-                    HudSkin.GlowRect(new Rect(sx - HudSkin.S(65f), h * 0.26f, HudSkin.S(130f), h * 0.52f),
-                        new Color(0.01f, 0.01f, 0.015f, sAlpha));
-                }
-
-                // Interferencia sutil de cinta/estática cuando cae la luz.
-                if (glitch > 0.15f)
-                {
-                    float bandY = ((t * 317f) % 1f) * h;
-                    HudSkin.Rect(new Rect(0f, bandY, w, HudSkin.S(3f)), new Color(0.85f, 0.88f, 0.86f, 0.07f * glitch));
-                    HudSkin.Rect(new Rect(0f, (bandY + h * 0.37f) % h, w, HudSkin.S(1.5f)), new Color(0.9f, 0.2f, 0.15f, 0.08f * glitch));
-                }
-                GUI.color = old;
-            }
-            else
-            {
-                HudSkin.Rect(new Rect(0, 0, w, h), new Color(0.004f, 0.006f, 0.008f, 0.28f));
-            }
-
-            // Motas de polvo cálidas flotando lentamente en la penumbra (estilo terror cinematográfico).
-            var prev = GUI.color;
-            var moteTex = HudSkin.MoteTex;
-            for (int i = 0; i < MenuDust.Length; i++)
-            {
-                var m = MenuDust[i];
-                float my = (m.Y - t * m.SpeedY) % 1f;
-                if (my < 0f) my += 1f;
-                float mx = m.X + Mathf.Sin(t * 0.45f + m.Phase) * m.Drift;
-                float twinkle = (0.45f + 0.55f * Mathf.Sin(t * 1.7f + m.Phase * 2f)) * (0.4f + 0.6f * lightPower);
-                float sz = HudSkin.S(m.Size);
-                GUI.color = new Color(0.98f, 0.80f, 0.50f, m.Alpha * twinkle);
-                GUI.DrawTexture(new Rect(mx * w, my * h, sz, sz), moteTex);
-            }
-            GUI.color = prev;
-
-            // Oscurecimiento orgánico en bordes (viñeta de pasillo) y columna izquierda para lectura sin cajas.
-            HudSkin.FadeRect(new Rect(0, 0, w * 0.52f, h), new Color(0.005f, 0.007f, 0.008f, 0.84f));
-            HudSkin.FadeRightRect(new Rect(w * 0.80f, 0, w * 0.20f, h), new Color(0.004f, 0.005f, 0.007f, 0.55f));
-            HudSkin.FadeBottomRect(new Rect(0, h * 0.76f, w, h * 0.24f), new Color(0.004f, 0.006f, 0.007f, 0.76f));
+            // La columna del menú se lee sobre la sombra; con un panel abierto, la sombra llega más lejos.
+            menuShade = Mathf.MoveTowards(menuShade, page == Page.Main ? 0f : 1f, Event.current.type == EventType.Repaint ? Time.unscaledDeltaTime * 3f : 0f);
+            float shade = Mathf.SmoothStep(0f, 1f, menuShade);
+            HudSkin.FadeRect(new Rect(0, 0, w * Mathf.Lerp(0.56f, 1.15f, shade), h), new Color(0.004f, 0.006f, 0.008f, Mathf.Lerp(0.90f, 0.95f, shade)));
+            HudSkin.FadeBottomRect(new Rect(0, h * 0.78f, w, h * 0.22f), new Color(0.004f, 0.006f, 0.007f, 0.70f));
         }
 
         private void DrawMenu()
@@ -502,7 +402,7 @@ namespace SomethingWaits.UI
             float x = HudSkin.S(112f), column = HudSkin.S(380f), y = h * 0.16f;
 
             // El rótulo ya es enorme: no crece con el tamaño de letra, o invadiría los paneles.
-            // Título desgastado en Special Elite con parpadeo eléctrico sincronizado con la bombilla del pasillo.
+            // Título desgastado en Special Elite con luz que sigue a la del farol.
             float titleAlpha = 0.78f + 0.22f * lightPower;
             float jitterX = glitch > 0.35f ? Mathf.Sin(Time.unscaledTime * 110f) * HudSkin.S(2f) : 0f;
             HudSkin.GlowRect(new Rect(x - HudSkin.S(60f), y - HudSkin.S(30f), HudSkin.S(540f), HudSkin.S(210f)),
@@ -617,6 +517,13 @@ namespace SomethingWaits.UI
             {
                 status = "El puerto debe ser un número entre 1 y 65535.";
                 return false;
+            }
+            if (host && MatchMaps.Current != MatchSetup.Map)
+            {
+                pendingHost = p;
+                Destroy(gameObject);
+                SceneManager.LoadScene(MatchMaps.SceneOf(MatchSetup.Map));
+                return true;
             }
             bool ok = host ? session.StartHost(p) : session.StartClient(address.Trim(), p);
             status = host ? ok ? null : "No se pudo crear la partida: ¿el puerto está en uso?" : ok ? "Conectando..." : "No se pudo conectar.";
@@ -824,16 +731,25 @@ namespace SomethingWaits.UI
         private string GetCachedObjective(LabMission mission)
         {
             var stage = mission.Stage;
-            int mask = 0;
+            int mask = 0, waiting = 0;
             if (stage == MissionStage.RestoreSystems && mission.Systems != null)
             {
                 for (int i = 0; i < mission.Systems.Length && i < 30; i++)
                     if (mission.Systems[i] != null && mission.Systems[i].IsActivated) mask |= 1 << i;
             }
+            if (stage == MissionStage.CollectSpecimens)
+            {
+                mask = mission.SpecimenMask;
+                // Una más: el aviso del centro lo ve todo el equipo, la haya cogido quien la haya cogido.
+                if (stage == cachedObjectiveStage && (mask | 1 << 8) != (cachedSystemsMask | 1 << 8)) { stageChangedAt = Time.unscaledTime; stepCompletedNotice = false; }
+                if (mission.SignalFound) mask |= 1 << 8;
+                foreach (var s in mission.Specimens) if (s != null && s.IsWaiting) waiting++;
+            }
             if (stage == cachedObjectiveStage &&
                 mission.PlayersInside == cachedObjectiveInside &&
                 mission.PlayersTotal == cachedObjectiveTotal &&
                 mask == cachedSystemsMask &&
+                waiting == cachedSpecimensWaiting &&
                 mission.GeneratorsRunning == cachedGeneratorsRunning &&
                 mission.GeneratorsRequired == cachedGeneratorsRequired &&
                 mission.CredentialsMask == cachedCredentialsMask)
@@ -843,6 +759,7 @@ namespace SomethingWaits.UI
             cachedObjectiveInside = mission.PlayersInside;
             cachedObjectiveTotal = mission.PlayersTotal;
             cachedSystemsMask = mask;
+            cachedSpecimensWaiting = waiting;
             cachedGeneratorsRunning = mission.GeneratorsRunning;
             cachedGeneratorsRequired = mission.GeneratorsRequired;
             cachedCredentialsMask = mission.CredentialsMask;

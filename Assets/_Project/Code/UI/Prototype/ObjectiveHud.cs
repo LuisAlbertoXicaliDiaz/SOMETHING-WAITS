@@ -1,4 +1,5 @@
 using SomethingWaits.Missions;
+using SomethingWaits.World;
 using UnityEngine;
 
 namespace SomethingWaits.UI
@@ -20,13 +21,15 @@ namespace SomethingWaits.UI
             MissionStage.ActivateExtraction, MissionStage.WaitForElevator, MissionStage.Gather,
         };
 
+        private static readonly MissionStage[] Hunt = { MissionStage.CollectSpecimens, MissionStage.ActivateExtraction, MissionStage.WaitForElevator, MissionStage.Gather };
+
         private static string whole, main = string.Empty, detail = string.Empty, stepText = string.Empty;
         private static int stepKey = -1;
 
         /// <summary>Qué paso es, desde 1, y cuántos hay. Falso si esa etapa no es un paso de la misión.</summary>
-        internal static bool TryStep(MissionStage stage, bool variable, out int step, out int total)
+        internal static bool TryStep(MissionStage stage, bool variable, out int step, out int total, bool hunt = false)
         {
-            var all = variable ? Variable : Classic;
+            var all = hunt ? Hunt : variable ? Variable : Classic;
             total = all.Length;
             step = System.Array.IndexOf(all, stage) + 1;
             return step > 0;
@@ -69,7 +72,7 @@ namespace SomethingWaits.UI
 
             HudSkin.CornerShadeLeft(new Rect(0f, HudSkin.S(4f), tx + w + HudSkin.S(20f), y + h - HudSkin.S(4f)), 0.9f); // incluye la línea de la sesión
 
-            bool isStep = TryStep(stage, mission.GeneratorsRequired > 0, out int step, out int total);
+            bool isStep = TryStep(stage, mission.GeneratorsRequired > 0, out int step, out int total, mission.HuntsSpecimens);
             RoleHud.Dial(new Rect(x, y, dial, dial), ObjectiveIcons.Of(stage), isStep ? (step - 1f) / total + pulse * 0.001f : 0f, pulse > 0f, Color.Lerp(HudSkin.Text, HudSkin.Accent, pulse), 1f);
 
             HudSkin.Shadowed(new Rect(tx, y - HudSkin.S(1f), w, head), "Objetivo", HudSkin.Label(14f, HudSkin.Accent, TextAnchor.MiddleLeft, HudSkin.Weight.Display));
@@ -84,12 +87,13 @@ namespace SomethingWaits.UI
             if (detail.Length > 0) HudSkin.Shadowed(new Rect(tx, line + HudSkin.S(3f), w, detailH), detail, small);
             if (have > 0f) Items(mission, tx, line + detailH + HudSkin.S(7f), HudSkin.TS(25f));
 
+            ErrandHud.Draw(x, y + h + HudSkin.S(16f), tx);
             if (age <= 4f && !downed) Banner(stage, age, completed);
         }
 
         private static bool HasItems(LabMission m) => m.Stage switch
         {
-            MissionStage.FindCredentials => true,
+            MissionStage.FindCredentials or MissionStage.CollectSpecimens => true,
             MissionStage.ActivateGenerators => m.GeneratorsRequired is > 0 and <= 8,
             MissionStage.Gather => m.PlayersTotal is > 1 and <= 8,
             _ => false,
@@ -101,6 +105,12 @@ namespace SomethingWaits.UI
             {
                 x = Item(x, y, size, ProceduralUiIcons.BlackKeycard, (m.CredentialsMask & 1) != 0, colored: true);
                 Item(x, y, size, ProceduralUiIcons.CredentialColor, (m.CredentialsMask & 2) != 0, colored: true);
+                return;
+            }
+            if (m.Stage == MissionStage.CollectSpecimens)
+            {
+                for (int i = 0, found = SpecimenHunt.Count(m.SpecimenMask); i < SpecimenHunt.Required; i++)
+                    x = Item(x, y, size, ObjectiveIcons.Of(MissionStage.CollectSpecimens), i < found, colored: false);
                 return;
             }
             bool power = m.Stage == MissionStage.ActivateGenerators;

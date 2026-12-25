@@ -13,15 +13,15 @@ namespace SomethingWaits.Tests.EditMode.UI
         [TearDown] public void TearDown() => MatchSetup.Reset();
 
         [Test]
-        public void EverythingFitsOnScreen([Values(1280, 1920, 2560)] int w, [Values(1f, 1.15f, 1.3f)] float text)
+        public void EverythingFitsOnScreen([Values(1280, 1920, 2560)] int w, [Values(1f, 1.15f, 1.3f)] float text, [Values] MatchMap map)
         {
             float h = w * 9f / 16f;
-            var at = new HostSetupHud.Layout(w, h, Mathf.Clamp(h / 1080f, 0.70f, 2f), text);
+            var at = new HostSetupHud.Layout(w, h, Mathf.Clamp(h / 1080f, 0.70f, 2f), text, MatchSetup.CountIn(map));
             Assert.Less(at.Status.yMax, h - 40f, "La columna no llega al pie");
             Assert.Less(at.Main.xMax, at.Sheet.x);
             Assert.Less(at.ReadingItem(3).yMax, h - 40f);
             Assert.Greater(at.Photo.x, w * 0.055f, "Las fotos se ven");
-            for (int i = 0; i < MatchSetup.Creatures.Length; i++)
+            for (int i = 0; i < MatchSetup.CountIn(map); i++)
             {
                 var r = at.PhotoAt(i);
                 Assert.GreaterOrEqual(r.y, at.Random.yMax);
@@ -51,6 +51,8 @@ namespace SomethingWaits.Tests.EditMode.UI
             Assert.AreEqual("Han despertado The Guest y The Ram", HostSetupHud.Summary());
             MatchSetup.SetDifficulty(MatchDifficulty.Pesadilla);
             Assert.AreEqual("Han despertado las seis", HostSetupHud.Summary());
+            MatchSetup.Map = MatchMap.Bosque;
+            Assert.AreEqual("Han despertado las siete", HostSetupHud.Summary());
         }
     }
 }

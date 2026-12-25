@@ -12,7 +12,7 @@ namespace SomethingWaits.Net
     /// - Si el host se pierde, el cliente se cierra y vuelve al menú (ADR-0004).
     /// La reconexión de 60 s (T-21) aún no está implementada.
     /// </summary>
-    [RequireComponent(typeof(NetworkManager))]
+    [RequireComponent(typeof(NetworkManager)), DefaultExecutionOrder(-1000)]
     public sealed class SessionService : MonoBehaviour
     {
         public const ushort DefaultPort = 7777;
@@ -31,6 +31,14 @@ namespace SomethingWaits.Net
 
         private void Awake()
         {
+            // Al unirse a una partida en otro mapa, la red carga esa escena, que trae su propia sesión: manda la que ya está conectada.
+            var running = NetworkManager.Singleton;
+            if (running != null && running.gameObject != gameObject && running.IsListening)
+            {
+                gameObject.SetActive(false); // antes de que despierten el resto de sus componentes
+                Destroy(gameObject);
+                return;
+            }
             network = GetComponent<NetworkManager>();
             network.NetworkConfig.ConnectionApproval = true;
             network.ConnectionApprovalCallback = OnApproval;

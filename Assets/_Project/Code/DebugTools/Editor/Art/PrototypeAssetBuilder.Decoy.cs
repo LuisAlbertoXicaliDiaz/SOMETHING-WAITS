@@ -36,9 +36,23 @@ namespace SomethingWaits.DebugTools.Editor
             var meshes = MeshContainer(DecoyMeshesPath);
 
             // En el suelo y en la mano: todo en una pieza, con los platillos a medio abrir.
-            var whole = new PropMesh();
-            MonkeyFactory.Whole(whole);
-            var floor = SaveModel(whole, "Model_Mono", meshes, Vector3.zero, Quaternion.Euler(0f, 150f, 0f), 1f);
+            var parts = MonkeyFactory.Load();
+            var skin = MonkeyFactory.Skin();
+            GameObject Show(Mesh mesh, string name, Transform parent)
+            {
+                AssetDatabase.AddObjectToAsset(mesh, meshes);
+                var go = new GameObject(name);
+                go.transform.SetParent(parent, false);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                go.AddComponent<MeshRenderer>().sharedMaterial = skin;
+                return go;
+            }
+            var model = new GameObject("Model_Mono");
+            Show(MonkeyFactory.Whole(parts), "Model_Mono", model.transform).transform.localRotation = Quaternion.Euler(0f, 150f, 0f);
+            EditorUtility.SetDirty(meshes);
+            AssetDatabase.SaveAssetIfDirty(meshes);
+            var floor = PrefabUtility.SaveAsPrefabAsset(model, $"{ItemModelFolder}/Model_Mono.prefab");
+            Object.DestroyImmediate(model);
             SetModel(decoyItem, floor, null);
             HoldLikeInRealLife();
 
@@ -53,18 +67,19 @@ namespace SomethingWaits.DebugTools.Editor
 
                 Transform Piece(Part part, string name, Vector3 at)
                 {
-                    var m = new PropMesh();
-                    MonkeyFactory.Build(m, part, Matrix4x4.identity);
                     var pivot = new GameObject(name).transform;
                     pivot.SetParent(root.transform, false);
                     pivot.localPosition = at;
-                    m.Build(name + "_Malla", pivot, meshes, Vector3.zero, 0f, isStatic: false);
+                    Show(parts[part], name + "_Malla", pivot);
                     return pivot;
                 }
                 Piece(Part.Body, "Cuerpo", Vector3.zero);
                 var head = Piece(Part.Head, "Cabeza", MonkeyFactory.Neck);
                 var armL = Piece(Part.ArmLeft, "Hombro_I", MonkeyFactory.ShoulderLeft);
                 var armR = Piece(Part.ArmRight, "Hombro_D", MonkeyFactory.ShoulderRight);
+                // El reposo es el golpe: con los platillos juntos. NetworkDecoy los abre desde aquí.
+                armL.localRotation = Quaternion.Euler(0f, MonkeyFactory.Shut, 0f);
+                armR.localRotation = Quaternion.Euler(0f, -MonkeyFactory.Shut, 0f);
                 var key = Piece(Part.Key, "Llave", MonkeyFactory.KeyRoot);
 
                 var clap = AddAudio(root);

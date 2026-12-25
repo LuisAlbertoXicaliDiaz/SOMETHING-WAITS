@@ -20,7 +20,7 @@ namespace SomethingWaits.DebugTools.Editor
             string output = at >= 0 && at + 1 < args.Length ? args[at + 1] : Output;
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { PrototypeAssetBuilder.LabScenePath, PrototypeAssetBuilder.ClimbScenePath },
+                scenes = new[] { PrototypeAssetBuilder.LabScenePath, PrototypeAssetBuilder.ForestScenePath, PrototypeAssetBuilder.ClimbScenePath },
                 locationPathName = output,
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.Development,

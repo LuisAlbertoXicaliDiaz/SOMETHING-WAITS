@@ -1,3 +1,4 @@
+using System.Linq;
 using SomethingWaits.Inventory;
 using SomethingWaits.World;
 using Unity.Netcode;
@@ -188,7 +189,7 @@ namespace SomethingWaits.DebugTools.Editor
             var scatter = Object.FindAnyObjectByType<ItemScatter>();
             var variations = missionGo.AddComponent<NetworkMatchVariations>();
 
-            var shortcutSpecs = new[]
+            var shortcutSpecs = forest ? Named("Puerta_Estacion_Oeste", "Pasillo", "Puerta_Estacion_Este", "Pasillo", "Puerta_Garaje_Calderas", "Calderas") : new[]
             {
                 ("Var_Puerta_B-C_Norte", "Var_Puerta_B-C_Norte", "Laboratorio", "Puerta_B-C_Norte"),
                 ("Var_Puerta_Sot_Taller-Archivo", "Var_Puerta_Sot_Taller-Archivo", "Sotano", "Puerta_Sot_Taller-Archivo"),
@@ -197,7 +198,7 @@ namespace SomethingWaits.DebugTools.Editor
                 ("Var_Puerta_Viv_Recepcion-Frigorifica", "Var_Puerta_Viv_Recepcion-Frigorifica", "Bioterio", "Puerta_Viv_Recepcion-Frigorifica"),
             };
 
-            var grateSpecs = new[]
+            var grateSpecs = forest ? Named("Puerta_Laboratorio_Pasillo", "Laboratorio", "Puerta_Control_Pasillo", "Control", "Puerta_Cocina", "Cocina") : new[]
             {
                 ("Var_Puerta_B-D", "Var_Puerta_B-D", "Almacen", "Puerta_B-D"),
                 ("Var_Puerta_Viv_Frigorifica-Corrales", "Var_Puerta_Viv_Frigorifica-Corrales", "Bioterio", "Puerta_Viv_Frigorifica-Corrales"),
@@ -231,7 +232,11 @@ namespace SomethingWaits.DebugTools.Editor
             }
 
             // Luces fundibles: SOLO luces secundarias de sala, nunca luces de escalera (Luz_Escalera_Sur / Luz_Escalera_Este).
-            var lightNames = new[]
+            var lightNames = forest ? new[]
+            {
+                ("Luz_Laboratorio_2", "Laboratorio"), ("Luz_Pasillo_1", "Pasillo"), ("Luz_Pasillo_3", "Pasillo"), ("Luz_Comedor_2", "Comedor"), ("Luz_Cocina", "Cocina"),
+                ("Luz_Garaje_2", "Garaje"), ("Luz_Cabana_1", "Cabana1"), ("Luz_Cabana_3", "Cabana3"), ("Luz_Calderas", "Calderas"),
+            } : new[]
             {
                 ("Luz_Viv_Galeria_2", "Bioterio"),
                 ("Luz_Viv_Lavado", "Bioterio"),
@@ -253,7 +258,7 @@ namespace SomethingWaits.DebugTools.Editor
                 lightSlots.Add(new NetworkMatchVariations.LightVariationSlot { Id = lampName, Zone = zone, Light = pl });
             }
 
-            var allZones = new[]
+            var allZones = forest ? ForestZones().Select(z => z.Name).ToArray() : new[]
             {
                 "Seguridad", "Pasillo", "Laboratorio", "Almacen", "Generador", "Taller", "Vestuarios", "Dormitorios",
                 "Bombas", "Archivo", "Muelle", "Bioterio", "Sotano", "Despacho", "Invernadero", "Criogenia",
@@ -261,9 +266,12 @@ namespace SomethingWaits.DebugTools.Editor
                 "Entreplanta", "Direccion", "OficinaMuelle", "CasetaEntreplanta",
                 "PasilloOeste", "Celdas", "Terapia", "ArchivoMedico",
             };
-            var goalZones = new[] { "Direccion", "Generador" };
+            var goalZones = forest ? new[] { "Direccion" } : new[] { "Direccion", "Generador" };
 
-            var edges = new[]
+            // En el bosque todo se une por fuera: cada edificio tiene su entrada, y los atajos son solo puertas de dentro.
+            var edges = forest ? ForestZones().Where(z => z.Name != "Vestibulo").Select(z => Edge("Main_Vestibulo_" + z.Name, "Vestibulo", z.Name, z.RequiredAccess, main: true))
+                .Concat(shortcutSpecs.Concat(grateSpecs).Select(s => Edge(s.Item2, "Vestibulo", s.Item3))).ToArray() : new[]
+
             {
                 // Accesos principales (nunca candidatos)
                 Edge("Main_Seguridad_Pasillo", "Seguridad", "Pasillo", main: true),
@@ -314,7 +322,7 @@ namespace SomethingWaits.DebugTools.Editor
             var so = new SerializedObject(variations);
             so.FindProperty("config").objectReferenceValue = config;
             so.FindProperty("scatter").objectReferenceValue = scatter;
-            so.FindProperty("startZone").stringValue = "Seguridad";
+            so.FindProperty("startZone").stringValue = forest ? "Vestibulo" : "Seguridad";
             SetStringArray(so.FindProperty("allZones"), allZones);
             SetStringArray(so.FindProperty("missionGoalZones"), goalZones);
 
@@ -354,6 +362,9 @@ namespace SomethingWaits.DebugTools.Editor
             }
 
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            static (string, string, string, string)[] Named(params string[] doorAndZone) =>
+                Enumerable.Range(0, doorAndZone.Length / 2).Select(k => ("Var_" + doorAndZone[k * 2], "Var_" + doorAndZone[k * 2], doorAndZone[k * 2 + 1], doorAndZone[k * 2])).ToArray();
 
             static NetworkMatchVariations.SerializedEdge Edge(string id, string from, string to, MissionAccessFlags req = MissionAccessFlags.None, bool main = false, bool d19 = false) =>
                 new() { Id = id, FromZone = from, ToZone = to, BaseRequiredAccess = req, IsMainAccess = main, IsProtectedD19 = d19 };

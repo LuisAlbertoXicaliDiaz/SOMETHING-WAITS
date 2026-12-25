@@ -35,7 +35,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         private static readonly List<(ContainerSpec spec, NetworkContainer container)> builtContainers = new();
 
-        private static ContainerSpec[] LabContainers() => new[]
+        private static ContainerSpec[] LabContainers() => forest ? ForestContainers() : new[]
         {
             // Planta baja: libres para empezar a buscar.
             new ContainerSpec("Armario_Seguridad", Furniture.LowCabinet, LockBy.None, "Seguridad", V(-4.6f, 0f, -15.0f)),
@@ -147,7 +147,7 @@ namespace SomethingWaits.DebugTools.Editor
             var zones = LabScatterZones().ToDictionary(z => z.Name);
             var doors = Object.FindObjectsByType<NetworkDoor>().Select(d => Bounds(d.gameObject).center).ToList();
             var hides = Object.FindObjectsByType<HidingSpot>().Select(h => h.transform.position).ToList();
-            hides.AddRange(UpperDuctMouths);
+            if (!forest) hides.AddRange(UpperDuctMouths);
             hides.AddRange(vents); // las salidas de los conductos, despejadas: por ahí entra y sale la criatura
             var notes = Object.FindObjectsByType<Transform>().Where(t => t.name.StartsWith("Nota_")).Select(t => t.position).ToList();
             var reservedBodies = HorrorProps.ReservedBodies;
@@ -709,7 +709,8 @@ namespace SomethingWaits.DebugTools.Editor
         /// <summary>Escáner de muestras de Dirección: sin el vial analizado, el ascensor no responde.</summary>
         private static NetworkScanner BuildScanner(MonoBehaviour upstream)
         {
-            var spec = new ContainerSpec("Escaner_Muestras", Furniture.LowCabinet, LockBy.None, "Direccion", U(28.35f, 9.58f));
+            Vector3 hint = forest ? V(8.6f, 0f, 9.5f) : U(28.35f, 9.58f);
+            var spec = new ContainerSpec("Escaner_Muestras", Furniture.LowCabinet, LockBy.None, "Direccion", hint);
             var zone = LabScatterZones().First(z => z.Name == "Direccion");
             var doors = Object.FindObjectsByType<NetworkDoor>().Select(d => Bounds(d.gameObject).center).ToList();
             var hides = Object.FindObjectsByType<HidingSpot>().Select(h => h.transform.position).ToList();
@@ -718,7 +719,7 @@ namespace SomethingWaits.DebugTools.Editor
             if (!FindFurnitureSpot(spec, zone, doors, hides, notes, HorrorProps.ReservedBodies, out var at, out float yaw))
             {
                 Debug.LogWarning("[PrototypeAssetBuilder] Sin hueco para el escáner en Dirección: va junto a la pared norte.");
-                at = U(28.35f, 9.58f);
+                at = hint;
                 yaw = 180f;
             }
             var root = Interactive("Escaner_Muestras", at, yaw, out var audio);

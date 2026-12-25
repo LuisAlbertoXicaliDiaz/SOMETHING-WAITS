@@ -61,13 +61,13 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>
         /// Elige <paramref name="count"/> criaturas con semilla respetando pesos del asset, D-14 y memoria de partidas.
         /// </summary>
-        public string[] PickWithHistory(int count, int seed, CreatureMatchHistory history, CreatureHistoryRules rules)
+        public string[] PickWithHistory(int count, int seed, CreatureMatchHistory history, CreatureHistoryRules rules, Func<string, bool> lives = null)
         {
             var candidates = new List<CreatureCandidate>(Entries.Length);
             for (int i = 0; i < Entries.Length; i++)
             {
                 var e = Entries[i];
-                if (e.Prefab != null && e.Weight > 0f && !string.IsNullOrWhiteSpace(e.Id))
+                if (e.Prefab != null && e.Weight > 0f && !string.IsNullOrWhiteSpace(e.Id) && (lives == null || lives(e.Id)))
                     candidates.Add(new CreatureCandidate(e.Id, e.Weight));
             }
             return CreatureSelectionLogic.Select(candidates, count, seed, history, rules, MatchSetup.Forbidden);

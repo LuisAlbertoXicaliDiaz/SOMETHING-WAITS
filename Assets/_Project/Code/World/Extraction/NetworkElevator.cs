@@ -89,10 +89,10 @@ namespace SomethingWaits.World
             if (clip != null) audioSource.PlayOneShot(clip);
             string subtitle = current switch
             {
-                ElevatorState.Arriving => "Ascensor en marcha",
-                ElevatorState.Open => "Campana del ascensor",
-                ElevatorState.Closing => "Puertas del ascensor",
-                ElevatorState.Departed => "Ascensor en marcha",
+                ElevatorState.Arriving => MatchMaps.InForest ? "Teleférico en marcha" : "Ascensor en marcha",
+                ElevatorState.Open => $"Campana del {MatchMaps.Exit}",
+                ElevatorState.Closing => $"Puertas del {MatchMaps.Exit}",
+                ElevatorState.Departed => MatchMaps.InForest ? "Teleférico en marcha" : "Ascensor en marcha",
                 _ => null,
             };
             if (subtitle != null) SoundSubtitles.ReportSpatial(subtitle, transform.position, audioSource != null ? audioSource.maxDistance : 28f);

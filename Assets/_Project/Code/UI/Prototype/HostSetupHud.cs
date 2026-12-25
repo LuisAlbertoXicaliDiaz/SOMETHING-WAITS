@@ -15,16 +15,19 @@ namespace SomethingWaits.UI
         /// <summary>Colocación en pantalla, separada del dibujo para poder probarla.</summary>
         public readonly struct Layout
         {
-            public const int Columns = 3, Rows = 2;
+            /// <summary>Tres por fila; en el bosque son siete y van de cuatro en cuatro.</summary>
+            public readonly int Columns;
+            private const int Rows = 2;
             /// <summary>Alto de la foto entre su ancho.</summary>
             private const float Tall = 1.1f;
-            public readonly Rect Title, Help, PortLabel, PortField, LevelLabel, Level, About, Main, Back, Status, Sheet, Heading, Random, Grid, Detail;
+            public readonly Rect Title, Help, PortLabel, PortField, MapLabel, Map, LevelLabel, Level, About, Main, Back, Status, Sheet, Heading, Random, Grid, Detail;
             public readonly Vector2 Photo, Cell;
             /// <summary>Alto del nombre y de «Leer historia», bajo cada foto.</summary>
             public readonly float NameHeight, StoryHeight;
 
-            public Layout(float w, float h, float scale, float textScale)
+            public Layout(float w, float h, float scale, float textScale, int photos)
             {
+                Columns = photos > 6 ? 4 : 3;
                 float ts = scale * textScale;
                 Sheet = CaseFile.SheetRect(w, h);
                 float left = w * 0.068f, column = Sheet.x - left - w * 0.025f;
@@ -32,7 +35,9 @@ namespace SomethingWaits.UI
                 Help = new Rect(left, Title.yMax + 28f * scale, column, 48f * ts);
                 PortLabel = new Rect(left, Help.yMax + 10f * scale, column, 24f * ts);
                 PortField = new Rect(left, PortLabel.yMax, Mathf.Min(column, 200f * ts), 38f * ts);
-                LevelLabel = new Rect(left, PortField.yMax + 18f * scale, column, 24f * ts);
+                MapLabel = new Rect(left, PortField.yMax + 14f * scale, column, 24f * ts);
+                Map = new Rect(left - 8f * scale, MapLabel.yMax, column, 44f * ts);
+                LevelLabel = new Rect(left, Map.yMax + 8f * scale, column, 24f * ts);
                 Level = new Rect(left - 8f * scale, LevelLabel.yMax, column, 44f * ts);
                 About = new Rect(left, Level.yMax + 2f * scale, column, 48f * ts);
                 Main = new Rect(left - 8f * scale, About.yMax + 18f * scale, column, 52f * ts);
@@ -68,15 +73,18 @@ namespace SomethingWaits.UI
         }
 
         private const string PortControl = "field_port";
-        private const int Items = 10, FirstPhoto = 2; // dificultad, al azar, seis fotos, reunir y volver
+        private const int FirstPhoto = 3; // mapa, dificultad y al azar; detrás de las fotos, reunir y volver
+        /// <summary>Las criaturas del mapa elegido.</summary>
+        private static int Count => MatchSetup.CountIn(MatchSetup.Map);
         private static readonly Color Pencil = new(0.56f, 0.05f, 0.04f, 1f);
-        private static readonly Texture2D[] photos = new Texture2D[6];
-        private static readonly float[] marks = new float[6], glow = new float[6];
+        private static readonly Texture2D[] photos = new Texture2D[MatchSetup.Creatures.Length];
+        private static readonly float[] marks = new float[MatchSetup.Creatures.Length], glow = new float[MatchSetup.Creatures.Length];
         private static Texture2D mark;
         private static float opened, refusedAt = -10f;
         private static int shown = -1;
         private static int reading = -1; // historia abierta, o -1
         private static float readingSince;
+        private static bool onMap; // la línea de ayuda habla del mapa o de la dificultad, lo último que se haya mirado
 
         /// <summary>Con una historia abierta, Cancelar vuelve a las fichas y no al menú.</summary>
         public static int Reading { get => reading; set => reading = value; }
@@ -103,7 +111,7 @@ namespace SomethingWaits.UI
         /// <summary>Qué va a salir, dicho en una línea.</summary>
         internal static string Summary()
         {
-            if (MatchSetup.IsNightmare) return "Han despertado las seis";
+            if (MatchSetup.IsNightmare) return Count > 6 ? "Han despertado las siete" : "Han despertado las seis";
             if (MatchSetup.IsRandom) return MatchSetup.Difficulty == MatchDifficulty.Dificil ? "Nadie sabe cuáles han despertado" : "Nadie sabe cuál ha despertado";
             return MatchSetup.Chosen.Count == 1 ? $"Ha despertado {MatchSetup.NameOf(MatchSetup.Chosen[0])}"
                 : $"Han despertado {MatchSetup.NameOf(MatchSetup.Chosen[0])} y {MatchSetup.NameOf(MatchSetup.Chosen[1])}";
@@ -113,14 +121,14 @@ namespace SomethingWaits.UI
         {
             MatchDifficulty.Facil => "Una sola criatura, algo más lenta, y tarda más en aparecer.",
             MatchDifficulty.Dificil => "Criaturas más rápidas que aparecen antes. Al azar, dos si hay compañía.",
-            MatchDifficulty.Pesadilla => "Las seis a la vez, a la máxima dificultad. También en solitario.",
+            MatchDifficulty.Pesadilla => "Todas a la vez, a la máxima dificultad. También en solitario.",
             _ => "Hasta dos criaturas si hay compañía. Al azar, una.",
         };
 
         public static Command Draw(ref string port, string status, AudioSource sound)
         {
             float w = Screen.width, h = Screen.height;
-            var at = new Layout(w, h, HudSkin.Scale, HudSkin.TextScale);
+            var at = new Layout(w, h, HudSkin.Scale, HudSkin.TextScale, Count);
             float k = Mathf.Clamp01((Time.unscaledTime - opened) / 0.45f);
             bool repaint = Event.current.type == EventType.Repaint;
 
@@ -136,15 +144,17 @@ namespace SomethingWaits.UI
                 HudSkin.Label(16f, Tint(HudSkin.Text, 0.82f * k), TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true));
             PortField(at, ref port, k);
 
-            HudSkin.MenuGrid(FirstPhoto, MatchSetup.Creatures.Length, Layout.Columns);
-            HudSkin.BeginMenu(Items);
+            int count = Count; // el mapa puede cambiar a mitad de este dibujo
+            HudSkin.MenuGrid(FirstPhoto, count, at.Columns);
+            HudSkin.BeginMenu(FirstPhoto + count + 2);
+            MapRow(at, sound, k);
             DifficultyRow(at, sound, k);
 
             CaseFile.Write(at.Heading, Summary(), 27f, MatchSetup.IsRandom && !MatchSetup.IsNightmare ? CaseFile.Ink : Pencil, k, TextAnchor.UpperLeft, HudSkin.Weight.Display);
             RandomRow(at, sound, k);
 
             int lit = -1;
-            for (int i = 0; i < MatchSetup.Creatures.Length; i++)
+            for (int i = 0; i < count; i++)
             {
                 if (Photo(at, i, sound, k, repaint)) lit = i;
                 if (reading >= 0) return Command.None;
@@ -183,18 +193,31 @@ namespace SomethingWaits.UI
             HudSkin.FadeRect(new Rect(at.PortField.x, at.PortField.yMax, at.PortField.width, typing ? 2f : 1f), Tint(typing ? HudSkin.Accent : HudSkin.TextDim, (typing ? 0.9f : 0.35f) * k));
         }
 
+        private static void MapRow(in Layout at, AudioSource sound, float k)
+        {
+            var now = MatchSetup.Map;
+            HudSkin.Shadowed(at.MapLabel, "Mapa", HudSkin.Label(15f, Tint(HudSkin.Accent, k), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
+            bool next = HudSkin.MenuItem(at.Map, $"<  {MatchMaps.NameOf(now)}  >", false, true, 24f);
+            if (HudSkin.LastItemFocused) onMap = true;
+            int step = next ? 1 : HudSkin.LastItemFocused ? HudSkin.MenuHorizontal : 0;
+            if (step == 0) return;
+            MatchSetup.Map = (MatchMap)(((int)now + step + MatchMaps.Count) % MatchMaps.Count);
+            if (sound != null) sound.PlayOneShot(ProceduralSounds.Click, 0.4f);
+        }
+
         private static void DifficultyRow(in Layout at, AudioSource sound, float k)
         {
             var now = MatchSetup.Difficulty;
             HudSkin.Shadowed(at.LevelLabel, "Dificultad", HudSkin.Label(15f, Tint(HudSkin.Accent, k), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
             bool next = HudSkin.MenuItem(at.Level, $"<  {MatchSetup.NameOf(now)}  >", false, true, 24f);
+            if (HudSkin.LastItemFocused) onMap = false;
             int step = next ? 1 : HudSkin.LastItemFocused ? HudSkin.MenuHorizontal : 0; // izquierda baja y derecha sube
             if (step != 0)
             {
                 MatchSetup.SetDifficulty((MatchDifficulty)(((int)now + step + MatchSetup.DifficultyCount) % MatchSetup.DifficultyCount));
                 if (sound != null) sound.PlayOneShot(ProceduralSounds.Click, 0.4f);
             }
-            HudSkin.Shadowed(at.About, About(now), HudSkin.Label(14f, Tint(HudSkin.TextDim, k), TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true));
+            HudSkin.Shadowed(at.About, onMap ? MatchMaps.About(MatchSetup.Map) : About(now), HudSkin.Label(14f, Tint(HudSkin.TextDim, k), TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true));
         }
 
         /// <summary>«Que decida el azar»: borra las marcas. En Pesadilla no hay nada que decidir.</summary>
@@ -256,7 +279,7 @@ namespace SomethingWaits.UI
             if (lit)
                 HudSkin.Border(new Rect(r.x - edge, r.y - edge, r.width + edge * 2f, r.height + edge * 2f), Mathf.Max(2f, HudSkin.S(2f)), Tint(CaseFile.Ink, 0.8f * k));
 
-            float x = at.Grid.x + i % Layout.Columns * at.Cell.x, y = r.yMax + edge + HudSkin.S(2f);
+            float x = at.Grid.x + i % at.Columns * at.Cell.x, y = r.yMax + edge + HudSkin.S(2f);
             CaseFile.Write(new Rect(x, y, at.Cell.x, at.NameHeight), name, 19f, on ? Pencil : banned ? CaseFile.InkSoft : CaseFile.Ink, k, TextAnchor.MiddleCenter, HudSkin.Weight.Display);
 
             if (marks[i] <= 0f) return lit;
@@ -323,7 +346,7 @@ namespace SomethingWaits.UI
             if (close) CloseStory();
             else if (step != 0)
             {
-                int focus = HudSkin.FocusIndex, count = MatchSetup.Creatures.Length;
+                int focus = HudSkin.FocusIndex, count = Count;
                 Read((reading + step + count) % count, sound);
                 HudSkin.ResetFocus(focus);
             }

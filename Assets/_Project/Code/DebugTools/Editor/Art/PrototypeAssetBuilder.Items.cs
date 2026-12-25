@@ -451,7 +451,8 @@ namespace SomethingWaits.DebugTools.Editor
                 ("observador", BuildObserverPrefab()),
                 ("trepador", BuildClimberPrefab()),
                 ("residente", BuildResidentPrefab()),
-                ("cabrio", BuildGoatPrefab()));
+                ("cabrio", BuildGoatPrefab()),
+                (MatchSetup.ForestOnly, BuildSwinePrefab()));
             AssetDatabase.SaveAssets();
             Debug.Log("[PrototypeAssetBuilder] Contenedores de mallas y prefabs sincronizados (escenas intactas).");
         }
@@ -730,7 +731,7 @@ namespace SomethingWaits.DebugTools.Editor
             ItemDefinition I(string n) => AssetDatabase.LoadAssetAtPath<ItemDefinition>(AssetDatabase.GUIDToAssetPath(AssetDatabase.FindAssets("Item_" + n + " t:ItemDefinition")[0]));
             SetUpright(I("Bateria"), Vector3.up, new Vector3(0f, 0.076f, 0f), 180f, 0.50f, new Vector3(0.05f, 0.05f, 0.03f), new Vector3(-78f, 14f, 0f), new Vector3(16f, 0f, 0f));
             SetUpright(I("Fusible"), Vector3.up, new Vector3(0f, 0.150f, 0f), 0f, 0.50f, new Vector3(0.05f, 0.05f, 0.04f), new Vector3(-70f, 14f, 0f), new Vector3(24f, 0f, 0f));
-            SetUpright(I("Mono"), Vector3.up, new Vector3(0f, 0.060f, 0f), 30f, 0.85f, new Vector3(0.07f, 0.06f, 0.06f), new Vector3(-80f, 16f, 0f), new Vector3(0f, 0f, 30f));
+            SetUpright(I("Mono"), Vector3.up, new Vector3(0f, 0.060f, 0f), -25f, 0.85f, new Vector3(0.05f, 0.125f, 0.11f), new Vector3(-80f, 16f, 0f), new Vector3(0f, 0f, 30f));
             var up = new Vector3(-0.927f, 0f, 0.375f); // tumbada en el suelo y girada 22°
             SetUpright(I("Bengala"), up, new Vector3(0.061f, 0.024f, -0.024f), 0f, 0.92f, new Vector3(0.06f, 0.05f, 0.07f), new Vector3(-58f, 12f, 0f), new Vector3(-28f, 0f, 0f));
             SetUpright(I("Vial"), new Vector3(-0.93f, 0f, 0.365f), new Vector3(-0.076f, 0.020f, 0.025f), 0f, 0.85f, new Vector3(0.06f, 0.10f, 0.06f), new Vector3(-66f, 12f, 0f), Vector3.zero);

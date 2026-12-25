@@ -49,7 +49,7 @@ namespace SomethingWaits.UI
 
             float x = HudSkin.S(76f);
             float lineH = HudSkin.TS(32f);
-            Caption("MUESTRA VALIDADA · ASCENSOR EN MARCHA", t, 0.55f, EscapeCamera.CabinAt - 0.25f, x, h - band - lineH - HudSkin.S(26f), lineH);
+            Caption(MatchMaps.InForest ? "MUESTRAS REUNIDAS · TELEFÉRICO EN MARCHA" : "MUESTRA VALIDADA · ASCENSOR EN MARCHA", t, 0.55f, EscapeCamera.CabinAt - 0.25f, x, h - band - lineH - HudSkin.S(26f), lineH);
 
             int escaped = seq.EscapedCount;
             int total = Mathf.Max(escaped, seq.TotalPlayersAtEscape);

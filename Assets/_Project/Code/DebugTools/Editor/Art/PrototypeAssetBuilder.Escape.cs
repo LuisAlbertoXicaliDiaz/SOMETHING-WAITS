@@ -25,6 +25,7 @@ namespace SomethingWaits.DebugTools.Editor
             ClimberPrefabPath,
             ResidentPrefabPath,
             GoatPrefabPath,
+            SwinePrefabPath, // solo en el bosque
         };
 
         private static void BuildEscapeSet(GameObject missionGo)
@@ -37,22 +38,27 @@ namespace SomethingWaits.DebugTools.Editor
             // ---- Hueco, rellano y exterior (fijos) ----
             var m = new PropMesh();
             float top = EscapeShaft + 4.4f, bottom = -1.5f, h = top - bottom, cy = (top + bottom) * 0.5f;
-            m.Box(M.WallConcrete, new Vector3(0f, cy, 3.1f), new Vector3(4.3f, h, 0.12f), 0f);
+            // En el bosque no hay hueco: la cabina sube al aire por una torre de celosía. Solo queda de obra el foso y el frente del andén.
+            float side0 = forest ? 0.35f : top, front0 = forest ? 3.3f : top;
+            var landing = forest ? M.Boards : M.WallLab;
+            m.Box(M.WallConcrete, new Vector3(0f, (side0 + bottom) * 0.5f, 3.1f), new Vector3(4.3f, side0 - bottom, 0.12f), 0f);
             foreach (float s in new[] { -1f, 1f })
             {
-                m.Box(M.WallConcrete, new Vector3(s * 2.1f, cy, 1.45f), new Vector3(0.12f, h, 3.4f), 0f);
-                m.Box(M.WallConcrete, new Vector3(s * 1.58f, cy, -0.22f), new Vector3(1.16f, h, 0.12f), 0f);
+                m.Box(M.WallConcrete, new Vector3(s * 2.1f, (side0 + bottom) * 0.5f, 1.45f), new Vector3(0.12f, side0 - bottom, 3.4f), 0f);
+                m.Box(M.WallConcrete, new Vector3(s * 1.58f, (front0 + bottom) * 0.5f, -0.22f), new Vector3(1.16f, front0 - bottom, 0.12f), 0f);
                 m.Box(M.MetalGrey, new Vector3(s * 1.96f, cy, 1.4f), new Vector3(0.07f, h, 0.14f), 0.01f); // guías
                 m.Box(M.MetalYellow, new Vector3(s * 1.04f, 1.2f, -0.3f), new Vector3(0.1f, 2.4f, 0.08f), 0.01f); // marco abajo
                 m.Box(M.MetalYellow, new Vector3(s * 1.04f, EscapeShaft + 1.2f, -0.3f), new Vector3(0.1f, 2.4f, 0.08f), 0.01f); // marco arriba
             }
-            m.Box(M.WallConcrete, new Vector3(0f, (2.45f + EscapeShaft) * 0.5f, -0.22f), new Vector3(2.0f, EscapeShaft - 2.45f, 0.12f), 0f);
+            if (forest) m.Box(landing, new Vector3(0f, 2.9f, -0.22f), new Vector3(2.0f, 0.9f, 0.12f), 0f);
+            else m.Box(M.WallConcrete, new Vector3(0f, (2.45f + EscapeShaft) * 0.5f, -0.22f), new Vector3(2.0f, EscapeShaft - 2.45f, 0.12f), 0f);
             m.Box(M.WallConcrete, new Vector3(0f, bottom * 0.5f, -0.22f), new Vector3(2.2f, Mathf.Abs(bottom) + 0.1f, 0.12f), 0f); // muro del foso bajo el umbral
-            m.Box(M.WallConcrete, new Vector3(0f, (EscapeShaft + 2.45f + top) * 0.5f, -0.22f), new Vector3(2.0f, top - EscapeShaft - 2.45f, 0.12f), 0f);
+            if (!forest) m.Box(M.WallConcrete, new Vector3(0f, (EscapeShaft + 2.45f + top) * 0.5f, -0.22f), new Vector3(2.0f, top - EscapeShaft - 2.45f, 0.12f), 0f);
             m.Box(M.MetalYellow, new Vector3(0f, 2.45f, -0.3f), new Vector3(2.18f, 0.1f, 0.08f), 0.01f);
             m.Box(M.MetalYellow, new Vector3(0f, EscapeShaft + 2.45f, -0.3f), new Vector3(2.18f, 0.1f, 0.08f), 0.01f);
             m.Box(M.FloorConcrete, new Vector3(0f, bottom, 1.45f), new Vector3(4.3f, 0.12f, 3.4f), 0f);
             m.Box(M.WallConcrete, new Vector3(0f, top + 0.12f, 1.45f), new Vector3(4.7f, 0.25f, 3.9f), 0.02f);
+            if (forest) EscapeTower(m, t, bottom, top, random);
 
             // Vigas cada 2 m, cables verticales y lámparas emisivas cada 3 m a ambos lados para que se note la velocidad incluso en Baja.
             for (float y = 2f; y < top - 0.8f; y += 2f)
@@ -83,12 +89,12 @@ namespace SomethingWaits.DebugTools.Editor
             m.Box(M.Hazard, new Vector3(0f, 0.004f, -0.62f), new Vector3(2.2f, 0.01f, 0.32f), 0f);
             foreach (float s in new[] { -1f, 1f })
             {
-                m.Box(M.WallLab, new Vector3(s * 3.2f, 1.6f, -3.2f), new Vector3(0.14f, 3.3f, 6.2f), 0f);
+                m.Box(landing, new Vector3(s * 3.2f, 1.6f, -3.2f), new Vector3(0.14f, 3.3f, 6.2f), 0f);
                 // Paneles de cierre entre la pared del ascensor (x = ±2.1) y las paredes del rellano (x = ±3.2).
-                m.Box(M.WallLab, new Vector3(s * 2.68f, 1.6f, -0.22f), new Vector3(1.25f, 3.3f, 0.14f), 0f);
+                m.Box(landing, new Vector3(s * 2.68f, 1.6f, -0.22f), new Vector3(1.25f, 3.3f, 0.14f), 0f);
             }
-            m.Box(M.WallLab, new Vector3(0f, 1.6f, -6.25f), new Vector3(6.6f, 3.3f, 0.14f), 0f);
-            m.Box(M.Ceiling, new Vector3(0f, 3.2f, -3.2f), new Vector3(6.6f, 0.12f, 6.2f), 0f);
+            m.Box(landing, new Vector3(0f, 1.6f, -6.25f), new Vector3(6.6f, 3.3f, 0.14f), 0f);
+            m.Box(forest ? M.BoardsDark : M.Ceiling, new Vector3(0f, 3.2f, -3.2f), new Vector3(6.6f, 0.12f, 6.2f), 0f);
             m.Box(M.MetalDark, new Vector3(-1.6f, 1.25f, -0.3f), new Vector3(0.18f, 0.3f, 0.06f), 0.01f); // botonera
             m.Box(M.GlowRed, new Vector3(-1.6f, 1.25f, -0.34f), new Vector3(0.05f, 0.05f, 0.01f), 0f);
             m.Box(M.GlowRed, new Vector3(0f, 2.75f, -0.32f), new Vector3(0.5f, 0.1f, 0.04f), 0f);
@@ -130,8 +136,8 @@ namespace SomethingWaits.DebugTools.Editor
                 m.Box(M.MetalDark, new Vector3(x, EscapeShaft + 5.25f, z + 0.35f), new Vector3(0.35f, 0.16f, 0.9f), 0.02f);
                 m.Box(M.GlowAmber, new Vector3(x, EscapeShaft + 5.16f, z + 0.45f), new Vector3(0.26f, 0.02f, 0.6f), 0f);
             }
-            m.Box(M.MetalTeal, new Vector3(-9.5f, EscapeShaft + 1.3f, -3.5f), new Vector3(2.45f, 2.6f, 6.1f), 0.03f);
-            m.Box(M.MetalRed, new Vector3(-9.8f, EscapeShaft + 3.9f, -4.0f), new Vector3(2.45f, 2.6f, 6.1f), 0.03f);
+            if (!forest) m.Box(M.MetalTeal, new Vector3(-9.5f, EscapeShaft + 1.3f, -3.5f), new Vector3(2.45f, 2.6f, 6.1f), 0.03f);
+            if (!forest) m.Box(M.MetalRed, new Vector3(-9.8f, EscapeShaft + 3.9f, -4.0f), new Vector3(2.45f, 2.6f, 6.1f), 0.03f);
             foreach (var (x, z) in new[] { (5.4f, -3.2f), (6.2f, -4.6f), (5.0f, -5.2f) })
             {
                 m.Box(M.Cardboard, new Vector3(x, EscapeShaft + 0.08f, z), new Vector3(1.2f, 0.14f, 1.0f), 0.01f);
@@ -144,7 +150,7 @@ namespace SomethingWaits.DebugTools.Editor
             foreach (float y in new[] { 0.3f, 1.2f, 2.25f }) m.Box(M.MetalGrey, new Vector3(0f, EscapeShaft + y, -24f), new Vector3(44f, 0.04f, 0.04f), 0f);
             foreach (var (x, z, sx, sz) in new[] { (1.1f, -4.2f, 2.6f, 1.5f), (-2.6f, -7.0f, 1.8f, 1.1f), (3.0f, -8.8f, 3.2f, 1.6f), (-0.6f, -2.2f, 1.2f, 0.7f) })
                 m.Box(M.Water, new Vector3(x, EscapeShaft + 0.006f, z), new Vector3(sx, 0.008f, sz), 0f);
-            for (int i = 0; i < 22; i++)
+            for (int i = 0; i < 22 && !forest; i++)
             {
                 float x = -60f + i * 5.6f + (float)random.NextDouble() * 2f, z = 55f + (float)random.NextDouble() * 25f;
                 float bh = 8f + (float)random.NextDouble() * 22f, bw = 4f + (float)random.NextDouble() * 4f;
@@ -277,9 +283,10 @@ namespace SomethingWaits.DebugTools.Editor
             }
 
             // ---- Copias solo visuales de las 6 criaturas (sin cerebro, sin red, sin colliders) ----
-            var lungers = new Object[EscapeCreaturePrefabs.Length];
-            var watchers = new Object[EscapeCreaturePrefabs.Length];
-            for (int i = 0; i < EscapeCreaturePrefabs.Length; i++)
+            int kinds = MatchSetup.CountIn(forest ? MatchMap.Bosque : MatchMap.Laboratorio);
+            var lungers = new Object[kinds];
+            var watchers = new Object[kinds];
+            for (int i = 0; i < kinds; i++)
             {
                 string id = MatchSetup.Creatures[i].Id;
                 var l = CreatureModelFromPrefab(EscapeCreaturePrefabs[i], $"Criatura_Lanzandose_{id}", t, new Vector3(-1.85f, 0f, -4.2f), Quaternion.Euler(0f, 24f, 0f));
@@ -331,6 +338,56 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(camera, "finaleSilhouette", finaleSilGo.transform);
             SetFloat(camera, "shaftHeight", EscapeShaft);
             root.SetActive(false);
+        }
+
+        /// <summary>El bosque alrededor de la huida: torre de celosía, la peña a la que se agarra y pinos abajo y arriba.</summary>
+        private static void EscapeTower(PropMesh m, Transform set, float bottom, float top, System.Random random)
+        {
+            foreach (float sx in new[] { -1f, 1f })
+                foreach (float z in new[] { -0.22f, 3.1f })
+                    m.Box(M.MetalRust, new Vector3(sx * 2.12f, (3.3f + top) * 0.5f, z), new Vector3(0.16f, top - 3.3f, 0.16f), 0.01f);
+            void Bar(Vector3 a, Vector3 b) => m.Cylinder(M.MetalRust, a, b, 0.035f, 6);
+            for (float y = 0.5f; y < top - 3f; y += 3f)
+            {
+                bool even = Mathf.RoundToInt(y / 3f) % 2 == 0;
+                foreach (float sx in new[] { -1f, 1f })
+                    Bar(new Vector3(sx * 2.12f, y, even ? -0.1f : 3.1f), new Vector3(sx * 2.12f, y + 3f, even ? 3.1f : -0.1f));
+                Bar(new Vector3(even ? -2.12f : 2.12f, y, 3.12f), new Vector3(even ? 2.12f : -2.12f, y + 3f, 3.12f));
+            }
+            float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
+            // La peña, detrás: bloques torcidos hasta la cumbre.
+            for (int i = 0; i < 46; i++)
+            {
+                float y = -2f + i * 0.68f, w = R(5f, 10f);
+                m.Box(M.Rock, new Vector3(R(-9f, 9f), y, R(8.2f, 10.5f)), new Vector3(w, R(3.4f, 6f), R(4f, 6f)), 0.35f, Quaternion.Euler(R(-9f, 9f), R(-24f, 24f), R(-12f, 12f)));
+            }
+            for (int i = 0; i < 9; i++) Bar(new Vector3(-2.1f, 3f + i * 3.2f, 3.1f), new Vector3(-2.6f, 3.4f + i * 3.2f, 7.4f)); // anclajes
+            m.Box(M.ForestGround, new Vector3(0f, bottom - 0.4f, 0f), new Vector3(90f, 0.4f, 90f), 0f);
+
+            var pines = new GameObject("Pinos").transform;
+            pines.SetParent(set, false);
+            void Pine(float x, float y, float z, float scale)
+            {
+                var p = Grow(pines, escapePines[random.Next(escapePines.Length)], Vector3.zero, R(0f, 360f), scale, solid: false);
+                p.transform.localPosition = new Vector3(x, y, z);
+                p.isStatic = false;
+            }
+            // Abajo: las copas van quedando atrás según sube la cabina.
+            for (int i = 0; i < 34; i++)
+            {
+                float a = R(150f, 390f) * Mathf.Deg2Rad, d = R(6.5f, 26f);
+                float x = Mathf.Cos(a) * d, z = Mathf.Sin(a) * d;
+                if (z > 6f || Mathf.Abs(x) < 4.4f && z > -8.5f) continue;
+                Pine(x, bottom - 0.2f, z, R(0.9f, 1.45f));
+            }
+            // Arriba: detrás de la estación y a los lados del claro.
+            for (int i = 0; i < 40; i++)
+            {
+                float x = R(-34f, 34f), z = R(8f, 30f);
+                Pine(x, EscapeShaft - 0.2f, z, R(0.95f, 1.35f));
+            }
+            for (int i = 0; i < 26; i++)
+                Pine((i % 2 == 0 ? -1f : 1f) * R(12.5f, 27f), EscapeShaft - 0.2f, R(-26f, 6f), R(0.8f, 1.2f));
         }
 
         /// <summary>Copia solo visual del modelo real de cualquier criatura (prefab), sin cerebro, red ni colliders.</summary>

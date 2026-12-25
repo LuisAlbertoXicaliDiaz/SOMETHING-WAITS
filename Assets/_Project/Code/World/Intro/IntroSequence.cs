@@ -29,7 +29,10 @@ namespace SomethingWaits.World
         [SerializeField] private AudioSource audioSource;
 
         /// <summary>Tiempos (s) de las 4 marcas sonoras sincronizadas con Elapsed.</summary>
-        public static readonly float[] SoundCueTimes = { 0.10f, 3.30f, IntroCamera.GlimpseBolt + 0.05f, 23.9f };
+        public static float[] SoundCueTimes => MatchMaps.InForest ? forestCues : labCues;
+        private static readonly float[] labCues = { 0.10f, 3.30f, 20.90f, 23.9f };
+        /// <summary>Aullido lejano, la hoguera, una rama tras los árboles, la mirada, la carrera y la verja.</summary>
+        private static readonly float[] forestCues = { 1.2f, 4.75f, 12.9f, 22.0f, 22.7f, 23.9f };
 
         private readonly NetworkVariable<bool> playing = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> skipped = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -131,6 +134,7 @@ namespace SomethingWaits.World
 
         private void PlayCue(int index)
         {
+            if (MatchMaps.InForest) { PlayForestCue(index); return; }
             AudioClip clip = index switch
             {
                 0 => ProceduralSounds.PowerDown,
@@ -140,6 +144,20 @@ namespace SomethingWaits.World
                 _ => null,
             };
             float vol = index switch { 0 => 0.55f, 1 => 0.65f, 2 => 0.8f, 3 => 0.75f, _ => 0.5f };
+            if (clip != null) audioSource.PlayOneShot(clip, vol);
+        }
+
+        private void PlayForestCue(int index)
+        {
+            var (clip, vol) = index switch
+            {
+                0 => (SoundFiles.Get("lejos_3"), 0.5f),
+                1 => (SoundFiles.Get("bosque_hoguera_plano"), 0.6f),
+                2 => (SoundFiles.Get("bosque_rama_2"), 0.75f),
+                3 => (SoundFiles.Get("bosque_rama_1"), 1f), // pisa una rama y se queda quieta
+                4 => (SoundFiles.Get("golpe_mirada"), 0.6f),
+                _ => (ProceduralSounds.DoorSlide, 0.75f),
+            };
             if (clip != null) audioSource.PlayOneShot(clip, vol);
         }
 

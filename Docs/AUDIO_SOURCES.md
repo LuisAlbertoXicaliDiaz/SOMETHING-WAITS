@@ -115,3 +115,29 @@ Generados con código (numpy), sin grabaciones ni licencias de terceros.
 - `comedero_sirena`: sirena mecánica de tres llamadas con pienso cayendo (`Tools/audio/make_feed_siren.py`).
 - `comedero_comer`: bucle de mordiscos, crujidos y gruñido (`Tools/audio/make_feed_siren.py`).
 - `compuerta_suelta`: golpe de hierro, volante y aire (`Tools/audio/make_hatch_sound.py`).
+
+## Mapa del bosque (2026-12-24)
+
+Generados con código (`Tools/audio/make_forest_sounds.py`, numpy), sin grabaciones ni licencias de terceros.
+
+- `bosque_viento`: bucle de 24 s con viento, agujas de pino, cables de la antena y algún grillo.
+- `bosque_rama_1` a `bosque_rama_3`: chasquidos lejanos con eco. No son pistas ni estímulos.
+- `bosque_hoguera` (bucle de 14 s) y `bosque_hoguera_plano` (4,6 s, para la cinemática): soplo, siseo y chasquidos de la leña. No es un estímulo.
+- `bosque_paso_1` a `bosque_paso_6`: pasos sobre hojarasca, solo al aire libre.
+
+## El Carnicero, criatura del bosque (2026-12-24)
+
+La **voz** sale de grabaciones de cerdos reales (`Tools/audio/cerdo_audio.py`): gruñidos, resoplidos, chillidos, olfateo, resuello, hozar, llamadas a lo lejos, golpe y captura. Se bajan de tono, se superponen y se ensucian. Los **pasos y la cadena** son síntesis (`Tools/audio/make_swine_sounds.py`). Son de animal: no imitan voces.
+
+Grabaciones de Freesound, todas **CC0 1.0** (dominio público, no exige citar). Descargadas el 2026-12-24 con permiso del usuario, como vista previa en OGG de alta calidad; los originales están en `Descargas/Sonidos/Cerdo`, fuera del repositorio.
+
+| Autor | Números en freesound.org | Licencia comprobada |
+|---|---|---|
+| JarredGibb (paquete «Animal Farm») | 233110, 233111, 233114–233119, 233147–233149, 233152–233156, 233163, 233164, 233168–233171, 233178–233187 | En la página de 233110, 233147, 233155 y 233185; el resto, por el filtro CC0 de la búsqueda |
+| Jofae | 352698 | En su página |
+| mrmunk | 344972 | En su página |
+| Mastersoundboy2005 | 770339 | En su página |
+| BBlackERs | 579553 | En su página |
+| TheKingOfGeeks360 | 839526 | En su página |
+| TheGreenEyedGhost | 707788 | En su página |
+| goataamericannovel | 725919 | En su página |

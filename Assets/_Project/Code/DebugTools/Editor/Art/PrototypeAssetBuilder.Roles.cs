@@ -18,6 +18,8 @@ namespace SomethingWaits.DebugTools.Editor
                 settings.Supply = AssetDatabase.LoadAssetAtPath<ItemDefinition>("Assets/_Project/Data/Items/Item_Bateria.asset");
                 EditorUtility.SetDirty(settings);
             }
+            settings.Lantern = LanternPrefab();
+            EditorUtility.SetDirty(settings);
             if (!player.TryGetComponent(out PlayerRole role)) role = player.AddComponent<PlayerRole>();
             SetRef(role, "settings", settings);
         }
@@ -26,6 +28,7 @@ namespace SomethingWaits.DebugTools.Editor
         [MenuItem("SOMETHING WAITS/Prototipo/Poner los roles en el jugador")]
         public static void InstallRoles()
         {
+            LabMaterials.Build();
             var player = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
             try
             {

@@ -29,7 +29,7 @@ namespace SomethingWaits.World
         public static readonly Level DefaultEasy = new() { FirstDelay = 40f, SecondDelay = 0f, CreatureSpeed = 0.9f, HideoutFindChance = 0.15f, HideoutRepeatBonus = 0.1f, HideoutsPerSearch = 1 };
         public static readonly Level DefaultNormal = new() { FirstDelay = 20f, SecondDelay = 60f, CreatureSpeed = 1f, HideoutFindChance = 0.25f, HideoutRepeatBonus = 0.1f, HideoutsPerSearch = 1 };
         public static readonly Level DefaultHard = new() { FirstDelay = 10f, SecondDelay = 40f, CreatureSpeed = 1.1f, HideoutFindChance = 0.35f, HideoutRepeatBonus = 0.1f, HideoutsPerSearch = 2 };
-        /// <summary>Pesadilla: las seis, una cada pocos segundos, a la velocidad más alta.</summary>
+        /// <summary>Pesadilla: todas, una cada pocos segundos, a la velocidad más alta.</summary>
         public static readonly Level DefaultNightmare = new() { FirstDelay = 8f, SecondDelay = 10f, CreatureSpeed = 1.2f, HideoutFindChance = 0.5f, HideoutRepeatBonus = 0.1f, HideoutsPerSearch = 2 };
 
         public Level Easy = DefaultEasy;

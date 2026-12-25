@@ -1,0 +1,41 @@
+{
+  "sites": [
+    { "name": "Refugio",    "x0": 2.6,   "x1": 6.4,   "z0": -37.6, "z1": -34.4, "label": "" },
+    { "name": "Estacion",   "x0": -13,   "x1": 13,    "z0": -6,    "z1": 10,    "label": "ESTACIÓN" },
+    { "name": "Comedor",    "x0": -36,   "x1": -22,   "z0": -16,   "z1": -5,    "label": "COMEDOR" },
+    { "name": "Cabana1",    "x0": -41,   "x1": -35,   "z0": 4,     "z1": 9.5,   "label": "1" },
+    { "name": "Cabana2",    "x0": -39,   "x1": -33,   "z0": 16.5,  "z1": 22,    "label": "2" },
+    { "name": "Cabana3",    "x0": -26,   "x1": -20,   "z0": 17,    "z1": 22.5,  "label": "3" },
+    { "name": "CabanaGuarda", "x0": -41, "x1": -34,   "z0": 30,    "z1": 36,    "label": "GUARDA" },
+    { "name": "Embarcadero", "x0": -9,   "x1": -2,    "z0": 19.5,  "z1": 25.5,  "label": "BOTES" },
+    { "name": "Transmision", "x0": 24,   "x1": 32,    "z0": -3,    "z1": 3.5,   "label": "ANTENA" },
+    { "name": "Garaje",     "x0": 19,    "x1": 30,    "z0": -29,   "z1": -17,   "label": "" },
+    { "name": "Calderas",   "x0": 30,    "x1": 39,    "z0": -29,   "z1": -17,   "label": "GARAJE · CALDERAS" },
+    { "name": "Bunker",     "x0": 26,    "x1": 40,    "z0": 24,    "z1": 36,    "label": "BÚNKER" },
+    { "name": "Teleferico", "x0": -26,   "x1": -16,   "z0": 31,    "z1": 38,    "label": "TELEFÉRICO" }
+  ],
+  "paths": [
+    { "name": "Carretera", "width": 3.8, "slab": true,  "points": [0,-50, 0,-34, 2.2,-27, 1.6,-19, 0,-13, 0,-7.4] },
+    { "name": "Garaje",    "width": 3.4, "slab": true,  "points": [2,-24.5, 8,-26, 13,-25.4, 18.4,-25] },
+    { "name": "Comedor",   "width": 2.0, "slab": false, "points": [0,-9, -7,-10.4, -14,-9.4, -20.6,-10.5] },
+    { "name": "Cabanas_Sur", "width": 1.8, "slab": false, "points": [-20.4,-9, -21.5,-2, -25,5, -28.5,11] },
+    { "name": "Oeste",     "width": 1.8, "slab": false, "points": [-14.2,2.2, -19,3.6, -25,7, -28.5,11] },
+    { "name": "Trasera_Comedor", "width": 1.5, "slab": false, "points": [-37,-13.5, -41,-9, -41.4,-2, -38,2.6, -34.2,6.8, -28.5,11] },
+    { "name": "Cabana2",   "width": 1.6, "slab": false, "points": [-28.5,11, -33,13, -36,15.6] },
+    { "name": "Cabana3",   "width": 1.6, "slab": false, "points": [-28.5,11, -26,14, -23,16.2] },
+    { "name": "Norte",     "width": 1.8, "slab": false, "points": [-28.5,11, -29.6,18, -29.4,25, -25.5,28.4, -21,30] },
+    { "name": "Guarda",    "width": 1.5, "slab": false, "points": [-29.4,25, -32,28, -37.4,29.2] },
+    { "name": "Lago",      "width": 1.8, "slab": false, "points": [-1,11.2, -3,13.6, -5.5,18.6] },
+    { "name": "Orilla_Oeste", "width": 1.6, "slab": false, "points": [-4.4,15.8, -11,16.4, -14,21, -14.6,28, -15,34.5] },
+    { "name": "Orilla_Este", "width": 1.6, "slab": false, "points": [-3,13.6, 6,14.6, 14,16.4, 20,20.5, 24.6,29.5] },
+    { "name": "Antena",    "width": 1.8, "slab": false, "points": [14.2,2.2, 18,5, 22,8, 27,9.6] },
+    { "name": "Bunker_Sur", "width": 1.6, "slab": false, "points": [27,9.6, 30,14, 35.5,18.5, 36.4,23] },
+    { "name": "Bunker_Oeste", "width": 1.6, "slab": false, "points": [22,8, 19.6,14, 20,20.5] },
+    { "name": "Calderas",  "width": 1.6, "slab": false, "points": [14.2,2.2, 17.5,-4, 22,-10, 29,-13.6, 34.5,-15.8] },
+    { "name": "Campamento", "width": 1.6, "slab": false, "points": [1.8,-21, -7,-20.5, -15,-23.5, -24,-26.5, -33,-24.5, -38.5,-19, -41,-9] },
+    { "name": "Mantenimiento", "width": 1.5, "slab": false, "points": [34.5,-15.8, 37.4,-9, 36.6,-1, 35,5, 27,9.6] }
+  ],
+  "camp": { "cx": -24, "cz": -27, "r": 5.5 },
+  "lake": { "cx": 5, "cz": 38, "rx": 15.5, "rz": 14.5 },
+  "fence": { "x0": -45, "x1": 44, "z0": -34, "z1": 41.5 }
+}

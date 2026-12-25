@@ -47,6 +47,24 @@ namespace SomethingWaits.Tests.EditMode
             Assert.IsTrue(MatchSetup.Forbidden("residente", "trepador"), "Fuera de Pesadilla, D-14 sigue igual");
         }
 
+        /// <summary>El Carnicero es del bosque (usuario, 2026-12-24): en el laboratorio ni se elige ni sale en Pesadilla.</summary>
+        [Test]
+        public void TheButcherOnlyLivesInTheForest()
+        {
+            Assert.IsFalse(MatchSetup.Toggle(MatchSetup.ForestOnly));
+            MatchSetup.Map = MatchMap.Bosque;
+            Assert.IsTrue(MatchSetup.Toggle(MatchSetup.ForestOnly));
+            CollectionAssert.AreEqual(new[] { MatchSetup.ForestOnly }, MatchSetup.Resolve(1));
+            Assert.IsEmpty(MatchSetup.Resolve(1, MatchMap.Laboratorio));
+            MatchSetup.SetDifficulty(MatchDifficulty.Pesadilla);
+            Assert.AreEqual(7, MatchSetup.Resolve(1).Length);
+            Assert.AreEqual(6, MatchSetup.Resolve(1, MatchMap.Laboratorio).Length);
+            MatchSetup.SetDifficulty(MatchDifficulty.Normal);
+            MatchSetup.Toggle(MatchSetup.ForestOnly);
+            MatchSetup.Map = MatchMap.Laboratorio;
+            Assert.IsTrue(MatchSetup.IsRandom, "Al cambiar de mapa se quita la marca");
+        }
+
         [Test]
         public void EasyIsOnlyOne()
         {

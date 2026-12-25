@@ -642,7 +642,7 @@ namespace SomethingWaits.DebugTools.Editor
         /// <summary>Rejillas a ras de suelo por las que cabe la criatura. Devuelve el punto de delante de cada una.</summary>
         private static Vector3[] BuildVents()
         {
-            var places = new (Vector3 wall, Vector3 normal)[]
+            var places = forest ? ForestVents : new (Vector3 wall, Vector3 normal)[]
             {
                 (V(-5.85f, 0f, -20.3f), Vector3.right), (V(-1.85f, 0f, 5.4f), Vector3.right), (V(-5.6f, 0f, -5.85f), Vector3.forward), (V(10.35f, 0f, -13.85f), Vector3.forward),
                 (V(6.6f, 0f, 9.85f), Vector3.back), (V(-19.85f, 0f, -12.6f), Vector3.right), (V(-13.0f, 0f, -23.85f), Vector3.forward), (V(23.5f, 0f, -13.85f), Vector3.forward),

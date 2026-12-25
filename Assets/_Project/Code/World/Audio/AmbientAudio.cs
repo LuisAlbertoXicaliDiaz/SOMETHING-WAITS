@@ -10,10 +10,11 @@ namespace SomethingWaits.World
         [SerializeField] private Vector2 distantEverySeconds = new Vector2(16f, 38f);
         [SerializeField, Range(0f, 1f)] private float airVolume = 0.30f;
 
-        private const int FarSounds = 8;
+        private const int FarSounds = 8, Branches = 3;
         private AudioSource source, air, far;
         private float nextDistant, airLevel;
         private int lastFar = -1;
+        private bool forest;
 
         private void Start()
         {
@@ -23,10 +24,17 @@ namespace SomethingWaits.World
             source.loop = true;
             source.spatialBlend = 0f;
             source.ignoreListenerVolume = true; // el ambiente tiene su propio volumen (AudioMix)
+            forest = MatchMaps.InForest;
+            if (forest) // fuera no hay zumbido de edificio: viento
+            {
+                volume *= 0.35f;
+                airVolume *= 1.5f;
+                for (int i = 1; i <= Branches; i++) SoundFiles.Get("bosque_rama_" + i);
+            }
             source.volume = volume * AudioMix.AmbienceGain;
             source.Play();
             air = Extra();
-            air.clip = SoundFiles.Get("ambiente_fondo");
+            air.clip = SoundFiles.Get(forest ? "bosque_viento" : "ambiente_fondo");
             air.loop = true;
             air.volume = 0f;
             air.Play();
@@ -55,7 +63,13 @@ namespace SomethingWaits.World
             airLevel = Mathf.MoveTowards(airLevel, airVolume * 0.8f * quiet, quiet > 0f ? Time.deltaTime * 0.15f : 1f);
             air.volume = airLevel * gain;
             if (Time.time < nextDistant || quiet < 0.5f) return;
-            if (Random.value < 0.3f) source.PlayOneShot(ProceduralSounds.DistantClang, Random.Range(0.8f, 1.6f));
+            if (forest && Random.value < 0.6f)
+            {
+                far.panStereo = Random.Range(-0.9f, 0.9f);
+                far.pitch = Random.Range(0.85f, 1.15f);
+                far.PlayOneShot(SoundFiles.Get("bosque_rama_" + Random.Range(1, Branches + 1)), Random.Range(0.15f, 0.5f));
+            }
+            else if (!forest && Random.value < 0.3f) source.PlayOneShot(ProceduralSounds.DistantClang, Random.Range(0.8f, 1.6f));
             else
             {
                 // Nunca el mismo dos veces seguidas, y cada vez desde un lado.

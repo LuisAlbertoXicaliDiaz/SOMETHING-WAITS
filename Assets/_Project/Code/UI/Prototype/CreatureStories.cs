@@ -47,6 +47,10 @@ namespace SomethingWaits.UI
                 "Cuernos de animal, manos de persona. La placa de su jaula lleva nombre y apellido.",
                 "Lo compraron en una subasta, con otras once cabras, para las primeras pruebas. Las once murieron la misma noche, de rodillas y mirando hacia él.\n\n" +
                 "Cuando cambiaron la placa de su jaula, el cuidador reconoció el nombre: era el de su hermano, que había salido a buscar trabajo y nunca escribió. Pidió que lo dejaran a solas con él. Se lo concedieron."),
+            new("Expediente 08. Procedencia: Estación Forestal 02. El 07 no está en el archivador.",
+                "Una careta de cerdo que no lleva costuras por detrás. En la oreja tiene una chapa amarilla con un número que no es el suyo.",
+                "La Estación 02 tuvo cocinero durante cuatro años. Llegó con su propia careta y su propio delantal, y pidió dormir en la cámara fría. Nadie le vio nunca comer.\n\n" +
+                "Cuando cerraron, el inventario de la cámara no cuadraba: sobraba carne. Pesaron las piezas una a una y las juntaron sobre la mesa para ver qué faltaba. No faltaba nada. Por la mañana la mesa estaba vacía y el delantal, colgado en su sitio."),
         };
 
         public static int Count => All.Length;

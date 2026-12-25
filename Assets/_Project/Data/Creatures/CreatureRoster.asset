@@ -31,3 +31,6 @@ MonoBehaviour:
   - Id: cabrio
     Prefab: {fileID: 2848095894284705596, guid: 49ff3a5ef40df6040a01c45a04538d45, type: 3}
     Weight: 1
+  - Id: carnicero
+    Prefab: {fileID: 7804152795982653250, guid: 59e317dd8b3a77d40b0e5437233ca641, type: 3}
+    Weight: 2

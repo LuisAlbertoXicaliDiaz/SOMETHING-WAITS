@@ -29,6 +29,12 @@
 | El Cabrío y su hermano | Bioterio |
 | El susto de los tubos | Criogenia |
 
+## La 02, el bosque (2026-12-24)
+
+Provisional, como lo demás. La Estación Forestal 02 duró cuatro años. De ahí salieron **seis muestras del 07**, un frasco por zona, y nadie quiso llevárselas al cerrar. Son 24 notas: casi todas en `ForestLore` (`PrototypeAssetBuilder.ForestMission.cs`), y las de los dos arcones en `PrototypeAssetBuilder.ForestErrands.cs`. Qué es el 07 no se dice; las notas solo cuentan que los frascos golpean cuando hay alguien cerca.
+
+**Andrés Robles, el guardabosques** (personaje jugable, 61 años): cuidaba el monte treinta años antes de la instalación y siguió cuando cerró. Nunca trabajó para ella. Firmaba cinco relojes cada noche y encendía tres faroles junto al lago. En la tienda de la acampada, que ha quemado dos veces, hay una mochila con su nombre que nunca fue suya. Qué hay en el lago no se dice.
+
 ## Reglas de los textos
 
 - Nunca dicen dónde hay un objeto, qué criatura ha tocado ni cómo se comporta (D-07).

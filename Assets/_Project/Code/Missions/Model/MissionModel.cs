@@ -1,3 +1,5 @@
+using SomethingWaits.World;
+
 namespace SomethingWaits.Missions
 {
     /// <summary>Etapas de la misión del laboratorio. Conserva 0–9 para compatibilidad y añade 10–13 para el flujo variable.</summary>
@@ -24,6 +26,8 @@ namespace SomethingWaits.Missions
         LayoutError = 13,
         /// <summary>D-20: con la luz devuelta, hay que meter el vial en el escáner de Dirección antes de llamar al ascensor.</summary>
         ScanSample = 14,
+        /// <summary>Bosque: juntar las seis muestras del 07.</summary>
+        CollectSpecimens = 15,
     }
 
     /// <summary>Hechos del mundo que el host observa; de ellos se deduce la etapa.</summary>
@@ -49,6 +53,9 @@ namespace SomethingWaits.Missions
         public int RequiredGenerators;
         /// <summary>D-20: el laboratorio tiene escáner de muestras y aún no se ha analizado el vial.</summary>
         public bool SampleMissing;
+        /// <summary>Bosque: muestras del 07 que hay que juntar (0 = este mapa no va de eso) y las que ya tiene el equipo.</summary>
+        public int SpecimensRequired;
+        public int SpecimensFound;
     }
 
     /// <summary>
@@ -61,6 +68,7 @@ namespace SomethingWaits.Missions
         {
             if (f.LayoutFailed) return MissionStage.LayoutError;
             if (!f.Started) return MissionStage.Briefing;
+            if (f.SpecimensRequired > 0) return EvaluateSpecimens(f);
             if (f.UseVariableFlow) return EvaluateVariable(f);
 
             if (f.Escaped) return MissionStage.Completed;
@@ -69,6 +77,16 @@ namespace SomethingWaits.Missions
             if (f.Powered) return f.SystemsRestored ? MissionStage.ActivateExtraction : MissionStage.RestoreSystems;
             if (f.FuseInstalled) return MissionStage.StartGenerator;
             return f.FuseCarried ? MissionStage.DeliverFuse : MissionStage.FindFuse;
+        }
+
+        private static MissionStage EvaluateSpecimens(in MissionFacts f)
+        {
+            bool all = f.SpecimensFound >= f.SpecimensRequired;
+            if (f.Escaped && all && f.ExtractionActivated) return MissionStage.Completed;
+            if (f.EveryoneDowned) return MissionStage.Failed;
+            if (!all) return MissionStage.CollectSpecimens;
+            if (!f.ExtractionActivated) return MissionStage.ActivateExtraction;
+            return f.ElevatorOpen ? MissionStage.Gather : MissionStage.WaitForElevator;
         }
 
         private static MissionStage EvaluateVariable(in MissionFacts f)
@@ -107,11 +125,12 @@ namespace SomethingWaits.Missions
             MissionStage.DeliverFuse => "Coloca el fusible para habilitar los generadores",
             MissionStage.StartGenerator => "Arranca el generador",
             MissionStage.ActivateGenerators => "Activa los generadores para devolver la luz",
-            MissionStage.RestoreSystems => "Restablece los sistemas del laboratorio",
+            MissionStage.RestoreSystems => MatchMaps.InForest ? "Restablece los sistemas de la estación" : "Restablece los sistemas del laboratorio",
+            MissionStage.CollectSpecimens => "Reúne las muestras del 07",
             MissionStage.ScanSample => "Analiza el vial de muestra en el escáner de Dirección",
-            MissionStage.ActivateExtraction => "Llama al ascensor de extracción",
-            MissionStage.WaitForElevator => "Sobrevive mientras llega el ascensor",
-            MissionStage.Gather => $"Reuníos en el ascensor ({inside}/{connected})",
+            MissionStage.ActivateExtraction => $"Llama al {MatchMaps.Exit} de extracción",
+            MissionStage.WaitForElevator => $"Sobrevive mientras llega el {MatchMaps.Exit}",
+            MissionStage.Gather => $"Reuníos en el {MatchMaps.Exit} ({inside}/{connected})",
             MissionStage.Completed => "Extracción completada",
             MissionStage.Failed => "Nadie ha salido",
             MissionStage.LayoutError => "Error de distribución en el host: reinicia la partida",

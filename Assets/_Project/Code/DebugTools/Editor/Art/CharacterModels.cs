@@ -17,7 +17,7 @@ namespace SomethingWaits.DebugTools.Editor
     {
         public const string Folder = "Assets/_Project/Art/Characters";
 
-        [MenuItem("SOMETHING WAITS/Prototipo/Poner los seis personajes en el jugador")]
+        [MenuItem("SOMETHING WAITS/Prototipo/Poner los personajes en el jugador")]
         public static void Install()
         {
             var root = PrefabUtility.LoadPrefabContents(PrototypeAssetBuilder.PlayerPrefabPath);

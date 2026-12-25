@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -7,7 +8,7 @@ using UnityEngine.Rendering;
 namespace SomethingWaits.DebugTools.Editor
 {
     /// <summary>Materiales del laboratorio a partir de las texturas de Tools/generate-textures.py.</summary>
-    internal static class LabMaterials
+    internal static partial class LabMaterials
     {
         public const string TextureFolder = "Assets/_Project/Art/Textures/Lab";
         private const string Folder = "Assets/_Project/Art/Materials/Lab";
@@ -292,7 +293,8 @@ namespace SomethingWaits.DebugTools.Editor
 
         public static Texture2D Texture(string name)
         {
-            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TextureFolder}/{name}.png");
+            // Las que salen de fotos van en JPG: en PNG pesarían cuatro veces más.
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TextureFolder}/{name}.png") ?? AssetDatabase.LoadAssetAtPath<Texture2D>($"{TextureFolder}/{name}.jpg");
             if (tex == null) Debug.LogError($"[LabMaterials] Falta la textura {name}. Ejecuta: python Tools/generate-textures.py");
             return tex;
         }
@@ -439,14 +441,14 @@ namespace SomethingWaits.DebugTools.Editor
         private static void ConfigureTextures()
         {
             AssetDatabase.Refresh();
-            foreach (var file in Directory.GetFiles(TextureFolder, "*.png"))
+            foreach (var file in Directory.GetFiles(TextureFolder).Where(f => f.EndsWith(".png") || f.EndsWith(".jpg")))
             {
                 string path = file.Replace('\\', '/');
                 string name = Path.GetFileNameWithoutExtension(path);
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
                 bool normal = name.EndsWith("_normal"), mask = name.EndsWith("_mask");
-                bool foliage = name.StartsWith("plant_");
-                bool tiled = !foliage && !name.StartsWith("decal_") && (normal || mask || name.EndsWith("_color"));
+                bool chain = name.StartsWith("fence_"), foliage = name.StartsWith("plant_") || name.StartsWith("f_pine") || name.StartsWith("f_fern") || name.StartsWith("f_grass") || chain;
+                bool tiled = (!foliage || chain) && !name.StartsWith("decal_") && (normal || mask || name.EndsWith("_color"));
                 var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
                 var wrap = tiled ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
                 bool alphaTrans = name.StartsWith("icon_") || (name.StartsWith("decal_") && !normal) || (foliage && !normal && !mask);

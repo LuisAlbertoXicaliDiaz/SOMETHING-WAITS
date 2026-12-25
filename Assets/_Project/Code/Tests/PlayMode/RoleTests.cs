@@ -72,6 +72,24 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator TheRangerLeavesLanternsThatStayLit()
+        {
+            yield return Become(PlayerLook.Guardabosques);
+            int left = Me.UsesLeft;
+            Assert.Greater(left, 0);
+            Assert.IsTrue(Me.ServerUse(out string why), why);
+            yield return Frames(3);
+            Assert.AreEqual(left - 1, Me.UsesLeft);
+            Assert.AreEqual(1, Me.LanternCount);
+            Assert.Less(Vector3.Distance(Me.LanternAt(0), player.transform.position), 2.5f, "Queda a sus pies");
+            var lit = Object.FindObjectsByType<TrailLantern>();
+            Assert.AreEqual(1, lit.Length);
+            Assert.IsTrue(lit[0].GetComponentInChildren<Light>().enabled);
+            Assert.Less(Me.Traits.StepNoise, 1f, "Pisa con cuidado");
+            Assert.IsFalse(Me.ServerUse(out _), "Hay que esperar");
+        }
+
+        [UnityTest]
         public IEnumerator TheMedicHealsWounds()
         {
             yield return Become(PlayerLook.Medico);

@@ -177,14 +177,14 @@ namespace SomethingWaits.Creatures.Core
                 chosen.Add(roster.Find(ForcedId).Value.Id);
                 return chosen;
             }
-            foreach (var id in MatchSetup.Resolve(players))
+            foreach (var id in MatchSetup.Resolve(players, MatchMaps.Current))
                 if (roster.Find(id) is { } e) chosen.Add(e.Id);
             if (chosen.Count > 0) return chosen;
 
             int count = MatchSetup.RandomCount(MatchSetup.Difficulty, players);
             var rules = CreatureHistorySettings.Or(historySettings).ToRules();
             var history = PersistHistory ? CreatureHistoryStore.Load(maxEntries: rules.MaxHistoryEntries) : null;
-            var picked = roster.PickWithHistory(count, seed, history, rules);
+            var picked = roster.PickWithHistory(count, seed, history, rules, id => MatchSetup.LivesIn(id, MatchMaps.Current));
             for (int i = 0; i < picked.Length; i++)
                 if (roster.Find(picked[i]) is { } e) chosen.Add(e.Id);
 

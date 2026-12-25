@@ -13,6 +13,8 @@ namespace SomethingWaits.World
 
         [SerializeField] private string title = "";
         [SerializeField, TextArea(3, 12)] private string body = "";
+        [Tooltip("Mueble que la guarda: cerrado, no se puede leer. Opcional.")]
+        [SerializeField] private NetworkContainer inside;
         [Header("Plano de evacuación (opcional)")]
         [SerializeField] private Texture2D mapTexture;
         [SerializeField] private Vector2 mapMarkerUv = new Vector2(0.5f, 0.5f);
@@ -29,9 +31,13 @@ namespace SomethingWaits.World
         public Texture2D MapTexture => mapTexture;
         public Vector2 MapMarkerUv => mapMarkerUv;
 
+        public override bool IsAvailable => inside == null || inside.IsOpen;
+
         public override string GetPrompt() => IsMap
             ? (Open == this ? "Cerrar mapa" : "Ver mapa")
             : (Open == this ? "Dejar de leer" : "Leer");
+
+        protected override InteractionResult ServerCanInteract(ulong clientId) => IsAvailable ? InteractionResult.Ok : InteractionResult.Busy;
 
         protected override void ServerInteract(ulong clientId) => ToggleRpc(RpcTarget.Single(clientId, RpcTargetUse.Temp));
 

@@ -56,6 +56,19 @@ Identidad y firma sonora · stats por capa · perfiles de sensores · perfil de 
 - Propuesta: emboscada en caída que **derriba**, con aviso previo (polvo, goteo, chasquidos, sombra en la linterna) de duración superior a la latencia de red; no embosca dos veces seguidas al mismo jugador; el director concede cada emboscada; repliegue obligatorio tras atacar.
 - Requisito de arte: techos con detalle y siluetas legibles.
 
+### El Carnicero (solo en el bosque) — pedido por el usuario, comportamiento sin confirmar
+
+Criatura pedida el 2026-12-24. En el menú, «The Butcher». Lo que sigue lo propuso Claude y **está sin confirmar**.
+
+- Cuerpo enorme y cosido, mandil de cuero, cara de cerdo como una careta con las cuencas vacías y pelo negro largo.
+- **A cuatro patas** ronda y hoza, con el hocico en el suelo y arrastrando una cadena. Es lento (1,3 m/s).
+- **No distingue lo que está quieto y a oscuras.** Si le llega un olor se acerca, olfatea unos 4,5 s y se va. Moverse, hacer ruido o encender la linterna delante de él lo despierta.
+- **Se pone de pie** chillando durante 1,9 s y persigue a 4,1 m/s: más que andando (3,2) y menos que corriendo (5,2).
+- Levanta la pezuña 0,75 s antes de golpear. Después se marcha y deja margen para levantar al caído.
+- Escondites: como el Cabrío. Seguro solo si ve entrar a alguien o ve luz dentro.
+- Con un dardo se le doblan las patas y cae sobre la tripa; si estaba de pie, primero se viene abajo a cuatro patas.
+- Código en `Creatures/Swine/`; cuerpo en `ArtSource/Creatures/Rediseno/cerdo.py` y `cerdo_juego.py`.
+
 ## 5. Afinidad por mapa (propuesta, a validar)
 
 | | Hospital | Laboratorio | Estación forestal |

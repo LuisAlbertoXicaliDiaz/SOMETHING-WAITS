@@ -15,6 +15,7 @@ LOOKS = {
     "Explorador": dict(base="Hombre", long=0.194, glove=0.0018),
     "Comunicador": dict(base="Mujer", long=0.174, glove=0.0012, short=True, nails=(0, 158, 160)),
     "Logistica": dict(base="Hombre", long=0.192, glove=0.0013, short=True),
+    "Guardabosques": dict(base="Hombre", long=0.195, glove=0.0019),
 }
 unit = lambda a: a / np.linalg.norm(a)
 linear = lambda c: np.where(np.asarray(c) <= 0.04045, np.asarray(c) / 12.92, ((np.asarray(c) + 0.055) / 1.055) ** 2.4)

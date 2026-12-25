@@ -54,7 +54,7 @@ namespace SomethingWaits.UI
             if (f.Stage == MissionStage.WaitForElevator || f.Elevator == ElevatorState.Arriving)
             {
                 int s = Mathf.CeilToInt(f.ArrivalLeft);
-                string title = s > 0 ? $"EL ASCENSOR LLEGA EN {s / 60}:{s % 60:00}" : "EL ASCENSOR ESTÁ LLEGANDO";
+                string title = s > 0 ? $"EL {MatchMaps.ExitCaps} LLEGA EN {s / 60}:{s % 60:00}" : $"EL {MatchMaps.ExitCaps} ESTÁ LLEGANDO";
                 float progress = f.ArrivalTotal > 0f ? 1f - Mathf.Clamp01(f.ArrivalLeft / f.ArrivalTotal) : -1f;
                 return new ExtractionLines(title, "Aguanta cerca, pero el ruido de la maquinaria atrae a las criaturas", null, false, false, progress);
             }
@@ -62,7 +62,7 @@ namespace SomethingWaits.UI
             string alert = f.SinceReopened < ReopenNoticeSeconds ? "Alguien ha salido: las puertas se vuelven a abrir" : null;
             string count = $"Dentro {f.PlayersInside}/{f.PlayersTotal}";
             if (!f.Inside)
-                return new ExtractionLines("ENTRA EN EL ASCENSOR", $"{count}  ·  {Where(f.Distance, f.Bearing)}", alert, false, f.Elevator == ElevatorState.Closing || f.CloseIn >= 0f, -1f);
+                return new ExtractionLines($"ENTRA EN EL {MatchMaps.ExitCaps}", $"{count}  ·  {Where(f.Distance, f.Bearing)}", alert, false, f.Elevator == ElevatorState.Closing || f.CloseIn >= 0f, -1f);
 
             if (f.Elevator == ElevatorState.Closing)
                 return new ExtractionLines("ESTÁS DENTRO  ·  CERRANDO PUERTAS", "No salgas de la cabina", alert, true, false, -1f);

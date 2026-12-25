@@ -31,14 +31,26 @@ namespace SomethingWaits.UI
             int mins = totalSeconds / 60;
             int secs = totalSeconds % 60;
             string analyzer = string.IsNullOrEmpty(data.SampleAnalyzedBy) ? "Sin analizar" : data.SampleAnalyzedBy;
+            // En el bosque no hay escáner: cuenta cuántas se llevaron.
+            var hunt = MatchMaps.InForest ? LabMission.Instance : null;
+            var last = hunt != null
+                ? new IncidentReportRow("Muestras del 07 reunidas", $"{CountBits(hunt.SpecimenMask)} de {SpecimenHunt.Required}")
+                : new IncidentReportRow("Muestra 07 analizada por", analyzer);
             return new[]
             {
                 new IncidentReportRow("Duración de la incursión", $"{mins:00}:{secs:00}"),
                 new IncidentReportRow("Ruidos fuertes del equipo", data.LoudNoises.ToString()),
                 new IncidentReportRow("Derribos / Reanimaciones", $"{data.Downs} / {data.Revives}"),
                 new IncidentReportRow("Encuentros cercanos sin ser vistos (< 3 m)", data.UnseenCloseEncounters.ToString()),
-                new IncidentReportRow("Muestra 07 analizada por", analyzer),
+                last,
             };
+        }
+
+        private static int CountBits(int mask)
+        {
+            int n = 0;
+            for (; mask != 0; mask &= mask - 1) n++;
+            return n;
         }
 
         /// <summary>

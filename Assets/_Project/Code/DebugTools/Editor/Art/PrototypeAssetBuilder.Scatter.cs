@@ -53,6 +53,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         private static ScatterZone[] LabScatterZones()
         {
+            if (forest) return ForestZones();
             var t0Roles = MissionItemRole.RedKeycard | MissionItemRole.AnyTool | MissionItemRole.BoltCutter | MissionItemRole.Battery;
             var t1SecurityRoles = MissionItemRole.AnyTool | MissionItemRole.BlackKeycard | MissionItemRole.Credential | MissionItemRole.Battery;
             var t1ToolRoles = MissionItemRole.BlackKeycard | MissionItemRole.Credential | MissionItemRole.Battery;
@@ -108,7 +109,7 @@ namespace SomethingWaits.DebugTools.Editor
         }
 
         /// <summary>Partes de una zona que son otra sala con su propia puerta (D-20).</summary>
-        private static bool Carved(string zone, float x, float z) => zone switch
+        private static bool Carved(string zone, float x, float z) => !forest && zone switch
         {
             "Muelle" => x < 44f && z > 14f,
             "Entreplanta" => x < BoothX && z > BoothZ,
@@ -167,12 +168,12 @@ namespace SomethingWaits.DebugTools.Editor
             Object.DestroyImmediate(probes.gameObject);
             spots.AddRange(ContainerSpots(zones.ToDictionary(z => z.Name)));
 
-            var layoutConfig = GetOrCreate<MissionLayoutConfig>(MissionLayoutConfigPath);
+            var layoutConfig = GetOrCreate<MissionLayoutConfig>(forest ? ForestLayoutConfigPath : MissionLayoutConfigPath);
             EditorUtility.SetDirty(layoutConfig);
 
             var scatter = new GameObject("Reparto").AddComponent<ItemScatter>();
             SetArray(scatter, "items", items);
-            SetStrings(scatter, "favoredZones", "Muelle", "Bioterio", "Sotano"); // D-19: las alas grandes siempre tienen algo que encontrar
+            SetStrings(scatter, "favoredZones", forest ? new[] { "Comedor", "Calderas", "Embarcadero" } : new[] { "Muelle", "Bioterio", "Sotano" }); // D-19: las alas grandes siempre tienen algo que encontrar
             SetRef(scatter, "layoutConfig", layoutConfig);
             SetProperty(scatter, "spots", p =>
             {

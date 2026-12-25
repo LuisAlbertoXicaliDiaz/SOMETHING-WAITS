@@ -109,6 +109,8 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(new GameObject("TrailService").AddComponent<TrailService>(), "settings", GetOrCreate<TrailSettings>(TrailDataPath));
 
             var water = new GameObject("Agua").transform;
+            if (forest) BuildForestPuddles(water);
+            else {
             Puddle(water, "Charco_Pasillo", new Vector3(-0.35f, 0f, -11.4f), new Vector2(1.35f, 1.0f), 3);
             Puddle(water, "Charco_Laboratorio", new Vector3(-10.2f, 0f, 3.4f), new Vector2(1.2f, 1.6f), 7);
             Puddle(water, "Charco_Generador", new Vector3(5.2f, 0f, 5.2f), new Vector2(1.5f, 1.1f), 11);
@@ -121,6 +123,7 @@ namespace SomethingWaits.DebugTools.Editor
             Puddle(water, "Charco_Terapia", U(-14.4f, -20.9f), new Vector2(1.5f, 1.2f), 53);
             Puddle(water, "Charco_Celdas", U(-12.4f, -3.0f), new Vector2(1.4f, 0.9f), 59);
             Puddle(water, "Charco_Observacion", U(11.2f, 2.0f), new Vector2(1.3f, 1.1f), 43);
+            }
 
             var go = new GameObject("Criatura");
             var spawner = go.AddComponent<CreatureSpawner>();
@@ -129,9 +132,9 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(spawner, "roster", AssetDatabase.LoadAssetAtPath<CreatureRoster>(RosterPath)); // al crear la escena Unity descarga la copia en memoria
             SetRef(spawner, "trigger", entry);
             SetFloat(spawner, "delaySeconds", 25f);
-            SetArray(spawner, "spawnPoints", Points(go.transform, "Aparicion", new Vector3(-17.2f, 0f, -3.4f), new Vector3(13.0f, 0f, -11.6f), new Vector3(12.4f, 0f, 0.4f), new Vector3(27.6f, 0f, -11.6f), new Vector3(-15f, 0f, -11.4f), new Vector3(24.0f, 0f, 6.4f), U(16.0f, -18.5f), U(25.4f, -9.2f), U(12.0f, -8.0f), U(-10.0f, -15.8f), new Vector3(60f, 0f, 15f), new Vector3(39f, 0f, -20f)));
+            SetArray(spawner, "spawnPoints", forest ? Points(go.transform, "Aparicion", ForestSpawns) : Points(go.transform, "Aparicion", new Vector3(-17.2f, 0f, -3.4f), new Vector3(13.0f, 0f, -11.6f), new Vector3(12.4f, 0f, 0.4f), new Vector3(27.6f, 0f, -11.6f), new Vector3(-15f, 0f, -11.4f), new Vector3(24.0f, 0f, 6.4f), U(16.0f, -18.5f), U(25.4f, -9.2f), U(12.0f, -8.0f), U(-10.0f, -15.8f), new Vector3(60f, 0f, 15f), new Vector3(39f, 0f, -20f)));
             SetArray(spawner, "ducts", Points(go.transform, "Rejilla", vents));
-            SetArray(spawner, "territory", Points(go.transform, "Ronda",
+            SetArray(spawner, "territory", forest ? Points(go.transform, "Ronda", ForestTerritory()) : Points(go.transform, "Ronda",
                 new Vector3(0f, 0f, -18.6f), new Vector3(0f, 0f, -8f), new Vector3(0f, 0f, 1.5f), new Vector3(0f, 0f, 10.5f),
                 new Vector3(-5f, 0f, -2.6f), new Vector3(-15.6f, 0f, -2.6f), new Vector3(-9.8f, 0f, 7.6f), new Vector3(-16f, 0f, 3.2f), new Vector3(-16f, 0f, 8.0f),
                 new Vector3(5.6f, 0f, -5.4f), new Vector3(12.6f, 0f, -9.8f), new Vector3(6.4f, 0f, 2.2f), new Vector3(11.6f, 0f, 4.6f),
@@ -184,7 +187,8 @@ namespace SomethingWaits.DebugTools.Editor
                 o.carving = true;
                 o.carvingTimeToStationary = 0.2f;
             }
-            BakeLabNavigation();
+            if (forest) BakeForestNavigation();
+            else BakeLabNavigation();
         }
 
         private static Object[] Points(Transform parent, string name, params Vector3[] positions)

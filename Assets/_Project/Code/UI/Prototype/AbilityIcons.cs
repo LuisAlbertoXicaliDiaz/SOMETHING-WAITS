@@ -5,12 +5,12 @@ using UnityEngine;
 namespace SomethingWaits.UI
 {
     /// <summary>
-    /// Iconos de las seis habilidades y de sus datos (alcance, duración, espera, usos), con el mismo trazo que
+    /// Iconos de las habilidades y de sus datos (alcance, duración, espera, usos), con el mismo trazo que
     /// <see cref="ProceduralUiIcons"/>: blancos sobre transparente para teñirlos. Origen abajo a la izquierda, 128 × 128.
     /// </summary>
     internal static class AbilityIcons
     {
-        private static readonly Texture2D[] abilities = new Texture2D[6], facts = new Texture2D[4];
+        private static readonly Texture2D[] abilities = new Texture2D[PlayerAppearance.Count], facts = new Texture2D[4];
         private static Texture2D always, against, disc, hidden;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -31,6 +31,7 @@ namespace SomethingWaits.UI
                 PlayerLook.Investigador => Make("investigador", Tracks),
                 PlayerLook.Explorador => Make("explorador", QuietSteps),
                 PlayerLook.Comunicador => Make("comunicadora", Radio),
+                PlayerLook.Guardabosques => Make("guardabosques", Lantern),
                 _ => Make("logistica", Supplies),
             };
         }
@@ -146,6 +147,22 @@ namespace SomethingWaits.UI
             Path(p, 4.4f, V(50, 32), V(78, 32), V(78, 50), V(50, 50), V(50, 32));
             Line(p, V(64, 114), V(64, 78), 6f);
             Path(p, 6f, V(48, 92), V(64, 76), V(80, 92));
+        }
+
+        /// <summary>Farol de mano con la llama encendida.</summary>
+        private static void Lantern(Color[] p)
+        {
+            Arc(p, V(64, 88), 30f, 0f, 180f, 4.6f);
+            Path(p, 5f, V(44, 88), V(84, 88));
+            Path(p, 5f, V(46, 84), V(38, 58), V(46, 30));
+            Path(p, 5f, V(82, 84), V(90, 58), V(82, 30));
+            Path(p, 6f, V(36, 26), V(92, 26));
+            Path(p, 6f, V(42, 14), V(86, 14));
+            Path(p, 5f, V(64, 74), V(54, 54), V(58, 42), V(64, 39), V(70, 42), V(74, 54), V(64, 74));
+            Line(p, V(18, 58), V(8, 58), 4.4f);
+            Line(p, V(110, 58), V(120, 58), 4.4f);
+            Line(p, V(22, 32), V(13, 25), 4.4f);
+            Line(p, V(106, 32), V(115, 25), 4.4f);
         }
 
         // ---------------- Datos ----------------

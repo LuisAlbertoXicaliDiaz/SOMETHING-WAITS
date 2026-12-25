@@ -91,16 +91,7 @@ namespace SomethingWaits.DebugTools.Editor
             introAudio.spatialBlend = 0f;
             var introCamera = missionGo.AddComponent<IntroCamera>();
             SetRef(missionGo.AddComponent<IntroSequence>(), "audioSource", introAudio);
-            // D-20: lo que cruza el pasillo al final de la cinemática inicial.
-            var glimpse = CreatureModel("Intro_Criatura", missionGo.transform, IntroCamera.GlimpseStart, Quaternion.identity);
-            // Con su animación de patas: la calcula con lo que se mueve la raíz, igual que en partida pero sin agente.
-            var glimpseAnimator = glimpse.gameObject.AddComponent<SomethingWaits.Creatures.Tracker.TrackerAnimator>();
-            SetRef(glimpseAnimator, "root", glimpse);
-            SetArray(glimpseAnimator, "bones", System.Enum.GetNames(typeof(SomethingWaits.Creatures.Tracker.TrackerBone))
-                .Select(n => glimpse.GetComponentsInChildren<Transform>(true).First(t => t.name == n)).ToArray());
-            PointLight(glimpse, new Vector3(0f, 2.3f, 1.4f), new Color(1f, 0.62f, 0.5f), 2.4f, 5f).name = "Luz_Silueta";
-            glimpse.gameObject.SetActive(false);
-            SetRef(introCamera, "glimpse", glimpse);
+            BuildIntroGlimpse(missionGo, introCamera);
             missionGo.AddComponent<EscapeSequence>();
             BuildEscapeSet(missionGo); // D-20: cinemática final
 
@@ -230,6 +221,7 @@ namespace SomethingWaits.DebugTools.Editor
             "Muros_Muelle", "Pasillos_Muelle",
             "Muros_Bioterio", "Pasillos_Bioterio",
             "Muros_Sotano",
+            "Bosque_Muros_Estacion", "Bosque_Muros_Comedor", "Bosque_Muros_Garaje", "Bosque_Muros_Bunker", "Bosque_Muros_Cabanas", "Bosque_Muros_Norte",
         };
 
         /// <summary>
@@ -267,11 +259,12 @@ namespace SomethingWaits.DebugTools.Editor
 
         private static void SaveDecorativeBodyZones()
         {
-            var zones = AssetDatabase.LoadAssetAtPath<DecorativeBodyZones>(BodyZonesAssetPath);
+            string path = forest ? ForestBodyZonesPath : BodyZonesAssetPath;
+            var zones = AssetDatabase.LoadAssetAtPath<DecorativeBodyZones>(path);
             if (zones == null)
             {
                 zones = ScriptableObject.CreateInstance<DecorativeBodyZones>();
-                AssetDatabase.CreateAsset(zones, BodyZonesAssetPath);
+                AssetDatabase.CreateAsset(zones, path);
             }
             zones.SetBodies(HorrorProps.ReservedBodies);
             EditorUtility.SetDirty(zones);
@@ -1486,6 +1479,29 @@ namespace SomethingWaits.DebugTools.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        private static void BuildIntroGlimpse(GameObject missionGo, IntroCamera introCamera, bool forest = false)
+        {
+            // D-20: lo que cruza el pasillo al final de la cinemática inicial. En el bosque, el que vive allí.
+            if (forest)
+            {
+                var butcher = CreatureModelFromPrefab(SwinePrefabPath, "Intro_Criatura", missionGo.transform, IntroCamera.GlimpseStart, Quaternion.identity);
+                MakePuppet(SwinePrefabPath, butcher);
+                PointLight(butcher, new Vector3(0f, 2.2f, 1.8f), new Color(0.72f, 0.82f, 1f), 3.2f, 5f).name = "Luz_Silueta";
+                butcher.gameObject.SetActive(false);
+                SetRef(introCamera, "glimpse", butcher);
+                return;
+            }
+            var glimpse = CreatureModel("Intro_Criatura", missionGo.transform, IntroCamera.GlimpseStart, Quaternion.identity);
+            // Con su animación de patas: la calcula con lo que se mueve la raíz, igual que en partida pero sin agente.
+            var glimpseAnimator = glimpse.gameObject.AddComponent<SomethingWaits.Creatures.Tracker.TrackerAnimator>();
+            SetRef(glimpseAnimator, "root", glimpse);
+            SetArray(glimpseAnimator, "bones", System.Enum.GetNames(typeof(SomethingWaits.Creatures.Tracker.TrackerBone))
+                .Select(n => glimpse.GetComponentsInChildren<Transform>(true).First(t => t.name == n)).ToArray());
+            PointLight(glimpse, new Vector3(0f, 2.3f, 1.4f), new Color(1f, 0.62f, 0.5f), 2.4f, 5f).name = "Luz_Silueta";
+            glimpse.gameObject.SetActive(false);
+            SetRef(introCamera, "glimpse", glimpse);
+        }
+
         private static void BuildLabSession(GameObject playerPrefab)
         {
             var spawnRoot = new GameObject("SpawnPoints");
@@ -1494,7 +1510,7 @@ namespace SomethingWaits.DebugTools.Editor
             {
                 var p = new GameObject($"Spawn_{i + 1}").transform;
                 p.SetParent(spawnRoot.transform, false);
-                p.position = new Vector3(-1.5f + i % 3 * 1.5f, 0.05f, i < 3 ? -28.4f : -30.4f);
+                p.position = new Vector3(-1.5f + i % 3 * 1.5f, 0.05f, (i < 3 ? -28.4f : -30.4f) + (forest ? -10f : 0f));
                 points[i] = p;
             }
             var spawnSet = spawnRoot.AddComponent<SpawnPointSet>();
@@ -1502,6 +1518,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             var overview = new GameObject("OverviewCamera");
             overview.transform.SetPositionAndRotation(new Vector3(-1.2f, 1.65f, 16.2f), Quaternion.Euler(1f, -62f, 0f)); // contención: fondo del menú
+            if (forest) overview.transform.SetPositionAndRotation(new Vector3(-10.6f, 1.8f, 26.6f), Quaternion.Euler(-2f, 46f, 0f)); // la orilla del lago
             var cam = overview.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Color.black;

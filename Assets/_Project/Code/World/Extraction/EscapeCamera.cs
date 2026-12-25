@@ -184,6 +184,7 @@ namespace SomethingWaits.World
                 3 => "trepador_arrastre",
                 4 => "residente_respiracion",
                 5 => "cabrio_resoplido_1",
+                6 => "cerdo_resoplido_1",
                 _ => "rastreador_respiracion",
             };
             return SoundFiles.Get(clipName) ?? ProceduralSounds.DistantClang;
@@ -453,7 +454,7 @@ namespace SomethingWaits.World
         private static bool SeenFromInside(float t) => t >= ClawFrom - 0.12f && t < ClawTo + 0.03f;
 
         /// <summary>A qué distancia de las puertas se planta cada una (orden de MatchSetup.Creatures): unas llevan la cabeza muy por delante.</summary>
-        private static readonly float[] StandOff = { 1.12f, 0.85f, 0.80f, 1.15f, 0.95f, 0.95f };
+        private static readonly float[] StandOff = { 1.12f, 0.85f, 0.80f, 1.15f, 0.95f, 0.95f, 1.05f };
 
         /// <summary>Corre hacia las puertas, mete el brazo por la rendija, las hojas se lo sacan y las golpea con las dos manos.</summary>
         private void AnimateLunger(float t)

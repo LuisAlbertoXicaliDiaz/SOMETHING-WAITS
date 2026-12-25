@@ -7,7 +7,7 @@ using UnityEngine;
 namespace SomethingWaits.Roles
 {
     /// <summary>
-    /// Los seis roles: ventajas, límites y habilidad de cada uno (Docs/design/ROLES.md).
+    /// Los siete roles: ventajas, límites y habilidad de cada uno (Docs/design/ROLES.md).
     /// Valores de PROTOTIPO, pendientes de que el usuario los pruebe. Ningún rol es necesario para terminar la partida.
     /// </summary>
     [CreateAssetMenu(menuName = "SOMETHING WAITS/Ajustes de roles", fileName = "RoleSettings")]
@@ -77,6 +77,10 @@ namespace SomethingWaits.Roles
         [Tooltip("Velocidad con todos los huecos llenos.")]
         [Range(0.5f, 1f)] public float LoadedSpeed = 0.92f;
 
+        [Header("Guardabosques · farol de sendero")]
+        [Tooltip("El farol encendido que deja en el suelo. Solo aspecto: cada equipo pone el suyo.")]
+        public GameObject Lantern;
+
         public Role Of(PlayerLook look) => Roles != null && (int)look < Roles.Length ? Roles[(int)look] : new Role { Traits = RoleTraits.Neutral };
 
         private static Role[] Defaults()
@@ -87,6 +91,7 @@ namespace SomethingWaits.Roles
             {
                 Make("Técnico", 90f), Make("Médica", 60f, uses: 2), Make("Investigador", 30f),
                 Make("Explorador", 50f, batteries: -1), Make("Comunicadora", 45f), Make("Logística", 60f, uses: 2, batteries: 1),
+                Make("Guardabosques", 25f, uses: 4),
             };
             all[0].Traits.GeneratorTime = 0.5f;
             all[0].Traits.GeneratorNoise = 0.6f;
@@ -94,6 +99,8 @@ namespace SomethingWaits.Roles
             all[1].Traits.ReviveTime = 0.6f;
             all[1].Traits.StaminaDrain = 1.2f;
             all[3].Traits.StaminaRecovery = 1.6f;
+            all[6].Traits.StepNoise = 0.8f;
+            all[6].Traits.StaminaDrain = 1.15f;
             return all;
         }
     }

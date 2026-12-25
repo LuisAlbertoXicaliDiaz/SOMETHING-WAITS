@@ -31,4 +31,6 @@ Rediseño de las seis aprobado por el usuario el 2026-12-23. Cambian cuerpo, tex
 |---|---|---|---|---|---|
 | 33.963 | 61.840 | 49.390 | 44.341 | 61.394 | 76.562 |
 
+El Carnicero (bosque, 2026-12-24) no sale de un cuerpo esculpido en Unity: `cerdo.py` lo modela y `cerdo_juego.py` le pone esqueleto propio (65 huesos, con pelo, baba, cadena y mandil que cuelgan) y lo hornea en `salida/Swine.*`. Lo monta `PrototypeAssetBuilder.BuildSwineOnly`. 86.686 triángulos. La quijada baja y sale hacia delante al abrirse (`SwineAnimator.OpenJaw`): solo girando se metería en el cuello. Las cuencas y la nariz llevan un fondo negro: sin globos oculares, como la máscara de referencia.
+
 Los FPS en partida están sin medir.

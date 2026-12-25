@@ -26,7 +26,7 @@ namespace SomethingWaits.World
         private MaterialPropertyBlock block;
         private AudioSource buzz, crackle;
         private float lastLevel = 1f, nextSpark, nextDistCheck;
-        private bool wasCut, isFar, buzzStopped;
+        private bool wasCut, isFar, buzzStopped, painted, wasOn;
 
         private void Awake()
         {
@@ -82,7 +82,10 @@ namespace SomethingWaits.World
                 }
             }
 
-            if (isFar && !Dread.IsCut(cachedPos)) return;
+            // De lejos no hace falta que tiemble, pero sí que el tubo se vea encendido o apagado como está su luz.
+            if (isFar && painted && target.enabled == wasOn && !Dread.IsCut(cachedPos)) return;
+            painted = true;
+            wasOn = target.enabled;
 
             float level;
             if (AccessibilityPreferences.ReduceFlicker)

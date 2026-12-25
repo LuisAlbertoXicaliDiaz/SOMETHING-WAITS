@@ -11,7 +11,7 @@ namespace SomethingWaits.Roles
     {
         private static readonly string[] Abilities =
         {
-            "Recarga de emergencia", "Primeros auxilios", "Analizar rastros", "Pasos callados", "Llamada de posición", "Suministros",
+            "Recarga de emergencia", "Primeros auxilios", "Analizar rastros", "Pasos callados", "Llamada de posición", "Suministros", "Farol de sendero",
         };
 
         public static string Ability(PlayerLook look) => Abilities[Mathf.Clamp((int)look, 0, Abilities.Length - 1)];
@@ -24,6 +24,7 @@ namespace SomethingWaits.Roles
             PlayerLook.Investigador => "Ilumina en el suelo las huellas recientes y ves hacia dónde fue. Con dos pruebas de sitios distintos sabes qué criatura es.",
             PlayerLook.Explorador => "Tus pasos casi no se oyen, ni corriendo.",
             PlayerLook.Comunicador => "Todo el equipo ve la silueta de cada compañero a través de las paredes.",
+            PlayerLook.Guardabosques => "Dejas en el suelo un farol encendido. Alumbra toda la partida y el equipo lo distingue desde lejos.",
             _ => "Dejas en el suelo una batería para quien la necesite.",
         };
 
@@ -34,6 +35,7 @@ namespace SomethingWaits.Roles
             PlayerLook.Investigador => "notas si algo acaba de pasar por donde pisas.",
             PlayerLook.Explorador => "recuperas el aliento mucho antes.",
             PlayerLook.Comunicador => $"sabes dónde están los compañeros a menos de {s.SenseTeamRadius:0} m.",
+            PlayerLook.Guardabosques => "pisas con cuidado: tus pasos se oyen menos.",
             _ => "bajas con una batería de más.",
         };
 
@@ -44,6 +46,7 @@ namespace SomethingWaits.Roles
             PlayerLook.Investigador => "tu aparato hace ruido al analizar.",
             PlayerLook.Explorador => "bajas sin batería de repuesto.",
             PlayerLook.Comunicador => "la radio gasta batería de tu linterna.",
+            PlayerLook.Guardabosques => "los años pesan: correr te cansa antes.",
             _ => "con todos los huecos llenos vas más despacio.",
         };
 
@@ -76,6 +79,7 @@ namespace SomethingWaits.Roles
             PlayerLook.Investigador => "Ilumina en el suelo las huellas recientes: se ve por dónde pasó algo y hacia dónde iba. Con dos pruebas de sitios distintos sabe qué criatura es.",
             PlayerLook.Explorador => $"Durante {s.QuietSeconds:0} s sus pasos casi no se oyen, ni corriendo.",
             PlayerLook.Comunicador => $"Durante {s.CallSeconds:0} s todo el equipo ve la silueta de cada compañero a través de las paredes.",
+            PlayerLook.Guardabosques => $"Deja en el suelo un farol encendido que alumbra toda la partida y que el equipo distingue desde lejos. {s.Of(look).Uses} por partida.",
             _ => $"Deja en el suelo una batería para quien la necesite. {s.Of(look).Uses} por partida.",
         };
 
@@ -89,6 +93,7 @@ namespace SomethingWaits.Roles
                 PlayerLook.Investigador => "Nota si algo acaba de pasar por donde pisa.",
                 PlayerLook.Explorador => "Recupera el aliento mucho antes.",
                 PlayerLook.Comunicador => $"Siempre sabe dónde están los compañeros a menos de {s.SenseTeamRadius:0} m.",
+                PlayerLook.Guardabosques => "Pisa con cuidado: sus pasos se oyen menos.",
                 _ => "Baja con una batería de más.",
             };
         }
@@ -100,6 +105,7 @@ namespace SomethingWaits.Roles
             PlayerLook.Investigador => "Su aparato hace ruido al analizar.",
             PlayerLook.Explorador => "Viaja ligero: baja sin batería de repuesto.",
             PlayerLook.Comunicador => "La radio gasta batería de su linterna.",
+            PlayerLook.Guardabosques => "Los años pesan: correr lo cansa antes.",
             _ => "Con todos los huecos llenos va más despacio.",
         };
     }

@@ -16,7 +16,8 @@
 | **Médica** (Elena) | Primeros auxilios: cura una herida (una caída más de aguante) suya o de alguien a menos de 4 m, 2 por partida. Si hay un caído a menos de 14 m, evita que se desangre durante 30 s, sin gastar usos | 60 s | Ve quién está herido cerca de ella y reanima un 40 % más rápido | Correr la cansa un 20 % antes |
 | **Investigador** (Héctor) | Ilumina en el suelo las huellas a menos de 16 m durante 14 s; a menos de 6 m, además, dice hace cuánto pasó algo y hacia dónde iba. Con dos pruebas a 12 m o más una de otra, dice a todo el equipo qué criatura es | 30 s | Nota si algo ha pasado por donde pisa hace menos de 20 s | El aparato hace ruido |
 | **Explorador** (Damián) | Pasos callados: 10 s con el 15 % del ruido, también corriendo | 50 s | Recupera el aliento un 60 % más rápido | Baja sin batería de repuesto |
-| **Comunicadora** (Valeria) | Llamada de posición: 12 s en los que todo el equipo ve la silueta de cada uno a través de las paredes. A solas: a cuántos metros está el generador parado más cercano | 45 s | Siempre ve a los compañeros a menos de 25 m | Gasta un 8 % de su linterna |
+| **Comunicadora** (Valeria) | Llamada de posición: 12 s en los que todo el equipo ve la silueta de cada uno a través de las paredes. A solas: a cuántos metros está el generador parado más cercano (en el bosque, la muestra del 07 más cercana) | 45 s | Siempre ve a los compañeros a menos de 25 m | Gasta un 8 % de su linterna |
+| **Guardabosques** (Andrés), *cifras de Claude, sin confirmar* | Farol de sendero: deja un farol encendido en el suelo, 4 por partida. No se apaga y se ve de lejos | 25 s | Sus pasos hacen un 20 % menos de ruido | Se cansa un 15 % antes |
 | **Logística** (Mateo) | Suministros: deja una batería en el suelo, 2 por partida | 60 s | Baja con una batería de más | Con los huecos llenos va un 8 % más despacio |
 
 La historia de cada personaje («Leer historia», en la sala previa) está en `CharacterStories.cs`. Textos provisionales.

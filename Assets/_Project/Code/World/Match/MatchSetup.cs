@@ -7,7 +7,7 @@ namespace SomethingWaits.World
     public enum MatchDifficulty : byte
     {
         Facil = 0, Normal = 1, Dificil = 2,
-        /// <summary>Las seis criaturas a la vez, a máxima dificultad. Excepción a D-06 y D-14 aprobada por el usuario (2026-12-15).</summary>
+        /// <summary>Todas las criaturas del mapa a la vez, a máxima dificultad. Excepción a D-06 y D-14 aprobada por el usuario (2026-12-15).</summary>
         Pesadilla = 3,
     }
 
@@ -26,7 +26,13 @@ namespace SomethingWaits.World
         {
             ("rastreador", "The Stalker"), ("huesped", "The Guest"), ("observador", "The Watcher"),
             ("trepador", "The Crawler"), ("residente", "The Dweller"), ("cabrio", "The Ram"),
+            (ForestOnly, "The Butcher"),
         };
+
+        /// <summary>El Carnicero solo vive en el bosque (usuario, 2026-12-24: «otra criatura para este bosque»). Es siempre la última de la lista.</summary>
+        public const string ForestOnly = "carnicero";
+        public static bool LivesIn(string id, MatchMap map) => map == MatchMap.Bosque || !Same(id, ForestOnly);
+        public static int CountIn(MatchMap map) => map == MatchMap.Bosque ? Creatures.Length : Creatures.Length - 1;
 
         public static string CreatureName(string id)
         {
@@ -37,6 +43,17 @@ namespace SomethingWaits.World
         private static readonly List<string> chosen = new();
 
         public static MatchDifficulty Difficulty { get; set; } = MatchDifficulty.Normal;
+        /// <summary>Dónde se juega. Solo lo usa quien crea la partida.</summary>
+        public static MatchMap Map
+        {
+            get => map;
+            set
+            {
+                map = value;
+                chosen.RemoveAll(c => !LivesIn(c, value));
+            }
+        }
+        private static MatchMap map = MatchMap.Laboratorio;
         /// <summary>Las elegidas, en el orden en que se eligieron. Vacío = al azar.</summary>
         public static IReadOnlyList<string> Chosen => chosen;
         public static bool IsRandom => chosen.Count == 0;
@@ -46,6 +63,7 @@ namespace SomethingWaits.World
         {
             chosen.Clear();
             Difficulty = MatchDifficulty.Normal;
+            Map = MatchMap.Laboratorio;
         }
 
         /// <summary>Cuántas pueden ir a la vez con esta dificultad y este número de jugadores (D-06).</summary>
@@ -86,7 +104,7 @@ namespace SomethingWaits.World
                 chosen.RemoveAt(at);
                 return true;
             }
-            if (IsNightmare || WhyNot(id) != null) return false;
+            if (IsNightmare || !LivesIn(id, Map) || WhyNot(id) != null) return false;
             int room = Difficulty == MatchDifficulty.Facil ? 1 : MaxCreatures;
             while (chosen.Count >= room) chosen.RemoveAt(0);
             chosen.Add(id);
@@ -107,17 +125,19 @@ namespace SomethingWaits.World
         /// <summary>
         /// Las que salen de verdad: las elegidas, recortadas según los jugadores conectados, o vacío si es al azar.
         /// </summary>
-        public static string[] Resolve(int players)
+        /// <param name="where">Mapa en el que se juega; sin él, el elegido en el menú.</param>
+        public static string[] Resolve(int players, MatchMap? where = null)
         {
+            var place = where ?? Map;
             int max = MaxFor(Difficulty, players);
             var result = new List<string>();
             if (IsNightmare)
             {
-                foreach (var (id, _) in Creatures) result.Add(id);
+                foreach (var (id, _) in Creatures) if (LivesIn(id, place)) result.Add(id);
                 return result.ToArray();
             }
             foreach (var c in chosen)
-                if (result.Count < max && !result.Exists(r => Forbidden(r, c))) result.Add(c);
+                if (result.Count < max && LivesIn(c, place) && !result.Exists(r => Forbidden(r, c))) result.Add(c);
             return result.ToArray();
         }
 

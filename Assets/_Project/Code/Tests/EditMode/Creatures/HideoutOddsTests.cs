@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using SomethingWaits.Creatures.Core;
 using SomethingWaits.Creatures.Goat;
+using SomethingWaits.Creatures.Swine;
 using SomethingWaits.Creatures.Guest;
 using SomethingWaits.Creatures.Tracker;
 using SomethingWaits.World;
@@ -16,7 +17,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         private static readonly Vector3[] Rooms = { new(0, 0, 0), new(12, 0, 0), new(0, 0, 25) };
         private static readonly Vector3 Spot = new(0, 0, 7);
 
-        private enum Kind { Guest, Goat, Tracker }
+        private enum Kind { Guest, Goat, Tracker, Swine }
 
         private static MatchDifficultySettings.Level Level(MatchDifficulty difficulty) => MatchDifficultySettings.Default(difficulty);
 
@@ -26,6 +27,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             return kind switch
             {
                 Kind.Guest => new GuestBrain((GuestDefinition)d, habitat, seed),
+                Kind.Swine => new SwineBrain((SwineDefinition)d, habitat, seed),
                 Kind.Goat => new GoatBrain((GoatDefinition)d, habitat, seed),
                 _ => new TrackerBrain((TrackerDefinition)d, habitat, seed),
             };
@@ -34,6 +36,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         private static CreatureDefinition Definition(Kind kind) => kind switch
         {
             Kind.Guest => ScriptableObject.CreateInstance<GuestDefinition>(),
+            Kind.Swine => ScriptableObject.CreateInstance<SwineDefinition>(),
             Kind.Goat => ScriptableObject.CreateInstance<GoatDefinition>(),
             _ => ScriptableObject.CreateInstance<TrackerDefinition>(),
         };
@@ -96,7 +99,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
 
         [Test]
         public void WithAClueTheyFindSometimesButNeverAlways(
-            [Values("Guest", "Goat", "Tracker")] string who,
+            [Values("Guest", "Goat", "Tracker", "Swine")] string who,
             [Values(MatchDifficulty.Facil, MatchDifficulty.Normal, MatchDifficulty.Dificil, MatchDifficulty.Pesadilla)] MatchDifficulty difficulty)
         {
             var kind = (Kind)System.Enum.Parse(typeof(Kind), who);
@@ -106,7 +109,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         }
 
         [Test]
-        public void RepeatingAHideoutAddsABitButIsNeverSure([Values("Guest", "Goat", "Tracker")] string who)
+        public void RepeatingAHideoutAddsABitButIsNeverSure([Values("Guest", "Goat", "Tracker", "Swine")] string who)
         {
             var kind = (Kind)System.Enum.Parse(typeof(Kind), who);
             Assert.AreEqual(0.35f, Rate(kind, MatchDifficulty.Normal, repeated: true), Tolerance);
@@ -114,14 +117,14 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         }
 
         [Test]
-        public void LightInsideAlwaysGivesAway([Values("Guest", "Goat", "Tracker")] string who)
+        public void LightInsideAlwaysGivesAway([Values("Guest", "Goat", "Tracker", "Swine")] string who)
         {
             var kind = (Kind)System.Enum.Parse(typeof(Kind), who);
             Assert.AreEqual(1f, Rate(kind, MatchDifficulty.Facil, light: true));
         }
 
         [Test]
-        public void WithoutAnyClueTheyNeverFind([Values("Guest", "Goat")] string who)
+        public void WithoutAnyClueTheyNeverFind([Values("Guest", "Goat", "Swine")] string who)
         {
             var kind = (Kind)System.Enum.Parse(typeof(Kind), who);
             Assert.Zero(Rate(kind, MatchDifficulty.Pesadilla, clue: false));

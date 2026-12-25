@@ -16,6 +16,7 @@ namespace SomethingWaits.DebugTools.Editor
         [MenuItem(Root + "El Trepador")] private static void Climber() => Set("trepador");
         [MenuItem(Root + "El Residente")] private static void Resident() => Set("residente");
         [MenuItem(Root + "El Cabrío")] private static void Goat() => Set("cabrio");
+        [MenuItem(Root + "El Carnicero (bosque)")] private static void Swine() => Set("carnicero");
 
         [MenuItem(Root + "Al azar", true)] private static bool AnyOn() => Check("Al azar", string.Empty);
         [MenuItem(Root + "Rastreador", true)] private static bool TrackerOn() => Check("Rastreador", "rastreador");
@@ -24,6 +25,7 @@ namespace SomethingWaits.DebugTools.Editor
         [MenuItem(Root + "El Trepador", true)] private static bool ClimberOn() => Check("El Trepador", "trepador");
         [MenuItem(Root + "El Residente", true)] private static bool ResidentOn() => Check("El Residente", "residente");
         [MenuItem(Root + "El Cabrío", true)] private static bool GoatOn() => Check("El Cabrío", "cabrio");
+        [MenuItem(Root + "El Carnicero (bosque)", true)] private static bool SwineOn() => Check("El Carnicero (bosque)", "carnicero");
 
         private static void Set(string id) => EditorPrefs.SetString(Key, id);
 

@@ -17,7 +17,7 @@ namespace SomethingWaits.UI
         /// <summary>Colocación en pantalla, separada del dibujo para poder probarla.</summary>
         public readonly struct Layout
         {
-            public const int Columns = 3, Rows = 2;
+            public const int Columns = 4, Rows = 2;
             public readonly Rect Title, Help, NameLabel, NameField, Status, Main, Leave, Sheet, Heading, Grid;
             public readonly Vector2 Photo, Cell;
             /// <summary>Alto de los dos letreros de cada ficha juntos: el jugador, encima de la foto; el personaje, debajo.</summary>
@@ -51,8 +51,15 @@ namespace SomethingWaits.UI
                 lift = NameHeight * 0.5f + Photo.x * 0.035f + 7f * scale;
             }
 
+            /// <summary>Borde izquierdo de la casilla. La última fila, si no está llena, va centrada.</summary>
+            public float CellX(int i)
+            {
+                int inRow = Mathf.Min(Columns, PlayerAppearance.Count - i / Columns * Columns);
+                return Grid.x + (i % Columns + (inRow > 0 ? (Columns - inRow) * 0.5f : 0f)) * Cell.x;
+            }
+
             public Rect PhotoAt(int i) => new Rect(
-                Mathf.Round(Grid.x + (i % Columns + 0.5f) * Cell.x - Photo.x * 0.5f), Mathf.Round(Grid.y + i / Columns * Cell.y + lift), Mathf.Round(Photo.x), Mathf.Round(Photo.y));
+                Mathf.Round(CellX(i) + (Cell.x - Photo.x) * 0.5f), Mathf.Round(Grid.y + i / Columns * Cell.y + lift), Mathf.Round(Photo.x), Mathf.Round(Photo.y));
 
             /// <summary>«Leer historia», debajo del nombre del personaje.</summary>
             public Rect StoryAt(int i)
@@ -65,7 +72,7 @@ namespace SomethingWaits.UI
             public Rect ReadingItem(int i) => new Rect(Main.x, NameLabel.y + i * (Main.height * 0.96f), Main.width, Main.height * 0.92f);
 
             /// <summary>El nombre del jugador, justo encima de su foto.</summary>
-            public Rect OwnerAt(int i) => new Rect(Grid.x + i % Columns * Cell.x, Mathf.Round(Grid.y + i / Columns * Cell.y), Cell.x, NameHeight * 0.5f);
+            public Rect OwnerAt(int i) => new Rect(CellX(i), Mathf.Round(Grid.y + i / Columns * Cell.y), Cell.x, NameHeight * 0.5f);
         }
 
         private const string NameControl = "sala_nombre";
@@ -125,7 +132,7 @@ namespace SomethingWaits.UI
                 DrawStory(at, mine, sound, k);
                 return Command.None;
             }
-            CaseFile.Write(at.Heading, "Orden de entrada · Instalación 04", 27f, CaseFile.Ink, k, TextAnchor.UpperLeft, HudSkin.Weight.Display);
+            CaseFile.Write(at.Heading, $"Orden de entrada · {MatchMaps.Installation}", 27f, CaseFile.Ink, k, TextAnchor.UpperLeft, HudSkin.Weight.Display);
 
             NameField(at, mine, k);
             if (mine != null && repaint)
@@ -166,9 +173,9 @@ namespace SomethingWaits.UI
                 else if (lit)
                     HudSkin.Border(new Rect(r.x - edge, r.y - edge, r.width + edge * 2f, r.height + edge * 2f), Mathf.Max(2f, HudSkin.S(2f)), new Color(CaseFile.Ink.r, CaseFile.Ink.g, CaseFile.Ink.b, 0.8f * k));
 
-                float row = at.NameHeight * 0.5f, x = at.Grid.x + (i % Layout.Columns) * at.Cell.x, y = r.yMax + edge + HudSkin.S(2f);
+                float row = at.NameHeight * 0.5f, x = at.CellX(i), y = r.yMax + edge + HudSkin.S(2f);
                 names[i] ??= $"{PlayerAppearance.PersonOf(look)}, {PlayerAppearance.NameOf(look).ToLowerInvariant()}";
-                CaseFile.Write(new Rect(x, y, at.Cell.x, row), names[i], 18f, free || isMine ? CaseFile.Ink : CaseFile.InkSoft, k, TextAnchor.MiddleCenter, HudSkin.Weight.Display);
+                CaseFile.Write(new Rect(x + HudSkin.S(7f), y, at.Cell.x - HudSkin.S(14f), row), names[i], 18f, free || isMine ? CaseFile.Ink : CaseFile.InkSoft, k, TextAnchor.MiddleCenter, HudSkin.Weight.Display);
                 if (!free)
                     CaseFile.Write(at.OwnerAt(i), isMine ? myTag : PlayerName(owner), 18f, CaseFile.InkBlue, k, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold);
 
@@ -179,7 +186,7 @@ namespace SomethingWaits.UI
                 CaseFile.DrawStamp(r, i, CaseFile.Ready, stampAge[i], still, 0.86f);
             }
 
-            CaseFile.Title(at.Title, "¿QUIÉN\nBAJA?", HudSkin.Text, k);
+            CaseFile.Title(at.Title, MatchMaps.InForest ? "¿QUIÉN\nENTRA?" : "¿QUIÉN\nBAJA?", HudSkin.Text, k);
             HudSkin.Shadowed(at.Help, "Ponte nombre y elige una ficha. Cada personaje tiene su habilidad y no se puede repetir.",
                 HudSkin.Label(17f, new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, 0.82f * k), TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true));
             if (ready != statusReady || total != statusTotal) statusText = StatusFor(statusReady = ready, statusTotal = total);
@@ -187,7 +194,7 @@ namespace SomethingWaits.UI
 
             var command = Command.None;
             bool amReady = mine != null && mine.Ready;
-            string main = isHost ? ready >= total ? "Bajar al laboratorio" : "Bajar sin esperar" : amReady ? "Todavía no" : "Estoy listo";
+            string main = isHost ? ready >= total ? MatchMaps.InForest ? "Entrar en el bosque" : "Bajar al laboratorio" : MatchMaps.InForest ? "Entrar sin esperar" : "Bajar sin esperar" : amReady ? "Todavía no" : "Estoy listo";
             if (HudSkin.MenuItem(at.Main, main, false, mine != null))
             {
                 if (isHost) command = Command.Start;

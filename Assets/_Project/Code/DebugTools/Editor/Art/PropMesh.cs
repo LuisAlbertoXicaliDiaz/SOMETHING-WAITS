@@ -197,6 +197,16 @@ namespace SomethingWaits.DebugTools.Editor
             return this;
         }
 
+        /// <summary>Cara suelta de cuatro esquinas (a, b suben por la izquierda; c, d bajan por la derecha) con UV en metros.</summary>
+        public PropMesh Quad(Material mat, Vector3 a, Vector3 b, Vector3 c, Vector3 d, float u0, float u1, float height)
+        {
+            var p = For(mat);
+            Vector3 normal = Vector3.Cross(b - a, d - a).normalized;
+            Quad(p, AddRaw(p, Matrix, a, normal, new Vector2(u0, 0f)), AddRaw(p, Matrix, b, normal, new Vector2(u0, height)),
+                AddRaw(p, Matrix, c, normal, new Vector2(u1, height)), AddRaw(p, Matrix, d, normal, new Vector2(u1, 0f)));
+            return this;
+        }
+
         /// <summary>
         /// Extrusión continua a través de anillos ordenados con el mismo número de vértices.
         /// Ideal para herramientas y piezas forjadas con cambio suave de sección transversal.

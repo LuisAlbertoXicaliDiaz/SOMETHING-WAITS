@@ -44,7 +44,14 @@ namespace SomethingWaits.UI
                 HudSkin.Rect(new Rect(0, 0, w, band), Color.black);
                 HudSkin.Rect(new Rect(0, h - band, w, band), Color.black);
                 float sinceCut = t - shot.Start;
-                if (sinceCut < 0.25f) HudSkin.Rect(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, 1f - sinceCut / 0.25f));
+                if (MatchMaps.InForest)
+                {
+                    // Un plano se funde a negro y el siguiente sale de él; nada de cortes secos.
+                    bool last = shot.End >= IntroCamera.Shots[^1].End;
+                    float veil = Mathf.Max(1f - Mathf.Clamp01(sinceCut / 0.55f), last ? 0f : 1f - Mathf.Clamp01((shot.End - t) / 0.4f));
+                    if (veil > 0f) HudSkin.Rect(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, veil)));
+                }
+                else if (sinceCut < 0.25f) HudSkin.Rect(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, 1f - sinceCut / 0.25f));
                 float dark = IntroCamera.Blackout(t);
                 if (dark > 0f) HudSkin.Rect(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, dark));
             }

@@ -11,7 +11,7 @@ namespace SomethingWaits.Roles
     public static class TrailPrints
     {
         public const byte Unknown = 255;
-        public const int Kinds = 6;
+        public const int Kinds = 7;
         private const int Cell = 128;
 
         public readonly struct Gait
@@ -31,6 +31,7 @@ namespace SomethingWaits.Roles
             new(0.40f, 0.24f, 3), // The Crawler: manos
             new(0.95f, 0.05f, 2), // The Dweller: arañazos arrastrados
             new(0.27f, 0.13f, 4), // The Ram: pezuña partida
+            new(0.42f, 0.22f, 3), // The Butcher: media mano y media pezuña, muy abiertas
         };
 
         private static Texture2D atlas;
@@ -121,6 +122,15 @@ namespace SomethingWaits.Roles
                         Add(x, -0.80f + i * 0.07f, x + bend, -0.05f, 0.012f, 0.040f);
                         Add(x + bend, -0.05f, x * 0.85f, end, 0.040f, 0.010f);
                     }
+                    break;
+                case 6:
+                    foreach (float m in new[] { -1f, 1f })
+                    {
+                        Add(m * 0.20f, -0.10f, m * 0.34f, 0.44f, 0.17f, 0.13f); // dos dedos romos y separados
+                        Add(m * 0.60f, -0.52f, m * 0.66f, -0.40f, 0.09f, 0.06f); // los dos de atrás, marcados fuera
+                    }
+                    Add(-0.12f, -0.62f, 0.12f, -0.62f, 0.13f, 0.13f);
+                    for (int i = 0; i < 4; i++) Add(-0.42f + i * 0.28f, 0.70f, -0.46f + i * 0.31f, 0.86f, 0.030f, 0.016f); // uñas
                     break;
                 default:
                     foreach (float m in new[] { -1f, 1f })

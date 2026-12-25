@@ -79,6 +79,35 @@ namespace SomethingWaits.Tests.PlayMode
             SomethingWaits.World.MatchSetup.Reset();
         }
 
+        /// <summary>La pantalla de inicio en vivo: tranquila, lo que cruza, los ojos, el apagón y los paneles.</summary>
+        [UnityTest]
+        public IEnumerator CaptureTitleScreen()
+        {
+            if (Application.isBatchMode) Assert.Ignore("Necesita el editor con ventana.");
+            yield return WaitGrounded();
+            float fog = RenderSettings.fogDensity;
+            session.Leave();
+            yield return new WaitForSeconds(4f);
+            var menu = Object.FindAnyObjectByType<ConnectionMenu>();
+            Assert.IsNotNull(MenuStage.Current, "Se ve la escena del menú");
+            yield return Shot("titulo");
+            foreach (var (what, at) in new[] { ("Walk", 3.4f), ("Eyes", 1f), ("Blackout", 1.2f), ("Blackout", 2.6f) })
+            {
+                MenuStage.Current.Preview(what, at - 0.4f);
+                yield return Shot($"titulo_{what}_{at:0}");
+            }
+            foreach (string page in new[] { "Join", "Options" })
+            {
+                menu.ShowForCapture(page);
+                yield return new WaitForSeconds(0.6f);
+                yield return Shot("titulo_" + page);
+            }
+            menu.enabled = false; // si no, la vuelve a crear
+            MenuStage.Show(false);
+            yield return null;
+            Assert.AreEqual(fog, RenderSettings.fogDensity, 1e-4f, "El aire del mapa vuelve a su sitio");
+        }
+
         /// <summary>
         /// Capturas de revisión a 1920x1080 del menú principal y del HUD (objetos, estamina, batería baja, escondite y mando).
         /// Necesita el editor con ventana (sin -batchmode).
@@ -627,6 +656,15 @@ namespace SomethingWaits.Tests.PlayMode
                 HudSkin.ResetFocus(0);
                 yield return Shot("crear_pesadilla");
                 MatchSetup.Reset();
+                // En el bosque son siete: el Carnicero solo vive allí.
+                MatchSetup.Map = MatchMap.Bosque;
+                MatchSetup.Toggle(MatchSetup.ForestOnly);
+                yield return Shot("crear_bosque");
+                HostSetupHud.Reading = MatchSetup.Creatures.Length - 1;
+                yield return Shot("crear_historia_carnicero");
+                HostSetupHud.CloseStory();
+                MatchSetup.Reset();
+                MatchSetup.Map = MatchMap.Laboratorio;
                 MatchSetup.Toggle("rastreador");
                 AccessibilityPreferences.TextSize = TextSizeOption.MuyGrande;
                 SetGameViewSize(1280, 720, "1280x720 Preview");
@@ -824,7 +862,7 @@ namespace SomethingWaits.Tests.PlayMode
             }
         }
 
-        private static void SetGameView1080p() => SetGameViewSize(1920, 1080, "1920x1080 Preview");
+        internal static void SetGameView1080p() => SetGameViewSize(1920, 1080, "1920x1080 Preview");
 
         private static void SetGameViewSize(int targetW, int targetH, string label)
         {
@@ -869,7 +907,7 @@ namespace SomethingWaits.Tests.PlayMode
 #endif
         }
 
-        private static IEnumerator Shot(string name)
+        internal static IEnumerator Shot(string name)
         {
             Directory.CreateDirectory("BuildLogs/Captures");
             yield return new WaitForSeconds(0.5f);

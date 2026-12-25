@@ -55,7 +55,7 @@ namespace SomethingWaits.Tests.PlayMode
         [UnityTest]
         public IEnumerator CreatureSoundsAreReadyBeforeAnyCreatureAppears()
         {
-            Assert.AreEqual(6, CreatureSoundWarmup.Registered, "Las seis criaturas registran sus sonidos");
+            Assert.AreEqual(MatchSetup.Creatures.Length, CreatureSoundWarmup.Registered, "Todas las criaturas registran sus sonidos");
             yield return new WaitForSeconds(4f); // la generación previa reparte el trabajo en fotogramas
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var agent = Object.FindAnyObjectByType<CreatureSpawner>().ServerSpawn(new Vector3(0f, 0f, -6f), 1, "huesped");
@@ -85,7 +85,7 @@ namespace SomethingWaits.Tests.PlayMode
                 cam.targetTexture = rt;
                 cam.enabled = false;
             }
-            foreach (var (id, name) in MatchSetup.Creatures)
+            foreach (var (id, name) in MatchSetup.Creatures.Take(MatchSetup.CountIn(MatchMap.Laboratorio)))
             {
                 var agent = Spawner.ServerSpawn(new Vector3(0f, 0f, 0f), 11, id);
                 var pose = agent.GetComponent<CreatureBodyPose>();

@@ -23,6 +23,10 @@ namespace SomethingWaits.Roles
         private readonly NetworkVariable<double> activeUntil = new(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<byte> used = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        /// <summary>Dónde ha dejado faroles. Va replicado: quien entra tarde también los ve.</summary>
+        private readonly NetworkList<Vector3> lanterns = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly List<GameObject> lit = new();
+
         private static readonly List<PlayerRole> all = new();
         private static readonly CreatureTracks tracks = new();
         private static EvidenceLog evidence = new();
@@ -109,6 +113,8 @@ namespace SomethingWaits.Roles
 
         public override void OnNetworkSpawn()
         {
+            lanterns.OnListChanged += OnLanterns;
+            ShowLanterns();
             if (all.Count == 0) ForgetMatch();
             all.Add(this);
             equipped = false;
@@ -120,10 +126,19 @@ namespace SomethingWaits.Roles
 
         public override void OnNetworkDespawn()
         {
+            lanterns.OnListChanged -= OnLanterns;
+            ClearLanterns();
             all.Remove(this);
             if (all.Count > 0 || !listening) return;
             listening = false;
             IncidentSignals.ServerCreatureSampled -= OnCreature;
+        }
+
+        public override void OnDestroy()
+        {
+            ClearLanterns();
+            lanterns.Dispose();
+            base.OnDestroy();
         }
 
         private static void OnCreature(ulong id, Vector3 position, bool seesAnyone, bool isPresent)
@@ -184,7 +199,7 @@ namespace SomethingWaits.Roles
             message = null;
             if (!IsServer || settings == null || !RoleTraits.Enabled || !CanAct) return false;
             if (CooldownLeft > 0f) { message = $"{RoleText.Ability(Look)}: lista en {Mathf.CeilToInt(CooldownLeft)} s"; return false; }
-            if (UsesLeft == 0 && Look != PlayerLook.Medico) { message = "No te quedan suministros"; return false; }
+            if (UsesLeft == 0 && Look != PlayerLook.Medico) { message = Look == PlayerLook.Guardabosques ? "No te quedan faroles" : "No te quedan suministros"; return false; }
             spends = true;
             bool done = Look switch
             {
@@ -193,6 +208,7 @@ namespace SomethingWaits.Roles
                 PlayerLook.Investigador => ServerAnalyse(),
                 PlayerLook.Explorador => ServerQuiet(),
                 PlayerLook.Comunicador => ServerCall(out message),
+                PlayerLook.Guardabosques => ServerLantern(out message),
                 _ => ServerSupply(out message),
             };
             if (!done) return false;
@@ -332,7 +348,13 @@ namespace SomethingWaits.Roles
             if (others == 0)
             {
                 // A solas no hay a quién situar: la radio capta la maquinaria parada (la partida en solitario también cuenta con ella).
-                float metres = NetworkGenerator.NearestPending(transform.position);
+                float metres = NetworkGenerator.NearestPending(transform.position), jar = NetworkSpecimen.NearestWaiting(transform.position);
+                if (!float.IsInfinity(jar))
+                {
+                    Tell(OwnerClientId, $"Nadie contesta. En la radio se oye un latido, a unos {jar:0} m");
+                    flashlight.ServerSetCharge(flashlight.Charge01 - settings.CallCharge);
+                    return true;
+                }
                 if (float.IsInfinity(metres)) { message = "Nadie contesta"; return false; }
                 Tell(OwnerClientId, $"Nadie contesta. Interferencias de un generador parado, a unos {metres:0} m");
             }
@@ -351,6 +373,39 @@ namespace SomethingWaits.Roles
             if (inventory.ServerSpawnInFront(SupplyId) != null) return true;
             message = "Aquí no se puede";
             return false;
+        }
+
+        // ---------------- Faroles ----------------
+
+        private const int Solid = ~((1 << 1) | (1 << 2));
+
+        /// <summary>Delante de los pies, sobre lo que haya; contra una pared, más cerca.</summary>
+        private bool ServerLantern(out string message)
+        {
+            message = "Aquí no se puede dejar";
+            Vector3 from = transform.position + Vector3.up * 0.9f, ahead = transform.forward;
+            float reach = Physics.SphereCast(from, 0.14f, ahead, out var wall, 0.75f, Solid, QueryTriggerInteraction.Ignore) ? wall.distance : 0.75f;
+            if (reach < 0.35f || !Physics.Raycast(from + ahead * reach, Vector3.down, out var floor, 1.6f, Solid, QueryTriggerInteraction.Ignore) || floor.normal.y < 0.7f) return false;
+            lanterns.Add(floor.point);
+            message = null;
+            return true;
+        }
+
+        public int LanternCount => lanterns.Count;
+        public Vector3 LanternAt(int i) => lanterns[i];
+
+        private void OnLanterns(NetworkListEvent<Vector3> _) => ShowLanterns();
+
+        private void ShowLanterns()
+        {
+            if (settings == null || settings.Lantern == null) return;
+            for (int i = lit.Count; i < lanterns.Count; i++) lit.Add(Instantiate(settings.Lantern, lanterns[i], Quaternion.Euler(0f, i * 77f, 0f)));
+        }
+
+        private void ClearLanterns()
+        {
+            foreach (var go in lit) if (go != null) Destroy(go);
+            lit.Clear();
         }
 
         private bool Far(PlayerRole other, float radius) => Vector3.Distance(transform.position, other.transform.position) > radius;
@@ -382,6 +437,7 @@ namespace SomethingWaits.Roles
                 PlayerLook.Investigador => ProceduralSounds.ConsoleBeep,
                 PlayerLook.Explorador => ProceduralSounds.Bandage,
                 PlayerLook.Comunicador => ProceduralSounds.CctvStatic,
+                PlayerLook.Guardabosques => ProceduralSounds.Click,
                 _ => ProceduralSounds.Thunk,
             };
             AudioSource.PlayClipAtPoint(clip, transform.position + Vector3.up * 1.2f, 0.5f);
