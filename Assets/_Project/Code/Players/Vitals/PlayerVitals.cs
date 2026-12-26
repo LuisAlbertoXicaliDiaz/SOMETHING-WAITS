@@ -37,6 +37,11 @@ namespace SomethingWaits.Players
         public event Action ServerDied;
         /// <summary>En todos los equipos: alguien cae (true) o se levanta (false).</summary>
         public static event Action<PlayerVitals, bool> Changed;
+        /// <summary>Solo pruebas en host (Editor / Development Build, F5): el anfitrión no recibe golpes ni gasta estamina.</summary>
+        public static bool GodMode { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetGodMode() => GodMode = false;
 
         public VitalsSettings Settings => settings;
         public LifeState Life => life.Value;
@@ -56,6 +61,8 @@ namespace SomethingWaits.Players
             dartedUntil.Value = NetworkManager.ServerTime.Time + darts.PlayerSeconds;
             return true;
         }
+
+        public bool ServerStun(float seconds) => false;
         /// <summary>Segundos que le quedan sin desangrarse.</summary>
         public float StabilisedSeconds => IsSpawned && life.Value == LifeState.Downed ? Mathf.Max(0f, (float)(stabilisedUntil.Value - NetworkManager.ServerTime.Time)) : 0f;
         public bool IsStabilised => StabilisedSeconds > 0f;
@@ -148,7 +155,7 @@ namespace SomethingWaits.Players
 
         public bool ServerHit(Vector3 from)
         {
-            if (!IsServer || !CanBeHunted) return false;
+            if (!IsServer || !CanBeHunted || (GodMode && OwnerClientId == NetworkManager.ServerClientId)) return false;
             if (Hiding != null) Hiding.ServerRelease(); // lo saca a rastras
             model.Hit();
             Publish();

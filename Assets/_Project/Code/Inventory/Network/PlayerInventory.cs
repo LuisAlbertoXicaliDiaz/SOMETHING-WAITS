@@ -51,7 +51,7 @@ namespace SomethingWaits.Inventory
         public static event Action<PlayerInventory, int> ServerItemRemoved;
 
         public ItemCatalog Catalog => catalog;
-        public int Capacity => model.Capacity;
+        public int Capacity => IsSpawned && slots.Count > 0 ? slots.Count : model.Capacity;
         public bool CarriesObjective => CountOfKind(ItemKind.Objective) > 0;
         public MissionItemRole CarriedRoles
         {
@@ -204,6 +204,17 @@ namespace SomethingWaits.Inventory
         /// <summary>Contenido replicado del hueco (válido en todos los equipos).</summary>
         public int GetItem(int slot) => slot >= 0 && slot < slots.Count ? slots[slot] : InventoryModel.Empty;
 
+        /// <summary>Solo host: amplía o reduce los huecos del inventario (p. ej. mochila táctica de Logística).</summary>
+        public void ServerSetCapacity(int newCapacity)
+        {
+            if (!IsServer || newCapacity < 1 || newCapacity == model.Capacity) return;
+            model.Resize(newCapacity);
+            while (slots.Count < newCapacity) slots.Add(InventoryModel.Empty);
+            while (slots.Count > newCapacity) slots.RemoveAt(slots.Count - 1);
+            if (heldSlot.Value >= newCapacity) heldSlot.Value = (byte)(newCapacity - 1);
+            Changed?.Invoke();
+        }
+
         public int SlotCount() => slots.Count;
 
         private int CountReplicated()
@@ -245,6 +256,7 @@ namespace SomethingWaits.Inventory
             if (ControlInput.Pressed("Select2")) Select(1);
             if (ControlInput.Pressed("Select3")) Select(2);
             if (ControlInput.Pressed("Select4")) Select(3);
+            if (Capacity >= 5 && Keyboard.current != null && Keyboard.current.digit5Key.wasPressedThisFrame) Select(4);
             if (ControlInput.Pressed("Previous")) Select((selectedSlot + Capacity - 1) % Capacity);
             if (ControlInput.Pressed("Next")) Select((selectedSlot + 1) % Capacity);
             if (ControlInput.Pressed("Drop")) RequestDrop(selectedSlot);

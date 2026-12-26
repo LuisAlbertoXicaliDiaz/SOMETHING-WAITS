@@ -489,7 +489,7 @@ namespace SomethingWaits.DebugTools.Editor
             BuildCampfire("Hoguera_Acampada", V(c.cx, 0f, c.cz), 1f);
             BuildCampfire("Hoguera_Cabanas", V(-30.8f, 0f, 14.6f), 0.72f);
             Hide("Bosque_Exterior_Garaje", HidingKind.Bin, V(17.7f, 0f, -20.2f), 90f);
-            Hide("Bosque_Exterior_Comedor", HidingKind.Bin, V(-29.8f, 0f, -17.0f), 180f);
+            Hide("Bosque_Exterior_Comedor", HidingKind.Bin, V(-29.8f, 0f, -17.0f), 0f);
             Hide("Bosque_Exterior_Calderas", HidingKind.Bin, V(31.4f, 0f, -16.0f), 180f);
 
             LampPost("Farol_Puerta", -2.9f, -31.8f, 90f, on: true, flicker: 0.12f);

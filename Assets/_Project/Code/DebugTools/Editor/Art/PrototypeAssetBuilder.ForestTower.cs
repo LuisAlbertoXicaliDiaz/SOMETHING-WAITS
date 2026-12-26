@@ -98,7 +98,7 @@ namespace SomethingWaits.DebugTools.Editor
                     Beam(m, M.WoodWorn, a + inset + Vector3.up * levels[k], b - inset + Vector3.up * levels[k + 1], 0.07f, 0.17f);
                     Beam(m, M.WoodWorn, a + inset + Vector3.up * levels[k + 1], b - inset + Vector3.up * levels[k], 0.07f, 0.17f);
                 }
-                if (side is 1 or 2) m.Collider((a + b) * 0.5f + Vector3.up * 1.5f, side == 2 ? V(LegX * 2f, 3f, 0.10f) : V(0.10f, 3f, LegRear - LegFront)); // no se cruza entre las aspas
+                if (side is 1 or 2) m.Collider((a + b) * 0.5f + Vector3.up * 2.25f, side == 2 ? V(LegX * 2f, 1.5f, 0.10f) : V(0.10f, 1.5f, LegRear - LegFront)); // arriba bloquea de pie, agachado pasa por debajo de las aspas
             }
         }
 

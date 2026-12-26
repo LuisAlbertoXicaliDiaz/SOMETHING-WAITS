@@ -33,8 +33,27 @@ namespace SomethingWaits.Inventory
         public ItemKind InitialKind => initialItem != null ? initialItem.Kind : default;
         public MissionItemRole InitialRole => initialItem != null ? initialItem.EffectiveRole : MissionItemRole.None;
 
+        private static readonly System.Collections.Generic.List<NetworkPickup> spawned = new();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => spawned.Clear();
+
+        /// <summary>Añade a <paramref name="results"/> llaves, herramientas u objetivos sin recoger dentro de <paramref name="radius"/>.</summary>
+        public static void CollectKeyItems(Vector3 from, float radius, System.Collections.Generic.List<Vector3> results)
+        {
+            float r2 = radius * radius;
+            foreach (var p in spawned)
+            {
+                if (p == null || p.taken || !p.gameObject.activeInHierarchy) continue;
+                var item = p.Item;
+                if (item == null || item.Kind is not (ItemKind.Key or ItemKind.Tool or ItemKind.Objective)) continue;
+                if ((p.transform.position - from).sqrMagnitude <= r2) results.Add(p.transform.position);
+            }
+        }
+
         public override void OnNetworkSpawn()
         {
+            spawned.Add(this);
             if (IsServer)
             {
                 if (hasPendingItemId)
@@ -66,6 +85,7 @@ namespace SomethingWaits.Inventory
 
         public override void OnNetworkDespawn()
         {
+            spawned.Remove(this);
             itemId.OnValueChanged -= OnItemChanged;
             place.OnValueChanged -= OnPlaced;
             // Los objetos colocados en la escena no se destruyen (Netcode lo desaconseja): se ocultan en todos los equipos.

@@ -107,7 +107,7 @@ namespace SomethingWaits.DebugTools.Editor
         {
             (0, false, "Laboratorio", -10.5f, -5.4f, null), (0, false, "Control", 8.5f, -5.1f, 0.775f), (0, false, "Archivo", 2.4f, 8.7f, null),
             (0, true, "Enfermeria", -9.7f, 9.3f, null), (0, true, "Direccion", 10.6f, 7.0f, null),
-            (1, false, "Comedor", -25.1f, -13.4f, null), (1, false, "Cocina", -34.0f, -12.1f, null), (1, false, "Acampada", -22.9f, -25.6f, 0.02f), (1, true, "CamaraFria", -34.0f, -8.4f, null),
+            (1, false, "Comedor", -25.1f, -13.4f, null), (1, false, "Cocina", -34.0f, -12.1f, null), (1, false, "Acampada", -22.9f, -25.6f, 0.38f), (1, true, "CamaraFria", -34.0f, -8.4f, null),
             (2, false, "Cabana1", -38.15f, 4.9f, 0.775f), (2, false, "Cabana2", -34.6f, 21.5f, null), (2, false, "Cabana3", -21.75f, 21.7f, 0.775f), (2, true, "CabanaGuarda", -35.4f, 35.15f, 0.775f),
             (3, false, "Muelle", -5.2f, 33.2f, 0f), (3, false, "Embarcadero", -7.7f, 20.1f, null), (3, false, "Merendero", 5.9f, 12.7f, 0.772f),
             (4, false, "Garaje", 26.9f, -28.4f, null), (4, false, "Calderas", 33.0f, -28.0f, null), (4, true, "AlmacenGaraje", 22.9f, -17.8f, null),

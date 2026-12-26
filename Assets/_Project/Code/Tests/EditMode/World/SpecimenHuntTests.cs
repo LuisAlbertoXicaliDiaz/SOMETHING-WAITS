@@ -19,7 +19,9 @@ namespace SomethingWaits.Tests.EditMode.World
                 var chosen = SpecimenHunt.Pick(Places, seed);
                 Assert.AreEqual(SpecimenHunt.Required, chosen.Count);
                 Assert.AreEqual(SpecimenHunt.Required, chosen.Select(i => Places[i].Item1).Distinct().Count(), "Una por zona");
-                Assert.LessOrEqual(chosen.Count(i => Places[i].Item2), SpecimenHunt.MaxLocked);
+                int lockedCount = chosen.Count(i => Places[i].Item2);
+                Assert.GreaterOrEqual(lockedCount, SpecimenHunt.MinLocked, "Al menos tres tras puertas cerradas");
+                Assert.LessOrEqual(lockedCount, SpecimenHunt.MaxLocked);
                 CollectionAssert.AreEqual(chosen, SpecimenHunt.Pick(Places, seed), "La misma semilla, el mismo reparto");
                 layouts.Add(string.Join(",", chosen.OrderBy(i => i)));
             }

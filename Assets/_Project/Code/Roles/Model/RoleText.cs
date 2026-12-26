@@ -11,7 +11,7 @@ namespace SomethingWaits.Roles
     {
         private static readonly string[] Abilities =
         {
-            "Recarga de emergencia", "Primeros auxilios", "Analizar rastros", "Pasos callados", "Llamada de posición", "Suministros", "Farol de sendero", "Ojo de venado",
+            "Cortocircuito defensivo", "Primeros auxilios", "Detector de señal", "Impulso de huida", "Llamada de posición", "Suministros tácticos", "Cepo", "Ojo de venado",
         };
 
         public static string Ability(PlayerLook look) => Abilities[Mathf.Clamp((int)look, 0, Abilities.Length - 1)];
@@ -19,14 +19,14 @@ namespace SomethingWaits.Roles
         /// <summary>Qué hace la habilidad, dicho a quien la tiene. Las cifras van aparte, en <see cref="Facts"/>.</summary>
         public static string Yours(PlayerLook look, RoleSettings s) => look switch
         {
-            PlayerLook.Tecnico => $"Recarga un {s.RechargeAmount * 100f:0} % tu linterna y las de quienes tengas cerca.",
-            PlayerLook.Medico => "Cura una herida, tuya o de quien tengas al lado. Si hay un compañero caído cerca, evita que se desangre, y eso no gasta usos.",
-            PlayerLook.Investigador => "Ilumina en el suelo las huellas recientes y ves hacia dónde fue. Con dos pruebas de sitios distintos sabes qué criatura es.",
-            PlayerLook.Explorador => "Tus pasos casi no se oyen, ni corriendo.",
+            PlayerLook.Tecnico => $"Suelta un chispazo eléctrico que aturde {s.ShockStunSeconds:0} s a cualquier criatura cercana.",
+            PlayerLook.Medico => $"Cura en área ({s.HealRadius:0} m) a todos los heridos cercanos y les da {s.HealBoostSeconds:0} s de adrenalina. Si hay un caído cerca, frena su desangrado sin gastar vendajes y con espera corta.",
+            PlayerLook.Investigador => "Emite un pulso que detecta objetos clave y muestras del 07 cercanos, e ilumina huellas recientes para identificar a la criatura.",
+            PlayerLook.Explorador => $"Corres un {(s.BoostSpeed - 1f) * 100f:0} % más rápido sin gastar estamina y tus pasos casi no se oyen.",
             PlayerLook.Comunicador => "Todo el equipo ve la silueta de cada compañero a través de las paredes.",
-            PlayerLook.Guardabosques => "Dejas en el suelo un farol encendido. Alumbra toda la partida y el equipo lo distingue desde lejos.",
+            PlayerLook.Guardabosques => $"Colocas un cepo metálico en el suelo (sin límite de usos): si una criatura lo pisa, queda retenida {s.TrapStunSeconds:0} s y avisa al equipo.",
             PlayerLook.Vigia => "Das un chiflido y se levanta una luz roja sobre todo lo que se mueve: el equipo entero la ve a través de paredes y niebla, y la sigue mientras dura. No se distingue qué es.",
-            _ => "Dejas en el suelo una batería para quien la necesite.",
+            _ => "Colocas una caja táctica en el suelo con una bengala, cuña, jeringa, mono de cuerda o, rara vez, un lanzadardos.",
         };
 
         public static string YourPassive(PlayerLook look, RoleSettings s) => look switch
@@ -38,7 +38,7 @@ namespace SomethingWaits.Roles
             PlayerLook.Comunicador => $"sabes dónde están los compañeros a menos de {s.SenseTeamRadius:0} m.",
             PlayerLook.Guardabosques => "pisas con cuidado: tus pasos se oyen menos.",
             PlayerLook.Vigia => "estás acostumbrada a subir montes: correr te cansa menos.",
-            _ => "bajas con una batería de más.",
+            _ => $"llevas una mochila táctica con {Inventory.InventoryModel.DefaultCapacity + s.ExtraSlots} huecos de inventario.",
         };
 
         public static string YourLimit(PlayerLook look) => look switch
@@ -57,8 +57,8 @@ namespace SomethingWaits.Roles
         public static (AbilityFact Fact, string Value)[] Facts(PlayerLook look, RoleSettings s)
         {
             var list = new System.Collections.Generic.List<(AbilityFact, string)>(4);
-            float reach = look switch { PlayerLook.Tecnico => s.RechargeRadius, PlayerLook.Medico => s.HealRadius, PlayerLook.Investigador => s.TrailRadius, PlayerLook.Vigia => s.LookoutRadius, _ => 0f };
-            float lasts = look switch { PlayerLook.Explorador => s.QuietSeconds, PlayerLook.Comunicador => s.CallSeconds, PlayerLook.Investigador => s.TrailSeconds, PlayerLook.Vigia => s.LookoutSeconds, _ => 0f };
+            float reach = look switch { PlayerLook.Tecnico => s.ShockRadius, PlayerLook.Medico => s.HealRadius, PlayerLook.Investigador => s.SignalRadius, PlayerLook.Vigia => s.LookoutRadius, _ => 0f };
+            float lasts = look switch { PlayerLook.Tecnico => s.ShockStunSeconds, PlayerLook.Explorador => s.QuietSeconds, PlayerLook.Comunicador => s.CallSeconds, PlayerLook.Investigador => s.SignalSeconds, PlayerLook.Guardabosques => s.TrapStunSeconds, PlayerLook.Vigia => s.LookoutSeconds, _ => 0f };
             var role = s.Of(look);
             if (reach > 0f) list.Add((AbilityFact.Reach, $"{reach:0} m"));
             if (lasts > 0f) list.Add((AbilityFact.Lasts, $"{lasts:0} s"));
@@ -77,14 +77,14 @@ namespace SomethingWaits.Roles
 
         public static string Active(PlayerLook look, RoleSettings s) => look switch
         {
-            PlayerLook.Tecnico => $"Recarga un {s.RechargeAmount * 100f:0} % la linterna de todos los que estén a menos de {s.RechargeRadius:0} m, él incluido.",
-            PlayerLook.Medico => $"Cura una herida suya o de alguien a menos de {s.HealRadius:0} m: aguanta una caída más. {s.Of(look).Uses} por partida. Si hay un caído a menos de {s.StabiliseRadius:0} m, evita que se desangre durante {s.StabiliseSeconds:0} s.",
-            PlayerLook.Investigador => "Ilumina en el suelo las huellas recientes: se ve por dónde pasó algo y hacia dónde iba. Con dos pruebas de sitios distintos sabe qué criatura es.",
-            PlayerLook.Explorador => $"Durante {s.QuietSeconds:0} s sus pasos casi no se oyen, ni corriendo.",
+            PlayerLook.Tecnico => $"Suelta un chispazo eléctrico en {s.ShockRadius:0} m que aturde {s.ShockStunSeconds:0} s a cualquier criatura cercana.",
+            PlayerLook.Medico => $"Cura una herida a todos los heridos en {s.HealRadius:0} m y da {s.HealBoostSeconds:0} s de adrenalina ({s.Of(look).Uses} por partida). Si hay un caído a menos de {s.StabiliseRadius:0} m, evita que se desangre {s.StabiliseSeconds:0} s con espera corta.",
+            PlayerLook.Investigador => $"Emite un pulso que detecta objetos clave y muestras del 07 a menos de {s.SignalRadius:0} m, además de iluminar huellas recientes para identificar la criatura.",
+            PlayerLook.Explorador => $"Durante {s.QuietSeconds:0} s corre un {(s.BoostSpeed - 1f) * 100f:0} % más rápido sin gastar estamina y casi sin ruido.",
             PlayerLook.Comunicador => $"Durante {s.CallSeconds:0} s todo el equipo ve la silueta de cada compañero a través de las paredes.",
-            PlayerLook.Guardabosques => $"Deja en el suelo un farol encendido que alumbra toda la partida y que el equipo distingue desde lejos. {s.Of(look).Uses} por partida.",
+            PlayerLook.Guardabosques => $"Coloca un cepo metálico en el suelo (usos ilimitados) que retiene {s.TrapStunSeconds:0} s a la criatura que lo pise y avisa al equipo.",
             PlayerLook.Vigia => $"Da un chiflido y, durante {s.LookoutSeconds:0} s, todo el equipo ve una luz roja sobre lo que se mueve a menos de {s.LookoutRadius:0} m, a través de paredes y niebla. No dice qué es.",
-            _ => $"Deja en el suelo una batería para quien la necesite. {s.Of(look).Uses} por partida.",
+            _ => $"Coloca una caja táctica con una bengala, cuña, jeringa, mono o, rara vez, un lanzadardos. {s.Of(look).Uses} por partida.",
         };
 
         public static string Passive(PlayerLook look, RoleSettings s)
@@ -99,7 +99,7 @@ namespace SomethingWaits.Roles
                 PlayerLook.Comunicador => $"Siempre sabe dónde están los compañeros a menos de {s.SenseTeamRadius:0} m.",
                 PlayerLook.Guardabosques => "Pisa con cuidado: sus pasos se oyen menos.",
                 PlayerLook.Vigia => "Acostumbrada a subir montes: correr la cansa menos.",
-                _ => "Baja con una batería de más.",
+                _ => $"Lleva mochila táctica con {Inventory.InventoryModel.DefaultCapacity + s.ExtraSlots} huecos de inventario.",
             };
         }
 

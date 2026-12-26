@@ -8,6 +8,8 @@ namespace SomethingWaits.World
     {
         /// <summary>Devuelve si el dardo le ha hecho efecto.</summary>
         bool ServerDart(DartSettings settings);
+        /// <summary>Aturde o retiene a una criatura durante <paramref name="seconds"/> segundos (cortocircuito, cepo). Los jugadores devuelven false.</summary>
+        bool ServerStun(float seconds);
     }
 
     /// <summary>

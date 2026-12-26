@@ -89,7 +89,9 @@ namespace SomethingWaits.Players
 
             Vector3 current = transform.position;
             if (ServerCatchFall(current)) return;
-            float maxSpeed = vitals != null && vitals.IsDarted ? 0f : MovementModel.MaxLegalSpeed(settings);
+            float speedMult = Mathf.Max(1f, RoleTraits.Of(this).Speed);
+            if (PlayerVitals.GodMode && OwnerClientId == NetworkManager.ServerClientId) speedMult = Mathf.Max(speedMult, 1.6f);
+            float maxSpeed = vitals != null && vitals.IsDarted ? 0f : MovementModel.MaxLegalSpeed(settings) * speedMult;
 
             if (awaitingCorrection)
             {

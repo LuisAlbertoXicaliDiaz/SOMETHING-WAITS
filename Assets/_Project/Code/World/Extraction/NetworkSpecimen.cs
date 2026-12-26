@@ -43,6 +43,15 @@ namespace SomethingWaits.World
             return best;
         }
 
+        /// <summary>Añade a <paramref name="results"/> las muestras sin coger dentro de <paramref name="radius"/>.</summary>
+        public static void CollectWaiting(Vector3 from, float radius, System.Collections.Generic.List<Vector3> results)
+        {
+            float r2 = radius * radius;
+            foreach (var s in spawned)
+                if (s != null && s.IsWaiting && (s.transform.position - from).sqrMagnitude <= r2)
+                    results.Add(s.transform.position);
+        }
+
         private readonly NetworkVariable<byte> state = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private Collider[] solids;
         private Vector3 contentHome;

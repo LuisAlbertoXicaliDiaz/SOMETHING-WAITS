@@ -49,7 +49,7 @@ namespace SomethingWaits.UI
 
             float x = HudSkin.S(76f);
             float lineH = HudSkin.TS(32f);
-            Caption(MatchMaps.InForest ? "MUESTRAS REUNIDAS · TELEFÉRICO EN MARCHA" : "MUESTRA VALIDADA · ASCENSOR EN MARCHA", t, 0.55f, EscapeCamera.CabinAt - 0.25f, x, h - band - lineH - HudSkin.S(26f), lineH);
+            Caption(MatchMaps.InForest ? "MUESTRAS DEL 07 REUNIDAS · TELEFÉRICO EN MARCHA" : "MUESTRA VALIDADA · ASCENSOR EN MARCHA", t, 0.55f, EscapeCamera.CabinAt - 0.25f, x, h - band - lineH - HudSkin.S(26f), lineH);
 
             int escaped = seq.EscapedCount;
             int total = Mathf.Max(escaped, seq.TotalPlayersAtEscape);
@@ -61,8 +61,10 @@ namespace SomethingWaits.UI
 
             float subY = h - band - lineH - HudSkin.S(20f);
             float titleY = subY - lineH - HudSkin.S(6f);
-            Caption("SUPERFICIE · 04:52", t, EscapeCamera.DoorsOpenTo + 0.35f, EscapeCamera.FinaleAt - 0.3f, x, titleY, lineH);
+            Caption(MatchMaps.InForest ? "CRESTA NORTE · CARRETERA FORESTAL · 04:52" : "SUPERFICIE · 04:52", t, EscapeCamera.DoorsOpenTo + 0.35f, EscapeCamera.FinaleAt - 0.3f, x, titleY, lineH);
             Caption(who, t, EscapeCamera.DoorsOpenTo + 1.25f, EscapeCamera.FinaleAt - 0.3f, x, subY, lineH, small: true);
+            if (MatchMaps.InForest)
+                Caption("INSTALACIÓN 02 · NO ESTABAN SOLOS EN LA CRESTA", t, EscapeCamera.FinaleWindowAt + 0.3f, d - 0.6f, x, h - band - lineH - HudSkin.S(24f), lineH, small: true);
 
             DrawVote(seq, w, h);
             return true;

@@ -177,15 +177,18 @@ namespace SomethingWaits.Creatures.Core
         public bool IsDarted => Time.time < dartedUntil;
 
         /// <summary>Un dardo la deja quieta unos segundos: ni piensa, ni anda, ni ataca. Dentro de un conducto no le llega.</summary>
-        public bool ServerDart(DartSettings settings)
+        public bool ServerDart(DartSettings settings) => ServerStun(settings != null ? settings.CreatureSeconds : 0f);
+
+        /// <summary>La deja quieta <paramref name="seconds"/> segundos (dardo, cortocircuito o cepo). Dentro de un conducto o pared no le llega.</summary>
+        public bool ServerStun(float seconds)
         {
-            if (!IsServer || inDuct.Value || (InWalls && wall.IsInside)) return false;
-            dartedUntil = Time.time + settings.CreatureSeconds;
+            if (!IsServer || seconds <= 0f || inDuct.Value || (InWalls && wall.IsInside)) return false;
+            dartedUntil = Mathf.Max(dartedUntil, Time.time + seconds);
             float now = NetworkManager.ServerTime.TimeAsFloat;
             Vector4 was = stun.Value;
             bool still = now < was.w;
             Vector3 from = DartComesFrom();
-            stun.Value = new Vector4(still ? was.x : from.x, still ? was.y : from.z, still ? was.z : now, now + settings.CreatureSeconds);
+            stun.Value = new Vector4(still ? was.x : from.x, still ? was.y : from.z, still ? was.z : now, Mathf.Max(was.w, now + seconds));
             if (nav.isOnNavMesh) nav.ResetPath();
             nav.velocity = Vector3.zero;
             // Revisión de Antigravity (2026-12-15, punto 3): suelta la puerta que forzaba y olvida el destino pedido,

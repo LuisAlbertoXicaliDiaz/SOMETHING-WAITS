@@ -1,4 +1,6 @@
 using SomethingWaits.Inventory;
+using SomethingWaits.Missions;
+using SomethingWaits.Players;
 using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
@@ -27,16 +29,36 @@ namespace SomethingWaits.DebugTools
         private void Update()
         {
             var kb = Keyboard.current;
-            if (kb == null || !kb.f4Key.wasPressedThisFrame) return;
+            if (kb == null) return;
+            bool f4 = kb.f4Key.wasPressedThisFrame, f5 = kb.f5Key.wasPressedThisFrame, f6 = kb.f6Key.wasPressedThisFrame, f7 = kb.f7Key.wasPressedThisFrame;
+            if (!f4 && !f5 && !f6 && !f7) return;
             var nm = NetworkManager.Singleton;
             if (nm == null || !nm.IsListening || nm.LocalClient?.PlayerObject == null) return;
             if (!nm.IsServer)
             {
-                PlayerFeedback.ShowLocal("F4 solo funciona en el host");
+                PlayerFeedback.ShowLocal("Las teclas de prueba (F4–F7) solo funcionan en el host");
                 return;
             }
-            int n = ServerSpawnAll(nm.LocalClient.PlayerObject.GetComponent<PlayerInventory>());
-            PlayerFeedback.ShowLocal($"Prueba: {n} objetos en el suelo");
+            if (f4)
+            {
+                int n = ServerSpawnAll(nm.LocalClient.PlayerObject.GetComponent<PlayerInventory>());
+                PlayerFeedback.ShowLocal($"Prueba: {n} objetos en el suelo");
+            }
+            if (f5)
+            {
+                PlayerVitals.GodMode = !PlayerVitals.GodMode;
+                PlayerFeedback.ShowLocal(PlayerVitals.GodMode ? "Modo Dios ACTIVADO (invulnerable, x1.6, estamina y habilidades sin recarga)" : "Modo Dios DESACTIVADO");
+            }
+            if (f6 && LabMission.Instance != null)
+            {
+                LabMission.Instance.ServerForceCompleteObjectives();
+                PlayerFeedback.ShowLocal("Prueba: objetivos completados · ya puedes llamar a la extracción");
+            }
+            if (f7 && LabMission.Instance != null)
+            {
+                LabMission.Instance.ServerForceEscape();
+                PlayerFeedback.ShowLocal("Prueba: lanzando cinemática final");
+            }
         }
 
         /// <summary>Solo host: uno de cada objeto, en un semicírculo delante del jugador, sobre el suelo y sin atravesar paredes.</summary>

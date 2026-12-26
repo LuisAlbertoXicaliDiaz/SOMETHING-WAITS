@@ -10,8 +10,8 @@ namespace SomethingWaits.World
     [Serializable]
     public struct RoleTraits
     {
-        [Tooltip("Velocidad al moverse. Nunca por encima de 1: el host corregiría la posición.")]
-        [Range(0.5f, 1f)] public float Speed;
+        [Tooltip("Velocidad al moverse. Por encima de 1 solo cuando el host valida un impulso de habilidad.")]
+        [Range(0.5f, 1.5f)] public float Speed;
         [Tooltip("Cuánto cansa correr.")]
         [Min(0.1f)] public float StaminaDrain;
         [Tooltip("Con qué rapidez recupera el aliento.")]

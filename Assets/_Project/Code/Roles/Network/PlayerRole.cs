@@ -21,11 +21,17 @@ namespace SomethingWaits.Roles
 
         private readonly NetworkVariable<double> readyAt = new(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<double> activeUntil = new(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<double> adrenalineUntil = new(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<byte> used = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
-        /// <summary>Dónde ha dejado faroles. Va replicado: quien entra tarde también los ve.</summary>
-        private readonly NetworkList<Vector3> lanterns = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
-        private readonly List<GameObject> lit = new();
+        /// <summary>Cepos colocados: xyz = posición, w = 0 armado / 1 saltado. Va replicado: quien entra tarde también los ve.</summary>
+        private readonly NetworkList<Vector4> traps = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly List<BearTrapVisual> trapVisuals = new();
+        /// <summary>Cajas tácticas abiertas de Logística. Va replicado para todos los clientes.</summary>
+        private readonly NetworkList<Vector3> supplyBoxes = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly List<GameObject> supplyBoxVisuals = new();
+        private int lastSupplyIndex = -1;
+        private readonly List<Vector3> signalBuffer = new();
 
         private static readonly List<PlayerRole> all = new();
         private static readonly CreatureTracks tracks = new();
@@ -47,6 +53,7 @@ namespace SomethingWaits.Roles
         public string DisplayName => identity != null ? identity.DisplayName : string.Empty;
         public PlayerVitals Vitals => vitals;
         private double Now => NetworkManager.ServerTime.Time;
+        private bool IsGodHost => IsServer && PlayerVitals.GodMode && OwnerClientId == NetworkManager.ServerClientId;
         public float CooldownLeft => IsSpawned ? Mathf.Max(0f, (float)(readyAt.Value - Now)) : 0f;
         public float ActiveLeft => IsSpawned ? Mathf.Max(0f, (float)(activeUntil.Value - Now)) : 0f;
         public bool IsActive => ActiveLeft > 0f;
@@ -82,7 +89,17 @@ namespace SomethingWaits.Roles
             {
                 if (settings == null) return RoleTraits.Neutral;
                 var t = settings.Of(Look).Traits;
-                if (Look == PlayerLook.Explorador && IsActive) t.StepNoise *= settings.QuietNoise;
+                if (Look == PlayerLook.Explorador && IsActive)
+                {
+                    t.StepNoise *= settings.QuietNoise;
+                    t.Speed *= settings.BoostSpeed;
+                    t.StaminaDrain = 0f;
+                }
+                if (IsSpawned && adrenalineUntil.Value > Now)
+                {
+                    t.Speed = Mathf.Max(t.Speed, settings.HealBoostSpeed);
+                    t.StaminaDrain = 0f;
+                }
                 if (Look == PlayerLook.Logistica && inventory != null && inventory.IsFull) t.Speed *= settings.LoadedSpeed;
                 return t;
             }
@@ -115,8 +132,10 @@ namespace SomethingWaits.Roles
 
         public override void OnNetworkSpawn()
         {
-            lanterns.OnListChanged += OnLanterns;
-            ShowLanterns();
+            traps.OnListChanged += OnTraps;
+            supplyBoxes.OnListChanged += OnSupplyBoxes;
+            ShowTraps();
+            ShowSupplyBoxes();
             if (all.Count == 0) ForgetMatch();
             all.Add(this);
             equipped = false;
@@ -128,8 +147,10 @@ namespace SomethingWaits.Roles
 
         public override void OnNetworkDespawn()
         {
-            lanterns.OnListChanged -= OnLanterns;
-            ClearLanterns();
+            traps.OnListChanged -= OnTraps;
+            supplyBoxes.OnListChanged -= OnSupplyBoxes;
+            ClearTraps();
+            ClearSupplyBoxes();
             all.Remove(this);
             if (all.Count > 0 || !listening) return;
             listening = false;
@@ -138,8 +159,10 @@ namespace SomethingWaits.Roles
 
         public override void OnDestroy()
         {
-            ClearLanterns();
-            lanterns.Dispose();
+            ClearTraps();
+            ClearSupplyBoxes();
+            traps.Dispose();
+            supplyBoxes.Dispose();
             base.OnDestroy();
         }
 
@@ -157,9 +180,10 @@ namespace SomethingWaits.Roles
             if (!IsServer) return;
             ServerLoadout();
             if (Look == PlayerLook.Investigador) ServerSense();
+            if (traps.Count > 0) ServerTickTraps();
         }
 
-        /// <summary>Al bajar, una vez: baterías de más o de menos según el rol.</summary>
+        /// <summary>Al bajar, una vez: huecos extra y baterías de más o de menos según el rol.</summary>
         private void ServerLoadout()
         {
             if (equipped) return;
@@ -167,6 +191,8 @@ namespace SomethingWaits.Roles
             if (insideSince < 0f) insideSince = Time.time;
             if (Time.time - insideSince < LoadoutDelay) return;
             equipped = true;
+            int targetCap = InventoryModel.DefaultCapacity + (Look == PlayerLook.Logistica ? settings.ExtraSlots : 0);
+            inventory.ServerSetCapacity(targetCap);
             int extra = settings.Of(Look).ExtraBatteries, id = SupplyId;
             for (; extra > 0; extra--) inventory.ServerTryAdd(id);
             for (; extra < 0; extra++) inventory.ServerTryConsume(id);
@@ -202,62 +228,90 @@ namespace SomethingWaits.Roles
         {
             message = null;
             if (!IsServer || settings == null || !RoleTraits.Enabled || !CanAct) return false;
-            if (CooldownLeft > 0f) { message = $"{RoleText.Ability(Look)}: lista en {Mathf.CeilToInt(CooldownLeft)} s"; return false; }
-            if (UsesLeft == 0 && Look != PlayerLook.Medico) { message = Look == PlayerLook.Guardabosques ? "No te quedan faroles" : "No te quedan suministros"; return false; }
+            bool god = IsGodHost;
+            if (!god && CooldownLeft > 0f) { message = $"{RoleText.Ability(Look)}: lista en {Mathf.CeilToInt(CooldownLeft)} s"; return false; }
+            if (!god && UsesLeft == 0 && Look != PlayerLook.Medico) { message = Look == PlayerLook.Guardabosques ? "No te quedan cepos" : "No te quedan suministros"; return false; }
             spends = true;
+            cooldownOverride = -1f;
             bool done = Look switch
             {
-                PlayerLook.Tecnico => ServerRecharge(out message),
+                PlayerLook.Tecnico => ServerShock(out message),
                 PlayerLook.Medico => ServerFirstAid(out message),
                 PlayerLook.Investigador => ServerAnalyse(),
                 PlayerLook.Explorador => ServerQuiet(),
                 PlayerLook.Comunicador => ServerCall(out message),
-                PlayerLook.Guardabosques => ServerLantern(out message),
+                PlayerLook.Guardabosques => ServerTrap(out message),
                 PlayerLook.Vigia => ServerLookout(),
                 _ => ServerSupply(out message),
             };
             if (!done) return false;
             var role = settings.Of(Look);
-            readyAt.Value = Now + role.Cooldown;
-            if (role.Uses > 0 && spends) used.Value++;
+            float cd = cooldownOverride >= 0f ? cooldownOverride : role.Cooldown;
+            readyAt.Value = god ? 0d : Now + cd;
+            if (!god && role.Uses > 0 && spends) used.Value++;
             UsedRpc();
             return true;
         }
 
         // ---------------- Habilidades (solo host) ----------------
 
-        private bool ServerRecharge(out string message)
+        /// <summary>Cortocircuito defensivo: chispazo eléctrico a corto alcance que aturde a las criaturas cercanas.</summary>
+        private bool ServerShock(out string message)
         {
-            int helped = 0;
-            foreach (var other in all)
+            int stunned = 0;
+            float r2 = settings.ShockRadius * settings.ShockRadius;
+            foreach (var body in CreaturePresenceRegistry.All)
             {
-                var torch = other.flashlight;
-                if (other.vitals.IsDead || !torch.IsEquipped || torch.IsRecharging || torch.Charge01 > 0.98f || Far(other, settings.RechargeRadius)) continue;
-                torch.ServerSetCharge(Mathf.Min(1f, torch.Charge01 + settings.RechargeAmount));
-                helped++;
-                if (other != this) Tell(other.OwnerClientId, $"{DisplayName} ha recargado tu linterna");
+                if (body == null || (body.position - transform.position).sqrMagnitude > r2) continue;
+                var target = body.GetComponentInParent<IDartTarget>();
+                if (target != null && target.ServerStun(settings.ShockStunSeconds)) stunned++;
             }
-            message = helped > 0 ? null : "Aquí ninguna linterna necesita carga";
-            if (helped > 0) Tell(OwnerClientId, helped == 1 ? "Una linterna recargada" : $"{helped} linternas recargadas");
-            return helped > 0;
+            if (stunned == 0 && !IsGodHost) { message = "Ninguna criatura al alcance"; return false; }
+            message = null;
+            StimulusService.TryEmit(StimulusType.Switch, transform.position, OwnerClientId, 1.5f);
+            ShockRpc(transform.position, settings.ShockRadius);
+            Tell(OwnerClientId, stunned == 0 ? "Cortocircuito descargado" : stunned == 1 ? $"Cortocircuito: criatura aturdida {settings.ShockStunSeconds:0} s" : $"Cortocircuito: {stunned} criaturas aturdidas");
+            return true;
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void ShockRpc(Vector3 at, float radius)
+        {
+            ShockFlash.Spawn(at, radius);
+            SoundSubtitles.ReportSpatial("Chispazo eléctrico", at, 14f);
         }
 
         private bool spends; // si esta vez la habilidad gasta uno de sus usos
+        private float cooldownOverride;
 
-        /// <summary>Primero, quien se desangra; si nadie ha caído, una herida: la de quien peor esté, y a igualdad la de un compañero.</summary>
+        /// <summary>Primero estabiliza a un caído (sin gastar vendaje y con espera corta); si no hay caídos, cura en área (6 m) y da adrenalina.</summary>
         private bool ServerFirstAid(out string message)
         {
-            if (ServerStabilise(out message)) { spends = false; return true; }
-            PlayerRole worst = null;
+            if (ServerStabilise(out message)) { spends = false; cooldownOverride = settings.StabiliseCooldown; return true; }
+            var wounded = new List<PlayerRole>();
             foreach (var other in all)
+                if (other.vitals.Life == LifeState.Standing && other.vitals.Downs > 0 && !Far(other, settings.HealRadius))
+                    wounded.Add(other);
+            message = wounded.Count == 0 ? "Nadie necesita curas por aquí" : UsesLeft == 0 ? "No te quedan vendajes" : null;
+            if (message != null) return false;
+            int healed = 0;
+            double boostEnd = Now + settings.HealBoostSeconds;
+            foreach (var target in wounded)
             {
-                if (other.vitals.Life != LifeState.Standing || other.vitals.Downs == 0 || Far(other, settings.HealRadius)) continue;
-                if (worst == null || other.vitals.Downs > worst.vitals.Downs || other.vitals.Downs == worst.vitals.Downs && worst == this) worst = other;
+                if (!target.vitals.ServerHeal()) continue;
+                healed++;
+                if (settings.HealBoostSeconds > 0f) target.adrenalineUntil.Value = boostEnd;
+                if (target != this) Tell(target.OwnerClientId, $"{DisplayName} te ha curado una herida y te da adrenalina");
             }
-            message = worst == null ? "Nadie necesita curas por aquí" : UsesLeft == 0 ? "No te quedan vendajes" : null;
-            if (message != null || !worst.vitals.ServerHeal()) return false;
-            if (worst != this) Tell(worst.OwnerClientId, $"{DisplayName} te ha curado una herida");
-            Tell(OwnerClientId, worst == this ? "Te has curado una herida" : $"Has curado una herida a {worst.DisplayName}");
+            if (healed == 0) return false;
+            if (settings.HealBoostSeconds > 0f)
+            {
+                adrenalineUntil.Value = boostEnd;
+                activeUntil.Value = boostEnd;
+            }
+            Tell(OwnerClientId, healed == 1
+                ? (wounded[0] == this ? "Te has curado una herida · adrenalina" : $"Has curado a {wounded[0].DisplayName} · adrenalina")
+                : $"Has curado a {healed} personas en área · adrenalina");
             return true;
         }
 
@@ -285,24 +339,36 @@ namespace SomethingWaits.Roles
         {
             StimulusService.TryEmit(StimulusType.Switch, transform.position, OwnerClientId, settings.AnalysisNoise);
             ServerReveal();
+            signalBuffer.Clear();
+            NetworkSpecimen.CollectWaiting(transform.position, settings.SignalRadius, signalBuffer);
+            NetworkPickup.CollectKeyItems(transform.position, settings.SignalRadius, signalBuffer);
+            SignalPingRpc(signalBuffer.ToArray(), settings.SignalSeconds, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
+            string signalNote = signalBuffer.Count == 0 ? null
+                : signalBuffer.Count == 1 ? "Señal clave detectada cerca" : $"{signalBuffer.Count} señales clave detectadas cerca";
+
             if (!tracks.TryFind(transform.position, settings.TrackRadius, Time.timeAsDouble, settings.TrackLifetime, out var track))
             {
-                Tell(OwnerClientId, near.Count > 0 ? "Hay huellas algo más lejos: acércate a ellas para tomar una prueba" : "Ningún rastro: por aquí no ha pasado nada hace poco");
+                Tell(OwnerClientId, signalNote != null ? signalNote
+                    : near.Count > 0 ? "Hay huellas algo más lejos: acércate a ellas para tomar una prueba" : "Ningún rastro ni señal por aquí cerca");
                 return true;
             }
             string trail = $"Pasó hace {Mathf.Max(1, (int)(Time.timeAsDouble - track.Time))} s, {CreatureTracks.Direction(track.Heading, transform.forward)}";
             string name = NameOf(track.Creature);
             var result = name == null ? EvidenceLog.Result.SamePlace : evidence.Add(track.Creature, track.Position, settings.EvidenceSeparation);
-            Tell(OwnerClientId, result switch
+            string msg = result switch
             {
                 EvidenceLog.Result.First => trail + ". Primera prueba: busca otra en otro sitio",
                 EvidenceLog.Result.AlreadyKnown => $"{trail}. Es {name}",
                 EvidenceLog.Result.SamePlace => trail + ". La segunda prueba tiene que ser de otro sitio",
                 _ => trail,
-            });
+            };
+            Tell(OwnerClientId, signalNote != null ? $"{msg} · {signalNote}" : msg);
             if (result == EvidenceLog.Result.Identified) IdentifiedRpc(name);
             return true;
         }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void SignalPingRpc(Vector3[] spots, float seconds, RpcParams rpcParams) => SignalPings.Show(spots, seconds);
 
         private const int MaxPrints = 48; // caben en un mensaje de alrededor de 1 KB
         private readonly List<CreatureTrack> near = new();
@@ -374,10 +440,49 @@ namespace SomethingWaits.Roles
 
         private bool ServerSupply(out string message)
         {
+            message = "Aquí no se puede colocar la caja";
+            Vector3 from = transform.position + Vector3.up * 0.9f, ahead = transform.forward;
+            float reach = Physics.SphereCast(from, 0.16f, ahead, out var wall, 0.9f, Solid, QueryTriggerInteraction.Ignore) ? wall.distance : 0.9f;
+            if (reach < 0.35f || !Physics.Raycast(from + ahead * reach, Vector3.down, out var floor, 1.6f, Solid, QueryTriggerInteraction.Ignore) || floor.normal.y < 0.7f)
+                return false;
+
+            ItemDefinition chosen = PickSupply();
+            int id = chosen != null && inventory.Catalog != null ? inventory.Catalog.IdOf(chosen) : SupplyId;
+            if (inventory.ServerSpawnItemAt(id, floor.point + Vector3.up * 0.14f) == null) return false;
+            supplyBoxes.Add(floor.point);
             message = null;
-            if (inventory.ServerSpawnInFront(SupplyId) != null) return true;
-            message = "Aquí no se puede";
-            return false;
+            if (chosen != null)
+            {
+                bool rare = chosen == settings.RareSupply;
+                Tell(OwnerClientId, rare ? $"¡Caja táctica rara! {chosen.DisplayName}" : $"Caja táctica desplegada: {chosen.DisplayName}");
+            }
+            return true;
+        }
+
+        private ItemDefinition PickSupply()
+        {
+            if (settings.RareSupply != null && UnityEngine.Random.value < settings.RareSupplyChance)
+                return settings.RareSupply;
+            var pool = settings.TacticalSupplies;
+            if (pool == null || pool.Length == 0) return settings.Supply;
+            int idx = UnityEngine.Random.Range(0, pool.Length);
+            if (pool.Length > 1 && idx == lastSupplyIndex) idx = (idx + 1 + UnityEngine.Random.Range(0, pool.Length - 1)) % pool.Length;
+            lastSupplyIndex = idx;
+            return pool[idx];
+        }
+
+        private void OnSupplyBoxes(NetworkListEvent<Vector3> _) => ShowSupplyBoxes();
+
+        private void ShowSupplyBoxes()
+        {
+            for (int i = supplyBoxVisuals.Count; i < supplyBoxes.Count; i++)
+                supplyBoxVisuals.Add(SupplyBoxVisual.Create(supplyBoxes[i], i * 63f));
+        }
+
+        private void ClearSupplyBoxes()
+        {
+            foreach (var b in supplyBoxVisuals) if (b != null) Destroy(b);
+            supplyBoxVisuals.Clear();
         }
 
         // ---------------- Ojo de venado ----------------
@@ -426,37 +531,72 @@ namespace SomethingWaits.Roles
             return $"algo se mueve {where}, a unos {metres:0} m";
         }
 
-        // ---------------- Faroles ----------------
+        // ---------------- Cepos ----------------
 
         private const int Solid = ~((1 << 1) | (1 << 2));
 
-        /// <summary>Delante de los pies, sobre lo que haya; contra una pared, más cerca.</summary>
-        private bool ServerLantern(out string message)
+        /// <summary>Coloca un cepo delante de los pies, sobre el suelo.</summary>
+        private bool ServerTrap(out string message)
         {
-            message = "Aquí no se puede dejar";
+            message = "Aquí no se puede colocar";
             Vector3 from = transform.position + Vector3.up * 0.9f, ahead = transform.forward;
             float reach = Physics.SphereCast(from, 0.14f, ahead, out var wall, 0.75f, Solid, QueryTriggerInteraction.Ignore) ? wall.distance : 0.75f;
             if (reach < 0.35f || !Physics.Raycast(from + ahead * reach, Vector3.down, out var floor, 1.6f, Solid, QueryTriggerInteraction.Ignore) || floor.normal.y < 0.7f) return false;
-            lanterns.Add(floor.point);
+            traps.Add(new Vector4(floor.point.x, floor.point.y, floor.point.z, 0f));
             message = null;
             return true;
         }
 
-        public int LanternCount => lanterns.Count;
-        public Vector3 LanternAt(int i) => lanterns[i];
-
-        private void OnLanterns(NetworkListEvent<Vector3> _) => ShowLanterns();
-
-        private void ShowLanterns()
+        private void ServerTickTraps()
         {
-            if (settings == null || settings.Lantern == null) return;
-            for (int i = lit.Count; i < lanterns.Count; i++) lit.Add(Instantiate(settings.Lantern, lanterns[i], Quaternion.Euler(0f, i * 77f, 0f)));
+            float r2 = settings.TrapRadius * settings.TrapRadius;
+            for (int i = 0; i < traps.Count; i++)
+            {
+                Vector4 t = traps[i];
+                if (t.w > 0.5f) continue;
+                Vector3 pos = new(t.x, t.y, t.z);
+                foreach (var body in CreaturePresenceRegistry.All)
+                {
+                    if (body == null) continue;
+                    Vector3 d = body.position - pos;
+                    if (Mathf.Abs(d.y) > 1.5f || d.x * d.x + d.z * d.z > r2) continue;
+                    var target = body.GetComponentInParent<IDartTarget>();
+                    if (target == null || !target.ServerStun(settings.TrapStunSeconds)) continue;
+                    traps[i] = new Vector4(t.x, t.y, t.z, 1f);
+                    StimulusService.TryEmit(StimulusType.DoorFast, pos, OwnerClientId, 1.5f);
+                    TrapSprungRpc(pos, settings.TrapStunSeconds);
+                    break;
+                }
+            }
         }
 
-        private void ClearLanterns()
+        [Rpc(SendTo.ClientsAndHost)]
+        private void TrapSprungRpc(Vector3 pos, float stunSeconds)
         {
-            foreach (var go in lit) if (go != null) Destroy(go);
-            lit.Clear();
+            AudioSource.PlayClipAtPoint(ProceduralSounds.MetalPanelHit, pos + Vector3.up * 0.4f, 0.9f);
+            SoundSubtitles.ReportSpatial("Chasquido metálico de cepo", pos, 20f);
+            TrapAlert.Trigger(pos, stunSeconds);
+        }
+
+        public int TrapCount => traps.Count;
+        public Vector3 TrapAt(int i) => new(traps[i].x, traps[i].y, traps[i].z);
+        public int LanternCount => traps.Count;
+        public Vector3 LanternAt(int i) => TrapAt(i);
+
+        private void OnTraps(NetworkListEvent<Vector4> _) => ShowTraps();
+
+        private void ShowTraps()
+        {
+            for (int i = trapVisuals.Count; i < traps.Count; i++)
+                trapVisuals.Add(BearTrapVisual.Create(TrapAt(i), i * 77f, traps[i].w > 0.5f));
+            for (int i = 0; i < trapVisuals.Count && i < traps.Count; i++)
+                if (trapVisuals[i] != null) trapVisuals[i].SetSprung(traps[i].w > 0.5f);
+        }
+
+        private void ClearTraps()
+        {
+            foreach (var v in trapVisuals) if (v != null) Destroy(v.gameObject);
+            trapVisuals.Clear();
         }
 
         private bool Far(PlayerRole other, float radius) => Vector3.Distance(transform.position, other.transform.position) > radius;

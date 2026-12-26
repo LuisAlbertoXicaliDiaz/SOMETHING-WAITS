@@ -10,8 +10,10 @@ namespace SomethingWaits.World
     public static class SpecimenHunt
     {
         public const int Required = 6;
-        /// <summary>Como mucho tres tras una puerta con llave: sin herramientas también se avanza.</summary>
-        public const int MaxLocked = 3;
+        /// <summary>Al menos tres tras puertas cerradas: siempre hace falta buscar tarjetas y herramientas para terminar.</summary>
+        public const int MinLocked = 3;
+        /// <summary>Como mucho cuatro tras una puerta con llave: sin herramientas también se puede avanzar al principio.</summary>
+        public const int MaxLocked = 4;
 
         /// <summary>Con el mismo nombre que en los postes de los senderos y en el plano.</summary>
         public static readonly string[] Areas = { "estación", "comedor", "cabañas", "lago", "garaje", "antena" };
@@ -27,21 +29,33 @@ namespace SomethingWaits.World
                 int j = rng.Next(i + 1);
                 (order[i], order[j]) = (order[j], order[i]);
             }
+            var hasLocked = new bool[Areas.Length];
+            for (int i = 0; i < places.Count; i++)
+                if (places[i].Locked && places[i].Area >= 0 && places[i].Area < Areas.Length)
+                    hasLocked[places[i].Area] = true;
+            int lockedAreasLeft = 0;
+            for (int i = 0; i < hasLocked.Length; i++) if (hasLocked[i]) lockedAreasLeft++;
+
             var chosen = new List<int>();
             int locked = 0;
             foreach (int area in order)
             {
+                if (hasLocked[area]) lockedAreasLeft--;
                 var all = new List<int>();
                 var open = new List<int>();
+                var closed = new List<int>();
                 for (int i = 0; i < places.Count; i++)
                 {
                     if (places[i].Area != area) continue;
                     all.Add(i);
-                    if (!places[i].Locked) open.Add(i);
+                    if (places[i].Locked) closed.Add(i);
+                    else open.Add(i);
                 }
-                if (locked >= MaxLocked && open.Count > 0) all = open;
                 if (all.Count == 0) return new List<int>();
-                int pick = all[rng.Next(all.Count)];
+                var pool = locked >= MaxLocked && open.Count > 0 ? open
+                    : locked + lockedAreasLeft < MinLocked && closed.Count > 0 ? closed
+                    : all;
+                int pick = pool[rng.Next(pool.Count)];
                 if (places[pick].Locked) locked++;
                 chosen.Add(pick);
             }

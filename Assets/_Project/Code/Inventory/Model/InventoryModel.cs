@@ -11,7 +11,7 @@ namespace SomethingWaits.Inventory
         public const int Empty = 0;
         public const int DefaultCapacity = 4;
 
-        private readonly int[] slots;
+        private int[] slots;
 
         public InventoryModel(int capacity = DefaultCapacity)
         {
@@ -77,5 +77,15 @@ namespace SomethingWaits.Inventory
         }
 
         public void Clear() => Array.Clear(slots, 0, slots.Length);
+
+        /// <summary>Cambia el número de huecos conservando los objetos que ya caben.</summary>
+        public void Resize(int newCapacity)
+        {
+            if (newCapacity < 1) throw new ArgumentOutOfRangeException(nameof(newCapacity));
+            if (newCapacity == slots.Length) return;
+            var next = new int[newCapacity];
+            Array.Copy(slots, next, Math.Min(slots.Length, newCapacity));
+            slots = next;
+        }
     }
 }

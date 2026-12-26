@@ -35,23 +35,11 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator TheTechnicianRechargesEveryoneNearby()
+        public IEnumerator TheTechnicianShocksCreaturesNearby()
         {
             yield return Become(PlayerLook.Tecnico);
-            var near = SpawnOther(player.transform.position + Vector3.right * 2f);
-            var far = SpawnOther(player.transform.position + Vector3.right * 20f);
-            yield return Frames(2);
-            var torches = new[] { Me, near, far }.Select(r => r.GetComponent<PlayerFlashlight>()).ToArray();
-            foreach (var t in torches) { t.ServerSetEquipped(true); t.ServerSetCharge(1f); }
-            Assert.IsFalse(Me.ServerUse(out string why), "Todas llenas: no se gasta");
+            Assert.IsFalse(Me.ServerUse(out string why), "Sin criatura cerca: no se gasta");
             Assert.IsNotEmpty(why);
-            foreach (var t in torches) t.ServerSetCharge(0.2f);
-            Assert.IsTrue(Me.ServerUse(out _));
-            Assert.AreEqual(0.5f, torches[0].Charge01, 0.03f);
-            Assert.AreEqual(0.5f, torches[1].Charge01, 0.03f);
-            Assert.AreEqual(0.2f, torches[2].Charge01, 0.03f, "Lejos, no");
-            Assert.IsFalse(Me.ServerUse(out _), "Hay que esperar");
-            Assert.Greater(Me.CooldownLeft, 80f);
             Assert.Less(Me.Traits.GeneratorTime, 1f);
         }
 
@@ -72,19 +60,15 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator TheRangerLeavesLanternsThatStayLit()
+        public IEnumerator TheRangerPlacesBearTraps()
         {
             yield return Become(PlayerLook.Guardabosques);
-            int left = Me.UsesLeft;
-            Assert.Greater(left, 0);
+            Assert.AreEqual(-1, Me.UsesLeft, "Cepos ilimitados");
             Assert.IsTrue(Me.ServerUse(out string why), why);
             yield return Frames(3);
-            Assert.AreEqual(left - 1, Me.UsesLeft);
-            Assert.AreEqual(1, Me.LanternCount);
-            Assert.Less(Vector3.Distance(Me.LanternAt(0), player.transform.position), 2.5f, "Queda a sus pies");
-            var lit = Object.FindObjectsByType<TrailLantern>();
-            Assert.AreEqual(1, lit.Length);
-            Assert.IsTrue(lit[0].GetComponentInChildren<Light>().enabled);
+            Assert.AreEqual(1, Me.TrapCount);
+            Assert.Less(Vector3.Distance(Me.TrapAt(0), player.transform.position), 2.5f, "Queda a sus pies");
+            Assert.Greater(Me.CooldownLeft, 50f, "Recarga larga");
             Assert.Less(Me.Traits.StepNoise, 1f, "Pisa con cuidado");
             Assert.IsFalse(Me.ServerUse(out _), "Hay que esperar");
         }
@@ -115,17 +99,16 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.AreEqual(1, who.Vitals.Downs);
             }
             Assert.IsTrue(Me.ServerUse(out _));
-            Assert.AreEqual(0, other.Vitals.Downs, "Primero, el compañero");
-            Assert.AreEqual(1, Me.Vitals.Downs);
-            ready.Value = 0d;
-            Assert.IsTrue(Me.ServerUse(out _));
-            Assert.AreEqual(0, Me.Vitals.Downs, "También a sí misma");
-            Assert.AreEqual(0, Me.UsesLeft);
+            Assert.AreEqual(0, other.Vitals.Downs, "Cura al compañero en área");
+            Assert.AreEqual(0, Me.Vitals.Downs, "Y también a sí misma a la vez");
+            Assert.Greater(Me.Traits.Speed, 1.05f, "Adrenalina tras curar");
+            Assert.AreEqual(Me.Settings.Of(PlayerLook.Medico).Uses - 1, Me.UsesLeft);
             yield return new WaitForSeconds(other.Vitals.Settings.ProtectedSeconds + 0.2f);
             ready.Value = 0d;
             Assert.IsTrue(other.Vitals.ServerHit(Vector3.zero));
-            Assert.IsTrue(Me.ServerUse(out _), "Sin vendajes sigue evitando que se desangre");
+            Assert.IsTrue(Me.ServerUse(out _), "Estabiliza al caído sin gastar vendaje");
             Assert.IsTrue(other.Vitals.IsStabilised);
+            Assert.LessOrEqual(Me.CooldownLeft, Me.Settings.StabiliseCooldown + 1f, "Espera corta al estabilizar");
         }
 
         [UnityTest]
@@ -148,17 +131,21 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator TheScoutWalksQuietlyForAWhile()
+        public IEnumerator TheScoutBoostsAndWalksQuietlyForAWhile()
         {
             yield return Become(PlayerLook.Explorador);
             Assert.AreEqual(1f, Me.Traits.StepNoise, 0.001f);
+            Assert.AreEqual(1f, Me.Traits.Speed, 0.001f);
             Assert.IsTrue(Me.ServerUse(out _));
             yield return Frames(2);
             Assert.IsTrue(Me.IsActive);
             Assert.Less(Me.Traits.StepNoise, 0.2f);
+            Assert.Greater(Me.Traits.Speed, 1.15f);
+            Assert.AreEqual(0f, Me.Traits.StaminaDrain, 0.001f);
             yield return new WaitForSeconds(Me.Settings.QuietSeconds + 0.5f);
             Assert.IsFalse(Me.IsActive);
             Assert.AreEqual(1f, Me.Traits.StepNoise, 0.001f);
+            Assert.AreEqual(1f, Me.Traits.Speed, 0.001f);
         }
 
         [UnityTest]
@@ -182,19 +169,18 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator LogisticsBringsABatteryAndDropsTwo()
+        public IEnumerator LogisticsHasExtraSlotAndDropsTacticalSupplies()
         {
             yield return Become(PlayerLook.Logistica);
             var bag = player.GetComponent<PlayerInventory>();
-            int battery = bag.Catalog.IdOf(Me.Settings.Supply);
-            for (float end = Time.time + 3f; !bag.ServerHas(battery) && Time.time < end;) yield return null;
-            Assert.IsTrue(bag.ServerHas(battery), "Baja con una de más");
+            for (float end = Time.time + 3f; bag.Capacity < 5 && Time.time < end;) yield return null;
+            Assert.AreEqual(5, bag.Capacity, "Mochila táctica de 5 huecos");
             int before = Object.FindObjectsByType<NetworkPickup>().Length;
-            Assert.AreEqual(2, Me.UsesLeft);
+            Assert.AreEqual(3, Me.UsesLeft);
             Assert.IsTrue(Me.ServerUse(out _));
             yield return Frames(3);
             Assert.AreEqual(before + 1, Object.FindObjectsByType<NetworkPickup>().Length);
-            Assert.AreEqual(1, Me.UsesLeft);
+            Assert.AreEqual(2, Me.UsesLeft);
             Assert.IsFalse(Me.ServerUse(out _), "Con espera entre una y otra");
         }
 
@@ -227,7 +213,7 @@ namespace SomethingWaits.Tests.PlayMode
                 yield return TeleportLocal(place);
                 for (int i = 0; i < 4; i++) IncidentSignals.NotifyServerCreatureSample(agent.NetworkObjectId, place + Vector3.forward * (i * 2.5f - 4f), false, true);
                 Assert.IsEmpty(PlayerRole.Identified);
-                for (float end = Time.time + 40f; me.CooldownLeft > 0f && Time.time < end;) yield return null;
+                for (float end = Time.time + 55f; me.CooldownLeft > 0f && Time.time < end;) yield return null;
                 Assert.IsTrue(me.ServerUse(out _));
                 yield return Frames(3);
             }

@@ -22,20 +22,20 @@ MonoBehaviour:
       ReviveTime: 1
       GeneratorTime: 0.5
       GeneratorNoise: 0.6
-    Cooldown: 90
+    Cooldown: 80
     Uses: 0
     ExtraBatteries: 0
   - Name: "M\xE9dica"
     Traits:
       Speed: 1
-      StaminaDrain: 1.2
+      StaminaDrain: 1.1
       StaminaRecovery: 1
       StepNoise: 1
-      ReviveTime: 0.6
+      ReviveTime: 0.55
       GeneratorTime: 1
       GeneratorNoise: 1
-    Cooldown: 60
-    Uses: 2
+    Cooldown: 50
+    Uses: 3
     ExtraBatteries: 0
   - Name: Investigador
     Traits:
@@ -46,7 +46,7 @@ MonoBehaviour:
       ReviveTime: 1
       GeneratorTime: 1
       GeneratorNoise: 1
-    Cooldown: 30
+    Cooldown: 45
     Uses: 0
     ExtraBatteries: 0
   - Name: Explorador
@@ -58,7 +58,7 @@ MonoBehaviour:
       ReviveTime: 1
       GeneratorTime: 1
       GeneratorNoise: 1
-    Cooldown: 50
+    Cooldown: 60
     Uses: 0
     ExtraBatteries: -1
   - Name: Comunicadora
@@ -82,9 +82,9 @@ MonoBehaviour:
       ReviveTime: 1
       GeneratorTime: 1
       GeneratorNoise: 1
-    Cooldown: 60
-    Uses: 2
-    ExtraBatteries: 1
+    Cooldown: 50
+    Uses: 3
+    ExtraBatteries: 0
   - Name: Guardabosques
     Traits:
       Speed: 1
@@ -94,8 +94,8 @@ MonoBehaviour:
       ReviveTime: 1
       GeneratorTime: 1
       GeneratorNoise: 1
-    Cooldown: 25
-    Uses: 4
+    Cooldown: 70
+    Uses: 0
     ExtraBatteries: 0
   - Name: "Vig\xEDa forestal"
     Traits:
@@ -106,14 +106,21 @@ MonoBehaviour:
       ReviveTime: 1
       GeneratorTime: 1.25
       GeneratorNoise: 1
-    Cooldown: 50
+    Cooldown: 80
     Uses: 0
     ExtraBatteries: 0
+  ShockRadius: 6
+  ShockStunSeconds: 3
   RechargeRadius: 6
   RechargeAmount: 0.3
-  HealRadius: 4
-  StabiliseRadius: 14
-  StabiliseSeconds: 30
+  HealRadius: 6
+  HealBoostSeconds: 4
+  HealBoostSpeed: 1.15
+  StabiliseRadius: 16
+  StabiliseSeconds: 35
+  StabiliseCooldown: 25
+  SignalRadius: 15
+  SignalSeconds: 5
   TrackRadius: 6
   TrailRadius: 16
   TrailSeconds: 14
@@ -124,11 +131,25 @@ MonoBehaviour:
   SenseFreshSeconds: 20
   SenseRadius: 4
   SensePause: 30
-  QuietSeconds: 10
+  QuietSeconds: 7
   QuietNoise: 0.15
+  BoostSpeed: 1.25
   CallSeconds: 12
   CallCharge: 0.08
   SenseTeamRadius: 25
+  TacticalSupplies:
+  - {fileID: 11400000, guid: 78b1a78dce673ea479710a9e92749614, type: 2}
+  - {fileID: 11400000, guid: 212cfc43c59ec1d448d121d73e8f5408, type: 2}
+  - {fileID: 11400000, guid: de5631f7e0a2f4d4889fa69507df1c11, type: 2}
+  - {fileID: 11400000, guid: 1b9c58b4c51915e4dac1ad166d4f35d4, type: 2}
+  RareSupply: {fileID: 11400000, guid: 711d9b54c6131884d8d8715f536cc4dc, type: 2}
+  RareSupplyChance: 0.12
   Supply: {fileID: 11400000, guid: 30ed302c0f920bc42a976989298af5bd, type: 2}
-  LoadedSpeed: 0.92
+  ExtraSlots: 1
+  LoadedSpeed: 0.95
+  TrapRadius: 1.15
+  TrapStunSeconds: 4
   Lantern: {fileID: 4150035050799011690, guid: 314b78771ad6ec14d938c6a43bb9ced2, type: 3}
+  LookoutRadius: 15
+  LookoutStep: 5
+  LookoutSeconds: 4

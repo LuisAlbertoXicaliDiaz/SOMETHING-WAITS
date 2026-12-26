@@ -51,8 +51,8 @@ namespace SomethingWaits.World
         private readonly List<EscapeActor> actors = new();
         private Transform activeLunger, activeWatcher;
         private IEscapeFigure lungerFigure, watcherFigure;
-        private Vector3 lungeStart;
-        private Quaternion lungeTurn;
+        private Vector3 lungeStart, watcherHome;
+        private Quaternion lungeTurn, watcherHomeRot;
         private byte activeCreatureIndex;
         private int escapedCount;
         private int totalCount;
@@ -62,6 +62,8 @@ namespace SomethingWaits.World
         private float finaleLightFull = 4.5f;
         private Vector3 rainBase, finaleSilBase;
         private Quaternion leftRest, rightRest;
+        private bool forestMode;
+        private ForestEscapeSet forestSet;
 
         public static Camera ActiveCamera { get; private set; }
         public static bool IsActive => ActiveCamera != null && ActiveCamera.enabled;
@@ -196,7 +198,15 @@ namespace SomethingWaits.World
             Clear();
             prepared = true;
             nextCue = 0;
+            forestMode = MatchMaps.InForest;
+            if (cam != null)
+                cam.backgroundColor = forestMode ? new Color(0.025f, 0.042f, 0.058f, 1f) : new Color(0.015f, 0.020f, 0.032f, 1f);
             if (set != null) set.SetActive(true);
+            if (forestMode && set != null)
+            {
+                forestSet = new ForestEscapeSet();
+                forestSet.Build(set.transform, cabin, leftDoor, rightDoor);
+            }
 
             activeCreatureIndex = seq != null ? seq.CreatureIndex : (byte)0;
             ActivateCreature(activeCreatureIndex);
@@ -240,6 +250,11 @@ namespace SomethingWaits.World
             activeWatcher = w;
             lungerFigure = l != null ? l.GetComponent<IEscapeFigure>() : null;
             watcherFigure = w != null ? w.GetComponent<IEscapeFigure>() : null;
+            if (w != null)
+            {
+                watcherHome = w.localPosition;
+                watcherHomeRot = w.localRotation;
+            }
             if (l == null) return;
             lungeStart = l.localPosition;
             lungeTurn = l.localRotation;
@@ -248,6 +263,7 @@ namespace SomethingWaits.World
         private void DeactivateAllCreatures()
         {
             if (activeLunger != null) activeLunger.SetLocalPositionAndRotation(lungeStart, lungeTurn);
+            if (activeWatcher != null) activeWatcher.SetLocalPositionAndRotation(watcherHome, watcherHomeRot);
             activeLunger = null;
             activeWatcher = null;
             if (lungers != null) foreach (var t in lungers) if (t != null) t.gameObject.SetActive(false);
@@ -270,8 +286,10 @@ namespace SomethingWaits.World
                 finaleSilhouette.gameObject.SetActive(false);
             }
             if (cabinLight != null) cabinLight.intensity = lightFull;
+            if (cabin != null) cabin.localRotation = Quaternion.identity;
             if (leftDoor != null) leftDoor.localRotation = leftRest;
             if (rightDoor != null) rightDoor.localRotation = rightRest;
+            if (forestSet != null) { forestSet.Clear(); forestSet = null; }
             if (audioSource != null && audioSource.isPlaying) audioSource.Stop();
             prepared = false;
             if (set != null) set.SetActive(false);
@@ -287,7 +305,25 @@ namespace SomethingWaits.World
             float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RiseFrom, RiseTo, t));
             float lurch = t > RiseFrom && t < RiseFrom + 0.55f ? Mathf.Sin((t - RiseFrom) * 38f) * 0.03f * motion * (1f - (t - RiseFrom) / 0.55f) : 0f;
             float shaftVib = t >= ShaftAt && t < PitAt ? Mathf.Sin(t * 28f) * 0.015f * motion : 0f;
-            cabin.localPosition = new Vector3(0f, rise * shaftHeight + lurch + shaftVib, 0f);
+
+            // En el bosque la góndola cruza en diagonal por el cable aéreo (no sube en vertical como un ascensor) y se balancea.
+            if (forestMode)
+            {
+                Vector3 travel = Vector3.Lerp(Vector3.zero, ForestEscapeSet.CableEnd, rise);
+                cabin.localPosition = travel + new Vector3(0f, lurch + shaftVib, 0f);
+                float wind = Mathf.Clamp01(Mathf.InverseLerp(RiseFrom, RiseFrom + 1.2f, t)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RiseTo - 1.2f, DoorsOpenFrom, t)));
+                float slamSway = 0f;
+                foreach (float b in Bangs)
+                    if (t >= b) slamSway += Mathf.Sin((t - b) * 6.5f) * Mathf.Exp(-(t - b) * 1.4f) * 2.4f;
+                float roll = (Mathf.Sin(t * 1.55f) * 3.0f * wind + slamSway * 0.8f) * motion;
+                float pitch = (Mathf.Cos(t * 1.2f) * 1.6f * wind + slamSway) * motion;
+                cabin.localRotation = Quaternion.Euler(pitch, 0f, roll);
+            }
+            else
+            {
+                cabin.localPosition = new Vector3(0f, rise * shaftHeight + lurch + shaftVib, 0f);
+                cabin.localRotation = Quaternion.identity;
+            }
 
             // Puertas: se cierran hasta dejar una rendija donde entra la garra (6,45–7,10 s), la empujan fuera y se cierran del todo.
             float open;
@@ -335,33 +371,51 @@ namespace SomethingWaits.World
             // Personajes (respiran, se sobresaltan, se miran dentro; salen andando a la lluvia fuera).
             AnimateActors(t, jolt);
 
-            // Remate final: luz roja en ventana superior + silueta que cruza detrás del cristal.
-            bool finaleRed = t >= FinaleWindowAt;
-            float redAlpha = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(FinaleWindowAt, FinaleWindowAt + 0.65f, t));
-            if (finaleWindowPane != null) finaleWindowPane.enabled = finaleRed;
-            if (finaleWindowLight != null)
+            // Remate final: en el bosque se enciende la baliza de la cresta y los ojos entre los pinos (sin ventana roja ni silueta plana).
+            if (forestMode)
             {
-                finaleWindowLight.enabled = finaleRed;
-                float pulse = AccessibilityPreferences.ReduceFlicker ? 1f : (0.92f + 0.08f * Mathf.Sin(t * 3.5f));
-                finaleWindowLight.intensity = finaleLightFull * redAlpha * pulse;
+                forestSet?.Animate(t, FinaleWindowAt);
+                if (finaleWindowPane != null) finaleWindowPane.enabled = false;
+                if (finaleWindowLight != null) finaleWindowLight.enabled = false;
+                if (finaleSilhouette != null) finaleSilhouette.gameObject.SetActive(false);
             }
-            if (finaleSilhouette != null)
+            else
             {
-                finaleSilhouette.gameObject.SetActive(finaleRed);
-                if (finaleRed)
+                bool finaleRed = t >= FinaleWindowAt;
+                float redAlpha = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(FinaleWindowAt, FinaleWindowAt + 0.65f, t));
+                if (finaleWindowPane != null) finaleWindowPane.enabled = finaleRed;
+                if (finaleWindowLight != null)
                 {
-                    float slide = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(FinaleWindowAt + 0.25f, FinaleWindowAt + 2.3f, t));
-                    finaleSilhouette.localPosition = finaleSilBase + new Vector3(Mathf.Lerp(-0.18f, 0.52f, slide), 0f, 0f);
+                    finaleWindowLight.enabled = finaleRed;
+                    float pulse = AccessibilityPreferences.ReduceFlicker ? 1f : (0.92f + 0.08f * Mathf.Sin(t * 3.5f));
+                    finaleWindowLight.intensity = finaleLightFull * redAlpha * pulse;
+                }
+                if (finaleSilhouette != null)
+                {
+                    finaleSilhouette.gameObject.SetActive(finaleRed);
+                    if (finaleRed)
+                    {
+                        float slide = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(FinaleWindowAt + 0.25f, FinaleWindowAt + 2.3f, t));
+                        finaleSilhouette.localPosition = finaleSilBase + new Vector3(Mathf.Lerp(-0.18f, 0.52f, slide), 0f, 0f);
+                    }
                 }
             }
 
-            if (rain != null) rain.localPosition = rainBase + Vector3.down * Mathf.Repeat(t * 11f, rainSpan);
+            if (rain != null)
+            {
+                Vector3 rOrigin = forestMode ? cabin.localPosition + new Vector3(0f, 2f, -4f) : rainBase;
+                rain.localPosition = rOrigin + Vector3.down * Mathf.Repeat(t * 11f, rainSpan);
+            }
 
             // ---- Planos de cámara ----
             Vector3 pos, look, up = Vector3.up;
             float fov;
             float shake = 0f;
-            if (t < CabinAt)
+            if (forestMode)
+            {
+                ApplyForestCamera(t, jolt, motion, out pos, out look, out fov, out shake);
+            }
+            else if (t < CabinAt)
             {
                 // 1. Escáner con el vial.
                 var scanner = ScannerAnchor();
@@ -453,6 +507,87 @@ namespace SomethingWaits.World
 
         private static bool SeenFromInside(float t) => t >= ClawFrom - 0.12f && t < ClawTo + 0.03f;
 
+        /// <summary>Planos exclusivos del bosque: andén de madera, góndola diagonal sobre el valle de pinos, carretera con camioneta y criatura saliendo de la espesura.</summary>
+        private void ApplyForestCamera(float t, float jolt, float motion, out Vector3 pos, out Vector3 look, out float fov, out float shake)
+        {
+            shake = 0f;
+            Vector3 cab = cabin.localPosition;
+            Vector3 summit = ForestEscapeSet.CableEnd;
+            if (t < CabinAt)
+            {
+                // 1. Grúa exterior entre los pinos mojados mostrando la góndola colgada del cable diagonal.
+                float u = Mathf.SmoothStep(0f, 1f, t / CabinAt);
+                pos = Vector3.Lerp(new Vector3(-5.2f, 1.2f, -6.5f), new Vector3(-3.2f, 3.3f, -4.8f), u);
+                look = Vector3.Lerp(new Vector3(0.4f, 1.8f, 1.4f), new Vector3(2.2f, 2.7f, 2.4f), u);
+                fov = 48f;
+            }
+            else if (SeenFromInside(t))
+            {
+                // 2 bis. Desde dentro de la góndola cuando la criatura mete la garra por la rendija.
+                float hand = lungerFigure != null ? Mathf.Clamp(lungerFigure.ShoulderHeight, 0.55f, 1.55f) : 1.3f, u = Mathf.InverseLerp(ClawFrom, ClawTo, t);
+                pos = new Vector3(-0.10f, Mathf.Lerp(1.5f, hand + 0.12f, 0.5f), Mathf.Lerp(1.02f, 1.22f, u));
+                look = new Vector3(0.01f, hand + 0.06f, 0f);
+                fov = 58f;
+                shake = 0.7f;
+            }
+            else if (t < InsideAt)
+            {
+                // 2. Andén de madera abierto a la lluvia: puertas de góndola cerrando y criatura embistiendo.
+                float u = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(CabinAt, InsideAt, t));
+                pos = Vector3.Lerp(new Vector3(-2.1f, 1.15f, -5.0f), new Vector3(-1.05f, 1.30f, -3.15f), u);
+                look = new Vector3(0.05f, 1.28f, 0.45f);
+                fov = 54f;
+                shake = t > Bangs[0] ? Mathf.Exp(-(t - Bangs[0]) * 6f) : 0f;
+            }
+            else if (t < ShaftAt)
+            {
+                // 3. Dentro de la góndola panorámica: se ven los pinos fuera por las ventanas mientras arranca en diagonal.
+                pos = cab + new Vector3(-1.18f, 1.55f, 2.42f);
+                look = cab + new Vector3(0.16f, 1.26f, 0.12f);
+                fov = 64f;
+                shake = jolt * 1.15f + (t > RiseFrom ? 0.30f : 0f);
+            }
+            else if (t < PitAt)
+            {
+                // 4. Vuelo aéreo lateral acompañando la góndola mientras cruza en diagonal sobre las copas de los pinos.
+                float u = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ShaftAt, PitAt, t));
+                pos = cab + Vector3.Lerp(new Vector3(-5.8f, 1.8f, -4.2f), new Vector3(-7.4f, 2.8f, -6.0f), u);
+                look = cab + new Vector3(0.4f, 1.6f, 1.4f);
+                fov = 50f;
+                shake = 0.14f;
+            }
+            else if (t < SurfaceAt)
+            {
+                // 5. Desde el suelo del valle entre los pinos: la criatura real levanta la mirada siguiendo la góndola en el cielo.
+                float u = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(PitAt + 1.15f, PitAt + 2.65f, t));
+                if (motion < 0.5f) u = t < PitAt + 1.9f ? 0f : 1f;
+                bool low = activeCreatureIndex == 3;
+                Vector3 w = ForestEscapeSet.ValleyWatcherPos;
+                pos = w + new Vector3(-2.6f, 1.15f, -2.9f);
+                Vector3 body = w + new Vector3(0f, low ? 0.55f : 1.35f, 0f) - pos;
+                Vector3 above = cab + new Vector3(0f, 1.4f, 1.4f) - pos;
+                look = pos + Vector3.Slerp(body.normalized, above.normalized, u * 0.94f);
+                fov = Mathf.Lerp(54f, 48f, u);
+            }
+            else if (t < FinaleAt)
+            {
+                // 6. Cresta superior y carretera mojada: los supervivientes bajan del teleférico hacia los faros de la camioneta.
+                float u = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(SurfaceAt, FinaleAt, t));
+                pos = summit + Vector3.Lerp(new Vector3(-3.8f, 1.35f, -6.6f), new Vector3(-5.0f, 1.55f, -9.8f), u);
+                look = summit + Vector3.Lerp(new Vector3(0f, 1.35f, 0.2f), new Vector3(-0.6f, 1.22f, -4.4f), Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(WalkOutFrom, FinaleAt, t)));
+                fov = 44f;
+            }
+            else
+            {
+                // 7. Remate del bosque (sin ventana roja ni silueta): desde la carretera mirando atrás hacia la estación vacía y los pinos,
+                // donde la criatura real sale lentamente de las sombras bajo la baliza roja y ojos brillan en la espesura.
+                float u = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(FinaleAt, 34f, t));
+                pos = summit + Vector3.Lerp(new Vector3(-4.2f, 1.85f, -12.8f), new Vector3(-2.6f, 2.05f, -10.8f), u);
+                look = summit + Vector3.Lerp(new Vector3(1.4f, 1.75f, -2.5f), new Vector3(2.4f, 1.65f, -3.2f), u);
+                fov = Mathf.Lerp(46f, 36f, u);
+            }
+        }
+
         /// <summary>A qué distancia de las puertas se planta cada una (orden de MatchSetup.Creatures): unas llevan la cabeza muy por delante.</summary>
         private static readonly float[] StandOff = { 1.12f, 0.85f, 0.80f, 1.15f, 0.95f, 0.95f, 1.05f };
 
@@ -486,13 +621,39 @@ namespace SomethingWaits.World
 
         private static void Hand(Vector3 at, float weight, out Vector4 hand) => hand = new Vector4(at.x, at.y, at.z, Mathf.Clamp01(weight));
 
-        /// <summary>Entera en el foso, siguiendo con la cabeza la cabina que sube.</summary>
+        /// <summary>Entera en el foso (laboratorio) o entre los pinos del valle y luego en la cresta final (bosque).</summary>
         private void AnimateWatcher(float t)
         {
             if (activeWatcher == null) return;
-            bool show = t >= PitAt && t < SurfaceAt;
-            if (activeWatcher.gameObject.activeSelf != show) activeWatcher.gameObject.SetActive(show);
-            if (show) watcherFigure?.Show(EscapeAct.Watch, cabin.position + set.transform.TransformVector(new Vector3(0f, 0f, 1.4f)), default, default);
+            if (forestMode)
+            {
+                bool inValley = t >= PitAt && t < SurfaceAt;
+                bool onRidge = t >= FinaleWindowAt;
+                bool show = inValley || onRidge;
+                if (activeWatcher.gameObject.activeSelf != show) activeWatcher.gameObject.SetActive(show);
+                if (!show) return;
+                if (inValley)
+                {
+                    Vector3 aim = cabin.localPosition + new Vector3(0f, 1.2f, 1.4f);
+                    Vector3 flat = new Vector3(aim.x - ForestEscapeSet.ValleyWatcherPos.x, 0f, aim.z - ForestEscapeSet.ValleyWatcherPos.z);
+                    activeWatcher.SetLocalPositionAndRotation(ForestEscapeSet.ValleyWatcherPos,
+                        flat.sqrMagnitude > 0.01f ? Quaternion.LookRotation(flat) : Quaternion.identity);
+                    watcherFigure?.Show(EscapeAct.Watch, cabin.position + set.transform.TransformVector(new Vector3(0f, 0.8f, 1.4f)), default, default);
+                }
+                else
+                {
+                    float step = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(FinaleWindowAt, FinaleWindowAt + 2.4f, t));
+                    Vector3 at = Vector3.Lerp(ForestEscapeSet.RidgeWatcherStart, ForestEscapeSet.RidgeWatcherEnd, step);
+                    Vector3 lookAt = ForestEscapeSet.CableEnd + new Vector3(-3.2f, 1.6f, -11.5f);
+                    Vector3 flat = new Vector3(lookAt.x - at.x, 0f, lookAt.z - at.z);
+                    activeWatcher.SetLocalPositionAndRotation(at, flat.sqrMagnitude > 0.01f ? Quaternion.LookRotation(flat) : Quaternion.Euler(0f, 200f, 0f));
+                    watcherFigure?.Show(step < 0.85f ? EscapeAct.Run : EscapeAct.Watch, set.transform.TransformPoint(lookAt), default, default);
+                }
+                return;
+            }
+            bool labShow = t >= PitAt && t < SurfaceAt;
+            if (activeWatcher.gameObject.activeSelf != labShow) activeWatcher.gameObject.SetActive(labShow);
+            if (labShow) watcherFigure?.Show(EscapeAct.Watch, cabin.position + set.transform.TransformVector(new Vector3(0f, 0f, 1.4f)), default, default);
         }
 
         /// <summary>Sitio final de cada uno en el muelle (x, z), por orden de salida: delante el herido y quien lo sostiene.</summary>
@@ -509,7 +670,7 @@ namespace SomethingWaits.World
             {
                 var a = actors[i];
                 if (a.Root == null) continue;
-                bool visible = !SeenFromInside(t);
+                bool visible = !SeenFromInside(t) && !(forestMode && t >= FinaleAt);
                 if (a.Root.gameObject.activeSelf != visible) a.Root.gameObject.SetActive(visible);
                 a.Root.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
                 if (t < WalkOutFrom)

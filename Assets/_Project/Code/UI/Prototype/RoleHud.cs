@@ -31,7 +31,7 @@ namespace SomethingWaits.UI
         public static void Draw(PlayerRole me, Camera view)
         {
             if (me == null || me.Settings == null || !RoleTraits.Enabled || Event.current.type != EventType.Repaint) return;
-            if (view != null) { DrawTeam(me, view); DrawWarned(view); }
+            if (view != null) { DrawTeam(me, view); DrawWarned(view); DrawSignals(view); DrawTrapAlert(view); }
 
             float active = me.ActiveLeft, wait = me.CooldownLeft;
             int uses = me.UsesLeft;
@@ -178,6 +178,7 @@ namespace SomethingWaits.UI
 
         private static float Length(PlayerRole me) => me.Look switch
         {
+            PlayerLook.Medico => me.Settings.HealBoostSeconds,
             PlayerLook.Explorador => me.Settings.QuietSeconds,
             PlayerLook.Vigia => me.Settings.LookoutSeconds,
             _ => me.Settings.CallSeconds,
@@ -207,6 +208,75 @@ namespace SomethingWaits.UI
                 }
                 int m = Mathf.Clamp(Mathf.RoundToInt(Vector3.Distance(view.transform.position, mark)), 0, metresText.Length - 1);
                 HudSkin.Shadowed(new Rect(x - HudSkin.S(80f), y + HudSkin.S(ahead ? 0f : 12f), HudSkin.S(160f), HudSkin.TS(24f)), metresText[m] ??= $"{m} m", HudSkin.Label(16f, HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
+            }
+        }
+
+        /// <summary>Banner táctico y baliza en pantalla cuando un cepo del Guardabosques atrapa a una criatura.</summary>
+        private static void DrawTrapAlert(Camera view)
+        {
+            if (!TrapAlert.IsActive) return;
+            float fadeIn = Mathf.Clamp01(TrapAlert.Age / 0.22f);
+            float fadeOut = Mathf.Clamp01(TrapAlert.Remaining / 0.75f);
+            float a = Mathf.Min(fadeIn, fadeOut);
+            float pulse = 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 7.5f);
+            int dist = Mathf.RoundToInt(Vector3.Distance(view.transform.position, TrapAlert.Position));
+
+            // Banner superior estilizado.
+            float bw = Mathf.Min(Screen.width * 0.78f, HudSkin.TS(430f)), bh = HudSkin.TS(66f);
+            var area = new Rect((Screen.width - bw) * 0.5f, HudSkin.S(84f), bw, bh);
+            HudSkin.GlowRect(new Rect(area.x - HudSkin.S(28f), area.y - HudSkin.S(14f), area.width + HudSkin.S(56f), area.height + HudSkin.S(28f)),
+                new Color(HudSkin.Danger.r, HudSkin.Danger.g, HudSkin.Danger.b, 0.18f * a * pulse));
+            HudSkin.SoftStrip(area, 0.86f * a, danger: true, underline: true);
+
+            float iconS = HudSkin.TS(28f);
+            var danger = new Color(HudSkin.Danger.r, HudSkin.Danger.g, HudSkin.Danger.b, a);
+            var amber = new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, a);
+            var text = new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, a);
+            InputPromptIcons.DrawTexture(new Rect(area.x + HudSkin.S(18f), area.center.y - iconS * 0.5f, iconS, iconS),
+                ProceduralUiIcons.Warning, new Color(danger.r, danger.g, danger.b, a * pulse));
+            float tx = area.x + HudSkin.S(56f), tw = area.width - HudSkin.S(72f);
+            HudSkin.Shadowed(new Rect(tx, area.y + HudSkin.TS(8f), tw, HudSkin.TS(26f)),
+                "CEPO ACTIVADO", HudSkin.Label(18f, danger, TextAnchor.MiddleLeft, HudSkin.Weight.Display));
+            HudSkin.Shadowed(new Rect(tx, area.y + HudSkin.TS(35f), tw, HudSkin.TS(22f)),
+                $"Presa retenida {TrapAlert.StunSeconds:0} s · a {dist} m", HudSkin.Label(13.5f, text, TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
+
+            // Indicador direccional en pantalla hacia el cepo que ha saltado.
+            Vector3 s = view.WorldToScreenPoint(TrapAlert.Position + Vector3.up * 0.85f);
+            float margin = HudSkin.S(88f);
+            if (s.z <= 0f) s = new Vector3(Screen.width - s.x, 0f, 1f);
+            float x = Mathf.Clamp(s.x, margin, Screen.width - margin);
+            float y = Mathf.Clamp(Screen.height - s.y, margin, Screen.height - HudSkin.S(220f));
+            float sz = HudSkin.S(12f);
+            HudSkin.GlowRect(new Rect(x - sz * 2f, y - sz * 2f, sz * 4f, sz * 4f), new Color(danger.r, danger.g, danger.b, 0.35f * a * pulse));
+            var before = GUI.matrix;
+            GUIUtility.RotateAroundPivot(45f, new Vector2(x, y));
+            HudSkin.Rect(new Rect(x - sz * 0.5f, y - sz * 0.5f, sz, sz), amber);
+            GUI.matrix = before;
+            HudSkin.Shadowed(new Rect(x - HudSkin.S(70f), y + HudSkin.S(11f), HudSkin.S(140f), HudSkin.TS(20f)),
+                $"CEPO · {dist} m", HudSkin.Label(13f, amber, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
+        }
+
+        /// <summary>Detector del Investigador: destellos ámbar breves sobre objetos clave y muestras del 07 cercanos.</summary>
+        private static void DrawSignals(Camera view)
+        {
+            var spots = SignalPings.Spots;
+            if (spots.Count == 0) return;
+            float alpha = Mathf.Clamp01(SignalPings.Remaining / 1.2f);
+            float pulse = 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 8f);
+            var c = new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, alpha * pulse);
+            for (int i = 0; i < spots.Count; i++)
+            {
+                Vector3 s = view.WorldToScreenPoint(spots[i] + Vector3.up * 0.35f);
+                if (s.z <= 0f || s.x < 0f || s.x > Screen.width || s.y < 0f || s.y > Screen.height) continue;
+                float x = s.x, y = Screen.height - s.y, size = HudSkin.S(11f);
+                HudSkin.GlowRect(new Rect(x - size * 1.8f, y - size * 1.8f, size * 3.6f, size * 3.6f), new Color(c.r, c.g, c.b, 0.35f * alpha));
+                var before = GUI.matrix;
+                GUIUtility.RotateAroundPivot(45f, new Vector2(x, y));
+                HudSkin.Rect(new Rect(x - size * 0.5f, y - size * 0.5f, size, size), c);
+                GUI.matrix = before;
+                int m = Mathf.Clamp(Mathf.RoundToInt(Vector3.Distance(view.transform.position, spots[i])), 0, metresText.Length - 1);
+                HudSkin.Shadowed(new Rect(x - HudSkin.S(60f), y + HudSkin.S(10f), HudSkin.S(120f), HudSkin.TS(20f)),
+                    metresText[m] ??= $"{m} m", HudSkin.Label(13f, c, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
             }
         }
 

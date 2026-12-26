@@ -179,14 +179,17 @@ namespace SomethingWaits.Players
                 SprintHeld = frame.SprintHeld,
                 CrouchActive = crouching.Value,
             };
-            Mode = MovementModel.ResolveMode(intent, stamina.CanSprint);
-            stamina.Tick(deltaTime, Mode == MovementMode.Run, traits.StaminaDrain, traits.StaminaRecovery);
+            bool god = PlayerVitals.GodMode && IsServer && IsOwner;
+            bool canSprint = stamina.CanSprint || traits.StaminaDrain <= 0f || god;
+            Mode = MovementModel.ResolveMode(intent, canSprint);
+            stamina.Tick(deltaTime, Mode == MovementMode.Run && traits.StaminaDrain > 0f && !god, traits.StaminaDrain, traits.StaminaRecovery);
             if (stamina.IsExhausted && !wasExhausted) PlayExhaustedGasp();
             wasExhausted = stamina.IsExhausted;
 
             Vector3 wishDir = transform.right * frame.Move.x + transform.forward * frame.Move.y;
             if (wishDir.sqrMagnitude > 1f) wishDir.Normalize();
-            Vector3 targetVelocity = wishDir * MovementModel.TargetSpeed(Mode, settings) * traits.Speed;
+            float speedScale = god ? Mathf.Max(traits.Speed, 1.6f) : traits.Speed;
+            Vector3 targetVelocity = wishDir * MovementModel.TargetSpeed(Mode, settings) * speedScale;
             horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, targetVelocity, settings.Acceleration * deltaTime);
 
             if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;

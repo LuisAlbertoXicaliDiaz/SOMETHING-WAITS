@@ -14,6 +14,8 @@ namespace SomethingWaits.UI
     {
         private static Texture2D vignette;
         private static float threat;
+        private static readonly RaycastHit[] sightHits = new RaycastHit[8];
+        private const float NameplateFull = 10f, NameplateMax = 18f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -40,11 +42,26 @@ namespace SomethingWaits.UI
             var cam = rig != null ? rig.PlayerCamera : null;
             if (cam != null)
             {
+                bool repaint = Event.current.type == EventType.Repaint;
+                bool localHidden = HidingSpot.Of(local.OwnerClientId) != null;
+                var myRole = repaint && !localHidden && !me.IsDowned && RoleTraits.Enabled
+                    ? local.GetComponent<SomethingWaits.Roles.PlayerRole>() : null;
+                bool roleCall = myRole != null && myRole.Settings != null && SomethingWaits.Roles.PlayerRole.TeamCall;
+                float commRadius = myRole != null && myRole.Settings != null && myRole.Look == PlayerLook.Comunicador
+                    ? myRole.Settings.SenseTeamRadius : 0f;
+
                 foreach (var other in PreyRegistry.All)
                 {
-                    if (other is not PlayerVitals v || v == me || v.Life != LifeState.Downed) continue;
-                    Marker(cam, v);
-                    if (v.ReviverId == local.OwnerClientId) Progress("REANIMANDO", v.ReviveProgress);
+                    if (other is not PlayerVitals v || v == me) continue;
+                    if (v.Life == LifeState.Downed)
+                    {
+                        Marker(cam, v);
+                        if (v.ReviverId == local.OwnerClientId) Progress("REANIMANDO", v.ReviveProgress);
+                    }
+                    else if (repaint && v.Life == LifeState.Standing)
+                    {
+                        Nameplate(cam, local, v, roleCall, commRadius);
+                    }
                 }
             }
 
@@ -228,6 +245,40 @@ namespace SomethingWaits.UI
             string text = $"{name} · {(v.IsBeingRevived ? "reanimándose" : v.IsStabilised ? "estable" : $"{v.BleedLeft:0} s")} · {distance:0} m";
             HudSkin.Shadowed(new Rect(x - HudSkin.S(160f), y + HudSkin.S(14f), HudSkin.S(320f), HudSkin.S(22f)),
                 text, HudSkin.Label(14f, c, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
+        }
+
+        /// <summary>Nombre sobre la cabeza de los compañeros visibles, sin atravesar paredes ni duplicar el aviso de la Comunicadora.</summary>
+        private static void Nameplate(Camera cam, NetworkObject local, PlayerVitals v, bool roleCall, float commRadius)
+        {
+            if (roleCall || HidingSpot.Of(v.OwnerClientId) != null) return;
+            bool crouching = v.TryGetComponent(out PlayerMotor m) && m.IsCrouching;
+            Vector3 eye = cam.transform.position;
+            Vector3 head = v.transform.position + Vector3.up * (crouching ? 1.45f : 2.02f);
+            float dist = Vector3.Distance(eye, head);
+            if (dist < 0.25f || dist > NameplateMax || (commRadius > 0f && dist <= commRadius)) return;
+
+            Vector3 s = cam.WorldToScreenPoint(head);
+            if (s.z <= 0f || s.x < 0f || s.x > Screen.width || s.y < 0f || s.y > Screen.height) return;
+
+            Vector3 aim = v.transform.position + Vector3.up * (crouching ? 1.05f : 1.55f);
+            Vector3 dir = aim - eye;
+            float len = dir.magnitude;
+            if (len > 0.05f)
+            {
+                int hits = Physics.RaycastNonAlloc(eye, dir / len, sightHits, len, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < hits; i++)
+                {
+                    var t = sightHits[i].transform;
+                    if (t != null && !t.IsChildOf(local.transform) && !t.IsChildOf(v.transform)) return;
+                }
+            }
+
+            var identity = v.GetComponent<PlayerIdentity>();
+            string name = identity != null && !string.IsNullOrEmpty(identity.DisplayName) ? identity.DisplayName : "Compañero";
+            float alpha = (1f - Mathf.InverseLerp(NameplateFull, NameplateMax, dist)) * 0.92f;
+            var color = new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, alpha);
+            HudSkin.Shadowed(new Rect(s.x - HudSkin.S(140f), Screen.height - s.y - HudSkin.TS(22f), HudSkin.S(280f), HudSkin.TS(22f)),
+                name, HudSkin.Label(13.5f, color, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
         }
 
         private static void Progress(string title, float value)

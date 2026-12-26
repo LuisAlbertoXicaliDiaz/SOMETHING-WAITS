@@ -15,6 +15,8 @@ namespace SomethingWaits.Creatures.Resident
     {
         private const int Roots = 16;
         private const float GrowthRadius = 1.1f; // lo que abarca la malla a tamaño 1
+        /// <summary>Ignora capa 1 (cristal/valla metálica) y capa 2 (límites invisibles del lago).</summary>
+        private const int SolidWallMask = ~((1 << 1) | (1 << 2));
 
         [SerializeField] private CreatureAgent agent;
         [SerializeField] private ResidentAnimator animator;
@@ -123,9 +125,10 @@ namespace SomethingWaits.Creatures.Resident
                 float a = Next() * Mathf.PI * 2f, away = 2f + 19f * Mathf.Pow(Next(), 0.8f), b = Next() * Mathf.PI * 2f, up = 0.9f + 1.1f * Next(), turn = Next() * 360f, size = 0.6f + 0.6f * Next();
                 Vector3 at = home + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * away;
                 if (!NavMesh.SamplePosition(at, out var floor, 1f, NavMesh.AllAreas) || Mathf.Abs(floor.position.y - home.y) > 1f) continue;
-                if (!Physics.Raycast(floor.position + Vector3.up * up, new Vector3(Mathf.Cos(b), 0f, Mathf.Sin(b)), out var hit, 4f, ~0, QueryTriggerInteraction.Ignore)) continue;
-                // Solo en paredes: ni puertas, ni muebles con los que se juega, ni personas.
+                if (!Physics.Raycast(floor.position + Vector3.up * up, new Vector3(Mathf.Cos(b), 0f, Mathf.Sin(b)), out var hit, 4f, SolidWallMask, QueryTriggerInteraction.Ignore)) continue;
+                // Solo en paredes visibles y sólidas: ni límites invisibles del lago, ni vallas, ni puertas, ni muebles interactivos, ni personas.
                 if (Mathf.Abs(hit.normal.y) > 0.1f || hit.collider is CharacterController || hit.collider.GetComponentInParent<Unity.Netcode.NetworkObject>() != null || hit.collider.bounds.size.y < 2.4f) continue;
+                if (hit.collider.GetComponent<Renderer>() == null && hit.collider.GetComponentInParent<Renderer>() == null) continue;
                 if (roots.Exists(r => (r.body.position - hit.point).sqrMagnitude < 2.2f)) continue;
                 // Entera sobre la pared: si no cabe junto a una puerta o una esquina, más pequeña; y si tampoco, en otro sitio.
                 while (size > 0.3f && !LiesFlat(hit, GrowthRadius * size)) size -= 0.15f;
@@ -150,8 +153,9 @@ namespace SomethingWaits.Creatures.Resident
                 {
                     float a = i * Mathf.PI / 6f;
                     Vector3 at = center.point + (side * Mathf.Cos(a) + up * Mathf.Sin(a)) * (radius * ring / 3f);
-                    if (!Physics.Raycast(at + center.normal * 0.25f, -center.normal, out var hit, 0.3f, ~0, QueryTriggerInteraction.Ignore)) return false;
+                    if (!Physics.Raycast(at + center.normal * 0.25f, -center.normal, out var hit, 0.3f, SolidWallMask, QueryTriggerInteraction.Ignore)) return false;
                     if (Mathf.Abs(hit.distance - 0.25f) > 0.02f || hit.collider.GetComponentInParent<Unity.Netcode.NetworkObject>() != null) return false;
+                    if (hit.collider.GetComponent<Renderer>() == null && hit.collider.GetComponentInParent<Renderer>() == null) return false;
                 }
             return true;
         }

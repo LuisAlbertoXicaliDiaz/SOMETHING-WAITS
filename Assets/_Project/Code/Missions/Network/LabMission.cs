@@ -342,6 +342,41 @@ namespace SomethingWaits.Missions
 
         private void OnSpecimenTaken(NetworkSpecimen taken) => specimenMask.Value |= (byte)(1 << taken.Area);
 
+        /// <summary>Solo pruebas en host (F6): completa las muestras o generadores/escáner para poder llamar a la extracción.</summary>
+        public void ServerForceCompleteObjectives()
+        {
+            if (!IsServer) return;
+            if (gathering.Value) ServerCloseLobby();
+            if (entryConsole != null && !entryConsole.IsActivated) entryConsole.ServerTryInteract(NetworkManager.ServerClientId);
+            if (HuntsSpecimens)
+            {
+                foreach (var s in specimens) if (s != null && s.IsWaiting) s.ServerSetPresent(false);
+                specimenMask.Value = (byte)((1 << SpecimenHunt.Areas.Length) - 1);
+            }
+            else
+            {
+                if (scanner != null) scanner.ServerForceScanned();
+                if (generator != null && !generator.IsPowered) generator.ServerForcePowered();
+                if (generatorCandidates != null)
+                    foreach (var g in generatorCandidates) if (g != null && g.IsCandidateActive && !g.IsPowered) g.ServerForcePowered();
+                if (systems != null)
+                    foreach (var s in systems) if (s != null && !s.OutOfService && !s.IsActivated) s.ServerTryInteract(NetworkManager.ServerClientId);
+            }
+        }
+
+        /// <summary>Solo pruebas en host (F7): completa la misión y lanza la cinemática final al instante.</summary>
+        public void ServerForceEscape()
+        {
+            if (!IsServer || escaped) return;
+            ServerForceCompleteObjectives();
+            escaped = true;
+            elapsed.Value = startedAt > 0f ? Time.time - startedAt : 1f;
+            stage.Value = MissionStage.Completed;
+            var escape = GetComponent<EscapeSequence>();
+            if (escape != null && !escape.HasFinished && !EscapeSequence.IsPlaying)
+                escape.ServerPlay(NetworkManager.ConnectedClientsIds);
+        }
+
         private void ApplyGeneratorMask()
         {
             if (generatorCandidates == null) return;
