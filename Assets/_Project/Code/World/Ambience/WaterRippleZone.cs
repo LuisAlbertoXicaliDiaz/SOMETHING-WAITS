@@ -17,6 +17,10 @@ namespace SomethingWaits.World
         [SerializeField] private FloodedWaterZone zone;
         [SerializeField] private Material rippleMaterial;
         [SerializeField, Min(0.1f)] private float checkInterval = 0.36f;
+        [Tooltip("Agua honda: las ondas salen a la altura de este objeto y no junto a los pies.")]
+        [SerializeField] private bool onSurface;
+        [Tooltip("Suena el chapoteo de los jugadores. Se quita donde ya lo ponen sus propios pasos.")]
+        [SerializeField] private bool playerSplashes = true;
 
         private static readonly string[] SplashNames = { "pisada_agua_1", "pisada_agua_2", "pisada_agua_3", "pisada_agua_4" };
         private readonly Dictionary<Transform, Vector3> lastPos = new();
@@ -110,8 +114,8 @@ namespace SomethingWaits.World
             if (!zone.ContainsWaterAt(p)) return;
             if (lastPos.TryGetValue(t, out var prev) && (p - prev).sqrMagnitude < 0.16f) return;
             lastPos[t] = p;
-            SpawnRipple(new Vector3(p.x, p.y + 0.16f, p.z));
-            PlaySplashAt(p, isCreature);
+            SpawnRipple(new Vector3(p.x, onSurface ? transform.position.y + 0.015f : p.y + 0.16f, p.z));
+            if (isCreature || playerSplashes) PlaySplashAt(p, isCreature);
         }
 
         private void PlaySplashAt(Vector3 p, bool isCreature)

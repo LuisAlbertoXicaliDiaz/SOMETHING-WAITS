@@ -132,7 +132,7 @@ namespace SomethingWaits.Players
         private void ApplyLight()
         {
             if (beam == null) return;
-            bool on = isOn.Value && Charge01 > 0f;
+            bool on = (isOn.Value || equipped.Value && IntroCamera.TorchesLit) && Charge01 > 0f;
             beam.enabled = on;
             if (!on)
             {

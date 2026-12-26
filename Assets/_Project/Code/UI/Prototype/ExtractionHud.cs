@@ -15,6 +15,7 @@ namespace SomethingWaits.UI
         public float DoorsLeft;       // segundos hasta que acaben de cerrarse
         public float SinceReopened;   // segundos desde que se reabrieron porque alguien salió
         public bool Inside;
+        public bool ByRoad;           // bosque: la salida es la camioneta y lo que se abre es la barrera
         public int PlayersInside, PlayersTotal;
         public float Distance;        // del jugador a la cabina, en metros
         public float Bearing;         // ángulo de la cabina respecto a la mirada: negativo a la izquierda
@@ -51,10 +52,11 @@ namespace SomethingWaits.UI
 
         public static ExtractionLines Describe(in ExtractionFacts f)
         {
+            if (f.ByRoad) return DescribeRoad(f);
             if (f.Stage == MissionStage.WaitForElevator || f.Elevator == ElevatorState.Arriving)
             {
                 int s = Mathf.CeilToInt(f.ArrivalLeft);
-                string title = s > 0 ? $"EL {MatchMaps.ExitCaps} LLEGA EN {s / 60}:{s % 60:00}" : $"EL {MatchMaps.ExitCaps} ESTÁ LLEGANDO";
+                string title = s > 0 ? $"EL ASCENSOR LLEGA EN {s / 60}:{s % 60:00}" : "EL ASCENSOR ESTÁ LLEGANDO";
                 float progress = f.ArrivalTotal > 0f ? 1f - Mathf.Clamp01(f.ArrivalLeft / f.ArrivalTotal) : -1f;
                 return new ExtractionLines(title, "Aguanta cerca, pero el ruido de la maquinaria atrae a las criaturas", null, false, false, progress);
             }
@@ -62,7 +64,7 @@ namespace SomethingWaits.UI
             string alert = f.SinceReopened < ReopenNoticeSeconds ? "Alguien ha salido: las puertas se vuelven a abrir" : null;
             string count = $"Dentro {f.PlayersInside}/{f.PlayersTotal}";
             if (!f.Inside)
-                return new ExtractionLines($"ENTRA EN EL {MatchMaps.ExitCaps}", $"{count}  ·  {Where(f.Distance, f.Bearing)}", alert, false, f.Elevator == ElevatorState.Closing || f.CloseIn >= 0f, -1f);
+                return new ExtractionLines("ENTRA EN EL ASCENSOR", $"{count}  ·  {Where(f.Distance, f.Bearing)}", alert, false, f.Elevator == ElevatorState.Closing || f.CloseIn >= 0f, -1f);
 
             if (f.Elevator == ElevatorState.Closing)
                 return new ExtractionLines("ESTÁS DENTRO  ·  CERRANDO PUERTAS", "No salgas de la cabina", alert, true, false, -1f);
@@ -71,6 +73,25 @@ namespace SomethingWaits.UI
             int missing = Mathf.Max(0, f.PlayersTotal - f.PlayersInside);
             string wait = missing == 1 ? "Falta 1 jugador: las puertas no se cierran sin él" : $"Faltan {missing} jugadores: las puertas no se cierran sin ellos";
             return new ExtractionLines("ESTÁS DENTRO", missing > 0 ? $"{count}  ·  {wait}" : count, alert, true, false, -1f);
+        }
+
+        /// <summary>Bosque: se levanta la barrera y hay que juntarse en la camioneta.</summary>
+        private static ExtractionLines DescribeRoad(in ExtractionFacts f)
+        {
+            if (f.Stage == MissionStage.WaitForElevator || f.Elevator == ElevatorState.Arriving)
+            {
+                int s = Mathf.CeilToInt(f.ArrivalLeft);
+                return new ExtractionLines(s > 0 ? $"LA BARRERA SE ABRE EN {s / 60}:{s % 60:00}" : "LA BARRERA SE ESTÁ ABRIENDO", "Aguanta cerca de la camioneta: el timbre atrae a las criaturas", null, false, false,
+                    f.ArrivalTotal > 0f ? 1f - Mathf.Clamp01(f.ArrivalLeft / f.ArrivalTotal) : -1f);
+            }
+            string alert = f.SinceReopened < ReopenNoticeSeconds ? "Alguien se ha alejado: la camioneta espera" : null, count = $"En la camioneta {f.PlayersInside}/{f.PlayersTotal}";
+            bool leaving = f.Elevator == ElevatorState.Closing;
+            if (!f.Inside) return new ExtractionLines("SUBE A LA CAMIONETA", $"{count}  ·  {Where(f.Distance, f.Bearing)}", alert, false, leaving || f.CloseIn >= 0f, -1f);
+            if (leaving) return new ExtractionLines("ESTÁS EN LA CAMIONETA  ·  ARRANCANDO", "No te alejes", alert, true, false, -1f);
+            if (f.CloseIn >= 0f) return new ExtractionLines("ESTÁS EN LA CAMIONETA", $"Os vais en {Mathf.Max(1, Mathf.CeilToInt(f.CloseIn))}", alert, true, false, -1f);
+            int missing = Mathf.Max(0, f.PlayersTotal - f.PlayersInside);
+            string wait = missing == 1 ? "Falta 1 jugador: no os vais sin él" : $"Faltan {missing} jugadores: no os vais sin ellos";
+            return new ExtractionLines("ESTÁS EN LA CAMIONETA", missing > 0 ? $"{count}  ·  {wait}" : count, alert, true, false, -1f);
         }
 
         /// <summary>Hacia dónde queda la cabina, en palabras (sin flechas: no todas las fuentes las tienen).</summary>
@@ -88,6 +109,7 @@ namespace SomethingWaits.UI
             var f = new ExtractionFacts
             {
                 Stage = mission.Stage,
+                ByRoad = elevator != null && elevator.ByRoad,
                 Elevator = elevator != null ? elevator.State : ElevatorState.Away,
                 ArrivalLeft = elevator != null && elevator.State == ElevatorState.Arriving ? elevator.SecondsLeft : 0f,
                 ArrivalTotal = elevator != null ? elevator.ArrivalSeconds : 0f,

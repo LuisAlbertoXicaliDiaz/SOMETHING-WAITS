@@ -22,6 +22,8 @@ namespace SomethingWaits.Inventory
         Syringe = 10,
         /// <summary>Cuña para puertas de bisagra cerradas: retrasa 5 s a la criatura y cualquiera la quita en 1 s.</summary>
         DoorWedge = 11,
+        /// <summary>Cinta VHS: se ve en el televisor de la estación forestal.</summary>
+        VideoTape = 12,
     }
 
     /// <summary>Datos de un tipo de objeto. El id lo asigna el catálogo y es lo que viaja por red.</summary>

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using SomethingWaits.Creatures.Core;
 using SomethingWaits.Missions;
@@ -81,11 +82,46 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.IsFalse(intro.WasSkipped, "No se omitió por votación");
             yield return Frames(2);
             Assert.IsFalse(IntroCamera.IsActive, "Al terminar, la cámara vuelve al jugador");
+            Assert.IsNull(GameObject.Find("Persiana_Salida"), "El patio se recoge");
             Assert.IsTrue(player.GetComponent<PlayerCameraRig>().PlayerCamera.enabled, "La cámara del jugador queda activa");
             Assert.IsTrue(Find<NetworkDoor>("Puerta_Acceso").IsOpen);
         }
 
-        /// <summary>Fotos de los 3 planos de la cinemática en batchmode con -Graphics (sin WaitForEndOfFrame).</summary>
+        /// <summary>El grupo lleva las linternas encendidas en su plano, y en Criogenia no hay criatura (usuario, 2026-12-26).</summary>
+        [UnityTest]
+        public IEnumerator TheGroupCarriesItsTorchesAndCriogeniaIsEmpty()
+        {
+            yield return Authorize();
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -28.4f)); // ante la compuerta: a la vista del espejo
+            var torch = player.GetComponent<PlayerFlashlight>();
+            try
+            {
+                foreach (var shot in IntroCamera.Shots)
+                {
+                    IntroCamera.PreviewTime = (shot.Start + shot.End) * 0.5f;
+                    yield return Frames(4);
+                    if (shot.Name == "grupo")
+                    {
+                        yield return new WaitForSeconds(0.5f);
+                        var rig = player.GetComponent<HandRig>();
+                        var hand = player.GetComponentsInChildren<CharacterSkeleton>().First(c => c.gameObject.activeInHierarchy).Real[(int)CharacterBone.RightHand];
+                        Vector3 held = Vector3.zero, wrist = Vector3.zero;
+                        var late = player.gameObject.AddComponent<RenderAfterPoses>();
+                        late.Shot = () => { held = rig.Grip.position; wrist = hand.position; };
+                        yield return Frames(2);
+                        Object.Destroy(late);
+                        Assert.Less(Vector3.Distance(held, wrist), 0.14f, $"La linterna va en la mano: soporte {held}, muñeca {wrist}, cuerpo {rig.BodyGrip}");
+                        Assert.IsTrue(torch.Beam.enabled, "La luz, encendida");
+                        Assert.IsTrue(player.GetComponentsInChildren<Renderer>().Any(r => r.enabled && r.transform.GetComponentsInParent<Transform>().Any(t => t.name == "Torch")), "Y la linterna, en la mano");
+                    }
+                    if (shot.Name == "criogenia")
+                        Assert.IsNull(GameObject.Find("Intro_Criatura"), "Nadie sale de la nada");
+                }
+            }
+            finally { IntroCamera.PreviewTime = null; }
+        }
+
+        /// <summary>Fotos de todos los planos de la cinemática en batchmode con -Graphics (sin WaitForEndOfFrame).</summary>
         [UnityTest]
         public IEnumerator CaptureIntroShots()
         {
@@ -102,10 +138,12 @@ namespace SomethingWaits.Tests.PlayMode
             {
                 var takes = new System.Collections.Generic.List<(string name, float at)>();
                 for (int i = 0; i < IntroCamera.Shots.Length; i++)
-                    takes.Add(($"{i + 1}_{IntroCamera.Shots[i].Name}", (IntroCamera.Shots[i].Start + IntroCamera.Shots[i].End) * 0.5f));
+                    foreach (float k in new[] { 0.15f, 0.55f, 0.9f })
+                        takes.Add(($"{i + 1}_{IntroCamera.Shots[i].Name}_{(int)(k * 100):00}", Mathf.Lerp(IntroCamera.Shots[i].Start, IntroCamera.Shots[i].End, k)));
                 takes.Add(("9_silueta_avanza", (IntroCamera.GlimpseFrom + IntroCamera.GlimpseStop) * 0.5f));
                 takes.Add(("9_silueta_mira", (IntroCamera.GlimpseStop + IntroCamera.GlimpseBolt) * 0.5f));
                 takes.Add(("9_silueta_se_lanza", IntroCamera.GlimpseBolt + 0.4f));
+                takes.Add(("9_silueta_z_encima", IntroCamera.GlimpseTo - 0.12f));
                 foreach (var (name, mid) in takes)
                 {
                     // Para la silueta, medio segundo de movimiento antes: su animación sale de la velocidad.
@@ -116,8 +154,8 @@ namespace SomethingWaits.Tests.PlayMode
                             IntroCamera.PreviewTime = t;
                             yield return null;
                         }
-                        IntroCamera.PreviewTime = mid;
                     }
+                    IntroCamera.PreviewTime = mid;
                     var late = cam.gameObject.AddComponent<RenderAfterPoses>();
                     string file = $"BuildLogs/Captures/intro_{name}.png";
                     late.Shot = () =>
@@ -139,6 +177,7 @@ namespace SomethingWaits.Tests.PlayMode
                     yield return null;
                     Assert.IsNull(late.Shot, $"Foto {file} generada");
                     Object.Destroy(late);
+                    Assert.AreEqual(name.StartsWith("1_"), GameObject.Find("Persiana_Salida") != null, "El patio solo se monta en su plano");
                 }
             }
             finally

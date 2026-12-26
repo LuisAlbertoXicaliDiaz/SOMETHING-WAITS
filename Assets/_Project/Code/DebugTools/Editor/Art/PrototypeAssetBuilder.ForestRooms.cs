@@ -18,6 +18,7 @@ namespace SomethingWaits.DebugTools.Editor
             BuildForestStation(power);
             BuildForestMess(power);
             BuildForestCabins(power);
+            BuildWestCabins(power);
             BuildForestNorth(power);
             BuildForestEast(power);
             BuildForestBunker(power);
@@ -37,7 +38,7 @@ namespace SomethingWaits.DebugTools.Editor
             P.Shelf(m.At(V(4.3f, 0f, -37.2f), 180f), 1.6f, 33);
             P.Extinguisher(m.At(V(2.85f, 0f, -37.1f), -90f));
             m.At(Vector3.zero);
-            Truck(m.At(V(-3.4f, 0f, -42.6f), 12f), "verde");
+            Truck(m.At(ExitTruckAt, ExitTruckYaw), "verde"); // la que los trajo y la que los saca
             m.At(Vector3.zero);
             m.Build("Llegada", labStatic, labMeshes);
             // La única luz de la garita, de pilas: se entra viendo algo.
@@ -307,8 +308,11 @@ namespace SomethingWaits.DebugTools.Editor
             m.Solid(M.WoodWorn, V(0f, 0.45f, 0f), V(1.8f, 0.06f, 0.42f), 0.01f);
             foreach (float x in new[] { -0.75f, 0.75f }) m.Solid(M.MetalDark, V(x, 0.21f, 0f), V(0.05f, 0.42f, 0.36f), 0.006f);
             m.At(Vector3.zero);
-            FloorStripe(m, -21f, 37.4f, 2.6f, 0.5f);
-            Sign(m, "extraccion", V(-21f, 2.72f, 37.83f), Vector3.back);
+            // La boca por la que salían las cabinas, tapiada con tablones: hace años que no sube nada por aquí.
+            for (int i = 0; i < 8; i++)
+                m.Box(i % 3 == 1 ? M.BoardsDark : M.WoodWorn, V(-21f + (i % 2 == 0 ? 0.03f : -0.04f), 0.15f + i * 0.292f, 37.80f), V(2.25f, 0.27f, 0.045f), 0.006f, Quaternion.Euler(0f, 0f, (i * 37 % 5 - 2) * 0.7f));
+            foreach (float x in new[] { -0.72f, 0.70f }) m.Box(M.WoodWorn, V(-21f + x, 1.2f, 37.755f), V(0.16f, 2.4f, 0.05f), 0.006f, Quaternion.Euler(0f, 0f, x * 3f));
+            m.Solid(M.WoodWorn, V(-21f, 1.2f, 37.92f), V(1.96f, 2.4f, 0.08f), 0f);
             Poster(m, "poster_ruido", V(-22.8f, 1.65f, 37.84f), Vector3.back);
             m.At(Vector3.zero);
             m.Build("Teleferico_Muebles", labStatic, labMeshes);
@@ -453,6 +457,7 @@ namespace SomethingWaits.DebugTools.Editor
             SignPost(m, 28.8f, 11.4f, ("antena", 170f), ("bunker", 30f), ("lago", -60f));
             SignPost(m, 32.6f, -14.4f, ("calderas", 160f), ("antena", 25f), ("estacion", -50f));
             SignPost(m, -28.0f, 27.0f, ("teleferico", 60f), ("cabanas", 180f));
+            BuildWestOutdoors(m);
 
             // Acampada: tres tiendas alrededor de un fuego que sigue encendido sin nadie.
             var c = plan.camp;
@@ -500,6 +505,7 @@ namespace SomethingWaits.DebugTools.Editor
             LampPost("Farol_Lago", -8.3f, 15.0f, 40f, on: false);
             LampPost("Farol_Antena", 24.4f, 10.4f, 110f, on: false);
             LampPost("Farol_Garaje", 17.6f, -27.6f, 20f, on: true, flicker: 0.35f);
+            BuildWestLamps();
             LampPost("Farol_Norte", -27.6f, 29.6f, 90f, on: false);
         }
     }

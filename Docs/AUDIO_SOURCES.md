@@ -142,3 +142,21 @@ Grabaciones de Freesound, todas **CC0 1.0** (dominio público, no exige citar). 
 | TheKingOfGeeks360 | 839526 | En su página |
 | TheGreenEyedGhost | 707788 | En su página |
 | goataamericannovel | 725919 | En su página |
+
+## Generadores y huida del bosque (2026-12-26)
+
+Los generadores y el timbre son síntesis propia (`Tools/audio/make_engine_sounds.py`). El motor de la camioneta sale de dos grabaciones reales (`Tools/audio/make_truck_sounds.py`).
+
+| Grabación | Página | Autor | Licencia | Uso |
+|---|---|---|---|---|
+| Car: Difficult Start (0872) | https://bigsoundbank.com | Joseph Sardin | CC0 | Arranque fallido y motor |
+| Car on a Road (1286) | https://bigsoundbank.com | Joseph Sardin | CC0 | Ruido de rodar |
+
+Descargadas el 2026-12-26 con permiso del usuario; los WAV originales están fuera del repositorio, en `Descargas\Sonidos\Carro`. Para rehacer los clips: `python -I Tools/audio/make_truck_sounds.py <carpeta de los originales>`.
+
+- `generador_arranque` (6,2 s) y `generador_marcha` (bucle de 6 s): el motor de los generadores. Su ruido **sí es un estímulo** para las criaturas mientras está reciente.
+- `barrera_timbre` (bucle de 2 s): el timbre de la barrera mientras se levanta.
+- El sonido de las dos cintas VHS (música de bienvenida, zumbido y golpes) lo sintetiza y mezcla `Tools/make-vhs-tapes.py` con sonidos que ya estaban en el juego. No es un estímulo para las criaturas.
+- La camioneta, con el motor grabado: se corta en trozos cortos, se ordenan por revoluciones y se vuelven a montar al ritmo de la huida, un poco más graves que el coche original:
+  - `camioneta_huida` (15 s): el motor de la cinemática final de un tirón, del arranque a perderse de vista. **Va a la medida de `ForestEscapeFilm`**: si cambian los tiempos de la película, hay que cambiar los del generador.
+  - `camioneta_intento` (también al cerrarse la salida del bosque), `camioneta_marcha` (bucle), `camioneta_golpe` y `camioneta_derrape` (estos dos, síntesis). `camioneta_ralenti` (bucle) no se usa todavía.

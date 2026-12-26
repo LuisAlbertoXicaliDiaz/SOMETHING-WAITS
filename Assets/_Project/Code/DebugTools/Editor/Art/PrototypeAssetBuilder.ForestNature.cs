@@ -33,9 +33,14 @@ namespace SomethingWaits.DebugTools.Editor
             }
 
             /// <summary>Tronco, rama o tocón: tubo de radio variable a lo largo de unos puntos.</summary>
-            public void Tube(Material mat, Vector3[] line, float[] radius, int sides, bool cap = false, Material capMat = null)
+            public void Tube(Material mat, Vector3[] line, float[] radius, int sides, bool cap = false, Material capMat = null, float rough = 0f, float broken = 0f)
             {
                 var t = For(mat);
+                float bumps = R(0f, 90f);
+                // Punta partida: el borde sube y baja a lo largo del tronco. Se repite al cerrar la vuelta.
+                var splinter = new float[sides + 1];
+                for (int s = 0; s < sides; s++) splinter[s] = broken > 0f ? R(-1f, 1f) * broken : 0f;
+                splinter[sides] = splinter[0];
                 float turns = Mathf.Max(1f, Mathf.Round(radius[0] * Mathf.PI * 2f / 1.2f)) * 1.2f, along = 0f;
                 int start = pos.Count;
                 for (int i = 0; i < line.Length; i++)
@@ -47,7 +52,9 @@ namespace SomethingWaits.DebugTools.Editor
                     {
                         float ang = s * Mathf.PI * 2f / sides;
                         Vector3 n = a * Mathf.Cos(ang) + b * Mathf.Sin(ang);
-                        pos.Add(line[i] + n * radius[i]);
+                        float wide = radius[i] * (1f + rough * (Mathf.PerlinNoise(bumps + Mathf.Cos(ang) * 1.3f + i * 0.55f, bumps + Mathf.Sin(ang) * 1.3f) - 0.5f) * 2f);
+                        float jag = i == 0 ? splinter[s] : i == line.Length - 1 ? splinter[sides - s] : 0f;
+                        pos.Add(line[i] + n * wide + dir * jag);
                         nor.Add(n);
                         uv.Add(new Vector2(turns * s / sides, along));
                     }
@@ -56,7 +63,7 @@ namespace SomethingWaits.DebugTools.Editor
                     for (int s = 0; s < sides; s++)
                     {
                         int q = start + i * (sides + 1) + s, r = q + sides + 1;
-                        t.AddRange(new[] { q, r, q + 1, q + 1, r, r + 1 });
+                        t.AddRange(new[] { q, q + 1, r, q + 1, r + 1, r }); // hacia fuera: al revés, el tronco se veía hueco
                     }
                 if (!cap) return;
                 foreach (int end in new[] { 0, line.Length - 1 })
@@ -64,15 +71,15 @@ namespace SomethingWaits.DebugTools.Editor
                     var ct = For(capMat ?? mat);
                     Vector3 n = (line[end] - line[end == 0 ? 1 : end - 1]).normalized;
                     int c = pos.Count;
-                    pos.Add(line[end]); nor.Add(n); uv.Add(Vector2.zero);
+                    pos.Add(line[end]); nor.Add(n); uv.Add(new Vector2(0.4f, 0.04f)); // la veta de una tabla, enroscada: hace de anillos
                     for (int s = 0; s <= sides; s++)
                     {
                         Vector3 p = pos[start + end * (sides + 1) + s];
-                        pos.Add(p); nor.Add(n); uv.Add(new Vector2(p.x - line[end].x, p.z - line[end].z + p.y - line[end].y));
+                        pos.Add(p); nor.Add(n); uv.Add(new Vector2(0.8f * s / sides, 0.1f));
                     }
                     for (int s = 0; s < sides; s++)
-                        if (end == 0) ct.AddRange(new[] { c, c + 1 + s, c + 2 + s });
-                        else ct.AddRange(new[] { c, c + 2 + s, c + 1 + s });
+                        if (end == 0) ct.AddRange(new[] { c, c + 2 + s, c + 1 + s });
+                        else ct.AddRange(new[] { c, c + 1 + s, c + 2 + s });
                 }
             }
 
@@ -250,13 +257,14 @@ namespace SomethingWaits.DebugTools.Editor
             return Mathf.Min(Mathf.Min(Mathf.Min(SiteDistance(x, z), TowerDistance(x, z)) - 0.9f, Mathf.Min(camp, mast)), Mathf.Min(Mathf.Min(gate, ravine), Mathf.Min(shore, pier)));
         }
 
-        private static Species[] escapePines;
+        private static Species[] escapePines, escapeYoung, escapeRocks;
 
         private static void BuildForestNature()
         {
             var species = LoadSpecies();
             var tall = escapePines = species["Pino"];
             Species[] young = species["Abeto"], dead = species["Seco"], stumps = species["Tocon"], rocks = species["Roca"];
+            (escapeYoung, escapeRocks) = (young, rocks);
             var rng = new System.Random(20260);
             float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
             var trees = new GameObject("Arboles").transform;
@@ -288,8 +296,10 @@ namespace SomethingWaits.DebugTools.Editor
                 .Concat(ForestSpecimens.Where(s => s.y != null).Select(s => (at: new Vector2(s.x, s.z), r: 3.2f)))
                 .Concat(new (Vector2 at, float r)[] { (new Vector2(-19.5f, 27.5f), 5.5f), (new Vector2(38f, 21f), 5.5f), (new Vector2(0f, -12f), 5.5f), (new Vector2(17f, -22f), 5f) })
                 .Concat(ErrandSpots().Select(p => (at: p, r: 2.6f)))
+                .Concat(ForestGeneratorSpots.Select(s => (at: new Vector2(s.x, s.z), r: 3.0f)))
                 .Concat(ForestContainers().Where(c => c.Outside).Select(c => (at: new Vector2(c.Hint.x, c.Hint.z), r: 1.9f)))
-                .Concat(DreadSpots()).ToArray();
+                .Concat(new (Vector2 at, float r)[] { (new Vector2(-21.4f, 11.8f), 2.6f), (new Vector2(-25f, 10.6f), 2f), (new Vector2(-28.5f, 9.8f), 2f), (new Vector2(-32f, 9f), 2f) }) // lo que ve la intro en el plano de las cabañas
+                .Concat(WestClearings).Concat(DreadSpots()).ToArray();
             bool Opening(float x, float z, float margin) => open.Any(o => (o.at - new Vector2(x, z)).sqrMagnitude < (o.r + margin) * (o.r + margin));
 
             // Los dos pinos altos del comedor: la referencia para encontrarlo (Camp Wishe).
@@ -300,9 +310,9 @@ namespace SomethingWaits.DebugTools.Editor
             }
 
             int inside = 0, outer = 0;
-            for (int i = 0; i < 26000; i++)
+            for (int i = 0; i < 33500; i++)
             {
-                float x = R(-61f, 60f), z = R(-57f, 61f);
+                float x = R(f.x0 - 16f, 60f), z = R(-57f, 61f);
                 float over = Mathf.Max(Mathf.Max(f.x0 - x, x - f.x1), Mathf.Max(f.z0 - z, z - f.z1));
                 if (Mathf.Abs(over) < 0.7f || over > 16f) continue;
                 float clear = ClearOf(x, z, out float trail);
@@ -323,7 +333,7 @@ namespace SomethingWaits.DebugTools.Editor
             }
 
             int firs = 0;
-            for (int i = 0; i < 9000 && firs < 330; i++)
+            for (int i = 0; i < 12000 && firs < 430; i++)
             {
                 float x = R(f.x0 + 0.8f, f.x1 - 0.8f), z = R(f.z0 + 0.8f, f.z1 - 0.8f);
                 float clear = ClearOf(x, z, out float trail);
@@ -335,7 +345,7 @@ namespace SomethingWaits.DebugTools.Editor
                 Grow(small, young[rng.Next(young.Length)], new Vector3(x, GroundHeight(x, z) - 0.03f, z), R(0f, 360f), R(0.75f, 1.2f));
                 firs++;
             }
-            for (int i = 0, n = 0; i < 4000 && n < 74; i++)
+            for (int i = 0, n = 0; i < 5200 && n < 96; i++)
             {
                 float x = R(f.x0 + 1f, f.x1 - 1f), z = R(f.z0 + 1f, f.z1 - 1f);
                 float clear = ClearOf(x, z, out float trail);
@@ -358,9 +368,9 @@ namespace SomethingWaits.DebugTools.Editor
         {
             var rng = new System.Random(9917);
             float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
-            for (int i = 0, n = 0; i < 6000 && n < 20; i++)
+            for (int i = 0, n = 0; i < 8000 && n < 26; i++)
             {
-                float x = R(-42f, 41f), z = R(-31f, 39f), yaw = R(0f, 180f), length = R(3.4f, 7f), r = R(0.17f, 0.28f);
+                float x = R(plan.fence.x0 + 3f, 41f), z = R(-31f, 39f), yaw = R(0f, 180f), length = R(3.4f, 7f), r = R(0.17f, 0.28f);
                 Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward, mid = new(x, 0f, z);
                 bool ok = true;
                 for (float t = -0.5f; t <= 0.5f && ok; t += 0.125f)
@@ -376,10 +386,22 @@ namespace SomethingWaits.DebugTools.Editor
                 for (float t = 0f; t <= 1f; t += 0.25f) { var p = Vector3.Lerp(a, b, t); take(new Vector2(p.x, p.z)); }
                 var plant = new Plant(700 + n);
                 Vector3 local = b - a;
-                plant.Tube(M.Bark, new[] { -local * 0.5f, Vector3.zero, local * 0.5f }, new[] { r, r * 0.9f, r * 0.7f }, 10, cap: true, capMat: M.WoodWorn);
+                // Algo combado y con el grueso irregular; la base, más ancha, y las dos puntas partidas.
+                Vector3 bow = Vector3.Cross(local, Vector3.up).normalized * plant.R(-0.05f, 0.05f) * local.magnitude;
+                const int rings = 9;
+                var line = new Vector3[rings];
+                var thick = new float[rings];
+                for (int k = 0; k < rings; k++)
+                {
+                    float u = k / (rings - 1f);
+                    line[k] = local * (u - 0.5f) + bow * (Mathf.Sin(u * Mathf.PI) - 0.5f);
+                    thick[k] = r * (Mathf.Lerp(1f, 0.68f, u) + 0.22f * Mathf.Pow(1f - u, 6f));
+                }
+                plant.Tube(M.Bark, line, thick, 14, cap: true, capMat: M.WoodWorn, rough: 0.13f, broken: 0.07f);
                 for (int k = 0; k < 7; k++)
                 {
-                    Vector3 at = local * plant.R(-0.4f, 0.45f), d = (Quaternion.AngleAxis(plant.R(0f, 360f), local.normalized) * Vector3.Cross(local, Vector3.up).normalized + local.normalized * 0.3f).normalized;
+                    float u = plant.R(0.1f, 0.95f);
+                    Vector3 at = local * (u - 0.5f) + bow * (Mathf.Sin(u * Mathf.PI) - 0.5f), d = (Quaternion.AngleAxis(plant.R(0f, 360f), local.normalized) * Vector3.Cross(local, Vector3.up).normalized + local.normalized * 0.3f).normalized;
                     if (d.y < -0.1f) continue;
                     plant.Tube(M.BarkDead, new[] { at, at + d * plant.R(0.35f, 0.9f) }, new[] { 0.035f, 0.008f }, 5);
                 }
@@ -406,8 +428,8 @@ namespace SomethingWaits.DebugTools.Editor
             parent.SetParent(forestNature, false);
             const float cell = 14f;
             int total = 0;
-            var bare = ForestContainers().Where(c => c.Outside).Select(c => (at: new Vector2(c.Hint.x, c.Hint.z), r: 0.85f)).Concat(SignalFires.Select(s => (at: new Vector2(s.x, s.z), r: 1.15f))).ToArray(); // nada de hierba dentro de una hielera
-            for (float x0 = -50f; x0 < 50f; x0 += cell)
+            var bare = ForestContainers().Where(c => c.Outside).Select(c => (at: new Vector2(c.Hint.x, c.Hint.z), r: 0.85f)).Concat(SignalFires.Select(s => (at: new Vector2(s.x, s.z), r: 1.15f))).Concat(ForestGeneratorSpots.Select(s => (at: new Vector2(s.x, s.z), r: 1.35f))).ToArray(); // nada de hierba dentro de una hielera
+            for (float x0 = -78f; x0 < 50f; x0 += cell)
                 for (float z0 = -50f; z0 < 48f; z0 += cell)
                 {
                     var p = new Plant((int)(x0 * 31 + z0));

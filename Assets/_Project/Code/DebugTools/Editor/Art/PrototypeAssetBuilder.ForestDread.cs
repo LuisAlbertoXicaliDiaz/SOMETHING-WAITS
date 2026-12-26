@@ -19,6 +19,7 @@ namespace SomethingWaits.DebugTools.Editor
         private static readonly (float x, float z, float yaw)[] SkullStakes =
         {
             (-11.2f, -19.6f, 160f), (-42.8f, -5.2f, 80f), (-31.4f, 23.4f, 110f), (9.4f, 17.6f, 190f), (17.7f, 16.6f, 100f), (38.8f, -5.0f, -90f),
+            (-67.4f, 2.6f, 80f), (-49.4f, -12.6f, 120f),
         };
 
         /// <summary>Sitios donde no pueden crecer árboles.</summary>
@@ -262,7 +263,7 @@ namespace SomethingWaits.DebugTools.Editor
             var parent = new GameObject("Niebla_Baja").transform;
             parent.SetParent(labDynamic, false);
             int n = 0;
-            foreach (var (x, z) in new[] { (-9f, -21.5f), (-34.5f, -24.5f), (-41.5f, -3f), (-19f, 3.4f), (-14f, 24f), (6f, 15f), (20.5f, 17f), (31.5f, 14.5f), (23f, -9.5f), (37.6f, -5f), (4f, 30f), (-26f, 27f) })
+            foreach (var (x, z) in new[] { (-9f, -21.5f), (-34.5f, -24.5f), (-41.5f, -3f), (-19f, 3.4f), (-14f, 24f), (6f, 15f), (20.5f, 17f), (31.5f, 14.5f), (23f, -9.5f), (37.6f, -5f), (4f, 30f), (-26f, 27f), (-49.5f, 7f), (-66f, 15.5f), (-50f, -12f), (-55f, 24f) })
             {
                 var system = CampParticles(parent, "Niebla_" + n++, 0f, 16, 1.25f, out var main, out var renderer);
                 system.transform.position = OnGround(x, z) + Vector3.up * 0.34f;

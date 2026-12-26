@@ -3,13 +3,14 @@ using SomethingWaits.World;
 using UnityEngine;
 using UnityEngine.Rendering;
 using M = SomethingWaits.DebugTools.Editor.LabMaterials;
+using P = SomethingWaits.DebugTools.Editor.LabProps;
 
 namespace SomethingWaits.DebugTools.Editor
 {
     /// <summary>
     /// Decorado de la cinemática final (D-20 / Fase 3), lejos del laboratorio e inactivo hasta que se escapa:
-    /// rellano cerrado sin vacíos, cabina con 6 huecos sin solape, hueco de 30 m bien iluminado con lámparas y cables,
-    /// foso limpio con las 6 copias visuales de criaturas, muelle exterior iluminado bajo la lluvia y edificio con ventana de remate.
+    /// pasillo de llegada con lámparas que se apagan, cabina con 6 huecos sin solape, hueco de 30 m con lámparas y cables, foso con las copias
+    /// visuales de las criaturas y, arriba, la fachada de la Instalación 04 con su patio mojado (también abre la cinemática inicial).
     /// Sin colliders: solo se mira.
     /// </summary>
     public static partial class PrototypeAssetBuilder
@@ -25,7 +26,7 @@ namespace SomethingWaits.DebugTools.Editor
             ClimberPrefabPath,
             ResidentPrefabPath,
             GoatPrefabPath,
-            SwinePrefabPath, // solo en el bosque
+            SwinePrefabPath, // solo en el bosque (PrototypeAssetBuilder.ForestEscape.cs)
         };
 
         private static void BuildEscapeSet(GameObject missionGo)
@@ -38,27 +39,22 @@ namespace SomethingWaits.DebugTools.Editor
             // ---- Hueco, rellano y exterior (fijos) ----
             var m = new PropMesh();
             float top = EscapeShaft + 4.4f, bottom = -1.5f, h = top - bottom, cy = (top + bottom) * 0.5f;
-            // En el bosque no hay hueco: la cabina sube al aire por una torre de celosía. Solo queda de obra el foso y el frente del andén.
-            float side0 = forest ? 0.35f : top, front0 = forest ? 3.3f : top;
-            var landing = forest ? M.Boards : M.WallLab;
-            m.Box(M.WallConcrete, new Vector3(0f, (side0 + bottom) * 0.5f, 3.1f), new Vector3(4.3f, side0 - bottom, 0.12f), 0f);
+            m.Box(M.WallConcrete, new Vector3(0f, (top + bottom) * 0.5f, 3.1f), new Vector3(4.3f, top - bottom, 0.12f), 0f);
             foreach (float s in new[] { -1f, 1f })
             {
-                m.Box(M.WallConcrete, new Vector3(s * 2.1f, (side0 + bottom) * 0.5f, 1.45f), new Vector3(0.12f, side0 - bottom, 3.4f), 0f);
-                m.Box(M.WallConcrete, new Vector3(s * 1.58f, (front0 + bottom) * 0.5f, -0.22f), new Vector3(1.16f, front0 - bottom, 0.12f), 0f);
+                m.Box(M.WallConcrete, new Vector3(s * 2.1f, (top + bottom) * 0.5f, 1.45f), new Vector3(0.12f, top - bottom, 3.4f), 0f);
+                m.Box(M.WallConcrete, new Vector3(s * 1.58f, (top + bottom) * 0.5f, -0.22f), new Vector3(1.16f, top - bottom, 0.12f), 0f);
                 m.Box(M.MetalGrey, new Vector3(s * 1.96f, cy, 1.4f), new Vector3(0.07f, h, 0.14f), 0.01f); // guías
                 m.Box(M.MetalYellow, new Vector3(s * 1.04f, 1.2f, -0.3f), new Vector3(0.1f, 2.4f, 0.08f), 0.01f); // marco abajo
                 m.Box(M.MetalYellow, new Vector3(s * 1.04f, EscapeShaft + 1.2f, -0.3f), new Vector3(0.1f, 2.4f, 0.08f), 0.01f); // marco arriba
             }
-            if (forest) m.Box(landing, new Vector3(0f, 2.9f, -0.22f), new Vector3(2.0f, 0.9f, 0.12f), 0f);
-            else m.Box(M.WallConcrete, new Vector3(0f, (2.45f + EscapeShaft) * 0.5f, -0.22f), new Vector3(2.0f, EscapeShaft - 2.45f, 0.12f), 0f);
+            m.Box(M.WallConcrete, new Vector3(0f, (2.45f + EscapeShaft) * 0.5f, -0.22f), new Vector3(2.0f, EscapeShaft - 2.45f, 0.12f), 0f);
             m.Box(M.WallConcrete, new Vector3(0f, bottom * 0.5f, -0.22f), new Vector3(2.2f, Mathf.Abs(bottom) + 0.1f, 0.12f), 0f); // muro del foso bajo el umbral
-            if (!forest) m.Box(M.WallConcrete, new Vector3(0f, (EscapeShaft + 2.45f + top) * 0.5f, -0.22f), new Vector3(2.0f, top - EscapeShaft - 2.45f, 0.12f), 0f);
+            m.Box(M.WallConcrete, new Vector3(0f, (EscapeShaft + 2.45f + top) * 0.5f, -0.22f), new Vector3(2.0f, top - EscapeShaft - 2.45f, 0.12f), 0f);
             m.Box(M.MetalYellow, new Vector3(0f, 2.45f, -0.3f), new Vector3(2.18f, 0.1f, 0.08f), 0.01f);
             m.Box(M.MetalYellow, new Vector3(0f, EscapeShaft + 2.45f, -0.3f), new Vector3(2.18f, 0.1f, 0.08f), 0.01f);
             m.Box(M.FloorConcrete, new Vector3(0f, bottom, 1.45f), new Vector3(4.3f, 0.12f, 3.4f), 0f);
             m.Box(M.WallConcrete, new Vector3(0f, top + 0.12f, 1.45f), new Vector3(4.7f, 0.25f, 3.9f), 0.02f);
-            if (forest) EscapeTower(m, t, bottom, top, random);
 
             // Vigas cada 2 m, cables verticales y lámparas emisivas cada 3 m a ambos lados para que se note la velocidad incluso en Baja.
             for (float y = 2f; y < top - 0.8f; y += 2f)
@@ -84,138 +80,180 @@ namespace SomethingWaits.DebugTools.Editor
                 lampIdx++;
             }
 
-            // Rellano de abajo: completamente cerrado (tapa los huecos laterales a los lados del ascensor, cero vacío azul).
-            m.Box(M.FloorConcrete, new Vector3(0f, -0.06f, -3.2f), new Vector3(6.6f, 0.12f, 6.2f), 0f);
+            // ---- Pasillo de llegada: 21 m rectos hasta una puerta reventada ----
+            const float hall = 21f;
+            m.Box(M.FloorConcrete, new Vector3(0f, -0.06f, -hall * 0.5f - 0.2f), new Vector3(4.6f, 0.12f, hall), 0f);
             m.Box(M.Hazard, new Vector3(0f, 0.004f, -0.62f), new Vector3(2.2f, 0.01f, 0.32f), 0f);
+            m.Box(M.Ceiling, new Vector3(0f, 3.06f, -hall * 0.5f - 0.2f), new Vector3(4.6f, 0.12f, hall), 0f);
             foreach (float s in new[] { -1f, 1f })
             {
-                m.Box(landing, new Vector3(s * 3.2f, 1.6f, -3.2f), new Vector3(0.14f, 3.3f, 6.2f), 0f);
-                // Paneles de cierre entre la pared del ascensor (x = ±2.1) y las paredes del rellano (x = ±3.2).
-                m.Box(landing, new Vector3(s * 2.68f, 1.6f, -0.22f), new Vector3(1.25f, 3.3f, 0.14f), 0f);
+                m.Box(M.WallLab, new Vector3(s * 2.2f, 1.5f, -hall * 0.5f - 0.2f), new Vector3(0.14f, 3.1f, hall), 0f);
+                m.Box(M.MetalDark, new Vector3(s * 2.11f, 0.09f, -hall * 0.5f - 0.2f), new Vector3(0.05f, 0.18f, hall), 0.01f); // rodapié
+                for (float z = -3.9f; z > -hall; z -= 3.4f) m.Box(M.WallConcrete, new Vector3(s * 2.06f, 1.5f, z), new Vector3(0.2f, 3.0f, 0.34f), 0.02f);
+                m.Box(M.WallConcrete, new Vector3(s * 1.52f, 1.5f, -hall - 0.2f), new Vector3(1.36f, 3.1f, 0.2f), 0.02f);
             }
-            m.Box(landing, new Vector3(0f, 1.6f, -6.25f), new Vector3(6.6f, 3.3f, 0.14f), 0f);
-            m.Box(forest ? M.BoardsDark : M.Ceiling, new Vector3(0f, 3.2f, -3.2f), new Vector3(6.6f, 0.12f, 6.2f), 0f);
+            m.Box(M.WallConcrete, new Vector3(0f, 2.7f, -hall - 0.2f), new Vector3(1.8f, 0.7f, 0.2f), 0.02f);
+            m.Box(M.Rubber, new Vector3(0f, 1.2f, -hall - 0.9f), new Vector3(2.4f, 2.6f, 0.05f), 0f); // al otro lado no hay nada
+            m.Box(M.MetalTeal, new Vector3(-0.78f, 1.08f, -hall + 0.28f), new Vector3(0.84f, 2.1f, 0.06f), 0.01f, Quaternion.Euler(4f, 62f, -7f));
+            m.Box(M.MetalTeal, new Vector3(0.9f, 0.10f, -hall + 1.5f), new Vector3(0.84f, 0.06f, 2.1f), 0.01f, Quaternion.Euler(2f, 24f, 3f));
+            P.Duct(m, new Vector3(1.55f, 2.78f, -hall + 0.2f), new Vector3(1.55f, 2.78f, -0.5f));
+            P.CableTray(m, new Vector3(-1.5f, 2.85f, -hall + 0.2f), new Vector3(-1.5f, 2.85f, -0.5f));
+            m.Pipe(M.MetalRed, 0.045f, new Vector3(-1.95f, 2.6f, -hall + 0.2f), new Vector3(-1.95f, 2.6f, -0.5f));
+            P.Gurney(m.At(new Vector3(1.55f, 0f, -9.3f), 84f));
+            P.Barrel(m.At(new Vector3(1.75f, 0f, -14.6f)), M.MetalYellow);
+            P.Papers(m.At(new Vector3(-0.3f, 0f, -7.2f)), 0f, 17, 0.9f);
+            P.Papers(m.At(new Vector3(0.4f, 0f, -12.8f)), 0f, 23, 0.8f);
+            m.At(Vector3.zero);
+            m.Panel(M.DecalSmear, new Vector3(-0.35f, 0.006f, -10.4f), Vector3.up, new Vector2(1.5f, 3.4f));
+            m.Panel(M.DecalHands, new Vector3(-2.12f, 1.25f, -5.6f), Vector3.right, new Vector2(1.3f, 1.0f));
+            m.Panel(M.DecalClaws, new Vector3(2.12f, 1.45f, -6.4f), Vector3.left, new Vector2(1.5f, 1.1f));
+            Poster(m, "poster_contencion", new Vector3(-2.12f, 1.65f, -2.3f), Vector3.right);
+            Sign(m, "extraccion", new Vector3(0f, 2.78f, -0.36f), Vector3.back);
             m.Box(M.MetalDark, new Vector3(-1.6f, 1.25f, -0.3f), new Vector3(0.18f, 0.3f, 0.06f), 0.01f); // botonera
             m.Box(M.GlowRed, new Vector3(-1.6f, 1.25f, -0.34f), new Vector3(0.05f, 0.05f, 0.01f), 0f);
-            m.Box(M.GlowRed, new Vector3(0f, 2.75f, -0.32f), new Vector3(0.5f, 0.1f, 0.04f), 0f);
+            m.Box(M.GlowRed, new Vector3(0f, 2.52f, -hall - 0.06f), new Vector3(0.42f, 0.12f, 0.05f), 0.01f);
 
-            // Exterior: suelo amplio, caseta y edificio de superficie con ventanas (para el remate final desde lejos).
-            float g = EscapeShaft - 0.05f;
-            m.Box(M.FloorConcrete, new Vector3(0f, g, -14.8f), new Vector3(56f, 0.1f, 29f), 0f);
-            foreach (float s in new[] { -1f, 1f }) m.Box(M.FloorConcrete, new Vector3(s * 15.1f, g, 1.45f), new Vector3(25.8f, 0.1f, 3.4f), 0f);
-            m.Box(M.FloorConcrete, new Vector3(0f, g, 6.5f), new Vector3(56f, 0.1f, 7f), 0f);
-            m.Box(M.Hazard, new Vector3(0f, EscapeShaft + 0.004f, -0.75f), new Vector3(2.4f, 0.01f, 0.5f), 0f);
-            for (int i = 0; i < 6; i++) m.Box(M.MetalYellow, new Vector3(-9f + i * 3.6f, EscapeShaft + 0.006f, -9.5f), new Vector3(1.8f, 0.01f, 0.12f), 0f);
-
-            // Edificio de superficie (ala izquierda y derecha + planta superior con ventanas oscuras, rodeando la salida del ascensor).
-            m.Box(M.WallConcrete, new Vector3(-5.2f, EscapeShaft + 4.4f, 2.4f), new Vector3(6.2f, 8.8f, 5.2f), 0.02f);
-            m.Box(M.WallConcrete, new Vector3(5.2f, EscapeShaft + 4.4f, 2.4f), new Vector3(6.2f, 8.8f, 5.2f), 0.02f);
-            m.Box(M.WallConcrete, new Vector3(0f, EscapeShaft + 6.6f, 2.4f), new Vector3(4.6f, 4.4f, 5.2f), 0.02f);
-            m.Box(M.MetalDark, new Vector3(0f, EscapeShaft + 8.95f, 2.4f), new Vector3(16.8f, 0.35f, 5.5f), 0.02f); // cornisa
-            // Ventanas oscuras de la planta superior (la derecha-centro será la ventana roja del remate).
-            foreach (float wx in new[] { -5.2f, -2.6f, 0f, 2.6f, 5.2f })
+            // ---- Superficie: la fachada y el patio, mojados ----
+            const float E = EscapeShaft;
+            m.Box(M.WetGround, new Vector3(0f, E - 0.05f, -20.3f), new Vector3(84f, 0.1f, 40f), 0f);
+            m.Box(M.Hazard, new Vector3(0f, E + 0.004f, -0.75f), new Vector3(2.4f, 0.01f, 0.5f), 0f);
+            foreach (float s in new[] { -1f, 1f })
             {
-                // El marco son cuatro listones: si fuera una caja entera taparía el cristal.
-                float wy = EscapeShaft + 6.2f;
+                m.Box(M.WallConcrete, new Vector3(s * 7.4f, E + 4.4f, 2.4f), new Vector3(10.6f, 8.8f, 5.2f), 0.02f);
+                m.Box(M.WallConcrete, new Vector3(s * 18.4f, E + 2.6f, 3.2f), new Vector3(11.4f, 5.2f, 5.2f), 0.02f); // alas bajas
+                m.Box(M.MetalDark, new Vector3(s * 18.4f, E + 5.3f, 3.2f), new Vector3(11.8f, 0.3f, 5.6f), 0.02f);
+                foreach (float x in new[] { 2.35f, 4.75f, 9.65f, 12.45f }) m.Box(M.WallConcrete, new Vector3(s * x, E + 4.3f, -0.34f), new Vector3(0.5f, 8.6f, 0.36f), 0.02f); // pilastras
+                m.Box(M.FloorConcrete, new Vector3(s * 7.4f, E + 0.22f, -0.42f), new Vector3(10.6f, 0.44f, 0.5f), 0.02f); // zócalo
+                // Portones de carga, bajados.
+                float gx = s * 7.2f;
+                for (int i = 0; i < 15; i++) m.Box(M.MetalGrey, new Vector3(gx, E + 0.62f + i * 0.23f, -0.30f), new Vector3(3.7f, 0.21f, 0.10f), 0.03f);
+                m.Box(M.MetalDark, new Vector3(gx, E + 4.15f, -0.45f), new Vector3(4.2f, 0.42f, 0.55f), 0.02f);
+                foreach (float k in new[] { -1f, 1f }) m.Box(M.MetalYellow, new Vector3(gx + k * 1.95f, E + 2.0f, -0.42f), new Vector3(0.16f, 3.9f, 0.2f), 0.01f);
+                m.Box(M.MetalDark, new Vector3(gx, E + 4.62f, -0.72f), new Vector3(0.5f, 0.14f, 0.5f), 0.02f);
+                m.Box(M.GlowAmber, new Vector3(gx, E + 4.54f, -0.74f), new Vector3(0.36f, 0.02f, 0.34f), 0f);
+                m.Pipe(M.MetalGrey, 0.07f, new Vector3(s * 12.0f, E + 8.6f, -0.32f), new Vector3(s * 12.0f, E + 0.3f, -0.32f)); // bajantes
+            }
+            m.Panel(M.DecalClaws, new Vector3(-7.0f, E + 2.0f, -0.36f), Vector3.back, new Vector2(2.6f, 2.0f));
+            m.Box(M.WallConcrete, new Vector3(0f, E + 6.6f, 2.4f), new Vector3(4.6f, 4.4f, 5.2f), 0.02f);
+            m.Box(M.MetalDark, new Vector3(0f, E + 8.95f, 2.4f), new Vector3(25.8f, 0.35f, 5.9f), 0.02f); // cornisa
+            m.Pipe(M.MetalRed, 0.06f, new Vector3(-12.6f, E + 5.15f, -0.56f), new Vector3(12.6f, E + 5.15f, -0.56f));
+            m.Pipe(M.MetalGrey, 0.09f, new Vector3(-12.6f, E + 4.95f, -0.56f), new Vector3(12.6f, E + 4.95f, -0.56f));
+            foreach (float wx in new[] { -11.05f, -8.45f, -5.9f, -3.55f, 0f, 3.55f, 5.9f, 8.45f, 11.05f })
+            {
+                // Ventanas ciegas: el marco son cuatro listones para no tapar el cristal.
+                float wy = E + 6.75f;
                 m.Box(M.Rubber, new Vector3(wx, wy, -0.21f), new Vector3(1.40f, 1.20f, 0.04f), 0f);
                 foreach (float s in new[] { -1f, 1f })
                 {
                     m.Box(M.MetalDark, new Vector3(wx + s * 0.73f, wy, -0.28f), new Vector3(0.10f, 1.40f, 0.18f), 0.01f);
                     m.Box(M.MetalDark, new Vector3(wx, wy + s * 0.64f, -0.28f), new Vector3(1.56f, 0.12f, 0.18f), 0.01f);
                 }
+                m.Box(M.MetalDark, new Vector3(wx, wy, -0.25f), new Vector3(0.05f, 1.2f, 0.06f), 0f);
             }
-            // Antena y piloto en la azotea.
-            m.Cylinder(M.MetalGrey, new Vector3(-4.5f, EscapeShaft + 9.0f, 2.0f), new Vector3(-4.5f, EscapeShaft + 12.2f, 2.0f), 0.06f, 8);
-            m.Sphere(M.GlowRed, new Vector3(-4.5f, EscapeShaft + 12.3f, 2.0f), 0.10f, 10);
-
-            m.Box(M.MetalDark, new Vector3(0f, EscapeShaft + 2.95f, -0.5f), new Vector3(0.7f, 0.26f, 0.34f), 0.02f); // foco
-            m.Box(M.GlowAmber, new Vector3(0f, EscapeShaft + 2.83f, -0.55f), new Vector3(0.6f, 0.02f, 0.26f), 0f);
-            foreach (var (x, z) in new[] { (-6.5f, -6.5f), (6.5f, -7.5f), (-7.5f, -14.5f), (7.5f, -14.5f) })
+            // El número, pintado sobre la puerta: un cero y un cuatro.
+            void Stroke(float x, float y, float w, float tall) => m.Box(M.MetalWhite, new Vector3(x, E + y, -0.292f), new Vector3(w, tall, 0.012f), 0f);
+            foreach (float dx in new[] { -0.95f, -0.25f }) Stroke(dx, 3.85f, 0.17f, 1.1f);
+            foreach (float dy in new[] { 3.385f, 4.315f }) Stroke(-0.6f, dy, 0.53f, 0.17f);
+            Stroke(0.25f, 4.12f, 0.17f, 0.56f);
+            Stroke(0.6f, 3.8f, 0.87f, 0.17f);
+            Stroke(0.85f, 3.85f, 0.17f, 1.1f);
+            // Marquesina sobre la salida.
+            m.Box(M.MetalDark, new Vector3(0f, E + 2.98f, -1.05f), new Vector3(3.5f, 0.14f, 1.6f), 0.02f);
+            foreach (float s in new[] { -1f, 1f }) m.Cylinder(M.MetalDark, new Vector3(s * 1.55f, E + 2.98f, -1.75f), new Vector3(s * 1.55f, E + 3.75f, -0.3f), 0.03f, 8);
+            m.Box(M.GlowAmber, new Vector3(0f, E + 2.895f, -0.95f), new Vector3(0.9f, 0.02f, 0.16f), 0f);
+            // Azotea.
+            m.Cylinder(M.MetalGrey, new Vector3(-4.5f, E + 9.0f, 2.0f), new Vector3(-4.5f, E + 14.2f, 2.0f), 0.07f, 8);
+            for (int i = 0; i < 4; i++) m.Cylinder(M.MetalGrey, new Vector3(-5.2f + i * 0.1f, E + 10.4f + i, 2.0f), new Vector3(-3.8f - i * 0.1f, E + 10.4f + i, 2.0f), 0.025f, 6);
+            m.Sphere(M.GlowRed, new Vector3(-4.5f, E + 14.3f, 2.0f), 0.12f, 10);
+            m.Cylinder(M.MetalTeal, new Vector3(8.4f, E + 9.2f, 2.4f), new Vector3(8.4f, E + 12.0f, 2.4f), 1.5f, 24, 0.05f); // depósito
+            foreach (float x in new[] { -9.6f, 1.6f, 3.9f }) m.Box(M.MetalGrey, new Vector3(x, E + 9.65f, 1.8f), new Vector3(1.5f, 1.1f, 1.4f), 0.04f);
+            // Patio.
+            foreach (var (x, z) in new[] { (-6.5f, -8.5f), (8.5f, -7.5f), (-13.5f, -16.5f), (10.5f, -17.5f) })
             {
-                m.Cylinder(M.MetalGrey, new Vector3(x, EscapeShaft, z), new Vector3(x, EscapeShaft + 5.2f, z), 0.09f, 10);
-                m.Box(M.MetalDark, new Vector3(x, EscapeShaft + 5.25f, z + 0.35f), new Vector3(0.35f, 0.16f, 0.9f), 0.02f);
-                m.Box(M.GlowAmber, new Vector3(x, EscapeShaft + 5.16f, z + 0.45f), new Vector3(0.26f, 0.02f, 0.6f), 0f);
+                m.Cylinder(M.MetalGrey, new Vector3(x, E, z), new Vector3(x, E + 5.2f, z), 0.09f, 10);
+                m.Box(M.MetalDark, new Vector3(x, E + 5.25f, z + 0.35f), new Vector3(0.35f, 0.16f, 0.9f), 0.02f);
+                m.Box(M.GlowAmber, new Vector3(x, E + 5.16f, z + 0.45f), new Vector3(0.26f, 0.02f, 0.6f), 0f);
             }
-            if (!forest) m.Box(M.MetalTeal, new Vector3(-9.5f, EscapeShaft + 1.3f, -3.5f), new Vector3(2.45f, 2.6f, 6.1f), 0.03f);
-            if (!forest) m.Box(M.MetalRed, new Vector3(-9.8f, EscapeShaft + 3.9f, -4.0f), new Vector3(2.45f, 2.6f, 6.1f), 0.03f);
-            foreach (var (x, z) in new[] { (5.4f, -3.2f), (6.2f, -4.6f), (5.0f, -5.2f) })
+            m.Box(M.MetalTeal, new Vector3(-12.5f, E + 1.3f, -6.0f), new Vector3(2.45f, 2.6f, 6.1f), 0.03f);
+            m.Box(M.MetalRed, new Vector3(-12.8f, E + 3.9f, -6.4f), new Vector3(2.45f, 2.6f, 6.1f), 0.03f);
+            foreach (float cx in new[] { -11.25f, -11.55f })
+                for (int i = 0; i < 14; i++) m.Box(cx < -11.4f ? M.MetalRed : M.MetalTeal, new Vector3(cx, E + (cx < -11.4f ? 3.9f : 1.3f), (cx < -11.4f ? -9.2f : -8.8f) + i * 0.43f), new Vector3(0.06f, 2.4f, 0.2f), 0.01f); // chapa ondulada
+            foreach (var (x, z) in new[] { (4.6f, -1.6f), (5.1f, -1.2f), (4.9f, -2.2f) })
+                m.Cylinder(M.MetalRed, new Vector3(x, E, z), new Vector3(x, E + 0.9f, z), 0.29f, 16, 0.02f);
+            for (int i = 0; i < 5; i++)
             {
-                m.Box(M.Cardboard, new Vector3(x, EscapeShaft + 0.08f, z), new Vector3(1.2f, 0.14f, 1.0f), 0.01f);
-                m.Box(M.Cardboard, new Vector3(x, EscapeShaft + 0.5f, z), new Vector3(1.0f, 0.7f, 0.85f), 0.02f);
+                float x = -8.8f + i * 2.3f;
+                m.Box(M.WallConcrete, new Vector3(x, E + 0.4f, -13.4f), new Vector3(2.0f, 0.8f, 0.34f), 0.08f, Quaternion.Euler(0f, (i * 37 % 11 - 5) * 1.2f, 0f)); // separadores
+                m.Box(M.Hazard, new Vector3(x, E + 0.72f, -13.58f), new Vector3(1.7f, 0.14f, 0.02f), 0f);
             }
-            foreach (var (x, z) in new[] { (3.8f, -1.8f), (4.3f, -1.4f), (4.1f, -2.4f) })
-                m.Cylinder(M.MetalRed, new Vector3(x, EscapeShaft, z), new Vector3(x, EscapeShaft + 0.9f, z), 0.29f, 16, 0.02f);
-            for (float x = -22f; x <= 22f; x += 3f)
-                m.Cylinder(M.MetalGrey, new Vector3(x, EscapeShaft, -24f), new Vector3(x, EscapeShaft + 2.3f, -24f), 0.04f, 8);
-            foreach (float y in new[] { 0.3f, 1.2f, 2.25f }) m.Box(M.MetalGrey, new Vector3(0f, EscapeShaft + y, -24f), new Vector3(44f, 0.04f, 0.04f), 0f);
-            foreach (var (x, z, sx, sz) in new[] { (1.1f, -4.2f, 2.6f, 1.5f), (-2.6f, -7.0f, 1.8f, 1.1f), (3.0f, -8.8f, 3.2f, 1.6f), (-0.6f, -2.2f, 1.2f, 0.7f) })
-                m.Box(M.Water, new Vector3(x, EscapeShaft + 0.006f, z), new Vector3(sx, 0.008f, sz), 0f);
-            for (int i = 0; i < 22 && !forest; i++)
+            for (float x = -27f; x <= 27f; x += 3f) if (Mathf.Abs(x) > 4f) m.Cylinder(M.MetalGrey, new Vector3(x, E, -23f), new Vector3(x, E + 2.6f, -23f), 0.045f, 8);
+            foreach (float y in new[] { 0.3f, 0.75f, 1.2f, 1.65f, 2.1f, 2.5f })
+                foreach (float s in new[] { -1f, 1f }) m.Box(M.MetalGrey, new Vector3(s * 16f, E + y, -23f), new Vector3(23f, 0.025f, 0.025f), 0f);
+            foreach (var (x, z, sx, sz) in new[] { (0.9f, -4.6f, 3.0f, 1.7f), (-3.6f, -7.6f, 2.6f, 1.5f), (3.4f, -9.4f, 3.6f, 1.8f), (-1.4f, -11.2f, 3.0f, 1.4f), (0.4f, -2.5f, 1.6f, 0.8f) })
+                m.Cylinder(M.Water, new Vector3(x, E + 0.001f, z), new Vector3(x, E + 0.007f, z), Mathf.Min(sx, sz) * 0.62f, 26, 0f);
+            for (int i = 0; i < 22; i++)
             {
                 float x = -60f + i * 5.6f + (float)random.NextDouble() * 2f, z = 55f + (float)random.NextDouble() * 25f;
                 float bh = 8f + (float)random.NextDouble() * 22f, bw = 4f + (float)random.NextDouble() * 4f;
-                m.Box(M.MetalDark, new Vector3(x, EscapeShaft - 2f + bh * 0.5f, z), new Vector3(bw, bh, 4f), 0f);
-                for (int k = 0; k < 7; k++)
-                    if (random.NextDouble() < 0.45)
-                        m.Box(random.NextDouble() < 0.8 ? M.GlowAmber : M.GlowMoon, new Vector3(x - bw * 0.35f + (float)random.NextDouble() * bw * 0.7f, EscapeShaft + (float)random.NextDouble() * (bh - 3f), z - 2.02f), new Vector3(0.6f, 0.8f, 0.02f), 0f);
+                m.Box(M.MetalDark, new Vector3(x, E - 2f + bh * 0.5f, z), new Vector3(bw, bh, 4f), 0f);
             }
             m.Build("Hueco_y_Exterior", t, labMeshes, isStatic: false);
 
-            // Ventana del remate final: cristal que se enciende en rojo + silueta oscura que cruza detrás.
-            var finaleWindowGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            finaleWindowGo.name = "Ventana_Remate";
-            Object.DestroyImmediate(finaleWindowGo.GetComponent<Collider>());
-            finaleWindowGo.transform.SetParent(t, false);
-            finaleWindowGo.transform.localPosition = new Vector3(2.6f, EscapeShaft + 6.2f, -0.245f);
-            finaleWindowGo.transform.localScale = new Vector3(1.38f, 1.18f, 0.03f);
-            var finaleWindowPane = finaleWindowGo.GetComponent<Renderer>();
-            finaleWindowPane.sharedMaterial = M.GlowRed;
-            finaleWindowPane.shadowCastingMode = ShadowCastingMode.Off;
-            finaleWindowPane.enabled = false;
+            // Las lámparas del pasillo se apagan una a una: cada tubo va aparte.
+            var landingLamps = new List<Object>();
+            var landingTubes = new List<Object>();
+            for (int i = 0; i < 6; i++)
+            {
+                float z = -2.1f - i * 3.4f;
+                var housing = new PropMesh();
+                housing.Box(M.MetalWhite, new Vector3(0f, 2.96f, z), new Vector3(0.30f, 0.08f, 1.30f), 0.012f);
+                housing.Build($"Lampara_Pasillo_{i}", t, labMeshes, isStatic: false);
+                var tube = new PropMesh();
+                foreach (float x in new[] { -0.06f, 0.06f }) tube.Cylinder(M.TubeOn, new Vector3(x, 2.90f, z - 0.6f), new Vector3(x, 2.90f, z + 0.6f), 0.018f, 12, 0f);
+                var tubes = tube.Build($"Tubos_Pasillo_{i}", t, labMeshes, isStatic: false).GetComponent<Renderer>();
+                tubes.shadowCastingMode = ShadowCastingMode.Off;
+                landingTubes.Add(tubes);
+                var lamp = PointLight(t, new Vector3(0f, 2.86f, z), new Color(0.80f, 0.92f, 1f), 17f, 7.5f);
+                lamp.name = $"Luz_Pasillo_{i}";
+                lamp.type = LightType.Spot;
+                lamp.spotAngle = 138f;
+                lamp.innerSpotAngle = 70f;
+                lamp.transform.localRotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+                lamp.shadows = i % 2 == 0 ? LightShadows.Soft : LightShadows.None;
+                landingLamps.Add(lamp);
+            }
 
-            var finaleSilGo = new GameObject("Silueta_Ventana");
-            finaleSilGo.transform.SetParent(t, false);
-            finaleSilGo.transform.localPosition = new Vector3(2.35f, EscapeShaft + 5.62f, -0.29f);
-            finaleSilGo.transform.localScale = new Vector3(1f, 1f, 0.12f); // recorte plano entre el cristal y el marco
-            var silMesh = new PropMesh();
-            silMesh.Sphere(M.Rubber, new Vector3(0.03f, 0.74f, 0f), 0.115f, 16); // cabeza, algo ladeada
-            silMesh.Sphere(M.Rubber, new Vector3(0.02f, 0.66f, 0f), 0.085f, 14); // mandíbula
-            silMesh.Cylinder(M.Rubber, new Vector3(0f, 0.40f, 0f), new Vector3(0.02f, 0.64f, 0f), 0.05f, 10); // cuello largo
-            foreach (float s in new[] { -1f, 1f }) silMesh.Sphere(M.Rubber, new Vector3(s * 0.17f, 0.36f, 0f), 0.10f, 14); // hombros
-            silMesh.Box(M.Rubber, new Vector3(0f, 0.20f, 0f), new Vector3(0.44f, 0.40f, 0.2f), 0.09f);
-            silMesh.Build("Silueta_Malla", finaleSilGo.transform, labMeshes, isStatic: false);
-            foreach (var sr in finaleSilGo.GetComponentsInChildren<Renderer>()) sr.shadowCastingMode = ShadowCastingMode.Off;
-            finaleSilGo.SetActive(false);
-
-            var finaleWindowLight = PointLight(t, new Vector3(2.6f, EscapeShaft + 5.2f, -1.3f), new Color(1f, 0.14f, 0.10f), 3.2f, 7f);
-            finaleWindowLight.name = "Luz_Ventana_Remate";
-            finaleWindowLight.enabled = false;
+            // Persiana en la salida: solo en la cinemática inicial, cuando el edificio está cerrado.
+            var shutterMesh = new PropMesh();
+            for (int i = 0; i < 11; i++) shutterMesh.Box(M.MetalGrey, new Vector3(0f, E + 0.11f + i * 0.22f, -0.30f), new Vector3(2.0f, 0.205f, 0.08f), 0.03f);
+            shutterMesh.Box(M.MetalYellow, new Vector3(0f, E + 0.05f, -0.34f), new Vector3(2.0f, 0.1f, 0.08f), 0.01f);
+            var shutter = shutterMesh.Build("Persiana_Salida", t, labMeshes, isStatic: false);
+            shutter.SetActive(false);
 
             // Iluminación del rellano, hueco y exterior (reforzada para ver siluetas y velocidad también en calidad Baja).
-            PointLight(t, new Vector3(0f, 2.7f, -1.4f), new Color(1f, 0.14f, 0.10f), 2.4f, 8.5f).name = "Emergencia_Rellano";
-            PointLight(t, new Vector3(0f, 1.8f, -4.2f), new Color(0.62f, 0.70f, 0.88f), 1.0f, 7.5f).name = "Relleno_Rellano";
+            PointLight(t, new Vector3(0f, 2.7f, -1.4f), new Color(1f, 0.14f, 0.10f), 1.5f, 6.5f).name = "Emergencia_Puerta";
+            PointLight(t, new Vector3(0f, 2.3f, -hall + 0.7f), new Color(1f, 0.14f, 0.09f), 5f, 9f).name = "Emergencia_Fondo";
             foreach (var at in shaftLamps) PointLight(t, at, new Color(1f, 0.68f, 0.36f), 2.6f, 7.5f).name = "Lampara_Hueco";
 
             var flood = new GameObject("Foco_Caseta").AddComponent<Light>();
             flood.transform.SetParent(t, false);
-            flood.transform.localPosition = new Vector3(0f, EscapeShaft + 2.85f, -0.75f);
+            flood.transform.localPosition = new Vector3(0f, EscapeShaft + 2.86f, -0.95f);
             flood.transform.localRotation = Quaternion.LookRotation(new Vector3(0f, -0.65f, -1f));
             flood.type = LightType.Spot;
             flood.spotAngle = 105f;
             flood.innerSpotAngle = 60f;
             flood.range = 24f;
-            flood.intensity = 18f;
+            flood.intensity = 24f;
             flood.color = new Color(1f, 0.74f, 0.44f);
             flood.shadows = LightShadows.Soft;
 
-            foreach (var (x, z) in new[] { (-6.5f, -6.1f), (6.5f, -7.1f), (-7.5f, -14.1f), (7.5f, -14.1f) })
-                PointLight(t, new Vector3(x, EscapeShaft + 4.9f, z), new Color(1f, 0.66f, 0.34f), 7.5f, 22f).name = "Farola";
-            // Luz de frente: sin ella se les ve la espalda iluminada y la cara negra.
-            PointLight(t, new Vector3(3.4f, EscapeShaft + 3.6f, -7.6f), new Color(0.86f, 0.90f, 1f), 30f, 16f).name = "Clave_Exterior";
-            // Contraluz suave y relleno de cielo para recortar claramente las siluetas al salir a la lluvia.
-            PointLight(t, new Vector3(0f, EscapeShaft + 6.5f, -5.5f), new Color(0.55f, 0.66f, 0.86f), 4.2f, 26f).name = "Relleno_Exterior";
-            PointLight(t, new Vector3(0f, EscapeShaft + 14f, -16f), new Color(0.48f, 0.58f, 0.78f), 2.8f, 48f).name = "Cielo";
-            PointLight(t, new Vector3(0f, EscapeShaft + 9f, 40f), new Color(0.35f, 0.42f, 0.6f), 2.5f, 60f).name = "Resplandor_Ciudad";
+            // Pocas luces y con sitio negro entre ellas; la cara de la gente la ilumina la luz de cada plano (FilmLook).
+            foreach (var (x, z) in new[] { (-6.5f, -8.1f), (8.5f, -7.1f), (-13.5f, -16.1f), (10.5f, -17.1f) })
+                PointLight(t, new Vector3(x, E + 4.9f, z), new Color(1f, 0.62f, 0.30f), 34f, 13f).name = "Farola";
+            foreach (float s in new[] { -1f, 1f })
+                PointLight(t, new Vector3(s * 7.2f, E + 4.3f, -1.1f), new Color(1f, 0.62f, 0.30f), 7f, 7.5f).name = "Aplique_Porton";
+            PointLight(t, new Vector3(-4.5f, E + 13.9f, 1.4f), new Color(1f, 0.12f, 0.08f), 3f, 7f).name = "Piloto_Antena";
+            PointLight(t, new Vector3(0f, E + 15f, -14f), new Color(0.42f, 0.54f, 0.78f), 110f, 44f).name = "Cielo";
 
             // ---- Cabina (sube) ----
             var cabin = new GameObject("Cabina").transform;
@@ -234,18 +272,21 @@ namespace SomethingWaits.DebugTools.Editor
             c.Pipe(M.Chrome, 0.022f, new Vector3(-1.4f, 0.95f, 2.72f), new Vector3(1.4f, 0.95f, 2.72f));
             c.Box(M.MetalBare, new Vector3(0f, 2.45f, -0.01f), new Vector3(1.92f, 0.3f, 0.07f), 0.01f);
             c.Box(M.MetalGrey, new Vector3(0f, 2.63f, 1.4f), new Vector3(3.2f, 0.06f, 2.84f), 0.01f);
-            c.Box(M.TubeOn, new Vector3(0f, 2.59f, 1.4f), new Vector3(1.8f, 0.02f, 0.7f), 0f);
             c.Box(M.MetalDark, new Vector3(0f, 2.76f, 1.4f), new Vector3(3.2f, 0.2f, 2.84f), 0.02f);
             c.Cylinder(M.MetalDark, new Vector3(-0.4f, 2.86f, 1.4f), new Vector3(0.4f, 2.86f, 1.4f), 0.22f, 18, 0.01f); // polea
             c.Box(M.MetalBare, new Vector3(1.55f, 1.25f, 0.4f), new Vector3(0.04f, 0.6f, 0.28f), 0.01f); // botonera
             for (int i = 0; i < 4; i++) c.Sphere(i == 3 ? M.GlowGreen : M.GlowAmber, new Vector3(1.52f, 1.05f + i * 0.13f, 0.4f), 0.022f, 10);
-            c.Box(M.Paper, new Vector3(-1.565f, 1.6f, 1.2f), new Vector3(0.01f, 0.42f, 0.3f), 0f);
+            Poster(c, "poster_contencion", new Vector3(-1.562f, 1.6f, 1.2f), Vector3.right);
             // Luces potentes en el techo y piloto rojo debajo para iluminar las paredes del hueco al subir.
             c.Box(M.MetalDark, new Vector3(0.9f, 2.92f, 2.1f), new Vector3(0.32f, 0.14f, 0.32f), 0.02f);
             c.Box(M.GlowAmber, new Vector3(0.9f, 3.0f, 2.1f), new Vector3(0.24f, 0.02f, 0.24f), 0f);
             c.Box(M.TubeOn, new Vector3(-0.85f, 2.92f, 1.2f), new Vector3(0.36f, 0.06f, 0.9f), 0f);
             c.Box(M.GlowRed, new Vector3(0f, -0.13f, 1.4f), new Vector3(0.42f, 0.03f, 0.42f), 0f);
             c.Build("Cabina_Malla", cabin, labMeshes, isStatic: false);
+            var ceiling = new PropMesh();
+            ceiling.Box(M.TubeOn, new Vector3(0f, 2.59f, 1.4f), new Vector3(1.5f, 0.02f, 0.34f), 0f);
+            var cabinTube = ceiling.Build("Tubo_Cabina", cabin, labMeshes, isStatic: false).GetComponent<Renderer>();
+            cabinTube.shadowCastingMode = ShadowCastingMode.Off;
             var cabinLight = PointLight(cabin, new Vector3(0f, 2.3f, 1.4f), new Color(0.95f, 0.97f, 1f), 2.8f, 7f);
             cabinLight.name = "Luz_Cabina";
             cabinLight.shadows = LightShadows.Soft;
@@ -283,13 +324,13 @@ namespace SomethingWaits.DebugTools.Editor
             }
 
             // ---- Copias solo visuales de las 6 criaturas (sin cerebro, sin red, sin colliders) ----
-            int kinds = MatchSetup.CountIn(forest ? MatchMap.Bosque : MatchMap.Laboratorio);
+            int kinds = MatchSetup.CountIn(MatchMap.Laboratorio);
             var lungers = new Object[kinds];
             var watchers = new Object[kinds];
             for (int i = 0; i < kinds; i++)
             {
                 string id = MatchSetup.Creatures[i].Id;
-                var l = CreatureModelFromPrefab(EscapeCreaturePrefabs[i], $"Criatura_Lanzandose_{id}", t, new Vector3(-1.85f, 0f, -4.2f), Quaternion.Euler(0f, 24f, 0f));
+                var l = CreatureModelFromPrefab(EscapeCreaturePrefabs[i], $"Criatura_Lanzandose_{id}", t, new Vector3(0.45f, 0f, -12.4f), Quaternion.identity);
                 MakePuppet(EscapeCreaturePrefabs[i], l);
                 l.gameObject.SetActive(false);
                 lungers[i] = l;
@@ -303,20 +344,9 @@ namespace SomethingWaits.DebugTools.Editor
             PointLight(t, new Vector3(0.95f, bottom + 1.85f, 2.15f), new Color(1f, 0.22f, 0.14f), 3.6f, 6.5f).name = "Luz_Fondo_Roja";
             PointLight(t, new Vector3(-1.1f, bottom + 2.1f, 1.85f), new Color(0.55f, 0.65f, 0.85f), 1.8f, 6.5f).name = "Luz_Fondo_Relleno";
 
-            // ---- Lluvia: dos capas de trazos que bajan sin parar ----
-            var rain = new GameObject("Lluvia").transform;
-            rain.SetParent(t, false);
-            rain.localPosition = new Vector3(0f, EscapeShaft, -7f);
-            var r = new PropMesh();
-            for (int layer = 0; layer < 2; layer++)
-                for (int i = 0; i < 1300; i++)
-                {
-                    var p = new Vector3((float)random.NextDouble() * 28f - 14f, layer * 14f + (float)random.NextDouble() * 14f, (float)random.NextDouble() * 22f - 14f);
-                    if (Mathf.Abs(p.x) < 2.3f && p.z > 5.6f) continue;
-                    r.Box(M.Rain, p, new Vector3(0.01f, 0.42f + (float)random.NextDouble() * 0.2f, 0.01f), 0f, Quaternion.Euler(0f, 0f, 4f));
-                }
-            r.Build("Lluvia_Malla", rain, labMeshes, isStatic: false);
-            foreach (var renderer in rain.GetComponentsInChildren<Renderer>()) renderer.shadowCastingMode = ShadowCastingMode.Off;
+            // La lluvia del bosque, que cae siempre alrededor de la cámara.
+            var drops = RainStreaks("Lluvia", M.Asset("LluviaBosque", "SomethingWaits/ForestRain"));
+            drops.transform.SetParent(t, false);
 
             var audio = AddAudio(missionGo);
             audio.spatialBlend = 0f;
@@ -331,63 +361,18 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(camera, "watcher", watchers[0]);
             SetArray(camera, "lungers", lungers);
             SetArray(camera, "watchers", watchers);
-            SetRef(camera, "rain", rain);
+            SetArray(camera, "landingLamps", landingLamps.ToArray());
+            SetArray(camera, "landingTubes", landingTubes.ToArray());
+            SetRef(camera, "cabinTube", cabinTube);
+            SetRef(camera, "drops", drops);
             SetRef(camera, "audioSource", audio);
-            SetRef(camera, "finaleWindowLight", finaleWindowLight);
-            SetRef(camera, "finaleWindowPane", finaleWindowPane);
-            SetRef(camera, "finaleSilhouette", finaleSilGo.transform);
             SetFloat(camera, "shaftHeight", EscapeShaft);
+            // La cinemática inicial empieza en este mismo patio.
+            var intro = missionGo.GetComponent<IntroCamera>();
+            SetRef(intro, "yard", root);
+            SetRef(intro, "shutter", shutter);
+            SetRef(intro, "yardRain", drops);
             root.SetActive(false);
-        }
-
-        /// <summary>El bosque alrededor de la huida: torre de celosía, la peña a la que se agarra y pinos abajo y arriba.</summary>
-        private static void EscapeTower(PropMesh m, Transform set, float bottom, float top, System.Random random)
-        {
-            foreach (float sx in new[] { -1f, 1f })
-                foreach (float z in new[] { -0.22f, 3.1f })
-                    m.Box(M.MetalRust, new Vector3(sx * 2.12f, (3.3f + top) * 0.5f, z), new Vector3(0.16f, top - 3.3f, 0.16f), 0.01f);
-            void Bar(Vector3 a, Vector3 b) => m.Cylinder(M.MetalRust, a, b, 0.035f, 6);
-            for (float y = 0.5f; y < top - 3f; y += 3f)
-            {
-                bool even = Mathf.RoundToInt(y / 3f) % 2 == 0;
-                foreach (float sx in new[] { -1f, 1f })
-                    Bar(new Vector3(sx * 2.12f, y, even ? -0.1f : 3.1f), new Vector3(sx * 2.12f, y + 3f, even ? 3.1f : -0.1f));
-                Bar(new Vector3(even ? -2.12f : 2.12f, y, 3.12f), new Vector3(even ? 2.12f : -2.12f, y + 3f, 3.12f));
-            }
-            float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
-            // La peña, detrás: bloques torcidos hasta la cumbre.
-            for (int i = 0; i < 46; i++)
-            {
-                float y = -2f + i * 0.68f, w = R(5f, 10f);
-                m.Box(M.Rock, new Vector3(R(-9f, 9f), y, R(8.2f, 10.5f)), new Vector3(w, R(3.4f, 6f), R(4f, 6f)), 0.35f, Quaternion.Euler(R(-9f, 9f), R(-24f, 24f), R(-12f, 12f)));
-            }
-            for (int i = 0; i < 9; i++) Bar(new Vector3(-2.1f, 3f + i * 3.2f, 3.1f), new Vector3(-2.6f, 3.4f + i * 3.2f, 7.4f)); // anclajes
-            m.Box(M.ForestGround, new Vector3(0f, bottom - 0.4f, 0f), new Vector3(90f, 0.4f, 90f), 0f);
-
-            var pines = new GameObject("Pinos").transform;
-            pines.SetParent(set, false);
-            void Pine(float x, float y, float z, float scale)
-            {
-                var p = Grow(pines, escapePines[random.Next(escapePines.Length)], Vector3.zero, R(0f, 360f), scale, solid: false);
-                p.transform.localPosition = new Vector3(x, y, z);
-                p.isStatic = false;
-            }
-            // Abajo: las copas van quedando atrás según sube la cabina.
-            for (int i = 0; i < 34; i++)
-            {
-                float a = R(150f, 390f) * Mathf.Deg2Rad, d = R(6.5f, 26f);
-                float x = Mathf.Cos(a) * d, z = Mathf.Sin(a) * d;
-                if (z > 6f || Mathf.Abs(x) < 4.4f && z > -8.5f) continue;
-                Pine(x, bottom - 0.2f, z, R(0.9f, 1.45f));
-            }
-            // Arriba: detrás de la estación y a los lados del claro.
-            for (int i = 0; i < 40; i++)
-            {
-                float x = R(-34f, 34f), z = R(8f, 30f);
-                Pine(x, EscapeShaft - 0.2f, z, R(0.95f, 1.35f));
-            }
-            for (int i = 0; i < 26; i++)
-                Pine((i % 2 == 0 ? -1f : 1f) * R(12.5f, 27f), EscapeShaft - 0.2f, R(-26f, 6f), R(0.8f, 1.2f));
         }
 
         /// <summary>Copia solo visual del modelo real de cualquier criatura (prefab), sin cerebro, red ni colliders.</summary>

@@ -740,6 +740,10 @@ namespace SomethingWaits.DebugTools.Editor
             // La cuña, por el lado grueso y con la punta hacia la puerta.
             SetHeld(I("Cuna"), new Vector3(0f, -0.02f, 0.045f), new Vector3(0f, 152f, 0f), 0.92f);
             SetHand(I("Cuna"), new Vector3(0.09f, 0.06f, 0.07f), new Vector3(-12f, 10f, 0f), new Vector3(24f, 0f, 0f));
+            // Las cintas, cogidas por un lado y con la etiqueta hacia quien las lleva.
+            foreach (string tape in new[] { "CintaBienvenida", "CintaCierre" })
+                if (AssetDatabase.FindAssets("Item_" + tape + " t:ItemDefinition").Length > 0)
+                    SetUpright(I(tape), Vector3.right, new Vector3(-0.075f, 0.0125f, 0f), 0f, 0.95f, new Vector3(0.05f, 0.08f, 0.06f), new Vector3(-74f, 14f, 0f), new Vector3(20f, 0f, 0f));
         }
 
         /// <summary>

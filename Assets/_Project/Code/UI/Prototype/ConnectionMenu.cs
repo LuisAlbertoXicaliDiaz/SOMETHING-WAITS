@@ -174,7 +174,7 @@ namespace SomethingWaits.UI
             stepCompletedNotice = advanced && !MissionModel.IsOver(stage);
             if (advanced && !MissionModel.IsOver(stage)) PlayStepCompleteChime();
 
-            if (stage == MissionStage.Failed) DefeatHud.Begin();
+            if (MissionModel.IsOver(stage)) DefeatHud.Begin();
             if (MissionModel.IsOver(stage))
             {
                 HudSkin.ResetFocus();
@@ -777,6 +777,9 @@ namespace SomethingWaits.UI
                 if (mission.SignalFound) mask |= 1 << 8;
                 foreach (var s in mission.Specimens) if (s != null && s.IsWaiting) waiting++;
             }
+            if (stage == MissionStage.ActivateGenerators && mission.HuntsSpecimens)
+                for (int i = 0; i < mission.GeneratorCandidates.Length && i < 31; i++) // el objetivo dice cuáles faltan
+                    if (mission.GeneratorCandidates[i] != null && mission.GeneratorCandidates[i].IsPowered) mask |= 1 << i;
             if (stage == cachedObjectiveStage &&
                 mission.PlayersInside == cachedObjectiveInside &&
                 mission.PlayersTotal == cachedObjectiveTotal &&
@@ -804,42 +807,10 @@ namespace SomethingWaits.UI
         private void DrawEnding(LabMission mission)
         {
             HudSkin.BeginMenu(1);
-            bool won = mission.Stage == MissionStage.Completed;
             float since = Time.unscaledTime - stageChangedAt;
             if (EscapeSequence.Instance != null && EscapeSequence.Instance.HasFinished) since = Mathf.Min(since, EscapeSequence.Instance.SinceEnd);
-            if (mission.Stage == MissionStage.Failed)
-            {
-                if (DefeatHud.Draw(since, mission.ElapsedSeconds, UiSound())) session.Leave();
-                return;
-            }
-            float k = Mathf.Clamp01(since / 2.2f);
-            float w = Screen.width, h = Screen.height;
-            HudSkin.Rect(new Rect(0, 0, w, h), new Color(0.004f, 0.006f, 0.008f, 0.94f * k));
-            if (k < 0.55f) return;
-
-            float textAlpha = Mathf.InverseLerp(0.55f, 1f, k);
-            float cy = h * 0.30f;
-            var accent = won ? HudSkin.Accent : HudSkin.Danger;
-            HudSkin.GlowRect(new Rect(w * 0.22f, cy - HudSkin.S(40f), w * 0.56f, HudSkin.S(160f)),
-                new Color(accent.r, accent.g, accent.b, 0.14f * textAlpha));
-            HudSkin.Shadowed(new Rect(0, cy, w, HudSkin.TS(64f)),
-                won ? "EXTRACCIÓN COMPLETADA" : "NADIE HA SALIDO",
-                HudSkin.Label(46f, new Color(accent.r, accent.g, accent.b, textAlpha), TextAnchor.MiddleCenter, HudSkin.Weight.Display));
-            HudSkin.FadeCenterRect(new Rect(w * 0.32f, cy + HudSkin.TS(70f), w * 0.36f, 1.5f),
-                new Color(accent.r, accent.g, accent.b, 0.55f * textAlpha));
-
-            int seconds = Mathf.RoundToInt(mission.ElapsedSeconds), n = mission.PlayersTotal;
-            string summary = $"Tiempo {seconds / 60}:{seconds % 60:00}   ·   " + (won ? $"{n} superviviente{(n == 1 ? "" : "s")}" : "nadie quedó en pie");
-            HudSkin.Shadowed(new Rect(0, cy + HudSkin.TS(84f), w, HudSkin.TS(32f)),
-                summary, HudSkin.Label(16f, new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, textAlpha), TextAnchor.MiddleCenter, HudSkin.Weight.Medium));
-
-            float bw = HudSkin.TS(280f);
-            if (HudSkin.MenuItem(new Rect((w - bw) * 0.5f, cy + HudSkin.S(154f), bw, HudSkin.TS(54f)), "Volver al menú")) session.Leave();
-            IncidentReportHud.Draw(textAlpha);
-
-            float iconS = HudSkin.S(32f);
-            float hintW = InputPromptIcons.MeasureHint(iconS, "Aceptar", 15f);
-            InputPromptIcons.DrawHint((w - hintW) * 0.5f, h - HudSkin.S(38f), iconS, "Submit", "Aceptar", HudSkin.Text, HudSkin.TextDim, 15f);
+            bool leave = mission.Stage == MissionStage.Completed ? ReturnHud.Draw(since, mission.ElapsedSeconds, UiSound()) : DefeatHud.Draw(since, mission.ElapsedSeconds, UiSound());
+            if (leave) session.Leave();
         }
 
         private void DrawStamina(PlayerMotor motor)

@@ -167,13 +167,14 @@ namespace SomethingWaits.Players
                 else if (own[i].name.StartsWith("FirstPersonArm", System.StringComparison.Ordinal)) own[i].enabled = false;
             }
             // La linterna y lo que se lleve van en las manos del cuerpo, no flotando delante de los ojos.
+            bool outside = hands != null && hands.IsOutside; // en la cinemática ya van ahí
             if (hands != null) hands.ShowOutside(true);
             LightTheViewer(eye);
             try { cam.Render(); }
             finally
             {
                 returned.enabled = false;
-                if (hands != null) hands.ShowOutside(false);
+                if (hands != null) hands.ShowOutside(outside);
                 for (int i = 0; i < own.Length; i++) if (own[i] != null) own[i].enabled = was[i];
             }
         }

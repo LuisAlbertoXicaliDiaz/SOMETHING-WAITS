@@ -24,7 +24,7 @@ namespace SomethingWaits.DebugTools.Editor
         private const string ForestLayoutConfigPath = "Assets/_Project/Data/World/MissionLayoutConfig_Forest.asset";
         private const string ForestBodyZonesPath = "Assets/_Project/Data/World/ForestBodyZones.asset";
         private const string ForestNavPath = "Assets/_Project/Data/World/NavMesh_Forest.asset";
-        private const float WaterLevel = -0.30f, LakeInner = 0.74f;
+        private const float WaterLevel = -0.30f;
 
         /// <summary>Verdadero mientras se levanta el bosque: las herramientas comunes toman sus datos en vez de los del laboratorio.</summary>
         private static bool forest;
@@ -176,6 +176,14 @@ namespace SomethingWaits.DebugTools.Editor
         /// <summary>Chaparrones: una malla de trazos que el sombreador enrolla alrededor de la cámara.</summary>
         private static void BuildRain()
         {
+            var drops = RainStreaks("Lluvia", M.RainDrops);
+            var rain = drops.gameObject.AddComponent<ForestRain>();
+            SetRef(rain, "drops", drops);
+            SetRooms(rain);
+        }
+
+        private static MeshRenderer RainStreaks(string name, Material material)
+        {
             const int count = 5200;
             var rng = new System.Random(4242);
             var at = new Vector3[count * 4];
@@ -190,16 +198,14 @@ namespace SomethingWaits.DebugTools.Editor
             }
             var mesh = new Mesh { name = "Lluvia_Trazos", vertices = at, colors = seed, uv = uv, triangles = tri, bounds = new Bounds(Vector3.zero, Vector3.one * 400f) }; // siempre a la vista
             AssetDatabase.AddObjectToAsset(mesh, labMeshes);
-            var go = new GameObject("Lluvia");
+            var go = new GameObject(name);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var drops = go.AddComponent<MeshRenderer>();
-            drops.sharedMaterial = M.RainDrops;
+            drops.sharedMaterial = material;
             drops.shadowCastingMode = ShadowCastingMode.Off;
             drops.receiveShadows = false;
             drops.enabled = false;
-            var rain = go.AddComponent<ForestRain>();
-            SetRef(rain, "drops", drops);
-            SetRooms(rain);
+            return drops;
         }
 
         /// <summary>Los edificios donde no entra la niebla ni la lluvia.</summary>
@@ -306,7 +312,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         private static void BuildForestGround()
         {
-            var xs = GridLines(-64f, 63f, 0.8f, plan.sites.SelectMany(s => new[] { s.x0, s.x1 }).Concat(new[] { 35.25f, 37.55f }));
+            var xs = GridLines(plan.fence.x0 - 19f, 63f, 0.8f, plan.sites.SelectMany(s => new[] { s.x0, s.x1 }).Concat(new[] { 35.25f, 37.55f }));
             var zs = GridLines(-60f, 64f, 0.8f, plan.sites.SelectMany(s => new[] { s.z0, s.z1 }).Concat(new[] { 28.35f, 30.65f }));
             var root = new GameObject("Terreno").transform;
             root.SetParent(forestNature, false);
@@ -392,42 +398,19 @@ namespace SomethingWaits.DebugTools.Editor
             r.shadowCastingMode = ShadowCastingMode.Off;
             SetVector2(go.AddComponent<ScentBreaker>(), "radii", new Vector2(lake.rx * 0.97f, lake.rz * 0.97f)); // vadear la orilla borra el rastro
 
-            // Se puede vadear la orilla; donde ya cubre, no se sigue.
-            var stop = new GameObject("Lago_Limite");
-            stop.transform.SetParent(forestNature, false);
-            var pier = Rect.MinMaxRect(-6.75f, 25.6f, -4.25f, 33.95f);
-            const int k = 36;
-            for (int i = 0; i < k; i++)
-            {
-                float a0 = i * Mathf.PI * 2f / k, a1 = (i + 1) * Mathf.PI * 2f / k;
-                Vector3 P(float a) => new Vector3(lake.cx + Mathf.Cos(a) * lake.rx * LakeInner, 0f, lake.cz + Mathf.Sin(a) * lake.rz * LakeInner);
-                Vector3 p = P(a0), q = P(a1);
-                // Por encima del muelle se pasa: ahí el tramo se corta en trocitos y solo queda el que da al agua.
-                bool near = pier.Overlaps(Rect.MinMaxRect(Mathf.Min(p.x, q.x) - 0.2f, Mathf.Min(p.z, q.z) - 0.2f, Mathf.Max(p.x, q.x) + 0.2f, Mathf.Max(p.z, q.z) + 0.2f));
-                int cuts = near ? 10 : 1;
-                for (int c = 0; c < cuts; c++)
-                {
-                    Vector3 u = Vector3.Lerp(p, q, c / (float)cuts), v = Vector3.Lerp(p, q, (c + 1f) / cuts), mid = (u + v) * 0.5f;
-                    if (!near || !pier.Contains(new Vector2(mid.x, mid.z))) Stop(u, v, 0.3f);
-                }
-            }
-            // Y del muelle no se cae nadie donde cubre: sus bordes, solo en la parte que queda dentro.
-            var corners = new[] { new Vector3(pier.xMin, 0f, pier.yMin), new Vector3(pier.xMin, 0f, pier.yMax), new Vector3(pier.xMax, 0f, pier.yMax), new Vector3(pier.xMax, 0f, pier.yMin) };
-            for (int e = 0; e < 3; e++)
-                for (float d = 0f, length = Vector3.Distance(corners[e], corners[e + 1]); d < length; d += 0.4f)
-                {
-                    Vector3 dir = (corners[e + 1] - corners[e]).normalized, u = corners[e] + dir * d, v = corners[e] + dir * Mathf.Min(length, d + 0.4f), mid = (u + v) * 0.5f;
-                    if (LakeRatio(mid.x, mid.z) < LakeInner + 0.05f) Stop(u, v, 0.06f);
-                }
-
-            void Stop(Vector3 p, Vector3 q, float thick)
-            {
-                var side = new GameObject("Tramo").transform;
-                side.SetParent(stop.transform, false);
-                side.SetPositionAndRotation((p + q) * 0.5f, Quaternion.LookRotation(q - p));
-                side.gameObject.layer = 2; // ni la linterna ni la vista de las criaturas chocan con esto
-                side.gameObject.AddComponent<BoxCollider>().size = new Vector3(thick, 5f, Vector3.Distance(p, q) + 0.1f);
-            }
+            // Se camina por todo el lago (usuario, 2026-12-26): cubre hasta la cintura, los pasos suenan más y las criaturas también entran. Al norte lo corta la valla.
+            var water = go.AddComponent<FloodedWaterZone>();
+            var zone = new SerializedObject(water);
+            zone.FindProperty("worldBounds").boundsValue = new Bounds(new Vector3(lake.cx, WaterLevel - 0.45f, lake.cz), new Vector3(lake.rx * 2f, 2.4f, lake.rz * 2f));
+            zone.FindProperty("radii").vector2Value = new Vector2(lake.rx * 0.93f, lake.rz * 0.93f);
+            zone.FindProperty("settings").objectReferenceValue = GetOrCreate<BasementWaterSettings>(BasementWaterDataPath);
+            zone.ApplyModifiedPropertiesWithoutUndo();
+            var rings = new SerializedObject(go.AddComponent<WaterRippleZone>());
+            rings.FindProperty("zone").objectReferenceValue = water;
+            rings.FindProperty("rippleMaterial").objectReferenceValue = M.Glass;
+            rings.FindProperty("onSurface").boolValue = true;
+            rings.FindProperty("playerSplashes").boolValue = false; // las suyas ya las pone CharacterAnimator
+            rings.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>Losas de hormigón de la carretera militar: rotas, desniveladas, con hierba entre las juntas (Duga).</summary>
@@ -469,8 +452,7 @@ namespace SomethingWaits.DebugTools.Editor
         private static void BuildForestFence()
         {
             var f = plan.fence;
-            // El lago interrumpe la valla del norte; la estación del teleférico y la puerta también son parte de ella.
-            float cut = Mathf.Sqrt(Mathf.Max(0f, 1f - Mathf.Pow((f.z1 - plan.lake.cz) / (plan.lake.rz * LakeInner), 2f))) * plan.lake.rx * LakeInner;
+            // La del norte sigue por dentro del lago, medio hundida: se puede andar por el agua y sin ella se saldría del mapa.
             var m = new PropMesh();
             var go = new GameObject("Valla_Limite");
             go.transform.SetParent(forestNature, false);
@@ -478,8 +460,7 @@ namespace SomethingWaits.DebugTools.Editor
             Run(new Vector3(7f, 0f, f.z0), new Vector3(f.x1, 0f, f.z0));
             Run(new Vector3(f.x0, 0f, f.z0), new Vector3(f.x0, 0f, f.z1));
             Run(new Vector3(f.x1, 0f, f.z0), new Vector3(f.x1, 0f, f.z1));
-            Run(new Vector3(f.x0, 0f, f.z1), new Vector3(plan.lake.cx - cut, 0f, f.z1));
-            Run(new Vector3(plan.lake.cx + cut, 0f, f.z1), new Vector3(f.x1, 0f, f.z1));
+            Run(new Vector3(f.x0, 0f, f.z1), new Vector3(f.x1, 0f, f.z1));
             // Recinto de llegada, a los dos lados de la puerta.
             Run(new Vector3(-7f, 0f, -47.5f), new Vector3(-7f, 0f, f.z0));
             Run(new Vector3(7f, 0f, -47.5f), new Vector3(7f, 0f, f.z0));

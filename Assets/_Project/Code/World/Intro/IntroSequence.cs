@@ -18,7 +18,7 @@ namespace SomethingWaits.World
             "CENTRAL: Equipo de recuperación, aquí Central. Instalación 04, once días sin contacto.",
             "CENTRAL: La energía se cortó desde dentro. Los accesos están bloqueados y no responde nadie del personal.",
             "CENTRAL: La única salida es el ascensor del sector norte. Necesita energía… y una muestra analizada.",
-            "CENTRAL: Las cámaras de dentro siguen grabando. Hay algo moviéndose que no es del personal.",
+            "CENTRAL: Los micrófonos de dentro siguen abiertos. Hay algo moviéndose que no es del personal.",
             "CENTRAL: No os separéis. Os abrimos la compuerta.",
         };
         [SerializeField] private string objective = "Encuentra la tarjeta roja de seguridad";
@@ -28,11 +28,12 @@ namespace SomethingWaits.World
         [SerializeField, Min(0.5f)] private float objectiveSeconds = 2.5f;
         [SerializeField] private AudioSource audioSource;
 
-        /// <summary>Tiempos (s) de las 4 marcas sonoras sincronizadas con Elapsed.</summary>
+        /// <summary>Tiempos (s) de las marcas sonoras sincronizadas con Elapsed.</summary>
         public static float[] SoundCueTimes => MatchMaps.InForest ? forestCues : labCues;
-        private static readonly float[] labCues = { 0.10f, 3.30f, 20.90f, 23.9f };
-        /// <summary>Aullido lejano, la hoguera, una rama tras los árboles, la mirada, la carrera y la verja.</summary>
-        private static readonly float[] forestCues = { 1.2f, 4.75f, 12.9f, 22.0f, 22.7f, 23.9f };
+        /// <summary>Un golpe lejos, se va la luz, el ascensor cruje, algo respira, falla el pasillo, se lanza, corte y compuerta.</summary>
+        private static readonly float[] labCues = { 2.6f, 4.75f, 9.4f, 14.5f, 19.95f, 21.05f, 22.03f, 23.9f };
+        /// <summary>Aullido lejano al callar el motor, la hoguera, una rama tras los árboles, la mirada, la carrera y la verja.</summary>
+        private static readonly float[] forestCues = { 3.95f, 4.75f, 12.9f, 22.0f, 22.7f, 23.9f };
 
         private readonly NetworkVariable<bool> playing = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> skipped = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -40,7 +41,7 @@ namespace SomethingWaits.World
         private readonly NetworkVariable<int> players = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkList<ulong> voters = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly SkipVote vote = new();
-        private int nextCue, nextCut;
+        private int nextCue;
 
         /// <summary>Las pruebas de otros sistemas la desactivan para entrar directamente.</summary>
         public static bool Enabled { get; set; } = true;
@@ -111,20 +112,12 @@ namespace SomethingWaits.World
             nextCue = 0;
             // Si un jugador entra tarde en mitad de la intro, no dispara en cascada los sonidos pasados.
             while (nextCue < SoundCueTimes.Length && SoundCueTimes[nextCue] < elapsed - 0.35f) nextCue++;
-            nextCut = 1;
-            while (nextCut < IntroCamera.Shots.Length && IntroCamera.Shots[nextCut].Start < elapsed - 0.35f) nextCut++;
         }
 
         private void UpdateSoundCues()
         {
             if (!playing.Value || audioSource == null) return;
             float t = Elapsed;
-            // Estática al saltar de una cámara de vigilancia a la siguiente.
-            while (nextCut < IntroCamera.Shots.Length && t >= IntroCamera.Shots[nextCut].Start)
-            {
-                if (!IntroCamera.Shots[nextCut].Cinema) audioSource.PlayOneShot(ProceduralSounds.CctvStatic, 0.35f);
-                nextCut++;
-            }
             while (nextCue < SoundCueTimes.Length && t >= SoundCueTimes[nextCue])
             {
                 PlayCue(nextCue);
@@ -135,15 +128,17 @@ namespace SomethingWaits.World
         private void PlayCue(int index)
         {
             if (MatchMaps.InForest) { PlayForestCue(index); return; }
-            AudioClip clip = index switch
+            var (clip, vol) = index switch
             {
-                0 => ProceduralSounds.PowerDown,
-                1 => ProceduralSounds.DistantClang,
-                2 => ProceduralSounds.MetalPanelHit, // golpe seco al ver la silueta
-                3 => ProceduralSounds.DoorSlide,
-                _ => null,
+                0 => (SoundFiles.Get("lejos_2"), 0.5f),
+                1 => (ProceduralSounds.PowerDown, 0.6f),
+                2 => (ProceduralSounds.DistantClang, 0.65f),
+                3 => (SoundFiles.Get("rastreador_aviso"), 0.4f),
+                4 => (ProceduralSounds.LampCut, 0.8f),
+                5 => (SoundFiles.Get("rastreador_rugido"), 0.85f),
+                6 => (ProceduralSounds.MetalPanelHit, 0.9f),
+                _ => (ProceduralSounds.DoorSlide, 0.75f),
             };
-            float vol = index switch { 0 => 0.55f, 1 => 0.65f, 2 => 0.8f, 3 => 0.75f, _ => 0.5f };
             if (clip != null) audioSource.PlayOneShot(clip, vol);
         }
 

@@ -12,10 +12,15 @@
     { "name": "Garaje",     "x0": 19,    "x1": 30,    "z0": -29,   "z1": -17,   "label": "" },
     { "name": "Calderas",   "x0": 30,    "x1": 39,    "z0": -29,   "z1": -17,   "label": "GARAJE · CALDERAS" },
     { "name": "Bunker",     "x0": 26,    "x1": 40,    "z0": 24,    "z1": 36,    "label": "BÚNKER" },
-    { "name": "Teleferico", "x0": -26,   "x1": -16,   "z0": 31,    "z1": 38,    "label": "TELEFÉRICO" }
+    { "name": "Teleferico", "x0": -26,   "x1": -16,   "z0": 31,    "z1": 38,    "label": "TELEFÉRICO" },
+    { "name": "Cabana4",    "x0": -55,   "x1": -49,   "z0": -3.5,  "z1": 2.5,   "label": "4" },
+    { "name": "Cabana5",    "x0": -66,   "x1": -59.5, "z0": 6,     "z1": 12,    "label": "5" },
+    { "name": "Cabana6",    "x0": -65,   "x1": -57,   "z0": 20,    "z1": 27,    "label": "6" },
+    { "name": "Cabana7",    "x0": -56,   "x1": -50,   "z0": 29.5,  "z1": 35.5,  "label": "7" },
+    { "name": "Cabana8",    "x0": -61,   "x1": -55,   "z0": -21,   "z1": -15,   "label": "8" }
   ],
   "paths": [
-    { "name": "Carretera", "width": 3.8, "slab": true,  "points": [0,-50, 0,-34, 2.2,-27, 1.6,-19, 0,-13, 0,-7.4] },
+    { "name": "Carretera", "width": 3.8, "slab": true,  "points": [0, -61, 0, -34, 2.2,-27, 1.6,-19, 0,-13, 0,-7.4] },
     { "name": "Garaje",    "width": 3.4, "slab": true,  "points": [2,-24.5, 8,-26, 13,-25.4, 18.4,-25] },
     { "name": "Comedor",   "width": 2.0, "slab": false, "points": [0,-9, -7,-10.4, -14,-9.4, -20.6,-10.5] },
     { "name": "Cabanas_Sur", "width": 1.8, "slab": false, "points": [-20.4,-9, -21.5,-2, -25,5, -28.5,11] },
@@ -34,10 +39,20 @@
     { "name": "Calderas",  "width": 1.6, "slab": false, "points": [14.2,2.2, 17.5,-4, 22,-10, 29,-13.6, 34.5,-15.8] },
     { "name": "Torre",     "width": 1.7, "slab": false, "points": [1.7,-20, 6.5,-19.6, 11.5,-18.2] },
     { "name": "Campamento", "width": 1.6, "slab": false, "points": [1.8,-21, -7,-20.5, -15,-23.5, -24,-26.5, -33,-24.5, -38.5,-19, -41,-9] },
-    { "name": "Mantenimiento", "width": 1.5, "slab": false, "points": [34.5,-15.8, 37.4,-9, 36.6,-1, 35,5, 27,9.6] }
+    { "name": "Mantenimiento", "width": 1.5, "slab": false, "points": [34.5,-15.8, 37.4,-9, 36.6,-1, 35,5, 27,9.6] },
+    { "name": "Colonia",   "width": 1.7, "slab": false, "points": [-41.4,-2, -44.5,-1.4, -48,-0.5] },
+    { "name": "Colonia_Norte", "width": 1.7, "slab": false, "points": [-45.8,-1, -46.6,4.4, -47.5,10, -51,13.6, -54,15] },
+    { "name": "Colonia_5", "width": 1.6, "slab": false, "points": [-46.6,4.4, -55,4.7, -62.7,4.6] },
+    { "name": "Colonia_Oeste", "width": 1.5, "slab": false, "points": [-62.7,4.6, -68.6,6.5, -69,14, -65,17.2, -61,17.8] },
+    { "name": "Colonia_6", "width": 1.6, "slab": false, "points": [-54,15, -58,16.8, -61,17.8, -61,19] },
+    { "name": "Colonia_7", "width": 1.6, "slab": false, "points": [-54,15, -53.2,21, -53,28.2] },
+    { "name": "Colonia_Guarda", "width": 1.5, "slab": false, "points": [-53,28.2, -46,27.2, -39,28.6, -37.4,29.2] },
+    { "name": "Colonia_2", "width": 1.6, "slab": false, "points": [-47.5,10, -43.5,13.4, -36,15.6] },
+    { "name": "Colonia_8", "width": 1.6, "slab": false, "points": [-39.9,-14, -46,-16.5, -53.6,-18] },
+    { "name": "Colonia_Sur", "width": 1.5, "slab": false, "points": [-53.6,-18, -51.5,-10, -48.5,-5.5, -45.8,-1] }
   ],
   "tower": { "cx": 11.5, "cz": -14.5 },
   "camp": { "cx": -24, "cz": -27, "r": 5.5 },
   "lake": { "cx": 5, "cz": 38, "rx": 15.5, "rz": 14.5 },
-  "fence": { "x0": -45, "x1": 44, "z0": -34, "z1": 41.5 }
+  "fence": { "x0": -72, "x1": 44, "z0": -34, "z1": 41.5 }
 }

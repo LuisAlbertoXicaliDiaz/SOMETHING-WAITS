@@ -28,7 +28,7 @@ namespace SomethingWaits.Missions
         [SerializeField] private NetworkElevator elevator;
         [Tooltip("D-20: escáner del vial. Sin muestra analizada no hay extracción. Vacío = no hace falta.")]
         [SerializeField] private NetworkScanner scanner;
-        [Tooltip("Bosque: sitios donde puede haber una muestra del 07. Si hay alguno, la misión es juntarlas y no hay generadores.")]
+        [Tooltip("Bosque: sitios donde puede haber una muestra del 07. Si hay alguno, la misión es juntarlas y, después, encender los generadores.")]
         [SerializeField] private NetworkSpecimen[] specimens = Array.Empty<NetworkSpecimen>();
         [Tooltip("Encargo que, completo, dice en qué edificio está cada muestra. Opcional.")]
         [SerializeField] private NetworkErrand signal;
@@ -117,6 +117,8 @@ namespace SomethingWaits.Missions
                 ? SpecimenHunt.DescribeExact(specimenMask.Value, specimens.Where(s => s != null && s.IsWaiting).OrderBy(s => s.Area).Select(s => s.Place))
                 : SpecimenHunt.Describe(specimenMask.Value),
             MissionStage.FindCredentials => DescribeMissingCredentials(credentialsMask.Value),
+            MissionStage.ActivateGenerators when HuntsSpecimens => MissionModel.DescribeOutdoorGenerators(generatorsRunning.Value, generatorsRequired.Value,
+                generatorCandidates.Where(g => g != null && g.IsCandidateActive && !g.IsPowered).Select(g => g.ZoneName).ToArray()),
             MissionStage.ActivateGenerators => DescribeActiveGenerators(generatorsRunning.Value, generatorsRequired.Value, pendingFloorSummary.Value),
             MissionStage.FindFuse or MissionStage.DeliverFuse when generator != null && generator.FusesRequired > 1 =>
                 $"Encuentra y coloca los fusibles en el panel central ({generator.FusesPlaced}/{generator.FusesRequired}) · uno está en la zona final y otro en un cuadro eléctrico",
@@ -318,7 +320,7 @@ namespace SomethingWaits.Missions
             }
         }
 
-        /// <summary>Bosque: el reparto de llaves y herramientas de siempre y, con la misma semilla, una muestra en cada zona.</summary>
+        /// <summary>Bosque: el reparto de llaves y herramientas de siempre y, con la misma semilla, una muestra en cada zona y qué generadores hay.</summary>
         private void InitializeSpecimens(IMissionLayoutProvider layoutProvider)
         {
             variableFlowActive = false;
@@ -333,9 +335,19 @@ namespace SomethingWaits.Missions
                 specimens[i].ServerSetPresent(chosen.Contains(i));
                 specimens[i].ServerTaken += OnSpecimenTaken;
             }
-            layoutValid.Value = ok && chosen.Count == SpecimenHunt.Required;
+            bool powered = true;
+            if (generatorCandidates.Length > 0)
+            {
+                var picked = PickGeneratorsFallback(CollectGeneratorCandidates(generatorCandidates, out _), requiredGenerators, matchSeed.Value);
+                int mask = picked.Aggregate(0, (m, i) => m | 1 << i);
+                powered = picked.Count == requiredGenerators && MaskMatchesNonNullCandidates(generatorCandidates, mask, requiredGenerators);
+                generatorsRequired.Value = requiredGenerators;
+                activeGeneratorMask.Value = powered ? mask : 0;
+            }
+            layoutValid.Value = ok && powered && chosen.Count == SpecimenHunt.Required;
+            ApplyGeneratorMask();
             if (layoutValid.Value) return;
-            layoutErrorMessage = ok ? "Alguna zona no tiene sitio para su muestra." : layoutProvider.LastLayoutError;
+            layoutErrorMessage = !ok ? layoutProvider.LastLayoutError : powered ? "Alguna zona no tiene sitio para su muestra." : "No hay bastantes generadores.";
             Debug.LogError($"[LabMission] No se puede iniciar la partida: {layoutErrorMessage}");
             stage.Value = MissionStage.LayoutError;
         }
@@ -352,6 +364,7 @@ namespace SomethingWaits.Missions
             {
                 foreach (var s in specimens) if (s != null && s.IsWaiting) s.ServerSetPresent(false);
                 specimenMask.Value = (byte)((1 << SpecimenHunt.Areas.Length) - 1);
+                foreach (var g in generatorCandidates) if (g != null && g.IsCandidateActive && !g.IsPowered) g.ServerForcePowered();
             }
             else
             {
@@ -496,7 +509,18 @@ namespace SomethingWaits.Missions
 
             bool fuseInstalled = generator != null && generator.HasFuse;
             int runningCount = 0;
-            if (variableFlowActive)
+            if (HuntsSpecimens && generatorsRequired.Value > 0)
+            {
+                // Están precintados hasta que el equipo tiene las seis muestras: el ruido llega al final, cuando hay que irse.
+                if (!fusePropagatedToGenerators && SpecimenHunt.Count(specimenMask.Value) >= SpecimenHunt.Required)
+                {
+                    fusePropagatedToGenerators = true;
+                    PropagateFuseToActiveGenerators();
+                }
+                runningCount = CountRunningActiveGenerators(out _, out _, out _);
+                Set(generatorsRunning, runningCount);
+            }
+            else if (variableFlowActive)
             {
                 byte cMask = (byte)((blackKeycardAcquired ? 1 : 0) | (credentialAcquired ? 2 : 0));
                 if (credentialsMask.Value != cMask) credentialsMask.Value = cMask;

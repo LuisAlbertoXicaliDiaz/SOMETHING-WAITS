@@ -54,6 +54,37 @@ namespace SomethingWaits.Tests.PlayMode
             }
         }
 
+        /// <summary>El pelo de Vanesa se queda atrás al girar, vuelve a su sitio y nunca se rompe (usuario, 2026-12-26).</summary>
+        [UnityTest]
+        public IEnumerator VanesasHairSwingsAndSettles()
+        {
+            yield return WaitGrounded();
+            player.GetComponent<PlayerAppearance>().ServerSetLook(PlayerLook.Vigia);
+            yield return new WaitForSeconds(1f);
+            var hair = Looks().First(l => l.gameObject.activeSelf).GetComponentInChildren<HairSwing>(true);
+            Assert.IsNotNull(hair);
+            var locals = hair.Bones.Select(b => b.localRotation).ToArray();
+            float Apart()
+            {
+                float most = 0f;
+                for (int i = 0; i < hair.Bones.Length; i++)
+                {
+                    var q = hair.Bones[i].localRotation;
+                    Assert.IsFalse(float.IsNaN(q.x + q.y + q.z + q.w), hair.Bones[i].name);
+                    most = Mathf.Max(most, Quaternion.Angle(locals[i], q));
+                }
+                return most;
+            }
+            float swing = 0f;
+            var input = player.GetComponent<PlayerInputReader>();
+            input.Simulated = new PlayerInputFrame { Move = Vector2.down, SprintHeld = true };
+            for (float t = 0f; t < 1.2f; t += Time.deltaTime) { yield return null; swing = Mathf.Max(swing, Apart()); }
+            input.Simulated = null;
+            Assert.Greater(swing, 4f, "Al correr se mueve");
+            yield return new WaitForSeconds(1.8f);
+            Assert.Less(Apart(), 20f, "Y al parar vuelve a su sitio: ningún mechón se queda por delante del hombro"); // lo que queda es la brisa
+        }
+
         [Test]
         public void EveryBodyIsTintedWithThePlayerColourAndHiddenFromItsOwner()
         {

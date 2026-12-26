@@ -35,6 +35,15 @@ Provisional, como lo demás. La Estación Forestal 02 duró cuatro años. De ah�
 
 **Andrés Robles, el guardabosques** (personaje jugable, 61 años): cuidaba el monte treinta años antes de la instalación y siguió cuando cerró. Nunca trabajó para ella. Firmaba cinco relojes cada noche y encendía tres faroles junto al lago. En la tienda de la acampada, que ha quemado dos veces, hay una mochila con su nombre que nunca fue suya. Qué hay en el lago no se dice.
 
+## Las dos cintas VHS (2026-12-26)
+
+Las pidió el usuario: una con las instalaciones antes del escape y otra con el escape y los ataques. **Los planos y los textos los eligió Claude y están sin confirmar.**
+
+- **«Bienvenida»** (54 s): el vídeo de la Instalación 04 para el personal nuevo. Recepción, pasillo, tanques, invernadero, criogenia, contención y la foto de grupo. «Somos ochenta y cuatro. Nos conocemos todos.» Algo va mal en tres planos: un sujeto abre los ojos, el Huésped mira a la cámara y en la foto sobra alguien. Acaba con: «Si de noche oye golpes, no conteste».
+- **«Noche del cierre»** (61 s): copia de las cámaras, de las 02:13 a las 02:41. Se rompe el tubo 3 y sale el Trepador; se abre la celda 02; se va la luz y el Rastreador alcanza a alguien; el resto huye con el Cabrío detrás; una cámara de mano cae al suelo; al final, un pasillo vacío, el Observador y «¿HAY ALGUIEN AHÍ?».
+
+No hay voces en ninguna. Los ataques se ven de lejos o se cortan, sin sangre. La primera cinta está en la acampada y la segunda, en el búnker.
+
 ## Reglas de los textos
 
 - Nunca dicen dónde hay un objeto, qué criatura ha tocado ni cómo se comporta (D-07).

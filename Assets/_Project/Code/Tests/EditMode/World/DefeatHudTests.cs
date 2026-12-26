@@ -48,5 +48,19 @@ namespace SomethingWaits.Tests.EditMode.World
             StringAssert.StartsWith("Caíste", DefeatHud.ReasonFor(1));
             StringAssert.StartsWith("Todo el equipo", DefeatHud.ReasonFor(4));
         }
+
+        /// <summary>La pantalla de quien sale usa la misma colocación: aquí, lo que dice según quién haya vuelto y por dónde.</summary>
+        [Test]
+        public void TheReturnScreenSaysWhoCameBack()
+        {
+            Assert.IsNotNull(Resources.Load<Texture2D>("UI/Expediente/sello_regreso"));
+            Assert.AreEqual("HAS\nSALIDO", ReturnHud.TitleFor(1, 1));
+            Assert.AreEqual("TODOS\nHAN SALIDO", ReturnHud.TitleFor(4, 4));
+            Assert.AreEqual("NO TODOS\nHAN SALIDO", ReturnHud.TitleFor(3, 4));
+            Assert.AreEqual("La camioneta arrancó a tiempo. Estuviste 4:11 en el bosque.", ReturnHud.ReasonFor(1, 1, 251f, true));
+            Assert.AreEqual("El ascensor llegó arriba. Estuvieron 12:05 en el laboratorio.", ReturnHud.ReasonFor(3, 3, 725f, false));
+            Assert.AreEqual("Salieron 3 de 4 después de 4:11 en el bosque. Alguien sigue allí.", ReturnHud.ReasonFor(3, 4, 251f, true));
+            Assert.AreEqual("Salió 1 de 4 después de 4:11 en el bosque. Los demás siguen allí.", ReturnHud.ReasonFor(1, 4, 251f, true));
+        }
     }
 }

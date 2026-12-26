@@ -45,7 +45,7 @@ namespace SomethingWaits.Tests.PlayMode
 
             // Comprueba que cada una de las 6 criaturas queda seleccionada y replicada en EscapeSequence + EscapeCamera,
             // y que omitir en distintos instantes deja todo completamente recogido.
-            float[] skipMoments = { 1.2f, 6.7f, 10.5f, 15.0f, 18.8f, 31.2f };
+            float[] skipMoments = { 1.2f, 6.7f, 12.0f, 16.0f, 19.6f, 30.2f };
             for (byte i = 0; i < MatchSetup.CountIn(MatchMap.Laboratorio); i++)
             {
                 seq.ServerResetForTests();
@@ -96,17 +96,8 @@ namespace SomethingWaits.Tests.PlayMode
                     Assert.IsNotNull(cam);
 
                     string id = MatchSetup.Creatures[c].Id;
-                    yield return TakeShot(cam, rt, 6.0f, $"BuildLogs/Captures/p3_{c}_{id}_run.png");
-                    yield return TakeShot(cam, rt, 6.78f, $"BuildLogs/Captures/p3_{c}_{id}_lunge.png");
-                    yield return TakeShot(cam, rt, 7.28f, $"BuildLogs/Captures/p3_{c}_{id}_slam.png");
-                    yield return TakeShot(cam, rt, 18.7f, $"BuildLogs/Captures/p3_{c}_{id}_pit.png");
-
-                    if (c == 0)
-                    {
-                        yield return TakeShot(cam, rt, 15.2f, "BuildLogs/Captures/p3_shaft.png");
-                        yield return TakeShot(cam, rt, 20.5f, "BuildLogs/Captures/p3_pit_up.png");
-                        yield return TakeShot(cam, rt, 32.0f, "BuildLogs/Captures/p3_finale.png");
-                    }
+                    foreach (var (name, at) in new[] { ("run", 5.6f), ("lunge", 6.9f), ("slam", 7.4f), ("pit", 18.5f), ("climb", 19.9f), ("visit", 30.3f) })
+                        yield return TakeShot(cam, rt, at, $"BuildLogs/Captures/p3_{c}_{id}_{name}.png");
                     seq.ServerToggleVote(LocalClientId);
                     yield return Frames(2);
                 }
@@ -123,15 +114,42 @@ namespace SomethingWaits.Tests.PlayMode
                     Assert.IsNotNull(cam);
                     Assert.AreEqual(count, view.Statues, $"Debe haber {count} personajes");
 
-                    yield return TakeShot(cam, rt, 10.2f, $"BuildLogs/Captures/p3_p{count}_in.png");
-                    yield return TakeShot(cam, rt, 25.6f, $"BuildLogs/Captures/p3_p{count}_door.png");
-                    AssertApart(view, 0.36f);
-                    yield return TakeShot(cam, rt, count == 1 ? 29.1f : 27.6f, $"BuildLogs/Captures/p3_p{count}_out.png");
-                    AssertApart(view, 0.36f);
+                    foreach (float at in new[] { 1.2f, 2.4f, 3.6f, 12.4f, 13.7f, 25.6f, 28.4f })
+                    {
+                        yield return TakeShot(cam, rt, at, $"BuildLogs/Captures/p3_p{count}_{at:00.0}.png");
+                        AssertApart(view, 0.36f);
+                    }
 
                     seq.ServerToggleVote(LocalClientId);
                     yield return Frames(2);
                 }
+            }
+            finally
+            {
+                EscapeCamera.PreviewTime = null;
+                EscapeCamera.PreviewPlayerCount = null;
+                EscapeCamera.PreviewTotalCount = null;
+                rt.Release();
+                Object.Destroy(rt);
+            }
+        }
+
+        /// <summary>La película entera con tres personas de cuatro, a un fotograma por segundo: para ver el montaje de un vistazo.</summary>
+        [UnityTest]
+        public IEnumerator FilmstripOfTheElevator()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica (-Graphics).");
+            yield return WaitGrounded();
+            SomethingWaits.Missions.LabMission.Instance.Scanner.ServerForceScanned();
+            var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            EscapeCamera.PreviewPlayerCount = 3;
+            EscapeCamera.PreviewTotalCount = 4;
+            try
+            {
+                EscapeSequence.Instance.ServerPlay(new[] { LocalClientId }, forcedCreatureIndex: 0, totalPlayersOverride: 4);
+                yield return Frames(3);
+                for (float at = 0.6f; at < EscapeCamera.EndAt; at += 0.9f)
+                    yield return TakeShot(EscapeCamera.ActiveCamera, rt, at, $"BuildLogs/Captures/final_lab/{at:00.0}.png", 0.7f);
             }
             finally
             {
@@ -152,10 +170,10 @@ namespace SomethingWaits.Tests.PlayMode
                     Assert.Greater(Vector3.Distance(figures[i].position, figures[j].position), min, $"{figures[i].name} y {figures[j].name} no se atraviesan");
         }
 
-        private static IEnumerator TakeShot(Camera cam, RenderTexture rt, float at, string file)
+        private static IEnumerator TakeShot(Camera cam, RenderTexture rt, float at, string file, float lead = 1.6f)
         {
             // Los animadores de las criaturas necesitan ver pasar el tiempo: se reproduce el último trozo.
-            for (float from = Time.time, t = at - 1.6f; t < at; t = at - 1.6f + (Time.time - from))
+            for (float from = Time.time, t = at - lead; t < at; t = at - lead + (Time.time - from))
             {
                 EscapeCamera.PreviewTime = t;
                 yield return null;
@@ -172,7 +190,7 @@ namespace SomethingWaits.Tests.PlayMode
                 var shot = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
                 shot.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
                 RenderTexture.active = null;
-                System.IO.Directory.CreateDirectory("BuildLogs/Captures");
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file));
                 System.IO.File.WriteAllBytes(file, shot.EncodeToPNG());
                 Object.Destroy(shot);
             };

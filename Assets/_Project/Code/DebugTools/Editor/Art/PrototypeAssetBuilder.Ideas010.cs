@@ -235,7 +235,7 @@ namespace SomethingWaits.DebugTools.Editor
             var lightNames = forest ? new[]
             {
                 ("Luz_Laboratorio_2", "Laboratorio"), ("Luz_Pasillo_1", "Pasillo"), ("Luz_Pasillo_3", "Pasillo"), ("Luz_Comedor_2", "Comedor"), ("Luz_Cocina", "Cocina"),
-                ("Luz_Garaje_2", "Garaje"), ("Luz_Cabana_1", "Cabana1"), ("Luz_Cabana_3", "Cabana3"), ("Luz_Calderas", "Calderas"),
+                ("Luz_Garaje_2", "Garaje"), ("Luz_Cabana_1", "Cabana1"), ("Luz_Cabana_3", "Cabana3"), ("Luz_Cabana_4", "Cabana4"), ("Luz_Cabana_7", "Cabana7"), ("Luz_Calderas", "Calderas"),
             } : new[]
             {
                 ("Luz_Viv_Galeria_2", "Bioterio"),

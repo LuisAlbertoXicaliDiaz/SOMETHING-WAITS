@@ -11,7 +11,7 @@ namespace SomethingWaits.Players
     /// Todo se calcula al montar el prefab (Docs/CHARACTER_3D_PIPELINE.md, 4.2). No envía nada por la red.
     /// </summary>
     [DefaultExecutionOrder(110)] // después de la cinemática final (95), el animador (100) y el espectador (105)
-    public sealed class CharacterSkeleton : MonoBehaviour
+    public sealed class CharacterSkeleton : MonoBehaviour, IEscapeHands
     {
         [Serializable]
         public struct Finger
@@ -99,10 +99,39 @@ namespace SomethingWaits.Players
         {
             var f = new GameObject("Seguidor_" + name).AddComponent<CharacterSkeleton>();
             f.Logic = Logic; f.Real = Real; f.Offset = Offset; f.Fingers = Fingers; f.ForearmRoll = ForearmRoll;
+            f.PalmNormal = PalmNormal; f.FingerDirection = FingerDirection; f.PalmReach = PalmReach; f.PalmDepth = PalmDepth;
             f.follower = true;
+            // Lo que se guarda en Closed es la mano sobre la linterna, casi abierta: para cerrarla sobre algo fino hace falta un puño.
+            f.fist = Array.ConvertAll(Fingers, x => x.Bone.name.Contains("Thumb") ? 30f : x.Bone.name[^1] switch { '1' => 66f, '2' => 82f, _ => 46f });
+            heir = f;
         }
 
         private bool follower;
+        private CharacterSkeleton heir;
+        private float[] fist;
+
+        // ---- Cinemática final: qué coge cada mano (solo el seguidor de la copia) ----
+        private struct Placed { public Vector3 Point, Fingers, Palm; public float Closed, Weight; }
+        private readonly Placed[] placed = new Placed[2];
+
+        IEscapeHands IEscapeHands.Follower => heir;
+        void IEscapeHands.Release() => placed[0] = placed[1] = default;
+        void IEscapeHands.Place(int side, Vector3 point, Vector3 fingers, Vector3 palm, float closed, float weight) =>
+            placed[side] = new Placed { Point = point, Fingers = fingers.normalized, Palm = Vector3.ProjectOnPlane(palm, fingers).normalized, Closed = closed, Weight = weight };
+
+        private void Reach(int side)
+        {
+            var p = placed[side];
+            if (p.Weight <= 0f) return;
+            int i = side == 0 ? (int)CharacterBone.LeftUpperArm : (int)CharacterBone.RightUpperArm;
+            Transform a = Real[i], b = Real[i + 1], c = Real[i + 2];
+            Quaternion hand = Quaternion.LookRotation(p.Fingers, p.Palm) * Quaternion.Inverse(Quaternion.LookRotation(FingerDirection[side], PalmNormal[side]));
+            hand = Quaternion.Slerp(c.rotation, hand, p.Weight);
+            Vector3 pole = b.position - (a.position + c.position) * 0.5f; // el codo, donde ya lo puso el esqueleto del juego
+            if (pole.sqrMagnitude < 1e-6f) return;
+            TwoBone.Solve(a, b, c, p.Point - p.Fingers * PalmReach - p.Palm * PalmDepth, pole, p.Weight);
+            c.rotation = hand;
+        }
 
         private void LateUpdate()
         {
@@ -159,8 +188,18 @@ namespace SomethingWaits.Players
                 Clear(0, 1f - Mathf.SmoothStep(0f, 1f, left), dt);
                 Clear(1, 1f - Mathf.SmoothStep(0f, 1f, right), dt);
             }
+            for (int i = 0; follower && i < 2; i++) Reach(i);
             RollForearm(CharacterBone.LeftUpperArm, 0);
             RollForearm(CharacterBone.RightUpperArm, 1);
+            if (follower)
+            {
+                for (int i = 0; i < Fingers.Length; i++)
+                {
+                    var p = placed[Fingers[i].Right ? 1 : 0];
+                    Fingers[i].Bone.localRotation = Fingers[i].Rest * Quaternion.AngleAxis(Mathf.Lerp(Fingers[i].Relaxed, fist[i], p.Closed * p.Weight), Fingers[i].Axis);
+                }
+                return;
+            }
             int n = 0;
             foreach (var f in Fingers)
             {

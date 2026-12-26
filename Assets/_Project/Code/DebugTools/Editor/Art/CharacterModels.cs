@@ -222,6 +222,7 @@ namespace SomethingWaits.DebugTools.Editor
                 r.rootBone = s.Real[0];
                 r.localBounds = new Bounds(Vector3.zero, Vector3.one * 2.3f); // desde la cadera cabe cualquier postura, también tumbado
             }
+            if (name == nameof(PlayerLook.Vigia)) CharacterHairRig.Build(name, root.transform, s, skins.OrderBy(r => r.name).ToArray(), $"{Folder}/{name}/CH_{name}_Melena.asset");
             var band = skins.First(r => r.name == "Accent");
             var group = root.AddComponent<LODGroup>();
             float[] at = { 0.32f, 0.143f, 0.004f };

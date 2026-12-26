@@ -42,9 +42,8 @@ namespace SomethingWaits.World
             ? "Estación forestal: edificios sueltos y senderos a oscuras."
             : "Instalación bajo tierra: pasillos, sótano y planta alta.";
 
-        /// <summary>Por dónde se sale. Los dos son masculinos: valen «el», «al» y «del».</summary>
-        public static string Exit => InForest ? "teleférico" : "ascensor";
-        public static string ExitCaps => InForest ? "TELEFÉRICO" : "ASCENSOR";
+        /// <summary>Por dónde se sale, con su preposición: «al ascensor», «a la camioneta».</summary>
+        public static string ToExit => InForest ? "a la camioneta" : "al ascensor";
         public static string Installation => InForest ? "Instalación 02" : "Instalación 04";
     }
 }

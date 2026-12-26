@@ -1033,7 +1033,7 @@ namespace SomethingWaits.DebugTools.Editor
             var m = new PropMesh();
             P.Console(m, screen);
             m.Fill(root, labMeshes);
-            PointLight(root.transform, new Vector3(0f, 1.55f, -0.45f), screen == "screen_lift" ? new Color(1f, 0.45f, 0.3f) : new Color(0.4f, 0.8f, 1f), 1.3f, 3.5f);
+            PointLight(root.transform, new Vector3(0f, 1.55f, -0.45f), screen is "screen_lift" or "screen_barrier" ? new Color(1f, 0.45f, 0.3f) : new Color(0.4f, 0.8f, 1f), 1.3f, 3.5f);
             var console = root.AddComponent<NetworkConsole>();
             SetRef(console, "audioSource", audio);
             SetString(console, "prompt", prompt);

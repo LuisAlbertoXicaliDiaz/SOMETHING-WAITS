@@ -168,6 +168,12 @@ namespace SomethingWaits.DebugTools.Editor
             Cabin("Cabana2", "cabana2", new[] { Door(-36f) }, null, new[] { Win(19.2f, 1f) }, new[] { Win(19.2f, 1f) });
             Cabin("Cabana3", "cabana3", new[] { Door(-23f) }, null, new[] { Win(19.8f, 1f) }, new[] { Win(19.8f, 1f) });
             Cabin("CabanaGuarda", "guarda", new[] { Door(-37.4f) }, new[] { Win(-39f, 1f) }, null, new[] { Win(33f, 1f) }, boarded: true);
+            Cabin("Cabana4", "cabana4", null, new[] { Win(-52f, 1f) }, new[] { Win(-0.5f, 1f) }, new[] { Door(-0.5f) });
+            Cabin("Cabana5", "cabana5", new[] { Door(-62.7f) }, null, new[] { Win(10.2f, 1f) }, new[] { Win(8.6f, 1f) });
+            Cabin("Cabana6", "cabana6", new[] { Win(-63.4f, 1f), Door(-61f) }, new[] { Win(-60f, 1f) }, new[] { Win(22.4f, 1f) }, null);
+            Cabin("Cabana7", "cabana7", new[] { Door(-53f) }, null, new[] { Win(33.4f, 1f) }, new[] { Win(32.5f, 1f) });
+            Cabin("Cabana8", "cabana8", new[] { Win(-58f, 1f) }, null, new[] { Win(-17f, 1f) }, new[] { Door(-18f) }, boarded: true);
+            BuildWestShells(m);
             m.Build("Bosque_Muros_Cabanas", labStatic, labMeshes);
             void Cabin(string site, string sign, Opening[] s, Opening[] n, Opening[] w, Opening[] e, bool boarded = false)
             {
@@ -295,7 +301,6 @@ namespace SomethingWaits.DebugTools.Editor
                 m.Cylinder(M.MetalBare, V(-21f + s * 1.35f, 4.5f, 35.5f), V(-21f + s * 1.35f, 6.2f, 53f), 0.028f, 6, 0f);
                 m.Cylinder(M.MetalBare, V(-21f + s * 1.35f, 6.2f, 53f), V(-21f + s * 1.35f, -6f, 86f), 0.028f, 6, 0f);
                 m.Cylinder(M.MetalRust, V(-21f + s * 2.4f, -12f, 53f), V(-21f + s * 0.8f, 6.4f, 53f), 0.16f, 10);
-                m.Cylinder(M.MetalDark, V(-21f + s * 1.35f, 2.9f, 39.6f), V(-21f + s * 1.35f, 4.86f, 39.6f), 0.05f, 8); // de lo que cuelga la cabina
             }
             for (int i = 0; i < 5; i++) m.Box(M.MetalRust, V(-21f, -9f + i * 3.4f, 53f), V(4.4f - i * 0.6f, 0.12f, 0.12f), 0.01f);
             m.Box(M.MetalRust, V(-21f, 6.4f, 53f), V(3.8f, 0.22f, 0.3f), 0.02f);

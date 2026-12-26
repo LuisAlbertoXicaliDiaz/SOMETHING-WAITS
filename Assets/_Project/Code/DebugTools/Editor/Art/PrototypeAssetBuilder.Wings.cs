@@ -338,7 +338,7 @@ namespace SomethingWaits.DebugTools.Editor
         {
             var root = Interactive("Escondite_" + name, position, yaw, out var audio);
             var m = new PropMesh();
-            bool wood = name.StartsWith("Bosque_Torre"); // los de la torre, de tablas
+            bool wood = name.StartsWith("Bosque_Torre") || (name.StartsWith("Bosque_Cabana") && name[^1] >= '4'); // los de la torre y la colonia del oeste, de tablas
             if (kind == HidingKind.Locker) P.HideLocker(m, wood);
             else if (kind == HidingKind.Bin) P.HideBin(m, wood);
             else P.Cot(m, name[name.Length - 1] * 3);

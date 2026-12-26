@@ -178,7 +178,7 @@ namespace SomethingWaits.DebugTools.Editor
                 o.enabled = false;
                 SetArray(blocker, "openLeaves", new Object[] { o });
             }
-            foreach (string leaf in new[] { "LeftLeaf", "RightLeaf" })
+            foreach (string leaf in forest ? System.Array.Empty<string>() : new[] { "LeftLeaf", "RightLeaf" }) // el bosque no tiene cabina
             {
                 var o = GameObject.Find("Ascensor").transform.Find(leaf).gameObject.AddComponent<NavMeshObstacle>();
                 o.shape = NavMeshObstacleShape.Box;

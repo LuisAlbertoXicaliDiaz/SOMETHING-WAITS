@@ -11,11 +11,6 @@ namespace SomethingWaits.UI
     internal static class EscapeHud
     {
         private const float FadeIn = 0.5f, CaptionFade = 0.65f;
-        private static readonly float[] Cuts =
-        {
-            EscapeCamera.CabinAt, EscapeCamera.InsideAt, EscapeCamera.ShaftAt,
-            EscapeCamera.PitAt, EscapeCamera.SurfaceAt, EscapeCamera.FinaleAt,
-        };
 
         /// <summary>True mientras la cinemática tapa la pantalla (los resultados esperan).</summary>
         public static bool Draw()
@@ -42,14 +37,15 @@ namespace SomethingWaits.UI
 
             // Cortes limpios entre planos y fundido a negro final.
             float cut = 0f;
-            for (int i = 0; i < Cuts.Length; i++)
-                cut = Mathf.Max(cut, 1f - Mathf.Abs(t - Cuts[i]) / 0.12f);
+            bool road = MatchMaps.InForest;
+            foreach (float at in road ? ForestEscapeFilm.Cuts : EscapeCamera.Cuts) cut = Mathf.Max(cut, 1f - Mathf.Abs(t - at) / 0.12f);
             float fade = Mathf.Max(1f - Mathf.Clamp01(t / FadeIn), Mathf.Clamp01((t - (d - seq.FadeOutSeconds)) / seq.FadeOutSeconds), cut);
+            if (!road && t >= EscapeCamera.EndAt) fade = 1f; // corte seco con la criatura en la cabina
             if (fade > 0f) HudSkin.Rect(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, fade)));
 
             float x = HudSkin.S(76f);
             float lineH = HudSkin.TS(32f);
-            Caption(MatchMaps.InForest ? "MUESTRAS DEL 07 REUNIDAS · TELEFÉRICO EN MARCHA" : "MUESTRA VALIDADA · ASCENSOR EN MARCHA", t, 0.55f, EscapeCamera.CabinAt - 0.25f, x, h - band - lineH - HudSkin.S(26f), lineH);
+            Caption(road ? "MUESTRAS DEL 07 REUNIDAS · BARRERA LEVANTADA" : "MUESTRA VALIDADA · ASCENSOR EN MARCHA", t, 0.55f, (road ? ForestEscapeFilm.GateAt : EscapeCamera.CabinAt) - 0.25f, x, h - band - lineH - HudSkin.S(26f), lineH);
 
             int escaped = seq.EscapedCount;
             int total = Mathf.Max(escaped, seq.TotalPlayersAtEscape);
@@ -61,10 +57,14 @@ namespace SomethingWaits.UI
 
             float subY = h - band - lineH - HudSkin.S(20f);
             float titleY = subY - lineH - HudSkin.S(6f);
-            Caption(MatchMaps.InForest ? "CRESTA NORTE · CARRETERA FORESTAL · 04:52" : "SUPERFICIE · 04:52", t, EscapeCamera.DoorsOpenTo + 0.35f, EscapeCamera.FinaleAt - 0.3f, x, titleY, lineH);
-            Caption(who, t, EscapeCamera.DoorsOpenTo + 1.25f, EscapeCamera.FinaleAt - 0.3f, x, subY, lineH, small: true);
-            if (MatchMaps.InForest)
-                Caption("INSTALACIÓN 02 · NO ESTABAN SOLOS EN LA CRESTA", t, EscapeCamera.FinaleWindowAt + 0.3f, d - 0.6f, x, h - band - lineH - HudSkin.S(24f), lineH, small: true);
+            float outAt = road ? ForestEscapeFilm.CalmAt : EscapeCamera.YardAt, outTo = (road ? ForestEscapeFilm.EyesAt : EscapeCamera.CabinDarkAt) - 0.3f;
+            Caption(road ? "CARRETERA FORESTAL · 04:52" : "SUPERFICIE · 04:52", t, outAt + 0.35f, outTo, x, titleY, lineH);
+            Caption(who, t, outAt + 1.25f, outTo, x, subY, lineH, small: true);
+            if (road)
+                Caption("INSTALACIÓN 02 · EL BOSQUE NO TERMINA EN LA VALLA", t, ForestEscapeFilm.EyesAt + 3.1f, d - 0.6f, x, h - band - lineH - HudSkin.S(24f), lineH, small: true);
+
+            else
+                Caption("INSTALACIÓN 04 · EL ASCENSOR HA VUELTO A BAJAR", t, EscapeCamera.EndAt + 1.5f, d - 0.2f, x, h - band - lineH - HudSkin.S(24f), lineH, small: true);
 
             DrawVote(seq, w, h);
             return true;

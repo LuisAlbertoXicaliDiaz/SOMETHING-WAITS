@@ -60,6 +60,7 @@ namespace SomethingWaits.UI
             greeted = true;
             Open(null, null);
             current.dark = current.instant = true;
+            PresentationScreen.Begin(); // el menú se prepara debajo
         }
 
         private static LoadingScreen Open(MatchMap? map, string line)
@@ -145,7 +146,7 @@ namespace SomethingWaits.UI
         /// <summary>Ya hay algo que ver debajo.</summary>
         public static void Close()
         {
-            if (current == null || current.closing || current.travelling) return;
+            if (current == null || current.closing || current.travelling || current.dark && PresentationScreen.IsPlaying) return;
             current.Unfollow();
             current.closing = true;
             current.closedAt = current.clock;
@@ -169,6 +170,7 @@ namespace SomethingWaits.UI
 
         private void Update()
         {
+            if (dark && PresentationScreen.IsPlaying) return;
             clock += Mathf.Min(Time.unscaledDeltaTime, 0.05f); // un tirón de carga no se come el fundido
             if (closing && clock - closedAt >= FadeOut) { Destroy(gameObject); return; }
             if (dark && !closing && clock > DarkAtMost) { Close(); return; }

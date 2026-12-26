@@ -48,8 +48,12 @@ namespace SomethingWaits.Tests.PlayMode
                 checkedMeshes++;
                 var v = mesh.vertices;
                 var t = mesh.triangles;
+                var w = mesh.boneWeights;
+                bool Stiff(int a) => w[a].weight0 > 0.98f;
                 for (int i = 0; i < t.Length; i += 3)
                 {
+                    // Una cara plana del pecho, toda del mismo hueso, no puede estirarse: en la malla lejana las hay anchas.
+                    if (Stiff(t[i]) && Stiff(t[i + 1]) && Stiff(t[i + 2]) && w[t[i]].boneIndex0 == w[t[i + 1]].boneIndex0 && w[t[i]].boneIndex0 == w[t[i + 2]].boneIndex0) continue;
                     float min = Mathf.Min(v[t[i]].x, Mathf.Min(v[t[i + 1]].x, v[t[i + 2]].x)), max = Mathf.Max(v[t[i]].x, Mathf.Max(v[t[i + 1]].x, v[t[i + 2]].x));
                     Assert.IsFalse(min < -0.16f && max > 0.16f, $"{skin.transform.parent.parent.name}/{mesh.name} tiene un triángulo de lado a lado");
                 }

@@ -107,7 +107,7 @@ namespace SomethingWaits.Tests.EditMode.Inventory
             // Conserva IDs 1–17 anteriores y añade 18–20 para Fase 2 (bengala, jeringa y cuña, 2026-12-22).
             var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemCatalog>("Assets/_Project/Data/Items/ItemCatalog.asset");
             Assert.IsNotNull(catalog);
-            Assert.AreEqual(20, catalog.Count);
+            Assert.AreEqual(22, catalog.Count);
             Assert.AreEqual(("Linterna", ItemKind.Flashlight), (catalog.Get(1).DisplayName, catalog.Get(1).Kind));
             Assert.AreEqual(("Batería", ItemKind.Battery), (catalog.Get(2).DisplayName, catalog.Get(2).Kind));
             Assert.AreEqual(("Tarjeta roja", ItemKind.Key), (catalog.Get(3).DisplayName, catalog.Get(3).Kind));
@@ -128,6 +128,8 @@ namespace SomethingWaits.Tests.EditMode.Inventory
             Assert.AreEqual(("Bengala de emergencia", ItemKind.Flare), (catalog.Get(18).DisplayName, catalog.Get(18).Kind));
             Assert.AreEqual(("Jeringa de adrenalina", ItemKind.Syringe), (catalog.Get(19).DisplayName, catalog.Get(19).Kind));
             Assert.AreEqual(("Cuña para puertas", ItemKind.DoorWedge), (catalog.Get(20).DisplayName, catalog.Get(20).Kind));
+            Assert.AreEqual(("Cinta VHS «Bienvenida»", ItemKind.VideoTape), (catalog.Get(21).DisplayName, catalog.Get(21).Kind));
+            Assert.AreEqual(("Cinta VHS «Noche del cierre»", ItemKind.VideoTape), (catalog.Get(22).DisplayName, catalog.Get(22).Kind));
         }
     }
 }

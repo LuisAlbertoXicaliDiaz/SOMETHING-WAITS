@@ -142,6 +142,45 @@ namespace SomethingWaits.Tests.PlayMode
             yield return ScreenCaptureTests.Shot("ui_bosque_objetivo");
         }
 
+        /// <summary>Usuario, 2026-12-26: «mejora y rediseña esta pantalla». Solo, en equipo, con gente que se quedó atrás y con la letra más grande.</summary>
+        [UnityTest, Timeout(180000)]
+        public IEnumerator TheReturnScreen()
+        {
+            if (Application.isBatchMode) Assert.Ignore("Necesita el editor con ventana.");
+            var before = AccessibilityPreferences.TextSize;
+            EscapeSequence.Enabled = false; // directos a los resultados
+            try
+            {
+                AccessibilityPreferences.TextSize = TextSizeOption.Normal;
+                ScreenCaptureTests.SetGameView1080p();
+                yield return WaitGrounded();
+                LabMission.Instance.EntryConsole.ServerTryInteract(LocalClientId);
+                yield return new WaitForSeconds(2f);
+                LabMission.Instance.ServerForceEscape();
+                yield return new WaitForSeconds(4f);
+                yield return ScreenCaptureTests.Shot("ui_salida_solo");
+                var team = Enumerable.Range(0, 6).Select(i => new DefeatHud.Member($"Jugador {i + 1}", (PlayerLook)((i + 6) % PlayerAppearance.Count))).ToList();
+                var report = new IncidentReportData { DurationSeconds = 1451f, LoudNoises = 23, UnseenCloseEncounters = 4, Downs = 3, Revives = 2, SampleAnalyzedBy = "Jugador 2" };
+                DefeatHud.SetTeamForCapture(team.GetRange(0, 4));
+                ReturnHud.SetForCapture(i => i != 2, report);
+                yield return ScreenCaptureTests.Shot("ui_salida_cuatro");
+                DefeatHud.SetTeamForCapture(team);
+                ReturnHud.SetForCapture(_ => true, report);
+                yield return ScreenCaptureTests.Shot("ui_salida_seis");
+                ScreenCaptureTests.SetGameViewSize(1280, 720, "1280x720 Preview");
+                AccessibilityPreferences.TextSize = TextSizeOption.MuyGrande;
+                ReturnHud.SetForCapture(i => i < 2, report);
+                yield return ScreenCaptureTests.Shot("ui_salida_720_letra_grande");
+            }
+            finally
+            {
+                EscapeSequence.Enabled = true;
+                ReturnHud.SetForCapture(null, null);
+                AccessibilityPreferences.TextSize = before;
+                ScreenCaptureTests.SetGameView1080p();
+            }
+        }
+
         private static readonly (string name, Vector3 at, float yaw)[] Spots =
         {
             ("verja", new(1f, 0.05f, -39f), 0f), ("carretera", new(1f, 0.05f, -26f), 0f), ("estacion", new(0f, 0.05f, -14f), -60f), ("pasillo", new(-11f, 0.05f, 2.2f), 90f), ("comedor", new(-15f, 0.05f, -9f), 262f),

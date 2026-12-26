@@ -82,9 +82,11 @@ namespace SomethingWaits.Missions
         private static MissionStage EvaluateSpecimens(in MissionFacts f)
         {
             bool all = f.SpecimensFound >= f.SpecimensRequired;
-            if (f.Escaped && all && f.ExtractionActivated) return MissionStage.Completed;
+            bool power = f.ActiveGeneratorsRunning >= f.RequiredGenerators; // sin generadores que encender (0), ya la hay
+            if (f.Escaped && all && power && f.ExtractionActivated) return MissionStage.Completed;
             if (f.EveryoneDowned) return MissionStage.Failed;
             if (!all) return MissionStage.CollectSpecimens;
+            if (!power) return MissionStage.ActivateGenerators;
             if (!f.ExtractionActivated) return MissionStage.ActivateExtraction;
             return f.ElevatorOpen ? MissionStage.Gather : MissionStage.WaitForElevator;
         }
@@ -112,6 +114,16 @@ namespace SomethingWaits.Missions
         public static string DescribeSystems(int done, int total, string pending) =>
             $"Restablece los sistemas ({done}/{total}): {pending}";
 
+        /// <summary>Bosque: "Enciende los generadores (1/3) · faltan el del garaje y el del lago".</summary>
+        public static string DescribeOutdoorGenerators(int running, int required, System.Collections.Generic.IReadOnlyList<string> pending)
+        {
+            string text = $"Enciende los generadores ({running}/{required})";
+            if (pending == null || pending.Count == 0) return text;
+            string list = pending[0];
+            for (int i = 1; i < pending.Count; i++) list += (i == pending.Count - 1 ? " y " : ", ") + pending[i];
+            return $"{text} · {(pending.Count == 1 ? "falta" : "faltan")} {list}. Hacen ruido";
+        }
+
         /// <summary>Objetivo de los generadores variables activos: "Activa los generadores (1/3)".</summary>
         public static string DescribeGenerators(int running, int required) =>
             $"Activa los generadores ({running}/{required}) para devolver la luz";
@@ -128,9 +140,9 @@ namespace SomethingWaits.Missions
             MissionStage.RestoreSystems => MatchMaps.InForest ? "Restablece los sistemas de la estación" : "Restablece los sistemas del laboratorio",
             MissionStage.CollectSpecimens => "Reúne las muestras del 07",
             MissionStage.ScanSample => "Analiza el vial de muestra en el escáner de Dirección",
-            MissionStage.ActivateExtraction => $"Llama al {MatchMaps.Exit} de extracción",
-            MissionStage.WaitForElevator => $"Sobrevive mientras llega el {MatchMaps.Exit}",
-            MissionStage.Gather => $"Reuníos en el {MatchMaps.Exit} ({inside}/{connected})",
+            MissionStage.ActivateExtraction => MatchMaps.InForest ? "Abre la barrera de la carretera desde la garita" : "Llama al ascensor de extracción",
+            MissionStage.WaitForElevator => MatchMaps.InForest ? "Sobrevive mientras se levanta la barrera" : "Sobrevive mientras llega el ascensor",
+            MissionStage.Gather => $"{(MatchMaps.InForest ? "Volved a la camioneta" : "Reuníos en el ascensor")} ({inside}/{connected})",
             MissionStage.Completed => "Extracción completada",
             MissionStage.Failed => "Nadie ha salido",
             MissionStage.LayoutError => "Error de distribución en el host: reinicia la partida",

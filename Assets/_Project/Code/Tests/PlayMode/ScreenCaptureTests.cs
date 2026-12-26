@@ -864,7 +864,7 @@ namespace SomethingWaits.Tests.PlayMode
 
         internal static void SetGameView1080p() => SetGameViewSize(1920, 1080, "1920x1080 Preview");
 
-        private static void SetGameViewSize(int targetW, int targetH, string label)
+        internal static void SetGameViewSize(int targetW, int targetH, string label)
         {
 #if UNITY_EDITOR
             try

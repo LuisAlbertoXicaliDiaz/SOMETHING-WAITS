@@ -14,14 +14,14 @@ namespace SomethingWaits.UI
 
         private static Texture2D torchOn, torchOff, battery, crouch, warning, key, blackKeycard, fuse, tool, crowbar, screwdriver, credential, genericItem, dartGun, decoy;
         private static Texture2D redKeycard, blueKeycard, greenKeycard, yellowKeycard, boltCutter, vial, crank, codeNote;
-        private static Texture2D badgeColor, dartGunColor, fuseColor, batteryColor, torchColor, flareColor, syringeColor, doorWedgeColor;
+        private static Texture2D badgeColor, dartGunColor, fuseColor, batteryColor, torchColor, flareColor, syringeColor, doorWedgeColor, tapeColor;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetCache()
         {
             torchOn = torchOff = battery = crouch = warning = key = blackKeycard = fuse = tool = crowbar = screwdriver = credential = genericItem = dartGun = decoy = null;
             redKeycard = blueKeycard = greenKeycard = yellowKeycard = boltCutter = vial = crank = codeNote = null;
-            badgeColor = dartGunColor = fuseColor = batteryColor = torchColor = flareColor = syringeColor = doorWedgeColor = null;
+            badgeColor = dartGunColor = fuseColor = batteryColor = torchColor = flareColor = syringeColor = doorWedgeColor = tapeColor = null;
         }
 
         public static Texture2D TorchOn => torchOn ??= BuildTorch(lit: true);
@@ -48,6 +48,7 @@ namespace SomethingWaits.UI
         public static Texture2D FlareColor => flareColor ??= BuildFlareColor();
         public static Texture2D SyringeColor => syringeColor ??= BuildSyringeColor();
         public static Texture2D DoorWedgeColor => doorWedgeColor ??= BuildDoorWedgeColor();
+        public static Texture2D TapeColor => tapeColor ??= BuildTapeColor();
 
         /// <summary>Icono a color para una casilla del inventario: por papel en la misión y, si no, por tipo.</summary>
         public static Texture2D ForInventory(MissionItemRole role, ItemKind kind) => ForRole(role) ?? kind switch
@@ -62,6 +63,7 @@ namespace SomethingWaits.UI
             ItemKind.Flare => FlareColor,
             ItemKind.Syringe => SyringeColor,
             ItemKind.DoorWedge => DoorWedgeColor,
+            ItemKind.VideoTape => TapeColor,
             _ => null,
         };
 
@@ -103,6 +105,7 @@ namespace SomethingWaits.UI
             ItemKind.Flare => FlareColor,
             ItemKind.Syringe => SyringeColor,
             ItemKind.DoorWedge => DoorWedgeColor,
+            ItemKind.VideoTape => TapeColor,
             _ => GenericItem,
         };
 
@@ -764,6 +767,24 @@ namespace SomethingWaits.UI
                 float y = 46f + k * 9f;
                 LineColor(p, new Vector2(x, y), new Vector2(x + 7f, y + 4f), 2.2f, dark);
             }
+        });
+
+        private static Texture2D BuildTapeColor() => Create("ui_tape_color", p =>
+        {
+            // Cinta VHS de frente: carcasa, dos ventanas con su carrete y la etiqueta en medio.
+            Color shell = new(0.20f, 0.20f, 0.22f), edge = new(0.42f, 0.42f, 0.45f), window = new(0.07f, 0.06f, 0.06f), reel = new(0.80f, 0.78f, 0.72f), label = new(0.86f, 0.82f, 0.68f), ink = new(0.62f, 0.16f, 0.12f);
+            void Fill(int x0, int y0, int x1, int y1, Color c) { for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) BlendColor(p, x, y, c, 1f); }
+            Fill(10, 32, 118, 96, edge);
+            Fill(13, 35, 115, 93, shell);
+            Fill(18, 46, 43, 84, window);
+            Fill(85, 46, 110, 84, window);
+            foreach (int cx in new[] { 33, 95 })
+                for (int y = -10; y <= 10; y++)
+                    for (int x = -10; x <= 10; x++)
+                        if (x * x + y * y <= 90 && x * x + y * y > 18) BlendColor(p, cx + x, 65 + y, reel, 1f);
+            Fill(47, 44, 81, 86, label);
+            Fill(47, 76, 81, 86, ink);
+            for (int k = 0; k < 3; k++) Fill(51, 52 + k * 7, 77 - k * 5, 53 + k * 7, new Color(0.25f, 0.23f, 0.22f));
         });
 
         private static Texture2D BuildGenericItem() => Create("ui_item", p =>

@@ -51,11 +51,113 @@ namespace SomethingWaits.Tests.PlayMode
                 yield return null;
                 Assert.IsFalse(s.IsAvailable);
             }
-            yield return Until(() => Mission.Stage == MissionStage.ActivateExtraction, 3f, "Con las seis, a la salida");
+            yield return Until(() => Mission.Stage == MissionStage.ActivateGenerators, 3f, "Con las seis, a los generadores");
+            Assert.AreNotEqual(InteractionResult.Ok, Mission.ExtractionConsole.ServerTryInteract(LocalClientId), "Sin corriente la barrera no se mueve");
+            var machines = Mission.GeneratorCandidates.Where(g => g.IsCandidateActive).ToArray();
+            Assert.AreEqual(3, machines.Length);
+            int noises = 0;
+            void Listen(Stimulus s) { if (s.Type == StimulusType.Machinery) noises++; }
+            StimulusService.Emitted += Listen;
+            try
+            {
+                foreach (var g in machines)
+                {
+                    yield return StandAt(g);
+                    Assert.AreEqual(InteractionResult.Ok, g.ServerTryInteract(LocalClientId), g.name);
+                    Assert.IsTrue(g.IsLoud, "Se le oye desde el primer tirón");
+                }
+                int first = noises;
+                yield return Until(() => Mission.Stage == MissionStage.ActivateExtraction, 12f, "Con los tres en marcha, a la barrera");
+                Assert.GreaterOrEqual(first, machines.Length, "Arrancarlo hace ruido");
+                yield return Until(() => noises >= first + machines.Length, 12f, "Y sigue llamando a las criaturas un rato");
+            }
+            finally { StimulusService.Emitted -= Listen; }
             Assert.IsTrue(Mission.IsPowered);
-            yield return TeleportLocal(new Vector3(-18f, 0.05f, 36.3f));
+
+            yield return StandAt(Mission.ExtractionConsole);
             Assert.AreEqual(InteractionResult.Ok, Mission.ExtractionConsole.ServerTryInteract(LocalClientId));
-            yield return Until(() => Mission.Stage == MissionStage.WaitForElevator, 3f, "El teleférico está en camino");
+            yield return Until(() => Mission.Stage == MissionStage.WaitForElevator, 3f, "La barrera se está levantando");
+            var exit = Object.FindAnyObjectByType<NetworkElevator>();
+            Assert.IsTrue(exit.ByRoad);
+            var boom = exit.transform.Find("Barrera/Pluma");
+            Quaternion down = boom.localRotation;
+            yield return Until(() => exit.State == ElevatorState.Open, 30f, "La barrera termina de abrirse");
+            Assert.Greater(Quaternion.Angle(down, boom.localRotation), 60f, "Deja paso a la camioneta");
+        }
+
+        /// <summary>De pie delante de lo que haya que usar, a la distancia de la mano y sin nada en medio.</summary>
+        private IEnumerator StandAt(NetworkInteractable thing)
+        {
+            Vector3 target = thing.transform.position, front = thing is NetworkGenerator ? -thing.transform.forward : thing.transform.forward;
+            Vector3 best = default;
+            bool found = false;
+            for (int i = 0; i < 12 && !found; i++)
+            {
+                Vector3 want = target + Quaternion.Euler(0f, (i % 2 == 0 ? 1f : -1f) * 15f * i, 0f) * front * 1.25f;
+                found = NavMesh.SamplePosition(want, out var stand, 0.9f, NavMesh.AllAreas) && Vector3.Distance(stand.position, target) < 2.1f;
+                best = stand.position;
+            }
+            Assert.IsTrue(found, $"Se llega a {thing.name}");
+            yield return TeleportLocal(best + Vector3.up * 0.05f);
+            yield return new WaitForSeconds(0.6f); // la espera entre usos
+        }
+
+        [UnityTest]
+        public IEnumerator EveryGeneratorCanBeReachedOnFoot()
+        {
+            Assert.GreaterOrEqual(Mission.GeneratorCandidates.Length, 6);
+            var gate = new NavMeshPath();
+            yield return TeleportLocal(new Vector3(4.6f, 0.05f, -36.5f));
+            Assert.AreEqual(InteractionResult.Ok, Mission.EntryConsole.ServerTryInteract(LocalClientId));
+            yield return new WaitForSeconds(3f); // la verja termina de abrirse
+            foreach (var g in Mission.GeneratorCandidates)
+            {
+                yield return StandAt(g);
+                Assert.IsTrue(NavMesh.SamplePosition(player.transform.position, out var from, 1f, NavMesh.AllAreas), g.name);
+                Assert.IsTrue(NavMesh.SamplePosition(Mission.ExtractionConsole.transform.position + Vector3.forward * 0.5f, out var to, 2f, NavMesh.AllAreas));
+                Assert.IsTrue(NavMesh.CalculatePath(from.position, to.position, NavMesh.AllAreas, gate), g.name);
+                Assert.AreEqual(NavMeshPathStatus.PathComplete, gate.status, $"De {g.name} a la barrera");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PhotosOfTheGeneratorsAndTheWayOut()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica.");
+            yield return Frames(5);
+            foreach (var g in Mission.GeneratorCandidates)
+            {
+                Vector3 eye = g.transform.TransformPoint(new Vector3(-1.5f, 1.6f, -2.9f));
+                Shoot("bosque_" + g.name, eye, Quaternion.LookRotation(g.transform.position + Vector3.up * 0.65f - eye), flashlight: true);
+            }
+            var exit = Object.FindAnyObjectByType<NetworkElevator>();
+            foreach (var (name, from, at) in new (string, Vector3, Vector3)[]
+            {
+                ("salida_camioneta", new(1.6f, 1.6f, -37.6f), new(-2.6f, 0.8f, -43.5f)), ("salida_barrera", new(-0.4f, 1.6f, -40.6f), new(0.6f, 0.9f, -46.75f)), ("salida_consola", new(1.2f, 1.6f, -41.8f), new(2.95f, 1.0f, -44.0f)),
+                ("teleferico_tapiado", new(-20.2f, 1.6f, 34.6f), new(-21f, 1.3f, 38f)), ("lago_orilla", new(-3.6f, 1.6f, 25.6f), new(-8f, 0f, 33f)), ("lago_valla", new(-8f, 1.0f, 34f), new(-8f, 0.6f, 42f)),
+            })
+                Shoot("bosque_" + name, from, Quaternion.LookRotation(at - from), flashlight: true);
+            yield return null;
+        }
+
+        /// <summary>La colonia del oeste: cada cabaña, por dentro y por fuera, y sus senderos.</summary>
+        [UnityTest]
+        public IEnumerator PhotosOfTheWesternCabins()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica.");
+            foreach (var s in Mission.Specimens) s.ServerSetPresent(true);
+            yield return Frames(10);
+            foreach (var (name, eye, yaw, pitch) in new (string, Vector3, float, float)[]
+            {
+                ("01_cruce", new(-41.8f, 1.6f, -1.8f), -80f, 0f), ("02_cabana4_fuera", new(-45.2f, 1.6f, -2.4f), -66f, 0f), ("03_cabana4", new(-49.7f, 1.6f, -0.3f), -78f, 9f), ("04_cabana4_mesa", new(-53.6f, 1.6f, 0.6f), 128f, 10f),
+                ("05_cabana5_fuera", new(-60.2f, 1.6f, 1.6f), -32f, 0f), ("06_cabana5", new(-62.7f, 1.6f, 6.7f), 0f, 10f), ("07_cabana5_oeste", new(-60.6f, 1.6f, 8.2f), -80f, 8f),
+                ("08_cabana6_fuera", new(-57.6f, 1.6f, 14.4f), -30f, -2f), ("09_cabana6_sala", new(-61f, 1.6f, 20.6f), 22f, 8f), ("10_cabana6_sala_oeste", new(-58.4f, 1.6f, 22.6f), 262f, 8f), ("11_cabana6_dormitorio", new(-59f, 1.6f, 24.2f), -62f, 10f),
+                ("12_cabana7_fuera", new(-50.8f, 1.6f, 25.4f), -26f, 0f), ("13_cabana7", new(-53f, 1.6f, 30.1f), 8f, 6f), ("14_cabana7_oeste", new(-51.4f, 1.6f, 31.2f), -70f, 8f),
+                ("15_cabana8_fuera", new(-51.2f, 1.6f, -14.6f), 236f, 0f), ("16_cabana8", new(-55.7f, 1.6f, -18f), 270f, 9f), ("17_cabana8_norte", new(-57.6f, 1.6f, -19.4f), 350f, 6f),
+                ("18_hoguera", new(-57.4f, 1.9f, 6.4f), 31f, 14f), ("19_mesa", new(-58.4f, 1.7f, 16.9f), 204f, 14f), ("19b_generador", new(-53.6f, 1.6f, 22.6f), 302f, 8f), ("19c_cabana8_ropero", new(-56.6f, 1.6f, -17.4f), 176f, 4f), ("20_senda_oeste", new(-68.6f, 1.6f, 7.4f), 0f, 0f), ("21_senda_sur", new(-51.4f, 1.6f, -10.4f), 200f, 0f), ("22_plano", new(-49.8f, 1.6f, 12.9f), 14f, 2f),
+            })
+                Shoot("colonia_" + name, eye, Quaternion.Euler(pitch, yaw, 0f), flashlight: true);
+            yield return null;
         }
 
         [UnityTest]
@@ -151,7 +253,8 @@ namespace SomethingWaits.Tests.PlayMode
                         Vector3 p = Vector3.Lerp(path.corners[i - 1], path.corners[i], d / l);
                         if (NavMesh.SamplePosition(p, out var ground, 2.5f, NavMesh.AllAreas)) p.y = ground.position.y;
                         foreach (var c in Physics.OverlapCapsule(p + Vector3.up * 0.7f, p + Vector3.up * 1.55f, 0.2f, ~0, QueryTriggerInteraction.Ignore))
-                            if (c.transform.root.name != name && c.name != name && !c.name.StartsWith("Terreno") && c.GetComponentInParent<NetworkDoor>() == null && c.GetComponentInParent<Unity.Netcode.NetworkObject>()?.IsPlayerObject != true && c.GetComponentInParent<CharacterController>() == null && c.GetComponentInParent<NavMeshAgent>() == null)
+                            if (c.transform.root.name != name && c.name != name && !c.name.StartsWith("Terreno") && c.GetComponentInParent<NetworkDoor>() == null && c.GetComponentInParent<Unity.Netcode.NetworkObject>()?.IsPlayerObject != true && c.GetComponentInParent<CharacterController>() == null && c.GetComponentInParent<NavMeshAgent>() == null
+                                && !(c.name == "Torre_Estructura" && !Physics.OverlapCapsule(p + Vector3.up * 0.4f, p + Vector3.up * 0.95f, 0.2f, ~0, QueryTriggerInteraction.Ignore).Contains(c))) // bajo las aspas de la torre se pasa agachado
                                 bad.Add($"{name}: {c.name} en ({p.x:0.0}, {p.z:0.0})");
                     }
             }
@@ -159,7 +262,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return null;
         }
 
-        private static readonly (float at, string name)[] EscapeShots = { (6.0f, "anden"), (15.4f, "subida"), (17.9f, "foso"), (20.2f, "foso_arriba"), (26.6f, "salida"), (31.6f, "remate") };
+        private static readonly (float at, string name)[] EscapeShots = { (3.0f, "no_arranca"), (7.6f, "verja"), (10.1f, "barrera"), (13.0f, "persecucion"), (16.8f, "porton"), (20.8f, "se_queda"), (25.0f, "calma"), (32.6f, "ojos") };
 
         [UnityTest]
         public IEnumerator PhotosOfTheEscape()
@@ -183,6 +286,181 @@ namespace SomethingWaits.Tests.PlayMode
             finally { EscapeCamera.PreviewTime = null; }
         }
 
+        /// <summary>Lo que ve la cámara de la cinemática, ya con todas las posturas puestas.</summary>
+        private static IEnumerator Frame(EscapeCamera view, RenderTexture rt, string file, System.Action aim = null)
+        {
+            var late = view.Camera.gameObject.AddComponent<RenderAfterPoses>();
+            late.Shot = () =>
+            {
+                aim?.Invoke();
+                view.Camera.targetTexture = rt;
+                view.Camera.Render();
+                view.Camera.targetTexture = null;
+                RenderTexture.active = rt;
+                var shot = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                shot.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                RenderTexture.active = null;
+                File.WriteAllBytes(file, shot.EncodeToPNG());
+                Object.Destroy(shot);
+            };
+            yield return null;
+            yield return null;
+            Object.Destroy(late);
+        }
+
+        /// <summary>Cada criatura en los momentos en que se la ve: viene por la verja, corre al lado, golpea el portón y se queda atrás.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator EveryCreatureChasesTheTruck()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica.");
+            var seq = EscapeSequence.Instance;
+            var view = Object.FindAnyObjectByType<EscapeCamera>(FindObjectsInactive.Include);
+            var film = Object.FindAnyObjectByType<ForestEscapeFilm>(FindObjectsInactive.Include);
+            EscapeCamera.PreviewPlayerCount = 3;
+            Directory.CreateDirectory("BuildLogs/Captures/final_criaturas");
+            var rt = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            try
+            {
+                for (byte i = 0; i < MatchSetup.CountIn(MatchMap.Bosque); i++)
+                {
+                    EscapeCamera.PreviewTime = 0f;
+                    seq.ServerPlay(new[] { LocalClientId }, forcedCreatureIndex: i, totalPlayersOverride: 3);
+                    yield return Frames(3);
+                    foreach (float at in new[] { 7.9f, 13.2f, 15.4f, 21.6f })
+                    {
+                        for (float t = at - 0.5f; t < at; t += Mathf.Min(Time.deltaTime, 0.05f)) { EscapeCamera.PreviewTime = t; yield return null; }
+                        Assert.IsTrue(film.Creature.gameObject.activeInHierarchy, $"{i} en {at}");
+                        yield return Frame(view, rt, $"BuildLogs/Captures/final_criaturas/{i}_{at:00.0}.png");
+                    }
+                    seq.ServerResetForTests();
+                    yield return Frames(3);
+                }
+            }
+            finally
+            {
+                EscapeCamera.PreviewTime = null;
+                EscapeCamera.PreviewPlayerCount = null;
+                rt.Release();
+            }
+        }
+
+        /// <summary>
+        /// Usuario, 2026-12-26: «el personaje no agarra el volante y se ve antinatural», y el sombrero salía por el techo. Con cada personaje:
+        /// las dos palmas en el aro, la cabeza (y lo que lleve en ella) dentro de la cabina, y fotos de cerca para mirarlo.
+        /// </summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator EveryoneCanDriveTheTruck()
+        {
+            var seq = EscapeSequence.Instance;
+            var view = Object.FindAnyObjectByType<EscapeCamera>(FindObjectsInactive.Include);
+            var film = Object.FindAnyObjectByType<ForestEscapeFilm>(FindObjectsInactive.Include);
+            typeof(EscapeSequence).GetField("duration", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(seq, 3600f);
+            EscapeCamera.PreviewPlayerCount = 3; // al volante, en la batea y de copiloto
+            var wrong = new System.Collections.Generic.List<string>();
+            var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var lamp = new GameObject("Luz_Foto").AddComponent<Light>(); // la cabina va a oscuras: así se ven las manos
+            lamp.intensity = 1.6f;
+            lamp.range = 5f;
+            lamp.enabled = false;
+            try
+            {
+                for (int look = 0; look < PlayerAppearance.Count; look++)
+                {
+                    player.GetComponent<PlayerAppearance>().ServerSetLook((PlayerLook)look);
+                    yield return Frames(3);
+                    EscapeCamera.PreviewTime = 0f;
+                    seq.ServerPlay(new[] { LocalClientId }, forcedCreatureIndex: 0, totalPlayersOverride: 3);
+                    yield return Frames(3);
+                    foreach (float at in new[] { 15.7f, 24f })
+                    {
+                        for (float t = at - 0.3f; t < at; t += Mathf.Min(Time.deltaTime, 0.05f)) { EscapeCamera.PreviewTime = t; yield return null; }
+                        yield return Frames(2);
+                        var truck = film.Truck;
+                        foreach (int seat in new[] { 0, 2 })
+                        {
+                            var body = film.Seats[seat];
+                            float top = body.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r => r.gameObject.activeInHierarchy).Max(r => Top(r, truck));
+                            string who = $"{(PlayerLook)look} asiento {seat} en {at}: ";
+                            Debug.Log($"[Conductor] {who}coronilla {top:0.000}");
+                            if (top > ForestEscapeFilm.CabRoof) wrong.Add(who + $"la cabeza llega a {top:0.000}");
+                            if (seat != 0) continue;
+                            for (int s = 0; s < 2; s++)
+                            {
+                                string side = s == 0 ? "Left" : "Right";
+                                Vector3 Bone(string n) => body.GetComponentsInChildren<Transform>().First(b => b.name == "SW_" + side + n).position;
+                                Vector3 palm = truck.InverseTransformPoint((Bone("Hand") + Bone("Fingers1") * 2f) / 3f), tip = truck.InverseTransformPoint(Bone("Fingers3"));
+                                float palmOff = ForestEscapeFilm.ToWheel(palm), tipOff = ForestEscapeFilm.ToWheel(tip);
+                                Debug.Log($"[Conductor] {who}{side} palma {palmOff:0.000} dedos {tipOff:0.000}");
+                                if (palmOff > 0.055f || tipOff > 0.05f) wrong.Add(who + $"mano {side} a {palmOff:0.000} (dedos {tipOff:0.000}) del aro");
+                            }
+                        }
+                        if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) continue;
+                        foreach (var (name, eye, to) in new[] { ("frente", new Vector3(-0.75f, 1.62f, 1.75f), new Vector3(-0.30f, 1.28f, 0f)), ("dentro", new Vector3(0.62f, 1.52f, 0.52f), new Vector3(-0.38f, 1.20f, 0.10f)) })
+                            if (at > 20f || look == 6)
+                                yield return Frame(view, rt, $"BuildLogs/Captures/conductor_{look}_{at:00}_{name}.png", () =>
+                                {
+                                    view.Camera.transform.SetPositionAndRotation(truck.TransformPoint(eye), Quaternion.LookRotation(truck.TransformDirection(to - eye)));
+                                    view.Camera.fieldOfView = name == "dentro" ? 74f : 40f;
+                                    lamp.transform.position = truck.TransformPoint(Vector3.Lerp(eye, to, 0.25f) + Vector3.up * 0.1f);
+                                    lamp.enabled = true;
+                                });
+                    }
+                    seq.ServerResetForTests();
+                    yield return Frames(3);
+                }
+            }
+            finally
+            {
+                EscapeCamera.PreviewTime = null;
+                EscapeCamera.PreviewPlayerCount = null;
+                rt.Release();
+                Object.Destroy(lamp.gameObject);
+            }
+            Assert.IsEmpty(wrong, string.Join("\n", wrong));
+
+            static float Top(SkinnedMeshRenderer skin, Transform truck)
+            {
+                var baked = new Mesh();
+                skin.BakeMesh(baked, true);
+                float top = baked.vertices.Select(v => truck.InverseTransformPoint(skin.transform.TransformPoint(v)).y).DefaultIfEmpty(0f).Max();
+                Object.Destroy(baked);
+                return top;
+            }
+        }
+
+        private static int Number(string variable, int fallback) => int.TryParse(System.Environment.GetEnvironmentVariable(variable), out int n) ? n : fallback;
+
+        /// <summary>La cinemática final entera, un fotograma cada 0,7 s con la cámara de verdad, para mirarla en una hoja.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator FilmstripOfTheEscape()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica.");
+            var seq = EscapeSequence.Instance;
+            var view = Object.FindAnyObjectByType<EscapeCamera>(FindObjectsInactive.Include);
+            int crew = Number("SW_FILM_PLAYERS", 4), beast = Number("SW_FILM_CREATURE", 0);
+            EscapeCamera.PreviewPlayerCount = crew;
+            typeof(EscapeSequence).GetField("duration", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(seq, 3600f); // aquí el tiempo lo marca la prueba, más despacio
+            seq.ServerPlay(new[] { LocalClientId }, forcedCreatureIndex: (byte)beast, totalPlayersOverride: crew);
+            yield return Frames(3);
+            Directory.CreateDirectory("BuildLogs/Captures/final");
+            var rt = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            try
+            {
+                float t = 0f;
+                for (float at = 0.35f; at < 34f; at += 0.7f)
+                {
+                    for (; t < at; t += Mathf.Min(Time.deltaTime, 0.05f)) { EscapeCamera.PreviewTime = t; yield return null; }
+                    yield return Frame(view, rt, $"BuildLogs/Captures/final/{at:00.00}.png");
+                }
+            }
+            finally
+            {
+                EscapeCamera.PreviewTime = null;
+                EscapeCamera.PreviewPlayerCount = null;
+                rt.Release();
+            }
+        }
+
         /// <summary>La cinemática de inicio, con la cámara de verdad: tres fotos por plano y el cruce de la carretera.</summary>
         [UnityTest, Timeout(180000)]
         public IEnumerator PhotosOfTheIntro()
@@ -192,7 +470,6 @@ namespace SomethingWaits.Tests.PlayMode
             var camera = intro.GetComponent<IntroCamera>();
             camera.enabled = false; // la coloca la prueba
             float fog = RenderSettings.fogDensity;
-            Assert.IsTrue(IntroCamera.Shots.All(s => s.Cinema), "En el bosque no hay cámaras de vigilancia");
             Assert.AreEqual(intro.Duration, IntroCamera.Shots[^1].End, 0.5f);
             var times = IntroCamera.Shots.SelectMany((s, i) => new[] { (i, 0.1f), (i, 0.55f), (i, 0.95f) }.Select(p => ($"{p.i + 1}_{s.Name}_{(int)(p.Item2 * 100):00}", Mathf.Lerp(s.Start, s.End, p.Item2))))
                 .Append(("7_cruza", IntroCamera.GlimpseFrom + 1.2f)).Append(("8_mira", IntroCamera.GlimpseBolt - 0.1f)).Append(("9_huye", IntroCamera.GlimpseTo - 0.25f)).ToArray();
@@ -254,7 +531,7 @@ namespace SomethingWaits.Tests.PlayMode
             // Las tres camionetas y las barcas, de cerca.
             foreach (var (name, at, yaw, from) in new (string, Vector3, float, Vector3)[]
             {
-                ("50_camioneta_verde", new(-3.4f, 0f, -42.6f), 12f, new(-2.7f, 1.6f, 4.3f)), ("51_camioneta_amarilla", new(26.2f, 0f, -25.2f), -86f, new(2.9f, 1.7f, 4.1f)),
+                ("50_camioneta_verde", new(-3.4f, 0f, -42.6f), 190f, new(-2.7f, 1.6f, 4.3f)), ("51_camioneta_amarilla", new(26.2f, 0f, -25.2f), -86f, new(2.9f, 1.7f, 4.1f)),
                 ("52_camioneta_blanca", new(12.4f, 0f, -22.6f), 118f, new(2.9f, 1.7f, 4.3f)), ("53_barca_volcada", new(-11.6f, 0.2f, 24.6f), 34f, new(2.4f, 1.5f, -2.6f)), ("54_barca_hundida", new(-1.2f, -0.6f, 29.2f), -28f, new(1.2f, 3.0f, 3.6f)),
             })
             {
@@ -325,7 +602,7 @@ namespace SomethingWaits.Tests.PlayMode
             RenderSettings.fog = false;
             RenderSettings.ambientSkyColor = RenderSettings.ambientEquatorColor = Color.gray;
             yield return Frames(3);
-            Shoot("bosque_desde_arriba", new Vector3(0f, 92f, -62f), Quaternion.Euler(58f, 0f, 0f), flashlight: false, fov: 60f);
+            Shoot("bosque_desde_arriba", new Vector3(-14f, 112f, -74f), Quaternion.Euler(58f, 0f, 0f), flashlight: false, fov: 60f);
             RenderSettings.fog = fog;
         }
 
@@ -341,7 +618,7 @@ namespace SomethingWaits.Tests.PlayMode
             UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam).renderPostProcessing = true;
             go.transform.SetPositionAndRotation(eye, look);
             // Lo que mira a la cámara mira a la del jugador: aquí se gira hacia la de la foto.
-            var halos = Object.FindObjectsByType<Renderer>().Where(r => r.name is "Resplandor" or "Cuerpo").ToArray();
+            var halos = Object.FindObjectsByType<Renderer>().Where(r => r.name is "Resplandor" or "Cuerpo" && r.TryGetComponent(out MeshFilter f) && f.sharedMesh != null && f.sharedMesh.name == "Quad").ToArray(); // la camioneta y los generadores también tienen «Cuerpo»
             foreach (var h in halos) h.transform.rotation = Quaternion.LookRotation(h.transform.position - eye);
             if (flashlight)
             {

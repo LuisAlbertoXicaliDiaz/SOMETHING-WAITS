@@ -23,6 +23,19 @@ namespace SomethingWaits.Tests.EditMode.UI
         }
 
         [Test]
+        public void InTheForestItTalksAboutTheTruck()
+        {
+            var f = new ExtractionFacts { ByRoad = true, Stage = MissionStage.WaitForElevator, Elevator = ElevatorState.Arriving, ArrivalLeft = 5.2f, ArrivalTotal = 20f, SinceReopened = 999f };
+            Assert.AreEqual("LA BARRERA SE ABRE EN 0:06", ExtractionHud.Describe(f).Title);
+            f = Open(inside: false);
+            f.ByRoad = true;
+            Assert.AreEqual("SUBE A LA CAMIONETA", ExtractionHud.Describe(f).Title);
+            f = Open(inside: true);
+            f.ByRoad = true;
+            StringAssert.Contains("Falta 1 jugador", ExtractionHud.Describe(f).Detail);
+        }
+
+        [Test]
         public void OutsideTellsYouWhereTheCabinIs()
         {
             var lines = ExtractionHud.Describe(Open(inside: false));

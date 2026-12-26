@@ -12,7 +12,7 @@ namespace SomethingWaits.Players
     /// La luz que cuenta para el juego (la que notan las criaturas) no se mueve de donde estaba.
     /// </summary>
     [DefaultExecutionOrder(50)]
-    public sealed class HandRig : NetworkBehaviour
+    public sealed class HandRig : NetworkBehaviour, ICarriedInFilm
     {
         [SerializeField] private Transform pivot;
         [SerializeField] private Transform rig;
@@ -46,6 +46,8 @@ namespace SomethingWaits.Players
 
         public Transform Pivot => pivot;
         public Transform Grip => grip;
+
+        bool ICarriedInFilm.IsCarried(Renderer r) => ShowsTorch && (r.transform.IsChildOf(torch.transform) || glow != null && r.transform.IsChildOf(glow));
 
         /// <summary>Dónde lleva el soporte el cuerpo visto desde fuera.</summary>
         public Pose Body { get; private set; }
@@ -107,6 +109,7 @@ namespace SomethingWaits.Players
         private Transform item;      // de dónde cuelga el objeto
         private Vector3 itemSeen, itemOutside;
 
+        private bool fromOutside; // quien lo mira no es su dueño, o su dueño lo ve desde fuera
         private bool outside;   // el soporte está ahora mismo donde lo lleva el cuerpo
         private Pose seen;      // y dónde estaba antes de llevarlo ahí
         private Transform glow; // cristal, haz dibujado y halo: van con la linterna, no con la luz
@@ -140,9 +143,11 @@ namespace SomethingWaits.Players
             beam.SetPositionAndRotation(light.position, light.rotation);
             if (glow != null) glow.SetPositionAndRotation(to.position + to.rotation * beamRest, to.rotation);
             if (on) bounce.enabled = false; // en el espejo quedaría pegada a la cara
-            else bounce.enabled = flashlight.Beam.enabled && IsOwner;
+            else bounce.enabled = flashlight.Beam.enabled && !fromOutside;
             outside = on;
         }
+        /// <summary>Lo que lleva está ahora mismo en las manos del cuerpo.</summary>
+        public bool IsOutside => outside;
         /// <summary>La linterna se ve en la mano derecha.</summary>
         public bool ShowsTorch { get; private set; }
         /// <summary>Muñeca del objeto de la mano izquierda, o null si va vacía.</summary>
@@ -183,14 +188,13 @@ namespace SomethingWaits.Players
             bool stowable = flashlight.IsEquipped && !(TryGetComponent(out PlayerVitals fallen) && fallen.IsDowned);
             torchUp = stowable ? Mathf.MoveTowards(torchUp, equipped ? 1f : 0f, dt / TorchStowSeconds) : (equipped ? 1f : 0f);
             ShowsTorch = equipped || torchUp > 0f;
-            // Durante la cinemática de inicio el propio jugador no ve su brazo ni su linterna: la cámara está fuera de su cabeza.
-            bool inIntro = IsOwner && IntroSequence.IsPlaying;
-            bool torchShown = ShowsTorch && !inIntro;
-            if (torch.activeSelf != torchShown) torch.SetActive(torchShown);
-            bool arm = torchShown && IsOwner && !(TryGetComponent(out PlayerVitals vitals) && vitals.IsDowned);
+            // En la cinemática de inicio la cámara está fuera de su cabeza: su linterna va en la mano del cuerpo, como la ven los demás, y sin el brazo suelto.
+            fromOutside = !IsOwner || IntroSequence.IsPlaying;
+            if (torch.activeSelf != ShowsTorch) torch.SetActive(ShowsTorch);
+            bool arm = ShowsTorch && !fromOutside && !(TryGetComponent(out PlayerVitals vitals) && vitals.IsDowned);
             if (firstPersonArm.activeSelf != arm) firstPersonArm.SetActive(arm);
 
-            bounce.enabled = flashlight.Beam.enabled && IsOwner; // es para el brazo que ve su dueño
+            bounce.enabled = flashlight.Beam.enabled && !fromOutside; // es para el brazo que ve su dueño
 
             Vector3 delta = transform.position - lastPosition;
             lastPosition = transform.position;
@@ -234,7 +238,7 @@ namespace SomethingWaits.Players
             rig.localPosition = holdPosition + offset + kick + new Vector3(0.015f * running, breath - 0.03f * running, -0.03f * running) + new Vector3(-0.08f, -0.06f, -0.06f) * down + new Vector3(0.03f, -0.22f, -0.08f) * stowed;
             rig.localRotation = Quaternion.Euler(Mathf.Sin(bobTime * 2f) * amount * 30f + 38f * down + breath * 180f + 3f * running + 35f * stowed, -30f * down + lag.x * 120f, kick.x * 260f - 5f * running * Mathf.Sin(bobTime));
             PlaceBody(down, stowed, running, breath);
-            if (!IsOwner) ShowOutside(true);
+            if (fromOutside) ShowOutside(true);
         }
 
         /// <summary>Mano a la altura del ombligo, codo caído y linterna hacia donde se mira. Sube y baja con la mirada, pero no gira con ella: así nunca entra en el cuerpo.</summary>

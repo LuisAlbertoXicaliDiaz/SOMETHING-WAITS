@@ -191,8 +191,8 @@ def trail_map():
         L = json.load(f)
     img = Image.new("RGB", (1024 * T.Big.S, 1280 * T.Big.S), (206, 194, 160))
     d = T.Big(img)
-    K = 944 / 96
-    at = lambda x, z: (512 + (x - 0) * K, 640 - (z + 2) * K)
+    K = 944 / 120
+    at = lambda x, z: (512 + (x + 14) * K, 640 - (z + 2) * K)
     ink, soft, water, tree = (44, 38, 28), (120, 104, 74), (128, 150, 148), (128, 136, 96)
     f = L["fence"]
     a, b = at(f["x0"], f["z1"]), at(f["x1"], f["z0"])
@@ -282,6 +282,11 @@ if __name__ == "__main__":
         wood_sign("torre_i", "TORRE", -1)
         wood_sign("torre_d", "TORRE", 1)
         sys.exit()
+    if sys.argv[1:] == ["colonia"]:     # los rótulos de las cabañas del oeste
+        for n in range(4, 9): wood_sign(f"cabana{n}", f"CABAÑA {n}")
+        wood_sign("cabanas_oeste_i", "CABAÑAS 4-8", -1)
+        wood_sign("cabanas_oeste_d", "CABAÑAS 4-8", 1)
+        sys.exit()
     if sys.argv[1:] == ["etiqueta"]:
         label07()
         sys.exit()
@@ -289,9 +294,10 @@ if __name__ == "__main__":
     moss(); logs(); boards(); shingle()
     chain()
     for n, t in (("estacion", "ESTACIÓN FORESTAL 02"), ("comedor", "COMEDOR"), ("cabana1", "CABAÑA 1"), ("cabana2", "CABAÑA 2"), ("cabana3", "CABAÑA 3"),
+                 *((f"cabana{n}", f"CABAÑA {n}") for n in range(4, 9)),
                  ("guarda", "GUARDA"), ("embarcadero", "CASA DE BOTES"), ("garaje", "GARAJE"), ("calderas", "CALDERAS"), ("teleferico", "TELEFÉRICO"), ("torre", "TORRE DE VIGILANCIA")):
         wood_sign(n, t)
-    for n, t in (("estacion", "ESTACIÓN"), ("comedor", "COMEDOR"), ("cabanas", "CABAÑAS"), ("lago", "LAGO"), ("antena", "ANTENA"),
+    for n, t in (("estacion", "ESTACIÓN"), ("comedor", "COMEDOR"), ("cabanas", "CABAÑAS"), ("cabanas_oeste", "CABAÑAS 4-8"), ("lago", "LAGO"), ("antena", "ANTENA"),
                  ("garaje", "GARAJE"), ("calderas", "CALDERAS"), ("bunker", "BÚNKER"), ("teleferico", "TELEFÉRICO"), ("salida", "CARRETERA"), ("torre", "TORRE")):
         wood_sign(n + "_i", t, -1)
         wood_sign(n + "_d", t, 1)

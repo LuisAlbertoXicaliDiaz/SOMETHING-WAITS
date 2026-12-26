@@ -62,5 +62,28 @@ namespace SomethingWaits.Tests.EditMode.World
             f.Escaped = true;
             Assert.AreEqual(MissionStage.Completed, MissionModel.Evaluate(f));
         }
+
+        [Test]
+        public void WithGeneratorsTheSamplesAreNotEnough()
+        {
+            var f = new MissionFacts { SpecimensRequired = 6, SpecimensFound = 6, Started = true, RequiredGenerators = 3 };
+            Assert.AreEqual(MissionStage.ActivateGenerators, MissionModel.Evaluate(f));
+            f.ActiveGeneratorsRunning = 2;
+            Assert.AreEqual(MissionStage.ActivateGenerators, MissionModel.Evaluate(f));
+            f.Escaped = f.ExtractionActivated = true;
+            Assert.AreNotEqual(MissionStage.Completed, MissionModel.Evaluate(f), "Nadie se va sin corriente");
+            f.Escaped = f.ExtractionActivated = false;
+            f.ActiveGeneratorsRunning = 3;
+            Assert.AreEqual(MissionStage.ActivateExtraction, MissionModel.Evaluate(f));
+            f.SpecimensFound = 5;
+            Assert.AreEqual(MissionStage.CollectSpecimens, MissionModel.Evaluate(f), "Y las muestras siguen siendo lo primero");
+        }
+
+        [Test]
+        public void TheObjectiveNamesTheGeneratorsLeft()
+        {
+            Assert.AreEqual("Enciende los generadores (1/3) · faltan el del garaje y el del comedor. Hacen ruido", MissionModel.DescribeOutdoorGenerators(1, 3, new[] { "el del garaje", "el del comedor" }));
+            Assert.AreEqual("Enciende los generadores (2/3) · falta el de la antena. Hacen ruido", MissionModel.DescribeOutdoorGenerators(2, 3, new[] { "el de la antena" }));
+        }
     }
 }

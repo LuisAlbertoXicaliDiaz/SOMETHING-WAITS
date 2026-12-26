@@ -1,3 +1,4 @@
+using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -15,6 +16,7 @@ namespace SomethingWaits.Players
         private const float BeamLength = 7f;
         private const float BeamHalfAngle = 17f;
         private const int Segments = 32;
+        private const float FilmHalo = 0.38f, FilmGlare = 0.7f;
 
         private static readonly int Strength = Shader.PropertyToID("_Strength");
         private static Mesh beamMesh;
@@ -28,13 +30,15 @@ namespace SomethingWaits.Players
 
         private PlayerFlashlight flashlight;
         private Renderer beamRenderer;
+        private Vector3 haloSize;
         private MaterialPropertyBlock block;
 
         private void Awake()
         {
             flashlight = GetComponent<PlayerFlashlight>();
             block = new MaterialPropertyBlock();
-            if (beamMesh == null) beamMesh = BuildBeam();
+            haloSize = halo.transform.localScale;
+            if (beamMesh == null) beamMesh = BuildBeam(BeamLength, BeamHalfAngle, 0.05f);
             beam.sharedMesh = beamMesh;
             beamRenderer = beam.GetComponent<Renderer>();
             Show(false, false);
@@ -42,7 +46,7 @@ namespace SomethingWaits.Players
 
         private void LateUpdate()
         {
-            bool visible = IsSpawned && !IsOwner && flashlight.IsEquipped;
+            bool visible = IsSpawned && (!IsOwner || IntroCamera.IsActive) && flashlight.IsEquipped; // en la cinemática, también la propia
             bool lit = visible && flashlight.Beam.enabled;
             Show(visible, lit);
             if (!lit) return;
@@ -67,7 +71,11 @@ namespace SomethingWaits.Players
             float facing = Mathf.Clamp01(Vector3.Dot(flashlight.Beam.transform.forward, toCamera.normalized));
             // De frente, la cámara queda dentro del haz: se apaga para no velar la pantalla; manda el halo.
             SetStrength(beamRenderer, beamStrength * power * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.8f, 0.96f, facing))));
-            SetStrength(halo, haloStrength * power * Mathf.Lerp(0.12f, 1f, facing * facing));
+            float glare = haloStrength * power * Mathf.Lerp(0.12f, 1f, facing * facing);
+            // En la cinemática la cámara está a tres metros y de frente: el halo entero taparía a quien la lleva.
+            bool film = IntroCamera.IsActive;
+            halo.transform.localScale = haloSize * (film ? FilmHalo : 1f);
+            SetStrength(halo, film ? Mathf.Min(glare, FilmGlare) : glare);
         }
 
         private void Show(bool visible, bool lit)
@@ -84,16 +92,16 @@ namespace SomethingWaits.Players
 
         private Camera LocalCamera()
         {
+            if (IntroCamera.IsActive) return IntroCamera.ActiveCamera;
             var local = NetworkManager.LocalClient?.PlayerObject;
             return local != null && local.TryGetComponent(out PlayerCameraRig rig) ? rig.PlayerCamera : null;
         }
 
         /// <summary>Cono abierto a lo largo de +Z; uv.y va de 0 (lente) a 1 (final).</summary>
-        private static Mesh BuildBeam()
+        public static Mesh BuildBeam(float beamLength, float halfAngle, float startRadius)
         {
-            const float startRadius = 0.05f;
-            float endRadius = startRadius + BeamLength * Mathf.Tan(BeamHalfAngle * Mathf.Deg2Rad);
-            float slope = (endRadius - startRadius) / BeamLength;
+            float endRadius = startRadius + beamLength * Mathf.Tan(halfAngle * Mathf.Deg2Rad);
+            float slope = (endRadius - startRadius) / beamLength;
             var vertices = new Vector3[(Segments + 1) * 2];
             var normals = new Vector3[vertices.Length];
             var uvs = new Vector2[vertices.Length];
@@ -104,7 +112,7 @@ namespace SomethingWaits.Players
                 var radial = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
                 int v = i * 2;
                 vertices[v] = radial * startRadius;
-                vertices[v + 1] = radial * endRadius + Vector3.forward * BeamLength;
+                vertices[v + 1] = radial * endRadius + Vector3.forward * beamLength;
                 normals[v] = normals[v + 1] = (radial - Vector3.forward * slope).normalized;
                 uvs[v] = new Vector2(u, 0f);
                 uvs[v + 1] = new Vector2(u, 1f);

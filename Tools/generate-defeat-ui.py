@@ -1,4 +1,4 @@
-"""Expediente del equipo (sala previa y pantalla de derrota): hoja limpia y manchada, fotos de ficha y sellos.
+"""Expediente del equipo (sala previa y pantallas de derrota y de salida): hoja limpia y manchada, fotos de ficha y sellos.
 
 Uso: python Tools/generate-defeat-ui.py [carpeta de salida]. Mismo resultado siempre (semillas fijas).
 """
@@ -76,7 +76,7 @@ def photos():
         Image.fromarray((rgb * 255).round().astype(np.uint8), "RGB").save(OUT / path.name.replace("Retrato_", "ficha_").lower(), optimize=True)
 
 
-def stamp(name, text, ink, w=640, h=200):
+def stamp(name, text, ink, w=640, h=200, least=0.0):
     mask = Image.new("L", (w, h), 0)
     d = ImageDraw.Draw(mask)
     d.rectangle([12, 12, w - 13, h - 13], outline=255, width=12)
@@ -89,7 +89,7 @@ def stamp(name, text, ink, w=640, h=200):
     d.text((w / 2, h / 2 - 2), text, font=font, fill=255, anchor="mm", stroke_width=2, stroke_fill=255)
     a = np.asarray(mask).astype(np.float32) / 255
     worn = step(0.20, 0.40, cloud(w, h, 60, 31)) * (0.55 + 0.45 * step(0.25, 0.6, cloud(w, h, 8, 32, 3)))
-    a *= worn
+    a *= np.maximum(worn, least)
     rgb = np.broadcast_to(np.array(ink), (h, w, 3))
     Image.fromarray((np.dstack([rgb, a]) * 255).round().astype(np.uint8), "RGBA").save(OUT / name, optimize=True)
 
@@ -98,6 +98,7 @@ sheet("hoja.png", True)
 sheet("hoja_limpia.png", False)
 photos()
 stamp("sello.png", "NO REGRESÓ", (0.60, 0.045, 0.035))
+stamp("sello_regreso.png", "REGRESÓ", (0.24, 0.64, 0.40), w=560, least=0.62)  # más clara y entera: el verde se pierde sobre las fotos
 stamp("sello_listo.png", "LISTO", (0.30, 0.52, 0.92), w=440)
 
 

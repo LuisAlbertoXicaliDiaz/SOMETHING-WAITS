@@ -13,7 +13,9 @@ namespace SomethingWaits.World
     }
 
     /// <summary>
-    /// Ascensor de extracción. Lo ordena la misión en el host; cada equipo anima las puertas a partir del estado.
+    /// La salida. En el laboratorio, un ascensor. En el bosque (usuario, 2026-12-26: «que no sea escapar en un ascensor»), la camioneta en la que
+    /// llegó el equipo: con las mismas fases, en vez de llegar una cabina se levanta la barrera de la carretera, y «dentro» es estar junto a ella.
+    /// Lo ordena la misión en el host; cada equipo anima las puertas o la barrera a partir del estado.
     /// El host comprueba quién está dentro comparando la posición de cada jugador con el volumen de la cabina.
     /// </summary>
     public sealed class NetworkElevator : NetworkBehaviour
@@ -31,17 +33,24 @@ namespace SomethingWaits.World
         [Header("Aviso de huida (propuesta 001 §7.3)")]
         [SerializeField] private Light[] beacons = System.Array.Empty<Light>();
         [SerializeField] private AudioSource siren;
+        [Header("Salida por carretera (bosque)")]
+        [Tooltip("Pluma de la barrera, con el origen en su eje. Si la hay, no hay puertas: se levanta mientras «llega».")]
+        [SerializeField] private Transform barrier;
+        [SerializeField, Range(0f, 90f)] private float barrierAngle = 80f;
 
         private readonly NetworkVariable<ElevatorState> state = new(ElevatorState.Away, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         /// <summary>Hora del servidor a la que acaba la fase en curso (llegada o cierre de puertas): para la cuenta atrás de todos.</summary>
         private readonly NetworkVariable<double> phaseEndsAt = new(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private Vector3 leftClosed, rightClosed;
+        private Quaternion barrierRest;
         private float openness;
         private float phaseEnds;
         private float nextArrivalNoise;
 
         public ElevatorState State => state.Value;
+        /// <summary>Se sale por la carretera, no en una cabina.</summary>
+        public bool ByRoad => barrier != null;
         public Bounds Cabin => cabin;
         public float ArrivalSeconds => arrivalSeconds;
         public float DoorSeconds => doorSeconds;
@@ -61,15 +70,16 @@ namespace SomethingWaits.World
 
         private void Awake()
         {
-            leftClosed = leftLeaf.localPosition;
-            rightClosed = rightLeaf.localPosition;
+            if (leftLeaf != null) leftClosed = leftLeaf.localPosition;
+            if (rightLeaf != null) rightClosed = rightLeaf.localPosition;
+            if (barrier != null) barrierRest = barrier.localRotation;
             if (beacons.Length > 0 && beacons[0] != null) beaconFull = beacons[0].intensity;
         }
 
         public override void OnNetworkSpawn()
         {
             state.OnValueChanged += OnStateChanged;
-            openness = state.Value == ElevatorState.Open ? 1f : 0f;
+            openness = Openness;
             ApplyDoors();
         }
 
@@ -78,7 +88,13 @@ namespace SomethingWaits.World
         private void OnStateChanged(ElevatorState previous, ElevatorState current)
         {
             if (audioSource == null) return;
-            var clip = current switch
+            var clip = ByRoad ? current switch
+            {
+                ElevatorState.Arriving => ProceduralSounds.Thunk,
+                ElevatorState.Open when previous == ElevatorState.Arriving => ProceduralSounds.MetalPanelHit,
+                ElevatorState.Closing => SoundFiles.Get("camioneta_intento"),
+                _ => null,
+            } : current switch
             {
                 ElevatorState.Arriving => ProceduralSounds.ElevatorRumble,
                 ElevatorState.Open => ProceduralSounds.ElevatorBell,
@@ -87,12 +103,18 @@ namespace SomethingWaits.World
                 _ => null,
             };
             if (clip != null) audioSource.PlayOneShot(clip);
-            string subtitle = current switch
+            string subtitle = ByRoad ? current switch
             {
-                ElevatorState.Arriving => MatchMaps.InForest ? "Teleférico en marcha" : "Ascensor en marcha",
-                ElevatorState.Open => $"Campana del {MatchMaps.Exit}",
-                ElevatorState.Closing => $"Puertas del {MatchMaps.Exit}",
-                ElevatorState.Departed => MatchMaps.InForest ? "Teleférico en marcha" : "Ascensor en marcha",
+                ElevatorState.Arriving => "Timbre de la barrera",
+                ElevatorState.Open when previous == ElevatorState.Arriving => "Barrera levantada",
+                ElevatorState.Closing => "La camioneta no termina de arrancar",
+                _ => null,
+            } : current switch
+            {
+                ElevatorState.Arriving => "Ascensor en marcha",
+                ElevatorState.Open => "Campana del ascensor",
+                ElevatorState.Closing => "Puertas del ascensor",
+                ElevatorState.Departed => "Ascensor en marcha",
                 _ => null,
             };
             if (subtitle != null) SoundSubtitles.ReportSpatial(subtitle, transform.position, audioSource != null ? audioSource.maxDistance : 28f);
@@ -150,11 +172,17 @@ namespace SomethingWaits.World
             }
 
             UpdateAlarm();
-            float target = state.Value == ElevatorState.Open ? 1f : 0f;
+            float target = Openness;
             if (Mathf.Approximately(openness, target)) return;
             openness = Mathf.MoveTowards(openness, target, Time.deltaTime / doorSeconds);
             ApplyDoors();
         }
+
+        /// <summary>Cuánto deberían estar abiertas las puertas, o levantada la barrera, que sube despacio mientras suena el timbre.</summary>
+        private float Openness => !ByRoad ? state.Value == ElevatorState.Open ? 1f : 0f
+            : state.Value == ElevatorState.Away ? 0f
+            : state.Value == ElevatorState.Arriving ? Mathf.InverseLerp(arrivalSeconds * 0.8f, 0f, SecondsLeft)
+            : 1f;
 
         /// <summary>Solo presentación, en todos los equipos. El ruido que oyen las criaturas es el de la maquinaria, aparte.</summary>
         private void UpdateAlarm()
@@ -166,7 +194,7 @@ namespace SomethingWaits.World
                 if (!coming) siren.Stop();
                 else
                 {
-                    siren.clip = ProceduralSounds.Siren;
+                    siren.clip = ByRoad ? SoundFiles.Get("barrera_timbre") : ProceduralSounds.Siren;
                     siren.Play();
                 }
             }
@@ -180,7 +208,9 @@ namespace SomethingWaits.World
 
         private void ApplyDoors()
         {
+            if (barrier != null) barrier.localRotation = barrierRest * Quaternion.Euler(0f, 0f, -barrierAngle * Mathf.SmoothStep(0f, 1f, openness));
             float offset = Mathf.SmoothStep(0f, slideDistance, openness);
+            if (leftLeaf == null || rightLeaf == null) return;
             leftLeaf.localPosition = leftClosed + Vector3.left * offset;
             rightLeaf.localPosition = rightClosed + Vector3.right * offset;
         }

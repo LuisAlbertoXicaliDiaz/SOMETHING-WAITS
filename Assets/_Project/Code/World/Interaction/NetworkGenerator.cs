@@ -31,6 +31,14 @@ namespace SomethingWaits.World
         [SerializeField] private MissionAccessFlags requiredAccess = MissionAccessFlags.None;
         [SerializeField] private Renderer indicatorRenderer;
         [SerializeField] private Light statusLight;
+        [Header("Ruidoso (bosque)")]
+        [Tooltip("Segundos, ya en marcha, en que sigue atrayendo criaturas; luego se asienta. 0 = solo el ruido de arrancarlo.")]
+        [SerializeField, Min(0f)] private float noiseSeconds;
+        [SerializeField, Min(0.5f)] private float noiseInterval = 5f;
+        [Tooltip("Lo que dice mientras no se puede arrancar. Vacío = el del laboratorio, que pide el fusible.")]
+        [SerializeField] private string waitingPrompt = "";
+        [Tooltip("Sonidos propios (Resources/Audio). Vacíos = los de siempre.")]
+        [SerializeField] private string startClip = "", humClip = "";
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
@@ -55,6 +63,8 @@ namespace SomethingWaits.World
         private bool pendingExternalFuse, pendingForcePowered;
         private MaterialPropertyBlock indicatorBlock;
         private float runningAt;
+        private float noisyUntil, nextNoise, noiseScale = 1f; // solo host
+        private float shownRunningAt = float.NegativeInfinity;
         private bool fuseJustInstalled;
         private ILockPromptProvider fusePrompt;
 
@@ -62,6 +72,9 @@ namespace SomethingWaits.World
         public GeneratorState State => state.Value;
         public bool IsPowered => IsCandidateActive && state.Value == GeneratorState.Running;
         public float StartupSeconds => startupSeconds;
+        public float NoiseSeconds => noiseSeconds;
+        /// <summary>En este equipo: arrancando o recién arrancado, cuando más se le oye.</summary>
+        public bool IsLoud => IsSpawned && IsCandidateActive && (state.Value == GeneratorState.Starting || (state.Value == GeneratorState.Running && Time.time - shownRunningAt < noiseSeconds));
         public bool HasFuse => !requiresFuse || fuseInstalled.Value || pendingExternalFuse;
         public int FusesPlaced => fusesPlaced.Value;
         public int FusesRequired => Mathf.Max(1, fusesRequired.Value);
@@ -325,11 +338,12 @@ namespace SomethingWaits.World
         {
             if (current == GeneratorState.Starting)
             {
-                PlaySound(ProceduralSounds.GeneratorStart);
+                PlaySound(startClip.Length > 0 ? SoundFiles.Get(startClip) : ProceduralSounds.GeneratorStart);
                 SoundSubtitles.ReportSpatial("Generador arrancando", transform.position, audioSource != null ? audioSource.maxDistance : 24f);
             }
             else if (current == GeneratorState.Running)
             {
+                shownRunningAt = Time.time;
                 SoundSubtitles.ReportSpatial("Generador en marcha", transform.position, audioSource != null ? audioSource.maxDistance : 24f);
             }
             else if (current == GeneratorState.Off) PlaySound(ProceduralSounds.Thunk);
@@ -343,7 +357,7 @@ namespace SomethingWaits.World
             if (humSource == null) return;
             if (candidateActive.Value && state.Value == GeneratorState.Running)
             {
-                if (humSource.clip == null) humSource.clip = ProceduralSounds.GeneratorHum;
+                if (humSource.clip == null) humSource.clip = humClip.Length > 0 ? SoundFiles.Get(humClip) : ProceduralSounds.GeneratorHum;
                 humSource.loop = true;
                 if (!humSource.isPlaying) humSource.Play();
             }
@@ -352,8 +366,11 @@ namespace SomethingWaits.World
 
         private void Update()
         {
-            if (IsServer && candidateActive.Value && state.Value == GeneratorState.Starting && Time.time >= runningAt)
-                state.Value = GeneratorState.Running;
+            if (!IsSpawned || !IsServer || !candidateActive.Value || state.Value == GeneratorState.Off) return;
+            if (state.Value == GeneratorState.Starting && Time.time >= runningAt) state.Value = GeneratorState.Running;
+            if (Time.time >= noisyUntil || Time.time < nextNoise) return;
+            nextNoise = Time.time + noiseInterval;
+            StimulusService.TryEmit(StimulusType.Machinery, transform.position, Stimulus.NoSource, noiseScale);
         }
 
         public override string GetPrompt()
@@ -368,7 +385,7 @@ namespace SomethingWaits.World
 
             return state.Value switch
             {
-                GeneratorState.Off => HasFuse ? "Encender generador" : TakesFuse ? FusePrompt : WaitingPrompt,
+                GeneratorState.Off => HasFuse ? "Encender generador" : TakesFuse ? FusePrompt : waitingPrompt.Length > 0 ? waitingPrompt : WaitingPrompt,
                 GeneratorState.Starting => "Arrancando...",
                 _ => canTurnOff ? "Apagar generador" : "Generador en marcha",
             };
@@ -381,7 +398,7 @@ namespace SomethingWaits.World
 
         protected override InteractionResult ServerCanInteract(ulong clientId) =>
             !candidateActive.Value ? InteractionResult.NotAllowed
-            : !HasFuse ? (partialFuseJustPlaced ? InteractionResult.Ok : InteractionResult.MissingFuse)
+            : !HasFuse ? (partialFuseJustPlaced ? InteractionResult.Ok : waitingPrompt.Length > 0 ? InteractionResult.NoPower : InteractionResult.MissingFuse)
             : fuseHubMode.Value && !fuseJustInstalled ? InteractionResult.Busy
             : state.Value == GeneratorState.Starting || (state.Value == GeneratorState.Running && !canTurnOff) ? InteractionResult.Busy
             : InteractionResult.Ok;
@@ -401,6 +418,9 @@ namespace SomethingWaits.World
                 runningAt = Time.time + seconds;
                 state.Value = seconds <= 0f ? GeneratorState.Running : GeneratorState.Starting;
                 StimulusService.TryEmit(StimulusType.Machinery, transform.position, clientId, traits.GeneratorNoise);
+                noiseScale = traits.GeneratorNoise;
+                noisyUntil = noiseSeconds > 0f ? runningAt + noiseSeconds : 0f;
+                nextNoise = Time.time + noiseInterval;
             }
             else
             {

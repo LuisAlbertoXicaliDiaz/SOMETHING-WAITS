@@ -713,10 +713,17 @@ def screens():
         d.polygon([(256, 120), (330, 200), (182, 200)], fill=c)
         centered(d, (0, 220, 511, 300), "LLAMAR ASCENSOR", mono(40), c)
 
+    def barrier(d, c):
+        centered(d, (0, 14, 511, 100), "CARRETERA", mono(60), c)
+        d.rectangle((96, 150, 132, 214), fill=c)
+        d.line((114, 158, 420, 112), fill=c, width=12)
+        centered(d, (0, 226, 511, 304), "ABRIR BARRERA", mono(44), c)
+
     screen("wave", wave, (90, 235, 150))
     screen("log", log, (240, 170, 70))
     screen("access", access, (90, 190, 240))
     screen("lift", lift, (240, 110, 80))
+    screen("barrier", barrier, (240, 150, 60))
 
 
 def icons():

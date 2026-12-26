@@ -396,7 +396,7 @@ namespace SomethingWaits.World
                 PixelFont.DrawText(displayPixels, W, H, "FILTRO BIOLOGICO", 12, H - 10, 1, fg);
                 PixelFont.DrawText(displayPixels, W, H, "EN ESPERA", 12, 82, 2, fg);
                 PixelFont.DrawText(displayPixels, W, H, "INSERTE VIAL DE MUESTRA", 12, 46, 1, dim);
-                PixelFont.DrawText(displayPixels, W, H, MatchMaps.InForest ? "TELEFERICO BLOQUEADO" : "ASCENSOR BLOQUEADO", 12, 26, 1, fg);
+                PixelFont.DrawText(displayPixels, W, H, "ASCENSOR BLOQUEADO", 12, 26, 1, fg);
             }
             else if (cur == ScannerState.Analyzing)
             {

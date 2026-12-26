@@ -39,6 +39,7 @@ namespace SomethingWaits.UI
             : item.Kind == ItemKind.Flare ? (flareLit ? "Lanzar" : "Encender")
             : item.Kind == ItemKind.Syringe ? "Reanimar compañero"
             : item.Kind == ItemKind.DoorWedge ? "Colocar cuña"
+            : item.Kind == ItemKind.VideoTape ? null // en la mano no se usa: se mete en el televisor
             : item.EffectiveRole == MissionItemRole.CodeNote ? (reading ? "Dejar de leer" : "Leer") : "Usar";
 
         public static void Draw(PlayerInventory inventory, bool playing)
@@ -124,11 +125,11 @@ namespace SomethingWaits.UI
             var name = HudSkin.Label(17f, HudGauge.Of(Color.Lerp(HudSkin.Accent, HudSkin.Text, fresh), alpha), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold);
             string use = UseLabel(item, inventory.IsHoldingLitFlare, PlayerInventory.ReadingCodeNote);
             float title = HudSkin.MeasureWidth(item.DisplayName, name), aim = item.CanAim ? InputPromptIcons.MeasureHint(key, "Apuntar", 14f) + gap : 0f;
-            float x = (Screen.width - title - gap - aim - InputPromptIcons.MeasureHint(key, use, 14f) - gap - InputPromptIcons.MeasureHint(key, "Soltar", 14f)) * 0.5f;
+            float x = (Screen.width - title - gap - aim - (use == null ? 0f : InputPromptIcons.MeasureHint(key, use, 14f) + gap) - InputPromptIcons.MeasureHint(key, "Soltar", 14f)) * 0.5f;
             HudSkin.Shadowed(new Rect(x, row - key * 0.5f, title + 4f, key), item.DisplayName, name);
             x += title + gap;
             if (item.CanAim) x += InputPromptIcons.DrawHint(x, row, key, "Aim", "Apuntar", text, dim, 14f) + gap;
-            x += InputPromptIcons.DrawHint(x, row, key, "UseSelected", use, text, dim, 14f) + gap;
+            if (use != null) x += InputPromptIcons.DrawHint(x, row, key, "UseSelected", use, text, dim, 14f) + gap;
             InputPromptIcons.DrawHint(x, row, key, "Drop", "Soltar", text, dim, 14f);
         }
     }

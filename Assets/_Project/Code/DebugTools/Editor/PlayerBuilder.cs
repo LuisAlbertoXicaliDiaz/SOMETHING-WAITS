@@ -13,11 +13,28 @@ namespace SomethingWaits.DebugTools.Editor
         public const string Output = "Builds/Windows/SomethingWaits.exe", TestOutput = "Builds/Pruebas/SomethingWaits.exe";
 
         [MenuItem("SOMETHING WAITS/Compilar juego para Windows", priority = 20)]
-        public static void BuildWindows() => Build(Output, BuildOptions.None);
+        public static void BuildWindows() => WhenStopped(() => Build(Output, BuildOptions.None));
 
         /// <summary>Con las ayudas de desarrollo (F4, jugador automático) y el aviso «Development Build» en la esquina. No es para repartir.</summary>
         [MenuItem("SOMETHING WAITS/Compilar versión de pruebas (con F4)", priority = 21)]
-        public static void BuildWindowsTest() => Build(TestOutput, BuildOptions.Development);
+        public static void BuildWindowsTest() => WhenStopped(() => Build(TestOutput, BuildOptions.Development));
+
+        /// <summary>
+        /// Compilar con el Play en marcha lo cierra sin avisar a los paquetes, y el siguiente Play no puede crear partida
+        /// («Allowed types is not equal…»): se para antes, y se compila cuando ya ha terminado de salir.
+        /// </summary>
+        internal static void WhenStopped(System.Action build)
+        {
+            if (!EditorApplication.isPlaying) { build(); return; }
+            void Stopped(PlayModeStateChange change)
+            {
+                if (change != PlayModeStateChange.EnteredEditMode) return;
+                EditorApplication.playModeStateChanged -= Stopped;
+                EditorApplication.delayCall += () => build();
+            }
+            EditorApplication.playModeStateChanged += Stopped;
+            EditorApplication.ExitPlaymode();
+        }
 
         private static void Build(string output, BuildOptions options)
         {

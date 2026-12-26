@@ -24,7 +24,7 @@ namespace SomethingWaits.DebugTools.Editor
         public static Material ToyIris, ToyVein, ToyGum, ToyLip, ToyThroat, ToyBald, ToyStitch;
         public static Material TubeOn, TubeOff, GlowRed, GlowGreen, GlowAmber, GlowCyan, GlowMoon, GlowBlue;
 
-        public static Material CreatureSkin, CreatureMouth, CreatureClaw, CreatureEye, Water, Rain;
+        public static Material CreatureSkin, CreatureMouth, CreatureClaw, CreatureEye, Water, Rain, WetGround;
         public static Material CreatureTooth, CorpseSkin, Flesh, Sheet, BodyBag;
         public static Material ObserverSkin, ObserverFlesh, ObserverEye, ObserverTooth, ObserverNail;
         public static Material GuestSkin, GuestGown, GuestHair, GuestEye, GuestPupil, GuestTooth, GuestLip, GuestBruise, GuestThroat, GuestFace, GuestRobe, GuestHand, GuestNail, GuestStrand;
@@ -233,6 +233,12 @@ namespace SomethingWaits.DebugTools.Editor
             Spark.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             Spark.renderQueue = (int)RenderQueue.Transparent;
             EditorUtility.SetDirty(Spark);
+            // Hormigón empapado: más oscuro y liso, para que las luces se alarguen en el suelo.
+            WetGround = Lit("SueloMojado", "concrete_floor", new Color(0.52f, 0.55f, 0.60f), 3f);
+            WetGround.SetTexture("_MetallicGlossMap", null);
+            WetGround.DisableKeyword("_METALLICSPECGLOSSMAP");
+            WetGround.SetFloat("_Smoothness", 0.84f);
+            WetGround.SetFloat("_BumpScale", 0.55f);
             Water = Transparent("Water", new Color(0.10f, 0.20f, 0.18f, 0.55f));
             Rain = Transparent("Rain", new Color(0.82f, 0.88f, 0.96f, 0.5f));
 
@@ -333,9 +339,12 @@ namespace SomethingWaits.DebugTools.Editor
         }
 
         /// <summary>Material URP Lit de follaje con recorte por alfa y doble cara (venas con mapa normal).</summary>
-        private static Material Foliage(string name, string colorTex, string normalTex, string maskTex, Color tint, float smoothness)
+        private static Material Foliage(string name, string colorTex, string normalTex, string maskTex, Color tint, float smoothness, float sway = 0f, int rows = 1)
         {
             var mat = Asset(name, "Universal Render Pipeline/Lit");
+            // Con viento, el mismo Lit con las ramas movidas (ForestWind.hlsl); los dos campos sobrantes de Lit llevan las filas del atlas y el vaivén.
+            mat.shader = Shader.Find(sway > 0f ? "SOMETHING WAITS/Forest Foliage" : "Universal Render Pipeline/Lit");
+            if (sway > 0f) { mat.SetFloat("_ClearCoatMask", rows); mat.SetFloat("_ClearCoatSmoothness", sway); }
             mat.SetColor("_BaseColor", tint);
             mat.SetTexture("_BaseMap", Texture(colorTex));
             mat.SetTextureScale("_BaseMap", Vector2.one);
@@ -434,6 +443,10 @@ namespace SomethingWaits.DebugTools.Editor
                 mat.EnableKeyword("_NORMALMAP");
             }
             mat.SetFloat("_SpecularHighlights", 1f);
+            // Sin esto el brillo sale también donde la mancha es transparente, y con la linterna se ve un rectángulo claro en la pared.
+            mat.SetFloat("_BlendModePreserveSpecular", 0f);
+            mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
             mat.renderQueue = (int)RenderQueue.Transparent - 50;
             return mat;
         }

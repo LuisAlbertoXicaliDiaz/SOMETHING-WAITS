@@ -41,10 +41,10 @@ namespace SomethingWaits.DebugTools.Editor
             MossRoof = Lit("MossRoof", "forest_moss", Color.white, 2.2f);
             Canvas = Lit("Canvas", "fabric", new Color(0.36f, 0.38f, 0.27f), 0.8f);
 
-            Pine = Foliage("Pine", "f_pine_color", "f_pine_normal", "f_pine_mask", Color.white, 0.9f);
-            PineYoung = Foliage("PineYoung", "f_pine_color", "f_pine_normal", "f_pine_mask", new Color(1.12f, 1.14f, 1.06f), 0.9f);
-            ForestFern = Foliage("ForestFern", "f_fern_color", "f_fern_normal", "f_fern_mask", Color.white, 0.8f);
-            Grass = Foliage("GrassTuft", "f_grass_color", "f_grass_normal", "f_grass_mask", new Color(0.80f, 0.80f, 0.78f), 0.8f);
+            Pine = Foliage("Pine", "f_pine_color", "f_pine_normal", "f_pine_mask", Color.white, 0.9f, sway: 0.17f, rows: 2);
+            PineYoung = Foliage("PineYoung", "f_pine_color", "f_pine_normal", "f_pine_mask", new Color(1.12f, 1.14f, 1.06f), 0.9f, sway: 0.10f, rows: 2);
+            ForestFern = Foliage("ForestFern", "f_fern_color", "f_fern_normal", "f_fern_mask", Color.white, 0.8f, sway: 0.07f);
+            Grass = Foliage("GrassTuft", "f_grass_color", "f_grass_normal", "f_grass_mask", new Color(0.80f, 0.80f, 0.78f), 0.8f, sway: 0.08f);
             ChainLink = Foliage("ChainLink", "fence_chain_color", "fence_chain_normal", "fence_chain_mask", Color.white, 1f);
             ChainLink.SetTextureScale("_BaseMap", Vector2.one / 0.8f);
             ChainLink.SetFloat("_Cutoff", 0.3f);

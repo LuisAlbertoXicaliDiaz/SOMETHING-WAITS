@@ -58,6 +58,7 @@ namespace SomethingWaits.DebugTools.Editor
         private static ItemDefinition blueKeyItem, greenKeyItem, yellowKeyItem, boltCutterItem, vialItem, crankItem, codeNoteItem;
         // Encargo 011 Fase 2 (usuario, 2026-12-22): bengala, jeringa de adrenalina y cuña para puertas.
         private static ItemDefinition flareItem, syringeItem, doorWedgeItem;
+        private static ItemDefinition welcomeTapeItem, escapeTapeItem;
 
         [MenuItem("SOMETHING WAITS/Prototipo/Regenerar assets")]
         public static void BuildAll()
@@ -134,6 +135,9 @@ namespace SomethingWaits.DebugTools.Editor
             flareItem = WriteItem("Item_Bengala", "Bengala de emergencia", ItemKind.Flare, new Color(0.88f, 0.16f, 0.14f), new Vector3(0.05f, 0.30f, 0.05f), MissionItemRole.None);
             syringeItem = WriteItem("Item_Jeringa", "Jeringa de adrenalina", ItemKind.Syringe, new Color(0.20f, 0.85f, 0.45f), new Vector3(0.04f, 0.18f, 0.04f), MissionItemRole.None);
             doorWedgeItem = WriteItem("Item_Cuna", "Cuña para puertas", ItemKind.DoorWedge, new Color(0.86f, 0.34f, 0.12f), new Vector3(0.08f, 0.05f, 0.17f), MissionItemRole.None);
+            // Cintas del bosque (usuario, 2026-12-26).
+            welcomeTapeItem = WriteItem("Item_CintaBienvenida", "Cinta VHS «Bienvenida»", ItemKind.VideoTape, new Color(0.10f, 0.10f, 0.11f), new Vector3(0.19f, 0.03f, 0.10f), MissionItemRole.None);
+            escapeTapeItem = WriteItem("Item_CintaCierre", "Cinta VHS «Noche del cierre»", ItemKind.VideoTape, new Color(0.10f, 0.10f, 0.11f), new Vector3(0.19f, 0.03f, 0.10f), MissionItemRole.None);
 
             var cat = AssetDatabase.LoadAssetAtPath<ItemCatalog>(CatalogPath);
             if (cat == null)
@@ -147,6 +151,7 @@ namespace SomethingWaits.DebugTools.Editor
                 screwdriverItem, crowbarItem, blackKeyItem, credentialItem, dartGunItem, decoyItem,
                 blueKeyItem, greenKeyItem, yellowKeyItem, boltCutterItem, vialItem, crankItem, codeNoteItem,
                 flareItem, syringeItem, doorWedgeItem,
+                welcomeTapeItem, escapeTapeItem,
             });
             cat.AssignIds();
             EditorUtility.SetDirty(cat);

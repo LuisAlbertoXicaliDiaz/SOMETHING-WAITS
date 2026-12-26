@@ -16,8 +16,8 @@ using R = SomethingWaits.World.MissionItemRole;
 namespace SomethingWaits.DebugTools.Editor
 {
     /// <summary>
-    /// Misión del bosque: juntar las seis muestras del 07, una por zona (SpecimenHunt). Con la sexta vuelve la corriente y se puede llamar
-    /// al teleférico. Las tarjetas y herramientas del laboratorio abren aquí las salas cerradas, donde puede estar alguna.
+    /// Misión del bosque: juntar las seis muestras del 07, una por zona (SpecimenHunt). Con las seis se encienden los generadores y, con ellos,
+    /// se abre la barrera de la carretera. Las tarjetas y herramientas del laboratorio abren aquí las salas cerradas, donde puede estar alguna.
     /// </summary>
     public static partial class PrototypeAssetBuilder
     {
@@ -51,7 +51,7 @@ namespace SomethingWaits.DebugTools.Editor
                 new ScatterZone("CamaraFria", -35.8f, -31.2f, -8.8f, -5.2f, requiredAccess: MissionAccessFlags.BlueKeycard, allowedRoles: t0),
                 new ScatterZone("AlmacenGaraje", 19.2f, 23.3f, -20.8f, -17.2f, requiredAccess: MissionAccessFlags.GreenKeycard, allowedRoles: t0),
                 new ScatterZone("Direccion", 4.2f, 12.8f, 3.6f, 9.8f, requiredAccess: MissionAccessFlags.FinalZone, allowedRoles: R.Fuse | R.Battery),
-            };
+            }.Concat(WestZones()).ToArray();
         }
 
         private static ContainerSpec[] ForestContainers() => new[]
@@ -100,10 +100,10 @@ namespace SomethingWaits.DebugTools.Editor
             new ContainerSpec("Mochila_Torre", Furniture.Backpack, LockBy.None, OutdoorZone, V(9.2f, 0f, -20.6f), 0f),
             new ContainerSpec("Tocon_Calderas", Furniture.Stump, LockBy.None, OutdoorZone, V(26.2f, 0f, -9.9f), 205f),
             new ContainerSpec("Colmena_Mantenimiento", Furniture.Beehive, LockBy.None, OutdoorZone, V(39.2f, 0f, -5.5f), -90f),
-        };
+        }.Concat(WestContainers()).ToArray();
 
         /// <summary>Dónde puede haber una muestra: zona (SpecimenHunt.Areas), si está bajo llave, y el sitio. Con altura, es ese punto exacto; sin ella, el apoyo libre más cercano.</summary>
-        private static readonly (int area, bool locked, string name, float x, float z, float? y)[] ForestSpecimens =
+        private static readonly (int area, bool locked, string name, float x, float z, float? y)[] ForestSpecimens = new (int area, bool locked, string name, float x, float z, float? y)[]
         {
             (0, false, "Laboratorio", -10.5f, -5.4f, null), (0, false, "Control", 8.5f, -5.1f, 0.775f), (0, false, "Archivo", 2.4f, 8.7f, null),
             (0, true, "Enfermeria", -9.7f, 9.3f, null), (0, true, "Direccion", 10.6f, 7.0f, null),
@@ -112,7 +112,7 @@ namespace SomethingWaits.DebugTools.Editor
             (3, false, "Muelle", -5.2f, 33.2f, 0f), (3, false, "Embarcadero", -7.7f, 20.1f, null), (3, false, "Merendero", 5.9f, 12.7f, 0.772f),
             (4, false, "Garaje", 26.9f, -28.4f, null), (4, false, "Calderas", 33.0f, -28.0f, null), (4, true, "AlmacenGaraje", 22.9f, -17.8f, null),
             (5, false, "Antena", 32.85f, 7.85f, 0.352f), (5, true, "Transmision", 29.3f, -2.1f, 0.775f), (5, true, "Bunker", 31.6f, 35.15f, 0.775f), (5, true, "Bunker_Sala", 35.4f, 33.2f, null),
-        };
+        }.Concat(WestSpecimens).ToArray();
 
         /// <summary>Como lo dice la antena cuando la línea está conectada.</summary>
         private static string PlaceName(string spot) => spot switch
@@ -129,6 +129,9 @@ namespace SomethingWaits.DebugTools.Editor
             "Cabana1" => "cabaña 1",
             "Cabana2" => "cabaña 2",
             "Cabana3" => "cabaña 3",
+            "Cabana4" => "cabaña 4",
+            "Cabana6" => "cabaña 6",
+            "Cabana7" => "cabaña 7",
             "CabanaGuarda" => "cabaña del guarda",
             "Muelle" => "punta del muelle",
             "Embarcadero" => "embarcadero",
@@ -226,10 +229,10 @@ namespace SomethingWaits.DebugTools.Editor
             (V(26.15f, 0f, 34.6f), Vector3.right), (V(33.15f, 0f, 27.2f), Vector3.right),
         };
 
-        private static readonly Vector3[] ForestSpawns =
+        private static readonly Vector3[] ForestSpawns = new Vector3[]
         {
             V(-28.5f, 0f, 11f), V(27f, 0f, 9.4f), V(-41f, 0f, -6f), V(26f, 0f, -11.8f), V(19.8f, 0f, 17.6f), V(-14.4f, 0f, 25f), V(-33f, 0f, -24.5f), V(35f, 0f, 18f),
-        };
+        }.Concat(WestSpawns).ToArray();
 
         private static Vector3[] ForestTerritory() => new[]
         {
@@ -244,7 +247,7 @@ namespace SomethingWaits.DebugTools.Editor
             V(22f, 0f, -24.4f), V(27.4f, 0f, -20.4f), V(33f, 0f, -21f), V(29f, 0f, 29.5f), V(37f, 0f, 29.5f), V(36.4f, 0f, 32.4f), V(28f, 0f, 1f),
             // La torre, al pie y arriba.
             TowerAt + V(0f, 0f, -5.2f), TowerAt + V(-4.15f, TowerDeck, -0.8f),
-        };
+        }.Concat(WestTerritory).ToArray();
 
         private static void BuildForestPuddles(Transform parent)
         {
@@ -264,20 +267,22 @@ namespace SomethingWaits.DebugTools.Editor
             BuildIncidentReport(missionGo);
             var introAudio = AddAudio(missionGo);
             introAudio.spatialBlend = 0f;
-            BuildIntroGlimpse(missionGo, missionGo.AddComponent<IntroCamera>(), forest: true);
+            var introCamera = missionGo.AddComponent<IntroCamera>();
+            BuildIntroGlimpse(missionGo, introCamera, forest: true);
+            BuildIntroHeadlights(missionGo.transform, introCamera);
             var intro = missionGo.AddComponent<IntroSequence>();
             SetRef(intro, "audioSource", introAudio);
             SetStrings(intro, "lines",
-                "Central a equipo: la carretera termina en la valla. Desde ahí, a pie.",
+                "Central: La carretera termina en la valla. Desde ahí, a pie.",
                 "En los mapas pone Estación Forestal 02. Olvídense de eso: es la Instalación 02.",
                 "Dejó de responder hace once días. La antena sigue encendida y nadie la alimenta.",
-                "Hay seis muestras del 07 repartidas por el bosque. Las queremos todas. Después, al teleférico.",
-                "No se salgan de los senderos. Y si oyen que alguien los llama... no contesten.");
+                "Hay seis muestras del 07 repartidas por el bosque. Las queremos todas. Después, enciendan los generadores.",
+                "Sin corriente la barrera no se levanta, y sin barrera no sale la camioneta. No se salgan de los senderos. Y si oyen que alguien los llama... no contesten.");
 
             var entry = BuildConsole("Consola_Entrada", V(5.75f, 0f, -36.6f), 90f, "screen_access", "Abrir la verja", "Verja abierta", null);
-            var extraction = BuildConsole("Consola_Extraccion", V(-18.0f, 0f, 37.45f), 0f, "screen_lift", "Llamar al teleférico", "Teleférico en camino", null);
-            SetString(extraction, "unpoweredPrompt", "Sin corriente: faltan muestras del 07");
-            var elevator = BuildElevator(V(-21f, 0f, 38f));
+            var extraction = BuildConsole("Consola_Extraccion", V(2.95f, 0f, -43.6f), 90f, "screen_barrier", "Abrir la barrera de la carretera", "Barrera abriéndose", null);
+            SetString(extraction, "unpoweredPrompt", "Sin corriente: faltan los generadores");
+            var elevator = BuildForestExit();
 
             // ---- Puertas ----
             var gate = SlidingDoor("Verja_Entrada", V(-1.88f, 0f, -34f), 0f, 3.76f, 2.45f, null, remote: true);
@@ -302,6 +307,11 @@ namespace SomethingWaits.DebugTools.Editor
             DoorX("Puerta_Cabana2", -36f, 16.5f);
             DoorX("Puerta_Cabana3", -23f, 17f);
             WithLock(DoorX("Puerta_CabanaGuarda", -37.4f, 30f, locked: true), crowbarItem, consume: false);
+            DoorZ("Puerta_Cabana4", -49f, -0.5f, open: 100f);
+            DoorX("Puerta_Cabana5", -62.7f, 6f);
+            DoorX("Puerta_Cabana6", -61f, 20f);
+            DoorX("Puerta_Cabana7", -53f, 29.5f);
+            DoorZ("Puerta_Cabana8", -55f, -18f, open: 100f);
             DoorX("Puerta_Embarcadero", -5.5f, 19.5f);
             WithKey(DoorX("Puerta_Transmision", 28f, 3.5f, locked: true));
             DoorX("Puerta_Garaje_Norte", 27f, -17f);
@@ -313,8 +323,8 @@ namespace SomethingWaits.DebugTools.Editor
             DoorX("Puerta_Bunker_Almacen", 29.6f, 28f);
             DoorX("Puerta_Bunker_Dormitorio", 29.6f, 31f);
             DoorX("Puerta_Bunker_Sala", 36.4f, 31f);
-            SlidingDoor("Puerta_Teleferico_Sur", V(-22f, 0f, 31f), 0f, 2f, 2.2f, mission, remote: false);
-            SlidingDoor("Puerta_Teleferico_Este", V(-16f, 0f, 33.7f), -90f, 1.6f, 2.2f, mission, remote: false);
+            SlidingDoor("Puerta_Teleferico_Sur", V(-22f, 0f, 31f), 0f, 2f, 2.2f, null, remote: false);
+            SlidingDoor("Puerta_Teleferico_Este", V(-16f, 0f, 33.7f), -90f, 1.6f, 2.2f, null, remote: false);
 
             var returning = GameObject.Find("Ambiente").AddComponent<PoweredAmbient>();
             SetRef(returning, "source", mission);
@@ -322,6 +332,8 @@ namespace SomethingWaits.DebugTools.Editor
             BuildForestRooms(mission);
             BuildForestPlans();
             SetRef(mission, "signal", BuildForestErrands());
+            SetArray(mission, "generatorCandidates", BuildForestGenerators());
+            SetInt(mission, "requiredGenerators", 3);
             BuildForestNature();
             BuildForestDread();
             Physics.SyncTransforms();
@@ -341,6 +353,7 @@ namespace SomethingWaits.DebugTools.Editor
                 Put("Cizalla", boltCutterItem, 26.8f, 0.925f, -28.4f),
                 Put("NotaCodigo", codeNoteItem, -1.4f, 0.765f, -0.9f),
                 Put("Bateria_4", batteryItem, -34.4f, 0.925f, -15.4f), Put("Bateria_5", batteryItem, 8.4f, 0.765f, -5.3f), Put("Bateria_6", batteryItem, 31.4f, 0.765f, 35.4f),
+                Put("Bateria_7", batteryItem, -51.2f, 0.765f, -2.9f), Put("Bateria_8", batteryItem, -58.5f, 0.765f, 20.6f), // la colonia del oeste: más mapa, más pilas
             };
 
             SetRef(mission, "entryConsole", entry);
@@ -361,11 +374,12 @@ namespace SomethingWaits.DebugTools.Editor
             Note("Bosque_Relojes", V(2.76f, 1.5f, -37.0f), Vector3.right, "Orden de ronda", "Cinco relojes: verja, comedor, cabañas, lago y antena. Se gira la llave en cada uno, da igual el orden. Con los cinco firmados se abre el arcón del vestíbulo de la estación.\n\nSi un reloj aparece ya firmado y no has sido tú, no lo borres. Apunta la hora y sigue.\n\nA. Robles, guardabosques");
             BuildTowerNotes();
             BuildDecoyScatter(pickupPrefab);
+            BuildVhs(pickupPrefab);
             BuildSupportItemScatter(pickupPrefab);
             BuildLoreNotes();
             BuildMatchVariations(missionGo);
             missionGo.AddComponent<EscapeSequence>();
-            BuildEscapeSet(missionGo);
+            BuildForestEscapeSet(missionGo);
             bakedNavigation.Remove();
             BuildLabSession(playerPrefab);
             ConfigureStaticOcclusionFlags();
@@ -388,7 +402,7 @@ namespace SomethingWaits.DebugTools.Editor
             Plan("Calderas", V(36.4f, 1.6f, -17.16f), Vector3.back, 0.84f);
             Plan("Embarcadero", V(-7.4f, 1.6f, 25.34f), Vector3.back, 0.72f);
             Plan("Torre", TowerAt + V(0.50f, TowerDeck + 1.56f, CabinRear - 0.05f), Vector3.back, 0.62f);
-            foreach (var (id, x, z, yaw) in new[] { ("Cabanas", -31.2f, 11.6f, 100f), ("Antena", 24.6f, 7.1f, 200f), ("Acampada", -18.4f, -25.6f, 30f) })
+            foreach (var (id, x, z, yaw) in new[] { ("Cabanas", -31.2f, 11.6f, 100f), ("Antena", 24.6f, 7.1f, 200f), ("Acampada", -18.4f, -25.6f, 30f), ("Colonia", -49.4f, 14.6f, 160f) })
             {
                 // Tablón de sendero con tejadillo.
                 Vector3 n = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward, side = Vector3.Cross(Vector3.up, -n), at = V(x, GroundHeight(x, z), z);
@@ -406,7 +420,7 @@ namespace SomethingWaits.DebugTools.Editor
                 float height = width * 1.25f;
                 m.Panel(M.Image("plan_bosque"), position, normal, new Vector2(width, height));
                 Vector3 right = Vector3.Cross(Vector3.up, -normal), stand = position + normal * 0.7f;
-                float metres = 944f / 96f * width / 1024f, dx = stand.x * metres, dy = (stand.z + 2f) * metres;
+                float metres = 944f / 120f * width / 1024f, dx = (stand.x + 14f) * metres, dy = (stand.z + 2f) * metres;
                 Vector3 dot = position + right * dx + Vector3.up * dy;
                 m.Cylinder(M.MetalRed, dot, dot + normal * 0.006f, 0.011f, 14);
                 var rot = Quaternion.LookRotation(-normal);
@@ -448,17 +462,16 @@ namespace SomethingWaits.DebugTools.Editor
                 transform = Matrix4x4.Translate(V((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f)),
             });
             foreach (var s in plan.sites) Exclude(s.x0 - 0.6f, s.x1 + 0.6f, 2.6f, 5f, s.z0 - 0.6f, s.z1 + 0.6f); // los tejados no son suelo
-            // Ni lo que hay al otro lado de la valla, ni el centro del lago.
+            // Ni lo que hay al otro lado de la valla. El lago sí: se vadea, y dentro no se está a salvo.
             var f = plan.fence;
-            Exclude(-70f, f.x0, -20f, 20f, -70f, 70f);
+            Exclude(-100f, f.x0, -20f, 20f, -70f, 70f);
             Exclude(f.x1, 70f, -20f, 20f, -70f, 70f);
-            Exclude(-70f, -7f, -20f, 20f, -70f, f.z0);
+            Exclude(-100f, -7f, -20f, 20f, -70f, f.z0);
             Exclude(7f, 70f, -20f, 20f, -70f, f.z0);
             Exclude(-7f, 7f, -20f, 20f, -70f, -47.4f);
-            Exclude(-70f, -23f, -20f, 20f, f.z1, 70f);
+            Exclude(-100f, -23f, -20f, 20f, f.z1, 70f);
             Exclude(-19f, 70f, -20f, 20f, f.z1, 70f);
             Exclude(-23f, -19f, -20f, 20f, 41.3f, 70f);
-            Exclude(plan.lake.cx - 9.5f, plan.lake.cx + 9.5f, -3f, -0.5f, plan.lake.cz - 9f, f.z1);
 
             var settings = NavMesh.GetSettingsByID(0);
             settings.agentRadius = CreatureRadius;
@@ -468,7 +481,7 @@ namespace SomethingWaits.DebugTools.Editor
             settings.overrideVoxelSize = true;
             settings.voxelSize = 0.06f;
             settings.minRegionArea = 0.5f;
-            var bounds = new Bounds(V(-0.5f, 4f, -3f), V(92f, 20f, 90f)); // hasta lo alto de la torre: arriba tampoco se está a salvo
+            var bounds = new Bounds(V((f.x0 + f.x1) * 0.5f, 4f, -3f), V(f.x1 - f.x0 + 3f, 20f, 90f)); // hasta lo alto de la torre: arriba tampoco se está a salvo
             var data = UnityEngine.AI.NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
             data.name = "NavMesh_Forest";
             AssetDatabase.DeleteAsset(ForestNavPath);
@@ -491,7 +504,7 @@ namespace SomethingWaits.DebugTools.Editor
         // ---------------- Historia ----------------
 
         /// <summary>La 02, «cuatro años» (Docs/design/LORE.md). Ninguna nota dice dónde hay algo ni cómo se comporta una criatura.</summary>
-        private static readonly (string id, string zone, string title, string body)[] ForestLore =
+        private static readonly (string id, string zone, string title, string body)[] ForestLore = new (string id, string zone, string title, string body)[]
         {
             ("Bosque_Libro", "Vestibulo", "Libro de visitas", "14 de mayo. Doce excursionistas, ida y vuelta.\n15 de mayo. Nueve excursionistas.\n16 de mayo. Nueve excursionistas. Los mismos nombres que ayer, la misma letra.\n17 de mayo. Nueve. Hoy no ha subido nadie por la carretera: he estado yo en la verja.\n\nDejo de poner el libro fuera."),
             ("Bosque_Resina", "Laboratorio", "Cuaderno de campo, hoja 40", "Los pinos del sector norte crecen torcidos, pero no hacia la luz. Los hemos medido con la brújula: todos se inclinan hacia el mismo punto, y ese punto está debajo del búnker.\n\nEl año pasado se inclinaban hacia otro sitio."),
@@ -514,6 +527,6 @@ namespace SomethingWaits.DebugTools.Editor
             ("Bosque_Pasillo", "Pasillo", "Aviso en el corcho", "Se recuerda al personal que el guardabosques NO forma parte de la instalación. No se le contesta si pregunta qué hacemos.\n\nDebajo, a lápiz y con otra letra: «No pregunta. Trae leña, firma sus relojes y mira cuántos somos. Es el único que nos cuenta bien»."),
             ("Bosque_Oeste", "GarajeOeste", "Nota en el parabrisas", "Nos vamos esta noche los cuatro. Hay gasolina para llegar a la carretera.\n\nHemos salido tres veces. El camino baja todo el rato, sin una sola curva, y acaba otra vez en este garaje.\n\nAhora somos cinco. Nadie quiere decirlo en voz alta."),
             ("Bosque_Director", "Direccion", "Última página", "La Central cree que cerramos la 02 porque fracasó. La 02 no fracasó. Aprendió.\n\nCuando se la llevaron de aquí dejaron el bosque tal cual, y el bosque ha seguido ensayando solo, cada noche, con quien pasa.\n\nMientras los seis frascos sigan separados no habrá corriente. No es una avería. Si vuelve la luz, es que alguien los ha juntado."),
-        };
+        }.Concat(WestLore).ToArray();
     }
 }

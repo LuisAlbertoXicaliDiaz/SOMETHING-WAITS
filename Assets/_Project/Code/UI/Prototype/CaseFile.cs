@@ -4,7 +4,7 @@ using UnityEngine;
 namespace SomethingWaits.UI
 {
     /// <summary>
-    /// El expediente del equipo: la misma hoja, limpia al entrar (<see cref="LobbyHud"/>) y manchada al perder (<see cref="DefeatHud"/>).
+    /// El expediente del equipo: la misma hoja, limpia al entrar (<see cref="LobbyHud"/>) y al salir (<see cref="ReturnHud"/>), manchada al perder (<see cref="DefeatHud"/>).
     /// Las imágenes salen de Tools/generate-defeat-ui.py.
     /// </summary>
     internal static class CaseFile
@@ -16,20 +16,21 @@ namespace SomethingWaits.UI
         private static readonly float[] Tilts = { -11f, 7f, -6f, 12f, -9f, 5f };
 
         private static readonly Texture2D[] photos = new Texture2D[PlayerAppearance.Count];
-        private static Texture2D clean, stained, noReturn, ready;
+        private static Texture2D clean, stained, noReturn, returned, ready;
         private static AudioClip thud;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             System.Array.Clear(photos, 0, photos.Length);
-            clean = stained = noReturn = ready = null;
+            clean = stained = noReturn = returned = ready = null;
             thud = null;
         }
 
         public static Texture2D Clean => Load(ref clean, "hoja_limpia");
         public static Texture2D Stained => Load(ref stained, "hoja");
         public static Texture2D NoReturn => Load(ref noReturn, "sello");
+        public static Texture2D Returned => Load(ref returned, "sello_regreso");
         public static Texture2D Ready => Load(ref ready, "sello_listo");
 
         public static Texture2D Photo(PlayerLook look)
@@ -83,6 +84,32 @@ namespace SomethingWaits.UI
             GUIUtility.RotateAroundPivot(Tilts[index % Tilts.Length], centre);
             Image(new Rect(centre.x - sw * 0.5f, centre.y - sh * 0.5f, sw, sh), stamp, Color.white, t * 0.94f);
             GUI.matrix = before;
+        }
+
+        /// <summary>
+        /// Cuenta a palotes, como se lleva a lápiz en un parte: de cinco en cinco, el quinto cruzado. Acaba en <paramref name="r"/>.xMax.
+        /// Si no caben todos no dibuja ninguno: el número, al lado, ya lo dice.
+        /// </summary>
+        public static void Tally(Rect r, int count, Color ink, float alpha)
+        {
+            if (count <= 0 || Event.current.type != EventType.Repaint) return;
+            float tall = r.height * 0.64f, step = tall * 0.36f, gap = tall * 0.55f, thick = Mathf.Max(1.8f, tall * 0.125f);
+            int fives = count / 5, loose = count % 5;
+            float five = step * 3f + gap, wide = fives * five + Mathf.Max(0, loose - 1) * step;
+            if (wide > r.width) return;
+            ink.a *= alpha;
+            var before = GUI.matrix;
+            float x = r.xMax - wide - (loose == 0 ? -gap : 0f), y = r.y + (r.height - tall) * 0.5f;
+            for (int i = 0; i < count; i++)
+            {
+                int group = i / 5, k = i % 5;
+                float wobble = Mathf.Sin(i * 12.9898f + count) , left = x + group * five; // a mano, pero siempre igual
+                bool cross = k == 4;
+                var at = cross ? new Rect(left + step * 1.5f - thick * 0.5f, y - tall * 0.16f, thick, tall * 1.32f) : new Rect(left + k * step - thick * 0.5f, y + wobble * tall * 0.05f, thick, tall * (1f + wobble * 0.06f));
+                GUIUtility.RotateAroundPivot(cross ? 62f + wobble * 4f : 5f + wobble * 4f, at.center);
+                HudSkin.Rect(at, ink);
+                GUI.matrix = before;
+            }
         }
 
         public static void Thud(AudioSource sound, float volume = 0.55f)

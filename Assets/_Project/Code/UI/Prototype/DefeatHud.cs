@@ -17,11 +17,13 @@ namespace SomethingWaits.UI
         {
             public readonly string Player;
             public readonly PlayerLook Look;
+            public readonly ulong Client;
 
-            public Member(string player, PlayerLook look)
+            public Member(string player, PlayerLook look, ulong client = ulong.MaxValue)
             {
                 Player = player;
                 Look = look;
+                Client = client;
             }
         }
 
@@ -62,10 +64,11 @@ namespace SomethingWaits.UI
             public Rect PhotoAt(int i) => new Rect(Photos.x + i * (Photo.x + PhotoGap), Photos.y, Photo.x, Photo.y);
         }
 
-        private const int RowCount = 5, SessionMax = 6;
-        private const float SheetAt = 1.0f, StampsAt = 2.2f, StampEvery = 0.42f, StampFall = 0.13f;
+        internal const int RowCount = 5, SessionMax = 6;
+        internal const float SheetAt = 1.0f, StampsAt = 2.2f, StampEvery = 0.42f, StampFall = 0.13f;
 
         private static readonly List<Member> team = new();
+        internal static IReadOnlyList<Member> Team => team;
         private static int stamped;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -75,7 +78,7 @@ namespace SomethingWaits.UI
             stamped = 0;
         }
 
-        /// <summary>Guarda quién estaba en la partida en el momento de perder.</summary>
+        /// <summary>Guarda quién estaba en la partida en el momento de terminar, ganada o perdida.</summary>
         public static void Begin()
         {
             stamped = 0;
@@ -84,7 +87,7 @@ namespace SomethingWaits.UI
             found.RemoveAll(p => !p.IsSpawned);
             found.Sort((a, b) => a.PlayerNumber.CompareTo(b.PlayerNumber));
             foreach (var p in found)
-                team.Add(new Member(p.DisplayName, p.TryGetComponent(out PlayerAppearance look) ? look.Look : PlayerLook.Tecnico));
+                team.Add(new Member(p.DisplayName, p.TryGetComponent(out PlayerAppearance look) ? look.Look : PlayerLook.Tecnico, p.OwnerClientId));
         }
 
         /// <summary>Solo para las capturas: un equipo de mentira.</summary>
@@ -95,8 +98,8 @@ namespace SomethingWaits.UI
         }
 
         public static string ReasonFor(int members) => members > 1
-            ? $"Todo el equipo cayó antes de llegar al {MatchMaps.Exit}."
-            : $"Caíste antes de llegar al {MatchMaps.Exit}.";
+            ? $"Todo el equipo cayó antes de llegar {MatchMaps.ToExit}."
+            : $"Caíste antes de llegar {MatchMaps.ToExit}.";
 
         /// <summary>Dibuja la pantalla. Devuelve true al pulsar «Volver al menú».</summary>
         public static bool Draw(float since, float missionSeconds, AudioSource sound)
@@ -131,14 +134,7 @@ namespace SomethingWaits.UI
             CaseFile.DrawSheet(at.Sheet, CaseFile.Stained, k);
             CaseFile.Write(at.Heading, "Parte de incidente", 27f, CaseFile.Ink, k, TextAnchor.UpperLeft, HudSkin.Weight.Display);
 
-            for (int i = 0; i < team.Count && i < SessionMax; i++)
-            {
-                var r = at.PhotoAt(i);
-                float edge = CaseFile.DrawPhoto(r, team[i].Look, 1f, k);
-                float line = at.Names.height * 0.5f;
-                CaseFile.Write(new Rect(r.x, r.yMax + edge + HudSkin.S(2f), r.width, line), PlayerAppearance.PersonOf(team[i].Look), 18f, CaseFile.Ink, k, TextAnchor.MiddleCenter, HudSkin.Weight.Display);
-                CaseFile.Write(new Rect(r.x, r.yMax + edge + HudSkin.S(2f) + line * 0.92f, r.width, line), team[i].Player, 13f, CaseFile.InkSoft, k, TextAnchor.MiddleCenter, HudSkin.Weight.Regular);
-            }
+            for (int i = 0; i < team.Count && i < SessionMax; i++) DrawMember(at, i, 1f, k);
 
             DrawRows(at, missionSeconds, k);
 
@@ -154,6 +150,15 @@ namespace SomethingWaits.UI
                 CaseFile.DrawStamp(at.PhotoAt(i), i, CaseFile.NoReturn, t, still);
             }
             GUI.matrix = matrix;
+        }
+
+        /// <summary>La foto de uno del equipo con su nombre debajo.</summary>
+        internal static void DrawMember(in Layout at, int i, float light, float alpha)
+        {
+            var r = at.PhotoAt(i);
+            float edge = CaseFile.DrawPhoto(r, team[i].Look, light, alpha), line = at.Names.height * 0.5f;
+            CaseFile.Write(new Rect(r.x, r.yMax + edge + HudSkin.S(2f), r.width, line), PlayerAppearance.PersonOf(team[i].Look), 18f, CaseFile.Ink, alpha, TextAnchor.MiddleCenter, HudSkin.Weight.Display);
+            CaseFile.Write(new Rect(r.x, r.yMax + edge + HudSkin.S(2f) + line * 0.92f, r.width, line), team[i].Player, 13f, CaseFile.InkSoft, alpha, TextAnchor.MiddleCenter, HudSkin.Weight.Regular);
         }
 
         private static void DrawRows(in Layout at, float missionSeconds, float alpha)

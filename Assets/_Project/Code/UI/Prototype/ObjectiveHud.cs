@@ -21,7 +21,7 @@ namespace SomethingWaits.UI
             MissionStage.ActivateExtraction, MissionStage.WaitForElevator, MissionStage.Gather,
         };
 
-        private static readonly MissionStage[] Hunt = { MissionStage.CollectSpecimens, MissionStage.ActivateExtraction, MissionStage.WaitForElevator, MissionStage.Gather };
+        private static readonly MissionStage[] Hunt = { MissionStage.CollectSpecimens, MissionStage.ActivateGenerators, MissionStage.ActivateExtraction, MissionStage.WaitForElevator, MissionStage.Gather };
 
         private static string whole, main = string.Empty, detail = string.Empty, stepText = string.Empty;
         private static int stepKey = -1;
