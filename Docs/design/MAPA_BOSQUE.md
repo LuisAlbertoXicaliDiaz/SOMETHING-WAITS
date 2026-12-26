@@ -72,11 +72,13 @@ Pedido por el usuario el 2026-12-24 («mas lugares para buscar objetos mas acord
 
 ## Cintas VHS
 
-Pedidas por el usuario el 2026-12-26. Hay dos y no son parte de la misión: «Bienvenida», junto al fuego de la acampada, y «Noche del cierre», en el escritorio del búnker. Se ven en el **televisor del Archivo**, en la Estación Forestal: con una cinta encima, al interactuar entra en el vídeo y empieza. La ve todo el equipo a la vez. La cinta se queda en el aparato, así que no vuelve a ocupar hueco y se puede repetir; con las dos dentro, se turnan. Interactuar mientras corre la para.
+Pedidas por el usuario el 2026-12-26. Hay dos y no son parte de la misión: «Bienvenida», junto al fuego de la acampada, y «Noche del cierre», en el escritorio del búnker. Se ven en el **televisor del Archivo**, en la Estación Forestal: con una cinta encima, al interactuar entra en el vídeo y empieza. La ve todo el equipo a la vez. La cinta se queda en el aparato, así que no vuelve a ocupar hueco.
+
+**Ver completa** (pedido por el usuario): mientras corre, interactuar la pone a pantalla completa por donde vaya, a quien lo pida; se cierra con la misma tecla o Escape, y sola si te atacan o te alejas. Cuando acaba se puede ver **una sola vez más**, desde el principio y a pantalla completa. Después la cinta está gastada para todo el equipo. **Elegido por Claude, sin confirmar:** que la repetición sea una por cinta y para todo el equipo, no una por jugador, y que ya no se pueda parar.
 
 **Elegido por Claude, sin confirmar:** los sitios, que el televisor funcione sin los generadores, que la cinta no se recupere y que su sonido no atraiga a las criaturas. Qué cuentan: [`LORE.md`](LORE.md).
 
-Código en `Inventory/Network/VhsPlayer.cs` y montaje en `PrototypeAssetBuilder.Vhs.cs`. Televisor y cinta, en Blender (`ArtSource/Props/Televisor` y `Cinta`). Las películas se ruedan en el propio laboratorio (`VhsTapeRecorder`) y se montan con `Tools/make-vhs-tapes.py`.
+Código en `Inventory/Network/VhsPlayer.cs` y montaje en `PrototypeAssetBuilder.Vhs.cs`. Televisor y cinta, en Blender (`ArtSource/Props/Televisor` y `Cinta`). La pantalla completa es `UI/Prototype/TapeHud.cs`. Las películas se ruedan en el propio laboratorio (`VhsTapeRecorder`, con `SW_CINTAS=1` o `2`; `SW_TOMA` para tomas sueltas y `SW_CINTAS=0` para mirar a los actores) y se montan con `Tools/make-vhs-tapes.py`. Los actores están en [`CHARACTER_3D_PIPELINE.md`](../CHARACTER_3D_PIPELINE.md) §17.
 
 ## Ambiente
 

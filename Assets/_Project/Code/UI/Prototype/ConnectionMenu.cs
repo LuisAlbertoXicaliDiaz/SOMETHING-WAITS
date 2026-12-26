@@ -224,7 +224,8 @@ namespace SomethingWaits.UI
             }
             if (lobby && IsPlaying) PlayerCameraRig.SetCursorLocked(false);
             bool keypad = IsConnected && IsPlaying && !MissionOver && !intro && !lobby && KeypadHud.IsOpen;
-            ControlInput.SetGameplayMenuOpen(IsConnected && (!IsPlaying || MissionOver || intro || keypad));
+            bool tape = IsConnected && IsPlaying && !MissionOver && !intro && !lobby && TapeHud.IsOpen;
+            ControlInput.SetGameplayMenuOpen(IsConnected && (!IsPlaying || MissionOver || intro || keypad || tape));
             var body = IsConnected ? session.Network.LocalClient?.PlayerObject : null;
             if (body != null && !played)
             {
@@ -242,6 +243,12 @@ namespace SomethingWaits.UI
             {
                 ControlInput.BlockGameplayThisFrame(); // los números son cifras, no huecos de objetos
                 KeypadHud.Tick(gameObject);
+                return;
+            }
+            if (tape)
+            {
+                ControlInput.BlockGameplayThisFrame();
+                TapeHud.Tick();
                 return;
             }
             if (PageTurn.Leaving && !IsConnected) return;
@@ -733,6 +740,7 @@ namespace SomethingWaits.UI
                 DrawRejectionOnly();
             }
 
+            if (IsPlaying) TapeHud.Draw();
             SoundSubtitlesHud.Draw();
 
             if (showDebug && motor != null) DrawDebug(motor);

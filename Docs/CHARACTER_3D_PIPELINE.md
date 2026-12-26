@@ -756,3 +756,12 @@ A petición del usuario, con sus imágenes de referencia: dedos separados y de d
 - **Cara y silueta:** `features` y `close_mouth` retocan la cara de quien esté en `FACE` (solo la Comunicadora). `volume` marca el talle, entalla la pernera y da cadera a la Comunicadora.
 - **Al cambiar a alguien:** repetir su retrato (`retratos/retrato.py` y `fondo.py`, que solo rehace los que encuentre), `Tools/generate-defeat-ui.py` (fotos del expediente) y `team_board` de `Tools/generate-textures.py` (corcho del Archivo médico).
 - **Agarre:** cada dedo se cierra por separado hasta tocar el objeto, en los seis personajes. Si cambian una mano, un objeto o su `Held…`, hay que repetir `CharacterModels.Install`.
+
+## 17. Personal de las cintas VHS (2026-12-26)
+
+Once empleados que solo existen en las dos películas: ninguna escena los usa, así que no entran en el .exe.
+
+1. `ArtSource/Characters/Personal/quienes.py`: cómo es cada uno. `personal.py` lo crea con MPFB (necesita `BLENDER_USER_RESOURCES`, como en §15), le hace la bata a partir de la americana y exporta el FBX. `personal_texturas.py` va aparte, con el Python normal.
+2. `personal_mover.py`: 17 movimientos por persona, en el formato de `MotionSet`: hablar, apuntar, saludar, aporrear, colgar, arrastrarse… Las marchas son las de `mover.py`.
+3. `brazos.py`: los brazos cruzados, cargar una caja y agarrarse a unos barrotes se posan **en Blender**, sobre el cuerpo de cada uno, y quedan en su `PE_<Quien>.blend` como acciones `SW_Cruzados`, `SW_Cargar` y `SW_Barrotes`, con pocas claves para retocarlas a mano. `personal_mover.py` exporta cualquier acción `SW_…` del `.blend` por delante de la suya. Con una carpeta en vez de `-` saca fotos sin guardar. Si se retocan a mano, no volver a pasar `brazos.py … guardar`: las rehace.
+4. En Unity, en `Tests/PlayMode`: `TapeActor` (movimientos, mirada, cara, cuerpo suelto con física y manchas), `TapeCreature` (agarres que nunca estiran el brazo) y `TapeBlood` (gotas, charcos y rastros; las manchas las dibuja `Tools/make-blood.py`).

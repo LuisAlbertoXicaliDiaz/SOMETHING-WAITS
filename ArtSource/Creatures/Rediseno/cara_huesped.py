@@ -119,7 +119,7 @@ glow = col / 255. * (1 - step(.50, .92, rad))[..., None] * [1., .95, .84] * 255
 m = Image.new("RGB", (1024, 1024)); m.paste(small(glow, SIDE // 4), (x0 // 4, y0 // 4)); m.save(ART + "emision.png")
 small(col, 512).save(os.path.join(HERE, "..", "..", "..", "BuildLogs", "ojo_huesped.png")) if os.path.isdir(os.path.join(HERE, "..", "..", "..", "BuildLogs")) else None
 
-info = json.load(open(OUT + ".json", encoding="utf-8")); info["emision"] = .55
+info = json.load(open(OUT + ".json", encoding="utf-8")); info["emision"] = 4.   # el usuario los pidió más brillantes (2026-12-26); con más se pierde la sangre del ojo
 json.dump(info, open(OUT + ".json", "w", encoding="utf-8"))
 stay = ~drop; new = np.cumsum(stay) - 1; tr = new[tr[stay[tr[:, 0]]]].astype("i4")
 with open(OUT + ".bin", "wb") as f:

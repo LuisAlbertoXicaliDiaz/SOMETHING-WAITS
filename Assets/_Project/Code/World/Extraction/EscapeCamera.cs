@@ -211,7 +211,7 @@ namespace SomethingWaits.World
             {
                 for (int i = 0; i < seq.EscapedCount && templates.Count < slots.Length; i++)
                 {
-                    var player = nm.SpawnManager.GetPlayerNetworkObject(seq.EscapedAt(i));
+                    var player = PlayerOf(nm, seq.EscapedAt(i));
                     if (player != null) templates.Add(player.transform);
                 }
             }
@@ -233,6 +233,17 @@ namespace SomethingWaits.World
                 var actor = EscapeActor.Create(templates[i], slots[slotIdx], i);
                 if (actor != null) actors.Add(actor);
             }
+        }
+
+        /// <summary>
+        /// El cuerpo de un jugador, también el de otro visto desde un invitado: <c>GetPlayerNetworkObject</c> solo se lo da al anfitrión,
+        /// y con él los invitados se veían solos en la cinemática.
+        /// </summary>
+        public static NetworkObject PlayerOf(NetworkManager nm, ulong clientId)
+        {
+            foreach (var o in nm.SpawnManager.SpawnedObjectsList)
+                if (o != null && o.IsPlayerObject && o.OwnerClientId == clientId) return o;
+            return null;
         }
 
         private void ActivateCreature(byte idx)

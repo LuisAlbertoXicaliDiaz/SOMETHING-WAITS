@@ -9,7 +9,8 @@ namespace SomethingWaits.Inventory
 {
     /// <summary>
     /// Televisor con vídeo (usuario, 2026-12-26): quien lleva una cinta la mete y se ve en la pantalla, a la vez para todos. La cinta se queda en
-    /// el aparato y se puede repetir. El host decide qué cinta va y desde cuándo; cada equipo pone la película por su segundo, también quien llega tarde.
+    /// el aparato y, terminada, se puede ver una vez más. Mientras corre, cualquiera puede ponerla a pantalla completa en su equipo.
+    /// El host decide qué cinta va y desde cuándo; cada equipo pone la película por su segundo, también quien llega tarde.
     /// </summary>
     public sealed class VhsPlayer : NetworkInteractable, ILockPromptProvider
     {
@@ -40,6 +41,7 @@ namespace SomethingWaits.Inventory
         [SerializeField] private Vector3 cassetteIn = new(-0.09f, 0.822f, -0.06f);
 
         private readonly NetworkVariable<byte> stored = new();
+        private readonly NetworkVariable<byte> repeated = new(); // las que ya se han visto la segunda vez
         private readonly NetworkVariable<int> playing = new(None);
         private readonly NetworkVariable<double> startedAt = new();
 
@@ -62,6 +64,18 @@ namespace SomethingWaits.Inventory
         /// <summary>La película está saliendo por la pantalla de este equipo (pruebas).</summary>
         public bool IsShowing => video != null && video.isPlaying;
         public Texture Frame => frame;
+        /// <summary>Esta cinta está dentro y todavía aguanta otra pasada.</summary>
+        public bool CanRepeat(int tape) => Has(tape) && (repeated.Value & (1 << tape)) == 0;
+        public string TitleOf(int tape) => tapes[tape].Title;
+        public float SecondsOf(int tape) => tapes[tape].Seconds;
+
+        /// <summary>El televisor que el jugador local está viendo a pantalla completa, o null.</summary>
+        public static VhsPlayer FullScreen { get; private set; }
+        public static int OpenedFrame { get; private set; }
+        public static void CloseFullScreen() => FullScreen = null;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => FullScreen = null;
 
         protected override void Awake()
         {
@@ -73,6 +87,7 @@ namespace SomethingWaits.Inventory
 
         public override void OnNetworkDespawn()
         {
+            if (FullScreen == this) FullScreen = null;
             StopFilm();
             Blank();
         }
@@ -91,14 +106,14 @@ namespace SomethingWaits.Inventory
             var local = NetworkManager != null && NetworkManager.LocalClient != null ? NetworkManager.LocalClient.PlayerObject : null;
             int carried = local != null && local.TryGetComponent(out PlayerInventory bag) ? CarriedBy(bag) : None;
             if (carried != None) return $"Meter la cinta «{tapes[carried].Title}»";
-            if (Playing != None) return "Parar la cinta";
+            if (Playing != None) return "Ver completa";
             int next = Next();
-            return next == None ? "Falta una cinta de vídeo" : $"Ver la cinta «{tapes[next].Title}»";
+            return next == None ? GetLockedPrompt() : $"Ver completa «{tapes[next].Title}» (última vez)";
         }
 
-        public string GetLockedPrompt() => "Falta una cinta de vídeo";
+        public string GetLockedPrompt() => stored.Value == 0 ? "Falta una cinta de vídeo" : "La cinta está gastada: ya no se ve";
 
-        public string DescribeMissingForClient(NetworkInteractable target, ulong clientId) => "Falta una cinta de vídeo";
+        public string DescribeMissingForClient(NetworkInteractable target, ulong clientId) => GetLockedPrompt();
 
         // ---------------- Host ----------------
 
@@ -118,13 +133,13 @@ namespace SomethingWaits.Inventory
             return first;
         }
 
-        /// <summary>La siguiente de las que ya están en el aparato: con dos, se van turnando.</summary>
+        /// <summary>La siguiente de las que quedan por repetir: con dos, se van turnando.</summary>
         private int Next()
         {
             for (int i = 1; i <= tapes.Length; i++)
             {
                 int tape = (Mathf.Max(playing.Value, None) + i + tapes.Length) % tapes.Length;
-                if (Has(tape)) return tape;
+                if (CanRepeat(tape)) return tape;
             }
             return None;
         }
@@ -136,7 +151,7 @@ namespace SomethingWaits.Inventory
         {
             var bag = BagOf(clientId);
             if (bag == null) return InteractionResult.NotAllowed;
-            return CarriedBy(bag) == None && stored.Value == 0 ? InteractionResult.Locked : InteractionResult.Ok;
+            return CarriedBy(bag) == None && Playing == None && Next() == None ? InteractionResult.Locked : InteractionResult.Ok;
         }
 
         protected override void ServerInteract(ulong clientId)
@@ -150,12 +165,42 @@ namespace SomethingWaits.Inventory
             }
             else if (Playing != None)
             {
-                startedAt.Value = double.NegativeInfinity; // parada: recuerda cuál era para seguir con la otra
+                FullScreenRpc(RpcTarget.Single(clientId, RpcTargetUse.Temp)); // ya corre: se suma por donde va, sin gastar la repetición
                 return;
             }
-            else tape = Next();
+            else
+            {
+                tape = Next();
+                repeated.Value |= (byte)(1 << tape);
+                FullScreenRpc(RpcTarget.Single(clientId, RpcTargetUse.Temp));
+            }
             playing.Value = tape;
             startedAt.Value = NetworkManager.ServerTime.Time;
+        }
+
+        /// <summary>Solo pruebas: como si la cinta hubiera llegado al final.</summary>
+        public void ServerFinishForTests() { if (IsServer) startedAt.Value = double.NegativeInfinity; }
+
+        // ---------------- A pantalla completa, solo en el equipo de quien lo pide ----------------
+
+        private float waitingSince;
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void FullScreenRpc(RpcParams rpc)
+        {
+            if (!LocalStillThere()) return;
+            FullScreen = this;
+            OpenedFrame = Time.frameCount;
+            waitingSince = Time.unscaledTime;
+        }
+
+        /// <summary>La partida sigue: si te atacan, te caes o te apartan del televisor, se quita.</summary>
+        private bool LocalStillThere()
+        {
+            var me = NetworkManager.LocalClient != null ? NetworkManager.LocalClient.PlayerObject : null;
+            if (me == null || ThreatSense.IsScaring || !me.TryGetComponent(out IPrey prey) || prey.IsHidden) return false;
+            if (me.TryGetComponent(out IVitals vitals) && (vitals.IsDowned || vitals.IsDead || vitals.IsDarted)) return false;
+            return DistanceFrom(me.transform.position + Vector3.up * PlayerCenterHeight) <= InteractionRange + ServerSlack + 0.8f;
         }
 
         // ---------------- Imagen y sonido, en cada equipo ----------------
@@ -174,6 +219,8 @@ namespace SomethingWaits.Inventory
                 showingSince = startedAt.Value;
             }
             MoveCassette(now, elapsed);
+            // La orden puede llegar antes que la cinta replicada: un momento de margen.
+            if (FullScreen == this && (now == None && Time.unscaledTime - waitingSince > 1f || !LocalStillThere())) FullScreen = null;
             if (now == None) return;
 
             float film = elapsed - LoadSeconds;

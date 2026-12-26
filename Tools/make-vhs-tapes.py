@@ -2,6 +2,7 @@
 
 Orden:
     python Tools/make-vhs-tapes.py paredes  paredes y suelo limpios, para rodar la primera cinta
+    python Tools/make-blood.py               las manchas de sangre de la segunda
     (rodar en el laboratorio: prueba VhsTapeRecorder con SW_CINTAS=1 o 2)
     python Tools/make-vhs-tapes.py 1        (o 2)
     python Tools/make-vhs-tapes.py etiquetas  las pegatinas de las dos cintas
@@ -31,24 +32,32 @@ def font(size, face="IBMPlexMono-SemiBold.ttf"):
 CAPTIONS = {
     "recepcion": "Bienvenido a su primer día.",
     "pasillo": "Somos ochenta y cuatro. Nos conocemos todos.",
+    "almacen": "Todo lo que entra se apunta. Lo que sale, también.",
     "tanques": "El Programa Espera cuida de sus muestras.",
     "invernadero": "Cultivamos lo que comemos. Casi todo.",
+    "corrales": "Los animales están tranquilos.",
     "criogenia": "Los sujetos duermen. No sienten nada.",
+    "quirofano": "El servicio médico es gratuito.",
+    "observacion": "Siempre hay alguien pendiente de usted.",
     "contencion": "Estas celdas no se han abierto nunca.",
     "grupo": "Somos una gran familia.",
 }
 CAMERAS = {  # sensor, sitio, hora de inicio en segundos y aviso (texto, segundo en que sale)
     "ronda": ("CAM 11", "CRIOGENIA", 2 * 3600 + 13 * 60 + 37, None),
-    "sensor": ("CAM 03", "PASILLO CENTRAL", 2 * 3600 + 14 * 60 + 8, ("SENSOR B-3: MOVIMIENTO", 1.7)),
-    "capsula": ("CAM 11", "CRIOGENIA", 2 * 3600 + 16 * 60 + 2, ("TUBO 3: PRESIÓN PERDIDA", 3.3)),
-    "celda": ("CAM 07", "CONTENCIÓN", 2 * 3600 + 16 * 60 + 41, ("CELDA 02: ABIERTA", 1.9)),
+    "capsula": ("CAM 11", "CRIOGENIA", 2 * 3600 + 13 * 60 + 58, ("TUBO 3: PRESIÓN PERDIDA", 3.5)),
+    "sensor": ("CAM 03", "PASILLO CENTRAL", 2 * 3600 + 15 * 60 + 8, ("SENSOR B-3: MOVIMIENTO", 1.5)),
+    "almacen": ("CAM 04", "ALMACÉN", 2 * 3600 + 15 * 60 + 49, ("SENSOR D-2: MOVIMIENTO", 1.3)),
+    "celda": ("CAM 07", "CONTENCIÓN", 2 * 3600 + 16 * 60 + 41, ("CELDA 02: ABIERTA", 1.7)),
     "laboratorio": ("CAM 05", "LABORATORIO", 2 * 3600 + 17 * 60 + 12, ("ENERGÍA PRINCIPAL: OFF", 1.0)),
-    "huida": ("CAM 02", "PASILLO CENTRAL", 2 * 3600 + 18 * 60 + 25, None),
+    "huida": ("CAM 02", "PUERTA A RECEPCIÓN", 2 * 3600 + 18 * 60 + 25, ("PUERTA BLOQUEADA", 0.9)),
+    "jaulas": ("CAM 14", "BIOTERIO · JAULAS", 2 * 3600 + 20 * 60 + 3, ("JAULA 4: CERRADA", 0.6)),
+    "pasillo_alto": ("CAM 21", "PLANTA ALTA", 2 * 3600 + 21 * 60 + 34, ("BATERÍA DE RESERVA: 4 %", 0.5)),
+    "quirofano": ("CAM 23", "PLANTA ALTA · QUIRÓFANO", 2 * 3600 + 21 * 60 + 52, ("BATERÍA DE RESERVA: 1 %", 2.6)),
     "final": ("CAM 03", "PASILLO CENTRAL", 2 * 3600 + 41 * 60 + 5, ("SENSOR C-1: MOVIMIENTO", 0.6)),
 }
 SCRIPT = {
     "1": [("azul", 1.4), ("titulo", 3.8), *[("toma", n) for n in CAPTIONS], ("despedida", 5.0), ("nieve", 0.8)],
-    "2": [("azul", 1.2), ("aviso", 3.2), *[("toma", n) for n in ("ronda", "sensor", "capsula", "celda", "laboratorio", "huida", "mano", "final")], ("nieve", 1.4)],
+    "2": [("azul", 1.2), ("aviso", 3.2), *[("toma", n) for n in ("ronda", "capsula", "sensor", "almacen", "celda", "laboratorio", "huida", "jaulas", "pasillo_alto", "quirofano", "mano", "final")], ("nieve", 1.4)],
 }
 
 
@@ -180,7 +189,8 @@ def tape(im, n, damage):
     y = a @ np.array([0.299, 0.587, 0.114], np.float32)
     cb, cr = (a[..., 2] - y) * 0.564, (a[..., 0] - y) * 0.713
     if TAPE == "2":
-        cb, cr = cb * 0.42 - 2, cr * 0.42 - 3
+        blood = np.clip((a[..., 0] - np.maximum(a[..., 1], a[..., 2]) - 14) / 40, 0, 1)  # la cámara apenas da color, pero el rojo se queda
+        cb, cr = cb * (0.45 + 0.5 * blood) - 2, cr * (0.45 + 0.75 * blood) - 3
     else:
         cb, cr = cb * 1.12 - 4, cr * 1.12 + 5
     soft = blur_rows(y, 1)
@@ -302,6 +312,10 @@ def sound(shots, total):
     at = {v if k == "toma" else k: s / FPS for k, v, s, _, _ in shots}
     rng = np.random.default_rng(5)
     if TAPE == "1":
+        # Lo que se oye por debajo de la música en las salas nuevas.
+        for i in range(5):
+            add(mix, load(f"bosque_paso_{i + 1}", 1.25), at["almacen"] + 0.1 + i * 0.55, 0.22)
+        add(mix, load("cabrio_embestida_1", 0.85), at["corrales"] + 3.3, 0.22)
         song = tune(seconds + 4)
         a, wake, flash, bye = at["titulo"], at["criogenia"] + 6.55, at["grupo"] + 5.16, at["despedida"]
         music = bent(song, seconds - a, [(0, 0.2), (0.5, 1), (wake - a - 0.3, 1), (wake - a + 0.1, 0.55), (wake - a + 0.8, 1), (flash - a, 1), (flash - a + 0.5, 0.86), (bye - a + 1.2, 0.80), (bye - a + 3.6, 0.35), (bye - a + 4.8, 0.05)])
@@ -327,47 +341,147 @@ def sound(shots, total):
                 t += every
                 i += 1
 
+        def flesh(t, gain=1.0, deep=1.0):
+            """Carne: un golpe sordo y un desgarro húmedo, distinto cada vez."""
+            n = int(0.42 * SR)
+            x = np.arange(n) / SR
+            wet = filtered(rng.normal(0, 1, n), 500, 2600) * np.exp(-x * 9) * (0.35 + 0.65 * (np.interp(x, np.linspace(0, 0.42, 26), rng.random(26)) > 0.45))
+            thump = np.sin(2 * np.pi * (150 * np.exp(-x * 16) + 62) * x) * np.exp(-x * 15)
+            add(mix, wet * 0.55 + thump * 0.9 * deep, t, gain)
+
+        def tearing(start, end, every, gain):
+            t = start
+            while t < end:
+                flesh(t, gain * rng.uniform(0.8, 1.15))
+                t += every
+
         c = at["ronda"]
-        steps(c + 0.2, c + 5.2, 0.56, 0.35)
-        c = at["sensor"]
-        for t in (1.7, 3.3):
-            add(mix, load("compuerta_suelta")[: SR // 3], c + t, 0.25)
+        steps(c + 0.2, c + 3.1, 0.54, 0.35)
+        add(mix, load("huesped_golpe", 0.8), c + 3.75, 0.45)
         c = at["capsula"]
-        for t in (1.4, 2.3, 2.7):
+        for t in (1.2, 2.5, 2.85):
             add(mix, load("huesped_golpe", 0.9), c + t, 0.9)
         for i in range(3):
-            add(mix, load(f"pisada_cristal_{i + 1}"), c + 3.2 + i * 0.09, 1.6)
-        add(mix, load("trepador_captura_golpe"), c + 3.25, 1.0)
-        add(mix, load("tubo_grito"), c + 3.35, 0.7)
-        add(mix, load("trepador_captura_grito"), c + 3.8, 0.8)
-        add(mix, load("trepador_huida"), c + 5.3, 0.8)
+            add(mix, load(f"pisada_cristal_{i + 1}"), c + 3.5 + i * 0.09, 1.6)
+        add(mix, load("trepador_captura_golpe"), c + 3.55, 1.0)
+        add(mix, load("tubo_grito"), c + 3.65, 0.8)
+        add(mix, load("trepador_captura_grito"), c + 4.2, 0.9)
+        tearing(c + 4.25, c + 6.5, 0.28, 0.75)
+        add(mix, load("trepador_huida"), c + 6.8, 0.7)
+        c = at["sensor"]
+        steps(c + 0.05, c + 0.9, 0.55, 0.4)
+        for t in (1.5, 2.5, 3.4, 6.2):
+            add(mix, load("compuerta_suelta")[: SR // 3], c + t, 0.3)
+        add(mix, load("observador_golpe"), c + 2.75, 0.6)
+        add(mix, load("aturdido_respiracion", 1.35), c + 1.7, 0.7)
+        add(mix, load("huesped_grito"), c + 3.65, 0.55)
+        flesh(c + 4.3, 0.7)
+        flesh(c + 5.2, 1.3, 1.4)
+        flesh(c + 5.33, 1.0)
+        add(mix, load("huesped_captura_golpe"), c + 6.35, 0.8)
+        add(mix, load("observador_abre"), c + 6.7, 0.6)
+        c = at["almacen"]
+        steps(c, c + 2.3, 0.52, 0.4)
+        for t in (1.2, 2.4):
+            add(mix, load("compuerta_suelta")[: SR // 3], c + t, 0.3)
+        add(mix, load("huesped_golpe", 1.2), c + 1.45, 0.35)  # las patas en la balda
+        add(mix, load("huesped_golpe", 1.35), c + 2.55, 0.45)
+        add(mix, load("aturdido_respiracion", 1.4), c + 2.6, 0.7)
+        add(mix, load("trepador_captura_golpe"), c + 3.65, 0.9)
+        add(mix, load("tubo_grito", 0.9), c + 3.8, 0.7)
+        add(mix, load("compuerta_suelta", 1.4)[: SR // 3], c + 4.15, 0.5)  # la caja contra el suelo
+        flesh(c + 4.7, 0.8)
+        flesh(c + 5.7, 1.4, 1.5)
+        flesh(c + 5.83, 1.0)
+        add(mix, load("huesped_captura_golpe"), c + 6.2, 0.9)
+        add(mix, load("trepador_captura_grito"), c + 6.45, 0.9)
+        tearing(c + 6.95, c + 8.0, 0.25, 0.8)
         c = at["celda"]
-        add(mix, load("compuerta_suelta"), c + 1.75, 0.6)
-        add(mix, load("huesped_alarido"), c + 3.75, 0.75)
-        add(mix, load("huesped_captura_golpe"), c + 5.0, 1.0)
+        add(mix, load("compuerta_suelta"), c + 1.55, 0.6)
+        add(mix, load("huesped_alarido"), c + 3.0, 0.7)
+        add(mix, load("tubo_grito", 0.92), c + 3.8, 0.6)
+        for i, t in enumerate((5.5, 6.22, 6.94)):
+            add(mix, load("huesped_captura_golpe"), c + t, 1.0)
+            flesh(c + t, 1.0 + i * 0.15, 1.5)
         c = at["laboratorio"]
         add(mix, load("compuerta_suelta", 0.7), c + 0.85, 0.9)
-        t = np.arange(int((at["mano"] + 9 - c - 1.3) * SR)) / SR
-        siren = np.sign(np.sin(2 * np.pi * np.where(t % 1.2 < 0.6, 620, 470) * t)) * 0.035
+        t = np.arange(int((at["final"] - c - 1.5) * SR)) / SR
+        siren = np.sign(np.sin(2 * np.pi * np.where(t % 1.2 < 0.6, 620, 470) * t)) * 0.030
         add(mix, siren, c + 1.3)
-        steps(c + 1.4, c + 5.0, 0.17, 0.55)
-        add(mix, load("rastreador_rugido"), c + 3.3, 0.9)
-        add(mix, load("rastreador_captura_grito"), c + 4.5, 0.85)
-        add(mix, load("rastreador_captura_golpe"), c + 4.55, 1.0)
+        steps(c, c + 3.0, 0.17, 0.55)
+        add(mix, load("rastreador_rugido"), c + 2.0, 0.9)
+        flesh(c + 3.05, 0.9)
+        add(mix, load("rastreador_captura_grito"), c + 3.2, 0.9)
+        add(mix, load("tubo_grito", 0.88), c + 4.7, 0.6)
+        add(mix, load("rastreador_captura_golpe"), c + 5.4, 1.0)
+        tearing(c + 5.65, c + 8.05, 0.25, 0.8)
         c = at["huida"]
-        steps(c, c + 4.0, 0.15, 0.6)
-        add(mix, load("cabrio_embestida_1"), c + 1.2, 0.9)
-        add(mix, load("cabrio_captura_golpe"), c + 2.72, 1.1)
-        add(mix, load("cabrio_captura_grito"), c + 2.75, 0.8)
-        add(mix, load("huesped_grito"), c + 4.4, 0.25)
+        steps(c, c + 0.85, 0.17, 0.6)
+        for i in range(17):  # él con los puños y ella con las palmas: una mano cada 0,18 s
+            add(mix, load("huesped_golpe", 0.9 if i % 2 == 0 else 1.25), c + 0.95 + i * 0.18, 0.6 if i % 2 == 0 else 0.35)
+        for t in (2.39, 3.47):
+            add(mix, load("pisada_cristal_2"), c + t, 0.7)
+        add(mix, load("aturdido_respiracion", 1.6), c + 0.2, 0.7)
+        for i in range(9):
+            add(mix, step[i % 6], c + 1.9 + i * 0.23, 0.3 + i * 0.07)
+        add(mix, load("cabrio_embestida_1"), c + 2.5, 0.9)
+        add(mix, load("cabrio_captura_golpe"), c + 3.98, 1.2)
+        flesh(c + 4.0, 1.5, 1.6)
+        flesh(c + 4.12, 1.1)
+        add(mix, load("cabrio_captura_grito"), c + 4.2, 0.9)
+        for i in range(7):
+            add(mix, load("huesped_golpe", 1.2), c + 4.4 + i * 0.21, 0.4)
+        add(mix, load("tubo_grito", 1.05), c + 4.7, 0.7)
+        for i, t in enumerate((6.44, 7.24)):
+            add(mix, load("huesped_golpe", 0.75), c + t, 1.0)
+            add(mix, load("pisada_cristal_2"), c + t + 0.02, 1.0)
+            flesh(c + t, 1.3 + i * 0.2, 1.4)
+        c = at["jaulas"]
+        steps(c, c + 4.0, 0.62, 0.75)
+        add(mix, load("aturdido_respiracion", 1.35), c + 0.1, 0.55)
+        add(mix, load("aturdido_respiracion", 1.5), c + 3.6, 0.7)
+        add(mix, load("cabrio_embestida_1"), c + 5.0, 0.9)
+        add(mix, load("tubo_grito", 0.86), c + 5.7, 0.7)
+        for i in range(4):  # la cabeza contra los barrotes
+            t = c + 5.6 + (i + 0.75) * 0.62
+            add(mix, load("compuerta_suelta", 1.25)[: SR // 2], t, 0.6)
+            add(mix, load("huesped_golpe", 0.75), t, 0.9)
+            flesh(t, 1.0 + i * 0.12, 1.4)
+        add(mix, load("cabrio_captura_grito"), c + 8.3, 0.7)
+        c = at["pasillo_alto"]
+        steps(c, c + 3.3, 0.18, 0.55)
+        add(mix, load("aturdido_respiracion", 1.6), c + 0.2, 0.7)
+        for i, t in enumerate((0.5, 1.6, 2.7, 3.7)):  # cada lámpara que se apaga, más cerca
+            add(mix, load("compuerta_suelta", 1.1)[: SR // 3], c + t, 0.35 + i * 0.13)
+        add(mix, load("tubo_grito", 1.08), c + 1.9, 0.5)
+        add(mix, load("huesped_alarido", 0.9), c + 4.0, 0.6)
+        c = at["quirofano"]
+        steps(c, c + 1.0, 0.32, 0.45)
+        add(mix, load("aturdido_respiracion", 1.5), c + 0.3, 0.9)
+        add(mix, load("compuerta_suelta")[: SR // 3], c + 2.6, 0.5)
+        add(mix, load("huesped_alarido"), c + 3.7, 0.7)
+        add(mix, load("tubo_grito", 1.05), c + 4.1, 0.7)
+        for i in range(3):
+            t = c + 4.7 + (i + 0.28) * 0.68
+            add(mix, load("huesped_captura_golpe"), t, 1.0)
+            flesh(t, 1.0 + i * 0.15, 1.5)
+        tearing(c + 6.8, c + 8.2, 0.24, 0.8)
+        add(mix, load("huesped_grito"), c + 8.2, 0.6)
         c = at["mano"]
-        steps(c, c + 3.1, 0.29, 0.9)
+        steps(c, c + 3.2, 0.29, 0.9)
         add(mix, load("aturdido_respiracion", 1.5), c, 1.1)
-        add(mix, load("rastreador_rugido"), c + 1.5, 0.8)
-        add(mix, load("trepador_captura_golpe"), c + 3.4, 1.3)
-        add(mix, load("aturdido_respiracion"), c + 4.0, 0.8)
-        steps(c + 4.2, c + 7.4, 0.8, 0.8)
-        add(mix, load("rastreador_grito"), c + 8.3, 0.9)
+        add(mix, load("rastreador_rugido"), c + 1.3, 0.8)
+        flesh(c + 3.05, 0.8)
+        add(mix, load("rastreador_captura_grito"), c + 3.15, 0.85)
+        add(mix, load("aturdido_respiracion", 1.7), c + 4.0, 0.9)
+        tearing(c + 5.2, c + 6.4, 0.23, 0.7)
+        add(mix, load("rastreador_grito"), c + 7.0, 0.9)
+        add(mix, load("trepador_captura_golpe"), c + 7.95, 1.3)
+        add(mix, load("aturdido_respiracion", 1.8), c + 8.1, 0.9)
+        add(mix, load("tubo_grito", 1.06), c + 8.7, 0.8)
+        add(mix, load("trepador_captura_grito", 1.05), c + 9.7, 0.9)
+        tearing(c + 9.7, c + 11.5, 0.22, 0.95)
+        add(mix, load("rastreador_rugido", 0.85), c + 11.7, 0.8)
         c = at["final"]
         mix[int(c * SR):] *= 0.7
         for t in (2.2, 3.8, 5.4):

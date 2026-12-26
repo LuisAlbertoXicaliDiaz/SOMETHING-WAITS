@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -30,7 +31,10 @@ namespace SomethingWaits.Tests.PlayMode
         private Camera cam;
         private RenderTexture target;
         private Light aid; // relleno pegado a la cámara: las cámaras de la época veían en gris donde no había luz
-        private readonly Dictionary<string, Transform> cast = new();
+        private readonly Dictionary<string, TapeCreature> cast = new();
+        private readonly Dictionary<string, TapeActor> staff = new();
+        private readonly HashSet<string> done = new(); // lo que pasa una sola vez en cada toma
+        private TapeBlood blood;
         private string folder;
         private int frame;
 
@@ -43,12 +47,14 @@ namespace SomethingWaits.Tests.PlayMode
             yield return RestoreMissionPower();
             yield return new WaitForSeconds(2.5f);
             Prepare();
+            OpenWings();
             Time.captureDeltaTime = 1f / Fps;
             try
             {
-                yield return Shoot(what == "1" ? FirstTape() : SecondTape(), what);
+                // «2,1»: las dos en la misma apertura, para tomas sueltas. La 1 va la última porque limpia el edificio.
+                foreach (string tape in what.Split(',')) { frame = 0; yield return Shoot(tape switch { "0" => Casting(), "1" => FirstTape(), _ => SecondTape() }, tape); }
             }
-            finally { Time.captureDeltaTime = 0f; }
+            finally { Time.captureDeltaTime = 0f; Time.fixedDeltaTime = 0.02f; }
         }
 
         // ---------------- Plató ----------------
@@ -75,47 +81,32 @@ namespace SomethingWaits.Tests.PlayMode
             aid.range = 14f;
             aid.shadows = LightShadows.None;
             RenderSettings.fogDensity = 0.004f;
+            blood = new GameObject("Sangre").AddComponent<TapeBlood>();
+            blood.Eye = cam.transform;
+            UnityEditor.ShaderUtil.allowAsyncCompilation = false;
+            Time.fixedDeltaTime = 0.01f;
+            UnityEngine.Random.InitState(4);
         }
 
-        /// <summary>Un empleado: el cuerpo de un personaje con otra ropa, otra piel y otra talla, y sin la banda de color.</summary>
-        private Transform Staff(string name, PlayerLook look, Color cloth, Color head, float size)
+        /// <summary>Alguien del personal de la Instalación (ArtSource/Characters/Personal). Ningún protagonista trabajó allí.</summary>
+        private TapeActor Staff(string who)
         {
-            if (cast.TryGetValue(name, out var there)) return there;
-            var go = Object.Instantiate(session.Network.NetworkConfig.PlayerPrefab, Away + Vector3.right * cast.Count * 2f, Quaternion.identity);
-            go.GetComponent<NetworkObject>().SpawnWithOwnership((ulong)(90 + cast.Count), destroyWithScene: true);
-            go.GetComponent<Unity.Netcode.Components.NetworkTransform>().enabled = false;
-            go.GetComponent<PlayerAppearance>().ServerSetLook(look);
-            go.GetComponent<CharacterAnimator>().GestureForTests = IdleGesture.None;
-            foreach (var c in go.GetComponentsInChildren<Collider>()) c.enabled = false;
-            go.transform.localScale = Vector3.one * size;
-            var block = new MaterialPropertyBlock();
-            foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-            {
-                if (r.name == "Accent") { r.forceRenderingOff = true; continue; }
-                for (int i = 0; i < r.sharedMaterials.Length; i++)
-                {
-                    string m = r.sharedMaterials[i].name;
-                    block.SetColor("_BaseColor", m.EndsWith("_Ropa") ? cloth : m.EndsWith("_Cabeza") || m.EndsWith("_Pelo") || m.EndsWith("_Manos") ? head : Color.white);
-                    r.SetPropertyBlock(block, i);
-                }
-            }
-            go.name = name;
-            return cast[name] = go.transform;
+            if (staff.TryGetValue(who, out var there)) return there;
+            var actor = TapeActor.Create(who);
+            return staff[who] = actor;
         }
 
-        private Transform Creature(string id)
+        private TapeCreature Creature(string id)
         {
             if (cast.TryGetValue(id, out var there)) return there;
             var source = Object.FindObjectsByType<EscapePuppet>(FindObjectsInactive.Include).First(p => p.name == "Criatura_Lanzandose_" + id);
             var go = Object.Instantiate(source.gameObject, Away, Quaternion.identity);
             foreach (var l in go.GetComponentsInChildren<Light>(true)) l.enabled = false;
             go.SetActive(true);
-            return cast[id] = go.transform;
+            var creature = go.AddComponent<TapeCreature>();
+            creature.Setup();
+            return cast[id] = creature;
         }
-
-        private static void Act(Transform creature, EscapeAct act, Vector3 look) => creature.GetComponent<IEscapeFigure>().Show(act, look, default, default);
-
-        private static void Gesture(Transform t, IdleGesture g) => t.GetComponent<CharacterAnimator>().GestureForTests = g;
 
         /// <summary>Lo mueve por un camino a paso constante; devuelve verdadero al llegar. Mira hacia donde va.</summary>
         private static bool Along(Transform t, float walked, params Vector3[] path)
@@ -153,6 +144,8 @@ namespace SomethingWaits.Tests.PlayMode
             Object.Destroy(tex);
         }
 
+        private bool Once(string what) => done.Add(what);
+
         // ---------------- Rodaje ----------------
 
         private sealed class Take
@@ -165,21 +158,26 @@ namespace SomethingWaits.Tests.PlayMode
 
         private IEnumerator Shoot(IEnumerable<Take> takes, string tape)
         {
-            folder = "BuildLogs/Cintas/" + tape;
+            string only = Environment.GetEnvironmentVariable("SW_TOMA");
+            folder = "BuildLogs/Cintas/" + tape + (string.IsNullOrEmpty(only) ? "" : "_sueltas"); // las sueltas no pisan la cinta entera
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
             Directory.CreateDirectory(folder);
-            string only = Environment.GetEnvironmentVariable("SW_TOMA");
             var list = new List<string>();
+            var bumps = new SortedDictionary<string, string>();
             foreach (var take in takes)
             {
                 if (!string.IsNullOrEmpty(only) && !only.Split(',').Contains(take.Name)) continue;
-                foreach (var t in cast.Values) { t.position = Away + Vector3.right * t.GetSiblingIndex(); if (t.TryGetComponent(out CharacterAnimator a)) a.GestureForTests = IdleGesture.None; }
+                foreach (var c in cast.Values) { c.transform.position = Away; c.Free(); c.State = CreatureState.Roam; }
+                foreach (var a in staff.Values) { a.Reset(); a.Stand(Away, 0f); }
+                blood.Clear();
+                done.Clear();
                 take.Set?.Invoke();
                 int first = frame, lead = Mathf.RoundToInt(take.Lead * Fps), total = Mathf.RoundToInt(take.Seconds * Fps);
                 for (int i = -lead; i < total; i++)
                 {
                     float t = (float)i / Fps;
                     take.Play(t);
+                    if (i >= 0) Bumps(take.Name, t, bumps);
                     var late = cam.gameObject.AddComponent<RenderAfterPoses>();
                     bool keep = i >= 0;
                     late.Shot = () => { if (keep) Snap($"{folder}/{frame++:00000}.jpg"); };
@@ -189,6 +187,19 @@ namespace SomethingWaits.Tests.PlayMode
                 list.Add($"{take.Name} {first} {frame - first}");
             }
             File.WriteAllLines(folder + "/tomas.txt", list);
+            File.WriteAllLines(folder + "/choques.txt", bumps.Select(b => b.Key + b.Value));
+        }
+
+        /// <summary>Quién se mete dentro de un mueble o de una pared, y cuándo: queda en choques.txt.</summary>
+        private void Bumps(string take, float t, IDictionary<string, string> found)
+        {
+            Physics.SyncTransforms();
+            foreach (var who in staff.Values.Where(a => !a.Loose).Select(a => a.transform).Concat(cast.Values.Select(c => c.transform)))
+            {
+                if (who.position.y < -10f) continue;
+                foreach (var c in Physics.OverlapCapsule(who.position + Vector3.up * 0.45f, who.position + Vector3.up * 1.4f, 0.15f, ~(1 << 2), QueryTriggerInteraction.Ignore))
+                    if (!c.transform.IsChildOf(who)) found.TryAdd($"{take} {who.name} > {c.transform.root.name}/{c.name}", $" desde {t:0.0}");
+            }
         }
 
         /// <summary>Hace la foto cuando ya han escrito su postura los animadores.</summary>
@@ -201,3 +212,4 @@ namespace SomethingWaits.Tests.PlayMode
 
     }
 }
+#endif

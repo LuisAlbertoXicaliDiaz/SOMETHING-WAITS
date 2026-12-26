@@ -53,13 +53,36 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.AreEqual(index, tv.Playing);
             }
             yield return new WaitForSeconds(0.5f);
-            StringAssert.Contains("Parar", tv.GetPrompt());
+            // Mientras corre: a pantalla completa por donde va, sin gastar nada.
+            Assert.AreEqual("Ver completa", tv.GetPrompt());
             Assert.AreEqual(InteractionResult.Ok, tv.ServerTryInteract(LocalClientId));
-            Assert.AreEqual(-1, tv.Playing);
-            StringAssert.Contains("Bienvenida", tv.GetPrompt(), "Con las dos dentro, se turnan");
+            Assert.AreSame(tv, VhsPlayer.FullScreen);
+            Assert.AreEqual(1, tv.Playing);
+            Assert.IsTrue(tv.CanRepeat(0) && tv.CanRepeat(1));
+            VhsPlayer.CloseFullScreen();
+
+            // Terminada, cada una se puede ver una sola vez más.
+            foreach (int expected in new[] { 0, 1 })
+            {
+                tv.ServerFinishForTests();
+                yield return new WaitForSeconds(1.2f);
+                Assert.AreEqual(-1, tv.Playing);
+                Assert.IsNull(VhsPlayer.FullScreen, "Al acabar se quita sola");
+                StringAssert.Contains(tv.TitleOf(expected), tv.GetPrompt(), "Con las dos dentro, se turnan");
+                Assert.AreEqual(InteractionResult.Ok, tv.ServerTryInteract(LocalClientId));
+                Assert.AreEqual(expected, tv.Playing);
+                Assert.AreSame(tv, VhsPlayer.FullScreen);
+                Assert.IsFalse(tv.CanRepeat(expected));
+            }
+            // Alejarse la quita.
+            yield return TeleportLocal(tv.transform.position + tv.transform.rotation * Vector3.back * 6f);
+            yield return null;
+            Assert.IsNull(VhsPlayer.FullScreen);
+            yield return StandBy(tv);
+            tv.ServerFinishForTests();
             yield return new WaitForSeconds(0.5f);
-            Assert.AreEqual(InteractionResult.Ok, tv.ServerTryInteract(LocalClientId));
-            Assert.AreEqual(0, tv.Playing);
+            StringAssert.Contains("gastada", tv.GetPrompt());
+            Assert.AreEqual(InteractionResult.Locked, tv.ServerTryInteract(LocalClientId), "No hay tercera vez");
         }
 
         [UnityTest]
