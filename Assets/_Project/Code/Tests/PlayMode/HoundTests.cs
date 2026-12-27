@@ -340,6 +340,7 @@ namespace SomethingWaits.Tests.PlayMode
             if (!torch.IsOn) torch.RequestToggle();
             yield return Until(() => animator.SmileGlow < 0.01f, 0.6f, "Alumbrado, se apagan");
             if (draws) Assert.Less(RedInTheMouth("dogdi_sonrisa_luz"), 4, "Con luz son dientes normales");
+            yield return new WaitForSeconds(torch.Settings.ToggleCooldownSeconds + 0.05f); // dos pulsaciones seguidas: la segunda se ignora
             torch.RequestToggle();
             yield return Until(() => !torch.IsOn, 1f, "Apaga la linterna");
             // Alumbrado, se ha ido a otro rincón: por el camino puede pasar bajo una lámpara.

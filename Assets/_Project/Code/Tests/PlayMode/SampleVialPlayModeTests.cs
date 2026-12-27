@@ -290,7 +290,7 @@ namespace SomethingWaits.Tests.PlayMode
                 report.ServerPublishNow();
                 yield return Frames(3);
                 Assert.IsTrue(report.HasReport);
-                Assert.AreEqual("Jugador 1", report.CurrentReport.SampleAnalyzedBy, "El informe final registra quién analizó la muestra");
+                Assert.AreEqual(player.GetComponent<SomethingWaits.Players.PlayerIdentity>().DisplayName, report.CurrentReport.SampleAnalyzedBy, "El informe final registra quién analizó la muestra");
 
                 // Las dos notas nuevas de la Muestra 07 están en la escena.
                 Assert.IsNotNull(GameObject.Find("Nota_Muestras_07"), "Debe existir la nota nueva en Muestras");

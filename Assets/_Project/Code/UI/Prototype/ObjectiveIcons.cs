@@ -12,24 +12,23 @@ namespace SomethingWaits.UI
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetCache() => System.Array.Clear(cache, 0, cache.Length);
 
+        // Cada Make va dentro de su «??=»: pasar el método como argumento creaba un delegado en cada fotograma.
         public static Texture2D Of(MissionStage stage) => stage switch
         {
-            MissionStage.Briefing or MissionStage.RestoreSystems => Get(0, "consola", Console),
-            MissionStage.FindRedKeycard => Get(1, "tarjeta", Card),
-            MissionStage.FindCredentials => Get(2, "credencial", Badge),
-            MissionStage.FindFuse or MissionStage.DeliverFuse => Get(3, "fusible", Fuse),
+            MissionStage.Briefing or MissionStage.RestoreSystems => cache[0] ??= Make("consola", Console),
+            MissionStage.FindRedKeycard => cache[1] ??= Make("tarjeta", Card),
+            MissionStage.FindCredentials => cache[2] ??= Make("credencial", Badge),
+            MissionStage.FindFuse or MissionStage.DeliverFuse => cache[3] ??= Make("fusible", Fuse),
             MissionStage.StartGenerator or MissionStage.ActivateGenerators => Generator,
-            MissionStage.ScanSample or MissionStage.CollectSpecimens => Get(5, "vial", Vial),
-            MissionStage.WaitForElevator => Get(6, "resistir", Hold),
+            MissionStage.ScanSample or MissionStage.CollectSpecimens => cache[5] ??= Make("vial", Vial),
+            MissionStage.WaitForElevator => cache[6] ??= Make("resistir", Hold),
             MissionStage.Gather => People,
-            _ => Get(8, "ascensor", Lift),
+            _ => cache[8] ??= Make("ascensor", Lift),
         };
 
-        public static Texture2D Generator => Get(4, "generador", Bolt);
-        public static Texture2D People => Get(7, "equipo", Team);
-        public static Texture2D Heart => Get(9, "corazon", HeartShape);
-
-        private static Texture2D Get(int i, string name, System.Action<Color[]> draw) => cache[i] ??= Make(name, draw);
+        public static Texture2D Generator => cache[4] ??= Make("generador", Bolt);
+        public static Texture2D People => cache[7] ??= Make("equipo", Team);
+        public static Texture2D Heart => cache[9] ??= Make("corazon", HeartShape);
 
         private static void Console(Color[] p)
         {

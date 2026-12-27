@@ -23,7 +23,8 @@
         "SomethingWaits.Creatures.Resident",
         "SomethingWaits.Creatures.Goat",
         "SomethingWaits.Creatures.Swine",
-        "SomethingWaits.Creatures.Hound"
+        "SomethingWaits.Creatures.Hound",
+        "SomethingWaits.DebugTools.Editor"
     ],
     "includePlatforms": [
         "Editor"

@@ -66,8 +66,8 @@ namespace SomethingWaits.UI
             float x = HudGauge.Margin, y = HudSkin.S(46f), dial = HudSkin.TS(58f), tx = x + dial + HudSkin.S(14f);
             var body = HudSkin.Label(18f, Color.Lerp(HudSkin.Text, HudSkin.Accent, pulse), TextAnchor.UpperLeft, HudSkin.Weight.Medium, wrap: true);
             var small = HudSkin.Label(14f, Color.Lerp(HudSkin.TextDim, HudSkin.Text, 0.25f), TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true);
-            float w = Mathf.Min(Screen.width * 0.40f, Mathf.Max(HudSkin.MeasureWidth(main, body), detail.Length > 0 ? HudSkin.MeasureWidth(detail, small) : 0f, HudSkin.TS(190f)) + HudSkin.S(4f));
-            float head = HudSkin.TS(20f), mainH = HudSkin.MeasureHeight(main, body, w), detailH = detail.Length > 0 ? HudSkin.MeasureHeight(detail, small, w) + HudSkin.S(3f) : 0f;
+            float w = Mathf.Min(Screen.width * 0.40f, Mathf.Max(HudMeasure.Width(main, body), Mathf.Max(detail.Length > 0 ? HudMeasure.Width(detail, small) : 0f, HudSkin.TS(190f))) + HudSkin.S(4f));
+            float head = HudSkin.TS(20f), mainH = HudMeasure.Height(main, body, w), detailH = detail.Length > 0 ? HudMeasure.Height(detail, small, w) + HudSkin.S(3f) : 0f;
             float have = HasItems(mission) ? HudSkin.TS(34f) : 0f, h = Mathf.Max(dial, head + mainH + detailH + have);
 
             HudSkin.CornerShadeLeft(new Rect(0f, HudSkin.S(4f), tx + w + HudSkin.S(20f), y + h - HudSkin.S(4f)), 0.9f); // incluye la línea de la sesión
@@ -131,8 +131,8 @@ namespace SomethingWaits.UI
         {
             float a = Mathf.Clamp01(age * 3f) * Mathf.Clamp01((4f - age) / 0.8f);
             var style = HudSkin.Label(22f, HudGauge.Of(HudSkin.Text, a), TextAnchor.MiddleCenter, HudSkin.Weight.Display, wrap: true);
-            float w = Mathf.Min(Screen.width * 0.72f, HudSkin.MeasureWidth(main, style) + HudSkin.S(120f));
-            float h = Mathf.Max(HudSkin.TS(46f), HudSkin.MeasureHeight(main, style, w - HudSkin.S(60f)) + HudSkin.S(18f)), dial = HudSkin.TS(54f);
+            float w = Mathf.Min(Screen.width * 0.72f, HudMeasure.Width(main, style) + HudSkin.S(120f));
+            float h = Mathf.Max(HudSkin.TS(46f), HudMeasure.Height(main, style, w - HudSkin.S(60f)) + HudSkin.S(18f)), dial = HudSkin.TS(54f);
             var r = new Rect((Screen.width - w) * 0.5f, Screen.height * 0.22f, w, h);
             float above = r.y - HudSkin.S(8f);
             if (completed)

@@ -7,7 +7,7 @@ namespace SomethingWaits.UI
 {
     internal static partial class OptionsPanel
     {
-        private static readonly string[] QualityLabels = { "Bajo", "Medio", "Alto", "Personalizado" };
+        private static readonly string[] QualityLabels = { "Muy bajo", "Bajo", "Medio", "Alto", "Personalizado" };
         private static readonly string[] TextureLabels = { "Bajas", "Medias", "Altas" };
         private static readonly string[] AntiAliasingLabels = { "No", "FXAA", "SMAA" };
         private static readonly string[] EffectsLabels = { "Bajos", "Medios", "Altos" };
@@ -23,18 +23,19 @@ namespace SomethingWaits.UI
         {
             row.Section("Calidad", OptionIcons.Gem);
             int level = (int)GraphicsPreferences.Level;
-            int next = row.Step("Calidad general", i => QualityLabels[i], level, 3, -1,
-                "Cambia de una vez la nitidez, las sombras, los bordes y los efectos. Si el juego va a tirones, empieza por Bajo.", new Extra { Cost = 3 });
+            int next = row.Step("Calidad general", i => QualityLabels[i], level, (int)GraphicsLevel.Custom, (int)GraphicsPreferences.ForThisComputer,
+                "Cambia de una vez la nitidez, las sombras, las texturas, los bordes y los efectos. Si el juego va a tirones, baja a Bajo o Muy bajo.", new Extra { Cost = 3 });
+            var factory = GraphicsPreferences.Defaults;
             if (next != level) GraphicsPreferences.Level = (GraphicsLevel)next;
-            GraphicsPreferences.RenderScale = row.Slider("Nitidez", GraphicsPreferences.RenderScale, 0.5f, 1f, 1f, Percent,
+            GraphicsPreferences.RenderScale = row.Slider("Nitidez", GraphicsPreferences.RenderScale, 0.5f, 1f, factory.Scale, Percent,
                 "Resolución a la que se dibuja la escena. Es lo que más fluidez da al bajarla, a cambio de una imagen más blanda.", new Extra { Cost = 3 });
-            GraphicsPreferences.Shadows = row.Step("Sombras", TextureLabels, GraphicsPreferences.Shadows, 2,
+            GraphicsPreferences.Shadows = row.Step("Sombras", TextureLabels, GraphicsPreferences.Shadows, factory.Shadows,
                 "Definición de las sombras que dejan las linternas y las lámparas.", new Extra { Cost = 2 });
-            GraphicsPreferences.Textures = row.Step("Texturas", TextureLabels, GraphicsPreferences.Textures, 2,
+            GraphicsPreferences.Textures = row.Step("Texturas", TextureLabels, GraphicsPreferences.Textures, factory.Textures,
                 "Detalle de paredes, suelos y criaturas. Bájalo si tu gráfica tiene poca memoria.", new Extra { Cost = 1 });
-            GraphicsPreferences.Antialiasing = row.Step("Bordes suaves", AntiAliasingLabels, GraphicsPreferences.Antialiasing, 2,
+            GraphicsPreferences.Antialiasing = row.Step("Bordes suaves", AntiAliasingLabels, GraphicsPreferences.Antialiasing, factory.Antialiasing,
                 "Quita los dientes de sierra. FXAA es ligero; SMAA se ve más limpio.", new Extra { Cost = 1 });
-            GraphicsPreferences.Effects = row.Step("Efectos", EffectsLabels, GraphicsPreferences.Effects, 2,
+            GraphicsPreferences.Effects = row.Step("Efectos", EffectsLabels, GraphicsPreferences.Effects, factory.Effects,
                 "Rincones sombreados, polvo en el aire y cuántas lámparas dan sombra. En Bajos el juego va mucho más fluido.", new Extra { Cost = 3 });
 
             row.Section("Imagen", OptionIcons.Sun);
@@ -56,7 +57,7 @@ namespace SomethingWaits.UI
             row.Section("Pantalla", OptionIcons.Screen);
             Display(row);
             GraphicsPreferences.VSync = row.Toggle("Sincronización vertical", GraphicsPreferences.VSync, true,
-                "Evita que la imagen se corte al girar deprisa. A cambio, limita los fotogramas a los de tu monitor.");
+                "Evita que la imagen se corte al girar deprisa. A cambio, limita los fotogramas a los de tu monitor. Sin límite propio, se suelta sola si el equipo no llega.");
             GraphicsPreferences.FrameLimit = row.Step("Límite de fotogramas", i => GraphicsPreferences.FrameLimits[i] == 0 ? "Sin límite" : $"{GraphicsPreferences.FrameLimits[i]} fps",
                 GraphicsPreferences.FrameLimit, GraphicsPreferences.FrameLimits.Length, 0, "Tope por segundo. Ponerlo reduce el calor y el ruido del ordenador.", new Extra { Icon = OptionIcons.Gauge });
             GraphicsPreferences.ShowFps = row.Toggle("Mostrar fotogramas", GraphicsPreferences.ShowFps, false,

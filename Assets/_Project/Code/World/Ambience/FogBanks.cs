@@ -34,7 +34,14 @@ namespace SomethingWaits.World
         [Tooltip("Por encima del mar, el aire está más limpio.")]
         [SerializeField, Range(0f, 1f)] private float above = 0.36f;
 
+        private const float RoomRange = 25f;
+        private const string LowFog = "SW_FOG_LOW";
+
         private static float thinUntil;
+
+        private readonly Vector4[] all = new Vector4[MaxRooms], near = new Vector4[MaxRooms];
+        private int total;
+        private float nextRooms;
 
         private ParticleSystem system;
         private ParticleSystemRenderer shown;
@@ -56,22 +63,24 @@ namespace SomethingWaits.World
             fullMax = system.main.maxParticles;
             outside = mine = RenderSettings.fogDensity;
             haze = RenderSettings.fogColor;
-            var all = new Vector4[MaxRooms];
             int n = Mathf.Min(rooms.Length, MaxRooms);
             System.Array.Copy(rooms, all, n);
             if (deck > 0f && n < MaxRooms) all[n++] = cabin;
+            total = n;
             Shader.SetGlobalVectorArray(Rooms, all);
             Shader.SetGlobalFloat(Count, n);
             Shader.SetGlobalFloat(SkyDim, 0f);
             if (sea != null) sea.enabled = false;
             EffectsQuality.Changed += ApplyQuality;
             ApplyQuality();
+            gameObject.AddComponent<ForestSight>(); // la escena no se regenera
         }
 
         private void OnDestroy()
         {
             EffectsQuality.Changed -= ApplyQuality;
             PoweredAmbient.Reaching = 1f;
+            Shader.DisableKeyword(LowFog);
             Shader.SetGlobalFloat(SkyDim, 0f);
         }
 
@@ -83,6 +92,22 @@ namespace SomethingWaits.World
             emission.rateOverTimeMultiplier = fullRate * share;
             var main = system.main;
             main.maxParticles = Mathf.Max(8, Mathf.RoundToInt(fullMax * share));
+            if (EffectsQuality.Level == 0) Shader.EnableKeyword(LowFog);
+            else Shader.DisableKeyword(LowFog);
+        }
+
+        /// <summary>Al sombreador solo le llegan los edificios cercanos: los recorre en cada píxel.</summary>
+        private void SendNearRooms(Vector3 at)
+        {
+            int n = 0;
+            for (int i = 0; i < total; i++)
+            {
+                var r = all[i];
+                float dx = Mathf.Max(r.x - at.x, 0f, at.x - r.z), dz = Mathf.Max(r.y - at.z, 0f, at.z - r.w);
+                if (dx * dx + dz * dz < RoomRange * RoomRange) near[n++] = r;
+            }
+            Shader.SetGlobalVectorArray(Rooms, near);
+            Shader.SetGlobalFloat(Count, n);
         }
 
         private static bool Within(Vector4 r, Vector3 at) => at.x > r.x && at.z > r.y && at.x < r.z && at.z < r.w;
@@ -92,6 +117,11 @@ namespace SomethingWaits.World
             var cam = ActiveCameraCache.Get();
             if (cam == null) return;
             Vector3 at = cam.transform.position;
+            if (Time.unscaledTime >= nextRooms)
+            {
+                nextRooms = Time.unscaledTime + 0.25f;
+                SendNearRooms(at);
+            }
             float high = deck > 0f ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(seaLevel - 1.2f, seaLevel + 2.4f, at.y)) : 0f;
             shown.enabled = at.y > lowest;
             transform.position = new Vector3(at.x, Mathf.Min(at.y, 4f) - high * 2.2f, at.z);

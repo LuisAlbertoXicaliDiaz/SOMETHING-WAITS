@@ -18,7 +18,27 @@ namespace SomethingWaits.UI
         internal static ControlInput.DeviceKind? PreviewDevice { get; set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetCache() { Cache.Clear(); PreviewDevice = null; }
+        private static void ResetCache() { Cache.Clear(); Seen.Clear(); PreviewDevice = null; }
+
+        /// <summary>Lo ya resuelto de una acción: averiguarlo cada vez creaba cadenas (nombre de la tecla).</summary>
+        private struct Known
+        {
+            public string Path, Cap;
+            public int Layout;
+            public Texture2D Icon;
+        }
+
+        private static readonly Dictionary<(string, int), Known> Seen = new();
+
+        /// <summary>Vale mientras no se cambien ni la tecla de la acción ni la distribución del mando.</summary>
+        private static Known Look(string action, ControlInput.DeviceKind device)
+        {
+            var key = (action, (int)device);
+            string path = KeyboardBindings.PathFor(action);
+            int layout = GamepadLayouts.Current;
+            if (Seen.TryGetValue(key, out var known) && ReferenceEquals(known.Path, path) && known.Layout == layout) return known;
+            return Seen[key] = new Known { Path = path, Layout = layout, Icon = GetByName(ResourceNameFor(action, device)) };
+        }
 
         /// <summary>
         /// Nombre del recurso PNG (sin extensión) para una acción y un dispositivo concretos.
@@ -138,11 +158,7 @@ namespace SomethingWaits.UI
             _ => null,
         };
 
-        public static Texture2D Get(string action, ControlInput.DeviceKind device)
-        {
-            string name = ResourceNameFor(action, device);
-            return GetByName(name);
-        }
+        public static Texture2D Get(string action, ControlInput.DeviceKind device) => string.IsNullOrEmpty(action) ? null : Look(action, device).Icon;
 
         public static Texture2D Get(string action) => Get(action, PreviewDevice ?? ControlInput.LastDevice);
 
@@ -166,17 +182,28 @@ namespace SomethingWaits.UI
                 return;
             }
             // Respaldo legible si la textura no estuviese disponible.
-            string fallback = action == "Submit" ? (ControlInput.IsGamepad ? ControlInput.MenuButton(true, ControlInput.LastDevice) : "Enter")
-                : action == "Cancel" ? (ControlInput.IsGamepad ? ControlInput.MenuButton(false, ControlInput.LastDevice) : "Esc")
-                : ControlInput.Prompt(action);
             // Teclas elegidas por la persona: el mismo dibujo de tecla, con su letra escrita encima.
             DrawTexture(rect, OptionIcons.BlankKey, tint);
-            string cap = CapOf(fallback);
+            string cap = Cap(action);
             float size = rect.height * 0.42f / HudSkin.TS(1f);
             var style = HudSkin.Label(size, tint, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold);
-            float wide = HudSkin.MeasureWidth(cap, style), room = rect.width * 0.60f;
+            float wide = HudMeasure.Width(cap, style), room = rect.width * 0.60f;
             if (wide > room) style = HudSkin.Label(size * room / wide, tint, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold);
             HudSkin.Shadowed(rect, cap, style);
+        }
+
+        /// <summary>La letra de la tecla (o el botón) de una acción con el aparato que se está usando.</summary>
+        private static string Cap(string action)
+        {
+            var device = ControlInput.LastDevice;
+            var known = Look(action, device);
+            if (known.Cap != null) return known.Cap;
+            string label = action == "Submit" ? (ControlInput.IsGamepad ? ControlInput.MenuButton(true, device) : "Enter")
+                : action == "Cancel" ? (ControlInput.IsGamepad ? ControlInput.MenuButton(false, device) : "Esc")
+                : ControlInput.Prompt(action);
+            known.Cap = CapOf(label);
+            Seen[(action, (int)device)] = known;
+            return known.Cap;
         }
 
         /// <summary>Lo que cabe escrito en una tecla pequeña.</summary>
@@ -189,7 +216,7 @@ namespace SomethingWaits.UI
 
         public static void DrawTexture(Rect rect, Texture2D tex, Color tint)
         {
-            if (tex == null || Event.current.type != EventType.Repaint) return;
+            if (tex == null || tint.a < HudSkin.Faint || Event.current.type != EventType.Repaint) return;
             var crisp = new Rect(Mathf.Round(rect.x), Mathf.Round(rect.y), Mathf.Round(rect.width), Mathf.Round(rect.height));
             var old = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, 0.72f * tint.a);
@@ -207,7 +234,7 @@ namespace SomethingWaits.UI
             float gap = HudSkin.S(6f);
             Draw(new Rect(x, centerY - iconSize * 0.5f, iconSize, iconSize), action, iconColor);
             var style = HudSkin.Label(fontSize, textColor, TextAnchor.MiddleLeft, HudSkin.Weight.Medium);
-            float textW = HudSkin.MeasureWidth(label, style);
+            float textW = HudMeasure.Width(label, style);
             HudSkin.Shadowed(new Rect(x + iconSize + gap, centerY - iconSize * 0.65f, textW + 4f, iconSize * 1.3f), label, style);
             return iconSize + gap + textW;
         }
@@ -217,7 +244,7 @@ namespace SomethingWaits.UI
         {
             float gap = HudSkin.S(6f);
             var style = HudSkin.Label(fontSize, HudSkin.Text, TextAnchor.MiddleLeft, HudSkin.Weight.Medium);
-            return iconSize + gap + HudSkin.MeasureWidth(label, style);
+            return iconSize + gap + HudMeasure.Width(label, style);
         }
     }
 }

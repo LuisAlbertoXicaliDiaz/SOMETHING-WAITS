@@ -1,12 +1,14 @@
 using System.Linq;
+using System.Text.RegularExpressions;
 using SomethingWaits.World;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using ShadowQuality = SomethingWaits.World.ShadowQuality; // UnityEngine tiene otro con el mismo nombre
 
 namespace SomethingWaits.UI
 {
-    public enum GraphicsLevel { Low, Medium, High, Custom }
+    public enum GraphicsLevel { VeryLow, Low, Medium, High, Custom }
 
     /// <summary>
     /// Ajustes gráficos de cada persona, guardados en su equipo. Nunca modifica los assets del proyecto:
@@ -16,7 +18,15 @@ namespace SomethingWaits.UI
     {
         private const string Prefix = "sw.gfx.";
         public static readonly int[] FrameLimits = { 0, 30, 60, 90, 120, 144, 165, 240 };
-        private static readonly int[] ShadowSizes = { 512, 1024, 2048 };
+        private static readonly int[] ShadowSizes = { 512, 1024, 2048 }, MainShadowSizes = { 1024, 1024, 2048 }, Cascades = { 1, 2, 4 };
+        private static readonly float[] LodBiases = { 1.2f, 1.6f, 2f };
+        /// <summary>Error en píxeles que se admite al elegir el Mesh LOD: más alto, antes se ve la malla simplificada.</summary>
+        private static readonly float[] MeshLodThresholds = { 4f, 2f, 1f };
+
+        private static GraphicsLevel? thisComputer;
+        private static bool qualitySaved;
+        private static AnisotropicFiltering originalAnisotropy;
+        private static float originalLodBias, originalMeshLodThreshold;
 
         private static RenderPipelineAsset original;
         private static UniversalRenderPipelineAsset copy;
@@ -76,34 +86,57 @@ namespace SomethingWaits.UI
             get
             {
                 Load();
-                foreach (var l in new[] { GraphicsLevel.Low, GraphicsLevel.Medium, GraphicsLevel.High })
-                    if (Preset(l) == (renderScale, shadows, antialiasing, effects)) return l;
+                foreach (var l in new[] { GraphicsLevel.VeryLow, GraphicsLevel.Low, GraphicsLevel.Medium, GraphicsLevel.High })
+                    if (Preset(l) == (renderScale, shadows, antialiasing, effects, textures)) return l;
                 return GraphicsLevel.Custom;
             }
             set
             {
                 if (value == GraphicsLevel.Custom) return;
-                (RenderScale, Shadows, Antialiasing, Effects) = Preset(value);
+                (RenderScale, Shadows, Antialiasing, Effects, Textures) = Preset(value);
             }
         }
 
-        private static (float, int, int, int) Preset(GraphicsLevel level) => level switch
+        private static (float Scale, int Shadows, int Antialiasing, int Effects, int Textures) Preset(GraphicsLevel level) => level switch
         {
-            GraphicsLevel.Low => (0.65f, 0, 1, 0), // FXAA casi no cuesta y a baja resolución hace falta
-            GraphicsLevel.Medium => (0.85f, 1, 1, 1),
-            _ => (1f, 2, 2, 2), // Alta: SMAA, bordes limpios en grabaciones
+            GraphicsLevel.VeryLow => (0.5f, 0, 1, 0, 0),
+            GraphicsLevel.Low => (0.65f, 0, 1, 0, 1), // FXAA casi no cuesta y a baja resolución hace falta
+            GraphicsLevel.Medium => (0.85f, 1, 1, 1, 2),
+            _ => (1f, 2, 2, 2, 2), // Alta: SMAA, bordes limpios en grabaciones
         };
 
         /// <summary>
         /// Nivel para la primera vez que se abre el juego, según la tarjeta gráfica, la memoria y los núcleos.
-        /// Las gráficas integradas declaran poca memoria propia: caen en Bajo o Medio.
+        /// Las integradas declaran varios GB compartidos: se reconocen por el nombre y empiezan en Bajo.
         /// </summary>
-        public static GraphicsLevel Recommended(int videoMb, int systemMb, int cores)
+        public static GraphicsLevel Recommended(int videoMb, int systemMb, int cores, string gpu = "")
         {
+            if (IsIntegrated(gpu)) return GraphicsLevel.Low;
             if (videoMb < 2048 || systemMb < 6000 || cores <= 2) return GraphicsLevel.Low;
             if (videoMb < 4096 || systemMb < 12000 || cores <= 4) return GraphicsLevel.Medium;
             return GraphicsLevel.High;
         }
+
+        public static bool IsIntegrated(string gpu)
+        {
+            if (string.IsNullOrEmpty(gpu)) return false;
+            bool Has(string pattern) => Regex.IsMatch(gpu, pattern, RegexOptions.IgnoreCase);
+            if (Has("Adreno|Microsoft Basic Render")) return true;
+            // Arc A/B dedicadas llevan «A770», «B580»...; B370 y B390 son integradas.
+            if (Has("Intel")) return !Has(@"Arc.*\b[AB]\d{2,3}M?\b") || Has(@"\bB3[79]0\b");
+            if (!Has("AMD|Radeon")) return false;
+            return Has(@"Radeon(\(TM\))? (R[2-7] )?Graphics") || Has(@"Vega (?!56|64)\d+ Graphics") || Has(@"\b(610|660|680|740|760|780|820|840|860|880|890)M\b");
+        }
+
+        /// <summary>El nivel recomendado para este equipo.</summary>
+        public static GraphicsLevel ForThisComputer => thisComputer ??=
+            Recommended(SystemInfo.graphicsMemorySize, SystemInfo.systemMemorySize, SystemInfo.processorCount, SystemInfo.graphicsDeviceName);
+
+        /// <summary>Valores de fábrica en este equipo.</summary>
+        public static (float Scale, int Shadows, int Antialiasing, int Effects, int Textures) Defaults => Preset(ForThisComputer);
+
+        /// <summary>El asset del proyecto mientras se usa la copia de este equipo.</summary>
+        public static UniversalRenderPipelineAsset ProjectAsset => original as UniversalRenderPipelineAsset;
 
         /// <summary>Resoluciones del monitor, sin repetir por frecuencia.</summary>
         public static Vector2Int[] Resolutions =>
@@ -111,16 +144,12 @@ namespace SomethingWaits.UI
 
         public static void ResetToDefaults()
         {
-            RenderScale = 1f;
-            Shadows = 2;
-            Antialiasing = 2;
-            Effects = 2;
+            (RenderScale, Shadows, Antialiasing, Effects, Textures) = Defaults;
             Brightness = 0f;
             VSync = true;
             FrameLimit = 0;
             ShowFps = false;
             ShowAbilityCard = true;
-            Textures = 2;
             ShadowLight = 0f;
             ColorIntensity = 1f;
             ColorFilter = Crosshair = 0;
@@ -173,6 +202,17 @@ namespace SomethingWaits.UI
             vignette = PlayerPrefs.GetInt(Prefix + "vignette", 1) == 1;
             crosshair = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "cross", 0), 0, UI.Crosshair.Names.Length - 1);
             hudOpacity = Mathf.Clamp(PlayerPrefs.GetFloat(Prefix + "hud", HudSkin.DefaultCornerRest), 0.3f, 1f);
+            MigrateLow();
+        }
+
+        /// <summary>Una sola vez: el Bajo de antes llevaba texturas altas y se leería «Personalizado».</summary>
+        private static void MigrateLow()
+        {
+            if (PlayerPrefs.HasKey(Prefix + "v2")) return;
+            PlayerPrefs.SetInt(Prefix + "v2", 1);
+            if ((renderScale, shadows, antialiasing, effects, textures) != (0.65f, 0, 1, 0, 2)) return;
+            textures = 1;
+            PlayerPrefs.SetInt(Prefix + "tex", textures);
         }
 
         /// <summary>
@@ -184,11 +224,12 @@ namespace SomethingWaits.UI
             if (PlayerPrefs.HasKey(Prefix + "auto")) return;
             PlayerPrefs.SetInt(Prefix + "auto", 1);
             if (PlayerPrefs.HasKey(Prefix + "scale") || PlayerPrefs.HasKey(Prefix + "shadows") || PlayerPrefs.HasKey(Prefix + "aa")) return;
-            var (scale, shadowLevel, aa, fx) = Preset(Recommended(SystemInfo.graphicsMemorySize, SystemInfo.systemMemorySize, SystemInfo.processorCount));
+            var (scale, shadowLevel, aa, fx, tex) = Defaults;
             PlayerPrefs.SetFloat(Prefix + "scale", scale);
             PlayerPrefs.SetInt(Prefix + "shadows", shadowLevel);
             PlayerPrefs.SetInt(Prefix + "aa", aa);
             PlayerPrefs.SetInt(Prefix + "fx", fx);
+            PlayerPrefs.SetInt(Prefix + "tex", tex);
         }
 
         private static void Store<T>(ref T field, T value, string key)
@@ -206,6 +247,22 @@ namespace SomethingWaits.UI
             QualitySettings.vSyncCount = vsync ? 1 : 0;
             Application.targetFrameRate = FrameLimits[frameLimit] == 0 ? -1 : FrameLimits[frameLimit];
             QualitySettings.globalTextureMipmapLimit = 2 - textures;
+            AdaptiveVSyncDriver.Configure(vsync && FrameLimits[frameLimit] == 0);
+            if (!qualitySaved)
+            {
+                qualitySaved = true;
+                originalAnisotropy = QualitySettings.anisotropicFiltering;
+                originalLodBias = QualitySettings.lodBias;
+                originalMeshLodThreshold = QualitySettings.meshLodThreshold;
+            }
+            QualitySettings.anisotropicFiltering = effects switch
+            {
+                0 => AnisotropicFiltering.Disable,
+                1 => AnisotropicFiltering.Enable,
+                _ => AnisotropicFiltering.ForceEnable,
+            };
+            QualitySettings.lodBias = LodBiases[effects];
+            QualitySettings.meshLodThreshold = MeshLodThresholds[effects];
             ApplyPipeline();
             ApplyPicture();
             ApplyEffects();
@@ -230,7 +287,6 @@ namespace SomethingWaits.UI
         {
             if (copy == null)
             {
-                if (renderScale >= 1f && shadows == 2) return; // lo mismo que el proyecto: no hace falta copia
                 if (QualitySettings.renderPipeline is not UniversalRenderPipelineAsset source) return;
                 original = source;
                 copy = Object.Instantiate(source);
@@ -239,9 +295,14 @@ namespace SomethingWaits.UI
                 QualitySettings.renderPipeline = copy;
             }
             copy.renderScale = renderScale;
-            copy.upscalingFilter = renderScale < 1f ? UpscalingFilterSelection.FSR : UpscalingFilterSelection.Auto;
+            // FSR es caro en una integrada: con efectos bajos se escala sin filtro.
+            copy.upscalingFilter = renderScale >= 1f ? UpscalingFilterSelection.Auto
+                : effects == 0 ? UpscalingFilterSelection.Linear : UpscalingFilterSelection.FSR;
+            copy.shadowCascadeCount = Cascades[shadows];
             copy.additionalLightsShadowmapResolution = ShadowSizes[shadows];
-            copy.mainLightShadowmapResolution = ShadowSizes[shadows];
+            copy.mainLightShadowmapResolution = MainShadowSizes[shadows];
+            ShadowQuality.Asset = copy;
+            ShadowQuality.Level = shadows;
         }
 
         /// <summary>
@@ -352,6 +413,15 @@ namespace SomethingWaits.UI
             if (copy != null) Object.Destroy(copy);
             copy = null;
             original = null;
+            ShadowQuality.Asset = null;
+            AdaptiveVSyncDriver.Configure(false);
+            if (qualitySaved)
+            {
+                QualitySettings.anisotropicFiltering = originalAnisotropy;
+                QualitySettings.lodBias = originalLodBias;
+                QualitySettings.meshLodThreshold = originalMeshLodThreshold;
+                qualitySaved = false;
+            }
             QualitySettings.vSyncCount = 0;
             QualitySettings.globalTextureMipmapLimit = 0;
         }

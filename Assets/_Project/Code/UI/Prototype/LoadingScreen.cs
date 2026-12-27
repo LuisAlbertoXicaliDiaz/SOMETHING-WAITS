@@ -17,6 +17,8 @@ namespace SomethingWaits.UI
         private const float FadeIn = 0.28f, FadeOut = 0.65f, AtLeast = 1.7f;
         /// <summary>Solo negro, al abrir el juego: si el menú no llega, se quita igual. Cuenta fotogramas ya dibujados, no el logo de Unity.</summary>
         private const float DarkAtMost = 4f;
+        /// <summary>Lo más que se espera de más a que termine <see cref="LoadWarmup"/>.</summary>
+        private const float WarmupAtMost = 6f;
 
         private static readonly string[] Tips =
         {
@@ -34,7 +36,7 @@ namespace SomethingWaits.UI
         private MatchMap? map;
         private string line;
         private bool dark, instant, closing, travelling;
-        private float opened, clock, closedAt, progress, shownProgress, photoAt;
+        private float opened, clock, closedAt, progress, shownProgress, photoAt, waitSince;
         private NetworkManager followed;
         private NetworkSceneManager scenes;
         private AsyncOperation networkLoad;
@@ -51,6 +53,7 @@ namespace SomethingWaits.UI
         {
             current = null;
             greeted = false;
+            LoadWarmup.Covered = () => Covers;
         }
 
         /// <summary>Al abrir el juego, negro hasta que el menú tenga su escena: antes asomaba el laboratorio un instante.</summary>
@@ -79,6 +82,7 @@ namespace SomethingWaits.UI
             current.line = line;
             current.dark = current.closing = false;
             current.photoAt = Time.unscaledTime;
+            current.waitSince = -1f;
             return current;
         }
 
@@ -147,6 +151,11 @@ namespace SomethingWaits.UI
         public static void Close()
         {
             if (current == null || current.closing || current.travelling || current.dark && PresentationScreen.IsPlaying) return;
+            if (LoadWarmup.Busy && !Application.isBatchMode)
+            {
+                if (current.waitSince < 0f) current.waitSince = Time.unscaledTime;
+                if (Time.unscaledTime - current.waitSince < WarmupAtMost) return; // quien la cierra lo vuelve a pedir
+            }
             current.Unfollow();
             current.closing = true;
             current.closedAt = current.clock;
@@ -177,7 +186,9 @@ namespace SomethingWaits.UI
             if (networkLoad != null) progress = Mathf.Max(progress, networkLoad.progress * 0.9f);
             else if (followed != null) progress = Mathf.Min(0.35f, (Time.unscaledTime - opened) * 0.05f);
             if (closing) progress = 1f;
-            shownProgress = Mathf.MoveTowards(shownProgress, progress, Mathf.Min(Time.unscaledDeltaTime, 0.05f) * 1.1f);
+            // Mientras se prepara, el último tramo de la barra es suyo (y nunca retrocede).
+            float goal = LoadWarmup.Busy && !closing ? Mathf.Max(shownProgress, Mathf.Min(progress, 0.86f) + 0.14f * LoadWarmup.Progress) : progress;
+            shownProgress = Mathf.MoveTowards(shownProgress, goal, Mathf.Min(Time.unscaledDeltaTime, 0.05f) * 1.1f);
         }
 
         private void OnGUI()

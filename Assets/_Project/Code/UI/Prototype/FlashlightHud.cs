@@ -77,7 +77,7 @@ namespace SomethingWaits.UI
             // Baterías de repuesto: solo se ofrece el botón si queda alguna.
             var has = HudGauge.Of(spare > 0 ? HudSkin.Text : HudSkin.TextMuted, alpha);
             var count = HudSkin.Label(14f, has, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold);
-            float cw = HudSkin.MeasureWidth(spareText, count) + 2f, at = x + w - cw;
+            float cw = HudMeasure.Width(spareText, count) + 2f, at = x + w - cw;
             HudSkin.Shadowed(new Rect(at, row - cap * 0.5f, cw, cap), spareText, count);
             at -= cap + HudSkin.S(2f);
             InputPromptIcons.DrawTexture(new Rect(at, row - cap * 0.5f, cap, cap), ProceduralUiIcons.Battery, has);

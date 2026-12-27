@@ -71,8 +71,8 @@ namespace SomethingWaits.UI
             var head = HudSkin.Label(18f, ink, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold);
             var note = HudSkin.Label(16f, HudSkin.Text, TextAnchor.MiddleLeft, HudSkin.Weight.Medium);
             float off = lightOn ? InputPromptIcons.MeasureHint(key, "Apagar", 15f) + between : 0f, keys = off + InputPromptIcons.MeasureHint(key, "Salir", 15f);
-            float words = Mathf.Max(keys, HudSkin.MeasureWidth(title, head));
-            if (lightOn) words = Mathf.Max(words, HudSkin.MeasureWidth(Seen, note));
+            float words = Mathf.Max(keys, HudMeasure.Width(title, head));
+            if (lightOn) words = Mathf.Max(words, HudMeasure.Width(Seen, note));
             float wide = dial + gap + words, tall = Mathf.Max(dial, line * (lightOn ? 3f : 2f) + HudSkin.S(6f));
             var area = new Rect((Screen.width - wide) * 0.5f, Screen.height - HudGauge.Margin - tall, wide, tall);
             if (lightOn) WarningHeight = Screen.height - area.y + HudSkin.S(10f);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SomethingWaits.Players;
 using SomethingWaits.World;
 using UnityEngine;
 
@@ -329,7 +330,7 @@ namespace SomethingWaits.UI
         /// <summary>Oscurece detrás de <paramref name="area"/>, hasta el borde derecho de la pantalla.</summary>
         public static void CornerShade(Rect area, float alpha)
         {
-            if (alpha <= 0.001f || Event.current.type != EventType.Repaint) return;
+            if (0.80f * alpha < Faint || Event.current.type != EventType.Repaint) return;
             float left = area.x - S(46f);
             var old = GUI.color;
             GUI.color = new Color(0.010f, 0.013f, 0.015f, 0.80f * alpha);
@@ -340,7 +341,7 @@ namespace SomethingWaits.UI
         /// <summary>Lo mismo hacia el borde izquierdo.</summary>
         public static void CornerShadeLeft(Rect area, float alpha)
         {
-            if (alpha <= 0.001f || Event.current.type != EventType.Repaint) return;
+            if (0.80f * alpha < Faint || Event.current.type != EventType.Repaint) return;
             var old = GUI.color;
             GUI.color = new Color(0.010f, 0.013f, 0.015f, 0.80f * alpha);
             GUI.DrawTextureWithTexCoords(new Rect(0f, area.y - S(16f), area.xMax + S(46f), area.height + S(32f)), CornerTex, new Rect(1f, 0f, -1f, 1f));
@@ -532,9 +533,12 @@ namespace SomethingWaits.UI
 
         // ---------------- Primitivas suaves (sin cajas rígidas) ----------------
 
+        /// <summary>Por debajo de esta opacidad no se ve: ni se dibuja.</summary>
+        public const float Faint = 0.004f;
+
         public static void Rect(Rect r, Color c)
         {
-            if (c.a <= 0.001f || Event.current.type != EventType.Repaint) return;
+            if (c.a < Faint || Event.current.type != EventType.Repaint) return;
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, White);
@@ -543,7 +547,7 @@ namespace SomethingWaits.UI
 
         public static void Border(Rect r, float thickness, Color c)
         {
-            if (c.a <= 0.001f || Event.current.type != EventType.Repaint) return;
+            if (c.a < Faint || Event.current.type != EventType.Repaint) return;
             Rect(new Rect(r.x, r.y, r.width, thickness), c);
             Rect(new Rect(r.x, r.yMax - thickness, r.width, thickness), c);
             Rect(new Rect(r.x, r.y, thickness, r.height), c);
@@ -552,7 +556,7 @@ namespace SomethingWaits.UI
 
         public static void FadeRect(Rect r, Color c)
         {
-            if (c.a <= 0.001f || Event.current.type != EventType.Repaint) return;
+            if (c.a < Faint || Event.current.type != EventType.Repaint) return;
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, Fade);
@@ -561,7 +565,7 @@ namespace SomethingWaits.UI
 
         public static void FadeRightRect(Rect r, Color c)
         {
-            if (c.a <= 0.001f || Event.current.type != EventType.Repaint) return;
+            if (c.a < Faint || Event.current.type != EventType.Repaint) return;
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, FadeRight);
@@ -570,7 +574,7 @@ namespace SomethingWaits.UI
 
         public static void FadeCenterRect(Rect r, Color c)
         {
-            if (c.a <= 0.001f || Event.current.type != EventType.Repaint) return;
+            if (c.a < Faint || Event.current.type != EventType.Repaint) return;
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, FadeCenter);
@@ -579,7 +583,7 @@ namespace SomethingWaits.UI
 
         public static void FadeBottomRect(Rect r, Color c)
         {
-            if (c.a <= 0.001f || Event.current.type != EventType.Repaint) return;
+            if (c.a < Faint || Event.current.type != EventType.Repaint) return;
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, FadeBottom);
@@ -588,7 +592,7 @@ namespace SomethingWaits.UI
 
         public static void FadeVerticalRect(Rect r, Color c)
         {
-            if (c.a <= 0.001f || Event.current.type != EventType.Repaint) return;
+            if (c.a < Faint || Event.current.type != EventType.Repaint) return;
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, FadeVertical);
@@ -605,7 +609,7 @@ namespace SomethingWaits.UI
 
         public static void GlowRect(Rect r, Color c)
         {
-            if (c.a <= 0.001f || Event.current.type != EventType.Repaint) return;
+            if (c.a < Faint || Event.current.type != EventType.Repaint) return;
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, Glow);
@@ -723,13 +727,66 @@ namespace SomethingWaits.UI
         {
             if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(text)) return;
             var fg = style.normal.textColor;
-            if (fg.a <= 0.004f) return;
+            if (fg.a < Faint) return;
             TempContent.text = text;
             var crisp = new Rect(Mathf.Round(r.x), Mathf.Round(r.y), Mathf.Round(r.width), Mathf.Round(r.height));
             style.normal.textColor = style.hover.textColor = new Color(0f, 0f, 0f, 0.72f * fg.a);
             GUI.Label(new Rect(crisp.x + 1f, crisp.y + 1f, crisp.width, crisp.height), TempContent, style);
             style.normal.textColor = style.hover.textColor = fg;
             GUI.Label(crisp, TempContent, style);
+        }
+    }
+
+    /// <summary>Medidas de texto ya hechas: con el mismo texto, estilo y ancho el resultado no cambia.</summary>
+    internal static class HudMeasure
+    {
+        private const int Most = 256;
+        private static readonly Dictionary<(string, GUIStyle, float), float> sizes = new();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => sizes.Clear();
+
+        // HudSkin crea estilos nuevos al cambiar la resolución o el tamaño de letra: las medidas viejas no se reutilizan.
+        public static float Width(string text, GUIStyle style)
+        {
+            var key = (text, style, -1f);
+            if (sizes.TryGetValue(key, out float w)) return w;
+            if (sizes.Count >= Most) sizes.Clear();
+            return sizes[key] = HudSkin.MeasureWidth(text, style);
+        }
+
+        public static float Height(string text, GUIStyle style, float width)
+        {
+            var key = (text, style, width);
+            if (sizes.TryGetValue(key, out float h)) return h;
+            if (sizes.Count >= Most) sizes.Clear();
+            return sizes[key] = HudSkin.MeasureHeight(text, style, width);
+        }
+    }
+
+    /// <summary>Nombres de jugador sin crear una cadena en cada fotograma: se vuelven a leer cada medio segundo.</summary>
+    internal static class HudNames
+    {
+        private const float Again = 0.5f;
+        private const int Most = 64;
+        private static readonly Dictionary<Component, (PlayerIdentity Who, string Name, float At)> names = new();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => names.Clear();
+
+        /// <summary>El nombre de quien lleva <paramref name="on"/>, o null si no es un jugador.</summary>
+        public static string Of(Component on)
+        {
+            if (on == null) return null;
+            float now = Time.unscaledTime;
+            if (names.TryGetValue(on, out var seen) && seen.Who != null && now < seen.At) return seen.Name;
+            var who = seen.Who;
+            if (who == null && !on.TryGetComponent(out who)) return null;
+            string name = who.DisplayName;
+            if (name == seen.Name) name = seen.Name; // la misma cadena: quien la compone no rehace su texto
+            if (names.Count >= Most) names.Clear();
+            names[on] = (who, name, now + Again);
+            return name;
         }
     }
 }

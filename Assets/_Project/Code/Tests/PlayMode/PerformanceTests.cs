@@ -319,7 +319,7 @@ namespace SomethingWaits.Tests.PlayMode
             return (d0, d1, vis, resDist);
         }
 
-        private struct DrawCallRecorders : IDisposable
+        internal struct DrawCallRecorders : IDisposable
         {
             public ProfilerRecorder Standard;
             public ProfilerRecorder SrpBatcher;

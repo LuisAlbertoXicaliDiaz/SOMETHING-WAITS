@@ -186,6 +186,8 @@ namespace SomethingWaits.Tests.PlayMode
         public IEnumerator TheSafeOpensOnlyWithTheCodeTypedByHand()
         {
             yield return WaitGrounded();
+            // Sin ventana Unity no captura el ratón: el juego se cree en pausa y el teclado de la caja no atiende.
+            if (Application.isBatchMode && Cursor.lockState != CursorLockMode.Locked) Assert.Ignore("Necesita ventana (captura del ratón).");
             var safe = Find<NetworkContainer>("CajaFuerte_Despacho");
             yield return StandBefore(safe);
             Assert.AreEqual(InteractionResult.Locked, safe.ServerTryInteract(LocalClientId));

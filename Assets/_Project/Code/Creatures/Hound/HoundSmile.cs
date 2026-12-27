@@ -29,8 +29,9 @@ namespace SomethingWaits.Creatures.Hound
         public void FindLamps()
         {
             lamps.Clear();
-            foreach (var l in FindObjectsByType<Light>())
-                if (l.type is LightType.Point or LightType.Spot && l.GetComponentInParent<IPrey>() == null) lamps.Add(l);
+            // También las que LampShadows tiene apagadas ahora por no verse: si no, nunca entrarían en la lista.
+            foreach (var l in FindObjectsByType<Light>(FindObjectsInactive.Include))
+                if (l.type is LightType.Point or LightType.Spot && l.GetComponentInParent<IPrey>(true) == null) lamps.Add(l);
         }
 
         private void Update()

@@ -219,6 +219,7 @@ namespace SomethingWaits.DebugTools.Editor
             made.RecalculateTangents();
             made.RecalculateBounds();
             MeshUtility.Optimize(made);
+            MeshLodBuilder.Generate(made);
             string path = Folder(name) + name + ".asset";
             var asset = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (asset == null) AssetDatabase.CreateAsset(made, path);

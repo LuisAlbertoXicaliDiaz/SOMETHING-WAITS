@@ -18,7 +18,6 @@ namespace SomethingWaits.World
 
         private void Start()
         {
-            ProceduralSounds.Prewarm();
             source = GetComponent<AudioSource>();
             source.clip = ProceduralSounds.Ambience;
             source.loop = true;

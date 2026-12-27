@@ -26,6 +26,7 @@ namespace SomethingWaits.UI
             fold = -1f;
             does = null;
             toldSettings = null;
+            trapDistance = trapSeconds = -1;
         }
 
         public static void Draw(PlayerRole me, Camera view)
@@ -84,7 +85,6 @@ namespace SomethingWaits.UI
         // ---------------- Ficha: qué hace la habilidad ----------------
 
         private const float FoldSeconds = 0.22f;
-        private const int Ticks = 24;
         private static float fold = -1f;
         private static RoleSettings toldSettings;
         private static PlayerLook toldLook;
@@ -116,8 +116,8 @@ namespace SomethingWaits.UI
         private static float LineWidth(float w) => w - Mark - HudSkin.S(9f);
 
         private static float CardHeight(float w) =>
-            HudSkin.S(14f) + HudSkin.MeasureHeight(does, Body(Color.white), w) + HudSkin.S(12f) + FactRow + HudSkin.S(12f)
-            + HudSkin.MeasureHeight(always, Small(Color.white), LineWidth(w)) + HudSkin.S(7f) + HudSkin.MeasureHeight(against, Small(Color.white), LineWidth(w)) + HudSkin.S(6f);
+            HudSkin.S(14f) + HudMeasure.Height(does, Body(Color.white), w) + HudSkin.S(12f) + FactRow + HudSkin.S(12f)
+            + HudMeasure.Height(always, Small(Color.white), LineWidth(w)) + HudSkin.S(7f) + HudMeasure.Height(against, Small(Color.white), LineWidth(w)) + HudSkin.S(6f);
 
         private static void Card(Rect r, float alpha)
         {
@@ -126,7 +126,7 @@ namespace SomethingWaits.UI
             HudSkin.FadeRect(new Rect(r.x, y, r.width, Mathf.Max(1f, HudSkin.S(1f))), new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.55f * alpha));
             y = r.y + HudSkin.S(14f);
             var body = Body(Of(HudSkin.Text));
-            float h = HudSkin.MeasureHeight(does, body, r.width);
+            float h = HudMeasure.Height(does, body, r.width);
             HudSkin.Shadowed(new Rect(r.x, y, r.width, h), does, body);
             y += h + HudSkin.S(12f);
 
@@ -146,32 +146,23 @@ namespace SomethingWaits.UI
         private static float Line(Rect r, float y, Texture2D icon, string text, Color mark, Color ink)
         {
             var style = Small(ink);
-            float w = LineWidth(r.width), h = HudSkin.MeasureHeight(text, style, w);
+            float w = LineWidth(r.width), h = HudMeasure.Height(text, style, w);
             InputPromptIcons.DrawTexture(new Rect(r.x, y - HudSkin.S(1f), Mark, Mark), icon, mark);
             HudSkin.Shadowed(new Rect(r.xMax - w, y, w, h), text, style);
             return h;
         }
 
         /// <summary>Emblema: un dibujo dentro de una esfera de marcas encendidas en parte. En la partida dice cuánto falta para volver a usar la habilidad; en Opciones, cuánto hay puesto.</summary>
-        internal static void Dial(Rect r, Texture2D icon, float share, bool lit, Color ink, float alpha, Color? tone = null, float fit = 0.54f)
+        internal static void Dial(Rect r, Texture2D icon, float share, bool lit, Color ink, float alpha, Color? tone = null, float fit = 0.54f, float settled = 0f)
         {
             var amber = tone ?? HudSkin.Accent;
             if (lit) HudSkin.GlowRect(new Rect(r.x - r.width * 0.45f, r.y - r.height * 0.45f, r.width * 1.9f, r.height * 1.9f), new Color(amber.r, amber.g, amber.b, 0.20f * alpha));
             float inset = r.width * 0.12f;
             var old = GUI.color;
             GUI.color = new Color(0.055f, 0.060f, 0.062f, 0.95f * alpha);
-            GUI.DrawTexture(new Rect(r.x + inset, r.y + inset, r.width - inset * 2f, r.height - inset * 2f), AbilityIcons.Disc);
+            if (GUI.color.a >= 0.004f) GUI.DrawTexture(new Rect(r.x + inset, r.y + inset, r.width - inset * 2f, r.height - inset * 2f), AbilityIcons.Disc);
             GUI.color = old;
-            int full = Mathf.RoundToInt(share * Ticks);
-            var before = GUI.matrix;
-            float tickW = Mathf.Max(1.5f, r.width * 0.035f), tickH = r.height * 0.085f;
-            for (int i = 0; i < Ticks; i++)
-            {
-                GUI.matrix = before;
-                GUIUtility.RotateAroundPivot(360f * i / Ticks, r.center);
-                HudSkin.Rect(new Rect(r.center.x - tickW * 0.5f, r.y, tickW, tickH), i < full ? new Color(amber.r, amber.g, amber.b, alpha) : new Color(0.60f, 0.62f, 0.59f, 0.28f * alpha));
-            }
-            GUI.matrix = before;
+            HudGauge.TickRing(r, Mathf.RoundToInt(share * HudGauge.Ticks), amber, alpha, settled);
             float size = r.width * fit;
             InputPromptIcons.DrawTexture(new Rect(r.center.x - size * 0.5f, r.center.y - size * 0.5f, size, size), icon, ink);
         }
@@ -190,8 +181,10 @@ namespace SomethingWaits.UI
         private static void DrawWarned(Camera view)
         {
             float margin = HudSkin.S(90f), low = Screen.height - HudSkin.S(230f);
-            foreach (var mark in WatchView.Marks)
+            var marks = WatchView.Marks;
+            for (int i = 0; i < marks.Count; i++)
             {
+                var mark = marks[i];
                 Vector3 at = mark + Vector3.up * 2.4f, s = view.WorldToScreenPoint(at);
                 bool ahead = s.z > 0f && s.x > 0f && s.x < Screen.width && s.y > 0f && s.y < Screen.height;
                 if (s.z <= 0f) s = new Vector3(Screen.width - s.x, 0f, 1f);
@@ -209,6 +202,18 @@ namespace SomethingWaits.UI
                 int m = Mathf.Clamp(Mathf.RoundToInt(Vector3.Distance(view.transform.position, mark)), 0, metresText.Length - 1);
                 HudSkin.Shadowed(new Rect(x - HudSkin.S(80f), y + HudSkin.S(ahead ? 0f : 12f), HudSkin.S(160f), HudSkin.TS(24f)), metresText[m] ??= $"{m} m", HudSkin.Label(16f, HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
             }
+        }
+
+        private static int trapDistance = -1, trapSeconds = -1;
+        private static string trapText, trapMark;
+
+        private static string TrapText(int distance)
+        {
+            int seconds = Mathf.RoundToInt(TrapAlert.StunSeconds);
+            if (distance == trapDistance && seconds == trapSeconds) return trapText;
+            (trapDistance, trapSeconds) = (distance, seconds);
+            trapMark = $"CEPO · {distance} m";
+            return trapText = $"Presa retenida {seconds} s · a {distance} m";
         }
 
         /// <summary>Banner táctico y baliza en pantalla cuando un cepo del Guardabosques atrapa a una criatura.</summary>
@@ -238,7 +243,7 @@ namespace SomethingWaits.UI
             HudSkin.Shadowed(new Rect(tx, area.y + HudSkin.TS(8f), tw, HudSkin.TS(26f)),
                 "CEPO ACTIVADO", HudSkin.Label(18f, danger, TextAnchor.MiddleLeft, HudSkin.Weight.Display));
             HudSkin.Shadowed(new Rect(tx, area.y + HudSkin.TS(35f), tw, HudSkin.TS(22f)),
-                $"Presa retenida {TrapAlert.StunSeconds:0} s · a {dist} m", HudSkin.Label(13.5f, text, TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
+                TrapText(dist), HudSkin.Label(13.5f, text, TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
 
             // Indicador direccional en pantalla hacia el cepo que ha saltado.
             Vector3 s = view.WorldToScreenPoint(TrapAlert.Position + Vector3.up * 0.85f);
@@ -253,7 +258,7 @@ namespace SomethingWaits.UI
             HudSkin.Rect(new Rect(x - sz * 0.5f, y - sz * 0.5f, sz, sz), amber);
             GUI.matrix = before;
             HudSkin.Shadowed(new Rect(x - HudSkin.S(70f), y + HudSkin.S(11f), HudSkin.S(140f), HudSkin.TS(20f)),
-                $"CEPO · {dist} m", HudSkin.Label(13f, amber, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
+                trapMark, HudSkin.Label(13f, amber, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
         }
 
         /// <summary>Detector del Investigador: destellos ámbar breves sobre objetos clave y muestras del 07 cercanos.</summary>
@@ -283,8 +288,10 @@ namespace SomethingWaits.UI
         /// <summary>La Médica ve quién lleva heridas: un corazón sobre su cabeza, rojo si la próxima caída es la última.</summary>
         private static void DrawWounded(PlayerRole me, Camera view)
         {
-            foreach (var other in PlayerRole.All)
+            var all = PlayerRole.All; // por índice: recorrerla como interfaz reserva memoria
+            for (int i = 0; i < all.Count; i++)
             {
+                var other = all[i];
                 var v = other.Vitals;
                 if (other == me || v == null || v.IsDowned || v.Downs == 0) continue;
                 Vector3 at = other.transform.position + Vector3.up * 2.25f, s = view.WorldToScreenPoint(at);
@@ -306,8 +313,10 @@ namespace SomethingWaits.UI
             if (call) TeamSilhouettes.Request(me, view);
             if (me.Look == PlayerLook.Medico) DrawWounded(me, view);
             if (!call && me.Look != PlayerLook.Comunicador) return;
-            foreach (var other in PlayerRole.All)
+            var all = PlayerRole.All;
+            for (int i = 0; i < all.Count; i++)
             {
+                var other = all[i];
                 if (other == me || other.Vitals == null || other.Vitals.IsDowned) continue; // los caídos ya llevan su aviso
                 Vector3 at = other.transform.position + Vector3.up * 1.95f;
                 float metres = Vector3.Distance(view.transform.position, at);
@@ -329,7 +338,7 @@ namespace SomethingWaits.UI
                     GUI.matrix = before;
                 }
                 int m = Mathf.RoundToInt(metres);
-                string name = other.DisplayName;
+                string name = HudNames.Of(other) ?? string.Empty;
                 if (!labels.TryGetValue(other, out var label) || label.metres != m || label.name != name)
                     labels[other] = label = (m, name, $"{name}, {m} m");
                 HudSkin.Shadowed(new Rect(x - HudSkin.S(160f), outlined ? y - HudSkin.TS(24f) : y + HudSkin.S(9f), HudSkin.S(320f), HudSkin.TS(22f)), label.text, HudSkin.Label(13.5f, c, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));

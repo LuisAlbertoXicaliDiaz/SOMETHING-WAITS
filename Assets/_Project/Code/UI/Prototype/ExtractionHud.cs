@@ -133,11 +133,25 @@ namespace SomethingWaits.UI
             return f;
         }
 
+        // Los textos se componen diez veces por segundo, no en cada fotograma.
+        private static LabMission shownFor;
+        private static MissionStage shownStage;
+        private static ExtractionLines shown;
+        private static float again;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => shownFor = null;
+
         /// <summary>Dibuja el aviso en la parte baja del centro de la pantalla, por encima del inventario.</summary>
         public static void Draw(LabMission mission, Transform player, Transform view)
         {
             if (mission == null || !Applies(mission.Stage)) return;
-            var lines = Describe(Gather(mission, player, view));
+            if (shownFor != mission || shownStage != mission.Stage || Time.unscaledTime >= again)
+            {
+                (shownFor, shownStage, again) = (mission, mission.Stage, Time.unscaledTime + 0.1f);
+                shown = Describe(Gather(mission, player, view));
+            }
+            var lines = shown;
             float w = Mathf.Min(Screen.width * 0.62f, HudSkin.S(720f));
             float x = (Screen.width - w) * 0.5f, y = Screen.height * 0.66f;
             float blink = lines.Urgent ? 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4f)) : 1f;

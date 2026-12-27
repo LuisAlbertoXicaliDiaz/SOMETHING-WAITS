@@ -10,12 +10,15 @@ namespace SomethingWaits.UI
     internal static class ErrandHud
     {
         private const float StaysAfter = 7f;
+        private static readonly System.Collections.Generic.Dictionary<(string, int, int), string> texts = new();
 
         public static void Draw(float left, float top, float textLeft)
         {
             float y = top;
-            foreach (var e in NetworkErrand.All)
+            var all = NetworkErrand.All; // por índice: recorrerla como interfaz reserva memoria
+            for (int i = 0; i < all.Count; i++)
             {
+                var e = all[i];
                 if (e == null || !e.IsSpawned || e.Done == 0) continue;
                 float since = Time.unscaledTime - e.CompletedAt, alpha = 1f;
                 if (e.IsComplete)
@@ -27,7 +30,9 @@ namespace SomethingWaits.UI
                 HudSkin.CornerShadeLeft(new Rect(0f, y - HudSkin.S(3f), textLeft + w * 0.8f, row + HudSkin.S(6f)), 0.6f * alpha);
                 var ink = HudGauge.Of(e.IsComplete ? HudSkin.Accent : HudSkin.Text, alpha);
                 Marks(new Rect(left, y, textLeft - left - HudSkin.S(14f), row), e, alpha);
-                HudSkin.Shadowed(new Rect(textLeft, y, w, row), e.IsComplete ? $"{e.Title}: hecho" : $"{e.Title}, {e.Done} de {e.Total}", HudSkin.Label(14.5f, ink, TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
+                var key = (e.Title, e.IsComplete ? -1 : e.Done, e.Total);
+                if (!texts.TryGetValue(key, out var text)) texts[key] = text = e.IsComplete ? $"{e.Title}: hecho" : $"{e.Title}, {e.Done} de {e.Total}";
+                HudSkin.Shadowed(new Rect(textLeft, y, w, row), text, HudSkin.Label(14.5f, ink, TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
                 y += row + HudSkin.S(5f);
             }
         }

@@ -81,7 +81,7 @@ namespace SomethingWaits.UI
                     bool burning = lit && i == inventory.LitFlareSlot;
                     float share = burning ? 1f - Mathf.Clamp01(inventory.LitFlareElapsed / Mathf.Max(1f, inventory.FlareConfig.BurnSeconds)) : 1f;
                     var tone = item == null ? HudSkin.TextDim : burning ? HudSkin.Danger : HudSkin.Accent;
-                    RoleHud.Dial(r, icon, share, item != null, HudGauge.Of(colour ? Color.white : HudSkin.Text, alpha), alpha, tone, 0.68f);
+                    RoleHud.Dial(r, icon, share, item != null, HudGauge.Of(colour ? Color.white : HudSkin.Text, alpha), alpha, tone, 0.68f, Mathf.Round(big));
                 }
                 else
                 {
@@ -115,7 +115,7 @@ namespace SomethingWaits.UI
                 const string change = "Cambiar de objeto";
                 var style = HudSkin.Label(14f, dim, TextAnchor.MiddleLeft, HudSkin.Weight.Medium);
                 bool pad = ControlInput.IsGamepad;
-                float keys = pad ? key * 2f + HudSkin.S(4f) : key, words = HudSkin.MeasureWidth(change, style), at = (Screen.width - keys - HudSkin.S(8f) - words) * 0.5f;
+                float keys = pad ? key * 2f + HudSkin.S(4f) : key, words = HudMeasure.Width(change, style), at = (Screen.width - keys - HudSkin.S(8f) - words) * 0.5f;
                 InputPromptIcons.Draw(new Rect(at, row - key * 0.5f, key, key), pad ? "Previous" : "InventoryWheel", dim);
                 if (pad) InputPromptIcons.Draw(new Rect(at + key + HudSkin.S(4f), row - key * 0.5f, key, key), "Next", dim);
                 HudSkin.Shadowed(new Rect(at + keys + HudSkin.S(8f), row - key * 0.5f, words + 4f, key), change, style);
@@ -124,7 +124,7 @@ namespace SomethingWaits.UI
             float fresh = Mathf.Clamp01((Time.unscaledTime - nameSince) / 0.18f); // el nombre entra al cambiar de objeto
             var name = HudSkin.Label(17f, HudGauge.Of(Color.Lerp(HudSkin.Accent, HudSkin.Text, fresh), alpha), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold);
             string use = UseLabel(item, inventory.IsHoldingLitFlare, PlayerInventory.ReadingCodeNote);
-            float title = HudSkin.MeasureWidth(item.DisplayName, name), aim = item.CanAim ? InputPromptIcons.MeasureHint(key, "Apuntar", 14f) + gap : 0f;
+            float title = HudMeasure.Width(item.DisplayName, name), aim = item.CanAim ? InputPromptIcons.MeasureHint(key, "Apuntar", 14f) + gap : 0f;
             float x = (Screen.width - title - gap - aim - (use == null ? 0f : InputPromptIcons.MeasureHint(key, use, 14f) + gap) - InputPromptIcons.MeasureHint(key, "Soltar", 14f)) * 0.5f;
             HudSkin.Shadowed(new Rect(x, row - key * 0.5f, title + 4f, key), item.DisplayName, name);
             x += title + gap;

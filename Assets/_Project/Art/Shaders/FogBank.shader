@@ -23,6 +23,7 @@ Shader "SomethingWaits/FogBank"
             #pragma fragment frag
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fragment _ SW_FOG_LOW   // equipos modestos (FogBanks): una octava y sin luces
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
@@ -55,22 +56,29 @@ Shader "SomethingWaits/FogBank"
 
             half4 frag(Varyings i) : SV_Target
             {
+                // Lo barato primero: el borde del óvalo y la profundidad descartan antes de calcular el ruido.
+                float oval = smoothstep(1.0, 0.25, length(i.uv * float2(1, 1.05))) * i.color.a;
+                clip(oval - 0.003);
                 float2 screen = GetNormalizedScreenSpaceUV(i.positionCS);
                 float behind = LinearEyeDepth(SampleSceneDepth(screen), _ZBufferParams), here = i.positionCS.w;
                 float a = saturate((behind - here) / 1.8) * saturate((here - 1.2) / 3.5);   // ni corta contra los troncos ni tapa la cara
+                a *= oval;
                 clip(a - 0.003);
                 float2 p = i.uv * 1.5 + i.ws.xz * 0.05 + float2(_Time.y * 0.035, 0);
+                #if defined(SW_FOG_LOW)
+                float n = 0.5 + (noise(p) - 0.5) * 0.65;   // misma media y un contraste parecido al de las tres octavas
+                #else
                 float n = noise(p) * 0.5 + noise(p * 2.3 + 5) * 0.3 + noise(p * 5.1 - _Time.y * 0.05) * 0.2;
-                a *= smoothstep(1.0, 0.25, length(i.uv * float2(1, 1.05))) * smoothstep(0.26, 0.74, n);
+                #endif
+                a *= smoothstep(0.26, 0.74, n);
                 for (int k = 0; k < (int)_FogRoomCount; k++)
                 {
                     float2 d = max(_FogRooms[k].xy - i.ws.xz, i.ws.xz - _FogRooms[k].zw);
                     a *= saturate(max(d.x, d.y) * 1.4);
                 }
-                a *= i.color.a;
                 clip(a - 0.003);
                 half3 light = 0;
-                #if defined(_ADDITIONAL_LIGHTS)
+                #if defined(_ADDITIONAL_LIGHTS) && !defined(SW_FOG_LOW)
                 InputData inputData = (InputData)0;
                 inputData.positionWS = i.ws;
                 inputData.normalizedScreenSpaceUV = screen;

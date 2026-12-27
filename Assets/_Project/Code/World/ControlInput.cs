@@ -14,7 +14,18 @@ namespace SomethingWaits.World
         private static int gameplayBlockedThroughFrame = -1;
         private static bool gameplayMenuOpen;
         private static readonly GameplayInputReleaseGate releaseGate = new();
-        private static InputAction Action(string name) => InputSystem.actions?.FindAction("Player/" + name, false);
+        private static readonly Dictionary<string, InputAction> found = new();
+        private static InputActionAsset foundIn;
+
+        /// <summary>Se busca una vez por nombre: lo consultan muchos componentes en cada fotograma.</summary>
+        private static InputAction Action(string name)
+        {
+            var asset = InputSystem.actions;
+            if (asset == null) return null;
+            if (asset != foundIn) { found.Clear(); foundIn = asset; }
+            if (!found.TryGetValue(name, out var action)) found[name] = action = asset.FindAction("Player/" + name, false);
+            return action;
+        }
         public static bool Pressed(string name)
         {
             var action = Action(name);
@@ -45,7 +56,7 @@ namespace SomethingWaits.World
         public static DeviceKind Classify(InputDevice device) => device is DualShockGamepad ? DeviceKind.PlayStation : device is Gamepad || device is Joystick ? DeviceKind.Xbox : DeviceKind.KeyboardMouse;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset() { lastDevice = DeviceKind.KeyboardMouse; lastDeviceId = -1; gameplayBlockedThroughFrame = -1; gameplayMenuOpen = false; releaseGate.Reset(); }
+        private static void Reset() { found.Clear(); foundIn = null; lastDevice = DeviceKind.KeyboardMouse; lastDeviceId = -1; gameplayBlockedThroughFrame = -1; gameplayMenuOpen = false; releaseGate.Reset(); }
         public static void BlockGameplayThisFrame()
         {
             gameplayBlockedThroughFrame = Time.frameCount;

@@ -105,6 +105,8 @@ namespace SomethingWaits.Net
             slots.Clear();
             Phase = SessionPhase.Lobby;
             network.NetworkConfig.ConnectionData = Version;
+            // Si queda otro gestor parado de una partida anterior, el juego seguiría mirándolo a él: no saldrían las criaturas.
+            if (NetworkManager.Singleton != network) network.SetSingleton();
             return host ? network.StartHost() : network.StartClient();
         }
 

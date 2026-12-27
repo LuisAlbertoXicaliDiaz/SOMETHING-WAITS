@@ -24,7 +24,7 @@ namespace SomethingWaits.UI
             for (int i = entries.Count - 1; i >= 0; i--)
             {
                 string line = entries[i].Formatted;
-                float textW = HudSkin.MeasureWidth(line, style);
+                float textW = HudMeasure.Width(line, style);
                 float w = Mathf.Clamp(textW + HudSkin.S(48f), HudSkin.S(180f), maxW);
                 float y = baseY - (entries.Count - 1 - i) * (rowH + gap);
                 if (y < HudSkin.S(100f)) break;

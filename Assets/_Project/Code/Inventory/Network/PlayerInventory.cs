@@ -254,19 +254,42 @@ namespace SomethingWaits.Inventory
             if (!IsSpawned || !IsOwner || Cursor.lockState != CursorLockMode.Locked) return;
             if (TryGetComponent(out IVitals vitals) && vitals.IsDead) return;
             if (ControlInput.GameplayBlocked) return;
-            if (ControlInput.Pressed("Select1")) Select(0);
-            if (ControlInput.Pressed("Select2")) Select(1);
-            if (ControlInput.Pressed("Select3")) Select(2);
-            if (ControlInput.Pressed("Select4")) Select(3);
+            FindActions();
+            for (int i = 0; i < 4; i++)
+                if (Pressed(i)) Select(i);
             if (Capacity >= 5 && Keyboard.current != null && Keyboard.current.digit5Key.wasPressedThisFrame) Select(4);
-            if (ControlInput.Pressed("Previous")) Select((selectedSlot + Capacity - 1) % Capacity);
-            if (ControlInput.Pressed("Next")) Select((selectedSlot + 1) % Capacity);
-            if (ControlInput.Pressed("Drop")) RequestDrop(selectedSlot);
-            if (ControlInput.Pressed("Battery")) RequestUseBattery();
-            if (ControlInput.Pressed("UseSelected")) RequestUseSelected();
-            float wheel = ControlInput.ReadFloat("InventoryWheel");
+            if (Pressed(4)) Select((selectedSlot + Capacity - 1) % Capacity);
+            if (Pressed(5)) Select((selectedSlot + 1) % Capacity);
+            if (Pressed(6)) RequestDrop(selectedSlot);
+            if (Pressed(7)) RequestUseBattery();
+            if (Pressed(8)) RequestUseSelected();
+            var scroll = actions[9];
+            float wheel = scroll != null && ControlInput.IsGameplayActionAllowed(scroll) ? scroll.ReadValue<float>() : 0f;
             if (wheel > 0.1f) Select((selectedSlot + Capacity - 1) % Capacity);
             else if (wheel < -0.1f) Select((selectedSlot + 1) % Capacity);
+        }
+
+        // Las acciones se buscan una vez: pedirlas por nombre en cada fotograma componía una cadena por cada una.
+        private static readonly string[] ActionPaths =
+        {
+            "Player/Select1", "Player/Select2", "Player/Select3", "Player/Select4", "Player/Previous", "Player/Next",
+            "Player/Drop", "Player/Battery", "Player/UseSelected", "Player/InventoryWheel",
+        };
+        private readonly InputAction[] actions = new InputAction[10];
+        private InputActionAsset actionsFrom;
+
+        private void FindActions()
+        {
+            var asset = InputSystem.actions;
+            if (asset == actionsFrom && actionsFrom != null) return;
+            actionsFrom = asset;
+            for (int i = 0; i < ActionPaths.Length; i++) actions[i] = asset != null ? asset.FindAction(ActionPaths[i], false) : null;
+        }
+
+        private bool Pressed(int i)
+        {
+            var action = actions[i];
+            return action != null && ControlInput.IsGameplayActionAllowed(action) && action.WasPressedThisFrame();
         }
 
         public void Select(int slot)

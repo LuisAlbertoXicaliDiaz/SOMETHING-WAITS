@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
@@ -32,6 +33,9 @@ namespace SomethingWaits.Players
         private PlayerFlashlight torch;
         private Light returned, lamp;
         private float lampFull;
+        private readonly List<Renderer> own = new(); // reutilizadas: se dibuja muchas veces por segundo
+        private readonly List<bool> was = new();
+        private readonly Plane[] planes = new Plane[6];
 
         private void Awake()
         {
@@ -100,10 +104,16 @@ namespace SomethingWaits.Players
                 float close = viewer != null ? Vector3.Distance(viewer.transform.position, lamp.transform.position) / LampDistance : 1f;
                 lamp.intensity = lampFull * Mathf.Clamp(close * close, 0.03f, 1f);
             }
-            if (light <= 0f || !GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(viewer), pane.bounds)) return;
+            if (light <= 0f || !InView(viewer)) return;
             if (EffectsQuality.Level == 0 && (Time.frameCount & 1) == 1) return; // efectos bajos: la mitad de las veces
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return; // sin tarjeta gráfica (pruebas en lote), dibujar cierra Unity
             Draw(eye);
+        }
+
+        private bool InView(Camera viewer)
+        {
+            GeometryUtility.CalculateFrustumPlanes(viewer, planes);
+            return GeometryUtility.TestPlanesAABB(planes, pane.bounds);
         }
 
         private Camera Viewer()
@@ -154,11 +164,11 @@ namespace SomethingWaits.Players
             cam.farClipPlane = gap + far;
             cam.projectionMatrix = Matrix4x4.Frustum((-w - eye.x) * k, (w - eye.x) * k, (-h - eye.y) * k, (h - eye.y) * k, gap, gap + far);
 
-            var own = rig.GetComponentsInChildren<Renderer>(false);
-            var was = new bool[own.Length];
-            for (int i = 0; i < own.Length; i++)
+            rig.GetComponentsInChildren(false, own);
+            was.Clear();
+            for (int i = 0; i < own.Count; i++)
             {
-                was[i] = own[i].enabled;
+                was.Add(own[i].enabled);
                 // Unity guarda la posición de las mallas rígidas una vez por fotograma, después de este dibujo: sin esto el espejo
                 // enseñaría el brazo y la linterna de primera persona donde los ve su dueño, y no en las manos del cuerpo.
                 // Una malla con propiedades propias queda fuera de esa copia (GPU Resident Drawer).
@@ -175,7 +185,7 @@ namespace SomethingWaits.Players
             {
                 returned.enabled = false;
                 if (hands != null) hands.ShowOutside(outside);
-                for (int i = 0; i < own.Length; i++) if (own[i] != null) own[i].enabled = was[i];
+                for (int i = 0; i < own.Count; i++) if (own[i] != null) own[i].enabled = was[i];
             }
         }
     }

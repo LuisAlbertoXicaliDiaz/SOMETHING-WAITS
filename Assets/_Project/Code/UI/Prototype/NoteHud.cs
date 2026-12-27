@@ -41,9 +41,9 @@ namespace SomethingWaits.UI
             }
             float width = Mathf.Min(HudSkin.S(560f), Screen.width * 0.42f), pad = HudSkin.S(36f), inner = width - pad * 2f;
             var titleStyle = HudSkin.Label(22f, Ink, TextAnchor.UpperLeft, HudSkin.Weight.Display, wrap: true);
-            float titleH = titleStyle.CalcHeight(new GUIContent(note.Title), inner);
+            float titleH = HudMeasure.Height(note.Title, titleStyle, inner);
             var bodyStyle = HudSkin.Label(18f, Ink, TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true);
-            float bodyH = bodyStyle.CalcHeight(new GUIContent(note.Body), inner);
+            float bodyH = HudMeasure.Height(note.Body, bodyStyle, inner);
             float height = pad * 2f + titleH + HudSkin.S(28f) + bodyH;
             var r = new Rect(Screen.width * 0.94f - width, Mathf.Clamp(Screen.height * 0.29f, HudSkin.S(40f), Mathf.Max(HudSkin.S(40f), Screen.height - height - HudSkin.S(180f))), width, height);
 
@@ -66,8 +66,9 @@ namespace SomethingWaits.UI
             float width = Mathf.Min(HudSkin.S(540f), Screen.width * 0.42f), pad = HudSkin.S(32f), inner = width - pad * 2f;
             var titleStyle = HudSkin.Label(20f, termTitle, TextAnchor.UpperLeft, HudSkin.Weight.Display, wrap: true);
             var bodyStyle = HudSkin.Label(18f, termBody, TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true);
-            float titleH = titleStyle.CalcHeight(new GUIContent(scanner.ResultTitle), inner);
-            float bodyH = bodyStyle.CalcHeight(new GUIContent(scanner.ResultBody), inner);
+            float titleH = HudMeasure.Height(scanner.ResultTitle, titleStyle, inner);
+            string body = scanner.ResultBody; // se compone cada vez que se pide
+            float bodyH = HudMeasure.Height(body, bodyStyle, inner);
             float height = pad * 2f + titleH + HudSkin.S(26f) + bodyH;
             var r = new Rect(Screen.width * 0.94f - width, Mathf.Clamp(Screen.height * 0.30f, HudSkin.S(40f), Mathf.Max(HudSkin.S(40f), Screen.height - height - HudSkin.S(180f))), width, height);
 
@@ -76,7 +77,7 @@ namespace SomethingWaits.UI
             HudSkin.Border(r, Mathf.Max(1f, HudSkin.S(2f)), termEdge);
             GUI.Label(new Rect(r.x + pad, r.y + pad, inner, titleH), scanner.ResultTitle, titleStyle);
             HudSkin.Rect(new Rect(r.x + pad, r.y + pad + titleH + HudSkin.S(10f), inner, Mathf.Max(1f, HudSkin.S(1.5f))), termEdge);
-            GUI.Label(new Rect(r.x + pad, r.y + pad + titleH + HudSkin.S(24f), inner, bodyH), scanner.ResultBody, bodyStyle);
+            GUI.Label(new Rect(r.x + pad, r.y + pad + titleH + HudSkin.S(24f), inner, bodyH), body, bodyStyle);
         }
 
         private static void DrawCodeNote()
@@ -86,9 +87,9 @@ namespace SomethingWaits.UI
             var titleStyle = HudSkin.Label(22f, Ink, TextAnchor.UpperLeft, HudSkin.Weight.Display, wrap: true);
             var bodyStyle = HudSkin.Label(18f, Ink, TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true);
             var codeStyle = HudSkin.Label(40f, new Color(0.62f, 0.08f, 0.06f, 1f), TextAnchor.MiddleCenter, HudSkin.Weight.Display);
-            float titleH = titleStyle.CalcHeight(new GUIContent(CodeNoteTitle), inner);
-            float beforeH = bodyStyle.CalcHeight(new GUIContent(CodeNoteBefore), inner);
-            float afterH = bodyStyle.CalcHeight(new GUIContent(CodeNoteAfter), inner);
+            float titleH = HudMeasure.Height(CodeNoteTitle, titleStyle, inner);
+            float beforeH = HudMeasure.Height(CodeNoteBefore, bodyStyle, inner);
+            float afterH = HudMeasure.Height(CodeNoteAfter, bodyStyle, inner);
             float codeH = HudSkin.S(64f);
             float height = pad * 2f + titleH + HudSkin.S(28f) + beforeH + codeH + HudSkin.S(16f) + afterH;
             var r = new Rect(Screen.width * 0.94f - width, Mathf.Clamp(Screen.height * 0.22f, HudSkin.S(40f), Mathf.Max(HudSkin.S(40f), Screen.height - height - HudSkin.S(180f))), width, height);
@@ -105,7 +106,7 @@ namespace SomethingWaits.UI
             y += beforeH;
             // El código, grande y en rojo, con un círculo a mano alrededor.
             var codeRect = new Rect(r.x + pad, y + HudSkin.S(4f), inner, codeH - HudSkin.S(8f));
-            float ringW = Mathf.Min(inner, HudSkin.MeasureWidth(code, codeStyle) + HudSkin.S(56f));
+            float ringW = Mathf.Min(inner, HudMeasure.Width(code, codeStyle) + HudSkin.S(56f));
             var ring = new Rect(r.x + (r.width - ringW) * 0.5f, codeRect.y, ringW, codeRect.height);
             HudSkin.Border(ring, Mathf.Max(1f, HudSkin.S(2.5f)), new Color(0.62f, 0.08f, 0.06f, 0.75f));
             GUI.Label(codeRect, code, codeStyle);

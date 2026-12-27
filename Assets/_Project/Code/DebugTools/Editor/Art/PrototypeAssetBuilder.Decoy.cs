@@ -40,6 +40,7 @@ namespace SomethingWaits.DebugTools.Editor
             var skin = MonkeyFactory.Skin();
             GameObject Show(Mesh mesh, string name, Transform parent)
             {
+                MeshLodBuilder.Generate(mesh);
                 AssetDatabase.AddObjectToAsset(mesh, meshes);
                 var go = new GameObject(name);
                 go.transform.SetParent(parent, false);

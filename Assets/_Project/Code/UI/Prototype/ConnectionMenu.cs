@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using SomethingWaits.Inventory;
 using SomethingWaits.Missions;
 using SomethingWaits.Net;
@@ -6,6 +7,7 @@ using SomethingWaits.Players;
 using SomethingWaits.Roles;
 using SomethingWaits.World;
 using Unity.Netcode;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -62,8 +64,17 @@ namespace SomethingWaits.UI
         private string cachedSessionName;
         private int cachedSessionCount = -1;
         private string cachedSessionText = string.Empty;
-        private int cachedFpsValue = -1;
-        private string cachedFpsText = "0 FPS";
+
+        // Cuánto cuesta cada bloque de la interfaz, para el Profiler y las pruebas de rendimiento.
+        private static readonly ProfilerMarker
+            MarkVapor = new("HUD.Vapor"), MarkPaso = new("HUD.PasoPagina"), MarkFps = new("HUD.Fps"),
+            MarkSala = new("HUD.Sala"), MarkFinal = new("HUD.Final"), MarkIntro = new("HUD.Intro"), MarkPausa = new("HUD.Pausa"),
+            MarkOscuro = new("HUD.Oscuro"), MarkEscondite = new("HUD.Escondite"), MarkSombra = new("HUD.Sombra"),
+            MarkVida = new("HUD.Vida"), MarkDardo = new("HUD.Dardo"), MarkMision = new("HUD.Mision"), MarkEquipo = new("HUD.Equipo"),
+            MarkExtraccion = new("HUD.Extraccion"), MarkResistencia = new("HUD.Resistencia"), MarkInventario = new("HUD.Inventario"),
+            MarkLinterna = new("HUD.Linterna"), MarkHabilidad = new("HUD.Habilidad"), MarkNotas = new("HUD.Notas"),
+            MarkTeclado = new("HUD.Teclado"), MarkMira = new("HUD.Mira"), MarkAviso = new("HUD.Aviso"), MarkCinta = new("HUD.Cinta"),
+            MarkSubtitulos = new("HUD.Subtitulos"), MarkDepuracion = new("HUD.Depuracion");
 
         private void Awake()
         {
@@ -327,10 +338,11 @@ namespace SomethingWaits.UI
             }
             else
             {
-                if (Event.current.type == EventType.Repaint) NetworkSteamValve.DrawSteamVeil();
+                if (Event.current.type == EventType.Repaint)
+                    using (MarkVapor.Auto()) NetworkSteamValve.DrawSteamVeil();
                 DrawHud();
             }
-            PageTurn.Draw();
+            using (MarkPaso.Auto()) PageTurn.Draw();
             DrawFps();
         }
 
@@ -547,6 +559,9 @@ namespace SomethingWaits.UI
             if (!host) LoadingScreen.Follow(session.Network);
         }
 
+        private static int dartedSecond = int.MinValue;
+        private static string dartedText;
+
         /// <summary>Le han dado con un dardo: velo oscuro y cuenta atrás.</summary>
         private static void DrawDarted(float seconds)
         {
@@ -554,7 +569,9 @@ namespace SomethingWaits.UI
             HudSkin.Rect(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.02f, 0.03f, 0.05f, pulse));
             HudSkin.Shadowed(new Rect(0f, Screen.height * 0.42f, Screen.width, HudSkin.S(40f)), "Te han dado con un dardo",
                 HudSkin.Label(26f, HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.Display));
-            HudSkin.Shadowed(new Rect(0f, Screen.height * 0.42f + HudSkin.S(42f), Screen.width, HudSkin.S(24f)), $"No puedes moverte · {Mathf.CeilToInt(seconds)} s",
+            int left = Mathf.CeilToInt(seconds);
+            if (left != dartedSecond) { dartedSecond = left; dartedText = $"No puedes moverte · {left} s"; }
+            HudSkin.Shadowed(new Rect(0f, Screen.height * 0.42f + HudSkin.S(42f), Screen.width, HudSkin.S(24f)), dartedText,
                 HudSkin.Label(14f, HudSkin.TextDim, TextAnchor.MiddleCenter, HudSkin.Weight.Regular));
         }
 
@@ -567,20 +584,35 @@ namespace SomethingWaits.UI
 #endif
         }
 
-        private float fps;
+        private float fps, cpuMs, gpuMs, fpsTextAt;
+        private string fpsText;
+        private readonly FrameTiming[] frameTiming = new FrameTiming[1];
 
+        /// <summary>FPS y, si el equipo lo dice, lo que tardan el procesador (sin esperar a presentar) y la gráfica.</summary>
         private void DrawFps()
         {
             if (!GraphicsPreferences.ShowFps || Event.current.type != EventType.Repaint) return;
+            using var mark = MarkFps.Auto();
             fps = Mathf.Lerp(fps, 1f / Mathf.Max(0.0001f, Time.unscaledDeltaTime), 0.06f);
-            int rounded = Mathf.RoundToInt(fps);
-            if (rounded != cachedFpsValue)
+            FrameTimingManager.CaptureFrameTimings();
+            if (FrameTimingManager.GetLatestTimings(1, frameTiming) > 0)
             {
-                cachedFpsValue = rounded;
-                cachedFpsText = $"{rounded} FPS";
+                var t = frameTiming[0];
+                cpuMs = Smooth(cpuMs, System.Math.Max(t.cpuMainThreadFrameTime - t.cpuMainThreadPresentWaitTime, t.cpuRenderThreadFrameTime));
+                gpuMs = Smooth(gpuMs, t.gpuFrameTime);
             }
-            HudSkin.Shadowed(new Rect(0, HudSkin.S(14f), Screen.width - HudSkin.S(22f), HudSkin.S(20f)), cachedFpsText, HudSkin.Label(13f, HudSkin.TextDim, TextAnchor.MiddleRight, HudSkin.Weight.Medium));
+            if (fpsText == null || Time.unscaledTime >= fpsTextAt)
+            {
+                fpsTextAt = Time.unscaledTime + 0.25f;
+                fpsText = $"{Mathf.RoundToInt(fps)} FPS";
+                if (cpuMs > 0f) fpsText += $" · CPU {Mathf.RoundToInt(cpuMs)} ms";
+                if (gpuMs > 0f) fpsText += $" · GPU {Mathf.RoundToInt(gpuMs)} ms";
+            }
+            HudSkin.Shadowed(new Rect(0, HudSkin.S(14f), Screen.width - HudSkin.S(22f), HudSkin.S(20f)), fpsText, HudSkin.Label(13f, HudSkin.TextDim, TextAnchor.MiddleRight, HudSkin.Weight.Medium));
         }
+
+        private static float Smooth(float current, double sample) =>
+            sample <= 0.0001 ? current : current <= 0f ? (float)sample : Mathf.Lerp(current, (float)sample, 0.06f);
 
         private void EnsureLocalComponents(NetworkObject local)
         {
@@ -617,7 +649,8 @@ namespace SomethingWaits.UI
             bool repaint = Event.current.type == EventType.Repaint;
             if (inLobby)
             {
-                var order = LobbyHud.Draw(session.Network.IsHost, UiSound(), session.Rooms.Code);
+                LobbyHud.Command order;
+                using (MarkSala.Auto()) order = LobbyHud.Draw(session.Network.IsHost, UiSound(), session.Rooms.Code);
                 if (order == LobbyHud.Command.Start) LabMission.Instance.ServerCloseLobby();
                 else if (order == LobbyHud.Command.Leave) session.Leave();
                 return;
@@ -637,11 +670,16 @@ namespace SomethingWaits.UI
 
             if (MissionOver)
             {
-                if (EscapeHud.Draw()) return;
-                DrawEnding(LabMission.Instance);
+                using (MarkFinal.Auto())
+                {
+                    if (EscapeHud.Draw()) return;
+                    DrawEnding(LabMission.Instance);
+                }
                 return;
             }
-            if (IntroHud.Draw())
+            bool introShown;
+            using (MarkIntro.Auto()) introShown = IntroHud.Draw();
+            if (introShown)
             {
                 if (!IsPlaying) DrawPause();
                 return;
@@ -651,12 +689,13 @@ namespace SomethingWaits.UI
                 if (!ThreatSense.IsScaring) DrawPause(); // durante un susto no se dibuja: tampoco se puede pulsar
                 return;
             }
-            if (ThreatSense.Blackout > 0f) HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, ThreatSense.Blackout));
+            if (ThreatSense.Blackout > 0f)
+                using (MarkOscuro.Auto()) HudSkin.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, ThreatSense.Blackout));
             if (ThreatSense.IsScaring) return;
 
             if (vitals != null && vitals.IsDead)
             {
-                VitalsHud.Draw(local, crouched: false);
+                using (MarkVida.Auto()) VitalsHud.Draw(local, crouched: false);
                 if (LabMission.Instance != null) DrawObjective(LabMission.Instance, downed: true);
                 if (!IsPlaying) DrawPause();
                 return;
@@ -667,43 +706,52 @@ namespace SomethingWaits.UI
             bool downed = vitals != null && vitals.IsDowned;
 
             if (cachedHiding != null)
-                HidingHud.Draw(cachedHiding.Spot != null ? cachedHiding.Spot : cachedHiding.Moving, cachedHiding.Depth, flashlightOn);
+                using (MarkEscondite.Auto()) HidingHud.Draw(cachedHiding.Spot != null ? cachedHiding.Spot : cachedHiding.Moving, cachedHiding.Depth, flashlightOn);
 
             if (!hidden)
             {
                 // Base oscura muy suave en el borde inferior para que el HUD flote limpio sin cajas.
-                HudSkin.FadeBottomRect(new Rect(0, Screen.height - HudSkin.S(175f), Screen.width, HudSkin.S(175f)), new Color(0.005f, 0.007f, 0.009f, 0.58f));
+                using (MarkSombra.Auto()) HudSkin.FadeBottomRect(new Rect(0, Screen.height - HudSkin.S(175f), Screen.width, HudSkin.S(175f)), new Color(0.005f, 0.007f, 0.009f, 0.58f));
             }
 
-            VitalsHud.Draw(local, crouched: !hidden && motor != null && motor.IsCrouching);
-            if (vitals != null && vitals.IsDarted && !vitals.IsDowned) DrawDarted(vitals.DartedSeconds);
+            using (MarkVida.Auto()) VitalsHud.Draw(local, crouched: !hidden && motor != null && motor.IsCrouching);
+            if (vitals != null && vitals.IsDarted && !vitals.IsDowned)
+                using (MarkDardo.Auto()) DrawDarted(vitals.DartedSeconds);
             if (LabMission.Instance != null) DrawObjective(LabMission.Instance, downed);
-            DrawSessionInfo(nm, identity);
+            using (MarkEquipo.Auto()) DrawSessionInfo(nm, identity);
             if (LabMission.Instance != null && local != null)
             {
+                using var mark = MarkExtraccion.Auto();
                 var rig = cachedCameraRig;
                 ExtractionHud.Draw(LabMission.Instance, local.transform, rig != null && rig.PlayerCamera != null ? rig.PlayerCamera.transform : null);
             }
 
             if (!hidden)
             {
-                if (motor != null) DrawStamina(motor);
-                if (inventory != null) InventoryHud.Draw(inventory, IsPlaying);
-                if (flashlight != null && flashlight.IsEquipped) FlashlightHud.Draw(flashlight, inventory != null ? inventory.CountOfKind(ItemKind.Battery) : 0, IsPlaying);
-                RoleHud.Draw(downed ? null : cachedRole, cachedCameraRig != null ? cachedCameraRig.PlayerCamera : null);
-                NoteHud.Draw();
-                if (IsPlaying) KeypadHud.Draw();
-                if (IsPlaying && !KeypadHud.IsOpen && !(ReadableNote.Open != null && ReadableNote.Open.IsMap)) DrawCrosshair(interactor);
+                if (motor != null)
+                    using (MarkResistencia.Auto()) DrawStamina(motor);
+                if (inventory != null)
+                    using (MarkInventario.Auto()) InventoryHud.Draw(inventory, IsPlaying);
+                if (flashlight != null && flashlight.IsEquipped)
+                    using (MarkLinterna.Auto()) FlashlightHud.Draw(flashlight, inventory != null ? inventory.CountOfKind(ItemKind.Battery) : 0, IsPlaying);
+                using (MarkHabilidad.Auto()) RoleHud.Draw(downed ? null : cachedRole, cachedCameraRig != null ? cachedCameraRig.PlayerCamera : null);
+                using (MarkNotas.Auto()) NoteHud.Draw();
+                if (IsPlaying)
+                    using (MarkTeclado.Auto()) KeypadHud.Draw();
+                if (IsPlaying && !KeypadHud.IsOpen && !(ReadableNote.Open != null && ReadableNote.Open.IsMap))
+                    using (MarkMira.Auto()) DrawCrosshair(interactor);
             }
             else if (IsPlaying)
             {
-                DrawRejectionOnly();
+                using (MarkAviso.Auto()) DrawRejectionOnly();
             }
 
-            if (IsPlaying) TapeHud.Draw();
-            SoundSubtitlesHud.Draw();
+            if (IsPlaying)
+                using (MarkCinta.Auto()) TapeHud.Draw();
+            using (MarkSubtitulos.Auto()) SoundSubtitlesHud.Draw();
 
-            if (showDebug && motor != null) DrawDebug(motor);
+            if (showDebug && motor != null)
+                using (MarkDepuracion.Auto()) DrawDebug(motor);
             if (!IsPlaying) DrawPause();
         }
 
@@ -711,7 +759,7 @@ namespace SomethingWaits.UI
         {
             bool isHost = nm.IsHost;
             bool isServer = nm.IsServer;
-            string name = identity != null ? identity.DisplayName : null;
+            string name = HudNames.Of(identity);
             int count = isServer ? nm.ConnectedClientsIds.Count : -1;
             if (isHost != cachedSessionIsHost || isServer != cachedSessionIsServer || count != cachedSessionCount || !string.Equals(name, cachedSessionName, System.StringComparison.Ordinal))
             {
@@ -770,7 +818,11 @@ namespace SomethingWaits.UI
             return cachedObjectiveText;
         }
 
-        private void DrawObjective(LabMission mission, bool downed) => ObjectiveHud.Draw(mission, GetCachedObjective(mission), stageChangedAt, stepCompletedNotice, downed);
+        private void DrawObjective(LabMission mission, bool downed)
+        {
+            using var mark = MarkMision.Auto();
+            ObjectiveHud.Draw(mission, GetCachedObjective(mission), stageChangedAt, stepCompletedNotice, downed);
+        }
 
         private void DrawEnding(LabMission mission)
         {
@@ -825,7 +877,7 @@ namespace SomethingWaits.UI
             {
                 // Sin caja dura: solo una franja difuminada muy sutil detrás del icono nítido + texto.
                 var style = HudSkin.Label(16f, HudSkin.Text, TextAnchor.MiddleLeft, HudSkin.Weight.Medium);
-                float textW = HudSkin.MeasureWidth(action, style);
+                float textW = HudMeasure.Width(action, style);
                 float iconS = HudSkin.S(34f), spacing = HudSkin.S(10f);
                 float contentW = iconS + spacing + textW;
                 float stripW = contentW + HudSkin.S(76f);
@@ -863,6 +915,7 @@ namespace SomethingWaits.UI
 
         private void DrawPause()
         {
+            using var mark = MarkPausa.Auto();
             if (Event.current.type == EventType.Repaint)
                 pauseBlend = Mathf.MoveTowards(pauseBlend, 1f, Time.unscaledDeltaTime * 7f);
             float t = Mathf.SmoothStep(0f, 1f, pauseBlend);

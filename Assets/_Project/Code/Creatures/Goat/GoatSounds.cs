@@ -134,6 +134,7 @@ namespace SomethingWaits.Creatures.Goat
             yield return Snort;
             yield return Crash;
             yield return DemonicGrowl;
+            if (ProceduralSounds.ComputingOnly) yield break; // lo que sigue son grabaciones: solo en el hilo principal
             yield return Bleat;
             yield return Warning;
             yield return Roar;

@@ -212,6 +212,7 @@ namespace SomethingWaits.DebugTools.Editor
             EditorSceneManager.SaveScene(scene, LabScenePath);
             BakeStaticOcclusion();
             EditorSceneManager.SaveScene(scene, LabScenePath);
+            ShadowMeshBuilder.BuildFor(scene);
             AddSceneToBuildSettings(LabScenePath, first: true);
             AddSceneToBuildSettings(NetworkTestScenePath, first: false);
         }

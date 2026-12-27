@@ -389,6 +389,7 @@ namespace SomethingWaits.DebugTools.Editor
             EditorSceneManager.SaveScene(scene, ForestScenePath);
             BakeStaticOcclusion();
             EditorSceneManager.SaveScene(scene, ForestScenePath);
+            ShadowMeshBuilder.BuildFor(scene);
             AddSceneToBuildSettings(ForestScenePath, first: false);
         }
 

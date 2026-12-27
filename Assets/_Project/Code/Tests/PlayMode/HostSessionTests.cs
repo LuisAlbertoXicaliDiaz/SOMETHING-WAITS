@@ -20,7 +20,7 @@ namespace SomethingWaits.Tests.PlayMode
 
             var identity = player.GetComponent<PlayerIdentity>();
             Assert.AreEqual(1, identity.PlayerNumber);
-            Assert.AreEqual("Jugador 1", identity.DisplayName);
+            Assert.AreEqual(PlayerIdentity.ChosenName.Length > 0 ? PlayerIdentity.ChosenName : "Jugador 1", identity.DisplayName); // quien prueba puede tener su nombre guardado
 
             var rig = player.GetComponent<PlayerCameraRig>();
             Assert.IsTrue(rig.PlayerCamera.enabled, "El jugador local usa su propia cámara");

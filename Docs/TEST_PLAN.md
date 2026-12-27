@@ -68,6 +68,19 @@ Con el PC y la laptop, cada uno en una red (la laptop, con los datos del teléfo
 4. Versiones distintas del juego: «OTRA VERSIÓN».
 5. En un PC recién instalado, sin Visual C++: el juego abre, crear sala dice que se instale, y tras usar «Instalar si fallan las salas - Visual C++.exe» y volver a abrir, funciona.
 
+## 2f. Rendimiento en equipos modestos — pruebas manuales pendientes
+
+Con el `.exe`, en el portátil i3 y con el cargador puesto. Antes, activar Opciones → Gráficos → «Mostrar fotogramas».
+1. Al abrir: ¿«Calidad general» sigue en «Bajo»? Pulsar «Restablecer»: debe quedar en «Bajo», no en «Alto».
+2. Bosque, en la carretera mirando a la torre: apuntar FPS, CPU y GPU. Repetir en la antena y en lo alto de la torre.
+3. Laboratorio, en el pasillo principal y en la planta alta con la luz ya dada: lo mismo.
+4. Repetir 2 y 3 en «Muy bajo». ¿Se ve aceptable?
+5. Andar unos minutos por el bosque: ¿aparece o desaparece algo de golpe entre la niebla? ¿Y los objetos pequeños del suelo?
+6. Primera vez que aparece una criatura, se abre una puerta o se enciende una bengala: ¿sigue habiendo un tirón?
+7. ¿Cuánto tarda la pantalla de carga de cada mapa?
+8. Sombras de la linterna sobre muebles y cuerpos, también en «Alto» en el PC: manchas, luz que atraviese una pared o sombras que falten.
+9. Con dos equipos: que en el del invitado se vea y vaya igual.
+
 ## 3. Reglas a verificar en fases posteriores (no exhaustivo)
 - Solo se entra a la partida desde el lobby (ADR-0005).
 - Un jugador desconectado puede volver en 60 s y recupera personaje, rol e inventario si el host sigue activo; pasado ese tiempo, no (T-21).

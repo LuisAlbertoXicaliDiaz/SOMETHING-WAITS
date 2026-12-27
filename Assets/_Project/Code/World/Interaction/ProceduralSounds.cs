@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using UnityEngine;
 
 namespace SomethingWaits.World
@@ -17,7 +18,47 @@ namespace SomethingWaits.World
         /// no nulo en CLR pero nulo para Unity; este helper lo regenera siempre que haga falta.
         /// </summary>
         public static AudioClip Ensure(ref AudioClip slot, System.Func<AudioClip> build) =>
-            slot != null ? slot : (slot = build());
+            computing ? build() : slot != null ? slot : (slot = build()); // en el hilo de síntesis ni se mira el hueco
+
+        // ---------------- Cálculo en segundo plano (LoadWarmup) ----------------
+        [System.ThreadStatic] private static bool computing;
+        /// <summary>Calculado en el hilo de síntesis y aún sin su clip, por nombre.</summary>
+        private static readonly ConcurrentDictionary<string, float[]> Ready = new();
+        /// <summary>Nombres que ya tienen clip: no se vuelven a calcular.</summary>
+        private static readonly ConcurrentDictionary<string, bool> Made = new();
+
+        /// <summary>
+        /// Solo en el hilo que la enciende: <see cref="Make"/>, <see cref="Soft"/> y <see cref="Loud"/> calculan y guardan las muestras
+        /// sin tocar Unity, y devuelven null. Los generadores no pueden usar nada que no sea seguro fuera del hilo principal.
+        /// </summary>
+        public static bool ComputingOnly { get => computing; set => computing = value; }
+        /// <summary>El último sonido calculado en este hilo (para el resumen).</summary>
+        [System.ThreadStatic] internal static string LastComputed;
+
+        private static bool AlreadyComputed(string name) => computing && (Made.ContainsKey(name) || Ready.ContainsKey(name));
+        internal static void DropComputed() => Ready.Clear();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetComputed()
+        {
+            Ready.Clear();
+            Made.Clear();
+        }
+
+        private static AudioClip Finish(string name, float[] data)
+        {
+            if (computing)
+            {
+                Ready[name] = data;
+                LastComputed = name;
+                return null;
+            }
+            var clip = AudioClip.Create(name, data.Length, 1, Rate, false);
+            clip.hideFlags = HideFlags.HideAndDontSave;
+            clip.SetData(data, 0);
+            Made[name] = true;
+            return clip;
+        }
 
         public static AudioClip Click => Ensure(ref click, () => Make("proto_click", 0.05f, (t, i) => Mathf.Sin(2f * Mathf.PI * 1800f * t) * Mathf.Exp(-t * 90f)));
         public static AudioClip Thunk => Ensure(ref thunk, () => Make("proto_thunk", 0.18f, (t, i) => (Noise(i) * 0.6f + Mathf.Sin(2f * Mathf.PI * 90f * t)) * Mathf.Exp(-t * 22f)));
@@ -222,24 +263,22 @@ namespace SomethingWaits.World
         }, 0.001f));
         private static AudioClip whistle;
         /// <summary>Chiflido con los dedos, de dos golpes: el de avisar («aguas»).</summary>
-        public static AudioClip Whistle
+        public static AudioClip Whistle => Ensure(ref whistle, BuildWhistle);
+
+        private static AudioClip BuildWhistle()
         {
-            get
+            float phase = 0f;
+            return Soft("chiflido", 0.98f, 0.62f, 9000f, (t, i) =>
             {
-                if (whistle != null) return whistle;
-                float phase = 0f;
-                return whistle = Soft("chiflido", 0.98f, 0.62f, 9000f, (t, i) =>
-                {
-                    bool second = t > 0.40f;
-                    float at = second ? t - 0.40f : t, lasts = second ? 0.52f : 0.30f, u = at / lasts;
-                    if (u >= 1f) return 0f;
-                    float f = second ? Mathf.Lerp(1750f, 3050f, Mathf.Clamp01(u * 3.2f)) - 1250f * Mathf.Clamp01((u - 0.42f) / 0.58f) : Mathf.Lerp(1500f, 2700f, Mathf.SmoothStep(0f, 1f, u));
-                    phase += f * (1f + 0.006f * Mathf.Sin(Tau * 27f * t)) / Rate;
-                    phase -= Mathf.Floor(phase);
-                    float body = Mathf.Sin(Tau * phase) + 0.16f * Mathf.Sin(Tau * 2f * phase);
-                    return (body * 0.62f + Noise(i) * 0.07f) * Mathf.Clamp01(u * 16f) * Mathf.Pow(1f - u, 0.45f);
-                }, 0.004f);
-            }
+                bool second = t > 0.40f;
+                float at = second ? t - 0.40f : t, lasts = second ? 0.52f : 0.30f, u = at / lasts;
+                if (u >= 1f) return 0f;
+                float f = second ? Mathf.Lerp(1750f, 3050f, Mathf.Clamp01(u * 3.2f)) - 1250f * Mathf.Clamp01((u - 0.42f) / 0.58f) : Mathf.Lerp(1500f, 2700f, Mathf.SmoothStep(0f, 1f, u));
+                phase += f * (1f + 0.006f * Mathf.Sin(Tau * 27f * t)) / Rate;
+                phase -= Mathf.Floor(phase);
+                float body = Mathf.Sin(Tau * phase) + 0.16f * Mathf.Sin(Tau * 2f * phase);
+                return (body * 0.62f + Noise(i) * 0.07f) * Mathf.Clamp01(u * 16f) * Mathf.Pow(1f - u, 0.45f);
+            }, 0.004f);
         }
         /// <summary>Raspado inicial y chispazo al encender una bengala de emergencia.</summary>
         public static AudioClip FlareIgnite => Ensure(ref flareIgnite, () => Soft("flare_ignite", 0.45f, 0.72f, 7500f, (t, i) =>
@@ -303,20 +342,67 @@ namespace SomethingWaits.World
             _ = VialClink;
         }
 
+        /// <summary>Un sonido por paso, para generarlos poco a poco al cargar la partida (<see cref="LoadWarmup"/>).</summary>
+        public static System.Collections.Generic.IEnumerable<object> PrewarmSteps()
+        {
+            yield return Click;
+            yield return Thunk;
+            yield return MetalPanelHit;
+            yield return GeneratorStart;
+            yield return GeneratorHum;
+            yield return PowerDown;
+            yield return CctvStatic;
+            yield return TubeBuzz;
+            yield return Spark;
+            yield return LampCut;
+            for (int i = 0; i < RatSqueaks; i++) yield return RatSqueak(i);
+            yield return RatClaws;
+            yield return DoorSwing;
+            yield return DoorSlide;
+            yield return ConsoleBeep;
+            yield return ElevatorBell;
+            yield return ElevatorRumble;
+            yield return Ambience;
+            yield return DistantClang;
+            yield return Bandage;
+            yield return Gasp;
+            yield return Hatch;
+            yield return Drip;
+            yield return Heartbeat;
+            yield return GlassCrunch;
+            yield return CanRattle;
+            yield return GlassThud;
+            yield return VialClink;
+            yield return Whistle;
+            yield return FlareIgnite;
+            yield return FlareBurn;
+            yield return SyringeUse;
+            yield return WedgePlace;
+            yield return WedgeBreak;
+            yield return Steam;
+            yield return Paper;
+            yield return DuctStep;
+            yield return Splash;
+            yield return Siren;
+            for (int i = 0; i < 6; i++) yield return Footstep(i);
+        }
+
         /// <summary>Paso de suela blanda: un apoyo sordo y un roce leve, sin golpe ni agudos.</summary>
         public static AudioClip Footstep(int index)
         {
             const int stepCount = 6;
-            if (steps == null || steps.Length != stepCount) steps = new AudioClip[stepCount];
             int idx = ((index % stepCount) + stepCount) % stepCount;
-            if (steps[idx] == null)
-            {
-                float pitch = 66f + idx * 4f, roll = 0.075f + idx * 0.006f;
-                steps[idx] = Soft("step_" + idx, 0.26f, 0.5f, 620f + idx * 45f, Filtered(0.10f,
-                    t => Mathf.Min(1f, t * 90f) * Mathf.Exp(-t * 26f) * 1.1f + Mathf.Exp(-Mathf.Pow((t - roll) * 34f, 2f)) * 0.55f,
-                    t => Mathf.Sin(Tau * pitch * t) * Mathf.Min(1f, t * 110f) * Mathf.Exp(-t * 32f) * 0.32f), 0.004f);
-            }
-            return steps[idx];
+            if (computing) return BuildFootstep(idx);
+            if (steps == null || steps.Length != stepCount) steps = new AudioClip[stepCount];
+            return Ensure(ref steps[idx], () => BuildFootstep(idx));
+        }
+
+        private static AudioClip BuildFootstep(int idx)
+        {
+            float pitch = 66f + idx * 4f, roll = 0.075f + idx * 0.006f;
+            return Soft("step_" + idx, 0.26f, 0.5f, 620f + idx * 45f, Filtered(0.10f,
+                t => Mathf.Min(1f, t * 90f) * Mathf.Exp(-t * 26f) * 1.1f + Mathf.Exp(-Mathf.Pow((t - roll) * 34f, 2f)) * 0.55f,
+                t => Mathf.Sin(Tau * pitch * t) * Mathf.Min(1f, t * 110f) * Mathf.Exp(-t * 32f) * 0.32f), 0.004f);
         }
 
         /// <summary>Ruido con filtro paso bajo y una envolvente, más un tono opcional.</summary>
@@ -332,13 +418,12 @@ namespace SomethingWaits.World
 
         public static AudioClip Make(string name, float seconds, System.Func<float, int, float> sample)
         {
+            if (AlreadyComputed(name)) return null;
+            if (!computing && Ready.TryRemove(name, out var done)) return Finish(name, done);
             int n = Mathf.CeilToInt(seconds * Rate);
             var data = new float[n];
             for (int i = 0; i < n; i++) data[i] = Mathf.Clamp(sample(i / (float)Rate, i), -1f, 1f);
-            var clip = AudioClip.Create(name, n, 1, Rate, false);
-            clip.hideFlags = HideFlags.HideAndDontSave;
-            clip.SetData(data, 0);
-            return clip;
+            return Finish(name, data);
         }
 
         /// <summary>
@@ -347,6 +432,8 @@ namespace SomethingWaits.World
         /// </summary>
         public static AudioClip Soft(string name, float seconds, float peak, float cutoff, System.Func<float, int, float> sample, float fade = 0.006f)
         {
+            if (AlreadyComputed(name)) return null;
+            if (!computing && Ready.TryRemove(name, out var done)) return Finish(name, done);
             int n = Mathf.CeilToInt(seconds * Rate);
             var data = new float[n];
             float k = 1f - Mathf.Exp(-2f * Mathf.PI * cutoff / Rate), a = 0f, b = 0f, top = 0.0001f;
@@ -359,10 +446,7 @@ namespace SomethingWaits.World
             }
             int edge = Mathf.Max(1, (int)(fade * Rate));
             for (int i = 0; i < n; i++) data[i] *= peak / top * Mathf.Clamp01(Mathf.Min(i, n - 1 - i) / (float)edge);
-            var clip = AudioClip.Create(name, n, 1, Rate, false);
-            clip.hideFlags = HideFlags.HideAndDontSave;
-            clip.SetData(data, 0);
-            return clip;
+            return Finish(name, data);
         }
 
         /// <summary>
@@ -370,6 +454,8 @@ namespace SomethingWaits.World
         /// </summary>
         public static AudioClip Loud(string name, float seconds, float drive, System.Func<float, int, float> sample)
         {
+            if (AlreadyComputed(name)) return null;
+            if (!computing && Ready.TryRemove(name, out var done)) return Finish(name, done);
             int n = Mathf.CeilToInt(seconds * Rate);
             var data = new float[n];
             float peak = 0.0001f;
@@ -380,10 +466,7 @@ namespace SomethingWaits.World
             }
             float top = (float)System.Math.Tanh(drive);
             for (int i = 0; i < n; i++) data[i] = 0.98f * (float)System.Math.Tanh(data[i] / peak * drive) / top;
-            var clip = AudioClip.Create(name, n, 1, Rate, false);
-            clip.hideFlags = HideFlags.HideAndDontSave;
-            clip.SetData(data, 0);
-            return clip;
+            return Finish(name, data);
         }
 
         // Ruido determinista (hash entero) para no depender de UnityEngine.Random.

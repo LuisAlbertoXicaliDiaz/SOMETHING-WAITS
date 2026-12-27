@@ -438,7 +438,7 @@ Con compresión BC7 y mipmaps: unos 20 MB por personaje y **120 MB los seis** (c
 - `Accent` se conserva también en LOD2, dentro del límite de triángulos: identifica al jugador.
 - Sombras: activas en `Body`; desactivadas en `Accent`, cabello fino y brazos en primera persona.
 - «Update When Offscreen» desactivado en partida. La cinemática final lo activa en sus copias.
-- **GPU Resident Drawer** está activo en PC, pero excluye objetos con `MaterialPropertyBlock` y pide `MeshRenderer`. No contar con él para los personajes.
+- **GPU Resident Drawer:** apagado desde el 2026-12-27 (medido: ver [`RENDIMIENTO.md`](RENDIMIENTO.md)). Cuando estaba activo en PC excluía objetos con `MaterialPropertyBlock` y pedía `MeshRenderer`. No contar con él para los personajes.
 
 ### 7.4 Punto de partida y criaturas
 
@@ -721,7 +721,7 @@ Repetir la prueba: `SkeletonPostureTests` en PlayMode. Deja medidas en `BuildLog
 
 - **Médica:** `arms` en `acabado.py` engrosa brazo y antebrazo y reduce la mano (solo ella).
 - **Brazos en primera persona:** ya no son una malla aparte. `CharacterModels.Hands.cs` toma el brazo real de cada personaje (Body_LOD0), lo cierra sobre el mango, lo suaviza y lo guarda en `Art/Characters/PrimeraPersona/FP_<Nombre>_<Lado>.asset`, con los materiales del cuerpo. Se rehace con el mismo menú que pone los seis personajes. Los materiales `M_FP_*` se han borrado.
-- **Espejo:** se dibuja en `LateUpdate`, antes de que el GPU Resident Drawer actualice las mallas rígidas. Lo que lleva el jugador se excluye con un `MaterialPropertyBlock`; si no, el espejo enseña la linterna y el brazo donde los ve su dueño.
+- **Espejo:** se dibuja en `LateUpdate`, antes de que el GPU Resident Drawer (apagado desde el 2026-12-27; la precaución se conserva) actualice las mallas rígidas. Lo que lleva el jugador se excluye con un `MaterialPropertyBlock`; si no, el espejo enseña la linterna y el brazo donde los ve su dueño.
 - **Sonido:** una `AudioSource` en pausa sigue ocupando voz real (hay 32). `FlickerLight` detiene los zumbidos lejanos, no los pausa. Prueba: `SoundTests.TheGameIsNotMute`.
 
 ## 15. Canal realista (2026-12-23): la Médica

@@ -24,6 +24,8 @@ namespace SomethingWaits.UI
             threat = phase = 0f;
             toldDowns = toldLeft = -1;
             fade.Reset(1f);
+            markers.Clear();
+            (hintKind, hintSeconds, watchedName, watching) = (-1, -1, null, null);
         }
 
         public static void Draw(NetworkObject local, bool crouched)
@@ -50,8 +52,10 @@ namespace SomethingWaits.UI
                 float commRadius = myRole != null && myRole.Settings != null && myRole.Look == PlayerLook.Comunicador
                     ? myRole.Settings.SenseTeamRadius : 0f;
 
-                foreach (var other in PreyRegistry.All)
+                var prey = PreyRegistry.All; // por índice: recorrerla como interfaz reserva memoria
+                for (int i = 0; i < prey.Count; i++)
                 {
+                    var other = prey[i];
                     if (other is not PlayerVitals v || v == me) continue;
                     if (v.Life == LifeState.Downed)
                     {
@@ -101,8 +105,10 @@ namespace SomethingWaits.UI
         private static int FallsLeft(PlayerVitals me)
         {
             int mates = 0, alive = 0;
-            foreach (var role in SomethingWaits.Roles.PlayerRole.All)
+            var all = SomethingWaits.Roles.PlayerRole.All;
+            for (int i = 0; i < all.Count; i++)
             {
+                var role = all[i];
                 if (role.Vitals == null || role.Vitals == me) continue;
                 mates++;
                 if (!role.Vitals.IsDead) alive++;
@@ -139,7 +145,7 @@ namespace SomethingWaits.UI
 
             float tx = x + dial + HudGauge.Gap, w = HudGauge.Width, trace = HudSkin.S(96f);
             var name = HudSkin.Label(16f, HudGauge.Of(ink, alpha), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold);
-            float nameW = HudSkin.MeasureWidth(title, name) + HudSkin.S(14f);
+            float nameW = HudMeasure.Width(title, name) + HudSkin.S(14f);
             HudSkin.Shadowed(new Rect(tx, y, w, h * 0.5f), title, name);
             trace = Mathf.Min(trace, w - nameW);
             if (trace > HudSkin.S(30f)) HudGauge.Pulse(new Rect(tx + nameW, y, trace, h * 0.5f), phase, 1.6f, tone, alpha);
@@ -164,13 +170,7 @@ namespace SomethingWaits.UI
             HudSkin.Shadowed(new Rect(area.x, area.y + HudSkin.TS(10f), area.width, HudSkin.TS(46f)),
                 "DERRIBADO", HudSkin.Label(36f, HudSkin.Danger, TextAnchor.MiddleCenter, HudSkin.Weight.Display));
 
-            string hint = me.WillRecover
-                ? "Segunda oportunidad: te estás levantando."
-                : me.IsBeingRevived
-                    ? "Te están reanimando"
-                    : me.IsStabilised
-                        ? $"Te mantienen con vida: no te desangras durante {me.StabilisedSeconds:0} s"
-                        : $"Arrástrate y espera ayuda · {me.BleedLeft:0} s";
+            string hint = DownedHint(me);
             HudSkin.Shadowed(new Rect(area.x + HudSkin.S(20f), area.y + HudSkin.TS(58f), area.width - HudSkin.S(40f), HudSkin.TS(28f)),
                 hint, HudSkin.Label(15f, HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.Medium));
 
@@ -191,6 +191,26 @@ namespace SomethingWaits.UI
             }
         }
 
+        private static int hintKind = -1, hintSeconds = -1;
+        private static string hintText;
+
+        private static string DownedHint(PlayerVitals me)
+        {
+            int kind = me.WillRecover ? 0 : me.IsBeingRevived ? 1 : me.IsStabilised ? 2 : 3;
+            int seconds = kind == 2 ? Mathf.RoundToInt(me.StabilisedSeconds) : kind == 3 ? Mathf.RoundToInt(me.BleedLeft) : 0;
+            if (kind == hintKind && seconds == hintSeconds) return hintText;
+            (hintKind, hintSeconds) = (kind, seconds);
+            return hintText = kind switch
+            {
+                0 => "Segunda oportunidad: te estás levantando.",
+                1 => "Te están reanimando",
+                2 => $"Te mantienen con vida: no te desangras durante {seconds} s",
+                _ => $"Arrástrate y espera ayuda · {seconds} s",
+            };
+        }
+
+        private static string watchedName, watching;
+
         private static void DrawSpectator(PlayerSpectator spectator)
         {
             var watched = spectator != null ? spectator.Watching : null;
@@ -205,27 +225,30 @@ namespace SomethingWaits.UI
             }
 
             Vignette(new Color(0f, 0f, 0f, 0.55f));
-            var identity = watched.GetComponent<PlayerIdentity>();
-            string watchedName = identity != null && !string.IsNullOrEmpty(identity.DisplayName) ? identity.DisplayName : "Compañero";
+            string name = HudNames.Of(watched);
+            if (string.IsNullOrEmpty(name)) name = "Compañero";
+            if (!ReferenceEquals(name, watchedName)) (watchedName, watching) = (name, $"OBSERVANDO A {name.ToUpperInvariant()}");
 
             float pw = Mathf.Min(Screen.width * 0.82f, HudSkin.TS(460f)), ph = HudSkin.TS(76f);
             var area = new Rect((Screen.width - pw) * 0.5f, Screen.height - ph - HudSkin.S(34f), pw, ph);
             HudSkin.SoftStrip(area, 0.84f, danger: false, underline: false);
 
             HudSkin.Shadowed(new Rect(area.x + HudSkin.S(16f), area.y + HudSkin.S(8f), area.width - HudSkin.S(32f), HudSkin.TS(26f)),
-                $"OBSERVANDO A {watchedName.ToUpperInvariant()}", HudSkin.Label(16f, HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
+                watching, HudSkin.Label(16f, HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
 
             float iconS = HudSkin.S(32f);
             float cy = area.y + HudSkin.TS(52f);
             var hintStyle = HudSkin.Label(14f, HudSkin.TextDim, TextAnchor.MiddleLeft, HudSkin.Weight.Medium);
             string label = "Cambiar de compañero";
-            float labelW = HudSkin.MeasureWidth(label, hintStyle);
+            float labelW = HudMeasure.Width(label, hintStyle);
             float totalW = iconS + HudSkin.S(4f) + iconS + HudSkin.S(10f) + labelW;
             float sx = area.center.x - totalW * 0.5f;
             InputPromptIcons.Draw(new Rect(sx, cy - iconS * 0.5f, iconS, iconS), "SpectatorPrevious", HudSkin.Accent);
             InputPromptIcons.Draw(new Rect(sx + iconS + HudSkin.S(4f), cy - iconS * 0.5f, iconS, iconS), "SpectatorNext", HudSkin.Accent);
             HudSkin.Shadowed(new Rect(sx + iconS * 2f + HudSkin.S(14f), cy - HudSkin.TS(11f), labelW + 4f, HudSkin.TS(22f)), label, hintStyle);
         }
+
+        private static readonly System.Collections.Generic.Dictionary<PlayerVitals, (string Name, int State, int Metres, string Text)> markers = new();
 
         private static void Marker(Camera cam, PlayerVitals v)
         {
@@ -242,9 +265,11 @@ namespace SomethingWaits.UI
             float iconS = HudSkin.S(22f);
             InputPromptIcons.DrawTexture(new Rect(x - iconS * 0.5f, y - iconS * 0.5f, iconS, iconS), ProceduralUiIcons.Warning, new Color(c.r, c.g, c.b, pulse));
 
-            var identity = v.GetComponent<PlayerIdentity>();
-            string name = identity != null ? identity.DisplayName : "Compañero";
-            string text = $"{name} · {(v.IsBeingRevived ? "reanimándose" : v.IsStabilised ? "estable" : $"{v.BleedLeft:0} s")} · {distance:0} m";
+            string name = HudNames.Of(v) ?? "Compañero";
+            int state = v.IsBeingRevived ? -2 : v.IsStabilised ? -1 : Mathf.RoundToInt(v.BleedLeft), metres = Mathf.RoundToInt(distance);
+            if (!markers.TryGetValue(v, out var told) || told.State != state || told.Metres != metres || !ReferenceEquals(told.Name, name))
+                markers[v] = told = (name, state, metres, $"{name} · {(state == -2 ? "reanimándose" : state == -1 ? "estable" : $"{state} s")} · {metres} m");
+            string text = told.Text;
             HudSkin.Shadowed(new Rect(x - HudSkin.S(160f), y + HudSkin.S(14f), HudSkin.S(320f), HudSkin.S(22f)),
                 text, HudSkin.Label(14f, c, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
         }
@@ -275,8 +300,8 @@ namespace SomethingWaits.UI
                 }
             }
 
-            var identity = v.GetComponent<PlayerIdentity>();
-            string name = identity != null && !string.IsNullOrEmpty(identity.DisplayName) ? identity.DisplayName : "Compañero";
+            string name = HudNames.Of(v);
+            if (string.IsNullOrEmpty(name)) name = "Compañero";
             float alpha = (1f - Mathf.InverseLerp(NameplateFull, NameplateMax, dist)) * 0.92f;
             var color = new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, alpha);
             HudSkin.Shadowed(new Rect(s.x - HudSkin.S(140f), Screen.height - s.y - HudSkin.TS(22f), HudSkin.S(280f), HudSkin.TS(22f)),

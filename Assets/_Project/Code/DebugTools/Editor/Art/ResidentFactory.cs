@@ -535,6 +535,7 @@ namespace SomethingWaits.DebugTools.Editor
             atlas.Bake(skin);
             materials = skin.Materials;
             var mesh = skin.ToMesh("Growth", container, false);
+            MeshLodBuilder.Generate(mesh);
             return mesh;
 
             static Vector3 Min(Vector3[] p) { Vector3 m = p[0]; foreach (var q in p) m = Vector3.Min(m, q); return m; }

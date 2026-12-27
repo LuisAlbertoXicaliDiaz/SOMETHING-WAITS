@@ -11,8 +11,13 @@ namespace SomethingWaits.World
     {
         private static readonly Dictionary<string, AudioClip> Loaded = new();
 
+        /// <summary>Ya está en la caché (lo mira <see cref="LoadWarmup"/>, que los trae antes de que se pidan).</summary>
+        internal static bool Has(string name) => Loaded.TryGetValue(name, out var clip) && clip != null;
+        internal static void Keep(string name, AudioClip clip) => Loaded[name] = clip;
+
         public static AudioClip Get(string name)
         {
+            if (ProceduralSounds.ComputingOnly) return null; // hilo de síntesis: ni Resources ni la caché
             if (Loaded.TryGetValue(name, out var clip) && clip != null) return clip;
             clip = Resources.Load<AudioClip>("Audio/" + name);
             if (clip == null) Debug.LogError($"[SoundFiles] Falta el sonido '{name}'.");

@@ -36,6 +36,15 @@ namespace SomethingWaits.World
                 if (l.enabled && l.GetComponentInParent<PoweredLights>() == null && l.GetComponentInParent<FlickerLight>() == null) lights.Add((l, l.intensity));
         }
 
+        /// <summary>Suma un renderer de fuera del nodo (mallas de sombra) al apagado y encendido del ala.</summary>
+        public void Follow(Renderer r)
+        {
+            renderers.Add(r);
+            if (visible || !r.enabled) return;
+            r.enabled = false;
+            hidden.Add(r);
+        }
+
         private void LateUpdate()
         {
             if (Time.unscaledTime >= nextCheck)
