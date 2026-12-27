@@ -68,3 +68,9 @@ __pycache__/
 # Referencias de terceros (no redistribuir) y copias de Blender
 ArtSource/Characters/*/Referencias/
 *.blend1
+
+# Escultura detallada de Dogdi (258 MB): la rehace ArtSource/Creatures/Hound/hound.py
+ArtSource/Creatures/Hound/salida/
+
+# Fotogramas del casete: los rehace ArtSource/UI/Cinta/cinta.py
+ArtSource/UI/Cinta/salida/

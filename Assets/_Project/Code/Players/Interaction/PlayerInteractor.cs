@@ -22,6 +22,8 @@ namespace SomethingWaits.Players
         public NetworkInteractable Target { get; private set; }
         public string Prompt => Target != null ? Target.GetPrompt() : null;
         public float Range => range;
+        /// <summary>Lo que se está haciendo con el botón mantenido (un candado), o null.</summary>
+        public IHoldInteractable Holding { get; private set; }
 
         /// <summary>En los equipos de los demás: este jugador acaba de usar algo (gesto de la mano).</summary>
         public event System.Action RemoteUsed;
@@ -60,6 +62,12 @@ namespace SomethingWaits.Players
             var hidden = HidingSpot.Of(OwnerClientId);
             Target = vitals != null && vitals.IsDowned ? null : hidden != null ? hidden : FindTarget();
 
+            if (Holding != null && (!ReferenceEquals(Holding, Target) || input == null || !input.Read().InteractHeld))
+            {
+                Holding.RequestRelease();
+                Holding = null;
+            }
+
             // Con el cursor liberado (menú) no se interactúa.
             if (Cursor.lockState != CursorLockMode.Locked || input == null) return;
             if (input.Read().InteractPressed) TryInteract();
@@ -70,6 +78,7 @@ namespace SomethingWaits.Players
         {
             if (Target == null) return false;
             Target.RequestInteract();
+            Holding = Target as IHoldInteractable;
             held?.PlayUse();
             return true;
         }

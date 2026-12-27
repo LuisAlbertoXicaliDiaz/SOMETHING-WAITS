@@ -50,5 +50,9 @@ namespace SomethingWaits.Creatures.Core
         SealDoors = 10,
         /// <summary>Se estrella contra algo y queda aturdida.</summary>
         Crash = 11,
+        /// <summary>Gruñe y ladra para echar a alguien, sin atacar.</summary>
+        Growl = 12,
+        /// <summary>Aúlla: le han quitado lo que guardaba.</summary>
+        Howl = 13,
     }
 }

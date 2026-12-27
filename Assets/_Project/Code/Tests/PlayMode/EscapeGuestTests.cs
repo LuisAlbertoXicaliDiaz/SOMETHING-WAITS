@@ -30,6 +30,8 @@ namespace SomethingWaits.Tests.PlayMode
         public IEnumerator TheGuestFindsEveryoneWhoEscaped()
         {
             foreach (var old in Object.FindObjectsByType<NetworkManager>(FindObjectsInactive.Include)) Object.DestroyImmediate(old.gameObject);
+            // Y los objetos de red de la escena que dejó la prueba anterior: el anfitrión los repartiría y el invitado no los conoce.
+            foreach (var old in Object.FindObjectsByType<NetworkObject>(FindObjectsInactive.Include)) if (old != null) Object.DestroyImmediate(old.gameObject);
             body = new GameObject("Cuerpo_Prueba");
             var net = body.AddComponent<NetworkObject>();
             typeof(NetworkObject).GetField("GlobalObjectIdHash", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(net, 424242u);

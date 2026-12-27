@@ -81,6 +81,11 @@ namespace SomethingWaits.Tests.EditMode.Missions
 
             f.BlackKeycardAcquired = true;
             Assert.AreEqual(MissionStage.FindCredentials, MissionModel.Evaluate(f), "Falta la credencial");
+            StringAssert.Contains("celda del Bioterio", MissionModel.DescribeCredentials(1, false), "Dice dónde está");
+            StringAssert.Contains("su llave", MissionModel.DescribeCredentials(1, false));
+            StringAssert.Contains("celda del Bioterio", MissionModel.DescribeCredentials(0, false));
+            StringAssert.DoesNotContain("Bioterio", MissionModel.DescribeCredentials(0, true), "En el bosque no hay celda");
+            StringAssert.DoesNotContain("Bioterio", MissionModel.DescribeCredentials(1, true));
 
             f.CredentialAcquired = true;
             Assert.AreEqual(MissionStage.FindFuse, MissionModel.Evaluate(f));

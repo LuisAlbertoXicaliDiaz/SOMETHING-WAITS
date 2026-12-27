@@ -1,0 +1,108 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f6acb6cf442f8846b888f9aff548237, type: 3}
+  m_Name: Hound
+  m_EditorClassIdentifier: SomethingWaits.Creatures.Hound::SomethingWaits.Creatures.Hound.HoundDefinition
+  ViewDistance: 14
+  ViewHalfAngle: 80
+  PeripheralHalfAngle: 130
+  TouchDistance: 1.2
+  CertaintySeconds: {x: 0.2, y: 1.2}
+  AttentionDecay: 0.4
+  WitnessSeconds: 0.8
+  HideoutMemorySeconds: 0
+  HearingThreshold: 2
+  WallTransmission: 0.6
+  SmellRadius: 0
+  BloodRadius: 0
+  BloodSeconds: 90
+  AttackDistance: 1.7
+  StrikeReach: 2.2
+  LungeSpeed: 5.6
+  LungeFraction: 0.85
+  MaxLatencyGrace: 0.15
+  WatchChance: 0
+  WatchAfterSeconds: 45
+  WatchLeaveSpeed: 2.2
+  OpensDoors: 0
+  DoorSecondsCalm: 2.6
+  DoorSecondsChasing: 1.7
+  DoorSecondsRetreating: 0.6
+  SealRadius: 0
+  LeakedLightDistance: 9
+  LitDistance: 14
+  DarkAttention: 1
+  SmotherRadius: 13
+  SmotherSeconds: 7
+  ObservedDistance: 0
+  ObservedInDarkDistance: 4.5
+  ObserverHalfAngle: 48
+  Adaptation:
+    Enabled: 1
+    SampleSpacing: 1
+    LoopReturnRadius: 2.6
+    LoopMinPerimeter: 7.5
+    LoopMaxAgeSeconds: 24
+    BriefOcclusionGraceSeconds: 2.6
+    MaxOcclusionJumpDistance: 7.5
+    LoopConfidencePerCycle: 0.48
+    LoopConfidenceDecayPerSecond: 0.025
+    LoopInterceptThreshold: 0.75
+    LoopInterceptDuration: 3.2
+    LoopInterceptCooldown: 8
+    LoopInterceptMinDistance: 2.2
+    LoopInterceptReverseDegrees: 105
+    HideoutEvidenceRadius: 3.2
+    HideoutNoiseWeight: 0.75
+    HideoutTrailWeight: 0.5
+    HideoutLostSightWeight: 0.55
+    HideoutLightWeight: 1
+    HideoutSuspicionDecayPerSecond: 0.02
+    HideoutInspectThreshold: 0.45
+    HideoutInspectCooldown: 25
+    MaxHideoutsPerSearch: 2
+    LastKnownMemorySeconds: 18
+    MaxTraceSamples: 40
+  Patterns:
+    Enabled: 1
+    RoamWeight: 45
+    ForgetHalfLife: 240
+    RoutesToPredict: 2
+    HidesToSuspect: 1.5
+    TacticSeconds: 22
+    AmbushSeconds: {x: 9, y: 16}
+    DodgeLead: 0.6
+  RestSeconds:
+  - 45
+  - 30
+  - 20
+  - 14
+  ChaseSeconds:
+  - 4
+  - 5
+  - 6
+  - 7
+  EyesBeforeLeap: 1.5
+  LeapFrom: {x: 4, y: 7}
+  BarkLead: 0.7
+  FaceLightSeconds: 0.5
+  LitRestSeconds: 8
+  RelocateSeconds: 25
+  WarnDistance: 6
+  GuardSeconds: 12
+  LootedRestFactor: 2
+  HowlSeconds: 4.5
+  LeapSpeed: 7
+  ChaseSpeed: 5.6
+  RetreatSpeed: 5
+  GuardSpeed: 3
+  WindUpSeconds: 0.4

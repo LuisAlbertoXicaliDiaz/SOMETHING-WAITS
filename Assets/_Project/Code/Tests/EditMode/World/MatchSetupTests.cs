@@ -115,5 +115,25 @@ namespace SomethingWaits.Tests.EditMode
             Assert.Less(easy.CreatureSpeed, hard.CreatureSpeed);
             Assert.Greater(easy.FirstDelay, hard.FirstDelay);
         }
+
+        [Test]
+        public void DogdiIsNeitherChosenNorDrawnNorFilmed()
+        {
+            Assert.AreEqual("The Hound", MatchSetup.NameOf(MatchSetup.HoundId));
+            Assert.AreEqual("The Hound", MatchSetup.CreatureName(MatchSetup.HoundId));
+            foreach (var (id, _) in MatchSetup.Creatures) Assert.AreNotEqual(MatchSetup.HoundId, id);
+            MatchSetup.SetDifficulty(MatchDifficulty.Pesadilla);
+            CollectionAssert.DoesNotContain(MatchSetup.Resolve(4, MatchMap.Laboratorio), MatchSetup.HoundId);
+            Assert.AreEqual(6, MatchSetup.Resolve(4, MatchMap.Laboratorio).Length, "Pesadilla: las seis de siempre");
+            MatchSetup.Reset();
+
+            EscapeCreatureTracker.Reset();
+            EscapeCreatureTracker.ReportSpawned(MatchSetup.HoundId);
+            EscapeCreatureTracker.ReportSpawned("observador");
+            EscapeCreatureTracker.ReportChased("huesped");
+            EscapeCreatureTracker.ReportChased(MatchSetup.HoundId);
+            Assert.AreEqual(1, EscapeCreatureTracker.PickCreatureIndex(), "La última que persiguió de las que tienen plano");
+            EscapeCreatureTracker.Reset();
+        }
     }
 }

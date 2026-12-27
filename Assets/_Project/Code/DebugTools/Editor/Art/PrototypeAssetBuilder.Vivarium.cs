@@ -229,9 +229,9 @@ namespace SomethingWaits.DebugTools.Editor
             CorralFence(m, V(8.5f, 0f, 51.5f), 5.0f, alongX: true);
             CorralFence(m, V(19.5f, 0f, 51.5f), 5.0f, alongX: true);
             CorralFence(m, V(8.5f, 0f, 57.5f), 5.0f, alongX: true);
-            CorralFence(m, V(19.5f, 0f, 57.5f), 5.0f, alongX: true);
+            CorralFence(m, V(18.38f, 0f, 57.5f), 2.76f, alongX: true); // acaba en la celda de Dogdi
             // Comederos, abrevaderos con agua y pacas de paja apiladas.
-            foreach (var (x, z) in new[] { (7.5f, 60.8f), (20.5f, 60.8f), (7.5f, 47.2f), (20.5f, 47.2f) })
+            foreach (var (x, z) in new[] { (7.5f, 60.8f), (7.5f, 47.2f), (20.5f, 47.2f) })
             {
                 m.At(Vector3.zero);
                 m.Solid(M.MetalRust, V(x, 0.24f, z), V(2.2f, 0.48f, 0.65f), 0.02f);
@@ -246,7 +246,6 @@ namespace SomethingWaits.DebugTools.Editor
                 m.Cylinder(M.MetalGrey, V(bx, 0f, bz), V(bx, 0.36f, bz), 0.20f, 14);
             P.Barrel(m.At(V(5.0f, 0f, 47.4f), 20f), M.MetalYellow);
             P.Barrel(m.At(V(23.0f, 0f, 47.4f), -15f), M.MetalRust);
-            P.Bench(m.At(V(23.2f, 0f, 58.8f), 90f), 2.0f);
             m.At(Vector3.zero);
             foreach (float cx in new[] { 9.0f, 14.0f, 19.0f })
                 m.Pipe(M.MetalRust, 0.024f, V(cx, WallHeight, 54.0f), V(cx, 2.30f, 54.0f));
@@ -347,6 +346,8 @@ namespace SomethingWaits.DebugTools.Editor
 
             // Escondites (D-21): 4 repartidos para no volver el ala segura.
             Hide("Jaula_Escondite_Bioterio_1", HidingKind.Locker, V(1.5f, 0f, 32.55f), 180f);
+            BuildHoundCell(root);
+
             Hide("Jaula_Escondite_Bioterio_2", HidingKind.Locker, V(17.8f, 0f, 45.45f), 0f);
             Hide("Taquilla_Cuidador", HidingKind.Locker, V(-6.5f, 0f, 50.0f), 90f);
             Hide("Contenedor_Lavado", HidingKind.Bin, V(35.4f, 0f, 33.4f), 90f);
@@ -362,7 +363,8 @@ namespace SomethingWaits.DebugTools.Editor
             CeilingLamp("Luz_Viv_Cuidador", V(-10.0f, WallHeight, 54.0f), 90f, generator, warm, 7.2f, shadows: false);
             CeilingLamp("Luz_Viv_Frigorifica", V(-1.0f, WallHeight, 54.0f), 90f, generator, frost, 7.8f, shadows: true);
             CeilingLamp("Luz_Viv_Corrales_1", V(10.0f, WallHeight, 54.0f), 0f, generator, warm, 9.0f, shadows: true);
-            CeilingLamp("Luz_Viv_Corrales_2", V(18.5f, WallHeight, 54.0f), 0f, generator, warm, 8.5f, shadows: false, flicker: 0.45f);
+            CeilingLamp("Luz_Viv_Corrales_2", V(18.5f, WallHeight, 54.0f), 0f, generator, warm, 8.5f, shadows: false);
+            SetBool(GameObject.Find("Luz_Viv_Corrales_2").GetComponent<PoweredLights>(), "burntOut", true); // la celda sigue a oscuras aunque vuelva la luz
             CeilingLamp("Luz_Viv_Quirofano", V(30.0f, WallHeight, 54.0f), 0f, generator, new Color(0.92f, 0.98f, 1f), 9.5f, shadows: true);
 
             // Iluminación tenue permanente en puntos clave del Bioterio para que se distingan jaulas, corrales y pasillos.
@@ -373,13 +375,13 @@ namespace SomethingWaits.DebugTools.Editor
             PointGlow("Brillo_Viv_Galeria_2", V(11.0f, 2.6f, 39.0f), cold, 2.0f, 11.0f, parent: root);
             PointGlow("Brillo_Viv_Galeria_3", V(18.0f, 2.6f, 39.0f), cold, 1.9f, 10.5f, parent: root);
             PointGlow("Brillo_Viv_Lavado", V(28.5f, 2.6f, 39.0f), cold, 2.0f, 11.0f, parent: root);
-            PointGlow("Brillo_Viv_Corrales_1", V(9.5f, 2.6f, 54.0f), warm, 2.1f, 11.5f, parent: root);
-            PointGlow("Brillo_Viv_Corrales_2", V(18.5f, 2.6f, 54.0f), warm, 2.0f, 11.5f, parent: root);
+            PointGlow("Brillo_Viv_Corrales_1", V(9.5f, 2.6f, 54.0f), warm, 0.5f, 11.5f, parent: root);
+            PointGlow("Brillo_Viv_Corrales_2", V(18.5f, 2.6f, 54.0f), warm, 0.5f, 11.5f, parent: root);
             PointGlow("Brillo_Viv_Quirofano", V(30.0f, 2.4f, 54.0f), new Color(0.90f, 0.96f, 1f), 2.2f, 10.5f, parent: root);
             EmergencyLight("Emergencia_Viv_1", V(-13.82f, 2.5f, 38.0f), Vector3.right, null, 3.2f, 10.0f, parent: root);
             EmergencyLight("Emergencia_Viv_2", V(10.0f, 2.5f, VivZ0 + 0.18f), Vector3.forward, null, 3.4f, 10.5f, parent: root);
             EmergencyLight("Emergencia_Viv_3", V(35.82f, 2.5f, 39.5f), Vector3.left, null, 3.4f, 10.5f, parent: root);
-            EmergencyLight("Emergencia_Viv_4", V(14.0f, 2.5f, VivZ1 - 0.18f), Vector3.back, null, 3.6f, 11.0f, parent: root);
+            EmergencyLight("Emergencia_Viv_4", V(14.0f, 2.5f, VivZ1 - 0.18f), Vector3.back, null, 1.2f, 6.0f, parent: root);
 
             ZoneGradeVolume("Ambiente_Bioterio", V(11f, 1.6f, 47f), V(50f, 3.4f, 30f), new Color(0.88f, 0.96f, 0.98f), -8f, 8f, new Vector4(0.88f, 0.95f, 1.0f, 0f));
 

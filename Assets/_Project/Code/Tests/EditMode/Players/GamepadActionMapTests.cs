@@ -214,6 +214,7 @@ namespace SomethingWaits.Tests.EditMode
                 Assert.That(frame.CrouchHeld, Is.False);
                 Assert.That(frame.SprintHeld, Is.False);
                 Assert.That(frame.InteractPressed, Is.False);
+                Assert.That(frame.InteractHeld, Is.False);
             }
             finally
             {

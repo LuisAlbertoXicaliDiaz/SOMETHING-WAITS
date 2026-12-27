@@ -116,7 +116,7 @@ namespace SomethingWaits.Missions
             MissionStage.CollectSpecimens => SignalFound
                 ? SpecimenHunt.DescribeExact(specimenMask.Value, specimens.Where(s => s != null && s.IsWaiting).OrderBy(s => s.Area).Select(s => s.Place))
                 : SpecimenHunt.Describe(specimenMask.Value),
-            MissionStage.FindCredentials => DescribeMissingCredentials(credentialsMask.Value),
+            MissionStage.FindCredentials => MissionModel.DescribeCredentials(credentialsMask.Value, MatchMaps.InForest),
             MissionStage.ActivateGenerators when HuntsSpecimens => MissionModel.DescribeOutdoorGenerators(generatorsRunning.Value, generatorsRequired.Value,
                 generatorCandidates.Where(g => g != null && g.IsCandidateActive && !g.IsPowered).Select(g => g.ZoneName).ToArray()),
             MissionStage.ActivateGenerators => DescribeActiveGenerators(generatorsRunning.Value, generatorsRequired.Value, pendingFloorSummary.Value),
@@ -144,12 +144,6 @@ namespace SomethingWaits.Missions
             return $"{baseText} ({string.Join(", ", parts)} · testigo ámbar)";
         }
 
-        private static string DescribeMissingCredentials(byte mask) => mask switch
-        {
-            1 => "Encuentra la credencial para abrir Dirección (tarjeta negra obtenida)",
-            2 => "Encuentra la tarjeta negra para abrir Dirección (credencial obtenida)",
-            _ => "Busca la tarjeta negra y la credencial en las zonas de seguridad",
-        };
         public NetworkConsole[] Systems => systems;
         public NetworkGenerator[] GeneratorCandidates => generatorCandidates;
 

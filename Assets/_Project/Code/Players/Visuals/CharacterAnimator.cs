@@ -213,7 +213,7 @@ namespace SomethingWaits.Players
         }
 
         /// <summary>De la muñeca al centro del puño, donde pasa el mango (medido en el guante esculpido).</summary>
-        private const float FistReach = 0.065f;
+        public const float FistReach = 0.065f;
 
         /// <summary>Largo de una extremidad de dos huesos (pierna o brazo) en reposo.</summary>
         private float LegLength(int upper) => Vector3.Distance(rest[upper], rest[upper + 1]) + Vector3.Distance(rest[upper + 1], rest[upper + 2]);

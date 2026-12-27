@@ -212,9 +212,9 @@ namespace SomethingWaits.Tests.PlayMode
         {
             yield return WaitGrounded();
             var scatter = Object.FindAnyObjectByType<ItemScatter>();
-            Assert.AreEqual(20, scatter.Items.Count, "D-20 (9 de antes y 8 nuevos) y 3 pilas más (2026-12-21)");
+            Assert.AreEqual(21, scatter.Items.Count, "D-20 (9 de antes y 8 nuevos), 3 pilas más (2026-12-21) y la llave de la celda (2026-12-26)");
             var needed = scatter.Items.Where(i => (i.InitialRole & MissionItemRole.MandatoryRoles) != 0).ToArray();
-            Assert.AreEqual(12, needed.Length, "En Normal");
+            Assert.AreEqual(13, needed.Length, "En Normal");
             // D-20: varios muebles comparten zona, así que ya no hay una zona por objeto; sí deben quedar repartidos.
             Assert.GreaterOrEqual(needed.Select(i => Zone(scatter, i)).Distinct().Count(), 8, "Los obligatorios, repartidos por el mapa");
             foreach (var i in scatter.Items) Assert.IsTrue(i.IsSpawned);
@@ -266,7 +266,9 @@ namespace SomethingWaits.Tests.PlayMode
             {
                 item.transform.position = spot.Position;
                 float floor = spot.Floor * 4f;
-                Assert.IsTrue(UnityEngine.AI.NavMesh.SamplePosition(new Vector3(spot.Position.x, floor, spot.Position.z), out var stand, 1.2f, UnityEngine.AI.NavMesh.AllAreas), $"Sin sitio donde ponerse junto a {spot.Zone} {spot.Position}");
+                Vector3 near = new(spot.Position.x, floor, spot.Position.z);
+                if (spot.Zone == "CeldaDogdi") near += new Vector3(-0.2f, 0f, -1.1f); // desde dentro: al otro lado del muro también hay suelo
+                Assert.IsTrue(UnityEngine.AI.NavMesh.SamplePosition(near, out var stand, 1.2f, UnityEngine.AI.NavMesh.AllAreas), $"Sin sitio donde ponerse junto a {spot.Zone} {spot.Position}");
                 yield return TeleportLocal(stand.position + Vector3.up * 0.05f);
                 Physics.SyncTransforms();
                 // Con mirar al objeto debe bastar, también si está sobre un mueble cuya colisión es más alta.

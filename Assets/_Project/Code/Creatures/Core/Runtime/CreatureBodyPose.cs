@@ -36,6 +36,7 @@ namespace SomethingWaits.Creatures.Core
             "SwineDefinition" => new Collapse(0f, 7f, 0f, 2.5f, 0.5f, 0.72f),       // se le doblan las patas (lo hace su animador) y tiembla en el suelo
             "ClimberDefinition" => new Collapse(3f, 5f, 0f, 2.5f, 1f, 1.25f),     // cae del techo (lo hace su cuerpo) y se queda temblando en el suelo
             "TrackerDefinition" => new Collapse(10f, 34f, 0.4f, 4f, 1f, 0.9f),      // ya va a cuatro patas: se derrumba de costado, con espasmos
+            "HoundDefinition" => new Collapse(6f, 40f, 0.22f, 4f, 1f, 0.95f),       // cae de costado, pataleando
             "ResidentDefinition" => new Collapse(26f, 8f, 0.16f, 7f, 0f, 0.7f),     // encorvado, brazos colgando
             "GuestDefinition" => new Collapse(24f, 11f, 0.12f, 9f, 0.15f, 1f),       // se apoya, se balancea
             "ObserverDefinition" => new Collapse(16f, 7f, 0.05f, 10f, 0f, 1.12f),    // se mece, sin caer
@@ -99,7 +100,7 @@ namespace SomethingWaits.Creatures.Core
 
             // Las que van a cuatro patas solo doblan el cuello: con la espalda se llevarían las manos por debajo del suelo.
             string kind = agent != null && agent.Definition != null ? agent.Definition.GetType().Name : "";
-            bool onAllFours = kind is "TrackerDefinition" or "ClimberDefinition" or "SwineDefinition";
+            bool onAllFours = kind is "TrackerDefinition" or "ClimberDefinition" or "SwineDefinition" or "HoundDefinition";
             string[] names = onAllFours ? new[] { "Neck", "Neck2", "Head" } : new[] { "Spine", "Chest", "Neck", "Neck2", "Head" };
             var bones = new List<Transform>();
             foreach (var n in names)

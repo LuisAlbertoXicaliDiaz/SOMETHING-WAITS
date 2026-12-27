@@ -128,11 +128,20 @@ namespace SomethingWaits.Missions
         public static string DescribeGenerators(int running, int required) =>
             $"Activa los generadores ({running}/{required}) para devolver la luz";
 
+        /// <summary>Bit 1: la tarjeta negra ya está. Bit 2: la credencial.</summary>
+        public static string DescribeCredentials(byte mask, bool forest) => mask switch
+        {
+            1 when !forest => "La credencial está en la celda del Bioterio: busca su llave en las salas de al lado (tarjeta negra obtenida)",
+            1 => "Encuentra la credencial para abrir Dirección (tarjeta negra obtenida)",
+            2 => "Encuentra la tarjeta negra para abrir Dirección (credencial obtenida)",
+            _ => forest ? "Busca la tarjeta negra y la credencial en las zonas de seguridad" : "Busca la tarjeta negra, y la credencial en la celda del Bioterio",
+        };
+
         public static string Describe(MissionStage stage, int inside, int connected) => stage switch
         {
             MissionStage.Briefing => "Autoriza la entrada en la consola de seguridad",
             MissionStage.FindRedKeycard => "Encuentra la tarjeta roja de seguridad",
-            MissionStage.FindCredentials => "Busca la tarjeta negra y la credencial en las zonas de seguridad",
+            MissionStage.FindCredentials => DescribeCredentials(0, MatchMaps.InForest),
             MissionStage.FindFuse => "Encuentra el fusible en la zona final",
             MissionStage.DeliverFuse => "Coloca el fusible para habilitar los generadores",
             MissionStage.StartGenerator => "Arranca el generador",

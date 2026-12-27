@@ -13,14 +13,14 @@ namespace SomethingWaits.UI
         public const int Size = 128;
 
         private static Texture2D torchOn, torchOff, battery, crouch, warning, key, blackKeycard, fuse, tool, crowbar, screwdriver, credential, genericItem, dartGun, decoy;
-        private static Texture2D redKeycard, blueKeycard, greenKeycard, yellowKeycard, boltCutter, vial, crank, codeNote;
+        private static Texture2D redKeycard, blueKeycard, greenKeycard, yellowKeycard, boltCutter, vial, crank, codeNote, cellKey;
         private static Texture2D badgeColor, dartGunColor, fuseColor, batteryColor, torchColor, flareColor, syringeColor, doorWedgeColor, tapeColor;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetCache()
         {
             torchOn = torchOff = battery = crouch = warning = key = blackKeycard = fuse = tool = crowbar = screwdriver = credential = genericItem = dartGun = decoy = null;
-            redKeycard = blueKeycard = greenKeycard = yellowKeycard = boltCutter = vial = crank = codeNote = null;
+            redKeycard = blueKeycard = greenKeycard = yellowKeycard = boltCutter = vial = crank = codeNote = cellKey = null;
             badgeColor = dartGunColor = fuseColor = batteryColor = torchColor = flareColor = syringeColor = doorWedgeColor = tapeColor = null;
         }
 
@@ -39,6 +39,7 @@ namespace SomethingWaits.UI
         public static Texture2D Vial => vial ??= BuildVial();
         public static Texture2D Crank => crank ??= BuildCrank();
         public static Texture2D CodeNote => codeNote ??= BuildCodeNote();
+        public static Texture2D CellKey => cellKey ??= BuildCellKey();
         // Versiones a color para el inventario; las blancas siguen sirviendo para el HUD tintado (linterna, pila).
         public static Texture2D CredentialColor => badgeColor ??= BuildBadgeColor();
         public static Texture2D DartGunColor => dartGunColor ??= BuildDartGunColor();
@@ -81,6 +82,7 @@ namespace SomethingWaits.UI
             if ((role & MissionItemRole.Crank) != 0) return Crank;
             if ((role & MissionItemRole.Vial) != 0) return Vial;
             if ((role & MissionItemRole.CodeNote) != 0) return CodeNote;
+            if ((role & MissionItemRole.CellKey) != 0) return CellKey;
             return null;
         }
         public static Texture2D Fuse => fuse ??= BuildFuse();
@@ -347,6 +349,29 @@ namespace SomethingWaits.UI
             DiscColor(p, new Vector2(92, 44), 9f, steelDark);
             LineColor(p, new Vector2(92, 44), new Vector2(104, 14), 8.5f, rubber);
             LineColor(p, new Vector2(95, 38), new Vector2(98, 30), 9f, orange);
+        });
+
+        private static Texture2D BuildCellKey() => Create("ui_cell_key", p =>
+        {
+            // Llave antigua de hierro: anilla redonda con su agujero, caña y paletón dentado.
+            var iron = new Color(0.72f, 0.66f, 0.55f, 1f);
+            var dark = new Color(0.30f, 0.26f, 0.21f, 1f);
+            var shine = new Color(1f, 0.97f, 0.88f, 0.55f);
+            LineColor(p, new Vector2(52, 78), new Vector2(104, 26), 7.5f, dark);
+            DiscColor(p, new Vector2(38, 92), 27f, dark);
+            DiscColor(p, new Vector2(38, 92), 23f, iron);
+            LineColor(p, new Vector2(52, 78), new Vector2(104, 26), 5f, iron);
+            foreach (float t in new[] { 0.66f, 0.82f, 0.98f })
+            {
+                var at = Vector2.Lerp(new Vector2(52, 78), new Vector2(104, 26), t);
+                LineColor(p, at, at + new Vector2(-14f, -14f), 5f, dark);
+                LineColor(p, at, at + new Vector2(-12f, -12f), 3f, iron);
+            }
+            LineColor(p, new Vector2(56, 78), new Vector2(100, 34), 1.4f, shine);
+            DiscColor(p, new Vector2(38, 92), 13f, dark);
+            for (int y = 0; y < Size; y++) // el agujero de la anilla se ve a través
+                for (int x = 0; x < Size; x++)
+                    if ((new Vector2(x, y) - new Vector2(38, 92)).sqrMagnitude < 100f) p[y * Size + x] = Color.clear;
         });
 
         private static Texture2D BuildCodeNote() => Create("ui_code_note", p =>

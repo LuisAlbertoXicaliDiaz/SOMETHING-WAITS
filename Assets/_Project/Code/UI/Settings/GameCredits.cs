@@ -26,6 +26,7 @@ namespace SomethingWaits.UI
                 new Entry("75 CC0 breaking / falling / hit sfx", "rubberduck", "Cristales pisados y latas.", "CC0", "opengameart.org/content/75-cc0-breaking-falling-hit-sfx"),
                 new Entry("27 metal audio samples", "blacklodgegames", "Latas que ruedan y delatan.", "CC0", "opengameart.org/content/27-metal-audio-samples-sfx"),
                 new Entry("BigSoundBank", "Joseph Sardin", "La voz de The Goat: cabras, caballos y golpes, transformados.", "CC0", "bigsoundbank.com"),
+                new Entry("Freesound", "craigsmith, CmdRobot, mrrap4food, qubodup, simcotter, betchkal, Paresh, lauramellis, Bidone y otros", "La voz de The Hound: perros, lobos, un tigre y un león, transformados.", "CC0", "freesound.org"),
                 new Entry("Jumpscare Sound Effects", "99Sounds", "Golpes de los sustos, mezclados con otras capas.", "Licencia de 99Sounds", "99sounds.org/license"),
                 new Entry("Ambientes de terror", "FreeSoundEffects", "El aire del laboratorio y su tensión."),
                 new Entry("Sonidos de terror 8D", "sonidosKMD", "Capas de gritos, rugidos, risas y ecos lejanos."),

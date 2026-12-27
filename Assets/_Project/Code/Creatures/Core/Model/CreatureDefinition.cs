@@ -58,6 +58,8 @@ namespace SomethingWaits.Creatures.Core
         [Min(0.1f)] public float WatchLeaveSpeed = 2.2f;
 
         [Header("Puertas")]
+        [Tooltip("Si no, una puerta cerrada la detiene.")]
+        public bool OpensDoors = true;
         [Min(0f)] public float DoorSecondsCalm = 2.6f;
         [Min(0f)] public float DoorSecondsChasing = 1.7f;
         [Min(0f)] public float DoorSecondsRetreating = 0.6f;
@@ -73,6 +75,9 @@ namespace SomethingWaits.Creatures.Core
         [Min(0f)] public float DarkAttention = 1f;
         [Min(0f)] public float SmotherRadius = 13f;
         [Min(0f)] public float SmotherSeconds = 7f;
+
+        /// <summary>Acechando no se la nota: ni latido, ni silencio, ni luces que tiemblan.</summary>
+        public virtual bool HidesWhileStalking => false;
 
         [Header("Saberse observada")]
         [Tooltip("Hasta dónde nota que la miran a simple vista. 0 = le da igual.")]

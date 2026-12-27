@@ -106,6 +106,11 @@ namespace SomethingWaits.DebugTools.Editor
             box.isTrigger = true;
             box.center = V(0f, 0f, -0.04f);
             box.size = V(0.34f, 0.44f, 0.08f);
+            WriteNote(root, audio, title, body);
+        }
+
+        private static void WriteNote(GameObject root, AudioSource audio, string title, string body)
+        {
             var note = root.AddComponent<ReadableNote>();
             SetRef(note, "audioSource", audio);
             SetString(note, "title", title);

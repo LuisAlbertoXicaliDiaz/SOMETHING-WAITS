@@ -53,6 +53,12 @@ namespace SomethingWaits.UI
                 "Cuando cerraron, el inventario de la cámara no cuadraba: sobraba carne. Pesaron las piezas una a una y las juntaron sobre la mesa para ver qué faltaba. No faltaba nada. Por la mañana la mesa estaba vacía y el delantal, colgado en su sitio."),
         };
 
+        /// <summary>Dogdi: solo se lee, no se elige. Aquí no se dice su nombre: está en el diario de su celda.</summary>
+        public static readonly Story Hound = new("Sin expediente. Procedencia: el cuidador de noche.",
+            "Un perro, o lo que dejaron de él. Enseña los dientes como si se alegrara de verte.",
+            "No consta en ninguna compra. Entró de cachorro en el Bioterio, dentro del abrigo del cuidador de noche, y durante meses nadie preguntó quién se comía la mitad de su cena.\n\n" +
+            "Cuando Dirección lo encontró, lo apuntaron como «ejemplar disponible». El cuidador tachó las dos palabras y escribió un nombre encima. La hoja está arañada justo por ahí, y ya no se lee.");
+
         public static int Count => All.Length;
         public static Story Of(int index) => All[Mathf.Clamp(index, 0, All.Length - 1)];
     }

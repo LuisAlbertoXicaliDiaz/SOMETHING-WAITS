@@ -21,13 +21,13 @@ namespace SomethingWaits.World
 
         public static void ReportSpawned(string creatureId)
         {
-            if (string.IsNullOrEmpty(creatureId)) return;
+            if (string.IsNullOrEmpty(creatureId) || !TryIndexOf(creatureId, out _)) return; // Dogdi no tiene plano en la cinemática
             if (string.IsNullOrEmpty(firstSpawned)) firstSpawned = creatureId;
         }
 
         public static void ReportChased(string creatureId)
         {
-            if (string.IsNullOrEmpty(creatureId)) return;
+            if (string.IsNullOrEmpty(creatureId) || !TryIndexOf(creatureId, out _)) return;
             lastChased = creatureId;
             if (string.IsNullOrEmpty(firstSpawned)) firstSpawned = creatureId;
         }

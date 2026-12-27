@@ -178,12 +178,14 @@ namespace SomethingWaits.Inventory
             && !float.IsNaN(v.y) && !float.IsInfinity(v.y)
             && !float.IsNaN(v.z) && !float.IsInfinity(v.z);
 
-        /// <summary>Al caer, el fusible queda en el suelo y cualquier bengala encendida cae ardiendo.</summary>
+        /// <summary>Al caer, el fusible y la llave de la celda quedan en el suelo y cualquier bengala encendida cae ardiendo.</summary>
         private void OnServerDowned()
         {
             ServerDropLitFlareIfAny(Vector3.down);
             int id = FindItemOfKind(ItemKind.Objective);
             if (id != InventoryModel.Empty) ServerDrop(model.IndexOf(id));
+            for (int i = 0; i < model.Capacity; i++)
+                if (catalog.Get(model[i])?.EffectiveRole == MissionItemRole.CellKey) ServerDrop(i);
         }
 
         /// <summary>Al morir, todo lo que llevaba queda para los demás: llaves, baterías y bengala encendida.</summary>

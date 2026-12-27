@@ -13,6 +13,7 @@ namespace SomethingWaits.Players
         public bool CrouchHeld;
         public bool CrouchPressed;
         public bool InteractPressed;
+        public bool InteractHeld;
         public bool LookFromStick;
     }
 
@@ -67,7 +68,7 @@ namespace SomethingWaits.Players
             bool blocked = !InputEnabled || ControlInput.GameplayBlocked || ControlInput.PausePressed;
             if (cachedFrame == Time.frameCount)
             {
-                if (blocked && (cachedInput.Move != Vector2.zero || cachedInput.Look != Vector2.zero || cachedInput.SprintHeld || cachedInput.CrouchHeld || cachedInput.CrouchPressed || cachedInput.InteractPressed))
+                if (blocked && (cachedInput.Move != Vector2.zero || cachedInput.Look != Vector2.zero || cachedInput.SprintHeld || cachedInput.CrouchHeld || cachedInput.CrouchPressed || cachedInput.InteractPressed || cachedInput.InteractHeld))
                     return Cache(default);
                 return cachedInput;
             }
@@ -101,6 +102,7 @@ namespace SomethingWaits.Players
                 CrouchHeld = crouch != null && ControlInput.IsGameplayActionAllowed(crouch) && crouch.IsPressed(),
                 CrouchPressed = crouch != null && ControlInput.IsGameplayActionAllowed(crouch) && crouch.WasPressedThisFrame(),
                 InteractPressed = interact != null && ControlInput.IsGameplayActionAllowed(interact) && interact.WasPressedThisFrame(),
+                InteractHeld = interact != null && ControlInput.IsGameplayActionAllowed(interact) && interact.IsPressed(),
             });
         }
 

@@ -69,6 +69,17 @@ Criatura pedida el 2026-12-24. En el menú, «The Butcher». Lo que sigue lo pro
 - Con un dardo se le doblan las patas y cae sobre la tripa; si estaba de pie, primero se viene abajo a cuatro patas.
 - Código en `Creatures/Swine/`; cuerpo en `ArtSource/Creatures/Rediseno/cerdo.py` y `cerdo_juego.py`.
 
+### The Hound, «Dogdi» (solo en el Bioterio del laboratorio) — diseño aprobado por el usuario
+
+Octava criatura (2026-12-26). Reglas completas en [`DOGDI.md`](DOGDI.md). **Construida en local; falta que la pruebe el usuario.**
+
+- Está en todas las partidas del laboratorio, no pasa por el sorteo ni cuenta para el máximo de dos. No sale del Bioterio.
+- **Acecha a oscuras:** solo se ven dos ojos rojos, brillantes también de lejos (pedido por el usuario). Ni se le oye ni lo delata el latido. Tras 1,5 s con los ojos a la vista puede ladrar y saltar.
+- Persigue de 4 a 7 s según la dificultad y vuelve a otro rincón. La linterna lo echa.
+- Guarda la celda de su cuidador: la primera vez avisa con un gruñido, y dentro no muerde nunca.
+- Aúlla a lo lejos si no hay nadie a menos de 24 m (**elegido por Claude, sin confirmar**): se sabe que está suelto, no dónde.
+- Código en `Creatures/Hound/`; cuerpo y movimientos en `ArtSource/Creatures/Hound/`.
+
 ## 5. Afinidad por mapa (propuesta, a validar)
 
 | | Hospital | Laboratorio | Estación forestal |

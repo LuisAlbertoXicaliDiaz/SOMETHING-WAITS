@@ -61,7 +61,7 @@ namespace SomethingWaits.Creatures.Core
         private Renderer[] skin;
         private Collider[] bodies;
         private NetworkGenerator power;
-        private bool blocked;
+        private bool blocked, doorInWay;
         private IWallDweller wall;
         private float swerve = 1f;
         private float speedScale = 1f;
@@ -279,10 +279,12 @@ namespace SomethingWaits.Creatures.Core
                 percepts.ObserverDistance = observer;
                 percepts.ObserverPosition = observerAt;
                 percepts.Blocked = blocked;
+                percepts.DoorInWay = doorInWay;
                 percepts.InWalls = InWalls;
                 percepts.WallReach = percepts.InWalls && percepts.SeesPrey && wall.CanReach(percepts.PreyPosition);
                 percepts.WallDoor = wall != null && wall.Active && wall.TryGetDoor(out Vector3 door) ? door : null;
                 percepts.LaneBlocked = percepts.SeesPrey && IsLaneBlocked(percepts.PreyPosition);
+                percepts.PreyBehindDoor = percepts.SeesPrey && IsBehindDoor(percepts.PreyPosition);
                 if (power == null || !power.IsFuseHub) power = NetworkGenerator.FindMain(); // la misión puede elegir el panel después
                 percepts.Powered = power != null && power.IsPowered;
                 Brain.Tick(senseTimer, percepts);
@@ -362,6 +364,8 @@ namespace SomethingWaits.Creatures.Core
                 return;
             }
             blocked = false;
+            // Quien no abre puertas y ya va a otro sitio deja el camino viejo: si no, la puerta de antes lo seguiría parando.
+            if (!definition.OpensDoors && Brain.State == CreatureState.Retreat && !SameAsRequested()) nav.ResetPath();
             if (UpdateDoor(dt))
             {
                 nav.isStopped = true;
@@ -505,6 +509,14 @@ namespace SomethingWaits.Creatures.Core
             return length > 0.1f && ClosedDoorAhead(from, line / length, length) != null;
         }
 
+        private bool IsBehindDoor(Vector3 to)
+        {
+            Vector3 line = to - transform.position;
+            line.y = 0f;
+            float length = line.magnitude;
+            return length > 0.1f && ClosedDoorAhead(transform.position, line / length, length) != null;
+        }
+
         private static NetworkDoor ClosedDoorAhead(Vector3 from, Vector3 direction, float reach)
         {
             foreach (var door in NetworkDoor.All)
@@ -562,7 +574,7 @@ namespace SomethingWaits.Creatures.Core
             {
                 blocked = true;
                 DoorHitRpc();
-                if (door.CreatureCanPass) door.ServerSetOpen(true);
+                if (door.CreatureCanPass && definition.OpensDoors) door.ServerSetOpen(true);
             }
             if (!blocked) nav.Move(direction * (speed * dt));
         }
@@ -612,6 +624,7 @@ namespace SomethingWaits.Creatures.Core
 
         private bool UpdateDoor(float dt)
         {
+            doorInWay = false;
             if (InWalls) return false; // pasa por la pared, no por la puerta
             if (forcing != null)
             {
@@ -650,6 +663,11 @@ namespace SomethingWaits.Creatures.Core
                 to.y = 0f;
                 float ahead = Vector3.Dot(to, heading);
                 if (ahead < -0.1f || ahead > 1.35f || (to - heading * ahead).magnitude > door.DoorSize.x * 0.5f + 0.1f) continue;
+                if (!definition.OpensDoors)
+                {
+                    doorInWay = true;
+                    return true;
+                }
                 forcing = door;
                 bool chasing = Brain.State is CreatureState.Chase or CreatureState.Track;
                 // Al retirarse las atraviesa casi sin pararse: no debe quedarse junto a quien acaba de derribar.

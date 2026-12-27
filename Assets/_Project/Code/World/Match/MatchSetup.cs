@@ -34,8 +34,13 @@ namespace SomethingWaits.World
         public static bool LivesIn(string id, MatchMap map) => map == MatchMap.Bosque || !Same(id, ForestOnly);
         public static int CountIn(MatchMap map) => map == MatchMap.Bosque ? Creatures.Length : Creatures.Length - 1;
 
+        /// <summary>Dogdi vive en el Bioterio en todas las partidas del laboratorio: ni se elige, ni se sortea, ni cuenta para D-06 (usuario, 2026-12-26).</summary>
+        public const string HoundId = "dogdi";
+        public const string HoundName = "The Hound";
+
         public static string CreatureName(string id)
         {
+            if (Same(id, HoundId)) return HoundName;
             foreach (var c in Creatures) if (Same(c.Id, id)) return c.Name;
             return id;
         }
@@ -141,11 +146,7 @@ namespace SomethingWaits.World
             return result.ToArray();
         }
 
-        public static string NameOf(string id)
-        {
-            foreach (var (i, n) in Creatures) if (Same(i, id)) return n;
-            return id;
-        }
+        public static string NameOf(string id) => CreatureName(id);
 
         public static string NameOf(MatchDifficulty difficulty) => difficulty switch
         {

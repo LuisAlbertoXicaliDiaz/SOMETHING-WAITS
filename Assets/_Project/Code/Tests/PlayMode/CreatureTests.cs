@@ -55,7 +55,8 @@ namespace SomethingWaits.Tests.PlayMode
         [UnityTest]
         public IEnumerator CreatureSoundsAreReadyBeforeAnyCreatureAppears()
         {
-            Assert.AreEqual(MatchSetup.Creatures.Length, CreatureSoundWarmup.Registered, "Todas las criaturas registran sus sonidos");
+            Assert.AreEqual(MatchSetup.Creatures.Length + 1, CreatureSoundWarmup.Registered, // y Dogdi, que no entra en el sorteo
+                 "Todas las criaturas registran sus sonidos");
             yield return new WaitForSeconds(4f); // la generación previa reparte el trabajo en fotogramas
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var agent = Object.FindAnyObjectByType<CreatureSpawner>().ServerSpawn(new Vector3(0f, 0f, -6f), 1, "huesped");

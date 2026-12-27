@@ -247,8 +247,8 @@ namespace SomethingWaits.Players
             float up = pivot.forward.y, crouched = Mathf.InverseLerp(1.6f, 1.05f, eyes > 0f ? eyes : pivot.localPosition.y), near = Mathf.Min(retract, BodyRetract);
             float swing = body != null ? body.ArmSwing : 0f; // acompasado con los pasos del cuerpo
             Vector3 at = carry + new Vector3(0f, 0.12f, 0.07f) * crouched;
-            at.y += up > 0f ? 0.20f * up : 0.06f * up;
-            at.z += up > 0f ? -0.06f * up : 0.05f * -up;
+            at.y += up > 0f ? 0.14f * up : 0.06f * up;
+            at.z += up > 0f ? 0.05f * up : 0.05f * -up;
             at += new Vector3(0.05f * near / BodyRetract, -0.14f * near / BodyRetract, -near); // sin sitio delante, baja hacia el costado
             at += new Vector3(0.008f * swing, (body != null ? body.Bounce * 0.55f : 0f) + breath, swing * Mathf.Lerp(0.018f, 0.055f, running)) + new Vector3(0f, 0.05f, -0.07f) * running;
             at += new Vector3(-0.07f, 0.03f, -0.04f) * down + new Vector3(0.03f, -0.20f, -0.14f) * stowed + kick;
@@ -256,6 +256,8 @@ namespace SomethingWaits.Players
             eyes = eyes <= 0f ? pivot.localPosition.y : Mathf.SmoothDamp(eyes, pivot.localPosition.y, ref eyesSpeed, 0.09f);
             eyeAt = pivot.position + transform.up * (eyes - pivot.localPosition.y);
             Body = new Pose(eyeAt + transform.rotation * at, rig.rotation);
+            // Mirando arriba gira en el puño y no por el cristal: si no, el mango se mete en el pecho y la mano no llega a cogerlo.
+            if (up > 0f) Body = new Pose(Body.position + (transform.forward - Body.forward) * grip.localPosition.z, Body.rotation);
             KeepArmOpen();
         }
 
@@ -269,7 +271,12 @@ namespace SomethingWaits.Players
             Vector3 shoulder = body.Bone(CharacterBone.RightUpperArm).position, elbow = body.Bone(CharacterBone.RightLowerArm).position;
             float reach = Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, body.Bone(CharacterBone.RightHand).position);
             if (reach < 0.2f) return;
-            Vector3 s = transform.InverseTransformPoint(shoulder), g = transform.InverseTransformPoint(BodyGrip);
+            // Mirando arriba, la misma muñeca que va a pedir CharacterAnimator.GripTorch: a un palmo del mango, del lado del antebrazo.
+            // Con otra cuenta, allí se baja la mano y la linterna se queda flotando.
+            Vector3 along = Body.forward, forearm = body.Bone(CharacterBone.RightHand).position - elbow;
+            Vector3 wrist = Vector3.Lerp(BodyGrip, BodyTorch - Vector3.ProjectOnPlane(forearm, along).normalized * CharacterAnimator.FistReach,
+                Mathf.Clamp01(Vector3.Dot(along, transform.up) * 5f));
+            Vector3 s = transform.InverseTransformPoint(shoulder), g = transform.InverseTransformPoint(wrist);
             float need = reach * ArmOpen;
             Vector2 flat = new Vector2(g.x - s.x, g.z - s.z);
             if ((g - s).magnitude >= need || flat.magnitude >= need) return;

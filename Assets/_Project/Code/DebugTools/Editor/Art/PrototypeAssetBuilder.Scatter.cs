@@ -55,8 +55,8 @@ namespace SomethingWaits.DebugTools.Editor
         {
             if (forest) return ForestZones();
             var t0Roles = MissionItemRole.RedKeycard | MissionItemRole.AnyTool | MissionItemRole.BoltCutter | MissionItemRole.Battery;
-            var t1SecurityRoles = MissionItemRole.AnyTool | MissionItemRole.BlackKeycard | MissionItemRole.Credential | MissionItemRole.Battery;
-            var t1ToolRoles = MissionItemRole.BlackKeycard | MissionItemRole.Credential | MissionItemRole.Battery;
+            var t1SecurityRoles = MissionItemRole.AnyTool | MissionItemRole.BlackKeycard | MissionItemRole.Battery;
+            var t1ToolRoles = MissionItemRole.BlackKeycard | MissionItemRole.Battery; // la credencial, solo en la celda de Dogdi
             var finalRoles = MissionItemRole.Fuse | MissionItemRole.Battery;
 
             // Contención y extracción no: sin energía no se puede entrar.
@@ -115,6 +115,7 @@ namespace SomethingWaits.DebugTools.Editor
             "Entreplanta" => x < BoothX && z > BoothZ,
             "Celdas" => SealedCells.Any(c => c.Contains(new Vector2(x, z))),
             "Deposito" => x < 7.1f && z < -12.6f, // rincón de 90 cm entre los nichos y la pared: no se cabe a cogerlo
+            "Bioterio" => HoundCell.Contains(new Vector2(x, z)),
             "Sotano" => x > 22.8f && z > 2.0f && z < 8.0f,
             _ => false,
         };
@@ -165,6 +166,7 @@ namespace SomethingWaits.DebugTools.Editor
                     });
                 }
             }
+            if (!forest) AddCellSpots(spots, zones);
             Object.DestroyImmediate(probes.gameObject);
             spots.AddRange(ContainerSpots(WithOutdoors(zones)));
 

@@ -352,6 +352,73 @@ namespace SomethingWaits.Tests.EditMode.Inventory
             Assert.IsNotEmpty(impossible.ErrorMessage);
         }
 
+        // ---------------- La celda de Dogdi (2026-12-26) ----------------
+
+        /// <summary>El laboratorio en pequeño: la credencial solo cabe en la celda y su llave, en cuatro salas del Bioterio.</summary>
+        private static List<SpotCandidate> SpotsWithACell()
+        {
+            var open = MissionItemRole.RedKeycard | MissionItemRole.AnyTool | MissionItemRole.BoltCutter | MissionItemRole.Battery;
+            var inside = MissionItemRole.ColorKeycards | MissionItemRole.CodeNote | MissionItemRole.BoltCutter | MissionItemRole.Battery;
+            var spots = new List<SpotCandidate>();
+            foreach (string zone in new[] { "Seguridad", "Laboratorio", "Almacen", "Taller", "Vestuarios", "Dormitorios", "Bombas", "Archivo", "Muelle", "Sotano" })
+            {
+                spots.Add(new SpotCandidate(zone + "_mesa", zone, 0, "Mesa", Vector3.zero, MissionAccessFlags.None, open));
+                spots.Add(new SpotCandidate(zone + "_taquilla", zone, 0, "Contenedor/Locker", Vector3.zero, MissionAccessFlags.None, inside));
+            }
+            foreach (string room in new[] { "Recepcion", "Cuidador", "Lavado", "Quirofano" })
+                spots.Add(new SpotCandidate("Bioterio_" + room, "Bioterio", 0, "Mesa", Vector3.zero, MissionAccessFlags.None, open | MissionItemRole.CellKey));
+            spots.Add(new SpotCandidate("CeldaDogdi", "CeldaDogdi", 0, "Suelo", Vector3.zero, MissionAccessFlags.CellKey, MissionItemRole.Credential));
+            foreach (string zone in new[] { "Observacion", "Subestacion" })
+            {
+                spots.Add(new SpotCandidate(zone + "_mesa", zone, 1, "Mesa", Vector3.zero, MissionAccessFlags.RedKeycard, MissionItemRole.BlackKeycard | MissionItemRole.Battery));
+                spots.Add(new SpotCandidate(zone + "_caja", zone, 1, "Contenedor/CajaFuerte", Vector3.zero, MissionAccessFlags.RedKeycard | MissionAccessFlags.SafeCode, MissionItemRole.BlackKeycard | MissionItemRole.Battery));
+            }
+            spots.Add(new SpotCandidate("Nevera", "Muestras", 1, "Contenedor/Nevera", Vector3.zero, MissionAccessFlags.BlueKeycard, MissionItemRole.Vial));
+            spots.Add(new SpotCandidate("Cuadro", "Entreplanta", 1, "Contenedor/Cuadro", Vector3.zero, MissionAccessFlags.YellowKeycard, MissionItemRole.Fuse));
+            spots.Add(new SpotCandidate("Direccion", "Direccion", 1, "Mesa", Vector3.zero, MissionAccessFlags.FinalZone, MissionItemRole.Fuse | MissionItemRole.Battery));
+            return spots;
+        }
+
+        private static readonly MissionItemRole[] LabRoles =
+        {
+            MissionItemRole.Fuse, MissionItemRole.RedKeycard, MissionItemRole.Screwdriver, MissionItemRole.Crowbar, MissionItemRole.BlackKeycard, MissionItemRole.Credential,
+            MissionItemRole.Fuse, MissionItemRole.BlueKeycard, MissionItemRole.GreenKeycard, MissionItemRole.YellowKeycard, MissionItemRole.BoltCutter, MissionItemRole.Vial,
+            MissionItemRole.CodeNote, MissionItemRole.CellKey,
+        };
+
+        [Test]
+        public void TheCredentialIsAlwaysInTheCellAndItsKeyNever([Values] MatchDifficulty difficulty)
+        {
+            var specs = ItemScatter.SpecsFor(LabRoles, MissionLayoutConfig.DefaultItems(difficulty), out _);
+            var spots = SpotsWithACell();
+            int credential = System.Array.IndexOf(LabRoles, MissionItemRole.Credential), cellKey = System.Array.IndexOf(LabRoles, MissionItemRole.CellKey);
+            var keySpotsUsed = new HashSet<string>();
+            for (int seed = 1; seed <= 2000; seed++)
+            {
+                var result = MissionLayoutPlan.Generate(specs, spots, StandardGenerators(), MissionLayoutRules.Default, seed);
+                Assert.IsTrue(result.IsValid, $"{difficulty}, semilla {seed}: {result.ErrorMessage}");
+                Assert.IsFalse(result.UsedFallback);
+                Assert.AreEqual("CeldaDogdi", spots[result.ItemSpotIndices[credential]].Zone);
+                Assert.AreEqual("Bioterio", spots[result.ItemSpotIndices[cellKey]].Zone);
+                keySpotsUsed.Add(spots[result.ItemSpotIndices[cellKey]].Id);
+            }
+            Assert.AreEqual(4, keySpotsUsed.Count, "La llave sale en las cuatro salas");
+        }
+
+        [Test]
+        public void ValidatorRejectsTheKeyLockedInsideItsOwnCell()
+        {
+            var items = new List<MissionItemSpec>
+            {
+                new(0, MissionItemRole.CellKey, true, MissionItemSpec.DefaultGrants(MissionItemRole.CellKey)),
+            };
+            var spots = new List<SpotCandidate> { new("celda", "CeldaDogdi", 0, "Suelo", Vector3.zero, MissionAccessFlags.CellKey, MissionItemRole.CellKey) };
+            var rules = MissionLayoutRules.Default;
+            rules.RequiredGenerators = 0;
+            Assert.AreEqual(MissionAccessFlags.CellKey, items[0].GrantsAccess, "Tener la llave da acceso a la celda");
+            Assert.IsFalse(MissionLayoutPlan.Generate(items, spots, new List<GeneratorCandidateInfo>(), rules, 3).IsValid);
+        }
+
         [Test]
         public void CompoundKeyLockRequiresAllKeysTogether()
         {

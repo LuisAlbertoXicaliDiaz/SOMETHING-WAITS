@@ -651,7 +651,11 @@ namespace SomethingWaits.Tests.PlayMode
                 yield return Shot("crear_historia");
                 HostSetupHud.Reading = 5;
                 yield return Shot("crear_historia_larga");
+                HostSetupHud.Reading = 6;
+                yield return Shot("crear_historia_dogdi");
                 HostSetupHud.CloseStory();
+                HudSkin.ResetFocus(9);
+                yield return Shot("crear_dogdi");
                 MatchSetup.SetDifficulty(MatchDifficulty.Pesadilla);
                 HudSkin.ResetFocus(0);
                 yield return Shot("crear_pesadilla");

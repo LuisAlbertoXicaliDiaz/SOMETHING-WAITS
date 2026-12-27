@@ -138,6 +138,7 @@ namespace SomethingWaits.DebugTools.Editor
             SetHeld(blackKeyItem, new Vector3(0f, 0.02f, 0.055f), new Vector3(-55f, 20f, 0f), 0.72f);
             SetHeld(credentialItem, new Vector3(0f, 0.02f, 0.055f), new Vector3(-55f, 20f, 0f), 0.72f);
             BuildD20ItemModels(meshes);
+            BuildCellKeyModel();
         }
 
         /// <summary>Objetos de D-20: tarjetas de color, cizalla, vial, manivela y nota con código. Con el detalle de la palanca y el desarmador.</summary>

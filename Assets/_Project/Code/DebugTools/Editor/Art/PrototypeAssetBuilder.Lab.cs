@@ -160,7 +160,7 @@ namespace SomethingWaits.DebugTools.Editor
                 Pickup(pickups, pickupPrefab, "Desarmador", screwdriverItem, new Vector3(10.8f, 0.925f, -9.0f)),
                 Pickup(pickups, pickupPrefab, "Palanca", crowbarItem, new Vector3(-13.4f, 0.925f, -9.8f)),
                 Pickup(pickups, pickupPrefab, "TarjetaNegra", blackKeyItem, new Vector3(-15.0f, 0.925f, 19.6f)),
-                Pickup(pickups, pickupPrefab, "Credencial", credentialItem, U(15.2f, 0.765f, -1.6f)),
+                Pickup(pickups, pickupPrefab, "Credencial", credentialItem, HoundCredentialAt),
                 Pickup(pickups, pickupPrefab, "Bateria_Laboratorio", batteryItem, new Vector3(-13.6f, 0.925f, -5.35f)),
                 Pickup(pickups, pickupPrefab, "Bateria_Archivo", batteryItem, new Vector3(27.4f, 0.765f, 2.2f)),
                 Pickup(pickups, pickupPrefab, "Bateria_Recepcion", batteryItem, U(16.9f, 0.765f, -18.4f)),
@@ -173,10 +173,13 @@ namespace SomethingWaits.DebugTools.Editor
                 Pickup(pickups, pickupPrefab, "Vial", vialItem, new Vector3(-15.4f, 0.925f, 19.6f)),
                 Pickup(pickups, pickupPrefab, "Manivela", crankItem, new Vector3(27.0f, 0.765f, 2.2f)),
                 Pickup(pickups, pickupPrefab, "NotaCodigo", codeNoteItem, U(16.5f, 0.765f, -18.4f)),
+                Pickup(pickups, pickupPrefab, "LlaveCelda", cellKeyItem, new Vector3(-8.0f, 0.925f, -0.4f)),
                 Pickup(pickups, pickupPrefab, "Bateria_4", batteryItem, new Vector3(-7.8f, 0.925f, 3.0f)),
                 Pickup(pickups, pickupPrefab, "Bateria_5", batteryItem, new Vector3(-12.0f, 0.925f, -0.4f)),
                 Pickup(pickups, pickupPrefab, "Bateria_6", batteryItem, new Vector3(-7.4f, 0.925f, 11.4f)),
             };
+
+            SetRef(GameObject.Find("Candado_CeldaDogdi").GetComponent<CellPadlock>(), "guarded", items.First(i => i.InitialRole == MissionItemRole.Credential));
 
             // ---- Misión ----
             SetRef(mission, "entryConsole", entry);
@@ -192,6 +195,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             BuildLabCreature(entry, vents);
             BuildItemScatter(items);
+            BuildHoundHome(entry);
             BuildMatchVariations(missionGo);
             // Lanzadardos (fuera del reparto de la misión): en la estantería de Seguridad, donde se empieza.
             Pickup(pickups, pickupPrefab, "Lanzadardos", dartGunItem, new Vector3(-2.63f, 1.08f, -19.72f));

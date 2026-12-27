@@ -12,6 +12,8 @@ namespace SomethingWaits.World
         [SerializeField] private bool invert;
         [SerializeField] private Light[] lights;
         [SerializeField] private Renderer[] indicators;
+        [Tooltip("Fundida desde el principio: no se enciende aunque vuelva la corriente.")]
+        [SerializeField] private bool burntOut;
         [SerializeField] private Color onColor = new Color(1f, 0.85f, 0.4f);
         [SerializeField] private Color offColor = new Color(0.15f, 0.15f, 0.15f);
 
@@ -25,7 +27,7 @@ namespace SomethingWaits.World
         private bool isDead;  // variación por partida: bombilla fundida (solo visual)
 
         public bool IsLit { get; private set; }
-        public bool IsDead => isDead;
+        public bool IsDead => isDead || burntOut;
 
         /// <summary>Solo visual: apaga esta lámpara para toda la partida (variación por semilla).</summary>
         public void SetDead(bool dead)
@@ -84,7 +86,7 @@ namespace SomethingWaits.World
 
         private void Apply(bool on)
         {
-            on = !isDead && (on ^ invert);
+            on = !IsDead && (on ^ invert);
             if (on && !IsLit) litAt = Time.time;
             IsLit = on;
             if (lights != null) foreach (var l in lights) if (l != null) l.enabled = on;

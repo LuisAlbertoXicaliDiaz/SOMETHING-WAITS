@@ -33,7 +33,7 @@ CAPTIONS = {
     "recepcion": "Bienvenido a su primer día.",
     "pasillo": "Somos ochenta y cuatro. Nos conocemos todos.",
     "almacen": "Todo lo que entra se apunta. Lo que sale, también.",
-    "tanques": "El Programa Espera cuida de sus muestras.",
+    "tanques": "El Programa VIGIL cuida de sus muestras.",
     "invernadero": "Cultivamos lo que comemos. Casi todo.",
     "corrales": "Los animales están tranquilos.",
     "criogenia": "Los sujetos duermen. No sienten nada.",

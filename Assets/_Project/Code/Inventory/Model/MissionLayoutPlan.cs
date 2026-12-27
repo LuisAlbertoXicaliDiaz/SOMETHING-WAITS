@@ -79,6 +79,7 @@ namespace SomethingWaits.Inventory
             MissionItemRole.BoltCutter => MissionAccessFlags.BoltCutter,
             MissionItemRole.CodeNote => MissionAccessFlags.SafeCode,
             MissionItemRole.Crank => MissionAccessFlags.Crank,
+            MissionItemRole.CellKey => MissionAccessFlags.CellKey,
             _ => MissionAccessFlags.None,
         };
     }
@@ -780,9 +781,10 @@ namespace SomethingWaits.Inventory
                 MissionItemRole.CodeNote => 6,
                 MissionItemRole.YellowKeycard => 7,
                 MissionItemRole.BlackKeycard => 8,
-                MissionItemRole.Credential => 9,
-                MissionItemRole.Fuse => 10,
-                MissionItemRole.Vial => 11,
+                MissionItemRole.CellKey => 9,
+                MissionItemRole.Credential => 10,
+                MissionItemRole.Fuse => 11,
+                MissionItemRole.Vial => 12,
                 _ => 20,
             };
         }

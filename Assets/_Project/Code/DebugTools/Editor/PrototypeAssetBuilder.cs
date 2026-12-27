@@ -58,7 +58,7 @@ namespace SomethingWaits.DebugTools.Editor
         private static ItemDefinition blueKeyItem, greenKeyItem, yellowKeyItem, boltCutterItem, vialItem, crankItem, codeNoteItem;
         // Encargo 011 Fase 2 (usuario, 2026-12-22): bengala, jeringa de adrenalina y cuña para puertas.
         private static ItemDefinition flareItem, syringeItem, doorWedgeItem;
-        private static ItemDefinition welcomeTapeItem, escapeTapeItem;
+        private static ItemDefinition welcomeTapeItem, escapeTapeItem, cellKeyItem;
 
         [MenuItem("SOMETHING WAITS/Prototipo/Regenerar assets")]
         public static void BuildAll()
@@ -138,6 +138,8 @@ namespace SomethingWaits.DebugTools.Editor
             // Cintas del bosque (usuario, 2026-12-26).
             welcomeTapeItem = WriteItem("Item_CintaBienvenida", "Cinta VHS «Bienvenida»", ItemKind.VideoTape, new Color(0.10f, 0.10f, 0.11f), new Vector3(0.19f, 0.03f, 0.10f), MissionItemRole.None);
             escapeTapeItem = WriteItem("Item_CintaCierre", "Cinta VHS «Noche del cierre»", ItemKind.VideoTape, new Color(0.10f, 0.10f, 0.11f), new Vector3(0.19f, 0.03f, 0.10f), MissionItemRole.None);
+            // Celda de Dogdi (usuario, 2026-12-26).
+            cellKeyItem = WriteItem("Item_LlaveCelda", "Llave de la celda", ItemKind.Key, new Color(0.62f, 0.56f, 0.46f), new Vector3(0.05f, 0.02f, 0.13f), MissionItemRole.CellKey);
 
             var cat = AssetDatabase.LoadAssetAtPath<ItemCatalog>(CatalogPath);
             if (cat == null)
@@ -151,7 +153,7 @@ namespace SomethingWaits.DebugTools.Editor
                 screwdriverItem, crowbarItem, blackKeyItem, credentialItem, dartGunItem, decoyItem,
                 blueKeyItem, greenKeyItem, yellowKeyItem, boltCutterItem, vialItem, crankItem, codeNoteItem,
                 flareItem, syringeItem, doorWedgeItem,
-                welcomeTapeItem, escapeTapeItem,
+                welcomeTapeItem, escapeTapeItem, cellKeyItem,
             });
             cat.AssignIds();
             EditorUtility.SetDirty(cat);

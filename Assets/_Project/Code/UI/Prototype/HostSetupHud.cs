@@ -15,7 +15,7 @@ namespace SomethingWaits.UI
         /// <summary>Colocación en pantalla, separada del dibujo para poder probarla.</summary>
         public readonly struct Layout
         {
-            /// <summary>Tres por fila; en el bosque son siete y van de cuatro en cuatro.</summary>
+            /// <summary>Con más de seis fotos van de cuatro en cuatro.</summary>
             public readonly int Columns;
             private const int Rows = 2;
             /// <summary>Alto de la foto entre su ancho.</summary>
@@ -78,10 +78,14 @@ namespace SomethingWaits.UI
 
         private const string PortControl = "field_port";
         private const int FirstPhoto = 3; // mapa, dificultad y al azar; detrás de las fotos, reunir y volver
-        /// <summary>Las criaturas del mapa elegido.</summary>
-        private static int Count => MatchSetup.CountIn(MatchSetup.Map);
+        private static int Count => PhotosIn(MatchSetup.Map);
+        /// <summary>Las criaturas del mapa y, en el laboratorio, Dogdi: siempre está, así que solo se lee su historia.</summary>
+        internal static int PhotosIn(MatchMap map) => MatchSetup.CountIn(map) + (map == MatchMap.Laboratorio ? 1 : 0);
+        internal static bool AlwaysThere(int i) => MatchSetup.Map == MatchMap.Laboratorio && i == MatchSetup.CountIn(MatchMap.Laboratorio);
+        internal static (string Id, string Name) FileAt(int i) => AlwaysThere(i) ? (MatchSetup.HoundId, MatchSetup.HoundName) : MatchSetup.Creatures[i];
+        internal static CreatureStories.Story StoryAt(int i) => AlwaysThere(i) ? CreatureStories.Hound : CreatureStories.Of(i);
         private static readonly Color Pencil = new(0.56f, 0.05f, 0.04f, 1f);
-        private static readonly Texture2D[] photos = new Texture2D[MatchSetup.Creatures.Length];
+        private static readonly Texture2D[] photos = new Texture2D[MatchSetup.Creatures.Length + 1]; // la última, Dogdi
         private static readonly float[] marks = new float[MatchSetup.Creatures.Length], glow = new float[MatchSetup.Creatures.Length];
         private static Texture2D mark, claw;
         private static float opened, refusedAt = -10f;
@@ -116,12 +120,12 @@ namespace SomethingWaits.UI
             HudSkin.ResetFocus(0);
         }
 
-        private static bool On(int i) => MatchSetup.IsNightmare || MatchSetup.IsChosen(MatchSetup.Creatures[i].Id);
+        private static bool On(int i) => !AlwaysThere(i) && (MatchSetup.IsNightmare || MatchSetup.IsChosen(MatchSetup.Creatures[i].Id));
 
         /// <summary>Qué va a salir, dicho en una línea.</summary>
         internal static string Summary()
         {
-            if (MatchSetup.IsNightmare) return Count > 6 ? "Han despertado las siete" : "Han despertado las seis";
+            if (MatchSetup.IsNightmare) return MatchSetup.CountIn(MatchSetup.Map) > 6 ? "Han despertado las siete" : "Han despertado las seis";
             if (MatchSetup.IsRandom) return MatchSetup.Difficulty == MatchDifficulty.Dificil ? "Nadie sabe cuáles han despertado" : "Nadie sabe cuál ha despertado";
             return MatchSetup.Chosen.Count == 1 ? $"Ha despertado {MatchSetup.NameOf(MatchSetup.Chosen[0])}"
                 : $"Han despertado {MatchSetup.NameOf(MatchSetup.Chosen[0])} y {MatchSetup.NameOf(MatchSetup.Chosen[1])}";
@@ -376,11 +380,12 @@ namespace SomethingWaits.UI
         /// <summary>Una foto. Devuelve si tiene el foco o el ratón encima.</summary>
         private static bool Photo(in Layout at, int i, AudioSource sound, float k, bool repaint)
         {
-            var (id, name) = MatchSetup.Creatures[i];
+            var (id, name) = FileAt(i);
             var r = at.PhotoAt(i);
-            bool on = On(i), banned = MatchSetup.WhyNot(id) != null;
+            bool always = AlwaysThere(i), on = On(i), banned = !always && MatchSetup.WhyNot(id) != null;
             var hit = new Rect(r.x, r.y, r.width, r.height + at.NameHeight);
-            bool clicked = HudSkin.MenuTile(hit, !MatchSetup.IsNightmare, out bool lit);
+            bool clicked = HudSkin.MenuTile(hit, always || !MatchSetup.IsNightmare, out bool lit);
+            if (clicked && always) { Read(i, sound); return false; } // no se elige: se lee
             if (clicked)
             {
                 bool done = MatchSetup.Toggle(id);
@@ -399,7 +404,7 @@ namespace SomethingWaits.UI
             marks[i] = Mathf.MoveTowards(marks[i], on ? 1f : 0f, dt / 0.16f);
             if (glow[i] > 0f)
                 HudSkin.GlowRect(new Rect(r.x - r.width * 0.3f, r.y - r.height * 0.22f, r.width * 1.6f, r.height * 1.44f), new Color(1f, 0.80f, 0.42f, 0.50f * glow[i] * k));
-            bool passed = !on && !MatchSetup.IsRandom; // ya se ha elegido, y no es esta
+            bool passed = !on && !always && !MatchSetup.IsRandom; // ya se ha elegido, y no es esta
             float light = on ? 1f : banned ? 0.42f : Mathf.Lerp(passed ? 0.70f : 0.90f, 1f, glow[i]);
             float edge = CaseFile.DrawPhoto(r, PhotoOf(i), light, k);
             if (lit)
@@ -434,15 +439,15 @@ namespace SomethingWaits.UI
         private static void DrawStory(in Layout at, AudioSource sound, float k)
         {
             HudSkin.BeginMenu(4);
-            var (id, name) = MatchSetup.Creatures[reading];
-            var story = CreatureStories.Of(reading);
+            var (id, name) = FileAt(reading);
+            var story = StoryAt(reading);
             CaseFile.Title(at.Title, name.Replace(' ', '\n').ToUpperInvariant(), HudSkin.Text, k);
             HudSkin.Shadowed(at.Help, "Izquierda y derecha pasan de una ficha a otra.",
                 HudSkin.Label(16f, Tint(HudSkin.Text, 0.82f * k), TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true));
 
             int step = HudSkin.MenuHorizontal;
-            bool chosen = MatchSetup.IsChosen(id), close = false, free = !MatchSetup.IsNightmare && MatchSetup.WhyNot(id) == null;
-            string choose = MatchSetup.IsNightmare ? "Ya ha despertado" : chosen ? "Quitar la marca" : free ? $"Elegir a {name}" : "No puede ir con la elegida";
+            bool always = AlwaysThere(reading), chosen = MatchSetup.IsChosen(id), close = false, free = !always && !MatchSetup.IsNightmare && MatchSetup.WhyNot(id) == null;
+            string choose = always ? "Siempre está abajo" : MatchSetup.IsNightmare ? "Ya ha despertado" : chosen ? "Quitar la marca" : free ? $"Elegir a {name}" : "No puede ir con la elegida";
             if (HudSkin.MenuItem(at.ReadingItem(0), choose, false, free || chosen && !MatchSetup.IsNightmare) && MatchSetup.Toggle(id))
             {
                 if (chosen) { if (sound != null) sound.PlayOneShot(ProceduralSounds.Paper, 0.5f); }
@@ -478,7 +483,11 @@ namespace SomethingWaits.UI
             }
         }
 
-        private static Texture2D PhotoOf(int i) => photos[i] != null ? photos[i] : photos[i] = Resources.Load<Texture2D>("UI/Expediente/criatura_" + MatchSetup.Creatures[i].Id);
+        private static Texture2D PhotoOf(int i)
+        {
+            int slot = AlwaysThere(i) ? photos.Length - 1 : i;
+            return photos[slot] != null ? photos[slot] : photos[slot] = Resources.Load<Texture2D>("UI/Expediente/criatura_" + FileAt(i).Id);
+        }
 
         /// <summary>Vuelta de lápiz rojo alrededor de una foto.</summary>
         private static void Circle(Rect r, float big, float alpha, bool flipped)
@@ -494,8 +503,8 @@ namespace SomethingWaits.UI
             var r = at.Detail;
             HudSkin.Rect(new Rect(r.x, r.y - HudSkin.S(7f), r.width, Mathf.Max(1f, HudSkin.S(1.5f))), Tint(CaseFile.InkSoft, 0.5f * k));
             bool refused = Time.unscaledTime - refusedAt < 3f;
-            string text = refused || shown >= 0 && MatchSetup.WhyNot(MatchSetup.Creatures[shown].Id) != null ? "The Dweller y The Crawler no pueden ir juntos."
-                : shown >= 0 ? CreatureStories.Of(shown).Looks
+            string text = refused || shown >= 0 && !AlwaysThere(shown) && MatchSetup.WhyNot(FileAt(shown).Id) != null ? "The Dweller y The Crawler no pueden ir juntos."
+                : shown >= 0 ? StoryAt(shown).Looks + (AlwaysThere(shown) ? " No se elige: está en todas las partidas." : "")
                 : MatchSetup.Chosen.Count > 1 ? $"Si bajas en solitario, solo sale {MatchSetup.NameOf(MatchSetup.Chosen[0])}."
                 : MatchSetup.IsNightmare ? "Salen todas juntas, una tras otra, en pocos segundos."
                 : "Señala una foto para leer su descripción.";

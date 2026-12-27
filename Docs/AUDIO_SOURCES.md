@@ -160,3 +160,29 @@ Descargadas el 2026-12-26 con permiso del usuario; los WAV originales están fue
 - La camioneta, con el motor grabado: se corta en trozos cortos, se ordenan por revoluciones y se vuelven a montar al ritmo de la huida, un poco más graves que el coche original:
   - `camioneta_huida` (15 s): el motor de la cinemática final de un tirón, del arranque a perderse de vista. **Va a la medida de `ForestEscapeFilm`**: si cambian los tiempos de la película, hay que cambiar los del generador.
   - `camioneta_intento` (también al cerrarse la salida del bosque), `camioneta_marcha` (bucle), `camioneta_golpe` y `camioneta_derrape` (estos dos, síntesis). `camioneta_ralenti` (bucle) no se usa todavía.
+
+## Dogdi, The Hound (2026-12-26)
+
+La voz sale de grabaciones reales (`Tools/audio/hound_audio.py`): el perro manda; debajo va la misma voz una octava más grave y un felino que le da pecho, y todo se rasga y suena en un sótano. Es de animal: no imita a una persona.
+
+Grabaciones de Freesound, todas **CC0 1.0**, comprobado en la página de cada una. Descargadas el 2026-12-26 con permiso del usuario, como vista previa en OGG de alta calidad; los originales están en `Descargas/Sonidos/Dogdi`, fuera del repositorio.
+
+| Archivo | Número en freesound.org | Autor | Uso |
+|---|---|---|---|
+| `atacando` | 479633 | craigsmith | Rugidos, salto, mordisco y captura |
+| `furioso` | 439535 | CmdRobot | Rugidos y captura |
+| `grande` | 619045 | mrrap4food | Ladridos |
+| `grunidos` | 122183 | qubodup | Gruñidos de aviso |
+| `ataque` | 461516 | 15GPanskaBokstefflova_Nicola | Quejidos y captura |
+| `grave` | 829986 | randbsoundbites | Fondo de los gruñidos |
+| `husky` | 115357 | simcotter | Aullidos y captura |
+| `lobo` | 500646 | betchkal | Aullidos |
+| `manada` | 158780 | Paresh | Los que contestan en el aullido lejano |
+| `jadeo` | 321127 | hargissssound | Jadeo |
+| `unas` | 199919 | sittingmonkeyanim | Uñas y pasos |
+| `tigre` | 263115 | lauramellis | Captura |
+| `leon` | 69570 | Bidone | El pecho de casi todos |
+
+- `perro_ataque_1–4`: dos ladridos (0,17 y 0,36 s) y el rugido del salto (0,66 s), a la medida del gesto. `perro_mordisco_1–3`: los dientes cierran a los 0,42 s; `perro_dentellada_1–3` es lo mismo ya encima.
+- `perro_ladrido_1–6`, `perro_rugido_1–6`, `perro_grunido_1–5`, `perro_quejido_1–3`, `perro_aullido_1–4` (de cerca), `perro_lejos_1–4` (por el edificio), `perro_unas_1–5`, `perro_paso_1–5`, `perro_jadeo` (bucle), `perro_captura_golpe` y `perro_captura_grito`.
+- Para rehacerlos: `python -I Tools/audio/hound_audio.py <carpeta de los originales> Assets/_Project/Resources/Audio`.

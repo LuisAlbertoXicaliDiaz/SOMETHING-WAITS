@@ -13,8 +13,12 @@ namespace SomethingWaits.Creatures.Core
 
         /// <summary>Corre en línea recta y tiene una pared o un hueco justo delante.</summary>
         public bool Blocked;
+        /// <summary>No sabe abrir puertas y tiene una cerrada en su camino.</summary>
+        public bool DoorInWay;
         /// <summary>Ve a la presa, pero hay un mueble, un hueco o una puerta cerrada entre las dos: en línea recta no llega.</summary>
         public bool LaneBlocked;
+        /// <summary>Ve a la presa a través de una puerta cerrada: por la reja o el cristal.</summary>
+        public bool PreyBehindDoor;
         /// <summary>Hay corriente en el edificio: la nota en las paredes.</summary>
         public bool Powered;
         /// <summary>Vive dentro de la pared (D-22): está ciego y solo nota lo que hace ruido.</summary>
@@ -33,6 +37,10 @@ namespace SomethingWaits.Creatures.Core
         public float PreyDistance;
         /// <summary>No la ve: la vio meterse en un escondite y sabe que sigue ahí. <see cref="PreyPosition"/> es el sitio delante.</summary>
         public bool PreyInHideout;
+        /// <summary>La presa que ve está leyendo una nota: lo dice el host, que es quien se la abrió.</summary>
+        public bool PreyReading;
+        /// <summary>Hay otra persona cerca de la que ve.</summary>
+        public bool OtherPreyNear;
         /// <summary>La presa que ve no lleva ninguna luz encendida.</summary>
         public bool PreyInDark;
         /// <summary>Una linterna la está alumbrando: sabe que la han visto.</summary>

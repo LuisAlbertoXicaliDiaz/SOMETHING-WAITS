@@ -67,6 +67,8 @@ namespace SomethingWaits.UI
 
             if (!me.IsDowned)
             {
+                if (local.TryGetComponent(out PlayerInteractor hands) && hands.Holding is { } holding && holding.HoldProgressOf(local.OwnerClientId) is > 0f and var done)
+                    Progress(holding.HoldTitle, done);
                 DrawVitalStatus(me, crouched);
                 return;
             }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -23,7 +24,22 @@ namespace SomethingWaits.World
         public static ReadableNote Open { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetOpen() => Open = null;
+        private static void ResetOpen()
+        {
+            Open = null;
+            Readers.Clear();
+        }
+
+        private static readonly Dictionary<ulong, ReadableNote> Readers = new();
+
+        /// <summary>Solo host: tiene una nota abierta y sigue delante de ella. Lo que diga su equipo no basta si se ha alejado.</summary>
+        public static bool ServerIsReading(ulong clientId)
+        {
+            if (!Readers.TryGetValue(clientId, out var note) || note == null) return false;
+            foreach (var prey in PreyRegistry.All)
+                if (prey.PreyId == clientId) return (note.transform.position - prey.Eyes).magnitude <= note.InteractionRange + LeaveMargin + 0.5f;
+            return false;
+        }
 
         public string Title => title;
         public string Body => body;
@@ -39,7 +55,20 @@ namespace SomethingWaits.World
 
         protected override InteractionResult ServerCanInteract(ulong clientId) => IsAvailable ? InteractionResult.Ok : InteractionResult.Busy;
 
-        protected override void ServerInteract(ulong clientId) => ToggleRpc(RpcTarget.Single(clientId, RpcTargetUse.Temp));
+        protected override void ServerInteract(ulong clientId)
+        {
+            if (Readers.TryGetValue(clientId, out var note) && note == this) Readers.Remove(clientId);
+            else Readers[clientId] = this;
+            ToggleRpc(RpcTarget.Single(clientId, RpcTargetUse.Temp));
+        }
+
+        /// <summary>Se ha apartado o ha dejado de mirarla: se cerró en su equipo sin pasar por el host.</summary>
+        [Rpc(SendTo.Server)]
+        private void ClosedRpc(RpcParams rpcParams = default)
+        {
+            ulong clientId = rpcParams.Receive.SenderClientId;
+            if (Readers.TryGetValue(clientId, out var note) && note == this) Readers.Remove(clientId);
+        }
 
         [Rpc(SendTo.SpecifiedInParams)]
         private void ToggleRpc(RpcParams rpcParams)
@@ -50,7 +79,9 @@ namespace SomethingWaits.World
 
         private void Update()
         {
-            if (Open == this && !LocalStillReading()) Open = null;
+            if (Open != this || LocalStillReading()) return;
+            Open = null;
+            if (IsSpawned) ClosedRpc();
         }
 
         private bool LocalStillReading()

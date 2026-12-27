@@ -28,6 +28,7 @@ namespace SomethingWaits.Creatures.Core
 
         private void Update()
         {
+            if (agent.State == CreatureState.Stalk && agent.Definition.HidesWhileStalking) return;
             var nm = NetworkManager.Singleton;
             var body = nm != null ? nm.LocalClient?.PlayerObject : null;
             if (!agent.IsInDuct) Dread.Report(transform.position);

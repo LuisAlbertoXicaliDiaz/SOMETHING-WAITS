@@ -16,14 +16,14 @@ namespace SomethingWaits.Tests.EditMode.UI
         public void EverythingFitsOnScreen([Values(1280, 1920, 2560)] int w, [Values(1f, 1.15f, 1.3f)] float text, [Values] MatchMap map)
         {
             float h = w * 9f / 16f;
-            var at = new HostSetupHud.Layout(w, h, Mathf.Clamp(h / 1080f, 0.70f, 2f), text, MatchSetup.CountIn(map));
+            var at = new HostSetupHud.Layout(w, h, Mathf.Clamp(h / 1080f, 0.70f, 2f), text, HostSetupHud.PhotosIn(map));
             Assert.Less(at.Status.yMax, h - 40f, "La columna no llega al pie");
             Assert.Less(at.Main.xMax, at.Sheet.x);
             Assert.GreaterOrEqual(at.Map.height, 50f, "Las fotos de los mapas se ven");
             Assert.LessOrEqual(at.Map.yMax, at.LevelLabel.y);
             Assert.Less(at.ReadingItem(3).yMax, h - 40f);
             Assert.Greater(at.Photo.x, w * 0.055f, "Las fotos se ven");
-            for (int i = 0; i < MatchSetup.CountIn(map); i++)
+            for (int i = 0; i < HostSetupHud.PhotosIn(map); i++)
             {
                 var r = at.PhotoAt(i);
                 Assert.GreaterOrEqual(r.y, at.Random.yMax);
@@ -41,6 +41,24 @@ namespace SomethingWaits.Tests.EditMode.UI
             Assert.AreEqual(all.Length, all.Select(s => s.Text).Distinct().Count());
             foreach (var (id, _) in MatchSetup.Creatures) Assert.IsNotNull(Resources.Load<Texture2D>("UI/Expediente/criatura_" + id), id);
             Assert.IsNotNull(Resources.Load<Texture2D>("UI/Expediente/marca_roja"));
+        }
+
+        /// <summary>Usuario, 2026-12-26: Dogdi sale en la lista para leer su historia, aunque no se elija.</summary>
+        [Test]
+        public void DogdiIsInTheLabFileButCannotBeChosen()
+        {
+            Assert.AreEqual(7, HostSetupHud.PhotosIn(MatchMap.Laboratorio));
+            Assert.AreEqual(7, HostSetupHud.PhotosIn(MatchMap.Bosque));
+            Assert.AreEqual((MatchSetup.HoundId, MatchSetup.HoundName), HostSetupHud.FileAt(6));
+            Assert.IsTrue(HostSetupHud.AlwaysThere(6));
+            Assert.IsFalse(HostSetupHud.AlwaysThere(5));
+            Assert.AreEqual(CreatureStories.Hound.Text, HostSetupHud.StoryAt(6).Text);
+            Assert.IsNotEmpty(CreatureStories.Hound.Looks);
+            StringAssert.DoesNotContain("Dogdi", CreatureStories.Hound.Origin + CreatureStories.Hound.Looks + CreatureStories.Hound.Text, "Su nombre se descubre en el diario");
+            Assert.IsNotNull(Resources.Load<Texture2D>("UI/Expediente/criatura_" + MatchSetup.HoundId));
+            MatchSetup.Map = MatchMap.Bosque;
+            Assert.AreEqual(MatchSetup.ForestOnly, HostSetupHud.FileAt(6).Id, "En el bosque, el séptimo es el Carnicero");
+            Assert.IsFalse(HostSetupHud.AlwaysThere(6));
         }
 
         [Test]

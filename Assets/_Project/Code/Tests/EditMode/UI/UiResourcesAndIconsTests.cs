@@ -136,7 +136,7 @@ namespace SomethingWaits.Tests.EditMode.UI
             var roles = new[] { SomethingWaits.World.MissionItemRole.RedKeycard, SomethingWaits.World.MissionItemRole.BlueKeycard, SomethingWaits.World.MissionItemRole.GreenKeycard, SomethingWaits.World.MissionItemRole.YellowKeycard, SomethingWaits.World.MissionItemRole.BlackKeycard };
             var icons = new System.Collections.Generic.HashSet<Texture2D>();
             foreach (var role in roles) Assert.IsTrue(icons.Add(ProceduralUiIcons.ForRole(role)), $"{role} comparte icono");
-            foreach (var role in new[] { SomethingWaits.World.MissionItemRole.BoltCutter, SomethingWaits.World.MissionItemRole.Crank, SomethingWaits.World.MissionItemRole.Vial, SomethingWaits.World.MissionItemRole.CodeNote })
+            foreach (var role in new[] { SomethingWaits.World.MissionItemRole.BoltCutter, SomethingWaits.World.MissionItemRole.Crank, SomethingWaits.World.MissionItemRole.Vial, SomethingWaits.World.MissionItemRole.CodeNote, SomethingWaits.World.MissionItemRole.CellKey })
                 Assert.IsNotNull(ProceduralUiIcons.ForRole(role), $"{role} sin icono propio");
         }
 

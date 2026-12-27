@@ -1,6 +1,6 @@
 # Dogdi · The Hound
 
-> **Diseño aprobado por el usuario (2026-12-26, «Lo apruebo»). Nada construido todavía.**
+> **Diseño aprobado por el usuario (2026-12-26, «Lo apruebo»). Construido en local el mismo día; falta que lo pruebe.** También aprobó la celda, el modelo de pelo largo y los movimientos.
 > Marcas: **[U]** lo pidió o aprobó el usuario · **[C]** lo propuso Claude y quedó aprobado con el diseño; los números se ajustan en pruebas.
 > Imagen y modelo de concepto: `SOMETHING-WAITS-GEMINI/BuildLogs/ConceptosCriaturas/7_hound.png` (fuera de git).
 
@@ -48,7 +48,7 @@ Un perro que da miedo y pena. Primero son dos ojos rojos en lo oscuro; luego un 
 
 | Momento | Qué hace |
 |---|---|
-| **Acecha** **[U]** | Quieto en un rincón oscuro. No se le oye ni se le ve el cuerpo; solo los dos ojos. |
+| **Acecha** **[U]** | Quieto en un rincón oscuro. No se le oye ni se le ve el cuerpo; solo los dos ojos y la sonrisa de colmillos en rojo. **[U, 2026-12-26]** Con cualquier luz encima (linterna, bengala o lámpara encendida) los dientes no brillan. |
 | **Ladra para echarte** **[U]** | La primera vez que alguien se acerca a la celda, ladra y gruñe desde lo oscuro sin atacar. A partir de ahí, ataca. |
 | **Se lanza** **[U]** | Cuando pasas cerca: ladrido y, 0,7 s después, salto. El ladrido es el aviso. |
 | **Te persigue** **[U]** | Unos segundos, algo más rápido que tú. Si te alcanza, te derriba y se va; no remata (D-08). |

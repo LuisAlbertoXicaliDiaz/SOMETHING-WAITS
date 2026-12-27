@@ -34,6 +34,12 @@ namespace SomethingWaits.Creatures.Core
         /// <summary>Con las luces ahogadas solo se la distingue de muy cerca o alumbrándola.</summary>
         public virtual bool IsVeiled => false;
 
+        /// <summary>A quién prefiere no atacar si ve a otra persona. Por defecto, a nadie.</summary>
+        public virtual ulong? SparedPrey => null;
+
+        /// <summary>A quién va a por ella ahora: mientras la vea, sus sentidos no la cambian por otra más cercana. Por defecto, manda la más llamativa.</summary>
+        public virtual ulong? FixedPrey => null;
+
         /// <summary>Modo Pesadilla: empieza con todo lo que aprendería durante la partida. Por defecto no cambia nada.</summary>
         public virtual void StartAtFullStrength() { }
 

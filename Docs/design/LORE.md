@@ -7,7 +7,7 @@
 
 1. **La habitación.** Al excavar los cimientos de la Instalación 04 apareció una habitación sin puerta, con una mesa, una silla y un plato puesto. Algo espera en ella. Nunca se dice qué es ni se le ve.
 2. **La casa.** El edificio entero se levantó alrededor. El maestro de obras bajó a despedirse y no volvió: es El Residente.
-3. **El Programa Espera.** Las criaturas llegaron de sitios distintos (compradas, en cápsulas, algunas ya estaban). Tras dormir encima de la habitación, todas empiezan a «ensayar» con la gente.
+3. **El Programa VIGIL.** (Antes «Programa Espera»; cambiado por el usuario el 2026-12-26.) Las criaturas llegaron de sitios distintos (compradas, en cápsulas, algunas ya estaban). Tras dormir encima de la habitación, todas empiezan a «ensayar» con la gente.
 4. **Lo que aprende.** Cada criatura olvida al amanecer lo que aprendió esa noche. No se pierde: se lo queda lo de abajo. *«Le hemos enseñado a encontrarnos»* es el lema del juego («You taught it how to find you») y explica que las criaturas no recuerden nada entre partidas (GDD, regla 7).
 5. **Las otras instalaciones.** La 01 duró nueve años; la 02, cuatro; la 03, siete meses. Cada vez aprende más deprisa.
 6. **Los seis.** Lo de abajo pidió seis nombres. La Central los dio. A cada uno le falta alguien que entró allí o algo que oyó: vienen solos y creen que fue idea suya.
@@ -27,6 +27,7 @@
 | Valeria, la comunicadora | Entreplanta (registro de radio de las 3:12) |
 | Mateo, el transportista | Muelle (hoja de ruta) |
 | El Cabrío y su hermano | Bioterio |
+| Dogdi y su cuidador de noche | Bioterio: aviso en la pared de la celda y diario en la mano del cuidador ([`DOGDI.md`](DOGDI.md)) |
 | El susto de los tubos | Criogenia |
 
 ## La 02, el bosque (2026-12-24)

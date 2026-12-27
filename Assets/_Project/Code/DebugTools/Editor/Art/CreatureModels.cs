@@ -17,14 +17,14 @@ namespace SomethingWaits.DebugTools.Editor
     public static partial class CreatureModels
     {
         public const string Source = "ArtSource/Creatures/Rediseno/";
-        public static readonly string[] Names = { "Tracker", "Guest", "Observer", "Climber", "Resident", "Goat", "Swine" };
+        public static readonly string[] Names = { "Tracker", "Guest", "Observer", "Climber", "Resident", "Goat", "Swine", "Hound" };
         private static string Prefab(string name) => $"Assets/_Project/Prefabs/Creatures/{name}.prefab";
 
         /// <summary>Malla en reposo, pesos y huesos de cada criatura.</summary>
         public static void Export()
         {
             Directory.CreateDirectory(Source + "reposo");
-            foreach (string name in Names.Where(n => n != "Swine")) // el Carnicero nació en Blender: no hay cuerpo por código que sacar
+            foreach (string name in Names.Where(n => n is not ("Swine" or "Hound"))) // estos nacieron en Blender: no hay cuerpo por código que sacar
             {
                 var root = AssetDatabase.LoadAssetAtPath<GameObject>(Prefab(name));
                 using var w = new BinaryWriter(File.Create($"{Source}reposo/{name}.bin"));
@@ -63,7 +63,7 @@ namespace SomethingWaits.DebugTools.Editor
 
         [Serializable] private class Bone { public string nombre; public int padre; public float x, y, z; public float[] giro; }
         [Serializable] private class Chain { public int[] huesos; public float x, y, z; }
-        [Serializable] private class Info { public Bone[] huesos; public Chain[] cadenas; public float emision; public float[] abre; public int propios; }
+        [Serializable] private class Info { public Bone[] huesos; public Chain[] cadenas; public float emision; public float[] abre; public int propios; public int dientes; }
 
         private static string Folder(string name) => $"Assets/_Project/Art/Creatures/{name}/";
         private static Info Read(string name) => JsonUtility.FromJson<Info>(File.ReadAllText($"{Source}salida/{name}.json"));
@@ -135,7 +135,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(Folder(name) + name + ".asset");
             skin.sharedMesh = mesh;
-            skin.sharedMaterials = new[] { AssetDatabase.LoadAssetAtPath<Material>(Folder(name) + name + ".mat") };
+            skin.sharedMaterials = new[] { name, name + "_dientes" }.Take(mesh.subMeshCount).Select(n => AssetDatabase.LoadAssetAtPath<Material>(Folder(name) + n + ".mat")).ToArray();
             skin.bones = bones;
             skin.rootBone = bones[0];
             skin.quality = SkinQuality.Bone4;
@@ -166,6 +166,7 @@ namespace SomethingWaits.DebugTools.Editor
                     _ when name == "Climber" => (0.012f, 175f),
                     "mandil" => (0.02f, 96f), // en reposo va pegado a la tripa: a cuatro patas cae hasta casi el suelo
                     "pelo" => (0.10f, 38f),
+                    "tiras" when name == "Hound" => (0.22f, 45f), // la cadena y la placa: pesan
                     "tiras" => (0.05f, 70f),
                     "lengua" => (0.12f, 30f),
                     _ => (0.012f, 110f), // baba y sangre: siempre hacia el suelo
@@ -210,7 +211,10 @@ namespace SomethingWaits.DebugTools.Editor
             made.boneWeights = w;
             var tri = new int[t * 3];
             for (int i = 0; i < tri.Length; i++) tri[i] = r.ReadInt32();
-            made.triangles = tri;
+            // Los dientes que brillan van los últimos y con su propio material.
+            made.subMeshCount = info.dientes > 0 ? 2 : 1;
+            made.SetTriangles(tri, 0, (t - info.dientes) * 3, 0);
+            if (info.dientes > 0) made.SetTriangles(tri, (t - info.dientes) * 3, info.dientes * 3, 1);
             made.bindposes = info.huesos.Select(b => Matrix4x4.Translate(new Vector3(-b.x, -b.y, -b.z))).ToArray();
             made.RecalculateTangents();
             made.RecalculateBounds();
@@ -243,8 +247,32 @@ namespace SomethingWaits.DebugTools.Editor
                 m.EnableKeyword("_EMISSION");
                 m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; // con None, URP quita la emisión
             }
+            if (Furry(name))
+            {
+                // Mechones: tiras con la punta recortada, que se ven por las dos caras.
+                m.SetFloat("_AlphaClip", 1f);
+                m.SetFloat("_Cutoff", FurCutoff);
+                m.SetFloat("_AlphaToMask", 1f);
+                m.SetFloat("_Cull", 0f);
+                m.EnableKeyword("_ALPHATEST_ON");
+                m.SetOverrideTag("RenderType", "TransparentCutout");
+                m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+            }
             EditorUtility.SetDirty(m);
+            if (info.dientes == 0) return;
+            string bite = Folder(name) + name + "_dientes.mat";
+            var teeth = AssetDatabase.LoadAssetAtPath<Material>(bite);
+            if (teeth == null) AssetDatabase.CreateAsset(teeth = new Material(m), bite);
+            teeth.CopyPropertiesFromMaterial(m);
+            teeth.SetTexture("_EmissionMap", null); // brilla el diente entero, con el color que le dé el animador
+            teeth.SetColor("_EmissionColor", Color.black);
+            teeth.EnableKeyword("_EMISSION");
+            teeth.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            EditorUtility.SetDirty(teeth);
         }
+
+        private const float FurCutoff = 0.35f;
+        private static bool Furry(string name) => name == "Hound";
 
         private static Texture2D Map(string name, string map)
         {
@@ -252,16 +280,20 @@ namespace SomethingWaits.DebugTools.Editor
             var i = AssetImporter.GetAtPath(path) as TextureImporter ?? throw new InvalidOperationException("Falta " + path);
             var type = map == "normal" ? TextureImporterType.NormalMap : TextureImporterType.Default;
             int size = map == "emision" ? 1024 : 2048;
-            bool color = map is "color" or "emision";
-            if (i.textureType != type || i.maxTextureSize != size || type == TextureImporterType.Default && i.sRGBTexture != color || i.textureCompression != TextureImporterCompression.CompressedHQ)
+            bool color = map is "color" or "emision", fur = map == "color" && Furry(name);
+            bool mips = !(map == "emision" && Furry(name)); // reducida, el rojo de los ojos mancharía el pelo de al lado
+            if (i.textureType != type || i.maxTextureSize != size || type == TextureImporterType.Default && i.sRGBTexture != color || i.textureCompression != TextureImporterCompression.CompressedHQ || i.mipMapsPreserveCoverage != fur || i.mipmapEnabled != mips)
             {
                 i.textureType = type;
                 if (type == TextureImporterType.Default) i.sRGBTexture = color;
                 i.maxTextureSize = size;
                 i.textureCompression = TextureImporterCompression.CompressedHQ;
                 i.anisoLevel = 4;
-                i.streamingMipmaps = true; // de lejos solo se carga lo pequeño
+                i.mipmapEnabled = mips;
+                i.streamingMipmaps = mips; // de lejos solo se carga lo pequeño
                 i.alphaIsTransparency = false;
+                i.mipMapsPreserveCoverage = fur; // de lejos no se queda calvo
+                if (fur) i.alphaTestReferenceValue = FurCutoff;
                 i.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);

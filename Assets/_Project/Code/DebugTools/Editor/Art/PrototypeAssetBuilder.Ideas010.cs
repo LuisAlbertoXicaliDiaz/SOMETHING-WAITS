@@ -194,7 +194,6 @@ namespace SomethingWaits.DebugTools.Editor
                 ("Var_Puerta_B-C_Norte", "Var_Puerta_B-C_Norte", "Laboratorio", "Puerta_B-C_Norte"),
                 ("Var_Puerta_Sot_Taller-Archivo", "Var_Puerta_Sot_Taller-Archivo", "Sotano", "Puerta_Sot_Taller-Archivo"),
                 ("Var_Puerta_Sot_Galeria-Achique", "Var_Puerta_Sot_Galeria-Achique", "Sotano", "Puerta_Sot_Galeria-Achique"),
-                ("Var_Puerta_Viv_Galeria-Corrales_O", "Var_Puerta_Viv_Galeria-Corrales_O", "Bioterio", "Puerta_Viv_Galeria-Corrales_O"),
                 ("Var_Puerta_Viv_Recepcion-Frigorifica", "Var_Puerta_Viv_Recepcion-Frigorifica", "Bioterio", "Puerta_Viv_Recepcion-Frigorifica"),
             };
 
@@ -264,7 +263,7 @@ namespace SomethingWaits.DebugTools.Editor
                 "Bombas", "Archivo", "Muelle", "Bioterio", "Sotano", "Despacho", "Invernadero", "Criogenia",
                 "Recepcion", "Quirofano", "Deposito", "Nido", "Observacion", "Subestacion", "Muestras",
                 "Entreplanta", "Direccion", "OficinaMuelle", "CasetaEntreplanta",
-                "PasilloOeste", "Celdas", "Terapia", "ArchivoMedico",
+                "PasilloOeste", "Celdas", "Terapia", "ArchivoMedico", HoundCellZone,
             };
             var goalZones = forest ? new[] { "Direccion" } : new[] { "Direccion", "Generador" };
 
@@ -304,6 +303,7 @@ namespace SomethingWaits.DebugTools.Editor
                 Edge("Main_Nido_Direccion", "Nido", "Direccion", MissionAccessFlags.FinalZone, main: true),
                 Edge("Main_Muelle_OficinaMuelle", "Muelle", "OficinaMuelle", MissionAccessFlags.GreenKeycard, main: true),
                 Edge("Main_Entreplanta_Caseta", "Entreplanta", "CasetaEntreplanta", MissionAccessFlags.GreenKeycard, main: true),
+                Edge("Main_Bioterio_CeldaDogdi", "Bioterio", HoundCellZone, MissionAccessFlags.CellKey, main: true),
                 // Protegidos D-19: entrada Muelle→Bioterio y las dos escaleras del Sótano (nunca candidatos)
                 Edge("D19_Muelle_Bioterio", "Muelle", "Bioterio", d19: true),
                 Edge("D19_Bombas_Sotano", "Bombas", "Sotano", d19: true),
@@ -312,7 +312,6 @@ namespace SomethingWaits.DebugTools.Editor
                 Edge("Var_Puerta_B-C_Norte", "Pasillo", "Laboratorio"),
                 Edge("Var_Puerta_Sot_Taller-Archivo", "Sotano", "Sotano"),
                 Edge("Var_Puerta_Sot_Galeria-Achique", "Sotano", "Sotano"),
-                Edge("Var_Puerta_Viv_Galeria-Corrales_O", "Bioterio", "Bioterio"),
                 Edge("Var_Puerta_Viv_Recepcion-Frigorifica", "Bioterio", "Bioterio"),
                 Edge("Var_Puerta_B-D", "Pasillo", "Almacen"),
                 Edge("Var_Puerta_Viv_Frigorifica-Corrales", "Bioterio", "Bioterio"),

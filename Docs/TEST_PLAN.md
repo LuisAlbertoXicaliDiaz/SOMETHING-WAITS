@@ -29,6 +29,26 @@ Estado por hito y pruebas manuales en [`PHASE1_PROTOTYPE.md`](PHASE1_PROTOTYPE.m
 ## 2c. Fase 2 — seguimiento
 Resultados y pruebas manuales en [`PHASE2_CREATURE.md`](PHASE2_CREATURE.md) §6 y §7.
 
+## 2d. Dogdi (The Hound) — pruebas manuales pendientes
+
+Con una persona:
+1. Los corrales del Bioterio, sin corriente y con ella: ¿está bastante oscuro el rincón y se ven los dos ojos a tiempo?
+2. Sin linterna, esperar delante de los ojos: ladra, salta y persigue unos segundos.
+3. Alumbrarlo mientras acecha: cierra los ojos y se va; se oyen las uñas.
+4. Acercarse a la celda: la primera vez gruñe y no ataca. Dentro no muerde nunca.
+5. Abrir el candado manteniendo pulsado, con teclado y con mando; coger la credencial y leer el diario.
+6. Oír ladrido, gruñido, rugido, aullido de cerca y de lejos, y el susto de la captura.
+7. FPS en los corrales con Dogdi delante (el pelo es recorte por transparencia).
+8. A oscuras se le ven los ojos **y la sonrisa** en rojo; al alumbrarlo o bajo una lámpara encendida, los dientes dejan de brillar.
+9. Dos personas a su vista: sigue detrás de aquella a la que le ladró, no cambia a mitad de la carrera.
+10. Quien lleva la llave de la celda cae o se desconecta: la llave queda en el suelo y otra persona puede cogerla.
+11. «Crear partida», laboratorio: sale The Hound con su foto y «Leer historia», pero no se puede marcar; en el bosque no sale. Con ratón y con mando.
+
+Con dos equipos:
+1. Los mismos ojos, en el mismo sitio, en las dos pantallas.
+2. Uno abre el candado y el otro lo ve abierto; la llave se gasta para los dos.
+3. Persigue a uno: el otro lo ve y lo oye igual.
+
 ## 3. Reglas a verificar en fases posteriores (no exhaustivo)
 - Solo se entra a la partida desde el lobby (ADR-0005).
 - Un jugador desconectado puede volver en 60 s y recupera personaje, rol e inventario si el host sigue activo; pasado ese tiempo, no (T-21).

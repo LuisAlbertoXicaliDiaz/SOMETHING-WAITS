@@ -22,6 +22,7 @@
         "SomethingWaits.Creatures.Resident",
         "SomethingWaits.Creatures.Goat",
         "SomethingWaits.Creatures.Swine",
+        "SomethingWaits.Creatures.Hound",
         "Unity.AI.Navigation"
     ],
     "includePlatforms": [

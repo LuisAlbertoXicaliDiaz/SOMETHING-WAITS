@@ -22,7 +22,8 @@
         "SomethingWaits.Creatures.Climber",
         "SomethingWaits.Creatures.Resident",
         "SomethingWaits.Creatures.Goat",
-        "SomethingWaits.Creatures.Swine"
+        "SomethingWaits.Creatures.Swine",
+        "SomethingWaits.Creatures.Hound"
     ],
     "includePlatforms": [
         "Editor"

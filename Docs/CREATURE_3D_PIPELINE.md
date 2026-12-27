@@ -33,4 +33,13 @@ Rediseño de las seis aprobado por el usuario el 2026-12-23. Cambian cuerpo, tex
 
 El Carnicero (bosque, 2026-12-24) no sale de un cuerpo esculpido en Unity: `cerdo.py` lo modela y `cerdo_juego.py` le pone esqueleto propio (65 huesos, con pelo, baba, cadena y mandil que cuelgan) y lo hornea en `salida/Swine.*`. Lo monta `PrototypeAssetBuilder.BuildSwineOnly`. 86.686 triángulos. La quijada baja y sale hacia delante al abrirse (`SwineAnimator.OpenJaw`): solo girando se metería en el cuello. Las cuencas y la nariz llevan un fondo negro: sin globos oculares, como la máscara de referencia.
 
+Dogdi (The Hound, 2026-12-26) también nace en Blender, en `ArtSource/Creatures/Hound/`: `hound.py` lo esculpe, `hound_juego.py` hace la malla ligera, el pelo en tiras recortadas, el esqueleto (55 huesos) y las texturas, y `hound_mover.py` sus **doce movimientos**, editables en `Hound_animado.blend`. 43.483 triángulos y un material con recorte por transparencia.
+
+- Al revés que las demás, **no se anima por código**: `Movimientos_Hound.bytes` guarda los giros de cada hueso y `HoundAnimator` solo elige, funde y ajusta el paso a la velocidad.
+- `hound_limpiar.py` va siempre después de `hound_juego.py`: quita el pelo y la punta del cuello que asomaban en la boca y endereza los dientes reflejados.
+- La sonrisa roja solo sale a oscuras (`HoundSmile` mide en cada equipo la luz que le llega). De cerca brillan sus dientes de verdad, que van en su propio material (`Hound_dientes.mat`: `hound_limpiar.py` los deja al final de la malla y apunta cuántos son en `Hound.json`); de lejos, el dibujo de `hound_sonrisa.py`.
+- Los ojos llevan un resplandor rojo (`HoundEyeShine`) que crece con la distancia: sin él, a 5,5 m medían dos píxeles. No alumbra y no atraviesa paredes.
+- Tras tocar los movimientos: `blender -b Hound.blend --python hound_mover.py -- crear` y el menú *Prototipo → Regenerar el cuerpo de Dogdi*.
+- Las texturas dependen del despliegue guardado en `salida/despliegue.npz`: si se borra, hay que hornear de nuevo (unos 14 minutos).
+
 Los FPS en partida están sin medir.

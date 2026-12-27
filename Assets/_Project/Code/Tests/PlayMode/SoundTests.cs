@@ -5,6 +5,7 @@ using SomethingWaits.Creatures.Climber;
 using SomethingWaits.Creatures.Guest;
 using SomethingWaits.Creatures.Observer;
 using SomethingWaits.Creatures.Goat;
+using SomethingWaits.Creatures.Hound;
 using SomethingWaits.Creatures.Resident;
 using SomethingWaits.Creatures.Tracker;
 using SomethingWaits.World;
@@ -42,7 +43,7 @@ namespace SomethingWaits.Tests.PlayMode
         public IEnumerator ScreamsAreLoudFromTheFirstMoment()
         {
             yield return null;
-            var screams = new[] { TrackerSounds.Scare, GuestSounds.Scream, ObserverSounds.Scream, ClimberSounds.Scream, ResidentSounds.Scream, GoatSounds.Scream };
+            var screams = new[] { TrackerSounds.Scare, GuestSounds.Scream, ObserverSounds.Scream, ClimberSounds.Scream, ResidentSounds.Scream, GoatSounds.Scream, HoundSounds.Scream };
             CollectionAssert.AllItemsAreUnique(screams);
             foreach (var s in screams)
             {
@@ -50,7 +51,7 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.Greater(Loudness(s, 0.25f), -8f, s.name + " entra de golpe");
                 Assert.Greater(Loudness(s, 1f), -5.5f, s.name);
             }
-            foreach (var s in screams.Concat(new[] { TrackerSounds.Roar, GuestSounds.Roar, ObserverSounds.Roar, ClimberSounds.Roar, ResidentSounds.Roar, GoatSounds.Roar }))
+            foreach (var s in screams.Concat(new[] { TrackerSounds.Roar, GuestSounds.Roar, ObserverSounds.Roar, ClimberSounds.Roar, ResidentSounds.Roar, GoatSounds.Roar, HoundSounds.Roar }))
             {
                 var data = new float[s.samples * s.channels];
                 s.GetData(data, 0);
@@ -86,6 +87,7 @@ namespace SomethingWaits.Tests.PlayMode
             foreach (string n in new[] { "ambiente_fondo", "ambiente_tension", "golpe_caza", "golpe_mirada", "huesped_llamada", "huesped_alarido", "rastreador_aviso", "rastreador_rugido", "observador_huida", "observador_abre", "trepador_huida", "residente_aviso", "cabrio_aviso", "cabrio_balido" })
                 Assert.IsNotNull(SoundFiles.Get(n), n);
             for (int i = 1; i <= 8; i++) Assert.IsNotNull(SoundFiles.Get("lejos_" + i));
+            foreach (var clip in HoundSounds.PrewarmSteps()) Assert.IsNotNull(clip, "Dogdi");
         }
     }
 }

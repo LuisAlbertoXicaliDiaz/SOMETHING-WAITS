@@ -28,6 +28,8 @@ namespace SomethingWaits.World
         SafeCode = 1u << 11,
         /// <summary>Persiana del Muelle: atajo, nunca la única ruta.</summary>
         Crank = 1u << 12,
+        /// <summary>Llave del candado de la celda de Dogdi, en el Bioterio.</summary>
+        CellKey = 1u << 13,
     }
 
     /// <summary>
@@ -56,9 +58,11 @@ namespace SomethingWaits.World
         Crank = 1u << 12,
         /// <summary>Nota con el código de la caja fuerte (cambia en cada partida).</summary>
         CodeNote = 1u << 13,
+        /// <summary>Llave de anilla: abre el candado de la celda del Bioterio, donde está la credencial.</summary>
+        CellKey = 1u << 14,
         AnyTool = Screwdriver | Crowbar,
         ColorKeycards = BlueKeycard | GreenKeycard | YellowKeycard,
-        MandatoryRoles = RedKeycard | Screwdriver | Crowbar | BlackKeycard | Credential | Fuse | ColorKeycards | BoltCutter | Vial,
+        MandatoryRoles = RedKeycard | Screwdriver | Crowbar | BlackKeycard | Credential | Fuse | ColorKeycards | BoltCutter | Vial | CellKey,
     }
 
     /// <summary>

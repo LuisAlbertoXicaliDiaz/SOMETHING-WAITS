@@ -121,15 +121,16 @@ namespace SomethingWaits.DebugTools.Editor
         private static R FurnitureRoles(Furniture kind)
         {
             var cards = R.ColorKeycards | R.RedKeycard;
+            var badge = forest ? R.Credential : R.None; // en el laboratorio la credencial solo está en la celda de Dogdi
             return kind switch
             {
-                Furniture.Locker => cards | R.BoltCutter | R.Screwdriver | R.Credential | R.CodeNote | R.Battery | R.BlackKeycard,
-                Furniture.LowCabinet => cards | R.BoltCutter | R.Screwdriver | R.Crank | R.Credential | R.CodeNote | R.Battery | R.BlackKeycard,
-                Furniture.Wardrobe => cards | R.BoltCutter | R.Screwdriver | R.Credential | R.CodeNote | R.Battery | R.BlackKeycard,
-                Furniture.Cupboard => cards | R.BoltCutter | R.Screwdriver | R.Crank | R.Credential | R.CodeNote | R.Battery | R.BlackKeycard,
+                Furniture.Locker => cards | R.BoltCutter | R.Screwdriver | badge | R.CodeNote | R.Battery | R.BlackKeycard,
+                Furniture.LowCabinet => cards | R.BoltCutter | R.Screwdriver | R.Crank | badge | R.CodeNote | R.Battery | R.BlackKeycard,
+                Furniture.Wardrobe => cards | R.BoltCutter | R.Screwdriver | badge | R.CodeNote | R.Battery | R.BlackKeycard,
+                Furniture.Cupboard => cards | R.BoltCutter | R.Screwdriver | R.Crank | badge | R.CodeNote | R.Battery | R.BlackKeycard,
                 Furniture.Trunk or Furniture.WoodBox or Furniture.BearLocker => cards | R.BoltCutter | R.Crank | R.Crowbar | R.Screwdriver | R.CodeNote | R.Battery,
                 Furniture.Stump or Furniture.Backpack or Furniture.Cooler or Furniture.TackleBox or Furniture.Beehive => cards | R.Screwdriver | R.CodeNote | R.Battery,
-                Furniture.Reagents => cards | R.CodeNote | R.Battery | R.Credential | R.BlackKeycard,
+                Furniture.Reagents => cards | R.CodeNote | R.Battery | badge | R.BlackKeycard,
                 Furniture.Fridge => R.Vial,
                 Furniture.Panel => R.Fuse,
                 Furniture.Cage => cards | R.Crank | R.Crowbar | R.Screwdriver | R.Battery | R.CodeNote,
@@ -234,7 +235,7 @@ namespace SomethingWaits.DebugTools.Editor
                 for (float dz = -range; dz <= range; dz += 0.1f)
                 {
                     var p = new Vector3(spec.Hint.x + dx, floor, spec.Hint.z + dz);
-                    if (!zone.Area.Contains(new Vector2(p.x, p.z))) continue;
+                    if (!zone.Area.Contains(new Vector2(p.x, p.z)) || Carved(zone.Name, p.x, p.z)) continue;
                     float score = dx * dx + dz * dz;
                     if (score >= best) continue;
                     if (doors.Any(d => Mathf.Abs(d.y - floor - 1f) < 1.6f && Flat(d - p) < 1.9f + reach)) continue;

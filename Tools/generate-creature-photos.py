@@ -1,7 +1,7 @@
 """Expediente de las criaturas (crear partida): fotos en papel, marca de lápiz rojo.
 
-Uso: python Tools/generate-creature-photos.py [carpeta de salida]
-Lee BuildLogs/Captures/foto_<id>.png, que hace la prueba CreaturePhotoTests.PhotographTheSix. Mismo resultado siempre.
+Uso: python Tools/generate-creature-photos.py [carpeta de salida] [una sola criatura]
+Lee BuildLogs/Captures/foto_<id>.png, que hace la prueba CreaturePhotoTests.PhotographTheSix; la de Dogdi es la cara de su concepto (7_hound.png). Mismo resultado siempre.
 """
 import sys
 from pathlib import Path
@@ -21,6 +21,7 @@ IDS = {
     "residente": ((0.24, 0.12, 0.62), ((0.625, 0.41, 0.050, 0.050, 0.9),)),            # los dientes de la grieta
     "cabrio": ((0.24, 0.06, 0.66), ((0.65, 0.14, 0.075, 0.055, 0.55), (0.565, 0.372, 0.032, 0.024, 0.9))),  # la punta de un cuerno y un ojo
     "carnicero": ((0.09, 0.21, 0.62), ((0.385, 0.622, 0.070, 0.030, 1.0), (0.365, 0.548, 0.060, 0.034, 0.60))),   # los dientes y la jeta
+    "dogdi": ((0.12, 0.13, 0.76), ((0.53, 0.68, 0.115, 0.040, 1.0), (0.615, 0.415, 0.036, 0.034, 0.75))),   # la sonrisa y un ojo
 }
 
 def step(a, b, x):
@@ -89,6 +90,7 @@ def circle():
     Image.fromarray((np.dstack([rgb, a]) * 255).round().astype(np.uint8), "RGBA").save(OUT / "marca_roja.png", optimize=True)
 
 
+ONLY = sys.argv[2] if len(sys.argv) > 2 else None
 for n, creature in enumerate(IDS):
-    photo(n, creature, *IDS[creature])
-circle()
+    if ONLY in (None, creature): photo(n, creature, *IDS[creature])
+if ONLY is None: circle()

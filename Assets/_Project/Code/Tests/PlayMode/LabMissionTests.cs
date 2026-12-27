@@ -80,6 +80,17 @@ namespace SomethingWaits.Tests.PlayMode
 
                 // Libera un hueco si hace falta (suelta batería inicial) para recoger Credencial y probar la cerradura compuesta.
                 DropBatteryIfFull();
+                // Está en la celda de Dogdi: hace falta su llave y tres segundos con el candado.
+                var cell = Find<NetworkDoor>("Puerta_CeldaDogdi");
+                var padlock = Find<CellPadlock>("Candado_CeldaDogdi");
+                yield return TeleportLocal(CellFront);
+                yield return new WaitForSeconds(0.4f);
+                Assert.AreEqual(InteractionResult.Locked, padlock.ServerTryInteract(LocalClientId), "Sin su llave no se abre");
+                yield return PickupItem(FindPickupByRole(MissionItemRole.CellKey));
+                yield return Use(CellFront, padlock);
+                yield return Until(() => padlock.IsOpen, padlock.HoldSeconds + 1f);
+                Assert.IsTrue(cell.IsOpen);
+                yield return new WaitForSeconds(1f);
                 yield return PickupItem(credential);
                 yield return Until(() => Mission.Stage == MissionStage.FindFuse, 2f);
 
@@ -325,7 +336,7 @@ namespace SomethingWaits.Tests.PlayMode
             var lost = new List<string>();
             foreach (var group in places.GroupBy(p => p.Access))
             {
-                bool Passable(NetworkDoor d) => d.HasPower && (!d.IsLocked || (d.GetComponent<KeyLock>() != null && (Needs(d) & ~group.Key) == 0));
+                bool Passable(NetworkDoor d) => d.HasPower && (!d.IsLocked || d.name == "Puerta_CeldaDogdi" && (group.Key & MissionAccessFlags.CellKey) != 0 || (d.GetComponent<KeyLock>() != null && (Needs(d) & ~group.Key) == 0));
                 var low = new GridNavigator(area, Passable);
                 var high = new GridNavigator(area, Passable, 4f);
                 var basement = new GridNavigator(area, Passable, -4f);
@@ -336,6 +347,7 @@ namespace SomethingWaits.Tests.PlayMode
                 {
                     bool ok = at.y > 2.5f ? InReach(high, south, at)
                         : at.y < -2f ? InReach(basement, basementStart, at)
+                        : zone == "CeldaDogdi" ? low.CanReach(spawn, CellCredentialFront, 0.4f)
                         : InReach(low, spawn, at);
                     if (!ok) lost.Add($"con [{group.Key}] no se llega a {zone} {at}");
                 }
@@ -364,6 +376,8 @@ namespace SomethingWaits.Tests.PlayMode
                 {
                     // Un mueble se usa desde su frente (D-20): la jaula es más honda que el margen.
                     var at = target is NetworkContainer ? target.transform.position + target.transform.forward * 0.9f : target.transform.position;
+                    if (target.name == "Nota_DiarioNoche") at += new Vector3(-0.9f, 0f, -0.9f); // en las manos del cuidador: se lee de pie delante, no encima de sus piernas
+                    if (target.name == "Objeto_Credencial") at = CellCredentialFront; // detrás del cuerpo: se coge por encima (CellTests.TakingTheCredentialLootsTheCell)
                     Assert.IsTrue(open.CanReach(spawn, at, 1.6f), $"No se llega a {target.name}");
                 }
             // Sótano (planta -1): se entra por las escaleras de Bombas/Dormitorios y se llega a todos sus interactivos.
@@ -499,6 +513,10 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.IsNotNull(session.Network.LocalClient?.PlayerObject);
             Assert.IsTrue(Find<NetworkPickup>("Objeto_Fusible").IsSpawned, "El fusible vuelve a su sitio");
         }
+
+        private static readonly Vector3 CellFront = new(22.7f, 0.05f, 56.9f);
+        /// <summary>Desde donde CellTests coge la credencial de verdad.</summary>
+        private static readonly Vector3 CellCredentialFront = new(22.4f, 0f, 60.4f);
 
         private NetworkPickup FindPickupByRole(MissionItemRole role) =>
             Object.FindObjectsByType<NetworkPickup>().FirstOrDefault(p => p.IsSpawned && p.Item != null && p.Item.EffectiveRole == role);

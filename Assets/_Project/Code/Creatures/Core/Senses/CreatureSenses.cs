@@ -10,6 +10,7 @@ namespace SomethingWaits.Creatures.Core
     /// </summary>
     public sealed class CreatureSenses
     {
+        private const float CompanyRadius = 8f;
         private static readonly RaycastHit[] Hits = new RaycastHit[24];
 
         private readonly CreatureDefinition definition;
@@ -60,7 +61,7 @@ namespace SomethingWaits.Creatures.Core
         public Percepts Sense(float dt, CreatureBrain brain, bool arrived, bool inWalls = false)
         {
             var p = new Percepts { Self = root.position, Arrived = arrived };
-            Look(dt, ref p);
+            Look(dt, brain, ref p);
             if (!inWalls) FeelLight(ref p);
             SniffHideout(ref p);
             SniffBlood(ref p);
@@ -76,7 +77,7 @@ namespace SomethingWaits.Creatures.Core
             return p;
         }
 
-        private void Look(float dt, ref Percepts p)
+        private void Look(float dt, CreatureBrain brain, ref Percepts p)
         {
             clock += dt;
             keys.Clear();
@@ -121,6 +122,8 @@ namespace SomethingWaits.Creatures.Core
                 attention[prey.PreyId] = a;
                 lastSeen[prey.PreyId] = clock;
                 float score = a - flat.magnitude * 0.05f;
+                if (brain.SparedPrey == prey.PreyId) score -= 2f; // antes cualquier otra
+                if (brain.FixedPrey == prey.PreyId) score += 4f;
                 if (score <= best) continue;
                 best = score;
                 p.SeesPrey = true;
@@ -131,6 +134,10 @@ namespace SomethingWaits.Creatures.Core
                 p.PreyInHideout = false;
                 p.PreyInDark = dark;
             }
+            if (!p.SeesPrey) return;
+            p.PreyReading = ReadableNote.ServerIsReading(p.PreyId);
+            foreach (var other in PreyRegistry.All)
+                p.OtherPreyNear |= other.PreyId != p.PreyId && other.CanBeHunted && !other.IsHidden && (other.Feet - p.PreyPosition).sqrMagnitude < CompanyRadius * CompanyRadius;
         }
 
         /// <summary>¿Recuerda haberla visto meterse donde está ahora?</summary>
