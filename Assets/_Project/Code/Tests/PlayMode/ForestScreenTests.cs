@@ -39,8 +39,7 @@ namespace SomethingWaits.Tests.PlayMode
                     ScreenCaptureTests.SetGameView1080p();
                     yield return ScreenCaptureTests.Shot("ui_bosque_crear");
                 }
-                typeof(ConnectionMenu).GetField("port", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(menu, TestPort.ToString());
-                typeof(ConnectionMenu).GetMethod("Connect", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(menu, new object[] { true });
+                menu.HostForTests(room: false);
                 Assert.IsTrue(LoadingScreen.Covers, "La carga lo tapa desde el primer momento");
                 if (!Application.isBatchMode)
                 {

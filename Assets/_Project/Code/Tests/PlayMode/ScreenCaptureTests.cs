@@ -456,11 +456,9 @@ namespace SomethingWaits.Tests.PlayMode
                 TeamLobby.Enabled = true;
                 session = Object.FindAnyObjectByType<SomethingWaits.Net.SessionService>();
                 var menu = Object.FindAnyObjectByType<ConnectionMenu>();
-                const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
-                typeof(ConnectionMenu).GetField("port", hidden).SetValue(menu, TestPort.ToString());
                 menu.ShowForCapture("Host");
                 yield return Frames(20);
-                PageTurn.Leave(() => (bool)typeof(ConnectionMenu).GetMethod("Connect", hidden).Invoke(menu, new object[] { true }));
+                PageTurn.Leave(() => menu.HostForTests(room: false));
                 while (PageTurn.Darkness < 0.5f) yield return null;
                 yield return Shot("paso_1_falla");
                 float limit = Time.unscaledTime + 8f;

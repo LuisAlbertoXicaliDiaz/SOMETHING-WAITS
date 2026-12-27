@@ -4,13 +4,13 @@ using UnityEngine;
 namespace SomethingWaits.UI
 {
     /// <summary>
-    /// Crear partida: a la izquierda, puerto, mapa (dos fotos que se abren y se cierran) y dificultad (cuatro arañazos que se van llenando); a la derecha, el expediente de las criaturas: foto, nombre, descripción e historia
+    /// Crear partida: a la izquierda, mapa (dos fotos que se abren y se cierran) y dificultad (cuatro arañazos que se van llenando); a la derecha, el expediente de las criaturas: foto, nombre, descripción e historia
     /// (<see cref="CreatureStories"/>), nunca lo que hacen. Las que van a salir llevan una marca de lápiz rojo. Mismo papel que la sala previa (<see cref="LobbyHud"/>);
     /// las reglas (D-06, D-14) están en <see cref="MatchSetup"/>. Fotos de Tools/generate-creature-photos.py.
     /// </summary>
     public static class HostSetupHud
     {
-        public enum Command { None, Start, Back }
+        public enum Command { None, Start, Alone, Back }
 
         /// <summary>Colocación en pantalla, separada del dibujo para poder probarla.</summary>
         public readonly struct Layout
@@ -20,7 +20,7 @@ namespace SomethingWaits.UI
             private const int Rows = 2;
             /// <summary>Alto de la foto entre su ancho.</summary>
             private const float Tall = 1.1f;
-            public readonly Rect Title, Help, PortLabel, PortField, Map, LevelLabel, Level, About, Main, Back, Status, Sheet, Heading, Random, Grid, Detail;
+            public readonly Rect Title, Help, Map, LevelLabel, Level, About, Main, Back, Third, Status, Sheet, Heading, Random, Grid, Detail;
             public readonly Vector2 Photo, Cell;
             /// <summary>Alto del nombre y de «Leer historia», bajo cada foto.</summary>
             public readonly float NameHeight, StoryHeight;
@@ -33,11 +33,9 @@ namespace SomethingWaits.UI
                 float left = w * 0.068f, column = Sheet.x - left - w * 0.025f;
                 Title = new Rect(left, h * 0.105f, column, 150f * scale);
                 Help = new Rect(left, Title.yMax + 28f * scale, column, 48f * ts);
-                PortLabel = new Rect(left, Help.yMax + 8f * scale, 74f * ts, 38f * ts);
-                PortField = new Rect(PortLabel.xMax, PortLabel.y, Mathf.Min(column - PortLabel.width, 140f * ts), PortLabel.height);
                 // Las fotos de los mapas se quedan con el alto que sobre: con la letra grande encogen ellas, no el texto.
-                float below = (8f + 2f + 14f + 2f + 6f) * scale + (24f + 46f + 48f + 52f + 44f + 44f) * ts;
-                Map = new Rect(left, PortField.yMax + 14f * scale, column, 0f);
+                float below = (8f + 2f + 14f + 2f + 2f + 6f) * scale + (24f + 46f + 48f + 52f + 44f + 44f + 48f) * ts;
+                Map = new Rect(left, Help.yMax + 14f * scale, column, 0f);
                 float spare = h - 46f - below - Map.y;
                 Map.height = Mathf.Clamp(spare, 74f * scale, 232f * scale);
                 float extra = Mathf.Clamp(spare - Map.height, 0f, 26f * scale);
@@ -46,7 +44,8 @@ namespace SomethingWaits.UI
                 About = new Rect(left, Level.yMax + 2f * scale, column, 48f * ts);
                 Main = new Rect(left - 8f * scale, About.yMax + 14f * scale, column, 52f * ts);
                 Back = new Rect(Main.x, Main.yMax + 2f * scale, column, 44f * ts);
-                Status = new Rect(left, Back.yMax + 6f * scale, column, 44f * ts);
+                Third = new Rect(Main.x, Back.yMax + 2f * scale, column, 44f * ts);
+                Status = new Rect(left, Third.yMax + 6f * scale, column, 48f * ts);
 
                 float padX = Sheet.width * 0.078f, inner = Sheet.width - padX * 2f, bottom = Sheet.yMax - Sheet.height * 0.055f;
                 Heading = new Rect(Sheet.x + padX, Sheet.y + Sheet.height * 0.060f, inner, 40f * ts);
@@ -70,13 +69,12 @@ namespace SomethingWaits.UI
             }
 
             /// <summary>Con una historia abierta: marcar, pasar de ficha y volver, en la columna izquierda.</summary>
-            public Rect ReadingItem(int i) => new Rect(Main.x, PortLabel.y + 12f + i * (Main.height * 0.96f), Main.width, Main.height * 0.92f);
+            public Rect ReadingItem(int i) => new Rect(Main.x, Help.yMax + 8f + i * (Main.height * 0.96f), Main.width, Main.height * 0.92f);
 
             public Rect PhotoAt(int i) => new Rect(
                 Mathf.Round(Grid.x + (i % Columns + 0.5f) * Cell.x - Photo.x * 0.5f), Mathf.Round(Grid.y + i / Columns * Cell.y + Photo.x * 0.035f), Mathf.Round(Photo.x), Mathf.Round(Photo.y));
         }
 
-        private const string PortControl = "field_port";
         private const int FirstPhoto = 3; // mapa, dificultad y al azar; detrás de las fotos, reunir y volver
         private static int Count => PhotosIn(MatchSetup.Map);
         /// <summary>Las criaturas del mapa y, en el laboratorio, Dogdi: siempre está, así que solo se lee su historia.</summary>
@@ -139,7 +137,9 @@ namespace SomethingWaits.UI
             _ => "Hasta dos criaturas si hay compañía. Al azar, una.",
         };
 
-        public static Command Draw(ref string port, string status, AudioSource sound)
+        /// <param name="opening">Se está abriendo la sala: no se toca nada hasta que responda.</param>
+        /// <param name="alone">La sala ha fallado: se ofrece jugar sin ella.</param>
+        public static Command Draw(string status, bool opening, bool alone, AudioSource sound)
         {
             float w = Screen.width, h = Screen.height;
             var at = new Layout(w, h, HudSkin.Scale, HudSkin.TextScale, Count);
@@ -155,13 +155,15 @@ namespace SomethingWaits.UI
                 return Command.None;
             }
             CaseFile.Title(at.Title, "CREAR\nPARTIDA", HudSkin.Text, k);
-            HudSkin.Shadowed(at.Help, ControlInput.IsGamepad ? "Conecta un teclado para cambiar el puerto." : "Pasa tu IP y el puerto a tu equipo: caben hasta 6 jugadores.",
+            HudSkin.Shadowed(at.Help, "Al crear la sala tendrás un código para tu equipo. Caben hasta 6 jugadores.",
                 HudSkin.Label(16f, Tint(HudSkin.Text, 0.82f * k), TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true));
-            PortField(at, ref port, k);
+            if (opening) HudSkin.HoldMenu();
+            bool was = GUI.enabled;
+            GUI.enabled = was && !opening;
 
             int count = Count; // el mapa puede cambiar a mitad de este dibujo
             HudSkin.MenuGrid(FirstPhoto, count, at.Columns);
-            HudSkin.BeginMenu(FirstPhoto + count + 2);
+            HudSkin.BeginMenu(FirstPhoto + count + (alone ? 3 : 2));
             MapRow(at, sound, k);
             DifficultyRow(at, sound, k);
 
@@ -178,8 +180,10 @@ namespace SomethingWaits.UI
             Detail(at, k);
 
             var command = Command.None;
-            if (HudSkin.MenuItem(at.Main, "Reunir al equipo")) command = Command.Start;
-            if (HudSkin.MenuItem(at.Back, "Volver", false, true, 21f)) command = Command.Back;
+            if (HudSkin.MenuItem(at.Main, opening ? "Abriendo la sala…" : alone ? "Volver a intentar" : "Crear sala")) command = Command.Start;
+            if (alone && HudSkin.MenuItem(at.Back, "Jugar solo", false, true, 21f)) command = Command.Alone;
+            if (HudSkin.MenuItem(alone ? at.Third : at.Back, "Volver", false, true, 21f)) command = Command.Back;
+            GUI.enabled = was;
             if (!string.IsNullOrEmpty(status))
                 HudSkin.Shadowed(at.Status, status, HudSkin.Label(15f, Tint(HudSkin.Accent, k), TextAnchor.UpperLeft, HudSkin.Weight.SemiBold, wrap: true));
             float hint = InputPromptIcons.DrawHint(at.Title.x, h - HudSkin.S(38f), HudSkin.S(32f), "Submit", "Aceptar", HudSkin.Text, HudSkin.TextDim, 15f);
@@ -188,25 +192,6 @@ namespace SomethingWaits.UI
         }
 
         private static Color Tint(Color c, float alpha) => new(c.r, c.g, c.b, alpha);
-
-        private static void PortField(in Layout at, ref string port, float k)
-        {
-            var e = Event.current;
-            bool typing = GUI.GetNameOfFocusedControl() == PortControl;
-            if (typing && (e.type == EventType.KeyDown && e.keyCode is KeyCode.Return or KeyCode.KeypadEnter or KeyCode.Escape or KeyCode.Tab
-                || e.type == EventType.MouseDown && !at.PortField.Contains(e.mousePosition)))
-            {
-                GUIUtility.keyboardControl = 0;
-                HudSkin.HoldMenu(); // ese Enter solo termina de escribir
-                if (e.type == EventType.KeyDown) e.Use();
-                typing = false;
-            }
-            if (typing) HudSkin.HoldMenu();
-            HudSkin.Shadowed(at.PortLabel, "Puerto", HudSkin.Label(15f, Tint(HudSkin.Accent, k), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
-            GUI.SetNextControlName(PortControl);
-            port = GUI.TextField(at.PortField, port, 5, HudSkin.Field);
-            HudSkin.FadeRect(new Rect(at.PortField.x, at.PortField.yMax, at.PortField.width, typing ? 2f : 1f), Tint(typing ? HudSkin.Accent : HudSkin.TextDim, (typing ? 0.9f : 0.35f) * k));
-        }
 
         // ---------------- Mapa y dificultad ----------------
 
@@ -395,8 +380,7 @@ namespace SomethingWaits.UI
                 on = On(i);
             }
             lit |= hit.Contains(Event.current.mousePosition);
-            bool typing = GUI.GetNameOfFocusedControl() == PortControl;
-            if (lit && !typing && ControlInput.MenuPressed("Battery") || LobbyHud.StoryLink(at.StoryAt(i), k)) { Read(i, sound); return false; }
+            if (lit && ControlInput.MenuPressed("Battery") || LobbyHud.StoryLink(at.StoryAt(i), k)) { Read(i, sound); return false; }
             if (!repaint) return lit;
 
             float dt = Time.unscaledDeltaTime;

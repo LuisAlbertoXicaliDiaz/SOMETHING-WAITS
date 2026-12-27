@@ -22,11 +22,10 @@ namespace SomethingWaits.UI
     {
         [SerializeField] private SessionService session;
 
-        private string address = "127.0.0.1";
-        private string port = SessionService.DefaultPort.ToString();
         private string status;
         private static string carriedStatus; // sobrevive a la recarga de la escena
-        private static ushort pendingHost; // puerto de la partida que se abre en cuanto cargue el mapa elegido
+        private enum Pending { None, Room, Alone }
+        private static Pending pendingHost; // lo que se abre en cuanto cargue el mapa elegido
         private bool played;
         private bool inLobby;
         private float stageChangedAt = float.NegativeInfinity;
@@ -36,7 +35,7 @@ namespace SomethingWaits.UI
         private bool showDebug;
         private bool pauseForControllerDisconnect;
         private int sourceMenuFocus;
-        private float connectBlend, pauseBlend, menuShade;
+        private float pauseBlend, menuShade;
 
         // Atenuación automática del HUD (Alien: Isolation / GTFO).
         private HudAutoFade staminaFade;
@@ -77,7 +76,7 @@ namespace SomethingWaits.UI
         {
             InputSystem.onDeviceChange += OnInputDeviceChange;
             InputSystem.actions?.FindActionMap("UI")?.Enable();
-            if (session != null) session.SessionEnded += OnSessionEnded;
+            if (session != null) { session.SessionEnded += OnSessionEnded; session.RoomStarted += OnRoomStarted; }
             NetworkInteractable.LocalInteractionRejectedWithMessage += OnRejected;
             PlayerFeedback.LocalMessage += ShowMessage;
             PlayerFeedback.LocalInfo += ShowInfo;
@@ -96,25 +95,25 @@ namespace SomethingWaits.UI
         private static void ResetStatics()
         {
             carriedStatus = null;
-            pendingHost = 0;
+            pendingHost = Pending.None;
         }
 
         /// <summary>El mapa elegido no era el abierto: ya ha cargado, así que ahora sí se crea la partida.</summary>
         private IEnumerator Start()
         {
-            if (pendingHost == 0) yield break;
-            port = pendingHost.ToString();
-            pendingHost = 0;
+            if (pendingHost == Pending.None) yield break;
+            var what = pendingHost;
+            pendingHost = Pending.None;
             page = Page.Host;
             HostSetupHud.Begin();
             yield return null;
-            if (!Connect(host: true)) PageTurn.Arrive();
+            if (!Host(what)) PageTurn.Arrive();
         }
 
         private void OnDisable()
         {
             InputSystem.onDeviceChange -= OnInputDeviceChange;
-            if (session != null) session.SessionEnded -= OnSessionEnded;
+            if (session != null) { session.SessionEnded -= OnSessionEnded; session.RoomStarted -= OnRoomStarted; }
             NetworkInteractable.LocalInteractionRejectedWithMessage -= OnRejected;
             PlayerFeedback.LocalMessage -= ShowMessage;
             PlayerFeedback.LocalInfo -= ShowInfo;
@@ -147,13 +146,19 @@ namespace SomethingWaits.UI
             if (played && isActiveAndEnabled) StartCoroutine(ResetScene());
         }
 
+        /// <summary>Justo antes de que despierte la escena nueva. Si otra carga ya se llevó este menú, no hay nada que quitar: un error aquí dejaría la carga a medias.</summary>
+        private void RemoveMe()
+        {
+            if (this != null) Destroy(gameObject);
+        }
+
         private IEnumerator ResetScene()
         {
             played = false;
             carriedStatus = status;
             while (session.Network.ShutdownInProgress) yield return null;
             yield return null;
-            LoadingScreen.Travel(SceneManager.GetActiveScene().path, null, "Volviendo al menú", () => Destroy(gameObject));
+            LoadingScreen.Travel(SceneManager.GetActiveScene().path, null, "Volviendo al menú", RemoveMe);
         }
 
         private int reachedStages; // etapas ya vistas en esta partida: volver atrás (soltar el fusible) no es completar un paso
@@ -203,7 +208,7 @@ namespace SomethingWaits.UI
             ControlInput.Observe();
             PageTurn.Tick(Time.unscaledDeltaTime);
             // Un instante de margen: quien entra directo a una partida no llega a cargarla. Crear partida tiene su propia pantalla.
-            bool menu = !IsConnected && pendingHost == 0 && !LoadingScreen.IsTravelling && Time.timeSinceLevelLoad > 0.1f && !Application.isBatchMode;
+            bool menu = !IsConnected && pendingHost == Pending.None && !LoadingScreen.IsTravelling && Time.timeSinceLevelLoad > 0.1f && !Application.isBatchMode;
             if (!menu || page != Page.Host) MenuStage.Show(menu);
             MenuStage.Lean(page == Page.Main ? 0f : 1f);
             bool intro = IsConnected && IntroSequence.IsPlaying;
@@ -256,6 +261,8 @@ namespace SomethingWaits.UI
             {
                 ControlInput.BlockGameplayThisFrame();
                 if (OptionsPanel.TryCancelDisplayConfirm()) return;
+                if (!IsConnected && session.Rooms.IsBusy) { session.Rooms.Cancel(); return; }
+                if (page == Page.Join && JoinRoomHud.StopWriting()) return;
                 if (pauseOptions) { pauseOptions = false; HudSkin.ResetFocus(1); }
                 else if (page == Page.Host && HostSetupHud.Reading >= 0) HostSetupHud.CloseStory();
                 else if (page != Page.Main) Go(Page.Main);
@@ -290,7 +297,7 @@ namespace SomethingWaits.UI
             else if (bodySince < 0f) bodySince = now;
             if (!LoadingScreen.Covers || LoadingScreen.IsTravelling) return LoadingScreen.IsTravelling;
             bool ready = IsConnected ? hasBody && (showing || now - bodySince > 0.5f)
-                : pendingHost == 0 && (MenuStage.Current != null || MenuStage.IsMissing || (page == Page.Host || Application.isBatchMode) && Time.timeSinceLevelLoad > 1.5f);
+                : pendingHost == Pending.None && session.Rooms.State != RoomState.Creating && (MenuStage.Current != null || MenuStage.IsMissing || (page == Page.Host || Application.isBatchMode) && Time.timeSinceLevelLoad > 1.5f);
             if (ready) LoadingScreen.Close();
             else if (LoadingScreen.CanCancel && ControlInput.CancelPressed) session.Leave();
             return !ready;
@@ -336,7 +343,7 @@ namespace SomethingWaits.UI
         /// <summary>Solo para las capturas automáticas: abre una página o pestaña concreta sin ratón.</summary>
         public void ShowForCapture(string name)
         {
-            connectBlend = pauseBlend = 1f;
+            pauseBlend = 1f;
             int at = name.IndexOf('@'); // «OptionsSound@3»: la pestaña con esa fila elegida
             if (at > 0)
             {
@@ -359,7 +366,7 @@ namespace SomethingWaits.UI
                 page = p;
                 if (p == Page.Options) OptionsPanel.ShowTabForCapture(0);
                 else if (p == Page.Host) HostSetupHud.Begin();
-                else if (p == Page.Join) HudSkin.ResetFocus(4);
+                else if (p == Page.Join) JoinRoomHud.Begin();
                 else if (p == Page.Main) HudSkin.ResetFocus(0);
             }
             else
@@ -381,7 +388,7 @@ namespace SomethingWaits.UI
         /// <summary>«Crear partida» ocupa toda la pantalla: se llega y se vuelve con un apagón corto. Lo demás se abre al lado.</summary>
         private void Go(Page next)
         {
-            if (page == Page.Host || next == Page.Host) PageTurn.Flip(() => Open(next));
+            if (page is Page.Host or Page.Join || next is Page.Host or Page.Join) PageTurn.Flip(() => Open(next));
             else Open(next);
         }
 
@@ -391,10 +398,11 @@ namespace SomethingWaits.UI
             page = page == next ? Page.Main : next;
             if (page != Page.Main) MenuStage.Clap(1);
             if (page == Page.Options) OptionsPanel.ResetFocus();
-            else if (page == Page.Join) connectBlend = 0f;
             status = null;
-            HudSkin.ResetFocus(page == Page.Join ? 4 : page == Page.Main ? sourceMenuFocus : 0);
+            HudSkin.ResetFocus(page == Page.Main ? sourceMenuFocus : 0);
+            session.Rooms.Cancel(); // un error de antes no se queda en la pantalla siguiente
             if (page == Page.Host) HostSetupHud.Begin();
+            else if (page == Page.Join) JoinRoomHud.Begin();
             GUI.FocusControl(null);
         }
 
@@ -421,21 +429,39 @@ namespace SomethingWaits.UI
 
         private void DrawMenu()
         {
-            if (pendingHost != 0) return; // cargando el mapa elegido
+            if (pendingHost != Pending.None) return; // cargando el mapa elegido
             if (page == Page.Host)
             {
-                var order = HostSetupHud.Draw(ref port, status, UiSound());
+                var rooms = session.Rooms;
+                bool failed = rooms.State == RoomState.Failed;
+                var (what, fix) = RoomFlow.Explain(rooms.Error);
+                var order = HostSetupHud.Draw(failed ? what + " " + fix : status, rooms.State == RoomState.Creating, failed, UiSound());
                 if (PageTurn.Leaving) return;
-                if (order == HostSetupHud.Command.Start)
+                if (order is HostSetupHud.Command.Start or HostSetupHud.Command.Alone)
                 {
+                    var how = order == HostSetupHud.Command.Start ? Pending.Room : Pending.Alone;
                     UiSound().PlayOneShot(ProceduralSounds.Thunk, 0.35f); // salta el interruptor
-                    PageTurn.Leave(() => Connect(host: true));
+                    if (how == Pending.Room && MatchMaps.Current == MatchSetup.Map) Host(how); // se queda a la vista hasta que haya sala
+                    else PageTurn.Leave(() => Host(how));
                 }
                 else if (order == HostSetupHud.Command.Back) Go(Page.Main);
                 return;
             }
-            HudSkin.BeginMenu(page == Page.Options ? 0 : page == Page.Join ? 5 : 4);
             float w = Screen.width, h = Screen.height;
+            if (page == Page.Join)
+            {
+                DrawMenuBackdrop(w, h, out _, out _);
+                HudSkin.Rect(new Rect(0f, 0f, w, h), new Color(0.004f, 0.006f, 0.008f, 0.45f));
+                var rooms = session.Rooms;
+                var order = JoinRoomHud.Draw(rooms.State, rooms.Error, UiSound());
+                if (JoinRoomHud.Changed) { JoinRoomHud.Changed = false; if (rooms.State == RoomState.Failed) rooms.Cancel(); }
+                if (PageTurn.Leaving) return;
+                if (order == JoinRoomHud.Command.Join) rooms.Join(JoinRoomHud.Code);
+                else if (order == JoinRoomHud.Command.Cancel) rooms.Cancel();
+                else if (order == JoinRoomHud.Command.Back) Go(Page.Main);
+                return;
+            }
+            HudSkin.BeginMenu(page == Page.Options ? 0 : 4);
             DrawMenuBackdrop(w, h, out float lightPower, out float glitch);
 
             float x = HudSkin.S(112f), column = HudSkin.S(380f), y = h * 0.16f;
@@ -465,7 +491,7 @@ namespace SomethingWaits.UI
                 return r;
             }
             if (HudSkin.MenuItem(Next(), "Crear partida")) Go(Page.Host);
-            if (HudSkin.MenuItem(Next(), "Unirse a una partida", page == Page.Join)) Go(Page.Join);
+            if (HudSkin.MenuItem(Next(), "Unirse a una partida")) Go(Page.Join);
             if (HudSkin.MenuItem(Next(), "Opciones", page == Page.Options)) Go(Page.Options);
             if (HudSkin.MenuItem(Next(), "Salir del juego")) Quit();
 
@@ -493,80 +519,32 @@ namespace SomethingWaits.UI
                 float ph = h - HudSkin.S(72f);
                 OptionsPanel.Draw(new Rect(Mathf.Round(px), Mathf.Round((h - ph) * 0.5f), Mathf.Round(pw), Mathf.Round(ph)));
             }
-            else if (page != Page.Main)
-            {
-                float pw = Mathf.Min(HudSkin.S(600f), w - px - HudSkin.S(48f));
-                float ch = HudSkin.S(466f);
-                DrawConnect(new Rect(Mathf.Round(px + HudSkin.S(24f)), Mathf.Round(Mathf.Min(h * 0.36f, h - ch - HudSkin.S(60f))), Mathf.Round(pw), Mathf.Round(ch)));
-            }
         }
 
-        private void DrawConnect(Rect area)
+        /// <summary>Abre la partida, con sala o a solas. Si el mapa elegido no es el abierto, primero se carga.</summary>
+        private bool Host(Pending how)
         {
-            if (Event.current.type == EventType.Repaint)
-                connectBlend = Mathf.MoveTowards(connectBlend, 1f, Time.unscaledDeltaTime * 6.5f);
-
-            float t = Mathf.SmoothStep(0f, 1f, connectBlend);
-            var shifted = new Rect(area.x + (1f - t) * HudSkin.S(26f), area.y, area.width, area.height);
-
-            // Cortina vertical atmosférica de arriba a abajo (cero bordes de caja) + hilo vertical ámbar difuminado.
-            HudSkin.VerticalCurtain(shifted.x, shifted.width, t);
-            HudSkin.FadeVerticalRect(new Rect(shifted.x, shifted.y, Mathf.Max(1.5f, HudSkin.S(2f)), shifted.height),
-                new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.42f * t));
-
-            float pad = HudSkin.S(32f);
-            float x = shifted.x + pad;
-            float w = shifted.width - pad * 2f;
-            float y = shifted.y + HudSkin.S(18f);
-
-            // Cabecera en Special Elite con resplandor cálido suave.
-            const string heading = "UNIRSE A UNA PARTIDA";
-            HudSkin.GlowRect(new Rect(x - HudSkin.S(30f), y - HudSkin.S(10f), HudSkin.S(360f), HudSkin.S(60f)),
-                new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.08f * t));
-            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(36f)), heading,
-                HudSkin.Label(28f, new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, t), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
-            y += HudSkin.S(38f);
-            HudSkin.FadeRect(new Rect(x, y, w * 0.65f, 1f), new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.40f * t));
-            y += HudSkin.S(14f);
-
-            const string subtitle = "Introduce la dirección IP y el puerto de quien haya creado la partida.";
-            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(42f)), subtitle,
-                HudSkin.Label(13f, new Color(HudSkin.TextDim.r, HudSkin.TextDim.g, HudSkin.TextDim.b, t), TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true));
-            y += HudSkin.S(46f);
-
-            if (ControlInput.IsGamepad)
+            status = null;
+            if (MatchMaps.Current != MatchSetup.Map)
             {
-                HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(22f)), "Conecta un teclado para editar la IP o el puerto.",
-                    HudSkin.Label(12f, new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.90f * t), TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
-                y += HudSkin.S(26f);
-            }
-
-            address = DrawUnderlinedField(x, ref y, w, "DIRECCIÓN IP", "field_address", address, t);
-            y += HudSkin.S(16f);
-            port = DrawUnderlinedField(x, ref y, w, "PUERTO", "field_port", port, t);
-            y += HudSkin.S(26f);
-
-            var connect = new Rect(x - HudSkin.S(8f), y, w, HudSkin.S(50f));
-            if (HudSkin.MenuItem(connect, "Unirse")) Connect(host: false);
-        }
-
-        private bool Connect(bool host)
-        {
-            if (!ushort.TryParse(port, out ushort p) || p == 0)
-            {
-                status = "El puerto debe ser un número entre 1 y 65535.";
-                return false;
-            }
-            if (host && MatchMaps.Current != MatchSetup.Map)
-            {
-                pendingHost = p;
-                LoadingScreen.Travel(MatchMaps.SceneOf(MatchSetup.Map), MatchSetup.Map, "Reuniendo al equipo", () => Destroy(gameObject));
+                pendingHost = how;
+                LoadingScreen.Travel(MatchMaps.SceneOf(MatchSetup.Map), MatchSetup.Map, "Reuniendo al equipo", RemoveMe);
                 return true;
             }
-            bool ok = host ? session.StartHost(p) : session.StartClient(address.Trim(), p);
-            status = host ? ok ? null : "No se pudo crear la partida: ¿el puerto está en uso?" : ok ? "Conectando..." : "No se pudo conectar.";
-            if (ok && !host) LoadingScreen.Follow(session.Network);
+            if (how == Pending.Room) return session.Rooms.Create();
+            session.Rooms.Cancel();
+            bool ok = session.StartAlone();
+            if (!ok) status = "No se pudo abrir la partida. Vuelve a intentarlo.";
             return ok;
+        }
+
+        /// <summary>Solo para pruebas y capturas: el botón de «Crear partida».</summary>
+        public bool HostForTests(bool room) => Host(room ? Pending.Room : Pending.Alone);
+
+        /// <summary>La sala ya está y la red ha arrancado: quien se une espera tapado hasta recibir la partida.</summary>
+        private void OnRoomStarted(bool host)
+        {
+            if (!host) LoadingScreen.Follow(session.Network);
         }
 
         /// <summary>Le han dado con un dardo: velo oscuro y cuenta atrás.</summary>
@@ -578,24 +556,6 @@ namespace SomethingWaits.UI
                 HudSkin.Label(26f, HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.Display));
             HudSkin.Shadowed(new Rect(0f, Screen.height * 0.42f + HudSkin.S(42f), Screen.width, HudSkin.S(24f)), $"No puedes moverte · {Mathf.CeilToInt(seconds)} s",
                 HudSkin.Label(14f, HudSkin.TextDim, TextAnchor.MiddleCenter, HudSkin.Weight.Regular));
-        }
-
-        private static string DrawUnderlinedField(float x, ref float y, float w, string label, string controlName, string value, float alpha)
-        {
-            HudSkin.Shadowed(new Rect(x, y, w, HudSkin.S(18f)), label,
-                HudSkin.Label(11f, new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.78f * alpha), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
-            y += HudSkin.S(22f);
-
-            var fieldRect = new Rect(x, y, w, HudSkin.S(36f));
-            GUI.SetNextControlName(controlName);
-            string next = GUI.TextField(fieldRect, value, HudSkin.Field);
-            bool focused = GUI.GetNameOfFocusedControl() == controlName;
-            var lineColor = focused
-                ? new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.90f * alpha)
-                : new Color(HudSkin.TextDim.r, HudSkin.TextDim.g, HudSkin.TextDim.b, 0.30f * alpha);
-            HudSkin.FadeRect(new Rect(fieldRect.x, fieldRect.yMax, fieldRect.width, focused ? 2f : 1f), lineColor);
-            y += fieldRect.height;
-            return next;
         }
 
         private static void Quit()
@@ -657,7 +617,7 @@ namespace SomethingWaits.UI
             bool repaint = Event.current.type == EventType.Repaint;
             if (inLobby)
             {
-                var order = LobbyHud.Draw(session.Network.IsHost, UiSound());
+                var order = LobbyHud.Draw(session.Network.IsHost, UiSound(), session.Rooms.Code);
                 if (order == LobbyHud.Command.Start) LabMission.Instance.ServerCloseLobby();
                 else if (order == LobbyHud.Command.Leave) session.Leave();
                 return;

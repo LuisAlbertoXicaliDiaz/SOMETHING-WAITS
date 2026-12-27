@@ -4,7 +4,10 @@
     "references": [
         "SomethingWaits.Core",
         "Unity.Netcode.Runtime",
-        "Unity.Networking.Transport"
+        "Unity.Networking.Transport",
+        "com.playeveryware.eos.core",
+        "com.playeveryware.eos",
+        "com.Epic.OnlineServices"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

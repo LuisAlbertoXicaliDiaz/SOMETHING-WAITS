@@ -20,14 +20,23 @@ namespace SomethingWaits.Net
         [SerializeField] private SpawnPointProvider spawnPoints;
 
         private NetworkManager network;
+        private IRooms rooms;
         private readonly PlayerSlotAllocator slots = new PlayerSlotAllocator();
+        private RoomError lost; // por qué se cortó, hasta que la red termine de pararse
 
         public SessionPhase Phase { get; private set; } = SessionPhase.Lobby;
         public string LastDisconnectReason { get; private set; }
         public NetworkManager Network => network;
+        /// <summary>Salas con código: crear, buscar y salir (ADR-0010).</summary>
+        public RoomFlow Rooms { get; private set; }
+
+        /// <summary>Pruebas: salas fingidas en lugar de las de Epic.</summary>
+        internal static System.Func<IRooms> RoomsFactory = () => new EpicRooms();
 
         /// <summary>Se dispara en el cliente cuando la sesión termina (host perdido, rechazo o salida).</summary>
         public event Action<string> SessionEnded;
+        /// <summary>Hay sala y la red ha arrancado: true, como anfitrión.</summary>
+        public event Action<bool> RoomStarted;
 
         private void Awake()
         {
@@ -44,6 +53,22 @@ namespace SomethingWaits.Net
             network.ConnectionApprovalCallback = OnApproval;
             network.OnClientDisconnectCallback += OnClientDisconnect;
             network.OnClientStopped += OnClientStopped;
+            rooms = RoomsFactory();
+            Rooms = new RoomFlow(rooms, StartRoom, () => Time.unscaledTimeAsDouble);
+        }
+
+        private bool StartRoom(bool host)
+        {
+            if (!rooms.Connect(network, host) || !Begin(host)) return false;
+            RoomStarted?.Invoke(host);
+            return true;
+        }
+
+        private void Update()
+        {
+            if (network.IsConnectedClient && !network.IsServer) Rooms.Entered();
+            Rooms.Tick();
+            if (Rooms.State == RoomState.Failed && network.IsListening && !network.ShutdownInProgress) network.Shutdown(); // nadie respondió a tiempo
         }
 
         private void OnDestroy()
@@ -52,23 +77,38 @@ namespace SomethingWaits.Net
             network.ConnectionApprovalCallback = null;
             network.OnClientDisconnectCallback -= OnClientDisconnect;
             network.OnClientStopped -= OnClientStopped;
+            Rooms?.Cancel();
         }
 
         public bool StartHost(ushort port = DefaultPort)
         {
-            LastDisconnectReason = null;
-            slots.Clear();
-            Phase = SessionPhase.Lobby;
-            Transport.SetConnectionData("127.0.0.1", port, "0.0.0.0");
-            return network.StartHost();
+            UseDirect().SetConnectionData("127.0.0.1", port, "0.0.0.0");
+            return Begin(host: true);
         }
 
         public bool StartClient(string address, ushort port = DefaultPort)
         {
-            LastDisconnectReason = null;
-            Transport.SetConnectionData(address, port);
-            return network.StartClient();
+            UseDirect().SetConnectionData(address, port);
+            return Begin(host: false);
         }
+
+        /// <summary>Sin sala: nadie de fuera puede entrar.</summary>
+        public bool StartAlone()
+        {
+            UseDirect().SetConnectionData("127.0.0.1", 0, "127.0.0.1");
+            return Begin(host: true);
+        }
+
+        private bool Begin(bool host)
+        {
+            LastDisconnectReason = null;
+            slots.Clear();
+            Phase = SessionPhase.Lobby;
+            network.NetworkConfig.ConnectionData = Version;
+            return host ? network.StartHost() : network.StartClient();
+        }
+
+        private static byte[] Version => System.Text.Encoding.UTF8.GetBytes(Application.version);
 
         public void Leave()
         {
@@ -84,12 +124,19 @@ namespace SomethingWaits.Net
 
         public bool TryGetSlot(ulong clientId, out int slot) => slots.TryGetSlot(clientId, out slot);
 
-        private UnityTransport Transport => (UnityTransport)network.NetworkConfig.NetworkTransport;
+        /// <summary>Conexión directa, sin sala: jugar solo, pruebas y jugadores virtuales.</summary>
+        private UnityTransport UseDirect()
+        {
+            Rooms.Cancel(); // una sala que falló antes no debe apagar esta partida
+            var wire = GetComponent<UnityTransport>();
+            network.NetworkConfig.NetworkTransport = wire;
+            return wire;
+        }
 
         private void OnApproval(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {
             bool isHostSelf = request.ClientNetworkId == NetworkManager.ServerClientId;
-            var result = ConnectionRules.Evaluate(slots.Count, Phase, isHostSelf);
+            var result = ConnectionRules.Evaluate(slots.Count, Phase, isHostSelf, request.Payload != null && Version.AsSpan().SequenceEqual(request.Payload));
             if (!result.Approved)
             {
                 response.Approved = false;
@@ -125,9 +172,8 @@ namespace SomethingWaits.Net
             // Cliente: perdimos la conexión con el host o fuimos rechazados.
             if (clientId == network.LocalClientId)
             {
-                LastDisconnectReason = string.IsNullOrEmpty(network.DisconnectReason)
-                    ? "Se perdió la conexión con el host. La partida ha terminado."
-                    : network.DisconnectReason;
+                lost = ConnectionRules.ErrorOf(network.DisconnectReason);
+                LastDisconnectReason = RoomFlow.Explain(lost).What;
             }
         }
 
@@ -135,6 +181,8 @@ namespace SomethingWaits.Net
         {
             slots.Clear();
             Phase = SessionPhase.Lobby;
+            Rooms.Stopped(lost);
+            lost = RoomError.None;
             SessionEnded?.Invoke(LastDisconnectReason);
         }
     }

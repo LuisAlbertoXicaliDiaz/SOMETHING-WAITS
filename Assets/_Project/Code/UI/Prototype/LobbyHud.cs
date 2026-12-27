@@ -18,7 +18,7 @@ namespace SomethingWaits.UI
         public readonly struct Layout
         {
             public const int Columns = 4, Rows = 2;
-            public readonly Rect Title, Help, NameLabel, NameField, Status, Main, Leave, Sheet, Heading, Grid;
+            public readonly Rect Title, Help, Tape, Copy, Players, NameLabel, NameField, Status, Main, Leave, Sheet, Heading, Grid;
             public readonly Vector2 Photo, Cell;
             /// <summary>Alto de los dos letreros de cada ficha juntos: el jugador, encima de la foto; el personaje, debajo.</summary>
             public readonly float NameHeight;
@@ -26,16 +26,30 @@ namespace SomethingWaits.UI
             public readonly float JobHeight;
             /// <summary>Alto de «Leer historia», bajo el nombre del personaje.</summary>
             public readonly float StoryHeight;
-            private readonly float lift;
+            private readonly float lift, readFrom;
 
-            public Layout(float w, float h, float scale, float textScale)
+            /// <param name="room">Con sala: el casete con su código ocupa el sitio de la explicación.</param>
+            public Layout(float w, float h, float scale, float textScale, bool room = false)
             {
                 float ts = scale * textScale;
                 Sheet = CaseFile.SheetRect(w, h);
                 float left = w * 0.068f, column = Sheet.x - left - w * 0.025f;
                 Title = new Rect(left, h * 0.16f, column, 150f * scale);
                 Help = new Rect(left, Title.yMax + 32f * scale, column, 96f * ts);
-                NameLabel = new Rect(left, Help.yMax + 6f * scale, column, 24f * ts);
+                readFrom = Help.yMax + 6f * scale;
+                Tape = Copy = Players = default;
+                float under = readFrom;
+                if (room)
+                {
+                    // El casete se queda con el alto que sobre: con la letra grande encoge él, no el texto.
+                    float below = (12f + 6f + 14f + 14f + 4f + 62f) * scale + (46f + 24f + 38f + 28f + 54f + 46f) * ts, from = Title.yMax + 26f * scale;
+                    float tall = Mathf.Clamp(h - below - from, 90f * scale, column * CassetteHud.Aspect), wide = tall / CassetteHud.Aspect;
+                    Tape = new Rect(left, Mathf.Round(from), Mathf.Round(wide), Mathf.Round(tall));
+                    Copy = new Rect(left - 8f * scale, Tape.yMax + 12f * scale, column * 0.56f, 46f * ts);
+                    Players = new Rect(Copy.xMax, Copy.y, Mathf.Min(left + column, Mathf.Max(Tape.xMax, Copy.xMax + 190f * ts)) - Copy.xMax, Copy.height); // junto a la cinta también en pantallas anchas
+                    under = Copy.yMax + 6f * scale;
+                }
+                NameLabel = new Rect(left, under, column, 24f * ts);
                 NameField = new Rect(left, NameLabel.yMax, Mathf.Min(column, 330f * ts), 38f * ts);
                 Status = new Rect(left, NameField.yMax + 14f * scale, column, 28f * ts);
                 Main = new Rect(left - 8f * scale, Status.yMax + 14f * scale, column, 54f * ts);
@@ -72,7 +86,7 @@ namespace SomethingWaits.UI
             }
 
             /// <summary>Con una historia abierta: elegir, pasar de ficha y volver, en la columna izquierda.</summary>
-            public Rect ReadingItem(int i) => new Rect(Main.x, NameLabel.y + i * (Main.height * 0.96f), Main.width, Main.height * 0.92f);
+            public Rect ReadingItem(int i) => new Rect(Main.x, readFrom + i * (Main.height * 0.96f), Main.width, Main.height * 0.92f);
 
             /// <summary>El nombre del jugador, justo encima de su foto.</summary>
             public Rect OwnerAt(int i) => new Rect(CellX(i), Mathf.Round(Grid.y + i / Columns * Cell.y), Cell.x, NameHeight * 0.5f);
@@ -86,7 +100,7 @@ namespace SomethingWaits.UI
         private static readonly float[] stampAge = new float[PlayerAppearance.Count];
         private static readonly float[] glow = new float[PlayerAppearance.Count];
         private static readonly string[] names = new string[PlayerAppearance.Count], jobs = new string[PlayerAppearance.Count];
-        private static float opened;
+        private static float opened, copiedAt = -10f;
         private static int reading = -1; // historia abierta, o -1
         private static float readingSince;
         private static bool typing;
@@ -110,10 +124,11 @@ namespace SomethingWaits.UI
             ? "Estás a solas ahí abajo."
             : ready >= total ? "Todo el equipo está listo." : $"{ready} de {total} listos.";
 
-        public static Command Draw(bool isHost, AudioSource sound)
+        /// <param name="code">Código de la sala, o null si se juega sin ella.</param>
+        public static Command Draw(bool isHost, AudioSource sound, string code = null)
         {
             float w = Screen.width, h = Screen.height;
-            var at = new Layout(w, h, HudSkin.Scale, HudSkin.TextScale);
+            var at = new Layout(w, h, HudSkin.Scale, HudSkin.TextScale, code != null);
             float k = Mathf.Clamp01((Time.unscaledTime - opened) / 0.5f);
             bool repaint = Event.current.type == EventType.Repaint;
 
@@ -144,7 +159,7 @@ namespace SomethingWaits.UI
                 if (shown != tagFor) { tagFor = shown; myTag = $"{shown} (tú)"; }
             }
             HudSkin.MenuGrid(0, PlayerAppearance.Count, Layout.Columns);
-            HudSkin.BeginMenu(Items);
+            HudSkin.BeginMenu(code != null ? Items + 1 : Items);
             bool still = AccessibilityPreferences.ReduceCameraMotion;
             for (int i = 0; i < PlayerAppearance.Count; i++)
             {
@@ -193,7 +208,8 @@ namespace SomethingWaits.UI
             }
 
             CaseFile.Title(at.Title, MatchMaps.InForest ? "¿QUIÉN\nENTRA?" : "¿QUIÉN\nBAJA?", HudSkin.Text, k);
-            HudSkin.Shadowed(at.Help, "Ponte nombre y elige una ficha. Cada personaje tiene su habilidad y no se puede repetir.",
+            if (code != null) Room(at, code, total, sound, k);
+            else HudSkin.Shadowed(at.Help, "Ponte nombre y elige una ficha. Cada personaje tiene su habilidad y no se puede repetir.",
                 HudSkin.Label(17f, new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, 0.82f * k), TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true));
             if (ready != statusReady || total != statusTotal) statusText = StatusFor(statusReady = ready, statusTotal = total);
             HudSkin.Shadowed(at.Status, statusText, HudSkin.Label(17f, new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, k), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
@@ -214,6 +230,21 @@ namespace SomethingWaits.UI
 
         /// <summary>Quien crea la partida está siempre listo: es quien da la orden de bajar.</summary>
         public static bool IsReady(PlayerAppearance p) => p.Ready || p.OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId;
+
+        /// <summary>El casete con el código, copiarlo y cuántos hay.</summary>
+        private static void Room(in Layout at, string code, int players, AudioSource sound, float k)
+        {
+            CassetteHud.Draw(at.Tape, i => code[i], false, -1, 1f, k);
+            bool copied = Time.unscaledTime - copiedAt < 1.8f;
+            if (HudSkin.MenuItem(at.Copy, copied ? "Copiado" : "Copiar código", copied, true, 23f))
+            {
+                GUIUtility.systemCopyBuffer = code;
+                copiedAt = Time.unscaledTime;
+                if (sound != null) sound.PlayOneShot(ProceduralSounds.Paper, 0.6f);
+            }
+            HudSkin.Shadowed(at.Players, $"{players} de {Net.ConnectionRules.MaxPlayers}" + (HudSkin.TextScale > 1.2f ? "" : " jugadores"),
+                HudSkin.Label(17f, new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, k), TextAnchor.MiddleRight, HudSkin.Weight.SemiBold));
+        }
 
         // ---------------- Leer historia ----------------
 

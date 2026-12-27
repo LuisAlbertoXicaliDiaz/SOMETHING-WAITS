@@ -36,6 +36,14 @@ namespace SomethingWaits.DebugTools.Editor
             EditorApplication.ExitPlaymode();
         }
 
+        /// <summary>Instalador de Microsoft sin modificar, junto al .exe: sin Visual C++ no arrancan las salas de Epic (ADR-0010).</summary>
+        private static void AddVisualC(string output)
+        {
+            const string source = "Redist/VC_redist.x64.exe";
+            if (!System.IO.File.Exists(source)) { Debug.LogWarning($"[PlayerBuilder] Falta {source}: el juego sale sin el instalador de Visual C++."); return; }
+            System.IO.File.Copy(source, System.IO.Path.Combine(System.IO.Path.GetDirectoryName(output), "Instalar si fallan las salas - Visual C++.exe"), true);
+        }
+
         private static void Build(string output, BuildOptions options)
         {
             string[] args = System.Environment.GetCommandLineArgs();
@@ -48,6 +56,7 @@ namespace SomethingWaits.DebugTools.Editor
                 target = BuildTarget.StandaloneWindows64,
                 options = options,
             });
+            if (report.summary.result == BuildResult.Succeeded) AddVisualC(output);
             Debug.Log($"[PlayerBuilder] {report.summary.result}: {output}, {report.summary.totalErrors} errores");
             if (Application.isBatchMode) EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
         }

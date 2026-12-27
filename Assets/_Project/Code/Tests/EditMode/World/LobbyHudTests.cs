@@ -21,15 +21,24 @@ namespace SomethingWaits.Tests.EditMode.World
         }
 
         [Test]
-        public void NothingOverlapsAtAnyResolutionOrTextSize([Values(TextSizeOption.Normal, TextSizeOption.Grande, TextSizeOption.MuyGrande)] TextSizeOption text)
+        public void NothingOverlapsAtAnyResolutionOrTextSize([Values(TextSizeOption.Normal, TextSizeOption.Grande, TextSizeOption.MuyGrande)] TextSizeOption text, [Values] bool room)
         {
             foreach (var (w, h) in new[] { (1280f, 720f), (1920f, 1080f), (2560f, 1440f), (2560f, 1080f), (1280f, 800f) })
             {
-                string at = $"{w}x{h}, {text}";
+                string at = $"{w}x{h}, {text}, sala={room}";
                 float scale = Mathf.Clamp(h / 1080f, 0.70f, 2f);
-                var l = new LobbyHud.Layout(w, h, scale, AccessibilityPreferences.TextSizeMultiplierOf(text));
+                var l = new LobbyHud.Layout(w, h, scale, AccessibilityPreferences.TextSizeMultiplierOf(text), room);
                 Assert.LessOrEqual(l.Main.xMax, l.Sheet.xMin, at + ": los botones no pisan la hoja");
-                Assert.LessOrEqual(l.Help.yMax, l.NameLabel.yMin, at);
+                if (room)
+                {
+                    Assert.GreaterOrEqual(l.Tape.yMin, l.Title.yMax, at + ": el casete no pisa el título");
+                    Assert.LessOrEqual(l.Tape.xMax, l.Sheet.xMin, at + ": ni la hoja");
+                    Assert.Greater(l.Tape.width, 160f * scale, at + ": el código se lee");
+                    Assert.LessOrEqual(l.Tape.yMax, l.Copy.yMin, at);
+                    Assert.LessOrEqual(l.Copy.yMax, l.NameLabel.yMin, at);
+                    Assert.LessOrEqual(l.Copy.xMax, l.Players.xMin, at);
+                }
+                else Assert.LessOrEqual(l.Help.yMax, l.NameLabel.yMin, at);
                 Assert.LessOrEqual(l.NameField.yMax, l.Status.yMin, at);
                 Assert.LessOrEqual(l.Status.yMax, l.Main.yMin, at);
                 Assert.LessOrEqual(l.Main.yMax, l.Leave.yMin, at);

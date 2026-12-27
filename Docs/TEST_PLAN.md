@@ -43,11 +43,30 @@ Con una persona:
 9. Dos personas a su vista: sigue detrás de aquella a la que le ladró, no cambia a mitad de la carrera.
 10. Quien lleva la llave de la celda cae o se desconecta: la llave queda en el suelo y otra persona puede cogerla.
 11. «Crear partida», laboratorio: sale The Hound con su foto y «Leer historia», pero no se puede marcar; en el bosque no sale. Con ratón y con mando.
+12. Primera cinta VHS, segundo 21: «El Programa VIGIL cuida de sus muestras.»; las dos notas del laboratorio dicen lo mismo.
 
 Con dos equipos:
 1. Los mismos ojos, en el mismo sitio, en las dos pantallas.
 2. Uno abre el candado y el otro lo ve abierto; la llave se gasta para los dos.
 3. Persigue a uno: el otro lo ve y lo oye igual.
+
+## 2e. Salas con código — pruebas manuales pendientes
+
+Automático: `RoomTests`, `JoinRoomHudTests` y `LobbyHudTests` (EditMode); `RoomSessionTests` (PlayMode, con salas fingidas); y dos o más procesos por Epic de verdad con el jugador automático: `-autoplay host|client -room archivo` (en el mismo PC, `-otro` a partir de la segunda copia).
+
+Con una persona:
+1. «Crear partida → Crear sala»: sale el casete con el código y los carretes giran. «Copiar código» y pegarlo en un chat.
+2. Salir de la partida y crear otra sala sin cerrar el juego: el código es distinto.
+3. «Unirse»: escribir en minúsculas, borrar, pegar con Ctrl+V y con el botón. Repetirlo **solo con el mando**.
+4. Un código inventado: «NO EXISTE», y lo escrito sigue ahí.
+5. Sin internet: el juego abre, crear sala falla con aviso y «Jugar solo» funciona. Al volver internet, «Volver a intentar» entra sin reiniciar.
+
+Con el PC y la laptop, cada uno en una red (la laptop, con los datos del teléfono):
+1. Entrar con el código y jugar **más de una hora** en la misma sala (a los 59 minutos se renueva el permiso de Epic), con una partida larga completa: que nadie se caiga y que la criatura, las puertas y los objetos se vean igual en los dos.
+2. Salir la laptop y volver a entrar antes de bajar. Con la partida empezada no debe dejar.
+3. Quien creó la sala cierra el juego: el otro vuelve al menú con el aviso.
+4. Versiones distintas del juego: «OTRA VERSIÓN».
+5. En un PC recién instalado, sin Visual C++: el juego abre, crear sala dice que se instale, y tras usar «Instalar si fallan las salas - Visual C++.exe» y volver a abrir, funciona.
 
 ## 3. Reglas a verificar en fases posteriores (no exhaustivo)
 - Solo se entra a la partida desde el lobby (ADR-0005).

@@ -164,17 +164,19 @@ Las del laboratorio y las de equipo son de versiones anteriores del prototipo.
 
 ### Con el ejecutable (Windows)
 1. Descarga el `.rar` de la versión más reciente en [Releases](https://github.com/LuisAlbertoXicaliDiaz/SOMETHING-WAITS/releases) y descomprímelo entero.
-2. Abre el juego. Uno elige **Crear partida** y pasa su IP y el puerto (`7777`); los demás eligen **Unirse a una partida**.
+2. Abre el juego. Uno elige **Crear partida → Crear sala** y dice en voz alta o copia el **código de seis letras y números** de su cinta; los demás lo escriben o lo pegan en **Unirse a una partida**.
 
-La versión v0.2.1 es **anterior al mapa del bosque**. Hasta que se publique otra, para jugar con todo lo nuevo hay que compilarlo desde el proyecto.
+Las salas con código están desde la **v0.4.0**. En las anteriores se entra con la IP de quien crea la partida y el puerto 7777.
 
-Todos necesitan **la misma versión**. La conexión es directa por IP: funciona en la misma red. Por internet, quien crea la partida tiene que abrir el puerto 7777 UDP en su router.
+Todos necesitan **la misma versión** e internet. Funciona entre casas distintas sin tocar el router ni tener cuenta de Epic. Sin internet se puede jugar solo. Si las salas no arrancan, instala **Instalar si fallan las salas - Visual C++.exe**, que viene en la misma carpeta.
 
 ### Desde Unity
 1. Abre el proyecto y elige **SOMETHING WAITS → Abrir laboratorio (Lab_01)** o **Abrir bosque (Forest_01)**.
 2. Pulsa Play (con Multiplayer Play Mode para varios jugadores).
 
 Para generar un ejecutable en `Builds/Windows/`: **SOMETHING WAITS → Compilar juego para Windows**. Con las ayudas de desarrollo, en `Builds/Pruebas/`: **Compilar versión de pruebas (con F4)**.
+
+Las salas usan Epic Online Services y sus claves no están en el repositorio: hay que tener la carpeta `Assets/StreamingAssets/EOS`. Sin ella el juego abre, pero solo se puede jugar solo.
 
 ### Controles
 Se pueden cambiar en **Opciones → Controles**; estos son los de fábrica.

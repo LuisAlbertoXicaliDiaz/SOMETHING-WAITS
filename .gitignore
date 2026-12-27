@@ -74,3 +74,7 @@ ArtSource/Creatures/Hound/salida/
 
 # Fotogramas del casete: los rehace ArtSource/UI/Cinta/cinta.py
 ArtSource/UI/Cinta/salida/
+
+# Claves de Epic (salas con código): nunca en GitHub. El .exe sí las lleva.
+/[Aa]ssets/StreamingAssets/EOS/
+/[Aa]ssets/StreamingAssets/EOS.meta

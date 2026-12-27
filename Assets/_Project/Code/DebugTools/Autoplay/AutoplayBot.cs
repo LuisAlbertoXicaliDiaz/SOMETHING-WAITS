@@ -18,7 +18,9 @@ namespace SomethingWaits.DebugTools
     /// <summary>
     /// Jugador automático para probar partidas reales con varios procesos. Solo en compilaciones de desarrollo y solo
     /// si se pide por línea de comandos:
-    ///   SomethingWaits.exe -autoplay host|client -players N [-port 7777] [-shots carpeta] [-nocreature | -creaturedelay s] [-climb]
+    ///   SomethingWaits.exe -autoplay host|client -players N [-port 7777] [-shots carpeta] [-seconds s] [-nocreature | -creaturedelay s] [-climb]
+    /// Con -room archivo juegan por Epic y no en directo: el host deja ahí el código y los demás lo leen, tras probar antes uno que no existe.
+    /// En el mismo PC, a partir de la segunda copia hace falta además -otro.
     /// Se mueve, abre puertas e interactúa con las mismas solicitudes que un jugador humano: no toca el estado.
     /// Termina con código 0 si la misión se completa, 3 si todo el equipo es derribado y 1 si se agota el tiempo.
     /// Con -hands, antes de empezar todos recorren sus huecos y cada equipo anota qué ve en las manos de los demás.
@@ -35,7 +37,8 @@ namespace SomethingWaits.DebugTools
         private bool host;
         private int expectedPlayers = 2;
         private ushort port = SessionService.DefaultPort;
-        private string shots;
+        private string shots, room, lastRoom;
+        private bool triedWrong;
         private float timeLimit = 240f;
 
         private SessionService session;
@@ -80,6 +83,8 @@ namespace SomethingWaits.DebugTools
             if (int.TryParse(Value("-players"), out int n)) bot.expectedPlayers = n;
             if (ushort.TryParse(Value("-port"), out ushort p)) bot.port = p;
             bot.shots = Value("-shots");
+            bot.room = Value("-room");
+            if (float.TryParse(Value("-seconds"), out float seconds)) bot.timeLimit = seconds;
             bot.climb = args.Contains("-climb");
             bot.hands = args.Contains("-hands");
             bot.bait = args.Contains("-bait");
@@ -143,7 +148,7 @@ namespace SomethingWaits.DebugTools
             }
             if (Time.realtimeSinceStartup - startedAt > timeLimit)
             {
-                Log($"FALLO tiempo agotado en {LabMission.Instance?.Stage} en {(body != null ? body.transform.position : default)}");
+                Log($"FALLO tiempo agotado en {LabMission.Instance?.Stage} en {(body != null ? body.transform.position : default)}; vi moverse {string.Join(", ", othersMoved.Select(o => $"cliente {o.Key}: {o.Value:0} m"))}");
                 done = true;
                 quitAt = 0f;
                 Application.Quit(1);
@@ -164,8 +169,14 @@ namespace SomethingWaits.DebugTools
         {
             if (session == null) session = FindAnyObjectByType<SessionService>();
             if (session == null) return false;
+            if (room != null)
+            {
+                string now = $"{session.Rooms.State} {session.Rooms.Error}";
+                if (now != lastRoom) Log($"SALA {lastRoom = now} a los {Time.realtimeSinceStartup - startedAt:0.0} s");
+            }
             if (!session.Network.IsListening)
             {
+                if (room != null) { Room(); return false; }
                 if (Time.realtimeSinceStartup < nextJoin) return false;
                 nextJoin = Time.realtimeSinceStartup + 3f;
                 bool ok = host ? session.StartHost(port) : session.StartClient("127.0.0.1", port);
@@ -182,7 +193,18 @@ namespace SomethingWaits.DebugTools
             inventory = local.GetComponent<PlayerInventory>();
             number = local.GetComponent<PlayerIdentity>().PlayerNumber;
             Log($"conectado como jugador {number}");
+            if (room != null && host) System.IO.File.WriteAllText(room, session.Rooms.Code);
             return true;
+        }
+
+        /// <summary>El mismo camino que los botones «Crear sala» y «Entrar».</summary>
+        private void Room()
+        {
+            if (session.Rooms.IsBusy || Time.realtimeSinceStartup < nextJoin) return;
+            nextJoin = Time.realtimeSinceStartup + 3f;
+            if (host) { session.Rooms.Create(); return; }
+            if (!triedWrong) { triedWrong = true; session.Rooms.Join("ZZZZZZ"); return; }
+            if (System.IO.File.Exists(room)) session.Rooms.Join(System.IO.File.ReadAllText(room));
         }
 
         /// <summary>Tiempo común a todos los procesos, para comparar registros.</summary>
@@ -321,6 +343,9 @@ namespace SomethingWaits.DebugTools
                 case MissionStage.Briefing:
                     if (leader && connected >= expectedPlayers) UseTarget(mission.EntryConsole, new Vector3(2.5f, 0f, -25.7f));
                     else Idle();
+                    break;
+                case MissionStage.FindRedKeycard when room != null: // paseo por la entrada: la prueba es la conexión, no la misión
+                    if (MoveTo(new Vector3(baitFar ? 2.4f : -2.4f, 0f, -24f - number))) baitFar = !baitFar;
                     break;
                 case MissionStage.FindFuse when bait:
                     var hunter = CreatureAgent.All.Count > 0 ? CreatureAgent.All[0] : null;
