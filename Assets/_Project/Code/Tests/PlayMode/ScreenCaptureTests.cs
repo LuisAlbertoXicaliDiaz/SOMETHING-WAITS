@@ -744,7 +744,6 @@ namespace SomethingWaits.Tests.PlayMode
                 yield return new WaitForSeconds(3f);
                 yield return Shot("hud_paso_credenciales");
                 ((Unity.Netcode.NetworkVariable<int>)Field("generatorsRunning")).Value = 1;
-                ((Unity.Netcode.NetworkVariable<ushort>)Field("pendingFloorSummary")).Value = 1 | (1 << 4);
                 stage.Value = SomethingWaits.Missions.MissionStage.ActivateGenerators;
                 yield return new WaitForSeconds(4.2f);
                 yield return Shot("hud_paso_generadores");

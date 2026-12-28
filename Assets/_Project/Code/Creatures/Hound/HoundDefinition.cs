@@ -37,10 +37,16 @@ namespace SomethingWaits.Creatures.Hound
         public Vector2 LeapFrom = new(4f, 7f);
         [Tooltip("El ladrido avisa con este margen.")]
         [Min(0f)] public float BarkLead = 0.7f;
-        [Tooltip("Luz en la cara que lo hace desistir.")]
-        [Min(0f)] public float FaceLightSeconds = 0.5f;
+        [Tooltip("Luz seguida en la cara que lo hace desistir cuando ya ha saltado (s). Mientras ladra no cuenta.")]
+        public float[] DriveOffSeconds = { 1f, 1.5f, 2f, 2.5f };
+        [Tooltip("Si lo echan con la luz a mitad de un ataque, descansa solo esta parte.")]
+        [Range(0f, 1f)] public float DrivenOffRestFactor = 0.5f;
+        [Tooltip("Alumbrado con alguien a menos de esto, se planta y ataca en vez de irse.")]
+        [Min(0f)] public float StandGroundDistance = 9f;
+        [Tooltip("Lo que aguanta una luz sin ver a quién la lleva: se vuelve a mirar.")]
+        [Min(0f)] public float LightPatience = 0.6f;
         [Tooltip("Si lo echan con la luz de su rincón, no ataca durante esto.")]
-        [Min(0f)] public float LitRestSeconds = 8f;
+        [Min(0f)] public float RelocateRestSeconds = 3f;
         [Tooltip("Con este tiempo en un rincón, un ruido lo lleva a otro más cercano a él.")]
         [Min(0f)] public float RelocateSeconds = 25f;
 
@@ -64,6 +70,8 @@ namespace SomethingWaits.Creatures.Hound
 
         public float Rest(int difficulty) => RestSeconds[Mathf.Clamp(difficulty, 0, RestSeconds.Length - 1)];
         public float Chase(int difficulty) => ChaseSeconds[Mathf.Clamp(difficulty, 0, ChaseSeconds.Length - 1)];
+
+        public float DriveOff(int difficulty) => DriveOffSeconds[Mathf.Clamp(difficulty, 0, DriveOffSeconds.Length - 1)];
 
         /// <summary>De él solo se ven los ojos: ni latido ni luces que tiemblan.</summary>
         public override bool HidesWhileStalking => true;

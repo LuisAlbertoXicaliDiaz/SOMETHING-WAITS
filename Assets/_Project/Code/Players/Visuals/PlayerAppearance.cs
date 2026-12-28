@@ -138,6 +138,19 @@ namespace SomethingWaits.Players
             RequestLookRpc((byte)value);
         }
 
+        /// <summary>Jugador local: elige este personaje y queda listo con él. Va en un solo mensaje: si otro se adelanta, no queda listo con el que tenía.</summary>
+        public void RequestPick(PlayerLook value)
+        {
+            Chosen = value;
+            RequestPickRpc((byte)value);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void RequestPickRpc(byte value)
+        {
+            if (ServerTryTake((PlayerLook)value)) ServerSetReady(true);
+        }
+
         /// <summary>Jugador local: listo para bajar, o todavía no.</summary>
         public void RequestReady(bool value) => RequestReadyRpc(value);
 
@@ -150,16 +163,16 @@ namespace SomethingWaits.Players
             if (IsServer && TeamLobby.IsOpen) ready.Value = value;
         }
 
-        /// <summary>Solo host: se lo da si nadie más lo lleva. Al entrar siempre se atiende; después, solo con la sala abierta.</summary>
+        /// <summary>Solo host: se lo da si nadie más lo lleva. Al entrar siempre se atiende; después, solo con la sala abierta y sin estar listo.</summary>
         public bool ServerTryTake(PlayerLook value)
         {
             if (!IsServer || (asked && !TeamLobby.IsOpen)) return false;
             asked = true;
             int wanted = Mathf.Clamp((int)value, 0, Count - 1);
             if (wanted == look.Value) return true;
+            if (ready.Value) return false; // listo: antes tiene que soltar el que lleva
             if ((TakenByOthers() & (1 << wanted)) != 0) return false;
             look.Value = (byte)wanted;
-            ready.Value = false;
             return true;
         }
 

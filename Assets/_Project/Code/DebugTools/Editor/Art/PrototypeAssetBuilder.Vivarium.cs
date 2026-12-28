@@ -470,29 +470,42 @@ namespace SomethingWaits.DebugTools.Editor
             var root = Interactive("Dispensador_Pienso", position, 0f, out var audio);
             audio.minDistance = 9f;
             audio.maxDistance = 95f; // se oye en toda la planta
-            var m = new PropMesh();
-            // Cuerpo industrial con tolva superior, tubo de bajada, palanca lateral, comedero con pienso y piloto ámbar.
-            m.Solid(M.MetalRust, V(0f, 0.90f, 0f), V(0.85f, 1.80f, 0.72f), 0.03f);
-            m.Cylinder(M.MetalGrey, V(0f, 1.80f, 0f), V(0f, 2.55f, 0f), 0.38f, 16, 0.02f); // tolva superior
-            m.Cylinder(M.MetalDark, V(0f, 2.55f, 0f), V(0f, WallHeight, 0f), 0.14f, 12);   // conducto al techo
-            m.Box(M.Hazard, V(0f, 1.62f, -0.37f), V(0.76f, 0.16f, 0.02f), 0f);
-            m.Box(M.MetalYellow, V(0f, 1.34f, -0.37f), V(0.50f, 0.22f, 0.04f), 0.01f);
-            m.Box(M.GlowAmber, V(0f, 1.34f, -0.40f), V(0.14f, 0.14f, 0.02f), 0f);
-            m.Pipe(M.MetalRed, 0.025f, V(0.45f, 1.15f, -0.10f), V(0.62f, 1.15f, -0.10f), V(0.62f, 1.48f, -0.25f)); // palanca
-            m.Solid(M.MetalDark, V(0f, 0.22f, -0.52f), V(0.82f, 0.38f, 0.42f), 0.015f); // comedero inferior
-            m.Box(M.Cardboard, V(0f, 0.36f, -0.52f), V(0.72f, 0.10f, 0.32f), 0.02f);    // pienso dentro
-            // Dos bocinas y un rotativo ámbar encima: se ve de lejos para qué sirve.
-            foreach (float s in new[] { -1f, 1f })
+            // Modelo y caída del pienso, hechos en Blender: ArtSource/Props/Comedor/comedor.py.
+            var parts = BakedProps.Load("ArtSource/Props/Comedor/salida/Comedor.bin", labMeshes);
+            var skin = BakedProps.Skin("Comedor");
+            GameObject Part(string name, Material material, Vector3 at, bool shadows) =>
+                BakedProps.Put(name, root.transform, parts[name], material, at, Quaternion.identity, isStatic: false, shadows);
+            var body = Part("Cuerpo", skin, Vector3.zero, true);
+            Part("Mirilla", M.Glass, Vector3.zero, false);
+            Part("Luces", M.GlowAmber, Vector3.zero, false);
+            var lever = Part("Palanca", skin, V(0.47f, 1.075f, -0.29f), true);
+            var resting = Part("Pienso", skin, Vector3.zero, false);
+            var fallingKibble = new GameObject("Pienso_cayendo");
+            fallingKibble.transform.SetParent(root.transform, false);
+            var pile = fallingKibble.AddComponent<MeshFilter>();
+            var pileSkin = fallingKibble.AddComponent<MeshRenderer>();
+            pileSkin.sharedMaterial = skin;
+            pileSkin.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // De lejos las croquetas no se distinguen: no se dibujan.
+            var far = resting.AddComponent<LODGroup>();
+            far.SetLODs(new[] { new LOD(0.06f, new Renderer[] { resting.GetComponent<MeshRenderer>(), pileSkin }) });
+            far.localReferencePoint = V(0f, 1f, -0.4f);
+            far.size = 2f;
+            foreach (var (center, size) in new[] { (V(0f, 1.22f, 0.08f), V(0.92f, 2.43f, 0.72f)), (V(0f, 0.20f, -0.47f), V(1.00f, 0.40f, 0.64f)) })
             {
-                m.Cylinder(M.MetalDark, V(s * 0.40f, 1.78f, -0.22f), V(s * 0.40f, 2.00f, -0.22f), 0.022f, 10);
-                m.Lathe(M.MetalRed, V(s * 0.40f, 2.04f, -0.17f), Vector3.back, new[] { new Vector2(0f, 0f), new Vector2(0.045f, 0f), new Vector2(0.050f, 0.10f), new Vector2(0.075f, 0.20f), new Vector2(0.155f, 0.32f), new Vector2(0.160f, 0.325f), new Vector2(0.140f, 0.31f), new Vector2(0.060f, 0.20f), new Vector2(0f, 0.18f) }, 24, smooth: true);
+                var box = body.AddComponent<BoxCollider>();
+                box.center = center;
+                box.size = size;
             }
-            m.Box(M.MetalDark, V(0f, 1.755f, -0.45f), V(0.17f, 0.03f, 0.20f), 0.006f);
-            m.Cylinder(M.GlowAmber, V(0f, 1.77f, -0.47f), V(0f, 1.89f, -0.47f), 0.055f, 20, 0.012f);
-            m.Build("Malla_Dispensador", root.transform, labMeshes, isStatic: false);
+            var fall = root.AddComponent<KibbleFall>();
+            const string recording = "Assets/_Project/Data/World/ComederoCaida.bytes";
+            AssetDatabase.ImportAsset(recording);
+            SetRef(fall, "recording", AssetDatabase.LoadAssetAtPath<TextAsset>(recording));
+            SetRef(fall, "kibbles", pile);
+            SetRef(fall, "lever", lever.transform);
             var beacon = new GameObject("Rotativo").AddComponent<Light>();
             beacon.transform.SetParent(root.transform, false);
-            beacon.transform.localPosition = V(0f, 1.95f, -0.60f);
+            beacon.transform.localPosition = V(0f, 2.42f, -0.20f);
             beacon.transform.localRotation = Quaternion.Euler(12f, 180f, 0f);
             beacon.type = LightType.Spot;
             beacon.spotAngle = 88f;
@@ -512,6 +525,17 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(dispenser, "audioSource", audio);
             SetRef(dispenser, "settings", settings);
             SetRef(dispenser, "beacon", beacon);
+            SetRef(dispenser, "kibble", fall);
+        }
+
+        /// <summary>Tras rehacer el comedor en Blender: vuelve a montar el laboratorio con él.</summary>
+        [MenuItem("SOMETHING WAITS/Prototipo/Regenerar el comedor")]
+        public static void BuildFeederOnly()
+        {
+            LabMaterials.Build();
+            catalog = GetOrCreateCatalog();
+            BuildLabOnly();
+            WallResidentBuilder.Build();
         }
 
         /// <summary>Puerta de jaula real de barrotes metálicos (sin hoja maciza ni dintel luminoso).</summary>

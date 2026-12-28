@@ -34,12 +34,12 @@ Resultados y pruebas manuales en [`PHASE2_CREATURE.md`](PHASE2_CREATURE.md) §6 
 Con una persona:
 1. Los corrales del Bioterio, sin corriente y con ella: ¿está bastante oscuro el rincón y se ven los dos ojos a tiempo?
 2. Sin linterna, esperar delante de los ojos: ladra, salta y persigue unos segundos.
-3. Alumbrarlo mientras acecha: cierra los ojos y se va; se oyen las uñas.
+3. Alumbrarlo mientras acecha: a menos de 9 m gruñe, ladra y salta igual; de más lejos cierra los ojos y va a un rincón más cercano a ti. Persiguiendo, mantenerle la linterna en la cara 1,5 s (Normal) lo echa. ¿Se puede esquivar el salto apartándose?
 4. Acercarse a la celda: la primera vez gruñe y no ataca. Dentro no muerde nunca.
 5. Abrir el candado manteniendo pulsado, con teclado y con mando; coger la credencial y leer el diario.
 6. Oír ladrido, gruñido, rugido, aullido de cerca y de lejos, y el susto de la captura.
 7. FPS en los corrales con Dogdi delante (el pelo es recorte por transparencia).
-8. A oscuras se le ven los ojos **y la sonrisa** en rojo; al alumbrarlo o bajo una lámpara encendida, los dientes dejan de brillar.
+8. A oscuras se le ven los ojos **y la sonrisa** en rojo; al alumbrarlo o bajo una lámpara encendida, los dientes dejan de brillar. Se ve **una sola boca** a cualquier distancia, también al acercarse a unos 2 m.
 9. Dos personas a su vista: sigue detrás de aquella a la que le ladró, no cambia a mitad de la carrera.
 10. Quien lleva la llave de la celda cae o se desconecta: la llave queda en el suelo y otra persona puede cogerla.
 11. «Crear partida», laboratorio: sale The Hound con su foto y «Leer historia», pero no se puede marcar; en el bosque no sale. Con ratón y con mando.
@@ -80,6 +80,24 @@ Con el `.exe`, en el portátil i3 y con el cargador puesto. Antes, activar Opcio
 7. ¿Cuánto tarda la pantalla de carga de cada mapa?
 8. Sombras de la linterna sobre muebles y cuerpos, también en «Alto» en el PC: manchas, luz que atraviese una pared o sombras que falten.
 9. Con dos equipos: que en el del invitado se vea y vaya igual.
+
+## 2g. Comedor, misiones, acciones y mandos — pruebas manuales pendientes
+
+Automático: `HoldAndMenuTests`, `MissionModelTests` y `HudBlocksTests` (EditMode); `FeedKibbleTests` y `FeedSirenTests` (PlayMode); `GamepadScreenTests` (PlayMode **con ventana**: recorre todos los menús con mandos simulados de Xbox y DualSense y deja fotos en `BuildLogs/Captures`).
+
+Con una persona:
+1. Bioterio: tocar la sirena del comedor. Baja la palanca, cae el pienso y se amontona; el sonido es el de siempre. Quedarse escondido a ver comer: el montón baja. Tocarla otra vez cuando se rellene.
+2. Una partida entera leyendo solo la misión: ¿se entiende para qué es la tarjeta roja y qué toca después, sin que resulte demasiado fácil?
+3. Acercarse a la celda sin la llave: la misión cambia y el candado dice qué falta. Con la llave: mantener, soltar a medias y volver a empezar.
+4. En solitario, caer una vez: «Te estás levantando».
+5. Con el mando de verdad, **sin tocar ratón ni teclado**, uno de Xbox y otro de PlayStation (por cable y por Bluetooth): menú, crear partida, fichas, unirse con código, opciones (las cuatro pestañas), sala, nombre, pausa, caja fuerte, notas, cintas y pantalla final. Los iconos deben ser los de ese mando.
+6. Pasar del mando al ratón y al revés a mitad de un menú. Desconectar el mando en plena partida.
+7. Cada distribución de mando de Opciones: en los menús, aceptar y volver siguen en los mismos botones.
+
+Con dos personas o más:
+1. Uno toca la sirena: los demás ven caer el pienso y bajar la palanca a la vez.
+2. Reanimar a un compañero: quien reanima ve cuánto falta, el caído ve quién lo ayuda, y los segundos cuadran en los dos. Repetir con la Médica y con la jeringa. Apartarse a medias.
+3. Uno encuentra la celda y el otro está lejos: a los dos les cambia la misión.
 
 ## 3. Reglas a verificar en fases posteriores (no exhaustivo)
 - Solo se entra a la partida desde el lobby (ADR-0005).

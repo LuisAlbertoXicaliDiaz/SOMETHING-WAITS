@@ -573,6 +573,25 @@ namespace SomethingWaits.Tests.PlayMode
             }
         }
 
+        /// <summary>Las bombas de achique y su cuadro, dentro y fuera de la jaula.</summary>
+        [UnityTest]
+        public IEnumerator CapturePumps()
+        {
+            player.GetComponent<PlayerFlashlight>().ServerUse();
+            foreach (var (name, pos, yaw, pitch) in new[]
+            {
+                ("achique_cuadro", new Vector3(24.0f, -3.77f, 5.3f), 97f, 12f),
+                ("achique_bomba", new Vector3(24.6f, -3.95f, 8.9f), 88f, 5f),
+            })
+            {
+                yield return TeleportLocal(pos);
+                player.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                yield return new WaitForSeconds(1f);
+                view.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+                Save(name);
+            }
+        }
+
         /// <summary>Los conductos largos de la planta alta: bocas, interior y el tramo que cuelga sobre el Muelle.</summary>
         [UnityTest]
         public IEnumerator CaptureUpperDucts()

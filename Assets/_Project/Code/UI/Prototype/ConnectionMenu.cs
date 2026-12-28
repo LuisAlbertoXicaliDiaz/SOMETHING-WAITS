@@ -46,7 +46,8 @@ namespace SomethingWaits.UI
         // Caché simple para no regenerar textos ni buscar componentes en cada fotograma.
         private MissionStage cachedObjectiveStage = (MissionStage)255;
         private int cachedObjectiveInside = -1, cachedObjectiveTotal = -1, cachedSystemsMask = -1, cachedSpecimensWaiting = -1;
-        private int cachedGeneratorsRunning = -1, cachedGeneratorsRequired = -1, cachedCredentialsMask = -1;
+        private int cachedGeneratorsRunning = -1, cachedGeneratorsRequired = -1, cachedCredentialsMask = -1, cachedFuses = -1;
+        private CellClue cachedCell;
         private string cachedObjectiveText = string.Empty;
 
         private NetworkObject cachedLocal;
@@ -217,6 +218,7 @@ namespace SomethingWaits.UI
         private void Update()
         {
             ControlInput.Observe();
+            if (Cursor.lockState != CursorLockMode.Locked && Cursor.visible == ControlInput.IsGamepad) Cursor.visible = !ControlInput.IsGamepad; // con el mando, el puntero estorba
             PageTurn.Tick(Time.unscaledDeltaTime);
             // Un instante de margen: quien entra directo a una partida no llega a cargarla. Crear partida tiene su propia pantalla.
             bool menu = !IsConnected && pendingHost == Pending.None && !LoadingScreen.IsTravelling && Time.timeSinceLevelLoad > 0.1f && !Application.isBatchMode;
@@ -796,6 +798,9 @@ namespace SomethingWaits.UI
             if (stage == MissionStage.ActivateGenerators && mission.HuntsSpecimens)
                 for (int i = 0; i < mission.GeneratorCandidates.Length && i < 31; i++) // el objetivo dice cuáles faltan
                     if (mission.GeneratorCandidates[i] != null && mission.GeneratorCandidates[i].IsPowered) mask |= 1 << i;
+            int fuses = mission.Generator != null ? mission.Generator.FusesPlaced : 0;
+            // Alguien ha dado con la celda, o su llave: es noticia para todos.
+            if (stage == MissionStage.FindCredentials && stage == cachedObjectiveStage && mission.Cell != cachedCell) { stageChangedAt = Time.unscaledTime; stepCompletedNotice = false; }
             if (stage == cachedObjectiveStage &&
                 mission.PlayersInside == cachedObjectiveInside &&
                 mission.PlayersTotal == cachedObjectiveTotal &&
@@ -803,7 +808,8 @@ namespace SomethingWaits.UI
                 waiting == cachedSpecimensWaiting &&
                 mission.GeneratorsRunning == cachedGeneratorsRunning &&
                 mission.GeneratorsRequired == cachedGeneratorsRequired &&
-                mission.CredentialsMask == cachedCredentialsMask)
+                mission.CredentialsMask == cachedCredentialsMask &&
+                mission.Cell == cachedCell && fuses == cachedFuses)
                 return cachedObjectiveText;
 
             cachedObjectiveStage = stage;
@@ -814,6 +820,8 @@ namespace SomethingWaits.UI
             cachedGeneratorsRunning = mission.GeneratorsRunning;
             cachedGeneratorsRequired = mission.GeneratorsRequired;
             cachedCredentialsMask = mission.CredentialsMask;
+            cachedCell = mission.Cell;
+            cachedFuses = fuses;
             cachedObjectiveText = mission.Objective;
             return cachedObjectiveText;
         }
@@ -869,11 +877,14 @@ namespace SomethingWaits.UI
             float cx = Screen.width * 0.5f, cy = Screen.height * 0.5f;
             string action = interactor != null ? interactor.Prompt : null;
             bool hasTarget = !string.IsNullOrEmpty(action);
+            HoldHud.Draw(cachedLocal, interactor, messageIsInfo ? 0f : Mathf.Clamp01(rejectionUntil - Time.unscaledTime));
+
+            bool own = HoldHud.Bottom > 0f || hasTarget && HoldHud.Covers(interactor.Target);
 
             // Punto mínimo de mira, sin cajas ni adornos intrusivos.
             Crosshair.Draw(cx, cy, GraphicsPreferences.Crosshair, hasTarget);
 
-            if (hasTarget)
+            if (hasTarget && !own)
             {
                 // Sin caja dura: solo una franja difuminada muy sutil detrás del icono nítido + texto.
                 var style = HudSkin.Label(16f, HudSkin.Text, TextAnchor.MiddleLeft, HudSkin.Weight.Medium);
@@ -890,17 +901,17 @@ namespace SomethingWaits.UI
                 HudSkin.Shadowed(new Rect(ix + iconS + spacing, strip.y, textW + 4f, strip.height), action, style);
             }
 
-            DrawRejectionOnly();
+            if (!own || interactor == null || interactor.Target is not CellPadlock) DrawRejectionOnly(HoldHud.Bottom); // el candado ya dice qué le falta
         }
 
-        private void DrawRejectionOnly()
+        private void DrawRejectionOnly(float under = 0f)
         {
             if (string.IsNullOrEmpty(rejection) || Time.unscaledTime >= rejectionUntil) return;
             float a = Mathf.Clamp01((rejectionUntil - Time.unscaledTime) / 0.45f);
             var c = messageIsInfo ? HudSkin.Accent : HudSkin.Danger;
             c.a = a;
             float cy = Screen.height * 0.5f;
-            HudSkin.Shadowed(new Rect(0, cy + HudSkin.S(80f), Screen.width, HudSkin.S(26f)), rejection, HudSkin.Label(16f, c, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
+            HudSkin.Shadowed(new Rect(0, under > 0f ? under + HudSkin.S(6f) : cy + HudSkin.S(80f), Screen.width, HudSkin.S(26f)), rejection, HudSkin.Label(16f, c, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
         }
 
         private void DrawDebug(PlayerMotor motor)

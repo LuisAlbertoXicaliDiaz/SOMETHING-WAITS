@@ -57,6 +57,7 @@ namespace SomethingWaits.Players
             if (IsSpawned && !vitals.IsDowned) cloth.PlayOneShot(ProceduralSounds.Gasp, 0.8f);
         }
 
+        public PlayerVitals Vitals => vitals;
         public override bool IsAvailable => vitals.Life == LifeState.Downed;
 
         public override string GetPrompt() => vitals.IsBeingRevived ? "Reanimando... no te muevas" : $"Reanimar a {identity.DisplayName} ({vitals.BleedLeft:0} s)";

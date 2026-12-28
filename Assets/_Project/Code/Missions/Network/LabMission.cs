@@ -49,7 +49,8 @@ namespace SomethingWaits.Missions
         private readonly NetworkVariable<byte> credentialsMask = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         /// <summary>Zonas (<see cref="SpecimenHunt.Areas"/>) cuya muestra ya tiene el equipo.</summary>
         private readonly NetworkVariable<byte> specimenMask = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
-        private readonly NetworkVariable<ushort> pendingFloorSummary = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        /// <summary>Lo que se sabe de la celda: la vio cualquiera, lo saben todos.</summary>
+        private readonly NetworkVariable<CellClue> cell = new(CellClue.None, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         /// <summary>El equipo sigue en la sala previa, repartiéndose los personajes.</summary>
         private readonly NetworkVariable<bool> gathering = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -100,6 +101,7 @@ namespace SomethingWaits.Missions
         public int GeneratorsRequired => generatorsRequired.Value;
         public bool LayoutValid => layoutValid.Value;
         public byte CredentialsMask => credentialsMask.Value;
+        public CellClue Cell => cell.Value;
         public bool HuntsSpecimens => specimens != null && specimens.Length > 0;
         public NetworkSpecimen[] Specimens => specimens;
         public byte SpecimenMask => specimenMask.Value;
@@ -116,33 +118,15 @@ namespace SomethingWaits.Missions
             MissionStage.CollectSpecimens => SignalFound
                 ? SpecimenHunt.DescribeExact(specimenMask.Value, specimens.Where(s => s != null && s.IsWaiting).OrderBy(s => s.Area).Select(s => s.Place))
                 : SpecimenHunt.Describe(specimenMask.Value),
-            MissionStage.FindCredentials => MissionModel.DescribeCredentials(credentialsMask.Value, MatchMaps.InForest),
+            MissionStage.FindCredentials => MissionModel.DescribeCredentials(credentialsMask.Value, cell.Value),
             MissionStage.ActivateGenerators when HuntsSpecimens => MissionModel.DescribeOutdoorGenerators(generatorsRunning.Value, generatorsRequired.Value,
                 generatorCandidates.Where(g => g != null && g.IsCandidateActive && !g.IsPowered).Select(g => g.ZoneName).ToArray()),
-            MissionStage.ActivateGenerators => DescribeActiveGenerators(generatorsRunning.Value, generatorsRequired.Value, pendingFloorSummary.Value),
+            MissionStage.ActivateGenerators => MissionModel.DescribeGenerators(generatorsRunning.Value, generatorsRequired.Value),
             MissionStage.FindFuse or MissionStage.DeliverFuse when generator != null && generator.FusesRequired > 1 =>
-                $"Encuentra y coloca los fusibles en el panel central ({generator.FusesPlaced}/{generator.FusesRequired}) · uno está en la zona final y otro en un cuadro eléctrico",
+                MissionModel.DescribeFuses(generator.FusesPlaced, generator.FusesRequired),
             MissionStage.ScanSample when scanner != null && scanner.IsAnalyzing => "Espera a que termine el análisis",
             _ => MissionModel.Describe(stage.Value, playersInside.Value, playersTotal.Value),
         };
-
-        private static string DescribeActiveGenerators(int running, int required, ushort floorPacked)
-        {
-            string baseText = MissionModel.DescribeGenerators(running, required);
-            int pb = floorPacked & 0x0F;
-            int p1 = (floorPacked >> 4) & 0x0F;
-            int s1 = (floorPacked >> 8) & 0x0F;
-            if (pb == 0 && p1 == 0 && s1 == 0) return baseText;
-            var parts = new List<string>(3);
-            if (s1 > 0) parts.Add($"{s1} en Sótano");
-            if (pb > 0) parts.Add($"{pb} en Planta Baja");
-            if (p1 > 0) parts.Add($"{p1} en Planta Alta");
-            if (parts.Count == 1)
-                return s1 > 0 ? $"{baseText} ({s1} en Sótano · testigo ámbar)"
-                    : pb > 0 ? $"{baseText} ({pb} en Planta Baja · testigo ámbar)"
-                    : $"{baseText} ({p1} en Planta Alta · testigo ámbar)";
-            return $"{baseText} ({string.Join(", ", parts)} · testigo ámbar)";
-        }
 
         public NetworkConsole[] Systems => systems;
         public NetworkGenerator[] GeneratorCandidates => generatorCandidates;
@@ -171,6 +155,7 @@ namespace SomethingWaits.Missions
             if (!IsServer) return;
 
             InitializeServerLayout();
+            FindCell();
             entryConsole.ServerActivated += OnStarted;
             extractionConsole.ServerActivated += OnExtractionRequested;
         }
@@ -475,7 +460,7 @@ namespace SomethingWaits.Missions
             if (!IsSpawned || !IsServer || MissionModel.IsOver(stage.Value)) return;
 
             int present = 0, living = 0, inside = 0, standing = 0;
-            bool fuse = false;
+            bool fuse = false, cellKey = false, nearCell = false;
             foreach (var client in NetworkManager.ConnectedClientsList)
             {
                 if (client.PlayerObject == null) continue;
@@ -493,7 +478,9 @@ namespace SomethingWaits.Missions
                     if ((roles & MissionItemRole.BlackKeycard) != 0) blackKeycardAcquired = true;
                     if ((roles & MissionItemRole.Credential) != 0) credentialAcquired = true;
                     if ((roles & MissionItemRole.Fuse) != 0) fuse = true;
+                    if ((roles & MissionItemRole.CellKey) != 0) cellKey = true;
                 }
+                if (stage.Value == MissionStage.FindCredentials) nearCell |= SeesCell(client.PlayerObject.transform.position);
             }
             Set(playersTotal, living);
             Set(playersInside, inside);
@@ -523,10 +510,10 @@ namespace SomethingWaits.Missions
                     fusePropagatedToGenerators = true;
                     PropagateFuseToActiveGenerators();
                 }
-                runningCount = CountRunningActiveGenerators(out int pendingPb, out int pendingP1, out int pendingBasement);
+                var clue = guarded != null ? Clue(cell.Value, nearCell, cellKey, guarded.IsOpen) : CellClue.None;
+                if (cell.Value != clue) cell.Value = clue;
+                runningCount = CountRunningActiveGenerators(out _, out _, out _);
                 Set(generatorsRunning, runningCount);
-                ushort packedFloors = (ushort)((Mathf.Clamp(pendingPb, 0, 15)) | (Mathf.Clamp(pendingP1, 0, 15) << 4) | (Mathf.Clamp(pendingBasement, 0, 15) << 8));
-                if (pendingFloorSummary.Value != packedFloors) pendingFloorSummary.Value = packedFloors;
                 if (fuseInstalled && generatorsRequired.Value > 0 && runningCount >= generatorsRequired.Value && generator != null && !generator.IsPowered)
                     generator.ServerForcePowered();
             }
@@ -594,6 +581,28 @@ namespace SomethingWaits.Missions
         }
 
         /// <summary>Cierra con todos dentro; si alguien sale mientras se cierran las puertas, las vuelve a abrir.</summary>
+        private const float CellSight = 4.5f;
+        private IGuardedCell guarded;
+
+        private void FindCell()
+        {
+            foreach (var behaviour in FindObjectsByType<NetworkInteractable>(FindObjectsInactive.Exclude))
+                if (behaviour is IGuardedCell found) { guarded = found; return; }
+        }
+
+        /// <summary>Está delante del candado, sin una pared por medio.</summary>
+        private bool SeesCell(Vector3 feet)
+        {
+            if (guarded is not Component padlock || cell.Value != CellClue.None) return false;
+            Vector3 eyes = feet + Vector3.up * 1.6f, at = padlock.transform.position;
+            float far = Vector3.Distance(eyes, at);
+            return far <= CellSight && (!Physics.Linecast(eyes, at, out var hit, ~0, QueryTriggerInteraction.Ignore) || far - hit.distance < 0.7f || hit.collider.GetComponentInParent<IVitals>() != null);
+        }
+
+        /// <summary>Una vez encontrada no se olvida; la llave puede volver al suelo.</summary>
+        internal static CellClue Clue(CellClue known, bool near, bool key, bool open) =>
+            open ? CellClue.Open : known == CellClue.None && !near ? CellClue.None : key ? CellClue.KeyInHand : CellClue.Found;
+
         private void UpdateElevator(bool everyoneInside)
         {
             if (elevator.State == ElevatorState.Open)

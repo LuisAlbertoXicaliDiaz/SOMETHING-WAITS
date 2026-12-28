@@ -109,3 +109,44 @@ namespace SomethingWaits.Tests.PlayMode
     public sealed class FeedSirenGuestTests : FeedSirenTests { protected override string CreatureId => "huesped"; }
     public sealed class FeedSirenClimberTests : FeedSirenTests { protected override string CreatureId => "trepador"; }
 }
+
+namespace SomethingWaits.Tests.PlayMode
+{
+    /// <summary>El pienso que se ve caer en la bandeja al tocar la sirena (usuario, 2026-12-27).</summary>
+    public sealed class FeedKibbleTests : HostSceneFixture
+    {
+        protected override string SceneToLoad => LabCaptureTests.LabScene;
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheFoodFallsIntoTheTroughAndIsEaten()
+        {
+            yield return WaitGrounded();
+            var siren = Find<FeedDispenser>("Dispensador_Pienso");
+            var food = siren.Kibble;
+            Vector3 at = siren.transform.position, eye = at + new Vector3(1.0f, 1.65f, -2.3f), look = at + new Vector3(0f, 1.0f, -0.3f);
+            Assert.Greater(food.Count, 300);
+            Assert.Zero(food.Shown, "Antes de tocarla no ha caído nada");
+            yield return TeleportLocal(at + new Vector3(-1.2f, 0.05f, -1.9f));
+            yield return new WaitForSeconds(0.6f);
+            PropPhoto.Take(eye, look, "comedor_0_espera", 6f);
+            Assert.AreEqual(InteractionResult.Ok, siren.ServerTryInteract(LocalClientId));
+            yield return new WaitForSeconds(0.35f);
+            Assert.IsTrue(food.IsFalling);
+            PropPhoto.Take(eye, look, "comedor_1_palanca", 6f);
+            yield return new WaitForSeconds(1.6f);
+            PropPhoto.Take(at + new Vector3(0.75f, 1.25f, -1.35f), at + new Vector3(0f, 0.6f, -0.45f), "comedor_2_cae", 4f);
+            PropPhoto.Take(eye, look, "comedor_3_cae_lejos", 6f);
+            yield return new WaitForSeconds(food.Seconds);
+            Assert.IsFalse(food.IsFalling);
+            Assert.AreEqual(food.Count, food.Shown, "Han caído todas");
+            PropPhoto.Take(at + new Vector3(0.6f, 1.35f, -1.35f), at + new Vector3(0f, 0.3f, -0.47f), "comedor_4_lleno", 4f);
+
+            // Siguiente ración: nunca hay más croquetas que las de una.
+            for (int i = 0; i < 60; i++) { food.Eat(2f); yield return null; }
+            Assert.Less(food.Shown, food.Count, "Al comer, baja");
+            food.Serve();
+            yield return new WaitForSeconds(food.Seconds + 0.3f);
+            Assert.AreEqual(food.Count, food.Shown);
+        }
+    }
+}

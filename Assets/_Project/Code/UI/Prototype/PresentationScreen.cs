@@ -103,8 +103,8 @@ namespace SomethingWaits.UI
         {
             if (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame) return true;
             if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) return true;
-            if (Gamepad.current == null) return false;
-            foreach (var control in Gamepad.current.allControls)
+            foreach (var pad in Gamepad.all)
+            foreach (var control in pad.allControls)
                 if (control is ButtonControl { synthetic: false } button && button.wasPressedThisFrame) return true;
             return false;
         }

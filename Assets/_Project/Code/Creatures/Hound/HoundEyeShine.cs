@@ -22,9 +22,12 @@ namespace SomethingWaits.Creatures.Hound
         [SerializeField] private Transform jaw;
 
         /// <summary>La sonrisa, por metro de distancia: ancho y cuánto cae por debajo de los ojos. De cerca se ven sus dientes de verdad.</summary>
-        private const float GrinWide = 0.14f, GrinBelow = 0.040f, GrinGlow = 0.5f, GrinGoneAt = 1.6f, GrinFullAt = 3.5f;
+        private const float GrinWide = 0.14f, GrinBelow = 0.040f, GrinGlow = 0.5f, SwapAt = 2.2f, SwapOver = 0.35f;
 
         private MaterialPropertyBlock block;
+
+        /// <summary>Cuánto se ve cada sonrisa a esta distancia. Nunca las dos a la vez: se verían dos bocas.</summary>
+        public static (float teeth, float drawn) Smiles(float away) => (Mathf.InverseLerp(SwapAt, SwapAt - SwapOver, away), Mathf.InverseLerp(SwapAt, SwapAt + SwapOver, away));
 
         /// <summary>
         /// El bloque va puesto desde el principio: así el dibujado por GPU (GPU Resident Drawer) no se queda con los halos.
@@ -64,7 +67,9 @@ namespace SomethingWaits.Creatures.Hound
 
             Vector3 way = from - middle;
             float away = way.magnitude, front = Mathf.InverseLerp(0.2f, 0.6f, Vector3.Dot(way / Mathf.Max(away, 0.01f), animator.Head.forward));
-            block.SetColor(BaseColor, glow * (GrinGlow * animator.SmileGlow * animator.EyeOpenness * front * Mathf.InverseLerp(GrinGoneAt, GrinFullAt, away)));
+            var (teeth, drawn) = Smiles(away);
+            animator.GlowTeeth(teeth);
+            block.SetColor(BaseColor, glow * (GrinGlow * animator.SmileGlow * animator.EyeOpenness * front * drawn));
             grin.SetPropertyBlock(block);
             // Al ladrar se le abre: el dibujo se estira con la mandíbula.
             float open = 1f + Quaternion.Angle(Quaternion.identity, jaw.localRotation) / 45f, wide = away * GrinWide, tall = wide * 0.5f * open;

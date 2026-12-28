@@ -99,12 +99,11 @@ namespace SomethingWaits.World
 
         private void OnDrainingChanged(bool previous, bool current)
         {
-            if (current) PlaySound(ProceduralSounds.Hatch, Volume);
             UpdatePumpLoop(current, fromStart: true);
         }
 
         /// <summary>
-        /// La máquina: arranque, marcha sin corte y parada (Tools/audio/make_pump_sounds.py). Se oye desde toda la planta y por la escalera.
+        /// La válvula que se abre y el agua entrando, la bomba en marcha sin corte y la parada (Tools/audio/make_water_elevator_sounds.py). Se oye desde toda la planta y por la escalera.
         /// Quien entra con la bomba ya en marcha oye directamente la marcha.
         /// </summary>
         private void UpdatePumpLoop(bool running, bool fromStart = false)

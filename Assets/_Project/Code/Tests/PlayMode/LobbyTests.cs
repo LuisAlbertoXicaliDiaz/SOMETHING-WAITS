@@ -57,8 +57,10 @@ namespace SomethingWaits.Tests.PlayMode
             other.ServerSetReady(true);
             Assert.IsTrue(other.Ready);
             var free = Enumerable.Range(0, PlayerAppearance.Count).Select(i => (PlayerLook)i).First(l => PlayerAppearance.All.All(p => p.Look != l));
-            Assert.IsTrue(other.ServerTryTake(free));
-            Assert.IsFalse(other.Ready, "Cambiar de personaje quita el listo");
+            Assert.IsFalse(host.Ready, "El host tampoco empieza listo");
+            Assert.IsFalse(other.ServerTryTake(free), "Listo, no se cambia de personaje");
+            other.ServerSetReady(false);
+            Assert.IsTrue(other.ServerTryTake(free), "Al soltarlo, sí");
 
             var named = other.GetComponent<PlayerIdentity>();
             Assert.IsTrue(named.ServerSetName("  Luis  "));

@@ -36,7 +36,6 @@ namespace SomethingWaits.Inventory
         public NetworkDoor Door => door;
         public ItemDefinition Key => key;
         public override bool IsAvailable => !open.Value;
-        public string HoldTitle => "ABRIENDO EL CANDADO";
         public float HoldProgressOf(ulong clientId) => holder.Value == clientId ? progress.Value : 0f;
 
         protected override void Awake()
@@ -53,10 +52,16 @@ namespace SomethingWaits.Inventory
 
         public override void OnNetworkDespawn() => open.OnValueChanged -= OnOpened;
 
-        public override string GetPrompt()
+        public override string GetPrompt() => LocalHasKey ? "Mantén para abrir el candado" : NeedsKey;
+
+        /// <summary>El jugador de este equipo lleva la llave.</summary>
+        public bool LocalHasKey
         {
-            var me = IsSpawned && NetworkManager.LocalClient != null ? NetworkManager.LocalClient.PlayerObject : null;
-            return me != null && me.TryGetComponent(out PlayerInventory inventory) && Carries(inventory) ? "Mantén para abrir el candado" : NeedsKey;
+            get
+            {
+                var me = IsSpawned && NetworkManager.LocalClient != null ? NetworkManager.LocalClient.PlayerObject : null;
+                return me != null && me.TryGetComponent(out PlayerInventory inventory) && Carries(inventory);
+            }
         }
 
         /// <summary>También en el cliente: lo mira en sus huecos replicados.</summary>

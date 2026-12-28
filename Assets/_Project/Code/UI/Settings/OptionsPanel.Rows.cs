@@ -84,7 +84,7 @@ namespace SomethingWaits.UI
                 var r = new Rect(x, y, w, Mathf.Round(HudSkin.TS(height)));
                 y += r.height;
                 id = controlIndex++;
-                bool over = !locked && r.Contains(Event.current.mousePosition);
+                bool over = !locked && HudSkin.Hovers(r);
                 // El ratón elige la fila al moverse por encima: nunca hay dos marcadas a la vez.
                 if (over && (Event.current.type == EventType.MouseDown || (mouseMoved && GUIUtility.hotControl == 0))) focusIndex = id;
                 focused = id == focusIndex;
@@ -190,7 +190,7 @@ namespace SomethingWaits.UI
 
             private static bool Arrow(Rect r, string text, bool enabled, float alpha)
             {
-                bool over = enabled && r.Contains(Event.current.mousePosition);
+                bool over = enabled && HudSkin.Hovers(r);
                 if (over) HudSkin.GlowRect(r, Fade(HudSkin.Accent, 0.30f * alpha));
                 HudSkin.Shadowed(r, text, HudSkin.Label(22f, Fade(over ? HudSkin.Accent : HudSkin.TextDim, (enabled ? 1f : 0.22f) * alpha), TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
                 return enabled && GUI.Button(r, GUIContent.none, GUIStyle.none);

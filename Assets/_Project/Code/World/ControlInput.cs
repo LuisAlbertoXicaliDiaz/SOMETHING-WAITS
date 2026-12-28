@@ -56,7 +56,7 @@ namespace SomethingWaits.World
         public static DeviceKind Classify(InputDevice device) => device is DualShockGamepad ? DeviceKind.PlayStation : device is Gamepad || device is Joystick ? DeviceKind.Xbox : DeviceKind.KeyboardMouse;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset() { found.Clear(); foundIn = null; lastDevice = DeviceKind.KeyboardMouse; lastDeviceId = -1; gameplayBlockedThroughFrame = -1; gameplayMenuOpen = false; releaseGate.Reset(); }
+        private static void Reset() { found.Clear(); foundIn = null; lastDevice = DeviceKind.KeyboardMouse; lastDeviceId = -1; gameplayBlockedThroughFrame = -1; gameplayMenuOpen = false; mouseDrift = Vector2.zero; releaseGate.Reset(); }
         public static void BlockGameplayThisFrame()
         {
             gameplayBlockedThroughFrame = Time.frameCount;
@@ -86,33 +86,52 @@ namespace SomethingWaits.World
             {
                 var keyboard = Keyboard.current;
                 if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame)) return true;
-                return Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame;
+                foreach (var pad in Gamepad.all) if (pad.buttonEast.wasPressedThisFrame) return true;
+                return false;
             }
         }
         public static bool PausePressed => Pressed("Pause");
+        /// <summary>El stick derecho de cualquier mando, para desplazar textos y listas en los menús.</summary>
+        public static float ScrollStick
+        {
+            get
+            {
+                float most = 0f;
+                foreach (var pad in Gamepad.all)
+                {
+                    float y = pad.rightStick.ReadValue().y;
+                    if (Mathf.Abs(y) > Mathf.Abs(most)) most = y;
+                }
+                return Mathf.Abs(most) > 0.25f ? most : 0f;
+            }
+        }
+
+        /// <summary>Lo que se ha movido el ratón hace un momento: un golpe en la mesa va y vuelve, y no cuenta como usarlo.</summary>
+        private static Vector2 mouseDrift;
+        private const float MouseTaken = 8f;
 
         public static void Observe()
         {
             var mouse = Mouse.current;
-            if (mouse != null && (mouse.delta.ReadValue().sqrMagnitude >= 4f || mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame || Mathf.Abs(mouse.scroll.ReadValue().y) > 0.1f)) RecordLastAsKeyboardMouse(mouse);
+            if (mouse != null) mouseDrift = mouseDrift * Mathf.Exp(-6f * Time.unscaledDeltaTime) + mouse.delta.ReadValue();
+            if (mouse != null && (mouseDrift.sqrMagnitude >= MouseTaken * MouseTaken || mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame || Mathf.Abs(mouse.scroll.ReadValue().y) > 0.1f)) RecordLastAsKeyboardMouse(mouse);
             var keyboard = Keyboard.current;
             if (keyboard != null && keyboard.anyKey.wasPressedThisFrame) RecordLastAsKeyboardMouse(keyboard);
-            var gamepad = Gamepad.current;
-            if (gamepad == null)
-            {
-                var joystick = Joystick.current;
-                if (joystick != null && joystick.stick.ReadValue().sqrMagnitude > 0.09f) RecordLastUsedDevice(joystick);
-                return;
-            }
-            if (gamepad.leftStick.ReadValue().sqrMagnitude > 0.09f || gamepad.rightStick.ReadValue().sqrMagnitude > 0.09f ||
-                gamepad.dpad.ReadValue().sqrMagnitude > 0.09f || gamepad.buttonSouth.wasPressedThisFrame ||
-                gamepad.buttonEast.wasPressedThisFrame || gamepad.buttonWest.wasPressedThisFrame ||
-                gamepad.buttonNorth.wasPressedThisFrame || gamepad.startButton.wasPressedThisFrame ||
-                gamepad.leftShoulder.wasPressedThisFrame || gamepad.rightShoulder.wasPressedThisFrame ||
-                gamepad.leftTrigger.wasPressedThisFrame || gamepad.rightTrigger.wasPressedThisFrame ||
-                gamepad.leftStickButton.wasPressedThisFrame || gamepad.rightStickButton.wasPressedThisFrame)
-                RecordLastUsedDevice(gamepad);
+            // Todos, no solo el «actual»: un mando con giroscopio habla sin parar y tapaba al que de verdad se usa.
+            // Si Windows ve el mismo mando dos veces (PlayStation con un programa que lo hace pasar por Xbox), manda el de PlayStation.
+            Gamepad used = null;
+            foreach (var pad in Gamepad.all)
+                if (InUse(pad) && (used == null || Classify(pad) == DeviceKind.PlayStation)) used = pad;
+            if (used != null) { mouseDrift = Vector2.zero; RecordLastUsedDevice(used); return; }
+            var joystick = Joystick.current;
+            if (Gamepad.all.Count == 0 && joystick != null && joystick.stick.ReadValue().sqrMagnitude > 0.09f) RecordLastUsedDevice(joystick);
         }
+
+        private static bool InUse(Gamepad pad) =>
+            pad.leftStick.ReadValue().sqrMagnitude > 0.16f || pad.rightStick.ReadValue().sqrMagnitude > 0.16f || pad.dpad.ReadValue().sqrMagnitude > 0.09f
+            || pad.buttonSouth.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame || pad.buttonNorth.wasPressedThisFrame
+            || pad.startButton.wasPressedThisFrame || pad.selectButton.wasPressedThisFrame || pad.leftShoulder.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame
+            || pad.leftTrigger.wasPressedThisFrame || pad.rightTrigger.wasPressedThisFrame || pad.leftStickButton.wasPressedThisFrame || pad.rightStickButton.wasPressedThisFrame;
 
         private static void RecordLastAsKeyboardMouse(InputDevice device)
         {

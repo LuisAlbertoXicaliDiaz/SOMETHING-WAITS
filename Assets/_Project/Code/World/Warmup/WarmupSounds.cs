@@ -10,7 +10,7 @@ namespace SomethingWaits.World
     {
         // «nombre*N» son nombre_1 … nombre_N. Sin «sello_golpe»: es del menú.
         private const string Common =
-            "achique_arranque achique_marcha achique_parada ambiente_fondo ambiente_tension aturdido_quejido*2 aturdido_respiracion barrera_timbre " +
+            "achique_arranque achique_marcha achique_parada ambiente_fondo ambiente_tension ascensor_campana ascensor_llega ascensor_puertas ascensor_sube aturdido_quejido*2 aturdido_respiracion barrera_timbre " +
             "bosque_hoguera bosque_hoguera_plano bosque_lluvia bosque_paso*6 bosque_rama*3 bosque_viento " +
             "cabrio_aviso cabrio_aviso_grabado cabrio_balido cabrio_balido*8 cabrio_captura_golpe cabrio_captura_grito cabrio_embestida*2 cabrio_golpe_puerta cabrio_resoplido*2 " +
             "camioneta_derrape camioneta_golpe camioneta_huida camioneta_intento camioneta_marcha camioneta_ralenti " +

@@ -5,8 +5,9 @@ using UnityEngine;
 namespace SomethingWaits.UI
 {
     /// <summary>
-    /// El objetivo, arriba a la izquierda: emblema del paso con las marcas de lo que lleváis de misión, qué hacer ahora
-    /// y, si hay que reunir varias cosas, cuáles tenéis ya. Al cambiar de paso, un aviso en el centro.
+    /// La misión, arriba a la izquierda: en cuál de las tres vais, el emblema del paso con las marcas de lo que lleváis, qué hay que
+    /// conseguir y por qué, y si son varias cosas, cuáles tenéis ya. Nunca dice dónde está nada (usuario, 2026-12-27).
+    /// Al cambiar de paso, un aviso en el centro.
     /// </summary>
     internal static class ObjectiveHud
     {
@@ -23,8 +24,8 @@ namespace SomethingWaits.UI
 
         private static readonly MissionStage[] Hunt = { MissionStage.CollectSpecimens, MissionStage.ActivateGenerators, MissionStage.ActivateExtraction, MissionStage.WaitForElevator, MissionStage.Gather };
 
-        private static string whole, main = string.Empty, detail = string.Empty, stepText = string.Empty;
-        private static int stepKey = -1;
+        private static string whole, main = string.Empty, detail = string.Empty, chapterText = string.Empty;
+        private static int chapterKey = -1;
 
         /// <summary>Qué paso es, desde 1, y cuántos hay. Falso si esa etapa no es un paso de la misión.</summary>
         internal static bool TryStep(MissionStage stage, bool variable, out int step, out int total, bool hunt = false)
@@ -65,22 +66,22 @@ namespace SomethingWaits.UI
 
             float x = HudGauge.Margin, y = HudSkin.S(46f), dial = HudSkin.TS(58f), tx = x + dial + HudSkin.S(14f);
             var body = HudSkin.Label(18f, Color.Lerp(HudSkin.Text, HudSkin.Accent, pulse), TextAnchor.UpperLeft, HudSkin.Weight.Medium, wrap: true);
+            var title = HudSkin.Label(15f, HudSkin.Accent, TextAnchor.MiddleLeft, HudSkin.Weight.Display);
             var small = HudSkin.Label(14f, Color.Lerp(HudSkin.TextDim, HudSkin.Text, 0.25f), TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true);
             float w = Mathf.Min(Screen.width * 0.40f, Mathf.Max(HudMeasure.Width(main, body), Mathf.Max(detail.Length > 0 ? HudMeasure.Width(detail, small) : 0f, HudSkin.TS(190f))) + HudSkin.S(4f));
             float head = HudSkin.TS(20f), mainH = HudMeasure.Height(main, body, w), detailH = detail.Length > 0 ? HudMeasure.Height(detail, small, w) + HudSkin.S(3f) : 0f;
-            float have = HasItems(mission) ? HudSkin.TS(34f) : 0f, h = Mathf.Max(dial, head + mainH + detailH + have);
+            float have = stage == MissionStage.FindCredentials ? HudSkin.TS(56f) : HasItems(mission) ? HudSkin.TS(34f) : 0f, h = Mathf.Max(dial, head + mainH + detailH + have);
 
             HudSkin.CornerShadeLeft(new Rect(0f, HudSkin.S(4f), tx + w + HudSkin.S(20f), y + h - HudSkin.S(4f)), 0.9f); // incluye la línea de la sesión
 
             bool isStep = TryStep(stage, mission.GeneratorsRequired > 0, out int step, out int total, mission.HuntsSpecimens);
-            RoleHud.Dial(new Rect(x, y, dial, dial), ObjectiveIcons.Of(stage), isStep ? (step - 1f) / total + pulse * 0.001f : 0f, pulse > 0f, Color.Lerp(HudSkin.Text, HudSkin.Accent, pulse), 1f);
+            Emblem(new Rect(x, y, dial, dial), mission, isStep ? (step - 1f) / total + pulse * 0.001f : 0f, pulse > 0f, Color.Lerp(HudSkin.Text, HudSkin.Accent, pulse), 1f);
+            var (number, chapter) = MissionModel.Chapter(stage, mission.HuntsSpecimens);
+            if (chapterKey != number) { chapterKey = number; chapterText = number > 0 ? $"Misión {number} de {MissionModel.Chapters}" : "Misión"; }
 
-            HudSkin.Shadowed(new Rect(tx, y - HudSkin.S(1f), w, head), "Objetivo", HudSkin.Label(14f, HudSkin.Accent, TextAnchor.MiddleLeft, HudSkin.Weight.Display));
-            if (isStep)
-            {
-                if (stepKey != step * 100 + total) { stepKey = step * 100 + total; stepText = $"Paso {step} de {total}"; }
-                HudSkin.Shadowed(new Rect(tx + HudSkin.TS(92f), y - HudSkin.S(1f), w + HudSkin.S(80f), head), stepText, HudSkin.Label(13f, HudSkin.TextDim, TextAnchor.MiddleLeft, HudSkin.Weight.Regular));
-            }
+            HudSkin.Shadowed(new Rect(tx, y - HudSkin.S(1f), w, head), chapterText, title);
+            if (number > 0)
+                HudSkin.Shadowed(new Rect(tx + HudMeasure.Width(chapterText, title) + HudSkin.S(12f), y - HudSkin.S(1f), w + HudSkin.S(120f), head), chapter, HudSkin.Label(13f, HudSkin.TextDim, TextAnchor.MiddleLeft, HudSkin.Weight.Regular));
             float line = y + head;
             HudSkin.Shadowed(new Rect(tx, line, w, mainH), main, body);
             line += mainH;
@@ -88,7 +89,7 @@ namespace SomethingWaits.UI
             if (have > 0f) Items(mission, tx, line + detailH + HudSkin.S(7f), HudSkin.TS(25f));
 
             ErrandHud.Draw(x, y + h + HudSkin.S(16f), tx);
-            if (age <= 4f && !downed) Banner(stage, age, completed);
+            if (age <= 4f && !downed) Banner(mission, age, completed);
         }
 
         private static bool HasItems(LabMission m) => m.Stage switch
@@ -103,8 +104,8 @@ namespace SomethingWaits.UI
         {
             if (m.Stage == MissionStage.FindCredentials)
             {
-                x = Item(x, y, size, ProceduralUiIcons.BlackKeycard, (m.CredentialsMask & 1) != 0, colored: true);
-                Item(x, y, size, ProceduralUiIcons.CredentialColor, (m.CredentialsMask & 2) != 0, colored: true);
+                Row(x, y, size, ProceduralUiIcons.BlackKeycard, "Tarjeta negra", (m.CredentialsMask & 1) != 0);
+                Row(x, y + size + HudSkin.S(4f), size, ProceduralUiIcons.CredentialColor, "Credencial", (m.CredentialsMask & 2) != 0);
                 return;
             }
             if (m.Stage == MissionStage.CollectSpecimens)
@@ -118,6 +119,22 @@ namespace SomethingWaits.UI
             for (int i = 0; i < total; i++) x = Item(x, y, size, power ? ObjectiveIcons.Generator : ObjectiveIcons.People, i < done, colored: false);
         }
 
+        /// <summary>El emblema del paso: el objeto con sus colores, si va de conseguir uno.</summary>
+        private static void Emblem(Rect r, LabMission m, float share, bool lit, Color ink, float alpha)
+        {
+            var colored = ObjectiveIcons.Colored(m.Stage, m.Cell);
+            RoleHud.Dial(r, colored != null ? colored : ObjectiveIcons.Of(m.Stage), share, lit, colored != null ? new Color(1f, 1f, 1f, alpha) : ink, alpha, fit: colored != null ? 0.62f : 0.54f);
+        }
+
+        private static void Row(float x, float y, float size, Texture2D icon, string name, bool done)
+        {
+            InputPromptIcons.DrawTexture(new Rect(x, y, size, size), icon, done ? Color.white : new Color(1f, 1f, 1f, 0.45f));
+            var style = HudSkin.Label(14f, done ? HudSkin.Text : HudSkin.TextDim, TextAnchor.MiddleLeft, HudSkin.Weight.Medium);
+            float tx = x + size + HudSkin.S(9f);
+            HudSkin.Shadowed(new Rect(tx, y, HudSkin.TS(200f), size), name, style);
+            if (done) HudSkin.Shadowed(new Rect(tx + HudMeasure.Width(name, style) + HudSkin.S(10f), y, HudSkin.TS(120f), size), "la tenéis", HudSkin.Label(13f, HudSkin.Accent, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
+        }
+
         /// <summary>Lo que ya está, encendido y subrayado; lo que falta, apagado.</summary>
         private static float Item(float x, float y, float size, Texture2D icon, bool done, bool colored)
         {
@@ -127,20 +144,23 @@ namespace SomethingWaits.UI
             return x + size + HudSkin.S(10f);
         }
 
-        private static void Banner(MissionStage stage, float age, bool completed)
+        private static void Banner(LabMission mission, float age, bool completed)
         {
+            var (number, chapter) = MissionModel.Chapter(mission.Stage, mission.HuntsSpecimens);
+            bool opens = number > 0 && (completed && (mission.Stage is MissionStage.FindFuse or MissionStage.ScanSample || mission.Stage == MissionStage.ActivateExtraction && mission.Scanner == null)
+                || mission.Stage is MissionStage.FindRedKeycard || number == 1 && mission.HuntsSpecimens && SpecimenHunt.Count(mission.SpecimenMask) == 0);
             float a = Mathf.Clamp01(age * 3f) * Mathf.Clamp01((4f - age) / 0.8f);
             var style = HudSkin.Label(22f, HudGauge.Of(HudSkin.Text, a), TextAnchor.MiddleCenter, HudSkin.Weight.Display, wrap: true);
             float w = Mathf.Min(Screen.width * 0.72f, HudMeasure.Width(main, style) + HudSkin.S(120f));
             float h = Mathf.Max(HudSkin.TS(46f), HudMeasure.Height(main, style, w - HudSkin.S(60f)) + HudSkin.S(18f)), dial = HudSkin.TS(54f);
             var r = new Rect((Screen.width - w) * 0.5f, Screen.height * 0.22f, w, h);
             float above = r.y - HudSkin.S(8f);
-            if (completed)
+            if (completed || opens)
             {
-                HudSkin.Shadowed(new Rect(r.x, above - HudSkin.TS(22f), r.width, HudSkin.TS(22f)), "Paso completado", HudSkin.Label(15f, HudGauge.Of(HudSkin.Accent, a), TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
+                HudSkin.Shadowed(new Rect(0f, above - HudSkin.TS(22f), Screen.width, HudSkin.TS(22f)), opens ? $"{chapterText}: {chapter}" : "Paso completado", HudSkin.Label(15f, HudGauge.Of(HudSkin.Accent, a), TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
                 above -= HudSkin.TS(28f);
             }
-            RoleHud.Dial(new Rect(r.center.x - dial * 0.5f, above - dial, dial, dial), ObjectiveIcons.Of(stage), Mathf.Clamp01(age / 0.9f), true, HudGauge.Of(HudSkin.Text, a), a);
+            Emblem(new Rect(r.center.x - dial * 0.5f, above - dial, dial, dial), mission, Mathf.Clamp01(age / 0.9f), true, HudGauge.Of(HudSkin.Text, a), a);
             HudSkin.SoftStrip(r, a * 0.85f, danger: false, underline: true);
             HudSkin.Shadowed(new Rect(r.x + HudSkin.S(30f), r.y, r.width - HudSkin.S(60f), r.height), main, style);
         }

@@ -41,7 +41,7 @@ namespace SomethingWaits.UI
         private const int Items = 4; // casillas, entrar, pegar y volver
         private static readonly CodeEntry entry = new();
         private static float opened, failedAt = -10f, turnAgain, moveAgain;
-        private static int turnWas, moveWas, typedFrame = -1;
+        private static int turnWas, moveWas, typedFrame = -1, writeFrom = -1;
         private static RoomError seen;
         private static string note;
         private static float noteUntil;
@@ -107,8 +107,8 @@ namespace SomethingWaits.UI
             }
             else
             {
-                bool boxes = HudSkin.MenuTile(new Rect(tape.x, tape.y, 0f, 0f), true, out bool lit);
-                if (boxes && pad) { writing = true; if (entry.Missing == 0) entry.MoveTo(0); }
+                bool boxes = HudSkin.MenuTile(default, true, out bool lit, tape);
+                if (boxes && pad) { writing = true; writeFrom = Time.frameCount; if (entry.Missing == 0) entry.MoveTo(0); }
                 if (HudSkin.MenuItem(at.Item(0), error != RoomError.None ? "Volver a intentar" : "Entrar", false, entry.Missing == 0, 28f)) command = Command.Join;
                 if (HudSkin.MenuItem(at.Item(1), "Pegar código", false, true, 24f)) Paste(sound);
                 if (HudSkin.MenuItem(at.Item(2), "Volver", false, true, 22f)) command = Command.Back;
@@ -145,6 +145,7 @@ namespace SomethingWaits.UI
                 x += Key(x, y, "Retroceso", "Borrar") + gap;
             }
             else x += InputPromptIcons.DrawHint(x, y, icon, "Submit", writing && !busy ? "Siguiente casilla" : "Aceptar", HudSkin.Text, HudSkin.TextDim, 15f) + gap;
+            if (writing && pad && !busy) x += InputPromptIcons.DrawHint(x, y, icon, "Battery", "Borrar", HudSkin.Text, HudSkin.TextDim, 15f) + gap;
             InputPromptIcons.DrawHint(x, y, icon, "Cancel", busy ? "Dejar de buscar" : writing && pad ? "Dejar de escribir" : "Volver", HudSkin.Text, HudSkin.TextDim, 15f);
         }
 
@@ -199,11 +200,12 @@ namespace SomethingWaits.UI
                 }
                 return;
             }
-            if (!pad || !writing || e.type != EventType.Repaint) return;
+            if (!pad || !writing || e.type != EventType.Repaint || Time.frameCount == writeFrom) return;
             var stick = ControlInput.Navigate;
             int turn = stick.y > 0.55f ? 1 : stick.y < -0.55f ? -1 : 0, move = turn != 0 ? 0 : stick.x > 0.55f ? 1 : stick.x < -0.55f ? -1 : 0;
             if (Again(turn, ref turnWas, ref turnAgain, 0.09f)) { entry.Turn(turn); Typed(sound, ProceduralSounds.Click, 0.25f); }
             if (Again(move, ref moveWas, ref moveAgain, 0.16f)) entry.Move(move);
+            if (ControlInput.MenuPressed("Battery")) { entry.Erase(); Typed(sound, ProceduralSounds.Paper, 0.35f); return; }
             if (!ControlInput.SubmitPressed || entry[entry.At] == '\0') return;
             if (entry.At < RoomCode.Length - 1) { entry.Move(1); Typed(sound, ProceduralSounds.Click, 0.45f); return; }
             if (entry.Missing > 0) return;
@@ -212,7 +214,7 @@ namespace SomethingWaits.UI
             HudSkin.ResetFocus(1);
         }
 
-        private static bool Again(int way, ref int was, ref float next, float every)
+        internal static bool Again(int way, ref int was, ref float next, float every)
         {
             float now = Time.unscaledTime;
             bool go = way != 0 && (way != was || now >= next);

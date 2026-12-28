@@ -28,8 +28,7 @@ namespace SomethingWaits.Tests.EditMode.UI
         public void TheObjectiveSplitsItsClarification()
         {
             Assert.AreEqual(("Encuentra la tarjeta roja de seguridad", ""), ObjectiveHud.Split("Encuentra la tarjeta roja de seguridad"));
-            Assert.AreEqual(("Activa los generadores (1/3) para devolver la luz", "2 en Planta Baja, testigo ámbar"),
-                ObjectiveHud.Split("Activa los generadores (1/3) para devolver la luz (2 en Planta Baja · testigo ámbar)"));
+            Assert.AreEqual(("Enciende los generadores (1/3)", "Sin luz, el ascensor no responde. Os van a oír."), ObjectiveHud.Split(SomethingWaits.Missions.MissionModel.DescribeGenerators(1, 3)));
             Assert.AreEqual(("Reuníos en el ascensor (1/4)", ""), ObjectiveHud.Split("Reuníos en el ascensor (1/4)"));
             Assert.AreEqual(("Coloca los fusibles (0/2)", "Uno está en la zona final"), ObjectiveHud.Split("Coloca los fusibles (0/2) · uno está en la zona final"));
         }

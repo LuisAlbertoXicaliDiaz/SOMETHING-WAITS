@@ -248,7 +248,7 @@ namespace SomethingWaits.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator TheTorchDrivesItAway()
+        public IEnumerator TheTorchUpCloseDoesNotSaveYou()
         {
             yield return WaitGrounded();
             var (den, at) = OpenDen();
@@ -259,7 +259,12 @@ namespace SomethingWaits.Tests.PlayMode
             yield return Frames(3);
             var torch = player.GetComponent<SomethingWaits.Players.PlayerFlashlight>();
             if (!torch.IsOn) torch.RequestToggle();
-            yield return Until(() => agent.State == CreatureState.Retreat, 1.4f, "Alumbrado, se va antes de saltar");
+            var acted = new List<CreatureAction>();
+            agent.Acted += acted.Add;
+            yield return Until(() => acted.Contains(CreatureAction.Growl), 1.4f, "Alumbrado, gruñe y se planta");
+            Assert.IsTrue(torch.IsOn);
+            yield return Until(() => acted.Contains(CreatureAction.Leap), 4f, "Y salta igual");
+            yield return Until(() => player.GetComponent<IVitals>().IsDowned, 4f, "Lo derriba");
         }
 
         [UnityTest]
@@ -340,6 +345,7 @@ namespace SomethingWaits.Tests.PlayMode
             if (!torch.IsOn) torch.RequestToggle();
             yield return Until(() => animator.SmileGlow < 0.01f, 0.6f, "Alumbrado, se apagan");
             if (draws) Assert.Less(RedInTheMouth("dogdi_sonrisa_luz"), 4, "Con luz son dientes normales");
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -20f)); // la luz ya no lo echa: que no tenga a quién atacar
             yield return new WaitForSeconds(torch.Settings.ToggleCooldownSeconds + 0.05f); // dos pulsaciones seguidas: la segunda se ignora
             torch.RequestToggle();
             yield return Until(() => !torch.IsOn, 1f, "Apaga la linterna");
@@ -372,6 +378,31 @@ namespace SomethingWaits.Tests.PlayMode
                 Debug.Log($"[Prueba] {name}: {red} puntos rojos en la boca");
                 return red;
             }
+        }
+
+        /// <summary>De frente y a oscuras, a varias distancias: fotos para mirar que solo se ve una boca.</summary>
+        [UnityTest]
+        public IEnumerator OneSmileFromEveryDistance()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Necesita gráficos");
+            yield return WaitGrounded();
+            var (den, at) = OpenDen();
+            yield return TeleportLocal(new Vector3(0f, 0.05f, -20f));
+            var agent = SpawnAt(den, at);
+            var animator = agent.GetComponent<HoundAnimator>();
+            yield return Until(() => agent.State == CreatureState.Stalk && animator.SmileGlow > 0.95f, 5f, "A oscuras");
+            var view = new GameObject("Camara de prueba").AddComponent<Camera>();
+            view.CopyFrom(player.GetComponent<SomethingWaits.Players.PlayerCameraRig>().PlayerCamera);
+            view.enabled = false;
+            foreach (float away in new[] { 5f, 3f, 2.2f, 1.7f, 1.2f })
+            {
+                Vector3 face = animator.Head.position;
+                view.transform.position = face + animator.Head.forward * away;
+                view.transform.LookAt(face);
+                Shoot(view, $"dogdi_una_sonrisa_{away * 10f:00}");
+                yield return null;
+            }
+            Object.Destroy(view.gameObject);
         }
 
         private static (Color32[] pixels, int width) Shoot(Camera view, string name)
@@ -430,6 +461,8 @@ namespace SomethingWaits.Tests.PlayMode
             Vector3 to = Home.Dens[den] - at;
             motor.transform.rotation = Quaternion.LookRotation(new Vector3(to.x, 0f, to.z));
             yield return Frames(3);
+            // Tras un ataque descansa, y entonces la luz sí lo echa.
+            BrainOf(agent).RestForTests(20f);
             var torch = player.GetComponent<SomethingWaits.Players.PlayerFlashlight>();
             if (!torch.IsOn) torch.RequestToggle();
             yield return Until(() => agent.State == CreatureState.Retreat, 1.4f, "Se va");

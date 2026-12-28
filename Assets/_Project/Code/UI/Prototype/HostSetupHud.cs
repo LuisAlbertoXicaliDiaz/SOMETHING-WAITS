@@ -86,6 +86,7 @@ namespace SomethingWaits.UI
         private static readonly Texture2D[] photos = new Texture2D[MatchSetup.Creatures.Length + 1]; // la última, Dogdi
         private static readonly float[] marks = new float[MatchSetup.Creatures.Length], glow = new float[MatchSetup.Creatures.Length];
         private static Texture2D mark, claw;
+        private static int hovered = -1;
         private static float opened, refusedAt = -10f;
         private static int shown = -1;
         private static int reading = -1; // historia abierta, o -1
@@ -232,9 +233,10 @@ namespace SomethingWaits.UI
             float first = Mathf.Round(Mathf.Lerp(big, narrow, t));
             cards[0] = new Rect(r.x, r.y, first, r.height);
             cards[1] = new Rect(r.x + first + gap, r.y, r.width - first - gap, r.height);
-            int over = System.Array.FindIndex(cards, c => c.Contains(Event.current.mousePosition));
+            int over = System.Array.FindIndex(cards, c => HudSkin.Hovers(c));
 
             bool pressed = HudSkin.MenuTile(r, true, out _), focused = HudSkin.LastItemFocused;
+            HudSkin.ClaimSides(now > 0, (int)now < MatchMaps.Count - 1);
             int next = pressed ? over >= 0 && over != (int)now ? over : ControlInput.SubmitPressed ? ((int)now + 1) % MatchMaps.Count : (int)now
                 : focused && HudSkin.MenuHorizontal != 0 ? Mathf.Clamp((int)now + HudSkin.MenuHorizontal, 0, MatchMaps.Count - 1) : (int)now;
             if (next != (int)now)
@@ -281,9 +283,10 @@ namespace SomethingWaits.UI
             HudSkin.Shadowed(at.LevelLabel, "Dificultad", HudSkin.Label(15f, Tint(HudSkin.Accent, k), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
             float cell = Mathf.Min(r.height * 0.80f, r.width * 0.54f / count), marksX = r.xMax - cell * count;
             var area = new Rect(marksX, r.y, cell * count, r.height);
-            int over = area.Contains(Event.current.mousePosition) ? Mathf.Clamp((int)((Event.current.mousePosition.x - marksX) / cell), 0, count - 1) : -1;
+            int over = HudSkin.Hovers(area) ? Mathf.Clamp((int)((Event.current.mousePosition.x - marksX) / cell), 0, count - 1) : -1;
 
             bool pressed = HudSkin.MenuTile(r, true, out bool lit), focused = HudSkin.LastItemFocused;
+            HudSkin.ClaimSides(now > 0, (int)now < count - 1);
             int next = pressed ? over >= 0 ? over : ((int)now + 1) % count
                 : focused && HudSkin.MenuHorizontal != 0 ? Mathf.Clamp((int)now + HudSkin.MenuHorizontal, 0, count - 1) : (int)now; // izquierda baja y derecha sube
             if (next != (int)now)
@@ -379,7 +382,14 @@ namespace SomethingWaits.UI
                 else if (sound != null) sound.PlayOneShot(ProceduralSounds.Paper, 0.5f);
                 on = On(i);
             }
-            lit |= hit.Contains(Event.current.mousePosition);
+            // Un solo marco: al entrar con el ratón, el foco se viene a esta foto y la anterior se queda sin nada.
+            if (repaint)
+            {
+                bool over = HudSkin.Hovers(hit);
+                if (over && hovered != i) { hovered = i; HudSkin.FocusOn(FirstPhoto + i); }
+                else if (!over && hovered == i) hovered = -1;
+            }
+            lit = HudSkin.FocusIndex == FirstPhoto + i;
             if (lit && ControlInput.MenuPressed("Battery") || LobbyHud.StoryLink(at.StoryAt(i), k)) { Read(i, sound); return false; }
             if (!repaint) return lit;
 
@@ -391,8 +401,7 @@ namespace SomethingWaits.UI
             bool passed = !on && !always && !MatchSetup.IsRandom; // ya se ha elegido, y no es esta
             float light = on ? 1f : banned ? 0.42f : Mathf.Lerp(passed ? 0.70f : 0.90f, 1f, glow[i]);
             float edge = CaseFile.DrawPhoto(r, PhotoOf(i), light, k);
-            if (lit)
-                HudSkin.Border(new Rect(r.x - edge, r.y - edge, r.width + edge * 2f, r.height + edge * 2f), Mathf.Max(2f, HudSkin.S(2f)), Tint(CaseFile.Ink, 0.8f * k));
+            if (lit) CaseFile.Frame(r, edge, k);
 
             float x = at.Grid.x + i % at.Columns * at.Cell.x, y = r.yMax + edge + HudSkin.S(2f);
             CaseFile.Write(new Rect(x, y, at.Cell.x, at.NameHeight), name, 19f, on ? Pencil : banned ? CaseFile.InkSoft : CaseFile.Ink, k, TextAnchor.MiddleCenter, HudSkin.Weight.Display);
@@ -422,14 +431,14 @@ namespace SomethingWaits.UI
         /// <summary>La ficha entera, como las de los personajes: foto, procedencia, descripción e historia.</summary>
         private static void DrawStory(in Layout at, AudioSource sound, float k)
         {
-            HudSkin.BeginMenu(4);
+            HudSkin.BeginMenu(4, pages: true);
             var (id, name) = FileAt(reading);
             var story = StoryAt(reading);
             CaseFile.Title(at.Title, name.Replace(' ', '\n').ToUpperInvariant(), HudSkin.Text, k);
             HudSkin.Shadowed(at.Help, "Izquierda y derecha pasan de una ficha a otra.",
                 HudSkin.Label(16f, Tint(HudSkin.Text, 0.82f * k), TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true));
 
-            int step = HudSkin.MenuHorizontal;
+            int step = LobbyHud.PageStep();
             bool always = AlwaysThere(reading), chosen = MatchSetup.IsChosen(id), close = false, free = !always && !MatchSetup.IsNightmare && MatchSetup.WhyNot(id) == null;
             string choose = always ? "Siempre está abajo" : MatchSetup.IsNightmare ? "Ya ha despertado" : chosen ? "Quitar la marca" : free ? $"Elegir a {name}" : "No puede ir con la elegida";
             if (HudSkin.MenuItem(at.ReadingItem(0), choose, false, free || chosen && !MatchSetup.IsNightmare) && MatchSetup.Toggle(id))

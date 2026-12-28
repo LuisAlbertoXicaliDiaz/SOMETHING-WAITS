@@ -8,7 +8,7 @@
 
 Un perro que da miedo y pena. Primero son dos ojos rojos en lo oscuro; luego un ladrido y lo tienes encima; al final entiendes a quién estaba guardando.
 
-**La regla que aprende el jugador:** busca los ojos, alúmbralos y no te quedes a oscuras. **[C]** Sustituye a la regla anterior («no corras, no lo alumbres, no le des la espalda»), que ya no encaja con lo que pidió el usuario.
+**La regla que aprende el jugador:** busca los ojos, no te acerques y, si ladra, apártate del salto o cierra una puerta; la luz solo ayuda si se la mantienes en la cara. **[C, 2026-12-27]** Antes era «alúmbralos y no te quedes a oscuras». **[C]** Sustituye a la regla anterior («no corras, no lo alumbres, no le des la espalda»), que ya no encaja con lo que pidió el usuario.
 
 ## Historia
 
@@ -48,12 +48,12 @@ Un perro que da miedo y pena. Primero son dos ojos rojos en lo oscuro; luego un 
 
 | Momento | Qué hace |
 |---|---|
-| **Acecha** **[U]** | Quieto en un rincón oscuro. No se le oye ni se le ve el cuerpo; solo los dos ojos y la sonrisa de colmillos en rojo. **[U, 2026-12-26]** Con cualquier luz encima (linterna, bengala o lámpara encendida) los dientes no brillan. |
+| **Acecha** **[U]** | Quieto en un rincón oscuro. No se le oye ni se le ve el cuerpo; solo los dos ojos y la sonrisa de colmillos en rojo. **[U, 2026-12-26]** Con cualquier luz encima (linterna, bengala o lámpara encendida) los dientes no brillan. **[2026-12-27]** De lejos se ve la sonrisa dibujada y, a unos 2 m, la cambian sus dientes de verdad: nunca las dos. |
 | **Ladra para echarte** **[U]** | La primera vez que alguien se acerca a la celda, ladra y gruñe desde lo oscuro sin atacar. A partir de ahí, ataca. |
 | **Se lanza** **[U]** | Cuando pasas cerca: ladrido y, 0,7 s después, salto. El ladrido es el aviso. |
 | **Te persigue** **[U]** | Unos segundos, algo más rápido que tú. Si te alcanza, te derriba y se va; no remata (D-08). |
 | **Vuelve a lo oscuro** **[U]** | Va a otro rincón, distinto del último, y no ataca durante un rato. |
-| **Si lo alumbras** **[C]** | Acechando: cierra los ojos y se cambia de rincón; se oyen las uñas. Persiguiendo: medio segundo de linterna en la cara lo hace desistir. |
+| **Si lo alumbras** | **[U, 2026-12-27]** La linterna ya no basta para espantarlo. **[C]** Acechando, a menos de 9 m: gruñe, se planta y ataca igual. De más lejos: cierra los ojos y va al rincón oscuro más cercano a ti. Atacando: el ladrido no se corta; desde el salto hacen falta 1 / 1,5 / 2 / 2,5 s seguidos de luz en la cara (Fácil a Pesadilla), y entonces descansa la mitad. Si está descansando, perdonando una visita a la celda o de guardia, se va como antes. |
 
 - **[C]** Nunca sale del Bioterio y no cuenta para el máximo de dos criaturas (D-06). Está en todas las partidas del laboratorio, también en solitario, y no se elige en el menú. En Pesadilla se suma a las seis. No sale en el bosque.
 - **[C]** No abre puertas: cerrarlas lo detiene. Sí pasa por los conductos agachados del Bioterio, así que ninguna sala es segura del todo.

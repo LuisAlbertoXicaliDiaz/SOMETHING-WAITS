@@ -186,3 +186,14 @@ Grabaciones de Freesound, todas **CC0 1.0**, comprobado en la página de cada un
 - `perro_ataque_1–4`: dos ladridos (0,17 y 0,36 s) y el rugido del salto (0,66 s), a la medida del gesto. `perro_mordisco_1–3`: los dientes cierran a los 0,42 s; `perro_dentellada_1–3` es lo mismo ya encima.
 - `perro_ladrido_1–6`, `perro_rugido_1–6`, `perro_grunido_1–5`, `perro_quejido_1–3`, `perro_aullido_1–4` (de cerca), `perro_lejos_1–4` (por el edificio), `perro_unas_1–5`, `perro_paso_1–5`, `perro_jadeo` (bucle), `perro_captura_golpe` y `perro_captura_grito`.
 - Para rehacerlos: `python -I Tools/audio/hound_audio.py <carpeta de los originales> Assets/_Project/Resources/Audio`.
+
+## Válvula de achique y ascensor con grabaciones reales (2026-12-27)
+
+Fuente: BigSoundBank (Joseph Sardin), **CC0 / dominio público** (licencia leída en cada ficha el 2026-12-27); no exige créditos. Originales en `Downloads\Sonidos\BigSoundBank_valvula_ascensor`.
+Se montan con `Tools/audio/make_water_elevator_sounds.py`; el chirrido, los golpes de hierro y la campana son sintéticos. Sustituyen a los de `make_pump_sounds.py`.
+
+| Archivo del juego | Original |
+|---|---|
+| `achique_arranque`, `achique_marcha`, `achique_parada` | [Electric pump + water (id 710)](https://bigsoundbank.com/electric-pump-water-s0710.html) y [Water flowing down a sewer #3 (id 2439)](https://bigsoundbank.com/water-flowing-down-a-sewer-3-s2439.html) |
+| `ascensor_llega`, `ascensor_sube`, `ascensor_puertas` | [Elevator, 6 floors (id 1712)](https://bigsoundbank.com/elevator-6-floors-s1712.html) |
+| `ascensor_campana` | Sintético |

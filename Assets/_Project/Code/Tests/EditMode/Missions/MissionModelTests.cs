@@ -1,3 +1,4 @@
+using SomethingWaits.World;
 using NUnit.Framework;
 using SomethingWaits.Missions;
 
@@ -67,6 +68,41 @@ namespace SomethingWaits.Tests.EditMode.Missions
             StringAssert.Contains("2/3", MissionModel.DescribeGenerators(2, 3));
         }
 
+        /// <summary>Usuario, 2026-12-27: la misión dice qué falta, no dónde está; y de la celda solo se habla cuando alguien ha dado con ella.</summary>
+        [Test]
+        public void TheMissionNeverSaysWhereThingsAre()
+        {
+            var texts = new System.Collections.Generic.List<string> { MissionModel.DescribeGenerators(1, 3), MissionModel.DescribeFuses(1, 2) };
+            foreach (MissionStage stage in System.Enum.GetValues(typeof(MissionStage))) texts.Add(MissionModel.Describe(stage, 1, 2));
+            foreach (CellClue cell in System.Enum.GetValues(typeof(CellClue)))
+                for (byte mask = 0; mask < 4; mask++) texts.Add(MissionModel.DescribeCredentials(mask, cell));
+            foreach (string text in texts)
+                foreach (string place in new[] { "Bioterio", "Planta", "Sótano", "salas de al lado", "Dogdi", "linterna" })
+                    StringAssert.DoesNotContain(place, text);
+            for (byte mask = 0; mask < 4; mask++) StringAssert.DoesNotContain("celda", MissionModel.DescribeCredentials(mask, CellClue.None));
+            StringAssert.Contains("llave", MissionModel.DescribeCredentials(1, CellClue.Found));
+            StringAssert.DoesNotContain("celda", MissionModel.DescribeCredentials(2, CellClue.Open), "Con la credencial en la mano ya no importa");
+        }
+
+        [Test]
+        public void TheCellIsRememberedOnceSeen()
+        {
+            Assert.AreEqual(CellClue.None, LabMission.Clue(CellClue.None, near: false, key: true, open: false), "La llave sola no dice nada");
+            Assert.AreEqual(CellClue.Found, LabMission.Clue(CellClue.None, near: true, key: false, open: false));
+            Assert.AreEqual(CellClue.KeyInHand, LabMission.Clue(CellClue.Found, near: false, key: true, open: false));
+            Assert.AreEqual(CellClue.Found, LabMission.Clue(CellClue.KeyInHand, near: false, key: false, open: false), "La han soltado");
+            Assert.AreEqual(CellClue.Open, LabMission.Clue(CellClue.None, near: false, key: false, open: true));
+        }
+
+        [Test]
+        public void TheLabMissionHasThreeParts()
+        {
+            Assert.AreEqual((1, "Entrar en Dirección"), MissionModel.Chapter(MissionStage.FindCredentials, false));
+            Assert.AreEqual((2, "Devolver la luz"), MissionModel.Chapter(MissionStage.DeliverFuse, false));
+            Assert.AreEqual((3, "Salir de aquí"), MissionModel.Chapter(MissionStage.ScanSample, false));
+            Assert.Zero(MissionModel.Chapter(MissionStage.Briefing, false).Number);
+        }
+
         [Test]
         public void VariableFlowFollowsApprovedLabProgression()
         {
@@ -81,11 +117,6 @@ namespace SomethingWaits.Tests.EditMode.Missions
 
             f.BlackKeycardAcquired = true;
             Assert.AreEqual(MissionStage.FindCredentials, MissionModel.Evaluate(f), "Falta la credencial");
-            StringAssert.Contains("celda del Bioterio", MissionModel.DescribeCredentials(1, false), "Dice dónde está");
-            StringAssert.Contains("su llave", MissionModel.DescribeCredentials(1, false));
-            StringAssert.Contains("celda del Bioterio", MissionModel.DescribeCredentials(0, false));
-            StringAssert.DoesNotContain("Bioterio", MissionModel.DescribeCredentials(0, true), "En el bosque no hay celda");
-            StringAssert.DoesNotContain("Bioterio", MissionModel.DescribeCredentials(1, true));
 
             f.CredentialAcquired = true;
             Assert.AreEqual(MissionStage.FindFuse, MissionModel.Evaluate(f));

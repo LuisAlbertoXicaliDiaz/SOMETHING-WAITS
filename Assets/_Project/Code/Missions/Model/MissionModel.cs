@@ -124,32 +124,51 @@ namespace SomethingWaits.Missions
             return $"{text} · {(pending.Count == 1 ? "falta" : "faltan")} {list}. Hacen ruido";
         }
 
-        /// <summary>Objetivo de los generadores variables activos: "Activa los generadores (1/3)".</summary>
-        public static string DescribeGenerators(int running, int required) =>
-            $"Activa los generadores ({running}/{required}) para devolver la luz";
+        // Los textos dicen qué falta y por qué importa, nunca dónde está (usuario, 2026-12-27). Lo que va tras « · » se escribe debajo, más pequeño.
 
-        /// <summary>Bit 1: la tarjeta negra ya está. Bit 2: la credencial.</summary>
-        public static string DescribeCredentials(byte mask, bool forest) => mask switch
+        public static string DescribeGenerators(int running, int required) =>
+            $"Enciende los generadores ({running}/{required}) · Sin luz, el ascensor no responde. Os van a oír.";
+
+        /// <summary>Los dos pases de Dirección. De la celda solo se habla cuando alguien ha dado con ella.</summary>
+        /// <param name="mask">Bit 1: la tarjeta negra ya está. Bit 2: la credencial.</param>
+        public static string DescribeCredentials(byte mask, CellClue cell) => (mask & 2) != 0 ? Passes : cell switch
         {
-            1 when !forest => "La credencial está en la celda del Bioterio: busca su llave en las salas de al lado (tarjeta negra obtenida)",
-            1 => "Encuentra la credencial para abrir Dirección (tarjeta negra obtenida)",
-            2 => "Encuentra la tarjeta negra para abrir Dirección (credencial obtenida)",
-            _ => forest ? "Busca la tarjeta negra y la credencial en las zonas de seguridad" : "Busca la tarjeta negra, y la credencial en la celda del Bioterio",
+            CellClue.Found => "El candado de la celda tiene su llave · Alguien la guardaba cerca. Y algo ronda la celda.",
+            CellClue.KeyInHand => "Abre el candado de la celda · Tenéis su llave. Hace ruido al ceder.",
+            CellClue.Open => "Coge la credencial · Está dentro de la celda.",
+            _ => Passes,
         };
+
+        private const string Passes = "Consigue los dos pases de Dirección · Sin los dos, esa puerta no se abre.";
+
+        public static string DescribeFuses(int placed, int required) =>
+            $"Encuentra y coloca los fusibles ({placed}/{required}) · En Dirección solo hay uno.";
+
+        /// <summary>La misión, en tres partes. El número de la que toca (0 si esa etapa no es de ninguna) y cómo se llama.</summary>
+        public static (int Number, string Title) Chapter(MissionStage stage, bool hunt) => stage switch
+        {
+            MissionStage.FindRedKeycard or MissionStage.FindCredentials => (1, "Entrar en Dirección"),
+            MissionStage.CollectSpecimens => (1, "Reunir las muestras"),
+            MissionStage.FindFuse or MissionStage.DeliverFuse or MissionStage.StartGenerator or MissionStage.RestoreSystems or MissionStage.ActivateGenerators => (2, "Devolver la luz"),
+            MissionStage.ScanSample or MissionStage.ActivateExtraction or MissionStage.WaitForElevator or MissionStage.Gather => (3, hunt ? "Salir del bosque" : "Salir de aquí"),
+            _ => (0, string.Empty),
+        };
+
+        public const int Chapters = 3;
 
         public static string Describe(MissionStage stage, int inside, int connected) => stage switch
         {
             MissionStage.Briefing => "Autoriza la entrada en la consola de seguridad",
-            MissionStage.FindRedKeycard => "Encuentra la tarjeta roja de seguridad",
-            MissionStage.FindCredentials => DescribeCredentials(0, MatchMaps.InForest),
-            MissionStage.FindFuse => "Encuentra el fusible en la zona final",
-            MissionStage.DeliverFuse => "Coloca el fusible para habilitar los generadores",
+            MissionStage.FindRedKeycard => "Encuentra la tarjeta roja · Hay puertas que solo se abren con ella.",
+            MissionStage.FindCredentials => DescribeCredentials(0, CellClue.None),
+            MissionStage.FindFuse => "Abre Dirección y llévate el fusible · Sin él no hay luz.",
+            MissionStage.DeliverFuse => "Coloca el fusible en el panel central · Sin él, los generadores no arrancan.",
             MissionStage.StartGenerator => "Arranca el generador",
-            MissionStage.ActivateGenerators => "Activa los generadores para devolver la luz",
+            MissionStage.ActivateGenerators => "Enciende los generadores · Sin luz, el ascensor no responde. Os van a oír.",
             MissionStage.RestoreSystems => MatchMaps.InForest ? "Restablece los sistemas de la estación" : "Restablece los sistemas del laboratorio",
             MissionStage.CollectSpecimens => "Reúne las muestras del 07",
-            MissionStage.ScanSample => "Analiza el vial de muestra en el escáner de Dirección",
-            MissionStage.ActivateExtraction => MatchMaps.InForest ? "Abre la barrera de la carretera desde la garita" : "Llama al ascensor de extracción",
+            MissionStage.ScanSample => "Analiza una muestra · El ascensor no baja sin ella.",
+            MissionStage.ActivateExtraction => MatchMaps.InForest ? "Abre la barrera de la carretera desde la garita" : "Llama al ascensor · Tarda en llegar, y no sois los únicos que lo oyen.",
             MissionStage.WaitForElevator => MatchMaps.InForest ? "Sobrevive mientras se levanta la barrera" : "Sobrevive mientras llega el ascensor",
             MissionStage.Gather => $"{(MatchMaps.InForest ? "Volved a la camioneta" : "Reuníos en el ascensor")} ({inside}/{connected})",
             MissionStage.Completed => "Extracción completada",

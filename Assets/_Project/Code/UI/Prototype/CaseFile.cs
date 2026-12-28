@@ -13,6 +13,8 @@ namespace SomethingWaits.UI
         public static readonly Color Ink = new Color(0.115f, 0.10f, 0.085f, 1f);
         public static readonly Color InkSoft = new Color(0.27f, 0.24f, 0.20f, 1f);
         public static readonly Color InkBlue = new Color(0.07f, 0.16f, 0.36f, 1f);
+        /// <summary>Naranja quemado de los marcos: el ámbar del juego, oscurecido para que se lea sobre el papel.</summary>
+        public static readonly Color Ember = new Color(0.83f, 0.40f, 0.09f, 1f);
         private static readonly float[] Tilts = { -11f, 7f, -6f, 12f, -9f, 5f };
 
         private static readonly Texture2D[] photos = new Texture2D[PlayerAppearance.Count];
@@ -71,6 +73,21 @@ namespace SomethingWaits.UI
             HudSkin.Rect(new Rect(r.x - edge, r.y - edge, r.width + edge * 2f, r.height + edge * 2f), new Color(0.86f * light, 0.84f * light, 0.77f * light, alpha));
             Image(r, photo, new Color(light, light, light), alpha);
             return edge;
+        }
+
+        /// <summary>
+        /// Marco naranja entre dos filos de tinta para la foto señalada; solo lo lleva una. Va después de <see cref="DrawPhoto(Rect, PlayerLook, float, float)"/>,
+        /// que da <paramref name="edge"/>, y crece hacia dentro para no pisar los letreros.
+        /// </summary>
+        public static void Frame(Rect photo, float edge, float alpha)
+        {
+            float line = Mathf.Max(2f, HudSkin.S(2f)), band = Mathf.Max(5f, HudSkin.S(7f)), outer = edge + line;
+            var r = new Rect(photo.x - outer, photo.y - outer, photo.width + outer * 2f, photo.height + outer * 2f);
+            var ink = new Color(Ink.r, Ink.g, Ink.b, alpha);
+            HudSkin.Border(r, line, ink);
+            r = new Rect(r.x + line, r.y + line, r.width - line * 2f, r.height - line * 2f);
+            HudSkin.Border(r, band, new Color(Ember.r, Ember.g, Ember.b, alpha));
+            HudSkin.Border(new Rect(r.x + band, r.y + band, r.width - band * 2f, r.height - band * 2f), line, ink);
         }
 
         /// <summary>Sello sobre la parte baja de una foto. <paramref name="t"/>: 0 en el aire, 1 ya puesto.</summary>

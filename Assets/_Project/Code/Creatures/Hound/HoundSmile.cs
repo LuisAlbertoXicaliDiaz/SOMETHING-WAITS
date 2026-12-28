@@ -11,8 +11,8 @@ namespace SomethingWaits.Creatures.Hound
     /// </summary>
     public sealed class HoundSmile : MonoBehaviour
     {
-        /// <summary>Luz que le llega a la cara para contar como alumbrado: la de una lámpara de sala a unos cuatro metros.</summary>
-        private const float Lit = 0.06f;
+        /// <summary>Luz que le llega a la cara para contar como alumbrado: la de una lámpara de sala a unos cuatro metros. Por encima del pico de las luces de emergencia (0,065), que laten: si no, se le encendería y apagaría.</summary>
+        private const float Lit = 0.08f;
         private const float LookEvery = 0.1f, OffPerSecond = 8f, OnPerSecond = 1.6f;
         private static readonly RaycastHit[] Hits = new RaycastHit[16];
 

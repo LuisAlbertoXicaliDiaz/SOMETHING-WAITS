@@ -94,8 +94,15 @@ MonoBehaviour:
   EyesBeforeLeap: 1.5
   LeapFrom: {x: 4, y: 7}
   BarkLead: 0.7
-  FaceLightSeconds: 0.5
-  LitRestSeconds: 8
+  DriveOffSeconds:
+  - 1
+  - 1.5
+  - 2
+  - 2.5
+  DrivenOffRestFactor: 0.5
+  StandGroundDistance: 9
+  LightPatience: 0.6
+  RelocateRestSeconds: 3
   RelocateSeconds: 25
   WarnDistance: 6
   GuardSeconds: 12

@@ -5,7 +5,6 @@ namespace SomethingWaits.World
     {
         /// <summary>Llamado por el jugador local al soltar.</summary>
         void RequestRelease();
-        string HoldTitle { get; }
         /// <summary>Cuánto lleva este jugador, de 0 a 1. 0 = no lo está haciendo.</summary>
         float HoldProgressOf(ulong clientId);
     }

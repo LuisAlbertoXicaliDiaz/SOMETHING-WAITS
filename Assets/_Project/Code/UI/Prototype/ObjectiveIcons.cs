@@ -7,7 +7,7 @@ namespace SomethingWaits.UI
     /// <summary>Un dibujo por paso de la misión y el corazón de la vida, con el trazo de <see cref="AbilityIcons"/>.</summary>
     internal static class ObjectiveIcons
     {
-        private static readonly Texture2D[] cache = new Texture2D[10];
+        private static readonly Texture2D[] cache = new Texture2D[12];
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetCache() => System.Array.Clear(cache, 0, cache.Length);
@@ -29,6 +29,30 @@ namespace SomethingWaits.UI
         public static Texture2D Generator => cache[4] ??= Make("generador", Bolt);
         public static Texture2D People => cache[7] ??= Make("equipo", Team);
         public static Texture2D Heart => cache[9] ??= Make("corazon", HeartShape);
+
+        public static Texture2D Lock => cache[10] ??= Make("candado", p => Padlock(p, open: false));
+        public static Texture2D LockOpen => cache[11] ??= Make("candado_abierto", p => Padlock(p, open: true));
+
+        private static void Padlock(Color[] p, bool open)
+        {
+            Path(p, 6f, V(26, 14), V(102, 14), V(102, 66), V(26, 66), V(26, 14));
+            float lift = open ? 16f : 0f;
+            Arc(p, V(64, 82 + lift), 24f, 0f, 180f, 7f);
+            Line(p, V(40, 66), V(40, 82 + lift), 7f);
+            if (!open) Line(p, V(88, 66), V(88, 82), 7f);
+            ProceduralUiIcons.Disc(p, V(64, 46), 8f);
+            Line(p, V(64, 44), V(64, 28), 4f);
+        }
+
+        /// <summary>Lo que hay que conseguir, con su color de verdad; null si el paso no va de un objeto.</summary>
+        public static Texture2D Colored(MissionStage stage, World.CellClue cell) => stage switch
+        {
+            MissionStage.FindRedKeycard => ProceduralUiIcons.RedKeycard,
+            MissionStage.FindCredentials => cell == World.CellClue.Found || cell == World.CellClue.KeyInHand ? ProceduralUiIcons.CellKey : ProceduralUiIcons.CredentialColor,
+            MissionStage.FindFuse or MissionStage.DeliverFuse => ProceduralUiIcons.FuseColor,
+            MissionStage.ScanSample => ProceduralUiIcons.Vial,
+            _ => null,
+        };
 
         private static void Console(Color[] p)
         {

@@ -1,4 +1,4 @@
-"""Bombas de achique del sótano: arranque, marcha (bucle sin corte) y parada. Todo generado aquí, sin grabaciones.
+"""Bombas de achique del sótano: arranque, marcha (bucle sin corte) y parada. Todo generado aquí, sin grabaciones. SUSTITUIDO el 2026-12-27 por make_water_elevator_sounds.py: ejecutarlo pisa los sonidos nuevos.
 python Tools/audio/make_pump_sounds.py"""
 import os, wave
 import numpy as np

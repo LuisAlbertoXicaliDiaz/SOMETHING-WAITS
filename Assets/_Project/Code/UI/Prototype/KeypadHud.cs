@@ -98,7 +98,7 @@ namespace SomethingWaits.UI
             if (mouse != null)
             {
                 Vector2 moved = mouse.delta.ReadValue();
-                if (moved.sqrMagnitude > 0.5f)
+                if (moved.sqrMagnitude > 0.5f && !ControlInput.IsGamepad)
                 {
                     var pad = new Layout(Screen.width, Screen.height, HudSkin.Scale).Pad;
                     pointer = new Vector2(Mathf.Clamp01(pointer.x + moved.x / pad.width), Mathf.Clamp01(pointer.y - moved.y / pad.height));
@@ -116,6 +116,7 @@ namespace SomethingWaits.UI
                 pointing = false;
                 focus = Move(focus, Mathf.Abs(aim.x) > Mathf.Abs(aim.y) ? new Vector2Int(aim.x > 0f ? 1 : -1, 0) : new Vector2Int(0, aim.y > 0f ? -1 : 1));
             }
+            if (ControlInput.IsGamepad && ControlInput.MenuPressed("Battery")) Press(Erase);
             if (ControlInput.SubmitPressed) Press(focus);
         }
 

@@ -223,7 +223,13 @@ namespace SomethingWaits.Creatures.Hound
             leftLid.localRotation = rightLid.localRotation = Quaternion.Euler(LidDegrees * closed, 0f, 0f);
             block.SetColor(Emission, EyeRed * ((UpClose ? 1.5f : eyeGlow) * (1f - closed)));
             skin.SetPropertyBlock(block, 0);
-            block.SetColor(Emission, TeethRed * (UpClose ? 0f : SmileGlow * (1f - closed)));
+            GlowTeeth(1f);
+        }
+
+        /// <summary>Qué parte del brillo llevan sus dientes de verdad. HoundEyeShine lo baja a cero para quien lo ve de lejos: allí ya está la sonrisa dibujada.</summary>
+        public void GlowTeeth(float share)
+        {
+            block.SetColor(Emission, TeethRed * (UpClose ? 0f : share * SmileGlow * (1f - closed)));
             skin.SetPropertyBlock(block, 1);
         }
     }

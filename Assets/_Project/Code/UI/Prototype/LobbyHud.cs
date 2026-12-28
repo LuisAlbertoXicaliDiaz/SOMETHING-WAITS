@@ -7,7 +7,7 @@ namespace SomethingWaits.UI
 {
     /// <summary>
     /// Sala previa: las seis fichas sobre la mesa. Cada jugador coge una, las cogidas llevan el nombre de quien la tiene
-    /// y no se pueden repetir (lo comprueba el host). «Leer historia» abre la ficha entera: quién es y qué sabe hacer.
+    /// y no se pueden repetir (lo comprueba el host). Pulsar una ficha la elige y pone LISTO; hasta soltarla, pulsándola otra vez, no se puede coger otra. «Leer historia» abre la ficha entera: quién es y qué sabe hacer.
     /// Con el equipo listo, el host da la orden de bajar.
     /// </summary>
     public static class LobbyHud
@@ -95,7 +95,7 @@ namespace SomethingWaits.UI
         private const string NameControl = "sala_nombre";
         private static string typedName = string.Empty, sentName = string.Empty, myTag, tagFor;
         private static float typedAt;
-        private const int Items = PlayerAppearance.Count + 2;
+        private const int Items = PlayerAppearance.Count + 3; // fotos, bajar, salir y el nombre
         private static readonly PlayerAppearance[] owners = new PlayerAppearance[PlayerAppearance.Count];
         private static readonly float[] stampAge = new float[PlayerAppearance.Count];
         private static readonly float[] glow = new float[PlayerAppearance.Count];
@@ -104,6 +104,10 @@ namespace SomethingWaits.UI
         private static int reading = -1; // historia abierta, o -1
         private static float readingSince;
         private static bool typing;
+        private static int aim, lastFocus = -1, lastHover = -1; // ficha a la que se acaba de pasar y dónde estaban el foco y el ratón
+        private static float aimedAt = -1f; // cuándo, o -1 si ya no hay nada pendiente
+        private static bool aimSent;
+        private static int cancelUsed = -1; // fotograma en que «volver» ya cerró otra cosa: no suelta además el personaje
         private const int ReadingItems = 4;
         private static int statusReady = -1, statusTotal = -1;
         private static string statusText = string.Empty;
@@ -112,7 +116,9 @@ namespace SomethingWaits.UI
         public static void Begin()
         {
             opened = Time.unscaledTime;
-            reading = -1;
+            reading = lastFocus = lastHover = -1;
+            aimedAt = -1f;
+            spelling = false;
             typedName = sentName = PlayerIdentity.ChosenName;
             myTag = tagFor = null;
             System.Array.Clear(stampAge, 0, stampAge.Length);
@@ -134,12 +140,14 @@ namespace SomethingWaits.UI
 
             PlayerAppearance mine = null;
             int ready = 0, total = 0;
+            bool othersReady = true;
             System.Array.Clear(owners, 0, owners.Length);
             foreach (var p in PlayerAppearance.All)
             {
                 total++;
                 if (p.IsOwner) mine = p;
-                if (IsReady(p)) ready++;
+                if (p.Ready) ready++;
+                else if (!p.IsOwner) othersReady = false;
                 owners[(int)p.Look] = p;
             }
 
@@ -152,7 +160,8 @@ namespace SomethingWaits.UI
             }
             CaseFile.Write(at.Heading, $"Orden de entrada · {MatchMaps.Installation}", 27f, CaseFile.Ink, k, TextAnchor.UpperLeft, HudSkin.Weight.Display);
 
-            NameField(at, mine, k);
+            if (!spelling) NameField(at, mine, k);
+            else Spell(at, mine, sound, k);
             if (mine != null && repaint)
             {
                 string shown = PlayerName(mine);
@@ -161,6 +170,14 @@ namespace SomethingWaits.UI
             HudSkin.MenuGrid(0, PlayerAppearance.Count, Layout.Columns);
             HudSkin.BeginMenu(code != null ? Items + 1 : Items);
             bool still = AccessibilityPreferences.ReduceCameraMotion;
+            bool amReady = mine != null && mine.Ready, blockedTile = false;
+            // Listo: las fotos son una sola, la mía. Las demás ocupan su mismo sitio para el foco, así que el marco no se va a otra.
+            int held = amReady ? (int)mine.Look : -1;
+            if (amReady && HudSkin.FocusIndex < PlayerAppearance.Count) HudSkin.FocusOn(held);
+            if (repaint && mine != null) Follow(at, mine, amReady);
+            int shownAt = mine == null ? -1 : aimedAt >= 0f ? aim : (int)mine.Look, pointed = HudSkin.FocusIndex;
+            // Un solo marco: donde está mi nombre, salvo al pasar por la ficha de otro.
+            int framed = !amReady && pointed < PlayerAppearance.Count && owners[pointed] != null && owners[pointed] != mine ? pointed : shownAt;
             for (int i = 0; i < PlayerAppearance.Count; i++)
             {
                 var look = (PlayerLook)i;
@@ -168,39 +185,38 @@ namespace SomethingWaits.UI
                 bool isMine = owner != null && owner == mine, free = owner == null;
                 var r = at.PhotoAt(i);
                 var hit = new Rect(r.x, at.OwnerAt(i).y, r.width, r.yMax + at.NameHeight * 0.5f + at.JobHeight - at.OwnerAt(i).y);
-                bool clicked = HudSkin.MenuTile(hit, free || isMine, out bool lit);
-                if (clicked && free && mine != null)
+                bool clicked = HudSkin.MenuTile(hit, isMine || (free && !amReady), out bool lit, amReady ? at.PhotoAt(held) : hit);
+                if (clicked && mine != null)
                 {
                     if (sound != null) sound.PlayOneShot(ProceduralSounds.Click, 0.5f);
-                    mine.RequestLook(look);
+                    if (isMine && amReady) mine.RequestReady(false);
+                    else mine.RequestPick(look);
                 }
+                if (amReady && free && HudSkin.Hovers(hit)) blockedTile = true;
                 if (lit && !typing && ControlInput.MenuPressed("Battery")) { Read(i, sound); return Command.None; }
                 if (StoryLink(at.StoryAt(i), k)) { Read(i, sound); return Command.None; }
                 if (!repaint) continue;
+                bool here = i == shownAt; // mi nombre va con el marco, sin esperar al host
+                free |= isMine;
+                lit = i == framed;
 
                 glow[i] = Mathf.MoveTowards(glow[i], lit ? 1f : 0f, Time.unscaledDeltaTime * 7f);
                 if (glow[i] > 0f)
                     HudSkin.GlowRect(new Rect(r.x - r.width * 0.3f, r.y - r.height * 0.22f, r.width * 1.6f, r.height * 1.44f), new Color(1f, 0.80f, 0.42f, 0.55f * glow[i] * k));
-                float light = isMine ? 1f : free ? Mathf.Lerp(0.86f, 1f, glow[i]) : 0.58f;
+                float light = here ? 1f : !free ? 0.5f : amReady ? 0.55f : Mathf.Lerp(0.74f, 1f, glow[i]);
                 float edge = CaseFile.DrawPhoto(r, look, light, k);
-                if (isMine)
-                {
-                    float line = Mathf.Max(3f, HudSkin.S(4f));
-                    HudSkin.Border(new Rect(r.x - edge - line, r.y - edge - line, r.width + (edge + line) * 2f, r.height + (edge + line) * 2f), line, new Color(CaseFile.InkBlue.r, CaseFile.InkBlue.g, CaseFile.InkBlue.b, 0.9f * k));
-                }
-                else if (lit)
-                    HudSkin.Border(new Rect(r.x - edge, r.y - edge, r.width + edge * 2f, r.height + edge * 2f), Mathf.Max(2f, HudSkin.S(2f)), new Color(CaseFile.Ink.r, CaseFile.Ink.g, CaseFile.Ink.b, 0.8f * k));
+                if (lit) CaseFile.Frame(r, edge, k);
 
                 // Nombre y oficio, uno debajo del otro y con aire a los lados: dos fichas seguidas nunca se leen como una.
                 float row = at.NameHeight * 0.5f, side = HudSkin.S(16f), x = at.CellX(i) + side, wide = at.Cell.x - side * 2f, y = r.yMax + edge + HudSkin.S(2f);
                 names[i] ??= PlayerAppearance.PersonOf(look);
                 jobs[i] ??= PlayerAppearance.NameOf(look);
-                CaseFile.Write(new Rect(x, y, wide, row), names[i], 18f, free || isMine ? CaseFile.Ink : CaseFile.InkSoft, k, TextAnchor.MiddleCenter, HudSkin.Weight.Display);
+                CaseFile.Write(new Rect(x, y, wide, row), names[i], 18f, free ? CaseFile.Ink : CaseFile.InkSoft, k, TextAnchor.MiddleCenter, HudSkin.Weight.Display);
                 CaseFile.Write(new Rect(x, y + row, wide, at.JobHeight), jobs[i], 13.5f, CaseFile.InkSoft, k, TextAnchor.UpperCenter, HudSkin.Weight.Medium);
-                if (!free)
-                    CaseFile.Write(new Rect(x, at.OwnerAt(i).y, wide, at.OwnerAt(i).height), isMine ? myTag : PlayerName(owner), 18f, CaseFile.InkBlue, k, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold);
+                if (here || !free)
+                    CaseFile.Write(new Rect(x, at.OwnerAt(i).y, wide, at.OwnerAt(i).height), here ? myTag : PlayerName(owner), 18f, CaseFile.InkBlue, k, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold);
 
-                bool stamped = owner != null && IsReady(owner);
+                bool stamped = owner != null && owner.Ready;
                 float before = stampAge[i];
                 stampAge[i] = stamped ? Mathf.MoveTowards(before, 1f, Time.unscaledDeltaTime / 0.13f) : 0f;
                 if (stamped && before < 1f && stampAge[i] >= 1f) CaseFile.Thud(sound, 0.45f);
@@ -209,27 +225,83 @@ namespace SomethingWaits.UI
 
             CaseFile.Title(at.Title, MatchMaps.InForest ? "¿QUIÉN\nENTRA?" : "¿QUIÉN\nBAJA?", HudSkin.Text, k);
             if (code != null) Room(at, code, total, sound, k);
-            else HudSkin.Shadowed(at.Help, "Ponte nombre y elige una ficha. Cada personaje tiene su habilidad y no se puede repetir.",
+            else HudSkin.Shadowed(at.Help, "Ponte nombre y elige una ficha. Para cambiar, pulsa otra vez la tuya. No se pueden repetir.",
                 HudSkin.Label(17f, new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, 0.82f * k), TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true));
             if (ready != statusReady || total != statusTotal) statusText = StatusFor(statusReady = ready, statusTotal = total);
-            HudSkin.Shadowed(at.Status, statusText, HudSkin.Label(17f, new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, k), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
+            HudSkin.Shadowed(at.Status, blockedTile ? "Suelta tu ficha para cambiar." : statusText, HudSkin.Label(17f, new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, k), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
 
             var command = Command.None;
-            bool amReady = mine != null && mine.Ready;
-            string main = isHost ? ready >= total ? MatchMaps.InForest ? "Entrar en el bosque" : "Bajar al laboratorio" : MatchMaps.InForest ? "Entrar sin esperar" : "Bajar sin esperar" : amReady ? "Todavía no" : "Estoy listo";
+            string main = isHost ? othersReady ? MatchMaps.InForest ? "Entrar en el bosque" : "Bajar al laboratorio" : MatchMaps.InForest ? "Entrar sin esperar" : "Bajar sin esperar" : amReady ? "Todavía no" : "Estoy listo";
             if (HudSkin.MenuItem(at.Main, main, false, mine != null))
             {
                 if (isHost) command = Command.Start;
                 else mine.RequestReady(!amReady);
             }
             if (HudSkin.MenuItem(at.Leave, "Salir de la partida", false, true, 21f)) command = Command.Leave;
+            // El nombre también se elige y se escribe con el mando: el ratón y el teclado usan el campo de siempre.
+            if (HudSkin.MenuTile(default, mine != null, out bool naming, at.NameField) && !spelling)
+            {
+                if (ControlInput.IsGamepad) StartSpelling();
+                else GUI.FocusControl(NameControl);
+            }
+            if (naming && !spelling && !typing) HudSkin.Border(new Rect(at.NameField.x - HudSkin.S(8f), at.NameField.y - HudSkin.S(3f), at.NameField.width + HudSkin.S(16f), at.NameField.height + HudSkin.S(6f)), Mathf.Max(1f, HudSkin.S(1.5f)), new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.65f * k));
+            if (spelling)
+            {
+                float at0 = at.Title.x, line = h - HudSkin.S(38f), icon = HudSkin.S(32f);
+                at0 += InputPromptIcons.DrawHint(at0, line, icon, "Navigate", "Cambiar letra", HudSkin.Text, HudSkin.TextDim, 15f) + HudSkin.S(20f);
+                at0 += InputPromptIcons.DrawHint(at0, line, icon, "Battery", "Borrar", HudSkin.Text, HudSkin.TextDim, 15f) + HudSkin.S(20f);
+                InputPromptIcons.DrawHint(at0, line, icon, "Submit", "Listo", HudSkin.Text, HudSkin.TextDim, 15f);
+                return Command.None;
+            }
+            // Volver suelta el personaje elegido. Sin elegir no saca de la partida de golpe: lleva el foco a «Salir de la partida».
+            if (repaint && !typing && ControlInput.CancelPressed && Time.frameCount != cancelUsed)
+            {
+                if (amReady)
+                {
+                    mine.RequestReady(false);
+                    HudSkin.FocusOn((int)mine.Look);
+                    if (sound != null) sound.PlayOneShot(ProceduralSounds.Paper, 0.6f);
+                }
+                else HudSkin.ResetFocus(HudSkin.ItemCount - 2);
+            }
             float hint = InputPromptIcons.DrawHint(at.Title.x, h - HudSkin.S(38f), HudSkin.S(32f), "Submit", "Aceptar", HudSkin.Text, HudSkin.TextDim, 15f);
-            InputPromptIcons.DrawHint(at.Title.x + hint + HudSkin.S(26f), h - HudSkin.S(38f), HudSkin.S(32f), "Battery", "Leer historia", HudSkin.Text, HudSkin.TextDim, 15f);
+            hint += HudSkin.S(26f) + InputPromptIcons.DrawHint(at.Title.x + hint + HudSkin.S(26f), h - HudSkin.S(38f), HudSkin.S(32f), "Battery", "Leer historia", HudSkin.Text, HudSkin.TextDim, 15f);
+            if (amReady) InputPromptIcons.DrawHint(at.Title.x + hint + HudSkin.S(26f), h - HudSkin.S(38f), HudSkin.S(32f), "Cancel", "Soltar", HudSkin.Text, HudSkin.TextDim, 15f);
             return command;
         }
 
-        /// <summary>Quien crea la partida está siempre listo: es quien da la orden de bajar.</summary>
-        public static bool IsReady(PlayerAppearance p) => p.Ready || p.OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId;
+        /// <summary>
+        /// Pasar a una ficha libre, con el ratón o con el mando, ya es llevarla: el nombre y el marco se van con ella y la de antes queda limpia.
+        /// Al host se le pide al pararse un momento, no por cada foto que se cruza. Con LISTO no se mueve nada.
+        /// </summary>
+        private static void Follow(in Layout at, PlayerAppearance mine, bool amReady)
+        {
+            float now = Time.unscaledTime;
+            int over = -1;
+            for (int i = 0; i < PlayerAppearance.Count && over < 0; i++) if (HudSkin.Hovers(at.PhotoAt(i))) over = i;
+            if (over != lastHover)
+            {
+                lastHover = over;
+                if (over >= 0 && !amReady) HudSkin.FocusOn(over);
+            }
+            int focus = HudSkin.FocusIndex;
+            bool onPhoto = focus < PlayerAppearance.Count, moved = focus != lastFocus && lastFocus >= 0;
+            lastFocus = focus;
+            if (amReady) { aimedAt = -1f; return; }
+            if (moved && onPhoto && (owners[focus] == null || owners[focus] == mine)) (aim, aimedAt, aimSent) = (focus, now, false);
+            if (aimedAt >= 0f)
+            {
+                var owner = owners[aim];
+                float waited = now - aimedAt;
+                if (owner != null && (owner != mine || waited > 0.5f) || waited > 2f) aimedAt = -1f; // ya es mía, se adelantó otro o no hay respuesta
+                else if (owner == null && !aimSent && waited > 0.12f)
+                {
+                    aimSent = true;
+                    mine.RequestLook((PlayerLook)aim);
+                }
+            }
+            else if (onPhoto && owners[focus] == null) HudSkin.FocusOn(lastFocus = (int)mine.Look);
+        }
 
         /// <summary>El casete con el código, copiarlo y cuántos hay.</summary>
         private static void Room(in Layout at, string code, int players, AudioSource sound, float k)
@@ -262,7 +334,7 @@ namespace SomethingWaits.UI
         /// <summary>Enlace a tinta con su subrayado, pequeño, bajo cada foto.</summary>
         internal static bool StoryLink(Rect r, float k)
         {
-            bool over = r.Contains(Event.current.mousePosition);
+            bool over = HudSkin.Hovers(r);
             var ink = over ? CaseFile.InkBlue : CaseFile.InkSoft;
             CaseFile.Write(r, "Leer historia", 14.5f, ink, k, TextAnchor.MiddleCenter, HudSkin.Weight.Medium);
             if (Event.current.type == EventType.Repaint)
@@ -273,10 +345,18 @@ namespace SomethingWaits.UI
             return GUI.Button(r, GUIContent.none, GUIStyle.none);
         }
 
+        /// <summary>Pasar de ficha: izquierda y derecha, o los botones de arriba del mando.</summary>
+        internal static int PageStep()
+        {
+            if (HudSkin.MenuHorizontal != 0) return HudSkin.MenuHorizontal;
+            if (Event.current.type != EventType.Repaint) return 0;
+            return ControlInput.MenuPressed("Next") ? 1 : ControlInput.MenuPressed("Previous") ? -1 : 0;
+        }
+
         /// <summary>La ficha entera: foto, edad, vida y lo que aporta al equipo.</summary>
         private static void DrawStory(in Layout at, PlayerAppearance mine, AudioSource sound, float k)
         {
-            HudSkin.BeginMenu(ReadingItems);
+            HudSkin.BeginMenu(ReadingItems, pages: true);
             var look = (PlayerLook)reading;
             var story = CharacterStories.Of(look);
             var owner = owners[reading];
@@ -286,12 +366,13 @@ namespace SomethingWaits.UI
             HudSkin.Shadowed(at.Help, "Izquierda y derecha pasan de una ficha a otra.",
                 HudSkin.Label(17f, new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, 0.82f * k), TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true));
 
-            int step = HudSkin.MenuHorizontal;
-            bool free = owner == null && mine != null, close = false;
-            string choose = owner == mine && mine != null ? "Es tu personaje" : free ? $"Elegir a {story.Name}" : "Ya tiene dueño";
+            int step = PageStep();
+            bool isMine = mine != null && owner == mine, locked = mine != null && mine.Ready, free = isMine || (owner == null && mine != null && !locked), close = false;
+            string choose = isMine && locked ? $"Soltar a {story.Name}" : free ? $"Elegir a {story.Name}" : owner != null ? "Ya tiene dueño" : "Suelta antes el tuyo";
             if (HudSkin.MenuItem(at.ReadingItem(0), choose, false, free))
             {
-                mine.RequestLook(look);
+                if (isMine && locked) mine.RequestReady(false);
+                else mine.RequestPick(look);
                 if (sound != null) sound.PlayOneShot(ProceduralSounds.Click, 0.5f);
                 close = true;
             }
@@ -305,7 +386,9 @@ namespace SomethingWaits.UI
 
             if (close)
             {
+                cancelUsed = Time.frameCount;
                 HudSkin.ResetFocus(reading);
+                lastFocus = -1; // leer una ficha no es elegirla
                 reading = -1;
             }
             else if (step != 0)
@@ -350,6 +433,53 @@ namespace SomethingWaits.UI
             {
                 CaseFile.Paragraph(new Rect(x, y, label, bottom - y), name, size, CaseFile.InkBlue, k, HudSkin.Weight.SemiBold);
                 y += row + CaseFile.Paragraph(new Rect(x + label, y, w - label, 9999f), text, size, CaseFile.Ink, k, HudSkin.Weight.Regular);
+            }
+        }
+
+        // ---------------- Escribir el nombre con el mando ----------------
+
+        private static bool spelling;
+        private static readonly NameEntry spelled = new();
+        private static float turnAgain, moveAgain;
+        private static int turnWas, moveWas, spellFrom;
+
+        private static void StartSpelling()
+        {
+            spelling = true;
+            turnWas = moveWas = 0;
+            spellFrom = Time.frameCount;
+            spelled.Begin(typedName, PlayerIdentity.MaxName);
+            HudSkin.HoldMenu();
+        }
+
+        /// <summary>Arriba y abajo cambian la letra; izquierda y derecha se mueven; al salir por la derecha, letra nueva.</summary>
+        private static void Spell(in Layout at, PlayerAppearance mine, AudioSource sound, float k)
+        {
+            HudSkin.HoldMenu();
+            if (Event.current.type == EventType.Repaint && Time.frameCount != spellFrom) // la pulsación que lo ha abierto no cuenta
+            {
+                var stick = ControlInput.Navigate;
+                int turn = stick.y > 0.55f ? 1 : stick.y < -0.55f ? -1 : 0, move = turn != 0 ? 0 : stick.x > 0.55f ? 1 : stick.x < -0.55f ? -1 : 0;
+                if (JoinRoomHud.Again(turn, ref turnWas, ref turnAgain, 0.09f)) { spelled.Turn(turn); if (sound != null) sound.PlayOneShot(ProceduralSounds.Click, 0.25f); }
+                if (JoinRoomHud.Again(move, ref moveWas, ref moveAgain, 0.16f)) spelled.Move(move);
+                if (ControlInput.MenuPressed("Battery")) { spelled.Erase(); if (sound != null) sound.PlayOneShot(ProceduralSounds.Paper, 0.35f); }
+                bool drop = ControlInput.CancelPressed || !ControlInput.IsGamepad;
+                if (drop || ControlInput.SubmitPressed)
+                {
+                    spelling = false;
+                    cancelUsed = Time.frameCount;
+                    if (!drop) { typedName = spelled.Text; typedAt = 0f; }
+                }
+            }
+            HudSkin.Shadowed(at.NameLabel, "Tu nombre", HudSkin.Label(15f, new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, k), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
+            string text = spelled.Raw;
+            float step = at.NameField.width / PlayerIdentity.MaxName;
+            for (int i = 0; i < text.Length; i++)
+            {
+                bool here = i == spelled.At;
+                var box = new Rect(at.NameField.x + step * i, at.NameField.y, step, at.NameField.height);
+                HudSkin.Shadowed(box, text[i] == ' ' ? "·" : text[i].ToString(), HudSkin.Label(here ? 24f : 19f, here ? HudSkin.Accent : HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
+                if (here) HudSkin.Rect(new Rect(box.x + 1f, box.yMax, box.width - 2f, Mathf.Max(2f, HudSkin.S(2f))), HudSkin.Accent);
             }
         }
 

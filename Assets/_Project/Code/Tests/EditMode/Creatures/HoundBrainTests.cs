@@ -74,6 +74,15 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             for (float t = 0f; t < seconds && (until == null || !until()); t += Dt) Step(what());
         }
 
+        /// <summary>Una luz sin nadie a la vista: se vuelve a mirar y, si sigue, deja el rincón.</summary>
+        private void DriveOut()
+        {
+            Run(1f, () => new Percepts { InLight = true, LightFrom = self + Vector3.forward * 6f }, () => brain.State == CreatureState.Retreat);
+            Assert.AreEqual(CreatureState.Retreat, brain.State);
+        }
+
+        private Percepts Lit(float away = 5f) { var p = Ahead(away); p.InLight = true; return p; }
+
         private static Percepts Nobody() => default;
         private static Percepts At(Vector3 at, ulong who = 4) => new() { SeesPrey = true, Certain = true, PreyId = who, PreyPosition = at, PreyInDark = true };
         private Percepts Ahead(float away = 5f) => At(self + Vector3.forward * away);
@@ -169,7 +178,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         public void ALightWhileStalkingMovesItToAnotherDen()
         {
             Run(1f, Nobody);
-            Step(new Percepts { InLight = true, LightFrom = new Vector3(0f, 0f, 6f) });
+            DriveOut();
             Assert.AreEqual(CreatureState.Retreat, brain.State);
             Assert.IsFalse(brain.EyesOpen, "Cierra los ojos");
             Assert.AreNotEqual(0, brain.Den);
@@ -181,26 +190,85 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             Assert.IsTrue(brain.EyesOpen);
         }
 
-        [Test]
-        public void HalfASecondOfLightEndsTheChase()
+        [TestCase(0, 1f)]
+        [TestCase(1, 1.5f)]
+        [TestCase(2, 2f)]
+        [TestCase(3, 2.5f)]
+        public void ItTakesAWhileOfLightToEndTheChase(int difficulty, float seconds)
         {
+            Begin(difficulty);
             MakeItChase();
-            Percepts Lit() { var p = Ahead(4f); p.InLight = true; return p; }
-            Run(0.4f, Lit);
+            Run(seconds - 0.1f, () => Lit(4f));
             Assert.AreEqual(CreatureState.Chase, brain.State);
-            Run(0.12f, Lit);
+            Run(0.2f, () => Lit(4f));
             Assert.AreEqual(CreatureState.Retreat, brain.State);
-            Assert.Greater(brain.RestLeft, 25f);
+            Assert.AreEqual(d.Rest(difficulty) * 0.5f, brain.RestLeft, 0.3f, "Vuelve antes que si hubiera mordido");
         }
 
         [Test]
-        public void HalfASecondOfLightAlsoStopsTheBark()
+        public void AFlickerOfLightDoesNotEndTheChase()
         {
-            Percepts Lit() { var p = Ahead(); p.InLight = true; return p; }
-            Run(5f, () => Ahead(), () => brain.State == CreatureState.Alert);
-            Run(0.6f, Lit);
+            MakeItChase();
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 away = self.z > 0f ? Vector3.back : Vector3.forward; // sin salir del Bioterio
+                Run(0.9f, () => { var p = At(self + away * 4f); p.InLight = true; return p; });
+                Run(0.1f, () => At(self + away * 4f));
+            }
+            Assert.AreEqual(CreatureState.Chase, brain.State);
+        }
+
+        [Test]
+        public void LitUpCloseItGrowlsAndAttacksAnyway()
+        {
+            Vector3 prey = self + Vector3.forward * 5f;
+            Percepts Torch() { var p = At(prey); p.InLight = true; return p; }
+            Run(1.4f, Torch);
+            Assert.AreEqual(CreatureState.Stalk, brain.State, "No se va");
+            Assert.AreEqual(1, Count(CreatureAction.Growl), "Avisa una vez");
+            Assert.Zero(Count(CreatureAction.Screech), "Y sigue dando segundo y medio");
+            Run(3f, Torch, () => Count(CreatureAction.Strike) > 0);
+            Assert.AreEqual(1, Count(CreatureAction.Leap), "La luz no corta el ladrido");
+            Assert.AreEqual(1, Count(CreatureAction.Strike));
+        }
+
+        [Test]
+        public void LitFromAFewMetresMoreItRunsAtYou()
+        {
+            Run(4f, () => Lit(8.5f), () => brain.State == CreatureState.Chase);
+            Assert.AreEqual(CreatureState.Chase, brain.State);
+        }
+
+        [Test]
+        public void LitFromAfarItMovesToADenCloserToYou()
+        {
+            var prey = new Vector3(3f, 0f, 20f);
+            Step(new Percepts { SeesPrey = true, Certain = true, PreyId = 4, PreyPosition = prey, InLight = true });
             Assert.AreEqual(CreatureState.Retreat, brain.State);
-            Assert.Zero(Count(CreatureAction.Leap));
+            Assert.AreEqual(2, brain.Den, "El más cercano a quien lo alumbra");
+            Assert.LessOrEqual(brain.RestLeft, d.RelocateRestSeconds);
+        }
+
+        [Test]
+        public void WhileRestingTheLightStillDrivesItAway()
+        {
+            Bitten();
+            Run(12f, Nobody, () => brain.State == CreatureState.Stalk);
+            Step(Lit());
+            Assert.AreEqual(CreatureState.Retreat, brain.State);
+            Assert.Zero(Count(CreatureAction.Growl));
+        }
+
+        [Test]
+        public void ItNeverShowsTwoSmiles()
+        {
+            for (float away = 0f; away < 15f; away += 0.05f)
+            {
+                var (teeth, drawn) = HoundEyeShine.Smiles(away);
+                Assert.IsTrue(teeth == 0f || drawn == 0f, $"A {away:0.00} m se ven dos bocas");
+            }
+            Assert.AreEqual((1f, 0f), HoundEyeShine.Smiles(1.5f));
+            Assert.AreEqual((0f, 1f), HoundEyeShine.Smiles(3f));
         }
 
         [TestCase(0, 4f)]
@@ -374,7 +442,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             {
                 Run(8f, Nobody);
                 Assert.IsTrue(home.IsDark(brain.Den), $"Rincón {brain.Den}");
-                Step(new Percepts { InLight = true });
+                DriveOut();
                 Assert.IsTrue(home.IsDark(brain.Den), $"Rincón {brain.Den}");
             }
         }
@@ -424,7 +492,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         [Test]
         public void ADoorInTheWaySendsItToAnotherDen()
         {
-            Step(new Percepts { InLight = true });
+            DriveOut();
             int den = brain.Den;
             Run(0.9f, () => new Percepts { DoorInWay = true });
             Assert.AreEqual(den, brain.Den);
@@ -447,7 +515,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         [Test]
         public void ShutInWithNoDenItWaitsWhereItIs()
         {
-            Step(new Percepts { InLight = true });
+            DriveOut();
             Run(8f, () => new Percepts { DoorInWay = true });
             Assert.AreEqual(CreatureState.Stalk, brain.State, "No se queda empujando");
             Assert.Zero(brain.Speed);
@@ -479,7 +547,7 @@ namespace SomethingWaits.Tests.EditMode.Creatures
             {
                 Begin(Normal, seed);
                 var dens = new List<int>();
-                for (int i = 0; i < 6; i++) { Step(new Percepts { InLight = true }); dens.Add(brain.Den); Run(8f, Nobody); }
+                for (int i = 0; i < 6; i++) { DriveOut(); dens.Add(brain.Den); Run(8f, Nobody); }
                 return dens;
             }
             CollectionAssert.AreEqual(Dens(9), Dens(9));

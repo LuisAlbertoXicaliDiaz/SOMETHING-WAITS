@@ -6,7 +6,7 @@ namespace SomethingWaits.Creatures.Hound
 {
     /// <summary>
     /// Dogdi: espera quieto en un rincón oscuro con los ojos abiertos. Quien pasa cerca oye un ladrido y, un instante después, lo tiene encima.
-    /// Persigue unos segundos y vuelve a lo oscuro, a otro rincón. La luz lo echa. Guarda la celda de su cuidador y dentro no muerde nunca.
+    /// Persigue unos segundos y vuelve a lo oscuro, a otro rincón. Alumbrarlo de cerca lo enfurece; de lejos, busca un rincón más próximo. Guarda la celda de su cuidador y dentro no muerde nunca.
     /// Diseño: Docs/design/DOGDI.md.
     /// </summary>
     public sealed class HoundBrain : CreatureBrain
@@ -22,7 +22,7 @@ namespace SomethingWaits.Creatures.Hound
         private readonly List<int> options = new();
 
         private float clock, litFor, chaseLeft, leapLeft, doorFor, howlLeft, nearCellAt = -100f, cellSignAt = -100f, noGuardUntil = -1f, retryAt = -1f;
-        private bool started, warned, sparingVisit, looted;
+        private bool started, warned, sparingVisit, looted, defied;
         private Vector3 preyAt;
 
         /// <summary>Rincón en el que está o al que va. -1 si no puede llegar a ninguno.</summary>
@@ -99,11 +99,12 @@ namespace SomethingWaits.Creatures.Hound
                 Do(CreatureAction.Howl);
                 return;
             }
-            if (p.InLight)
+            if (p.InLight && !StandsTheLight(p))
             {
                 if (IsGuarding) noGuardUntil = clock + StepAsideSeconds;
-                RestLeft = Mathf.Max(RestLeft, d.LitRestSeconds);
-                MoveDen(p, "lo alumbran");
+                bool hunting = !IsGuarding && Wants(p) && CanAttack(p);
+                RestLeft = Mathf.Max(RestLeft, d.RelocateRestSeconds);
+                MoveDen(p, hunting ? "lo alumbran de lejos: se acerca por lo oscuro" : "lo alumbran", hunting);
                 return;
             }
             if (p.SeesPrey && !p.PreyInHideout) Facing = p.PreyPosition;
@@ -159,7 +160,30 @@ namespace SomethingWaits.Creatures.Hound
         /// <summary>A esta persona la puede atacar: está fuera de la celda y dentro del Bioterio, y no está leyendo ni escondida.</summary>
         private bool Wants(in Percepts p) => p.SeesPrey && !p.PreyInHideout && !p.PreyReading && !InCell(p.PreyPosition) && home.Territory.Contains(p.PreyPosition + Vector3.up);
 
-        private bool Dangerous(in Percepts p) => RestLeft <= 0f && !sparingVisit && !p.PreyBehindDoor && p.PreyDistance <= d.LeapFrom.y && !(p.PreyId == spared && p.OtherPreyNear)
+        /// <summary>Nada se lo impide: ha descansado, no la está perdonando y no hay una puerta en medio.</summary>
+        private bool CanAttack(in Percepts p) => RestLeft <= 0f && !sparingVisit && !p.PreyBehindDoor && !(p.PreyId == spared && p.OtherPreyNear);
+
+        /// <summary>
+        /// Con ganas de atacar, la luz no lo echa: gruñe una vez, se planta y sigue contando para saltar. Si no ve quién la lleva, se vuelve a mirar.
+        /// </summary>
+        private bool StandsTheLight(in Percepts p)
+        {
+            if (IsGuarding || RestLeft > 0f || sparingVisit) return false;
+            if (!p.SeesPrey)
+            {
+                Facing = p.LightFrom;
+                return litFor < d.LightPatience;
+            }
+            if (!Wants(p) || !CanAttack(p) || p.PreyDistance > d.StandGroundDistance) return false;
+            if (!defied)
+            {
+                defied = true;
+                Do(CreatureAction.Growl);
+            }
+            return true;
+        }
+
+        private bool Dangerous(in Percepts p) => CanAttack(p) && p.PreyDistance <= (p.InLight ? d.StandGroundDistance : d.LeapFrom.y)
             && eyesOn.TryGetValue(p.PreyId, out var e) && e.seconds >= d.EyesBeforeLeap;
 
         /// <summary>Cuánto lleva cada uno con sus ojos a la vista, seguido. Con dos delante, la vista salta de uno a otro: ese hueco no corta la cuenta.</summary>
@@ -198,6 +222,7 @@ namespace SomethingWaits.Creatures.Hound
         private void Bark(in Percepts p)
         {
             Speed = 0f;
+            litFor = 0f; // ladrando, la luz no lo para: cuenta desde que salta
             if (Lost(p)) return;
             if (Aims(p)) Facing = preyAt = p.PreyPosition;
             if (SecondsInState < d.BarkLead) return;
@@ -264,10 +289,15 @@ namespace SomethingWaits.Creatures.Hound
             if (PrepareStrike(p, d, d.WindUpSeconds)) Do(CreatureAction.Strike);
         }
 
-        /// <summary>Lo que corta cualquier ataque: luz en la cara, la celda, una nota o el final de su territorio.</summary>
+        /// <summary>Lo que corta cualquier ataque: un rato de luz en la cara, la celda, una nota o el final de su territorio.</summary>
         private bool Lost(in Percepts p)
         {
-            if (litFor >= d.FaceLightSeconds) { Rested(p, "luz en la cara"); return true; }
+            if (litFor >= d.DriveOff(difficulty))
+            {
+                RestLeft = Rest * d.DrivenOffRestFactor;
+                MoveDen(p, "luz en la cara");
+                return true;
+            }
             if (!p.SeesPrey || p.PreyId != TargetId || Wants(p)) return false;
             Rested(p, InCell(p.PreyPosition) ? "se ha metido en la celda" : "la deja");
             return true;
@@ -290,6 +320,9 @@ namespace SomethingWaits.Creatures.Hound
         }
 
         // ---------------- Volver a lo oscuro ----------------
+
+        /// <summary>Solo pruebas: como si acabara de atacar.</summary>
+        public void RestForTests(float seconds) => RestLeft = seconds;
 
         private float Rest => d.Rest(difficulty) * (looted ? d.LootedRestFactor : 1f);
 
@@ -319,11 +352,12 @@ namespace SomethingWaits.Creatures.Hound
             Speed = 0f;
             Goal = p.Self;
             eyesOn.Clear();
+            defied = false;
             Enter(CreatureState.Stalk, reason);
         }
 
-        /// <summary>Otro rincón, distinto del que deja, a oscuras y lejos de quien tenga delante.</summary>
-        private void MoveDen(in Percepts p, string reason)
+        /// <summary>Otro rincón, distinto del que deja, a oscuras y no pegado a quien tenga delante. Si va de caza, el que más cerca le quede.</summary>
+        private void MoveDen(in Percepts p, string reason, bool closeIn = false)
         {
             IsGuarding = false;
             Rush = null;
@@ -335,7 +369,10 @@ namespace SomethingWaits.Creatures.Hound
                 for (int i = 0; i < home.Dens.Count; i++)
                     if (i != Den && !shut.Contains(i) && home.IsDark(i) && (pass == 1 || Flat(home.Dens[i], p.PreyPosition) > d.LeapFrom.y)) options.Add(i);
                 if (options.Count == 0) continue;
-                GoTo(options[random.Next(options.Count)], reason);
+                int pick = options[random.Next(options.Count)];
+                if (closeIn)
+                    foreach (int i in options) if (Flat(home.Dens[i], p.PreyPosition) < Flat(home.Dens[pick], p.PreyPosition)) pick = i;
+                GoTo(pick, reason);
                 return;
             }
             shut.Clear();

@@ -71,6 +71,9 @@ namespace SomethingWaits.UI
         }
         private static readonly float[] ItemBlend = new float[16];
         internal static int FocusIndex => menuFocus;
+        internal static int ItemCount => menuCount;
+        /// <summary>Lleva el foco a otra entrada de esta misma pantalla. Para una pantalla nueva, <see cref="ResetFocus"/>.</summary>
+        internal static void FocusOn(int index) => menuFocus = index;
 
         // ---------------- Caché de recursos ----------------
         private static Texture2D white, fade, fadeRight, fadeBottom, fadeCenter, fadeVertical, glow, fogTex, moteTex, menuBackdrop, corner;
@@ -103,12 +106,65 @@ namespace SomethingWaits.UI
         public static void HoldMenu() => heldUntil = Time.frameCount + 1;
         private static bool MenuHeld => Time.frameCount <= heldUntil;
 
-        public static void BeginMenu(int itemCount)
+        /// <summary>El ratón está encima y es lo que se está usando. Con el mando, un puntero olvidado sobre una foto ni la enciende ni se lleva la pulsación.</summary>
+        public static bool Hovers(Rect r) => !ControlInput.IsGamepad && r.Contains(Event.current.mousePosition);
+
+        // Dónde quedó cada entrada la última vez que se pintó: arriba, abajo, izquierda y derecha van a lo que hay de verdad en ese lado.
+        private const int MostItems = 48;
+        private static readonly Rect[] places = new Rect[MostItems];
+        private static int placed, sidesItem = -1;
+        private static bool leftTaken, rightTaken;
+
+        private static void Place(int index, Rect r)
+        {
+            if (Event.current.type != EventType.Repaint || index >= MostItems) return;
+            places[index] = r;
+            placed = index + 1;
+        }
+
+        /// <summary>La entrada recién dibujada usa izquierda y derecha para sí (un selector) mientras le quede a dónde ir por ese lado.</summary>
+        public static void ClaimSides(bool left, bool right)
+        {
+            if (Event.current.type == EventType.Repaint && LastItemFocused) (sidesItem, leftTaken, rightTaken) = (menuIndex - 1, left, right);
+        }
+
+        /// <summary>
+        /// La entrada más cercana en esa dirección, por su sitio en la pantalla. En vertical solo cuentan las de la misma columna y al llegar al final
+        /// se vuelve por el otro lado; en horizontal vale cualquiera de ese lado, mejor cuanto más a la altura.
+        /// </summary>
+        public static int Steer(System.Collections.Generic.IReadOnlyList<Rect> rects, int count, int focus, int dx, int dy)
+        {
+            if (count <= 1 || focus < 0 || focus >= count || dx == 0 && dy == 0) return focus;
+            var from = rects[focus];
+            int best = -1, wrap = -1;
+            float bestScore = float.MaxValue, wrapScore = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                if (i == focus) continue;
+                var to = rects[i];
+                float ahead = dy != 0 ? (to.center.y - from.center.y) * dy : (to.center.x - from.center.x) * dx;
+                float aside = dy != 0 ? Mathf.Max(0f, Mathf.Max(to.xMin - from.xMax, from.xMin - to.xMax)) : Mathf.Max(0f, Mathf.Max(to.yMin - from.yMax, from.yMin - to.yMax));
+                float off = dy != 0 ? Mathf.Abs(to.center.x - from.center.x) : Mathf.Abs(to.center.y - from.center.y);
+                if (dy != 0 && aside > 0f) continue;
+                if (dx != 0 && Mathf.Min(to.xMax, from.xMax) - Mathf.Max(to.xMin, from.xMin) > 0.5f * Mathf.Min(to.width, from.width)) continue; // está encima o debajo, no al lado
+                if (ahead > 1f)
+                {
+                    float score = ahead + 3f * aside + 0.5f * off;
+                    if (score < bestScore) (best, bestScore) = (i, score);
+                }
+                else if (dy != 0 && ahead < -1f && ahead + 0.1f * off < wrapScore) (wrap, wrapScore) = (i, ahead + 0.1f * off);
+            }
+            return best >= 0 ? best : wrap >= 0 ? wrap : focus;
+        }
+
+        /// <param name="pages">Izquierda y derecha son siempre para <see cref="MenuHorizontal"/> (pasar de ficha).</param>
+        public static void BeginMenu(int itemCount, bool pages = false)
         {
             menuIndex = 0;
             menuCount = itemCount;
             if (menuCount <= 0) return;
             menuFocus = Mathf.Clamp(menuFocus, 0, menuCount - 1);
+            if (sidesItem != menuFocus) sidesItem = -1;
             if (MenuHeld) { MenuHorizontal = 0; gridStart = -1; return; }
             int direction = 0;
             float y = ControlInput.Navigate.y;
@@ -123,6 +179,8 @@ namespace SomethingWaits.UI
 
             float x = ControlInput.Navigate.x;
             int axisX = x > 0.55f ? 1 : x < -0.55f ? -1 : 0, horizontal = 0;
+            if (axisDirection != 0 && Mathf.Abs(y) >= Mathf.Abs(x)) axisX = 0; // en diagonal manda lo que más se empuja
+            bool freshX = axisX != lastDirectionX;
             if (axisX != 0 && (axisX != lastDirectionX || now >= nextRepeatX))
             {
                 horizontal = axisX;
@@ -131,8 +189,11 @@ namespace SomethingWaits.UI
             lastDirectionX = axisX;
 
             bool inGrid = gridStart >= 0 && menuFocus >= gridStart && menuFocus < gridStart + gridCount;
-            MenuHorizontal = inGrid ? 0 : horizontal;
-            menuFocus = MoveFocus(menuFocus, menuCount, gridStart, gridCount, gridColumns, direction, horizontal);
+            bool own = pages || sidesItem == menuFocus && (horizontal < 0 ? leftTaken : rightTaken);
+            MenuHorizontal = own || placed != menuCount && !inGrid ? horizontal : 0;
+            if (placed != menuCount) menuFocus = MoveFocus(menuFocus, menuCount, gridStart, gridCount, gridColumns, direction, pages ? 0 : horizontal); // aún no se ha pintado: por orden
+            else if (direction != 0) menuFocus = Steer(places, menuCount, menuFocus, 0, direction);
+            else if (horizontal != 0 && !own && (sidesItem != menuFocus || freshX)) menuFocus = Steer(places, menuCount, menuFocus, horizontal, 0); // del final de un selector solo se sale con otra pulsación
             gridStart = -1; // la cuadrícula se declara en cada dibujado
         }
 
@@ -168,6 +229,8 @@ namespace SomethingWaits.UI
         public static void ResetFocus(int index = 0)
         {
             menuFocus = Mathf.Max(0, index);
+            placed = 0; // otra pantalla: sus sitios se saben al pintarla
+            sidesItem = -1;
             lastDirection = 0;
             nextRepeat = 0f;
         }
@@ -651,7 +714,8 @@ namespace SomethingWaits.UI
             int index = menuIndex++;
             bool focused = menuCount > 0 && index == menuFocus;
             LastItemFocused = focused;
-            bool over = enabled && r.Contains(Event.current.mousePosition);
+            Place(index, r);
+            bool over = enabled && Hovers(r);
             bool pressed = over && Event.current.type == EventType.MouseDown;
             if (pressed) { menuFocus = index; focused = true; }
 
@@ -695,12 +759,13 @@ namespace SomethingWaits.UI
         /// Zona pulsable sin dibujo propio (una foto, por ejemplo) que cuenta como entrada del menú: ratón, teclado y mando.
         /// <paramref name="lit"/>: tiene el foco o el ratón encima. Sin <paramref name="enabled"/> se puede pasar por ella, pero no elegirla.
         /// </summary>
-        public static bool MenuTile(Rect r, bool enabled, out bool lit)
+        public static bool MenuTile(Rect r, bool enabled, out bool lit, Rect? where = null)
         {
             int index = menuIndex++;
             bool focused = menuCount > 0 && index == menuFocus;
             LastItemFocused = focused;
-            lit = focused || (enabled && r.Contains(Event.current.mousePosition));
+            Place(index, where ?? r);
+            lit = focused || (enabled && Hovers(r));
             if (enabled && GUI.Button(r, GUIContent.none, GUIStyle.none))
             {
                 menuFocus = index;

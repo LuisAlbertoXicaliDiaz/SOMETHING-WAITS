@@ -29,6 +29,8 @@ namespace SomethingWaits.World
         [SerializeField] private FeedDispenserSettings settings;
         [Tooltip("Foco del rotativo: gira y luce mientras suena.")]
         [SerializeField] private Light beacon;
+        [Tooltip("El pienso que cae a la bandeja. Opcional.")]
+        [SerializeField] private KibbleFall kibble;
 
         private readonly NetworkVariable<byte> phase = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<int> cooldownSecondsLeft = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -48,6 +50,7 @@ namespace SomethingWaits.World
         public bool IsAnyoneEating => eating.Value;
         public int CooldownSecondsLeft => cooldownSecondsLeft.Value;
         public FeedDispenserSettings Settings => settings;
+        public KibbleFall Kibble => kibble;
 
         private float NoiseDuration => settings != null ? settings.NoiseDurationSeconds : 6f;
         private float PulseInterval => settings != null ? settings.PulseIntervalSeconds : 1.4f;
@@ -73,7 +76,9 @@ namespace SomethingWaits.World
 
         private void OnPhaseChanged(byte previous, byte current)
         {
-            if ((Phase)current == Phase.Dispensing) PlaySound(SoundFiles.Get("comedero_sirena"), Volume);
+            if ((Phase)current != Phase.Dispensing) return;
+            PlaySound(SoundFiles.Get("comedero_sirena"), Volume);
+            if (kibble != null) kibble.Serve();
         }
 
         public override string GetPrompt() => CurrentPhase switch
@@ -166,6 +171,7 @@ namespace SomethingWaits.World
                     beacon.intensity = beaconIntensity * (calm ? 0.6f : 1f);
                 }
             }
+            if (IsAnyoneEating && kibble != null) kibble.Eat(EatSeconds);
             if (IsAnyoneEating && chewing == null)
             {
                 chewing = gameObject.AddComponent<AudioSource>();

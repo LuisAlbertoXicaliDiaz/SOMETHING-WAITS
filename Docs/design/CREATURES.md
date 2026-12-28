@@ -75,7 +75,7 @@ Octava criatura (2026-12-26). Reglas completas en [`DOGDI.md`](DOGDI.md). **Cons
 
 - Está en todas las partidas del laboratorio, no pasa por el sorteo ni cuenta para el máximo de dos. No sale del Bioterio.
 - **Acecha a oscuras:** solo se ven dos ojos rojos, brillantes también de lejos (pedido por el usuario). Ni se le oye ni lo delata el latido. Tras 1,5 s con los ojos a la vista puede ladrar y saltar.
-- Persigue de 4 a 7 s según la dificultad y vuelve a otro rincón. La linterna lo echa.
+- Persigue de 4 a 7 s según la dificultad y vuelve a otro rincón. Alumbrado de cerca ataca igual; ya lanzado, solo lo echa la linterna mantenida en la cara de 1 a 2,5 s (2026-12-27).
 - Guarda la celda de su cuidador: la primera vez avisa con un gruñido, y dentro no muerde nunca.
 - Aúlla a lo lejos si no hay nadie a menos de 24 m (**elegido por Claude, sin confirmar**): se sabe que está suelto, no dónde.
 - Código en `Creatures/Hound/`; cuerpo y movimientos en `ArtSource/Creatures/Hound/`.

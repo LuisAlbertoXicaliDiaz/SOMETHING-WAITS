@@ -289,13 +289,16 @@ namespace SomethingWaits.DebugTools.Editor
             m.Box(M.Hazard, B(22.0f, 0.31f, -10.3f), V(1.5f, 0.01f, 0.35f), 0f);
 
             // 6. Sala de achique (x 14…30, z -10…12): tres bombas enormes con colectores, válvulas, bidones y franja de peligro.
+            // Las bombas, hechas en Blender (ArtSource/Props/Achique/achique.py): miran al oeste y comparten malla.
+            var pump = BakedProps.Load(PumpModel, labMeshes);
+            var pumpWheels = new System.Collections.Generic.List<Object>();
             foreach (float z in new[] { 1.0f, 5.0f, 9.0f })
             {
                 m.At(Vector3.zero);
-                m.Solid(M.MetalTeal, B(28.0f, 0.95f, z), V(1.8f, 1.9f, 1.5f), 0.05f);
-                m.Cylinder(M.MetalRust, B(28.0f, 1.9f, z), B(28.0f, 3.1f, z), 0.24f, 16);
-                m.Cylinder(M.MetalYellow, B(26.9f, 0.95f, z), B(27.1f, 0.95f, z), 0.36f, 16);
-                m.Cylinder(M.MetalRed, B(26.8f, 1.45f, z), B(26.85f, 1.45f, z), 0.18f, 12); // volante válvula
+                BakedProps.Put($"Bomba_Achique_{z:0}", root, pump["Bomba"], BakedProps.Skin("Achique"), B(28.0f, 0f, z), Quaternion.Euler(0f, 90f, 0f), isStatic: true);
+                var facing = Quaternion.Euler(0f, 90f, 0f);
+                pumpWheels.Add(BakedProps.Put($"Volante_Achique_{z:0}", root, pump["Volante"], BakedProps.Skin("Achique"), B(28.0f, 0f, z) + facing * V(0.27f, 1.57f, -0.76f), facing, isStatic: false).transform);
+                m.Collider(B(28.0f, 0.95f, z), V(1.8f, 1.9f, 1.5f));
             }
             m.At(Vector3.zero);
             m.Pipe(M.MetalRust, 0.22f, B(28.0f, 2.75f, 0.2f), B(28.0f, 2.75f, 10.5f)); // colector general superior
@@ -354,7 +357,7 @@ namespace SomethingWaits.DebugTools.Editor
             rso.FindProperty("rippleMaterial").objectReferenceValue = M.Glass;
             rso.ApplyModifiedPropertiesWithoutUndo();
 
-            BuildBilgePumpPanel(B(25.6f, 0.18f, 5.0f), waterSettings, zone, surface.transform);
+            BuildBilgePumpPanel(B(25.6f, 0.18f, 5.0f), waterSettings, zone, surface.transform, pumpWheels);
             BuildDrainHatch();
             ChainedDoor(LabDoor("Puerta_Jaula_Achique", B(23.1f, 0.18f, 5.0f - 0.7f), -90f, 1.4f, 100f, locked: true, paint: M.MetalGrey, light: M.GlowAmber));
 
@@ -411,16 +414,21 @@ namespace SomethingWaits.DebugTools.Editor
             for (int i = 0; i < values.Length; i++) list.GetArrayElementAtIndex(i).boundsValue = values[i];
         }
 
-        private static void BuildBilgePumpPanel(Vector3 position, BasementWaterSettings settings, FloodedWaterZone zone, Transform waterSurface)
+        private const string PumpModel = "ArtSource/Props/Achique/salida/Achique.bin";
+
+        private static void BuildBilgePumpPanel(Vector3 position, BasementWaterSettings settings, FloodedWaterZone zone, Transform waterSurface, System.Collections.Generic.List<Object> wheels)
         {
             var root = Interactive("Panel_Achique", position, 90f, out var audio);
             audio.maxDistance = 28f;
-            var m = new PropMesh();
-            m.Solid(M.MetalDark, V(0f, 0.80f, 0f), V(0.95f, 1.60f, 0.55f), 0.025f);
-            m.Box(M.MetalYellow, V(0f, 1.35f, -0.29f), V(0.72f, 0.34f, 0.03f), 0.008f);
-            m.Box(M.GlowAmber, V(-0.18f, 1.35f, -0.31f), V(0.12f, 0.12f, 0.02f), 0f);
-            m.Box(M.GlowRed, V(0.18f, 1.35f, -0.31f), V(0.12f, 0.12f, 0.02f), 0f);
-            m.Build("Malla_Panel_Achique", root.transform, labMeshes, isStatic: false);
+            var parts = BakedProps.Load(PumpModel, labMeshes);
+            var skin = BakedProps.Skin("Achique");
+            GameObject Part(string name, string part, Material material, bool shadows) =>
+                BakedProps.Put(name, root.transform, parts[part], material, Vector3.zero, Quaternion.identity, isStatic: false, shadows);
+            var solid = Part("Malla_Panel_Achique", "Panel", skin, true).AddComponent<BoxCollider>();
+            solid.center = V(0f, 0.80f, 0f);
+            solid.size = V(0.95f, 1.60f, 0.55f);
+            Part("Piloto_Ambar", "Ambar", M.GlowAmber, false);
+            Part("Piloto_Rojo", "Rojo", M.GlowRed, false);
 
             var trigger = root.AddComponent<BoxCollider>();
             trigger.isTrigger = true;
@@ -436,14 +444,15 @@ namespace SomethingWaits.DebugTools.Editor
             SetBool(panel, "startLocked", true);
             WithLock(panel, screwdriverItem, consume: false);
 
+            var small = Part("Volante_Cuadro", "VolanteCuadro", skin, false).transform;
+            small.localPosition = V(-0.03f, 0.72f, -0.35f);
+            wheels.Add(small);
+            var spin = root.AddComponent<PumpWheels>();
+            SetRef(spin, "panel", panel);
+            SetArray(spin, "wheels", wheels.ToArray());
+
             // Tapa atornillada de seguridad sobre los controles: se retira al abrir el panel con el Destornillador.
-            var guard = new PropMesh();
-            guard.Box(M.Hazard, V(0f, 1.35f, -0.32f), V(0.76f, 0.38f, 0.02f), 0.004f);
-            guard.Box(M.MetalDark, V(0f, 1.35f, -0.335f), V(0.58f, 0.24f, 0.015f), 0.004f);
-            foreach (float sx in new[] { -0.32f, 0.32f })
-                foreach (float sy in new[] { 1.21f, 1.49f })
-                    guard.Cylinder(M.Chrome, V(sx, sy, -0.33f), V(sx, sy, -0.355f), 0.018f, 8);
-            var guardGo = guard.Build("Tapa_Seguridad_Achique", root.transform, labMeshes, isStatic: false);
+            var guardGo = Part("Tapa_Seguridad_Achique", "Tapa", skin, false);
             var lockedVis = root.AddComponent<LockedVisual>();
             SetRef(lockedVis, "owner", panel);
             SetArray(lockedVis, "whileLocked", new Object[] { guardGo });

@@ -144,7 +144,7 @@ namespace SomethingWaits.UI
                 else if (listening != null) ReadNewKey();
                 else ReadNavigation();
                 var mouse = UnityEngine.InputSystem.Mouse.current;
-                mouseMoved = mouse != null && mouse.delta.ReadValue().sqrMagnitude > 0.5f;
+                mouseMoved = mouse != null && !ControlInput.IsGamepad && mouse.delta.ReadValue().sqrMagnitude > 0.5f;
                 PlayDueSample();
             }
 
@@ -186,7 +186,7 @@ namespace SomethingWaits.UI
             {
                 var r = new Rect(x + hintW + i * tw, y, tw, tabH);
                 bool on = i == tab;
-                bool over = !locked && r.Contains(Event.current.mousePosition);
+                bool over = !locked && HudSkin.Hovers(r);
                 var c = on ? HudSkin.Accent : over ? HudSkin.Text : HudSkin.TextDim;
                 c.a *= alpha;
                 if (on) HudSkin.GlowRect(new Rect(r.x - HudSkin.S(8f), r.y, tw * 0.75f, tabH + HudSkin.S(6f)), new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.10f * alpha));
@@ -224,9 +224,9 @@ namespace SomethingWaits.UI
             }
             if (!locked && Event.current.type == EventType.Repaint && ControlInput.IsGamepad && maxS > 0.5f)
             {
-                var gamepad = Gamepad.current;
-                float rightY = gamepad != null ? gamepad.rightStick.ReadValue().y : 0f;
-                if (Mathf.Abs(rightY) > 0.25f)
+                float rightY = ControlInput.ScrollStick;
+                if (controlIndex == 0 && rightY == 0f) rightY = Mathf.Abs(ControlInput.Navigate.y) > 0.3f ? ControlInput.Navigate.y : 0f; // en Créditos no hay filas: todo desplaza
+                if (rightY != 0f)
                 {
                     targetScrollY = Mathf.Clamp(targetScrollY - rightY * HudSkin.S(540f) * Time.unscaledDeltaTime, 0f, maxS);
                     scrollToFocused = false;
@@ -394,7 +394,7 @@ namespace SomethingWaits.UI
             int h = horizontal.Update(nav.x > 0.55f ? 1 : nav.x < -0.55f ? -1 : 0, now, out _);
             if (h != 0)
             {
-                confirmFocus = (confirmFocus + (h > 0 ? 1 : 1)) % 2;
+                confirmFocus = h > 0 ? 1 : 0;
                 ControlInput.BlockGameplayThisFrame();
             }
             if (ControlInput.SubmitPressed && submitFrame != Time.frameCount)
@@ -460,7 +460,7 @@ namespace SomethingWaits.UI
 
         private static bool ConfirmButton(Rect r, string label, string iconAction, bool focused)
         {
-            bool over = r.Contains(Event.current.mousePosition);
+            bool over = HudSkin.Hovers(r);
             bool active = focused || over;
             if (active)
             {

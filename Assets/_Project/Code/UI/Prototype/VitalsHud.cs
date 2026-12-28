@@ -59,8 +59,7 @@ namespace SomethingWaits.UI
                     if (other is not PlayerVitals v || v == me) continue;
                     if (v.Life == LifeState.Downed)
                     {
-                        Marker(cam, v);
-                        if (v.ReviverId == local.OwnerClientId) Progress("REANIMANDO", v.ReviveProgress);
+                        if (v.ReviverId != local.OwnerClientId && !HoldHud.Tells(v)) Marker(cam, v); // a quien reanimas o tienes delante lo cuenta HoldHud
                     }
                     else if (repaint && v.Life == LifeState.Standing)
                     {
@@ -71,8 +70,6 @@ namespace SomethingWaits.UI
 
             if (!me.IsDowned)
             {
-                if (local.TryGetComponent(out PlayerInteractor hands) && hands.Holding is { } holding && holding.HoldProgressOf(local.OwnerClientId) is > 0f and var done)
-                    Progress(holding.HoldTitle, done);
                 DrawVitalStatus(me, crouched);
                 return;
             }
@@ -161,7 +158,8 @@ namespace SomethingWaits.UI
         private static void DrawDownedOverlay(PlayerVitals me)
         {
             float w = Mathf.Min(Screen.width * 0.86f, HudSkin.TS(560f));
-            float h = HudSkin.TS(me.IsLastChance && !me.WillRecover ? 156f : 128f);
+            bool helped = me.IsBeingRevived;
+            float h = helped ? HudSkin.TS(244f) : HudSkin.TS(me.IsLastChance && !me.WillRecover ? 156f : 128f);
             float y = Screen.height * 0.26f;
             var area = new Rect((Screen.width - w) * 0.5f, y, w, h);
             HudSkin.GlowRect(new Rect(area.x - HudSkin.S(40f), area.y - HudSkin.S(20f), area.width + HudSkin.S(80f), area.height + HudSkin.S(40f)), new Color(HudSkin.Danger.r, HudSkin.Danger.g, HudSkin.Danger.b, 0.16f));
@@ -170,21 +168,22 @@ namespace SomethingWaits.UI
             HudSkin.Shadowed(new Rect(area.x, area.y + HudSkin.TS(10f), area.width, HudSkin.TS(46f)),
                 "DERRIBADO", HudSkin.Label(36f, HudSkin.Danger, TextAnchor.MiddleCenter, HudSkin.Weight.Display));
 
+            if (helped)
+            {
+                HoldHud.DrawDowned(me, area.y + HudSkin.TS(64f));
+                return;
+            }
             string hint = DownedHint(me);
             HudSkin.Shadowed(new Rect(area.x + HudSkin.S(20f), area.y + HudSkin.TS(58f), area.width - HudSkin.S(40f), HudSkin.TS(28f)),
                 hint, HudSkin.Label(15f, HudSkin.Text, TextAnchor.MiddleCenter, HudSkin.Weight.Medium));
 
-            if (me.IsBeingRevived)
-            {
-                Progress(null, me.ReviveProgress);
-            }
-            else if (!me.WillRecover && me.Settings != null && me.Settings.BleedOutSeconds > 0f)
+            if (me.Settings != null && me.Settings.BleedOutSeconds > 0f)
             {
                 float bw = HudSkin.S(320f), left = Mathf.Clamp01(me.BleedLeft / me.Settings.BleedOutSeconds);
                 HudGauge.TickBar(new Rect((Screen.width - bw) * 0.5f, area.y + HudSkin.TS(94f), bw, HudSkin.S(9f)), left, HudSkin.Danger, 1f);
             }
 
-            if (me.IsLastChance && !me.WillRecover)
+            if (me.IsLastChance)
             {
                 HudSkin.Shadowed(new Rect(area.x, area.y + HudSkin.TS(112f), area.width, HudSkin.TS(26f)),
                     "Si vuelven a capturarte, morirás", HudSkin.Label(14f, HudSkin.Danger, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
@@ -196,17 +195,11 @@ namespace SomethingWaits.UI
 
         private static string DownedHint(PlayerVitals me)
         {
-            int kind = me.WillRecover ? 0 : me.IsBeingRevived ? 1 : me.IsStabilised ? 2 : 3;
-            int seconds = kind == 2 ? Mathf.RoundToInt(me.StabilisedSeconds) : kind == 3 ? Mathf.RoundToInt(me.BleedLeft) : 0;
+            int kind = me.IsStabilised ? 0 : 1;
+            int seconds = Mathf.RoundToInt(kind == 0 ? me.StabilisedSeconds : me.BleedLeft);
             if (kind == hintKind && seconds == hintSeconds) return hintText;
             (hintKind, hintSeconds) = (kind, seconds);
-            return hintText = kind switch
-            {
-                0 => "Segunda oportunidad: te estás levantando.",
-                1 => "Te están reanimando",
-                2 => $"Te mantienen con vida: no te desangras durante {seconds} s",
-                _ => $"Arrástrate y espera ayuda · {seconds} s",
-            };
+            return hintText = kind == 0 ? $"Te mantienen con vida: no te desangras durante {seconds} s" : $"Arrástrate y espera ayuda · {seconds} s";
         }
 
         private static string watchedName, watching;
@@ -306,16 +299,6 @@ namespace SomethingWaits.UI
             var color = new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, alpha);
             HudSkin.Shadowed(new Rect(s.x - HudSkin.S(140f), Screen.height - s.y - HudSkin.TS(22f), HudSkin.S(280f), HudSkin.TS(22f)),
                 name, HudSkin.Label(13.5f, color, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
-        }
-
-        private static void Progress(string title, float value)
-        {
-            float w = HudSkin.S(300f), h = HudSkin.S(10f), y = Screen.height * 0.64f;
-            var r = new Rect((Screen.width - w) * 0.5f, y, w, h);
-            if (title != null)
-                HudSkin.Shadowed(new Rect(0, y - HudSkin.S(28f), Screen.width, HudSkin.S(22f)), title, HudSkin.Label(14f, HudSkin.Accent, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
-            HudSkin.FadeCenterRect(new Rect(r.x - HudSkin.S(40f), r.y - HudSkin.S(10f), r.width + HudSkin.S(80f), r.height + HudSkin.S(20f)), new Color(0f, 0f, 0f, 0.6f));
-            HudGauge.TickBar(r, value, HudSkin.Accent, 1f);
         }
 
         private static void Vignette(Color color)

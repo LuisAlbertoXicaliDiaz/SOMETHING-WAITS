@@ -96,13 +96,14 @@ namespace SomethingWaits.World
                 _ => null,
             } : current switch
             {
-                ElevatorState.Arriving => ProceduralSounds.ElevatorRumble,
-                ElevatorState.Open => ProceduralSounds.ElevatorBell,
-                ElevatorState.Closing => ProceduralSounds.DoorSlide,
-                ElevatorState.Departed => ProceduralSounds.ElevatorRumble,
+                ElevatorState.Arriving => SoundFiles.Get("ascensor_llega"), // 20 s: frena justo al abrir
+                ElevatorState.Open => SoundFiles.Get("ascensor_puertas"),
+                ElevatorState.Closing => SoundFiles.Get("ascensor_puertas"),
+                ElevatorState.Departed => SoundFiles.Get("ascensor_sube"),
                 _ => null,
             };
             if (clip != null) audioSource.PlayOneShot(clip);
+            if (!ByRoad && current == ElevatorState.Open) audioSource.PlayOneShot(SoundFiles.Get("ascensor_campana"));
             string subtitle = ByRoad ? current switch
             {
                 ElevatorState.Arriving => "Timbre de la barrera",
