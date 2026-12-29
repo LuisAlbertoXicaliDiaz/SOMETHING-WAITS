@@ -52,6 +52,15 @@ namespace SomethingWaits.Tests.PlayMode
 
         private static void HideMesh(params string[] names) { foreach (var r in Object.FindObjectsByType<MeshRenderer>()) if (names.Contains(r.name)) r.enabled = false; }
 
+        /// <summary>Hace invisible un solo material de una malla que lleva varios.</summary>
+        private static void HideMaterial(string mesh, string material)
+        {
+            var all = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include);
+            var clear = new Material(all.SelectMany(r => r.sharedMaterials).First(m => m != null && m.name.StartsWith("Image_decal"))) { color = Color.clear };
+            foreach (var r in all.Where(r => r.name == mesh))
+                r.sharedMaterials = r.sharedMaterials.Select(m => m != null && m.name.Contains(material) ? clear : m).ToArray();
+        }
+
         // ---------------- «Bienvenida» ----------------
 
         private IEnumerable<Take> WelcomeRooms(Color warm)

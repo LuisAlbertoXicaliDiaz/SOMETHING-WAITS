@@ -52,7 +52,7 @@ namespace SomethingWaits.Tests.PlayMode
             try
             {
                 // «2,1»: las dos en la misma apertura, para tomas sueltas. La 1 va la última porque limpia el edificio.
-                foreach (string tape in what.Split(',')) { frame = 0; yield return Shoot(tape switch { "0" => Casting(), "1" => FirstTape(), _ => SecondTape() }, tape); }
+                foreach (string tape in what.Split(',')) { frame = 0; yield return Shoot(tape switch { "0" => Casting(), "1" => FirstTape(), "3" => ThirdTape(), "4" => FourthTape(), _ => SecondTape() }, tape); }
             }
             finally { Time.captureDeltaTime = 0f; Time.fixedDeltaTime = 0.02f; }
         }
