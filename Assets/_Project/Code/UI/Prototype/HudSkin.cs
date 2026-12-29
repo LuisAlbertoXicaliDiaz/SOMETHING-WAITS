@@ -191,9 +191,11 @@ namespace SomethingWaits.UI
             bool inGrid = gridStart >= 0 && menuFocus >= gridStart && menuFocus < gridStart + gridCount;
             bool own = pages || sidesItem == menuFocus && (horizontal < 0 ? leftTaken : rightTaken);
             MenuHorizontal = own || placed != menuCount && !inGrid ? horizontal : 0;
+            int before = menuFocus;
             if (placed != menuCount) menuFocus = MoveFocus(menuFocus, menuCount, gridStart, gridCount, gridColumns, direction, pages ? 0 : horizontal); // aún no se ha pintado: por orden
             else if (direction != 0) menuFocus = Steer(places, menuCount, menuFocus, 0, direction);
             else if (horizontal != 0 && !own && (sidesItem != menuFocus || freshX)) menuFocus = Steer(places, menuCount, menuFocus, horizontal, 0); // del final de un selector solo se sale con otra pulsación
+            if (menuFocus != before) UiSounds.Move();
             gridStart = -1; // la cuadrícula se declara en cada dibujado
         }
 
@@ -716,6 +718,7 @@ namespace SomethingWaits.UI
             LastItemFocused = focused;
             Place(index, r);
             bool over = enabled && Hovers(r);
+            if (over && Event.current.type == EventType.Repaint) UiSounds.Hover(index, Event.current.mousePosition);
             bool pressed = over && Event.current.type == EventType.MouseDown;
             if (pressed) { menuFocus = index; focused = true; }
 
@@ -750,13 +753,14 @@ namespace SomethingWaits.UI
             Shadowed(new Rect(r.x + indent, r.y, r.width - indent, r.height), text, style);
 
             bool clicked = enabled && GUI.Button(r, GUIContent.none, GUIStyle.none);
-            if (focused && enabled && Submitted()) return true;
-            if (clicked) { menuFocus = index; ControlInput.BlockGameplayThisFrame(); }
+            if (focused && enabled && Submitted()) { UiSounds.Choose(); return true; }
+            if (clicked) { menuFocus = index; ControlInput.BlockGameplayThisFrame(); UiSounds.Choose(); }
             return clicked;
         }
 
         /// <summary>
         /// Zona pulsable sin dibujo propio (una foto, por ejemplo) que cuenta como entrada del menú: ratón, teclado y mando.
+        /// Al elegirla no suena: cada pantalla pone lo suyo (papel, sello, interruptor).
         /// <paramref name="lit"/>: tiene el foco o el ratón encima. Sin <paramref name="enabled"/> se puede pasar por ella, pero no elegirla.
         /// </summary>
         public static bool MenuTile(Rect r, bool enabled, out bool lit, Rect? where = null)
@@ -765,7 +769,9 @@ namespace SomethingWaits.UI
             bool focused = menuCount > 0 && index == menuFocus;
             LastItemFocused = focused;
             Place(index, where ?? r);
-            lit = focused || (enabled && Hovers(r));
+            bool over = enabled && Hovers(r);
+            if (over && Event.current.type == EventType.Repaint) UiSounds.Hover(index, Event.current.mousePosition);
+            lit = focused || over;
             if (enabled && GUI.Button(r, GUIContent.none, GUIStyle.none))
             {
                 menuFocus = index;

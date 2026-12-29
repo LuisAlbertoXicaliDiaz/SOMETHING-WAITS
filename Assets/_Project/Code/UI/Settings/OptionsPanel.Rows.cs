@@ -88,6 +88,11 @@ namespace SomethingWaits.UI
                 // El ratón elige la fila al moverse por encima: nunca hay dos marcadas a la vez.
                 if (over && (Event.current.type == EventType.MouseDown || (mouseMoved && GUIUtility.hotControl == 0))) focusIndex = id;
                 focused = id == focusIndex;
+                if (focused && id != heardRow && Event.current.type == EventType.Repaint)
+                {
+                    if (heardRow >= 0) UiSounds.Move();
+                    heardRow = id;
+                }
                 if (focused)
                 {
                     hasFocusedRow = true;
@@ -185,6 +190,7 @@ namespace SomethingWaits.UI
                 }
                 if (Arrow(left, "‹", index > 0, alpha)) next = Mathf.Min(index, count) - 1;
                 if (Arrow(right, "›", index < count - 1, alpha)) next = index + 1;
+                if (next != index) UiSounds.Adjust();
                 return next;
             }
 
@@ -215,13 +221,16 @@ namespace SomethingWaits.UI
                 HudSkin.Shadowed(new Rect(c.x, c.y, track.x - c.x - HudSkin.S(14f), c.height), value ? "Sí" : "No",
                     HudSkin.Label(16f, Fade(value ? HudSkin.Text : HudSkin.TextDim, alpha), TextAnchor.MiddleRight, HudSkin.Weight.Medium));
                 if (locked) return value;
+                bool was = value;
                 if (focused)
                 {
                     int h = ConsumeHorizontal(out _);
                     if (h != 0) value = h > 0;
                     if (SubmitOnce()) value = !value;
                 }
-                return GUI.Button(c, GUIContent.none, GUIStyle.none) ? !value : value;
+                if (GUI.Button(c, GUIContent.none, GUIStyle.none)) value = !value;
+                if (value != was) UiSounds.Adjust();
+                return value;
             }
 
             public float Slider(string label, float value, float min, float max, float byDefault, Func<float, string> show, string body, Extra extra = default)
@@ -250,10 +259,15 @@ namespace SomethingWaits.UI
                 if (focused)
                 {
                     int step = ConsumeHorizontal(out _);
-                    if (step != 0) value = Mathf.Clamp(value + step * (max - min) * 0.02f, min, max);
+                    float moved = Mathf.Clamp(value + step * (max - min) * 0.02f, min, max);
+                    if (step != 0 && !Mathf.Approximately(moved, value)) { value = moved; UiSounds.Adjust(); }
                 }
-                return GUI.HorizontalSlider(track, value, min, max, HudSkin.InvisibleTrack(track.height), HudSkin.InvisibleTrack(track.height));
+                float dragged = GUI.HorizontalSlider(track, value, min, max, HudSkin.InvisibleTrack(track.height), HudSkin.InvisibleTrack(track.height));
+                if (Notch(dragged, min, max) != Notch(value, min, max)) UiSounds.Adjust(); // al arrastrar, un tic por muesca
+                return dragged;
             }
+
+            private static int Notch(float value, float min, float max) => Mathf.RoundToInt(Mathf.InverseLerp(min, max, value) * 20f);
 
             /// <summary>Tecla o botón de una acción. Con teclado, si se puede cambiar, al elegirla espera la tecla nueva.</summary>
             public void Binding(string label, string body, params string[] actions)
@@ -284,7 +298,7 @@ namespace SomethingWaits.UI
                     InputPromptIcons.Draw(new Rect(Mathf.Round(c.xMax - (actions.Length - i) * s - (actions.Length - 1 - i) * gap), Mathf.Round(c.center.y - s * 0.5f), s, s), actions[i],
                         Fade(Color.Lerp(HudSkin.Text, HudSkin.Accent, blend * 0.6f), 0.95f * alpha));
                 if (!can || locked) return;
-                if ((focused && SubmitOnce()) || GUI.Button(c, GUIContent.none, GUIStyle.none)) Listen(actions[0]);
+                if ((focused && SubmitOnce()) || GUI.Button(c, GUIContent.none, GUIStyle.none)) { UiSounds.Choose(); Listen(actions[0]); }
             }
 
             public bool Link(string text, string body)
@@ -295,7 +309,9 @@ namespace SomethingWaits.UI
                 var c = Fade(Color.Lerp(HudSkin.TextDim, HudSkin.Accent, blend), alpha);
                 InputPromptIcons.DrawTexture(new Rect(r.x + inset, r.center.y - s * 0.5f, s, s), OptionIcons.Undo, c);
                 HudSkin.Shadowed(new Rect(r.x + inset + s + HudSkin.S(10f), r.y, r.width, r.height), text, HudSkin.Label(18f, c, TextAnchor.MiddleLeft, HudSkin.Weight.Display));
-                return !locked && ((focused && SubmitOnce()) || GUI.Button(r, GUIContent.none, GUIStyle.none));
+                bool chosen = !locked && ((focused && SubmitOnce()) || GUI.Button(r, GUIContent.none, GUIStyle.none));
+                if (chosen) UiSounds.Choose();
+                return chosen;
             }
 
             private static int ConsumeHorizontal(out bool repeat)

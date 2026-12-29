@@ -121,7 +121,10 @@ namespace SomethingWaits.Tests.PlayMode
 
             // Menú principal.
             HudSkin.ResetFocus(0);
+            int heard = UiSounds.Count;
             yield return Push(0f, -1f);
+            Assert.AreEqual(heard + 1, UiSounds.Count, "Un paso, un sonido");
+            Assert.AreEqual(UiSounds.Kind.Move, UiSounds.Last);
             Assert.AreEqual(layout == "Gamepad" ? ControlInput.DeviceKind.Xbox : ControlInput.DeviceKind.PlayStation, ControlInput.LastDevice, "Los iconos son los de este mando");
             Assert.AreEqual(1, HudSkin.FocusIndex);
             yield return ScreenCaptureTests.Shot($"mando_{tag}_menu");
@@ -131,6 +134,7 @@ namespace SomethingWaits.Tests.PlayMode
             HudSkin.ResetFocus(0);
             yield return Frames(3);
             yield return Tap(pad.buttonSouth);
+            Assert.AreEqual(UiSounds.Kind.Choose, UiSounds.Last, "Suena al elegir");
             yield return new WaitForSeconds(2f);
             Assert.AreEqual("Host", Page(menu));
             yield return ReachesEverything("Crear partida");
@@ -148,6 +152,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return Tap(pad.buttonEast);
             yield return new WaitForSeconds(2f);
             Assert.AreEqual("Main", Page(menu), "Y al menú");
+            Assert.AreEqual(UiSounds.Kind.Back, UiSounds.Last, "Suena al volver");
 
             // Unirse.
             HudSkin.ResetFocus(1);
@@ -180,8 +185,11 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.AreEqual("Options", Page(menu));
             var tab = typeof(OptionsPanel).GetField("tab", BindingFlags.Static | BindingFlags.NonPublic);
             var row = typeof(OptionsPanel).GetField("focusIndex", BindingFlags.Static | BindingFlags.NonPublic);
+            heard = UiSounds.Count;
             yield return Push(0f, -1f);
             Assert.AreEqual(1, row.GetValue(null));
+            Assert.AreEqual(heard + 1, UiSounds.Count, "También entre filas de Opciones");
+            Assert.AreEqual(UiSounds.Kind.Move, UiSounds.Last);
             yield return Tap(pad.rightShoulder);
             yield return Tap(pad.rightShoulder);
             Assert.AreEqual(2, tab.GetValue(null), "Cambia de pestaña");

@@ -39,6 +39,8 @@ namespace SomethingWaits.UI
         // Cambio de tecla en curso: qué acción espera, desde qué fotograma, y el aviso de la última.
         private static string listening, notice;
         private static int listenFrame;
+        /// <summary>Última fila que ha sonado; -1 = acaba de cambiar la pestaña y la primera fila no suena.</summary>
+        private static int heardRow = -1;
         private static float noticeUntil;
 
         /// <summary>Esperando una tecla nueva: ningún clic ni tecla debe hacer otra cosa.</summary>
@@ -78,6 +80,7 @@ namespace SomethingWaits.UI
         public static void ResetFocus()
         {
             focusIndex = 0;
+            heardRow = -1;
             pendingHorizontal = 0;
             tab = 0;
             tabSlide = 0f;
@@ -187,6 +190,7 @@ namespace SomethingWaits.UI
                 var r = new Rect(x + hintW + i * tw, y, tw, tabH);
                 bool on = i == tab;
                 bool over = !locked && HudSkin.Hovers(r);
+                if (over && Event.current.type == EventType.Repaint) UiSounds.Hover(1000 + i, Event.current.mousePosition);
                 var c = on ? HudSkin.Accent : over ? HudSkin.Text : HudSkin.TextDim;
                 c.a *= alpha;
                 if (on) HudSkin.GlowRect(new Rect(r.x - HudSkin.S(8f), r.y, tw * 0.75f, tabH + HudSkin.S(6f)), new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, 0.10f * alpha));
@@ -350,6 +354,8 @@ namespace SomethingWaits.UI
         private static void SwitchTab(int next)
         {
             if (next == tab) return;
+            UiSounds.Choose();
+            heardRow = -1;
             tab = next;
             focusIndex = 0;
             scrollY = targetScrollY = 0f;
@@ -394,6 +400,7 @@ namespace SomethingWaits.UI
             int h = horizontal.Update(nav.x > 0.55f ? 1 : nav.x < -0.55f ? -1 : 0, now, out _);
             if (h != 0)
             {
+                if (confirmFocus != (h > 0 ? 1 : 0)) UiSounds.Move();
                 confirmFocus = h > 0 ? 1 : 0;
                 ControlInput.BlockGameplayThisFrame();
             }
@@ -401,8 +408,8 @@ namespace SomethingWaits.UI
             {
                 submitFrame = Time.frameCount;
                 ControlInput.BlockGameplayThisFrame();
-                if (confirmFocus == 0) displayConfirm.Confirm();
-                else TryCancelDisplayConfirm();
+                if (confirmFocus == 0) { UiSounds.Choose(); displayConfirm.Confirm(); }
+                else { UiSounds.Back(); TryCancelDisplayConfirm(); }
             }
         }
 
@@ -453,14 +460,21 @@ namespace SomethingWaits.UI
             float by = box.y + HudSkin.S(126f);
 
             if (ConfirmButton(new Rect(bx, by, btnW, btnH), "Confirmar", "Submit", confirmFocus == 0))
+            {
+                UiSounds.Choose();
                 displayConfirm.Confirm();
+            }
             if (ConfirmButton(new Rect(bx + btnW + gap, by, btnW, btnH), "Revertir", "Cancel", confirmFocus == 1))
+            {
+                UiSounds.Back();
                 TryCancelDisplayConfirm();
+            }
         }
 
         private static bool ConfirmButton(Rect r, string label, string iconAction, bool focused)
         {
             bool over = HudSkin.Hovers(r);
+            if (over && Event.current.type == EventType.Repaint) UiSounds.Hover(iconAction == "Submit" ? 1100 : 1101, Event.current.mousePosition);
             bool active = focused || over;
             if (active)
             {

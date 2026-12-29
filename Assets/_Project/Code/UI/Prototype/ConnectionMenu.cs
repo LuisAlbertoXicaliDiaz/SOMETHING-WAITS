@@ -273,6 +273,7 @@ namespace SomethingWaits.UI
             if (ControlInput.CancelPressed && !IsPlaying && !MissionOver)
             {
                 ControlInput.BlockGameplayThisFrame();
+                if (page != Page.Main || pauseOptions || IsConnected || session.Rooms.IsBusy) UiSounds.Back();
                 if (OptionsPanel.TryCancelDisplayConfirm()) return;
                 if (!IsConnected && session.Rooms.IsBusy) { session.Rooms.Cancel(); return; }
                 if (page == Page.Join && JoinRoomHud.StopWriting()) return;
@@ -291,6 +292,7 @@ namespace SomethingWaits.UI
                 ControlInput.BlockGameplayThisFrame();
                 if (OptionsPanel.TryCancelDisplayConfirm()) return;
                 bool opening = IsPlaying;
+                if (opening) UiSounds.Choose(); else UiSounds.Back();
                 PlayerCameraRig.SetCursorLocked(!IsPlaying);
                 ControlInput.SetGameplayMenuOpen(!IsPlaying);
                 pauseForControllerDisconnect = pauseOptions = false;
@@ -402,6 +404,7 @@ namespace SomethingWaits.UI
         /// <summary>«Crear partida» ocupa toda la pantalla: se llega y se vuelve con un apagón corto. Lo demás se abre al lado.</summary>
         private void Go(Page next)
         {
+            if (next == Page.Main) UiSounds.Back();
             if (page is Page.Host or Page.Join || next is Page.Host or Page.Join) PageTurn.Flip(() => Open(next));
             else Open(next);
         }

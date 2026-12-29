@@ -197,3 +197,14 @@ Se montan con `Tools/audio/make_water_elevator_sounds.py`; el chirrido, los golp
 | `achique_arranque`, `achique_marcha`, `achique_parada` | [Electric pump + water (id 710)](https://bigsoundbank.com/electric-pump-water-s0710.html) y [Water flowing down a sewer #3 (id 2439)](https://bigsoundbank.com/water-flowing-down-a-sewer-3-s2439.html) |
 | `ascensor_llega`, `ascensor_sube`, `ascensor_puertas` | [Elevator, 6 floors (id 1712)](https://bigsoundbank.com/elevator-6-floors-s1712.html) |
 | `ascensor_campana` | Sintético |
+
+## Menús (2026-12-28)
+
+Fuente: BigSoundBank (Joseph Sardin), **CC0 / dominio público** (licencia leída en cada ficha el 2026-12-28); no exige créditos. Originales en `Downloads\Sonidos\BigSoundBank_menu`.
+Se recortan con `Tools/audio/make_menu_sounds.py`. Cuándo suena cada uno y su volumen, en `UiSounds.cs`; van con el volumen de Efectos.
+La primera versión, sintética, se descartó: al usuario le sonaba a eructos (tenía un golpe grave que bajaba de tono).
+
+| Archivo del juego | Original |
+|---|---|
+| `menu_mover_1–3` (pasar de opción), `menu_valor` (cambiar un ajuste) | [Typewriter #2 (id 2835)](https://bigsoundbank.com/typewriter-2-s2835.html) |
+| `menu_elegir`, `menu_volver` | [Electric switch (id 0026)](https://bigsoundbank.com/electric-switch-s0026.html) |
