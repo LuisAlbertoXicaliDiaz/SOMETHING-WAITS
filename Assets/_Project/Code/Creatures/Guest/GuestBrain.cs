@@ -93,6 +93,8 @@ namespace SomethingWaits.Creatures.Guest
 
         // ---------------- Estados ----------------
 
+        protected override bool MarksHideouts => true;
+
         private void ThinkRoam(float dt, in Percepts p)
         {
             if (Notices(p)) return;

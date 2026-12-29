@@ -58,7 +58,7 @@ namespace SomethingWaits.DebugTools
         {
             if (a == null) return string.Empty;
             string side = Mathf.Abs(a.DodgeSide) < 0.3f ? "sin patrón" : a.DodgeSide > 0f ? "a su derecha" : "a su izquierda";
-            return $"Aprendido: la han perdido {a.Escapes} veces · última táctica {a.Current} · esquivan {side}\n" +
+            return $"Aprendido: la han perdido {a.Escapes} veces · última táctica {a.Current} · esquivan {side} · {(a.KnowsTheTorch ? "conoce la linterna" : "no conoce la linterna")}{(a.IsLyingInWait ? " · emboscada" : "")}\n" +
                    $"Le funciona: costumbre {a.SuccessOf(HuntTactic.Habit):P0} · adelantarse {a.SuccessOf(HuntTactic.CutOff):P0} · escondites {a.SuccessOf(HuntTactic.Hideouts):P0} · emboscada {a.SuccessOf(HuntTactic.Ambush):P0}";
         }
 

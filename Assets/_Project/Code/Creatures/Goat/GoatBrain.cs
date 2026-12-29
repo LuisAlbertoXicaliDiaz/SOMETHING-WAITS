@@ -33,6 +33,8 @@ namespace SomethingWaits.Creatures.Goat
             InitAdaptation(d, habitat, seed);
         }
 
+        protected override bool MarksHideouts => true;
+
         protected override void Think(float dt, in Percepts p)
         {
             clock += dt;

@@ -59,17 +59,20 @@ namespace SomethingWaits.Creatures.Core
     {
         private const float RoomReach = 9f, StepSeconds = 14f, LostNearHideout = 4f;
         private const int Tactics = 4;
+        // Aprender de la linterna: destellos distintos, no segundos de luz. Constantes: PatternSettings ya está guardado en cada criatura.
+        private const float LitSeconds = 0.5f, DarkBetween = 4f, TorchesToLearn = 2.5f;
 
         private readonly PatternSettings settings;
         private readonly IReadOnlyList<Vector3> rooms, hideouts;
         private readonly System.Random random;
         private readonly float[] heat, hides;
+        private readonly bool[] marked;
         private readonly float[,] routes;
         private readonly float[] wins = new float[Tactics], losses = new float[Tactics];
 
-        private float clock, roomSince, unseenFor, tacticUntil, dodges, dodgeSide;
+        private float clock, roomSince, unseenFor, tacticUntil, dodges, dodgeSide, torches, litFor, darkFor;
         private int lastRoom = -1, escapes;
-        private bool wasSeen, awaiting, hidden;
+        private bool wasSeen, awaiting, hidden, torchCounted;
         private Vector3 lastSeen;
         private ulong lastPrey;
 
@@ -81,6 +84,7 @@ namespace SomethingWaits.Creatures.Core
             random = new System.Random(seed ^ 0x5EED);
             heat = new float[rooms.Count];
             hides = new float[hideouts.Count];
+            marked = new bool[hideouts.Count];
             routes = new float[rooms.Count, rooms.Count];
         }
 
@@ -94,6 +98,10 @@ namespace SomethingWaits.Creatures.Core
         {
             Array.Clear(heat, 0, heat.Length);
             Array.Clear(hides, 0, hides.Length);
+            Array.Clear(marked, 0, marked.Length);
+            torches = litFor = darkFor = 0f;
+            torchCounted = false;
+            AmbushAt = default;
             Array.Clear(routes, 0, routes.Length);
             Array.Clear(wins, 0, wins.Length);
             Array.Clear(losses, 0, losses.Length);
@@ -126,6 +134,8 @@ namespace SomethingWaits.Creatures.Core
             float keep = Mathf.Pow(0.5f, dt / settings.ForgetHalfLife);
             for (int i = 0; i < heat.Length; i++) heat[i] *= keep;
             for (int i = 0; i < hides.Length; i++) hides[i] *= keep;
+            torches *= keep;
+            NoteLight(dt, p.InLight);
 
             if (p.SeesPrey)
             {
@@ -165,6 +175,24 @@ namespace SomethingWaits.Creatures.Core
             if (awaiting && clock >= tacticUntil) Resolve(false);
         }
 
+        /// <summary>Cada vez que la alumbran cuenta una, dure lo que dure: aprende de la costumbre, no de un descuido.</summary>
+        private void NoteLight(float dt, bool lit)
+        {
+            if (!lit)
+            {
+                darkFor += dt;
+                if (darkFor < DarkBetween) return;
+                litFor = 0f;
+                torchCounted = false;
+                return;
+            }
+            darkFor = 0f;
+            litFor += dt;
+            if (torchCounted || litFor < LitSeconds) return;
+            torchCounted = true;
+            torches += 1f;
+        }
+
         private void Warm(Vector3 at, float weight)
         {
             int room = RoomAt(at);
@@ -195,6 +223,42 @@ namespace SomethingWaits.Creatures.Core
         }
 
         // ---------------- Usar lo aprendido ----------------
+
+        /// <summary>La han alumbrado las veces bastantes como para saber que la reciben con la linterna.</summary>
+        public bool KnowsTheTorch => settings.Enabled && torches >= TorchesToLearn;
+
+        /// <summary>Va a esperar, o espera ya, donde más pasan (<see cref="AmbushAt"/>).</summary>
+        public bool IsLyingInWait => awaiting && Current == HuntTactic.Ambush;
+        public Vector3 AmbushAt { get; private set; }
+
+        /// <summary>El escondite que conoce y aún no ha arañado, el que más usan de los que tiene cerca.</summary>
+        public bool TryUnmarkedHideout(Vector3 around, float radius, out Vector3 spot)
+        {
+            spot = default;
+            float best = settings.HidesToSuspect;
+            bool found = false;
+            for (int i = 0; settings.Enabled && i < hideouts.Count; i++)
+            {
+                if (marked[i] || hides[i] < best || Mathf.Abs(hideouts[i].y - around.y) > 1.5f || Vector3.Distance(hideouts[i], around) > radius) continue;
+                best = hides[i];
+                spot = hideouts[i];
+                found = true;
+            }
+            return found;
+        }
+
+        public void NoteMarked(Vector3 spot)
+        {
+            int i = HideoutAt(spot, 0.5f);
+            if (i >= 0) marked[i] = true;
+        }
+
+        /// <summary>¿Lo ha arañado ya? Desde entonces están avisados.</summary>
+        public bool IsMarked(Vector3 spot)
+        {
+            int i = HideoutAt(spot, 0.5f);
+            return i >= 0 && marked[i];
+        }
 
         /// <summary>0–1: cuánto pasan por aquí comparado con el sitio por el que más pasan. 0 si no ha notado a nadie.</summary>
         public float Interest(Vector3 at)
@@ -270,6 +334,7 @@ namespace SomethingWaits.Creatures.Core
             if (TryPredict(lost, out var room)) Consider(HuntTactic.CutOff, room, ref where);
             if (TryFavouriteHideout(lost, radius, out var spot)) Consider(HuntTactic.Hideouts, spot, ref where);
             if (escapes >= 2 && TryHotRoom(lost, out var hot)) Consider(HuntTactic.Ambush, hot, ref where);
+            if (Current == HuntTactic.Ambush) AmbushAt = where;
             awaiting = true;
             tacticUntil = clock + settings.TacticSeconds;
             return Current;

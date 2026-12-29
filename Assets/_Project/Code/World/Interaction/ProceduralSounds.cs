@@ -177,6 +177,23 @@ namespace SomethingWaits.World
         public static AudioClip RatClaws => Ensure(ref ratClaws, () => Soft("rat_claws", 0.05f, 0.6f, 7500f, (t, i) =>
             Noise(i) * Mathf.Exp(-t * 260f) + (t > 0.017f ? Noise(i + 911) * Mathf.Exp(-(t - 0.017f) * 320f) * 0.7f : 0f), 0.001f));
 
+        /// <summary>Uñas arrastradas despacio por una chapa o unas tablas: tres pasadas, la última más larga.</summary>
+        public static AudioClip ClawScrape => Ensure(ref clawScrape, () => Soft("claw_scrape", 2.1f, 0.85f, 5200f, (t, i) =>
+        {
+            float sum = 0f;
+            for (int k = 0; k < 3; k++)
+            {
+                float from = k * 0.62f, length = k == 2 ? 0.8f : 0.46f, u = (t - from) / length;
+                if (u <= 0f || u >= 1f) continue;
+                float bite = Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Pow(u, 0.7f)), 0.8f), pitch = 620f + k * 90f + 260f * u;
+                float grind = Mathf.Max(0f, Mathf.Sin(2f * Mathf.PI * 47f * t + 5f * Mathf.Sin(2f * Mathf.PI * 6.3f * t))); // salta y se engancha
+                float squeal = Mathf.Sin(2f * Mathf.PI * pitch * t) * 0.16f + Mathf.Sin(2f * Mathf.PI * pitch * 2.76f * t) * 0.09f;
+                sum += bite * (Noise(i + k * 7919) * (0.35f + 0.65f * grind) + squeal * (0.4f + 0.6f * grind));
+            }
+            return sum;
+        }));
+        private static AudioClip clawScrape;
+
         public static AudioClip DoorSwing => Ensure(ref doorSwing, () => Make("door_swing", 0.75f, (t, i) =>
             Mathf.Sin(Tau * (210f + 60f * Mathf.Sin(t * 9f)) * t) * 0.10f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.6f))
             + (t > 0.55f ? (Noise(i) * 0.5f + Mathf.Sin(Tau * 75f * t)) * Mathf.Exp(-(t - 0.55f) * 26f) * 0.8f : 0f)
@@ -357,6 +374,7 @@ namespace SomethingWaits.World
             yield return LampCut;
             for (int i = 0; i < RatSqueaks; i++) yield return RatSqueak(i);
             yield return RatClaws;
+            yield return ClawScrape;
             yield return DoorSwing;
             yield return DoorSlide;
             yield return ConsoleBeep;

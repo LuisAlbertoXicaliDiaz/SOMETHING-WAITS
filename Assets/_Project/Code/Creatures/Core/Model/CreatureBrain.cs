@@ -52,7 +52,7 @@ namespace SomethingWaits.Creatures.Core
         /// Verlos entrar o ver su luz no pasa por aquí: eso es seguro.
         /// </summary>
         protected bool RollHideout(Vector3 spot, float chance, System.Random random) =>
-            random.NextDouble() < chance + (Patterns.Suspects(spot) ? Difficulty.HideoutRepeatBonus : 0f);
+            random.NextDouble() < chance + (Patterns.Suspects(spot) ? Difficulty.HideoutRepeatBonus : 0f) + (Patterns.IsMarked(spot) ? MarkedBonus : 0f);
         /// <summary>Carrera en línea recta, sin rodear nada (null = anda por donde puede). La velocidad es <see cref="Speed"/>.</summary>
         public Vector3? Rush { get; protected set; }
         /// <summary>Zona que ocupa: centro y radio (w). Radio 0 = no tiene.</summary>
@@ -145,6 +145,78 @@ namespace SomethingWaits.Creatures.Core
             return false;
         }
 
+        // Araña los escondites que conoce (GDD: una adaptación que el jugador no nota no existe).
+        /// <summary>Lo que sube dar con alguien en un escondite ya arañado. Solo después del aviso.</summary>
+        public const float MarkedBonus = 0.15f;
+        public const float ScratchSeconds = 2.2f;
+        private const float MarkReach = 22f, MarkEvery = 40f, MarkGiveUp = 25f;
+        private float nextMark = 20f, markUntil, scratchUntil = -1f, roamPace;
+        private bool marking;
+        private Vector3 markAt, goalBefore;
+
+        /// <summary>Registra escondites y tiene con qué arañarlos.</summary>
+        protected virtual bool MarksHideouts => false;
+        /// <summary>Está delante de un escondite, arañándolo.</summary>
+        public bool IsScratching => marking && scratchUntil >= 0f;
+        /// <summary>El escondite que va a arañar, o araña.</summary>
+        public Vector3 MarkAt => markAt;
+        /// <summary>Camina hacia una emboscada dejando huellas: pisa el suelo y se le ve el rastro.</summary>
+        public bool LeavesPrints => MarksHideouts && Patterns != null && Patterns.IsLyingInWait && State is not (CreatureState.Chase or CreatureState.Attack or CreatureState.Pounce);
+        /// <summary>El host le dice hacia dónde está el mueble.</summary>
+        public void FaceHideout(Vector3 at) { if (IsScratching) Facing = at; }
+
+        /// <summary>
+        /// Rondando, sin haber notado a nadie, se acerca a un escondite que ya les ha visto usar y lo araña una vez. No lo abre ni
+        /// mira si hay alguien: es el aviso. Cualquier cosa que note la devuelve a lo suyo. Devuelve true mientras manda esto.
+        /// </summary>
+        private bool Mark(in Percepts p)
+        {
+            if (!MarksHideouts || Patterns == null) return false;
+            bool calm = State == CreatureState.Roam && !p.SeesPrey && !p.Heard && !p.InLight && !p.Observed && !p.SmellsBlood;
+            if (!marking)
+            {
+                if (!calm || roamPace <= 0f || SecondsInState < 1f || lifeClock < nextMark) return false;
+                if (!Patterns.TryUnmarkedHideout(p.Self, MarkReach, out markAt)) return false;
+                marking = true;
+                nextMark = lifeClock + MarkEvery;
+                markUntil = lifeClock + MarkGiveUp;
+                scratchUntil = -1f;
+                goalBefore = Goal;
+                Goal = markAt;
+                Speed = roamPace;
+                Facing = null;
+                Reason = "va a arañar un escondite que conoce";
+                return true;
+            }
+            if (!calm || lifeClock >= markUntil) return StopMarking();
+            if (IsScratching) return lifeClock < scratchUntil || StopMarking();
+            Vector3 left = markAt - p.Self;
+            if (Mathf.Abs(left.y) < 1.5f && new Vector2(left.x, left.z).magnitude < 1.1f)
+            {
+                scratchUntil = lifeClock + ScratchSeconds;
+                markUntil = scratchUntil + 1f;
+                Speed = 0f;
+                Goal = p.Self;
+                Patterns.NoteMarked(markAt);
+                Do(CreatureAction.Scratch);
+                return true;
+            }
+            if (p.Arrived && lifeClock > markUntil - MarkGiveUp + 1f) return StopMarking(); // no hay camino
+            return true;
+        }
+
+        private bool StopMarking()
+        {
+            marking = false;
+            scratchUntil = -1f;
+            Facing = null;
+            if (State != CreatureState.Roam) return false;
+            Goal = goalBefore;
+            Speed = roamPace;
+            Reason = "sigue su ronda";
+            return false;
+        }
+
         private bool striking, hasPendingDodge;
         private float pendingDodge;
         private Vector3 strikeLine, strikeAt;
@@ -171,6 +243,9 @@ namespace SomethingWaits.Creatures.Core
             striking = false;
             hasPendingDodge = false;
             unmaskedBefore = null;
+            marking = false;
+            scratchUntil = -1f;
+            nextMark = lifeClock + 20f;
         }
 
         /// <summary>El host avisa de que un dardo la ha aturdido: sale de cualquier golpe o embestida a un estado seguro.</summary>
@@ -183,6 +258,8 @@ namespace SomethingWaits.Creatures.Core
             Speed = 0f;
             Unmasked = null;
             watchUntil = leaveUntil = -1f;
+            marking = false;
+            scratchUntil = -1f;
             hungry = false;
             TakeAction();
             // Desde cualquier estado: Recover es quien decide hacia dónde tirar y con qué velocidad al despertar.
@@ -210,8 +287,9 @@ namespace SomethingWaits.Creatures.Core
             lifeClock += dt;
             Adaptation?.Observe(dt, percepts);
             Patterns?.Observe(dt, percepts);
-            if (Eat(percepts) || Watch(percepts)) return;
+            if (Eat(percepts) || Watch(percepts) || Mark(percepts)) return;
             Think(dt, percepts);
+            if (State == CreatureState.Roam && Speed > 0f) roamPace = Speed;
             LearnFrom(percepts);
         }
 

@@ -12,6 +12,18 @@
 - No perciben pings de interfaz ni **el chat de voz por proximidad** (C-06). Sí perciben sonidos físicos de los jugadores dentro del alcance de sus sensores.
 - La memoria nunca recibe información de espectadores (D-16) ni del chat de voz (C-06). Si las frases rápidas son perceptibles está pendiente (C-07).
 
+### 1b. Lo que aprenden y cómo se nota (2026-12-28, valores propuestos por Claude, sin confirmar)
+Regla del GDD: una adaptación que el jugador no nota no existe. Todo se olvida al acabar la partida.
+
+| Aprende | Con qué | Qué hace | Cómo se nota | Quién |
+|---|---|---|---|---|
+| **Escondites** (ya existía) | Dos veces descubierta a alguien dentro, o perderlo junto a él | Se acerca rondando y lo **araña** una vez, sin abrirlo ni mirar dentro. Después, dar con alguien ahí sube 15 puntos más (`CreatureBrain.MarkedBonus`) | Tres arañazos que se oyen y la marca en el mueble toda la partida, para todos | Rastreador, Huésped, Cabrío, Carnicero |
+| **Rutas** (ya existía) | Por dónde pasan y por dónde huyen | Se adelanta o espera callada donde más pasan | **Huellas húmedas** en los últimos 10 m hasta donde espera; se secan en 100 s. Sin aparato | Las mismas |
+| **Linterna** (nuevo) | Tres destellos separados en unos minutos; se olvida si dejan de hacerlo | El **Observador** se planta a unos 10 m, fuera de su alcance, hasta 14 s: si la apagan, viene; si no, da la vuelta. El **Rastreador** se sale del haz una vez cada 14 s en vez de chillar; de cerca, alumbrarlo lo sigue delatando | Se ve: uno espera al borde de la luz y el otro se aparta | Observador, Rastreador |
+| **Esquivas** (ya existía) | Hacia qué lado se apartan | Corrige el salto hacia ese lado | Sin señal propia | Rastreador, Cabrío |
+
+El Trepador y el Residente aprenden rutas, pero no arañan ni dejan huellas: van por el techo y por la pared. Dogdi no aprende. Código: `PreyPatterns`, `CreatureBrain.Mark`, `CreatureMarks`, `AmbushPrints`. En el host, F3 enseña lo que ha aprendido cada una.
+
 ## 2. Composición (aprobada)
 - Máximo **2 simultáneas**; **1** en solitario y dificultades bajas.
 - **Residente + Trepador: prohibidas juntas** en v1.0 (reconsiderable tras balance).

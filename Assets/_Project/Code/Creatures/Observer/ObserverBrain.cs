@@ -210,10 +210,45 @@ namespace SomethingWaits.Creatures.Observer
             flankUntil = clock + d.FlankSeconds;
         }
 
+        // Ha aprendido que lo echan con luz: se queda justo fuera de su alcance y espera a que la apaguen. Si no la apagan, da la vuelta.
+        private const float DarkWaitSeconds = 14f, DarkWaitEvery = 45f, OutOfReach = 1.5f;
+        private float darkWaitUntil = -1f, nextDarkWait;
+
+        /// <summary>Plantado al borde de la luz, esperando a que se apague (pruebas y depuración).</summary>
+        public bool IsWaitingForTheDark => State == CreatureState.Stalk && clock < darkWaitUntil;
+
+        private bool WaitsForTheDark(in Percepts p)
+        {
+            if (bold || !p.SeesPrey || p.PreyInDark || !Patterns.KnowsTheTorch)
+            {
+                darkWaitUntil = -1f; // la ha apagado: viene
+                return false;
+            }
+            if (darkWaitUntil < 0f)
+            {
+                float edge = d.BurnDistance + OutOfReach;
+                if (clock < nextDarkWait || p.PreyDistance > edge || p.PreyDistance < d.CloseDistance) return false;
+                darkWaitUntil = clock + DarkWaitSeconds;
+                nextDarkWait = darkWaitUntil + DarkWaitEvery;
+            }
+            lastSeenAt = p.PreyPosition;
+            if (clock >= darkWaitUntil)
+            {
+                darkWaitUntil = -1f;
+                Flank(p);
+                return true;
+            }
+            Goal = p.Self;
+            Speed = 0f;
+            Facing = p.PreyPosition;
+            return true;
+        }
+
         private void ThinkApproach(in Percepts p)
         {
             if (clock < flankUntil && !p.Arrived && !(p.SeesPrey && p.PreyDistance <= d.AttackDistance)) return;
             flankUntil = -1f;
+            if (WaitsForTheDark(p)) return;
             if (p.SeesPrey)
             {
                 Goal = p.PreyPosition;

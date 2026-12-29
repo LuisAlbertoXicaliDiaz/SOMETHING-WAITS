@@ -47,6 +47,12 @@ namespace SomethingWaits.World
 
         private readonly NetworkVariable<ulong> occupant = new(Nobody, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        /// <summary>Cuántas criaturas lo han arañado (hasta <see cref="MaxScratches"/>): lo conocen y es peor sitio.</summary>
+        private readonly NetworkVariable<byte> scratches = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        public const byte MaxScratches = 2;
+        public int Scratches => scratches.Value;
+        private int drawn;
+
         private float lidClock = float.PositiveInfinity;
         private Quaternion lidClosed;
         private bool shutLater;
@@ -105,12 +111,45 @@ namespace SomethingWaits.World
         {
             Spots.Add(this);
             occupant.OnValueChanged += OnOccupant;
+            scratches.OnValueChanged += OnScratched;
+            DrawScratches();
         }
 
         public override void OnNetworkDespawn()
         {
             Spots.Remove(this);
             occupant.OnValueChanged -= OnOccupant;
+            scratches.OnValueChanged -= OnScratched;
+        }
+
+        /// <summary>Solo host: una criatura que conoce este escondite lo araña.</summary>
+        public void ServerScratch()
+        {
+            if (!IsServer) return;
+            if (scratches.Value < MaxScratches) scratches.Value++;
+            ScrapeRpc();
+        }
+
+        [Rpc(SendTo.Everyone)]
+        private void ScrapeRpc() => PlaySound(ProceduralSounds.ClawScrape, 0.9f);
+
+        private void OnScratched(byte previous, byte current) => DrawScratches();
+
+        /// <summary>En la puerta de la taquilla, para que se muevan con ella; en el frente del contenedor; en las camas, en el suelo por donde se entra.</summary>
+        private void DrawScratches()
+        {
+            for (; drawn < scratches.Value; drawn++)
+            {
+                bool second = drawn > 0;
+                Transform on = kind == HidingKind.Locker && lid != null ? lid : transform;
+                (Vector3 at, Quaternion turn, float size) = kind switch
+                {
+                    HidingKind.Locker => (new Vector3(second ? 0.42f : 0.33f, second ? 0.74f : 0.93f, second ? -0.0195f : -0.0175f), Quaternion.Euler(0f, 0f, second ? 24f : -6f), second ? 0.46f : 0.55f),
+                    HidingKind.Bin => (new Vector3(second ? -0.21f : 0.21f, second ? 0.44f : 0.47f, -0.3535f), Quaternion.Euler(0f, 0f, second ? 9f : -5f), 0.54f),
+                    _ => (new Vector3(second ? -0.45f : 0.30f, second ? 0.014f : 0.012f, -0.86f), Quaternion.Euler(90f, second ? 20f : -12f, 0f), 0.70f),
+                };
+                CreatureMarks.AddScratch(on, at, turn, size);
+            }
         }
 
         private void OnOccupant(ulong previous, ulong current)

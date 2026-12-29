@@ -291,6 +291,7 @@ namespace SomethingWaits.Creatures.Core
                 LogDiscreteAdaptationTransitions();
                 senseTimer = 0f;
                 Perform(Brain.TakeAction());
+                LeavePrints();
                 if (state.Value != Brain.State)
                 {
                     state.Value = Brain.State;
@@ -691,9 +692,47 @@ namespace SomethingWaits.Creatures.Core
                 return;
             }
             if (action == CreatureAction.SealDoors) SealDoors();
+            if (action == CreatureAction.Scratch) ScratchHideout();
             if (action == CreatureAction.Strike) Brain.OnStrikeResolved(ResolveStrike());
             ActedRpc(action);
         }
+
+        /// <summary>El arañazo queda en el mueble, para todos y toda la partida.</summary>
+        private void ScratchHideout()
+        {
+            HidingSpot spot = null;
+            float near = 1.5f;
+            foreach (var s in HidingSpot.All)
+            {
+                float away = Vector3.Distance(s.ExitPosition, Brain.MarkAt);
+                if (away >= near) continue;
+                near = away;
+                spot = s;
+            }
+            if (spot == null) return;
+            spot.ServerScratch();
+            Brain.FaceHideout(spot.transform.position);
+        }
+
+        private const float PrintSpacing = 0.6f, PrintReach = 10f;
+        private Vector3 lastPrint;
+
+        /// <summary>Camino de una emboscada deja huellas a la vista: es lo que la delata.</summary>
+        private void LeavePrints()
+        {
+            if (!Brain.LeavesPrints || inDuct.Value || InWalls) return;
+            Vector3 at = transform.position, step = at - lastPrint, left = Brain.Patterns.AmbushAt - at;
+            step.y = left.y = 0f;
+            if (left.magnitude > PrintReach || step.magnitude < PrintSpacing) return;
+            lastPrint = at;
+            byte kind = byte.MaxValue;
+            for (int i = 0; i < MatchSetup.Creatures.Length; i++)
+                if (string.Equals(MatchSetup.Creatures[i].Id, creatureId, StringComparison.OrdinalIgnoreCase)) kind = (byte)i;
+            PrintRpc(at, transform.eulerAngles.y, kind);
+        }
+
+        [Rpc(SendTo.Everyone)]
+        private void PrintRpc(Vector3 at, float yaw, byte kind) => CreatureMarks.LeavePrint(at, yaw, kind);
 
         /// <summary>Ida y vuelta hasta esa persona, en segundos. El propio host no tiene.</summary>
         private float RoundTrip(ulong client)

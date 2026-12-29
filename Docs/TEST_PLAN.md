@@ -68,6 +68,15 @@ Con el PC y la laptop, cada uno en una red (la laptop, con los datos del teléfo
 4. Versiones distintas del juego: «OTRA VERSIÓN».
 5. En un PC recién instalado, sin Visual C++: el juego abre, crear sala dice que se instale, y tras usar «Instalar si fallan las salas - Visual C++.exe» y volver a abrir, funciona.
 
+## 2g. Criaturas que aprenden — pruebas manuales pendientes
+
+1. Con The Guest o The Stalker, esconderse dos veces en la misma taquilla y dejar que os descubra o pierda allí. Alejarse: ¿se oye cómo la araña? ¿Queda la marca y la ven todos los jugadores?
+2. Volver a esconderse en ella: ¿se entiende que ahora es peor sitio?
+3. Escapar varias veces por el mismo pasillo: ¿aparecen huellas en el suelo antes de encontrarla esperando? ¿Se ven con la linterna en el laboratorio y en el bosque?
+4. Con The Watcher, echarlo con la linterna dos o tres veces: ¿se queda después al borde de la luz? Apagarla: ¿viene?
+5. Con The Stalker, alumbrarlo de lejos varias veces: ¿se aparta del haz en lugar de chillar?
+6. ¿Resulta injusto en algún momento? Decir cuál.
+
 ## 2f. Rendimiento en equipos modestos — pruebas manuales pendientes
 
 Con el `.exe`, en el portátil i3 y con el cargador puesto. Antes, activar Opciones → Gráficos → «Mostrar fotogramas».

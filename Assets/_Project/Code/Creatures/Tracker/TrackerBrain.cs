@@ -89,6 +89,8 @@ namespace SomethingWaits.Creatures.Tracker
 
         // ---------------- Estados ----------------
 
+        protected override bool MarksHideouts => true;
+
         private void ThinkRoam(float dt, in Percepts p)
         {
             if (Notices(p)) return;
@@ -291,6 +293,16 @@ namespace SomethingWaits.Creatures.Tracker
         /// <summary>Está segura de ver a alguien: si está lejos y no la han alumbrado, se lo calla y se acerca.</summary>
         private void Notice(in Percepts p)
         {
+            if (ShunsLight(p))
+            {
+                Enter(CreatureState.Stalk, "conoce la linterna: se aparta del haz");
+                TargetId = p.PreyId;
+                Facing = null;
+                TrailScent = null;
+                unseenFor = 0f;
+                StepAside(p);
+                return;
+            }
             // Sin luz que la descubra, siempre se acerca callada.
             if (p.InLight || p.PreyDistance < d.StalkFrom || (!p.PreyInDark && random.NextDouble() > d.StalkChance + d.StalkChancePerLevel * Level))
             {
@@ -309,8 +321,47 @@ namespace SomethingWaits.Creatures.Tracker
             Do(CreatureAction.Smother);
         }
 
+        // Ha aprendido que la reciben con luz: una vez cada poco, en vez de chillar y venir, se sale del haz y sigue a oscuras.
+        private const float AsideSeconds = 2.2f, AsideEvery = 14f;
+        private float asideUntil = -1f, nextAside;
+        private Vector3 asideGoal;
+
+        /// <summary>Se está saliendo del haz de una linterna (pruebas y depuración).</summary>
+        public bool IsSteppingAside => State == CreatureState.Stalk && clock < asideUntil;
+
+        private bool ShunsLight(in Percepts p) =>
+            p.InLight && p.SeesPrey && Patterns.KnowsTheTorch && clock >= nextAside && p.PreyDistance > d.StalkUntil + 1f;
+
+        private void StepAside(in Percepts p)
+        {
+            asideUntil = clock + AsideSeconds;
+            nextAside = clock + AsideEvery;
+            Vector3 to = p.PreyPosition - p.Self;
+            to.y = 0f;
+            Vector3 side = new Vector3(to.z, 0f, -to.x).normalized * (random.NextDouble() < 0.5 ? 1f : -1f);
+            asideGoal = p.Self + side * 5f - to.normalized * 1.5f;
+            Goal = asideGoal;
+            Speed = d.InvestigateSpeed;
+        }
+
         private void ThinkStalk(float dt, in Percepts p)
         {
+            if (clock < asideUntil && !(p.SeesPrey && p.PreyDistance <= d.StalkUntil))
+            {
+                Goal = asideGoal;
+                Speed = p.Arrived ? 0f : d.InvestigateSpeed;
+                return;
+            }
+            if (asideUntil >= 0f)
+            {
+                asideUntil = -1f;
+                Speed = d.StalkSpeed;
+            }
+            if (ShunsLight(p))
+            {
+                StepAside(p);
+                return;
+            }
             if (p.SeesPrey)
             {
                 unseenFor = 0f;

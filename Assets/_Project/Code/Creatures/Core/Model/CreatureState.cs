@@ -54,5 +54,7 @@ namespace SomethingWaits.Creatures.Core
         Growl = 12,
         /// <summary>Aúlla: le han quitado lo que guardaba.</summary>
         Howl = 13,
+        /// <summary>Araña un escondite que ya les ha visto usar: el aviso de que lo conoce.</summary>
+        Scratch = 14,
     }
 }
