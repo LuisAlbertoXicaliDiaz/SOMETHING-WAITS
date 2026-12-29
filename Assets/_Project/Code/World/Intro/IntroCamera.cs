@@ -14,7 +14,7 @@ namespace SomethingWaits.World
     /// <summary>
     /// Cámara local de la cinemática de inicio: cine de principio a fin, sin cámaras de seguridad (usuario, 2026-12-26). Los planos van
     /// guiados por <see cref="IntroSequence.Elapsed"/> para que todos los jugadores vean lo mismo a la vez; después se corta a primera persona.
-    /// No añade AudioListener ni desactiva la cámara del jugador: solo renderiza encima (depth 10) y oculta su brazo y su linterna.
+    /// No añade AudioListener. Mientras dura, la cámara del jugador no dibuja (<see cref="FilmScreen"/>); su brazo y su linterna no salen.
     /// Al terminar o omitir, se desactiva al instante devolviendo el control limpio a PlayerCameraRig. Bandas y fundidos los dibuja IntroHud.
     /// </summary>
     [DefaultExecutionOrder(95)]
@@ -189,6 +189,7 @@ namespace SomethingWaits.World
             RenderPipelineManager.beginCameraRendering -= BeforeRender;
             RenderPipelineManager.endCameraRendering -= AfterRender;
             ShowLocalBody();
+            FilmScreen.Release(cam);
             Leave();
         }
 
@@ -222,8 +223,11 @@ namespace SomethingWaits.World
 
         private void OnDestroy()
         {
+            FilmScreen.Release(cam);
             if (ActiveCamera == cam) ActiveCamera = null;
         }
+
+        private readonly List<Renderer> own = new(); // los del jugador local, para no pedir memoria en cada fotograma
 
         private void BeforeRender(ScriptableRenderContext context, Camera rendering)
         {
@@ -235,7 +239,8 @@ namespace SomethingWaits.World
             // Sí sale el propio personaje con su linterna (con el grupo); el brazo de primera persona, nunca.
             var carried = local.GetComponent<ICarriedInFilm>();
             var body = local.transform.Find("Character");
-            foreach (var r in local.GetComponentsInChildren<Renderer>(true))
+            local.GetComponentsInChildren(true, own);
+            foreach (var r in own)
             {
                 if (body != null && r.transform.IsChildOf(body))
                 {
@@ -267,6 +272,7 @@ namespace SomethingWaits.World
             if (!IntroSequence.IsPlaying || IntroSequence.Instance == null)
             {
                 if (cam.enabled) cam.enabled = false;
+                FilmScreen.Release(cam);
                 if (ActiveCamera == cam) ActiveCamera = null;
                 if (glimpse != null && glimpse.gameObject.activeSelf) glimpse.gameObject.SetActive(false);
                 if (dressed) Leave();
@@ -275,6 +281,7 @@ namespace SomethingWaits.World
             }
             if (!cam.enabled) cam.enabled = true;
             ActiveCamera = cam;
+            FilmScreen.Hold(cam);
             float t = PreviewTime ?? IntroSequence.Instance.Elapsed;
             ApplyPose(t, IntroSequence.Instance.Duration);
             // Fuera, la lluvia; dentro, el zumbido del edificio, que se calla antes del susto.

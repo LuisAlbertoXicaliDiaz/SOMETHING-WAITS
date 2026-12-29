@@ -33,6 +33,16 @@ Además, fuera de esa comparación: la interfaz pasa de 2,4 a 1,2 ms por fotogra
 | Escalado lineal en vez de FSR, una sola cascada de sombra, sin filtro anisótropo, niebla de una octava, menos detalle de lejos. | «Bajo» y «Muy bajo» | `GraphicsPreferences`, `FogBank.shader` |
 | **Nivel «Muy bajo»**: escena a la mitad de resolución y texturas bajas. | Nuevo | `GraphicsPreferences` |
 
+**Segunda tanda (2026-12-28).** En el i3, el usuario midió 50-60 FPS en el laboratorio, 30-40 en el bosque y 10-20 en las cinemáticas.
+
+| Cambio | Afecta a | Dónde |
+|---|---|---|
+| **Cinemáticas:** la cámara del jugador seguía dibujando el mapa entero debajo de la de cine. Ahora se apaga mientras dura la película. | Todos | `FilmScreen` |
+| En las cinemáticas la niebla se abre y se dibujaba hasta 165 m; se corta donde queda menos de un 5 % de contraste. | «Bajo» y «Muy bajo» | `ForestSight` |
+| Bosque: las plantas menudas no dan sombra, los objetos pequeños dejan de darla a más de 8 m y lo casi tapado por la niebla se oculta un poco antes. | «Bajo» y «Muy bajo» | `ForestSight` |
+
+**«Muy bajo» no gasta más procesador que «Bajo»:** es el mismo trabajo a menor resolución. Su porcentaje de uso puede subir porque hace más fotogramas por segundo. Se probó a acortar las sombras de la luna a 14 m (y a 25 m en las cinemáticas) y se descartó: aclaraba el fondo del bosque.
+
 **Errores corregidos**
 - El primer arranque elegía la calidad por la memoria de vídeo declarada. Las integradas declaran varios GB compartidos y podían acabar en «Medio» o «Alto». Ahora se reconocen por el nombre y empiezan en «Bajo».
 - «Restablecer» ponía todo en «Alto». Ahora pone el nivel recomendado para ese equipo.

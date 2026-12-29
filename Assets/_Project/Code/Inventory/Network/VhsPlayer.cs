@@ -243,7 +243,7 @@ namespace SomethingWaits.Inventory
 
         private bool IsNear(float range)
         {
-            var view = Camera.main;
+            var view = ActiveCameraCache.Get();
             var at = view != null ? view.transform.position
                 : NetworkManager.LocalClient?.PlayerObject != null ? NetworkManager.LocalClient.PlayerObject.transform.position : transform.position;
             return (at - transform.position).sqrMagnitude < range * range;

@@ -45,7 +45,7 @@ namespace SomethingWaits.Players
         private void LateUpdate()
         {
             if (body == null || !face.isVisible) return;
-            var cam = Camera.main;
+            var cam = SomethingWaits.World.ActiveCameraCache.Get(); // en las cinemáticas, la de cine
             Transform head = body.Bone(CharacterBone.Head);
             if (cam != null && (cam.transform.position - head.position).sqrMagnitude > Near * Near) return;
             float now = Time.time, dt = Time.deltaTime;

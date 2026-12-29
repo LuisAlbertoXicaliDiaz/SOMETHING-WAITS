@@ -49,6 +49,7 @@ namespace SomethingWaits.World
         private Camera[] cameras = new Camera[8];
         private Vector3[] eyes = new Vector3[8], seen = new Vector3[8];
         private int seenCount = -1;
+        private bool seenShort;
         private float seenDensity, nextCheck;
 
         private UniversalAdditionalLightData moon;
@@ -74,6 +75,18 @@ namespace SomethingWaits.World
             return sqrDistance > limit * limit;
         }
 
+        /// <summary>
+        /// En las cinemáticas la niebla se abre (0,016-0,042) y se dibujaría hasta 165 m. Con efectos bajos se corta donde queda menos de un 5 % de contraste.
+        /// </summary>
+        private const float FilmShare = 0.66f, PlayShare = 0.8f;
+        private static bool ShortFilm => FilmScreen.Playing && EffectsQuality.Level == 0;
+        private static float Radius(float density) => VisibleRadius(density) * (EffectsQuality.Level > 0 ? 1f : FilmScreen.Playing ? FilmShare : PlayShare);
+
+        // Con efectos bajos: las plantas menudas no dan sombra y los objetos pequeños dejan de darla de lejos, donde no se distingue. Cada sombra es otro dibujo entero.
+        private const float SmallPlant = 0.9f, SmallThing = 0.6f, NearShadow = 8f, SmallShare = 0.6f;
+        private readonly List<Renderer> plants = new(); // decorado menudo que da sombra en los demás niveles
+        private readonly HashSet<Renderer> muted = new(); // objetos sin sombra por estar lejos
+
         private static float Density => RenderSettings.fog && RenderSettings.fogMode == FogMode.ExponentialSquared ? RenderSettings.fogDensity : 0f;
 
         private void Start()
@@ -88,6 +101,7 @@ namespace SomethingWaits.World
                 ApplyMoon();
             }
             Collect();
+            ApplyPlants();
         }
 
         private void OnEnable()
@@ -95,18 +109,32 @@ namespace SomethingWaits.World
             seenCount = -1;
             listed = -1;
             nextList = 0f;
-            EffectsQuality.Changed += ApplyMoon;
-            ApplyMoon();
+            EffectsQuality.Changed += ApplyLevel;
+            ApplyLevel();
         }
 
         private void OnDisable()
         {
-            EffectsQuality.Changed -= ApplyMoon;
+            EffectsQuality.Changed -= ApplyLevel;
+            foreach (var r in plants) if (r != null) r.shadowCastingMode = ShadowCastingMode.On;
             for (int i = 0; i < renderers.Length; i++) Set(i, false);
             showCount = hideCount = showNext = hideNext = 0;
             Forget();
             if (moon != null) moon.softShadowQuality = moonQuality;
             if (ShadowQuality.Asset != null) ShadowQuality.Asset.shadowDistance = RestShadowDistance;
+        }
+
+        private void ApplyLevel()
+        {
+            ApplyMoon();
+            ApplyPlants();
+            seenCount = -1; // el alcance cambia con el nivel
+        }
+
+        private void ApplyPlants()
+        {
+            var mode = EffectsQuality.Level == 0 ? ShadowCastingMode.Off : ShadowCastingMode.On;
+            foreach (var r in plants) if (r != null) r.shadowCastingMode = mode;
         }
 
         private void ApplyMoon()
@@ -151,6 +179,14 @@ namespace SomethingWaits.World
                 var key = new Vector2Int(Mathf.FloorToInt(box.center.x / CellSize), Mathf.FloorToInt(box.center.z / CellSize));
                 if (!byCell.TryGetValue(key, out var list)) byCell[key] = list = new List<(MeshRenderer, Bounds, float)>();
                 list.Add((r, box, HideDistance(0f, casts, box.size.y, cotangent)));
+            }
+
+            plants.Clear();
+            foreach (var r in found)
+            {
+                var lod = r.GetComponentInParent<LODGroup>();
+                var size = (lod != null ? groups[lod].bounds : r.bounds).size;
+                if (r.shadowCastingMode == ShadowCastingMode.On && Mathf.Max(size.x, size.y, size.z) < SmallPlant) plants.Add(r);
             }
 
             int n = found.Count;
@@ -222,12 +258,13 @@ namespace SomethingWaits.World
                     float shadows = ShadowDistance(density, ShadowQuality.MaxDistance);
                     if (!Mathf.Approximately(ShadowQuality.Asset.shadowDistance, shadows)) ShadowQuality.Asset.shadowDistance = shadows;
                 }
-                if (count > 0 && (jumped || moved || Mathf.Abs(density - seenDensity) > seenDensity * 0.02f))
+                if (count > 0 && (jumped || moved || seenShort != ShortFilm || Mathf.Abs(density - seenDensity) > seenDensity * 0.02f))
                 {
                     System.Array.Copy(eyes, seen, count);
                     seenCount = count;
                     seenDensity = density;
-                    Evaluate(VisibleRadius(density), count);
+                    seenShort = ShortFilm;
+                    Evaluate(Radius(density), count);
                 }
             }
             Apply(jumped ? int.MaxValue : ChangesPerFrame);
@@ -248,7 +285,7 @@ namespace SomethingWaits.World
                 }
             }
             if (count == 0 || movable.Count == 0) return;
-            float radius = VisibleRadius(Density);
+            float radius = Radius(Density);
             for (int left = all ? movable.Count : Mathf.Min(ChecksPerFrame, movable.Count); left > 0; left--)
             {
                 if (cursor >= movable.Count) cursor = 0;
@@ -256,9 +293,21 @@ namespace SomethingWaits.World
                 if (r == null) { stale = true; continue; }
                 var box = r.bounds; // pueden moverse
                 float shadow = HideDistance(0f, r.shadowCastingMode != ShadowCastingMode.Off, box.size.y, cotangent);
-                bool hide = Beyond(Nearest(box, eyes, count), radius, shadow, r.forceRenderingOff);
+                float away = Nearest(box, eyes, count);
+                bool small = EffectsQuality.Level == 0 && Mathf.Max(box.size.x, box.size.y, box.size.z) < SmallThing;
+                Mute(r, small && away > NearShadow * NearShadow);
+                bool hide = Beyond(away, small ? radius * SmallShare : radius, small ? 0f : shadow, r.forceRenderingOff);
                 if (r.forceRenderingOff != hide) r.forceRenderingOff = hide;
             }
+        }
+
+        private void Mute(Renderer r, bool mute)
+        {
+            if (mute)
+            {
+                if (r.shadowCastingMode == ShadowCastingMode.On && muted.Add(r)) r.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            else if (muted.Count > 0 && muted.Remove(r)) r.shadowCastingMode = ShadowCastingMode.On;
         }
 
         /// <summary>Cambia cuando aparece o desaparece algo en las raíces o entre los objetos generados sueltos.</summary>
@@ -319,6 +368,8 @@ namespace SomethingWaits.World
         private void Forget()
         {
             foreach (var r in movable) if (r != null) r.forceRenderingOff = false;
+            foreach (var r in muted) if (r != null) r.shadowCastingMode = ShadowCastingMode.On;
+            muted.Clear();
             movable.Clear();
             cursor = 0;
             stale = false;

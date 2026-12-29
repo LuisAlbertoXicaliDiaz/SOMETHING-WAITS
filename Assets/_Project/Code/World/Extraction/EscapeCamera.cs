@@ -138,6 +138,7 @@ namespace SomethingWaits.World
 
         private void OnDestroy()
         {
+            FilmScreen.Release(cam);
             if (ActiveCamera == cam) ActiveCamera = null;
             Clear();
         }
@@ -148,6 +149,7 @@ namespace SomethingWaits.World
             if (!EscapeSequence.IsPlaying || seq == null)
             {
                 if (cam.enabled) cam.enabled = false;
+                FilmScreen.Release(cam);
                 if (ActiveCamera == cam) ActiveCamera = null;
                 if (prepared) Clear();
                 return;
@@ -155,6 +157,7 @@ namespace SomethingWaits.World
             if (!prepared) Prepare(seq);
             if (!cam.enabled) cam.enabled = true;
             ActiveCamera = cam;
+            FilmScreen.Hold(cam);
             float t = PreviewTime ?? seq.Elapsed;
             ApplyPose(t);
             if (PreviewTime.HasValue) return;
