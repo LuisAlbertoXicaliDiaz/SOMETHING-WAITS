@@ -80,6 +80,9 @@ Con el `.exe`, en el portátil i3 y con el cargador puesto. Antes, activar Opcio
 7. ¿Cuánto tarda la pantalla de carga de cada mapa?
 8. Sombras de la linterna sobre muebles y cuerpos, también en «Alto» en el PC: manchas, luz que atraviese una pared o sombras que falten.
 9. Con dos equipos: que en el del invitado se vea y vaya igual.
+10. Cinemática inicial y final, en los dos mapas: apuntar los FPS (antes 10-20 en el bosque) y mirar que al acabar o saltarla vuelva la vista del jugador.
+11. Bosque en «Bajo»: ¿se nota que algún objeto pequeño o su sombra aparezcan de golpe al acercarse?
+12. Personajes: en la selección, el espejo y con otro jugador al lado, mirar las caras y el pelo de los cinco hombres, y el escote, la correa y la melena de la médica al andar, agacharse y reanimar.
 
 ## 2g. Comedor, misiones, acciones y mandos — pruebas manuales pendientes
 

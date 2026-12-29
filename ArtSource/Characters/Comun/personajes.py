@@ -176,7 +176,7 @@ class Belt:
 
 # =====================================================================================================================
 def tecnico(b):
-    LOOK.update(short=(0.006, 0.011), sweep=(0.0, 0.6, -0.6)); mid = build_coverall(b.skin, b.J); full, eye = head(b.skin, b.eyes, b.brows, b.J); t = bvh(full); cap(t); muffs(eye); collar(t); acc = arms(b.skin, b.J); boots(b.J); acc.append(gear(b.J)); return acc, [mid, full]
+    LOOK.update(beard='no', stubble=0.75, rosy=1.5, skin=rgb(186, 128, 104), hair=rgb(70, 64, 58), iris=rgb(74, 54, 36), brow=(1.0, 0.0), short=(0.006, 0.011), sweep=(0.0, 0.6, -0.6)); mid = build_coverall(b.skin, b.J); full, eye = head(b.skin, b.eyes, b.brows, b.J); t = bvh(full); cap(t); muffs(eye); collar(t); acc = arms(b.skin, b.J); boots(b.J); acc.append(gear(b.J)); return acc, [mid, full]
 
 
 def medico(b):
@@ -216,10 +216,10 @@ def medico(b):
 
 def investigador(b):
     """Bata gris hueso sobre camisa de cuadros y corbata, gafas, analizador y tubos de muestras."""
-    J = b.J; tone = rgb(186, 142, 120); hc = rgb(70, 50, 36); coat = BONE * 1.03; pants = rgb(58, 50, 46)
-    look(nape=coat, short=(0.012, 0.022), sweep=(0.8, 0.45, 0.0), skin=tone, hair=hc, grey=0.35, wrinkle=0.75, stubble=0.18, brow=(0.8, 0.0), iris=rgb(70, 78, 82), comb=[1.0, 0.14, 0.5], lips=0.35,
+    J = b.J; tone = rgb(194, 152, 132); hc = rgb(58, 44, 36); coat = BONE * 1.03; pants = rgb(58, 50, 46)
+    look(nape=coat, short=(0.012, 0.022), sweep=(0.0, 1.0, 0.1), high=0.013, arch=-0.030, skin=tone, hair=hc, grey=0.45, wrinkle=0.85, stubble=0.30, brow=(0.8, 0.0), iris=rgb(70, 78, 82), comb=[1.0, 0.14, 0.5], lips=0.35,
          face=dict(jaw=0.1, chin=1.4, papada=-0.6, alae=0.1, tip=-0.4, bridge=1.5, brow=0.5, bags=1.0, cheek=-0.8, mouth=1.0, thin=1.3, nose=1.0, wide=-0.050, long=0.055, cheekbone=1.3),
-         cut=lambda ax, y, z, x: 0.0020 + 0.013 * smooth(0.035, 0.085, z) * (1 - 0.35 * smooth(0.03, 0.055, np.abs(x - 0.02))) + 0.003 * smooth(0.08, 0.15, y))
+         cut=lambda ax, y, z, x: 0.0015 + 0.005 * smooth(0.035, 0.085, z))
     ropa.CFG.update(arm=("Lower", 0.90), leg="libre", relax=12, inflate=0.013, legs=0.006, belly=0.004, blouse=0.0, folds=0.8, neck=0.078)
     def shirt(P): u, v = np.abs((P[:, 0] / 0.011) % 1 - 0.5), np.abs((P[:, 2] / 0.011) % 1 - 0.5); a = (u < 0.24).astype(float) + (v < 0.24); return mix(flat(len(P), rgb(172, 166, 140)), rgb(142, 108, 34), a * 0.5)
     def cut(P, q, C):
@@ -249,8 +249,8 @@ def investigador(b):
 
 def explorador(b):
     """Overol gris, chaleco funcional con cinta reflectante, protecciones en brazos, frontal y equipo de exploración."""
-    J = b.J; tone = rgb(158, 112, 88); hc = rgb(34, 28, 26); suit = rgb(122, 123, 121); vest = rgb(56, 62, 56); OCHRE = rgb(166, 118, 36)
-    look(nape=suit, short=(0.004, 0.008), sweep=(0.1, -0.5, 0.2), skin=tone, hair=hc, grey=0.15, wrinkle=0.55, stubble=0.85, brow=(1.0, 0.0036), iris=rgb(52, 36, 24), lips=0.4, comb=[1.0, 0.3, 0.6],
+    J = b.J; tone = rgb(112, 74, 54); hc = rgb(26, 21, 20); suit = rgb(122, 123, 121); vest = rgb(56, 62, 56); OCHRE = rgb(166, 118, 36)
+    look(beard="barba", nape=suit, short=(0.004, 0.008), sweep=(0.1, -0.5, 0.2), skin=tone, hair=hc, lip=rgb(116, 66, 56), grey=0.0, wrinkle=0.35, stubble=0.0, brow=(1.0, 0.0036), iris=rgb(52, 36, 24), lips=0.4, comb=[1.0, 0.3, 0.6],
          face=dict(jaw=1.7, chin=-0.6, papada=0.2, alae=1.8, tip=1.2, bridge=1.9, brow=1.5, bags=0.5, cheek=0.3, mouth=0.6, thin=0.4, wide=0.045, long=-0.030, cheekbone=0.8),
          cut=lambda ax, y, z, x: 0.0020 + 0.009 * smooth(0.045, 0.09, z) + 0.005 * bell(y, 0.01, 0.03) * smooth(0.05, 0.07, z))
     ropa.CFG.update(arm=("Lower", 0.90), belly=0.004, inflate=0.016)
@@ -330,10 +330,10 @@ def comunicador(b):
 
 def logistica(b):
     """Mono gris azulado remangado, cinturón y riñonera naranjas, gafas de protección en la frente y rodilleras."""
-    J = b.J; tone = rgb(192, 144, 118); hc = rgb(92, 70, 48); suit = NAVY; org = rgb(164, 80, 34)
-    look(nape=suit, short=(0.012, 0.026), sweep=(0.45, -0.25, 0.55), skin=tone, hair=hc, wrinkle=0.0, stubble=0.45, brow=(0.9, 0.0026), iris=rgb(72, 92, 104), lips=0.45, comb=[1.0, 0.5, 0.5],
+    J = b.J; tone = rgb(204, 156, 130); hc = rgb(126, 92, 56); suit = NAVY; org = rgb(164, 80, 34)
+    look(nape=suit, short=(0.012, 0.026), sweep=(0.45, -0.25, 0.55), skin=tone, hair=hc, wrinkle=0.0, stubble=0.12, freckles=0.40, rosy=1.0, brow=(0.9, 0.0026), iris=rgb(82, 92, 66), lips=0.45, comb=[1.0, 0.5, 0.5],
          face=dict(jaw=0.9, chin=0.9, papada=-0.9, alae=0.2, tip=0.8, bridge=0.2, brow=0.6, bags=-0.4, cheek=-1.0, mouth=-0.4, thin=-0.5, wide=-0.005, long=0.02, cheekbone=0.7),
-         cut=lambda ax, y, z, x: 0.0015 + 0.016 * smooth(0.05, 0.095, z) + 0.002 * smooth(0.05, 0.07, z) * np.sin(x * 60 + y * 40))
+         cut=lambda ax, y, z, x: 0.0015 + 0.010 * smooth(0.05, 0.095, z))
     ropa.CFG.update(arm=("Lower", 0.30), relax=9, inflate=0.016, legs=0.013, belly=0.0, folds=1.1)
     def suit_(P, q, C):
         ax, y, z, s, sl, arm, front = q; f = front & ~arm; v = ax - np.interp(z, (1.27, 1.46), (0.0, 0.070)); ins = smooth(0.0044, -0.0044, v) * f * (z > 1.27); lap = f * (z > 1.27) * smooth(-0.001, 0.007, v) * smooth(0.0044, -0.0044, v - np.interp(z, (1.27, 1.36, 1.365, 1.46), (0.004, 0.050, 0.036, 0.036)))
@@ -393,7 +393,7 @@ def hat(tree, color, band_, pin, pad=0.0, up=0.0):
 
 def guardabosques(b):
     """Guarda forestal mayor: camisa verde de campo, pantalón pardo, chaleco encerado, sombrero de ala, barba cana, manta y farol al cinto."""
-    J = b.J; tone = rgb(170, 122, 98); hc = rgb(128, 122, 114); shirt = rgb(108, 112, 80); pants = rgb(84, 70, 52); vest = rgb(58, 60, 42); LEA = rgb(92, 62, 40); BRASS = rgb(168, 132, 62); RUST = rgb(150, 66, 34)
+    J = b.J; tone = rgb(176, 124, 98); hc = rgb(168, 163, 155); shirt = rgb(108, 112, 80); pants = rgb(84, 70, 52); vest = rgb(58, 60, 42); LEA = rgb(92, 62, 40); BRASS = rgb(168, 132, 62); RUST = rgb(150, 66, 34)
     look(beard="barba", nape=shirt, short=(0.006, 0.011), sweep=(0.0, 0.6, -0.6), skin=tone, hair=hc, wrinkle=1.0, grey=1.0, stubble=0.35, brow=(1.0, 0.0040), iris=rgb(86, 104, 112), lips=0.45, rosy=0.95,
          face=dict(jaw=0.5, chin=0.3, papada=0.5, alae=0.9, tip=1.0, bridge=1.0, brow=1.0, bags=1.0, cheek=0.2, mouth=0.1, thin=0.3, wide=0.010, long=0.012, cheekbone=0.9))
     ropa.CFG.update(arm=("Lower", 0.90), relax=8, inflate=0.016, legs=0.014, belly=0.010, folds=1.1)

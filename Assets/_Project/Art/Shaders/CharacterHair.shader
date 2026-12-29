@@ -72,6 +72,10 @@ Shader "SOMETHING WAITS/Character Hair"
                 o += lit(GetMainLight(TransformWorldToShadowCoord(i.w)), n, s, view, col, tone);
                 #if defined(_ADDITIONAL_LIGHTS)
                 uint pixelLightCount = GetAdditionalLightsCount();
+                #if USE_CLUSTER_LIGHT_LOOP // las otras luces direccionales van aparte: sin esto el lado contrario a la luna quedaba negro
+                [loop] for (uint k = 0; k < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); k++)
+                    o += lit(GetAdditionalLight(k, i.w, half4(1,1,1,1)), n, s, view, col, tone);
+                #endif
                 LIGHT_LOOP_BEGIN(pixelLightCount)
                     o += lit(GetAdditionalLight(lightIndex, i.w, half4(1,1,1,1)), n, s, view, col, tone);
                 LIGHT_LOOP_END

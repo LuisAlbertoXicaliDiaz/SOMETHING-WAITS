@@ -230,7 +230,7 @@ namespace SomethingWaits.Tests.PlayMode
                 player.GetComponent<PlayerAppearance>().ServerSetLook(look);
                 yield return new WaitForSeconds(0.3f);
                 var s = player.GetComponentsInChildren<CharacterSkeleton>().First(x => x.name == "Look_" + look);
-                Assert.IsNotEmpty(s.Gears, look + " lleva equipo");
+                if (look != PlayerLook.Medico) Assert.IsNotEmpty(s.Gears, look + " lleva equipo"); // la médica lo lleva delante y detrás, fuera del paso de la mano
                 foreach (var (name, crouch, move) in new[] { ("quieto", false, 0f), ("andando", false, 1f), ("agachado", true, 0f), ("agachado y andando", true, 1f) })
                 {
                     float worst = 0f, end = Time.time + 1.6f, from = Time.time + 0.5f, back = Time.time + 0.9f;

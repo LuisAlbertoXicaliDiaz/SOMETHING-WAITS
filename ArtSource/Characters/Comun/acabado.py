@@ -21,8 +21,8 @@ def png(path, A):
 
 # largo y onda (amplitud y longitud) en metros; floor: altura a la que acaba; back: cuánto se echa atrás el lado; clear: hueco con la espalda
 HAIR = {
-    "Medico": dict(part=-0.014, length=0.52, floor=1.185, round=0.050, taper=-0.46, back=0.030, clear=0.016, wave=0.0150, curl=0.175, puff=0.0190, flare=0.020, arch=0.018, root=0.80, crown=0.0130, color=[(68, 49, 38), (96, 71, 54), (142, 110, 82), (190, 156, 118)], locks=104, seed=5, late=0.10,
-                   fall=dict(cols=10, end=1.215, clear=0.014, locks=16), bangs=[(1, 1.42, 1.0), (-1, 1.42, 1.0)], tip=0.74),
+    "Medico": dict(part=-0.014, length=0.52, floor=1.165, round=0.085, taper=-0.50, back=0.030, clear=0.016, wave=0.0215, curl=0.165, ramp=(0.24, 0.62), puff=0.0200, flare=0.024, arch=0.018, root=0.80, crown=0.0160, fine=True, color=[(64, 44, 34), (100, 71, 52), (150, 113, 82), (202, 166, 124)], locks=150, seed=5, late=0.10,
+                   join=True, fall=dict(cols=10, end=1.205, clear=0.0075, locks=30, wave=0.62), bangs=[(1, 1.42, 1.0), (-1, 1.42, 1.0)], tip=0.74),
     "Comunicador": dict(part=-0.026, length=0.34, floor=1.514, round=0.004, taper=0.34, back=-0.012, clear=0.010, wave=0.0040, curl=0.110, puff=0.0125, arch=0.018, root=0.80, crown=0.0060, color=[(33, 25, 23), (45, 33, 29), (66, 46, 37), (96, 66, 49)], locks=72, seed=8, headset=True,
                         bangs=[(1, 0.62, 1.25), (-1, 0.55, 0.80)], braid=dict(side=1, end=1.165, clear=0.021, r=0.0125, turn=0.052)),
     # bajo el sombrero no hay sitio para volumen: se abre de la oreja para abajo. Peinada hacia atrás y ondulada (2026-12-24)
@@ -61,7 +61,7 @@ def tree_of(keep):
 def melena(H):
     """Dos láminas lisas (una por lado) que nacen en la raya, siguen el nacimiento del pelo y caen; encima, mechones sueltos."""
     R = np.random.default_rng(H["seed"]); keep_head = np.zeros(len(V), bool); keep_head[head] = True; scalp = tree_of(keep_head & (V[:, 2] > ez - 0.12))
-    pelo = np.array([mats[i].endswith("_Pelo") for i in mat_of]); body = tree_of(~pelo & (V[:, 2] < 1.56)); c = np.array([0, ey + 0.095, ez + 0.035])
+    pelo = np.array([mats[i].endswith("_Pelo") for i in mat_of]); own = me.attributes.get("pieza"); own = np.array([x.value for x in own.data]) if own else np.zeros(len(V), int); body = tree_of(~pelo & (V[:, 2] < 1.56) & (own != 5)); c = np.array([0, ey + 0.095, ez + 0.035])      # el tubo del fonendo va por debajo del pelo
     # ---- cráneo liso: radio por dirección, con y sin orejas ----
     na, ne = 180, 90; AZ = np.linspace(0, 2 * np.pi, na, endpoint=False); EL = np.linspace(math.radians(-62), math.pi / 2, ne); real = np.full((na, ne), np.nan); ear = np.zeros((na, ne), bool)
     for i, a in enumerate(AZ):
@@ -133,17 +133,18 @@ def melena(H):
         grid(P, uv, 1); a, b = (np.unique(np.linspace(0, k - 1, (k + 1) // 2 + 1).round().astype(int)) for k in P.shape[:2]); grid(P[a][:, b], uv[a][:, b], 3)
     def uvs(a, tt, u0, u1): u, v = np.meshgrid(np.linspace(u0, u1, a), vs(tt), indexing="ij"); return np.stack([u, v], -1)
     for q, (G, sg) in enumerate(sheets):
-        ph = np.linspace(0, 2.6, ns)[:, None] + sg; both(wavy(G, ph), uvs(ns, tm, 0.004, 0.744) if q else uvs(ns, tm, 0.744, 0.004))
+        ph = np.linspace(0, 2.6, ns)[:, None] + sg * ((1 - s) if H.get("join") else 1); both(wavy(G, ph), uvs(ns, tm, 0.004, 0.744) if q else uvs(ns, tm, 0.744, 0.004))
         k = slice(MH - 3, M); D = wavy(G, ph + 1.3)[:, k]; D = D - outward(D) * (0.0065 * smooth(0, 0.3, np.linspace(0, 1, M - MH + 3)))[None, :, None]; grid(D, uvs(ns, tm[k] * 0.97, 0.70, 0.05) if q else uvs(ns, tm[k] * 0.97, 0.05, 0.70), 0)       # segunda capa, para que las puntas no clareen
     def lock(C, tt, w, uv):
         T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); B = np.cross(T, outward(C)); B /= np.linalg.norm(B, axis=1, keepdims=True) + 1e-9; k = R.integers(4); u0, u1 = 0.755 + k * 0.0605, 0.755 + k * 0.0605 + 0.056; u0, u1 = (u0, u1) if R.random() < 0.5 else (u1, u0); O = outward(C)
         P = np.stack([C - B * w[:, None], C + O * (w * 0.22)[:, None], C + B * w[:, None]]); grid(P, uvs(3, uv, u0, u1), lv)
     def lock_at(C, tt, w, level): nonlocal lv; lv = level; lock(C, tt, w, tt)
     lv = 0
-    for q in range(H["locks"]):
-        lv = 0 if q % 2 else 1; G, sg = sheets[q % 2]; m = 24; s0 = (q // 2 + R.uniform(0.1, 0.9)) / (H["locks"] / 2) * (ns - 1.2); drift = R.normal(0, 0.9); a = H.get("late", 0) + (0.0 if q % 3 == 0 else R.uniform(0.05, 0.30)); b = R.uniform(0.86, 1.0); tt = np.linspace(a, b, m); col = np.clip(s0 + drift * tt, 0.6, ns - 1.01); i = col.astype(int); f = (col - i)[:, None]
+    hairs = H.get("hairs", 130)                                                      # hebras finas y sueltas, solo de cerca
+    for q in range(H["locks"] + hairs):
+        thin = q >= H["locks"]; lv = 0 if q % 2 or thin else 1; G, sg = sheets[q % 2]; m = 13 if thin else 24; s0 = ((q - H["locks"]) // 2 + R.uniform(0.1, 0.9)) / (hairs / 2) * (ns - 1.2) if thin else (q // 2 + R.uniform(0.1, 0.9)) / (H["locks"] / 2) * (ns - 1.2); drift = R.normal(0, 0.9); a = H.get("late", 0) + (0.0 if q % 3 == 0 else R.uniform(0.05, 0.30)); b = R.uniform(0.74 if H.get("fine") else 0.86, 1.0); tt = np.linspace(a, b, m); col = np.clip(s0 + drift * tt, 0.6, ns - 1.01); i = col.astype(int); f = (col - i)[:, None]
         At = np.stack([np.stack([np.interp(tt, tm, G[k, :, e]) for e in range(3)], 1) for k in range(ns)]); r = np.arange(m); C = At[i, r] * (1 - f) + At[i + 1, r] * f; e = (tt - a) / (b - a); fly = q % 9 == 4
-        rise = np.interp(e, (0, 0.12, 0.9, 1), (-0.0015, 1, 1, 0.6)) * (R.uniform(0.0008, 0.0030) + (0.004 * e if fly else 0)); C = wavy(C, s0 / (ns - 1) * 2.6 + sg + R.normal(0, 0.55), R.uniform(0.8, 1.35), tt) + outward(C) * rise[:, None]; lock(C, tt, (0.0035 if fly else R.uniform(0.0060, 0.0100)) * np.interp(e, (0, 0.15, 0.6, 1), (0.45, 1, 1, 0.5)), tt)
+        rise = np.interp(e, (0, 0.12, 0.9, 1), (-0.0015, 1, 1, 0.6)) * (R.uniform(0.0008, 0.0030) + (0.004 * e if fly else 0) + (R.uniform(0.0005, 0.0050) * e if thin else 0)); C = wavy(C, s0 / (ns - 1) * 2.6 + sg + R.normal(0, 0.55), R.uniform(0.8, 1.35), tt) + outward(C) * rise[:, None]; lock(C, tt, (R.uniform(0.0014, 0.0026) if thin else 0.0035 if fly else R.uniform(0.0060, 0.0100)) * np.interp(e, (0, 0.15, 0.6, 1), (0.08, 1, 1, 0.12) if H.get("fine") else (0.45, 1, 1, 0.5)), tt)
     for sg, reach, sweep in H.get("bangs", ()): bangs(sg, reach, sweep, H, front, crown, c, on, scalp, grid, wavy, uvs, outward, lock_at, R)
     if "braid" in H: braid(H["braid"], body, scalp, along, grid, uvs, lock_at, R)
     if "fall" in H: front_fall(H["fall"], H, sheets, tm, on, body, grid, both, wavy, uvs, outward, lambda C, tt, w, level: lock_at(C, tt, w, level), R, MH)
@@ -184,7 +185,7 @@ def bangs(sg, reach, sweep, H, front, crown, c, on, scalp, grid, wavy, uvs, outw
     tip = H.get("tip", 0.97); tt = np.linspace(0.02, tip, M); u0, u1 = (0.10, 0.27) if sg > 0 else (0.46, 0.63); grid(wavy(A, sg * 0.8, 0.30, tt), uvs(n, tt, u0, u1), 2); D = A - outward(A) * 0.0028; grid(D, uvs(n, tt * 0.95, u1, u0), 0)
     for k in range(14):
         m = 16; a, b = R.uniform(0.0, 0.16), R.uniform(0.84, 1.0); e = np.linspace(a, b, m); col = np.clip((k + R.uniform(0.1, 0.9)) / 14 * (n - 1) + R.normal(0, 0.35) * e, 0.05, n - 1.05); i = col.astype(int); f = (col - i)[:, None]; x = e * (M - 1); j = np.minimum(x.astype(int), M - 2); g = (x - j)[:, None]
-        C = (A[i, j] * (1 - g) + A[i, j + 1] * g) * (1 - f) + (A[i + 1, j] * (1 - g) + A[i + 1, j + 1] * g) * f; z = (e - a) / (b - a); C = C + outward(C) * (np.interp(z, (0, 0.15, 1), (-0.001, 1, 1.6)) * R.uniform(0.0008, 0.0026))[:, None]; lock(C, 0.02 + (tip - 0.02) * e, R.uniform(0.0048, 0.0080) * np.interp(z, (0, 0.15, 0.6, 1), (0.5, 1, 1, 0.35)), k % 2)
+        C = (A[i, j] * (1 - g) + A[i, j + 1] * g) * (1 - f) + (A[i + 1, j] * (1 - g) + A[i + 1, j + 1] * g) * f; z = (e - a) / (b - a); C = C + outward(C) * (np.interp(z, (0, 0.15, 1), (-0.001, 1, 1.6)) * R.uniform(0.0008, 0.0026))[:, None]; lock(C, 0.02 + (tip - 0.02) * e, R.uniform(0.0048, 0.0080) * np.interp(z, (0, 0.15, 0.6, 1), (0.06, 1, 1, 0.12) if H.get("fine") else (0.5, 1, 1, 0.35)), k % 2)
 
 
 def braid(K, body, scalp, along, grid, uvs, lock, R):
@@ -219,12 +220,12 @@ def braid(K, body, scalp, along, grid, uvs, lock, R):
 
 def front_fall(K, H, sheets, tm, on, body, grid, both, wavy, uvs, outward, lock, R, MH):
     """Melena que cae por delante: sale de la raya, tapa la oreja, enmarca la cara y descansa sobre el pecho."""
-    n, m0, m1 = K["cols"], 10, 20; M = m0 + m1; q = np.linspace(0, 1, n)
+    n, m0, m1 = K["cols"], 10, 30; M = m0 + m1; q = np.linspace(0, 1, n)
     for G, sg in sheets:
         A = np.zeros((n, M, 3))
         for i in range(n):
             c0 = q[i] * 10.5; a = int(c0); f = c0 - a; head_ = G[a, :m0] * (1 - f) + G[a + 1, :m0] * f; head_ = head_ + outward(head_) * (0.0022 * np.linspace(0, 1, m0))[:, None]; p = head_[-1]; d = head_[-1] - head_[-2]
-            way = np.array([p - d, p, [sg * (0.0700 + 0.013 * q[i]), ey + 0.062 + 0.056 * q[i], ez - 0.045], [sg * (0.067 + 0.026 * q[i]), ey + 0.050 + 0.072 * q[i], ez - 0.125], [sg * (0.074 + 0.050 * q[i]), ey + 0.018 + 0.058 * q[i], 1.385], [sg * (0.071 + 0.066 * q[i]), -0.13, 1.300], [sg * (0.068 + 0.066 * q[i]), -0.14, K["end"] + 0.030 * q[i] ** 2 + 0.012 * (1 - q[i])]])
+            way = np.array([p - d, p, [sg * (0.0700 + 0.013 * q[i]), ey + 0.062 + 0.056 * q[i], ez - 0.045], [sg * (0.067 + 0.026 * q[i]), ey + 0.050 + 0.072 * q[i], ez - 0.125], [sg * (0.076 + 0.044 * q[i]), ey + 0.018 + 0.058 * q[i], 1.385], [sg * (0.080 + 0.040 * q[i]), -0.13, 1.300], [sg * (0.090 + 0.018 * q[i]), -0.14, K["end"] + 0.16 * (q[i] - 0.45) ** 2]])       # acaba en punta, no a tijera
             way = np.vstack([way, 2 * way[-1] - way[-2]]); C = []
             for k in range(1, len(way) - 2):                                       # curva suave por los puntos de paso
                 t = np.linspace(0, 1, 12, endpoint=False)[:, None]; a0, a1, a2, a3 = way[k - 1:k + 3]; C.append(0.5 * (2 * a1 + (a2 - a0) * t + (2 * a0 - 5 * a1 + 4 * a2 - a3) * t ** 2 + (3 * a1 - a0 - 3 * a2 + a3) * t ** 3))
@@ -244,23 +245,24 @@ def front_fall(K, H, sheets, tm, on, body, grid, both, wavy, uvs, outward, lock,
             A = clear(A)
             for _ in range(3): B = A.copy(); B[1:-1, m0:-1] = (A[:-2, m0:-1] + A[2:, m0:-1] + A[1:-1, m0 - 1:-2] + A[1:-1, m0 + 1:]) / 4; B[[0, -1], m0:-1] = (A[[0, -1], m0 - 1:-2] + 2 * A[[0, -1], m0:-1] + A[[0, -1], m0 + 1:]) / 4; A = B
         A = clear(A); L = np.linalg.norm(np.diff(A, axis=1), axis=2).mean(0); tf = np.r_[0, np.cumsum(L)] / L.sum() * 0.97; ph = np.linspace(0, 2.2, n)[:, None] + sg * 0.7; u0, u1 = (0.05, 0.33) if sg > 0 else (0.62, 0.34)
-        both(wavy(A, ph, 1.0, tf), uvs(n, tf, u0, u1)); D = wavy(A, ph + 1.1, 1.0, tf)[:, m0 - 1:]; D = D - outward(D) * 0.004; D[..., 1] += 0.003; grid(D, uvs(n, tf[m0 - 1:] * 0.98, u1, u0), 0)
+        both(wavy(A, ph, K["wave"], tf), uvs(n, tf, u0, u1)); D = wavy(A, ph + 1.1, K["wave"], tf)[:, m0 - 1:]; D = D - outward(D) * 0.004; D[..., 1] += 0.003; grid(D, uvs(n, tf[m0 - 1:] * 0.98, u1, u0), 0)
         for k in range(K["locks"]):                                                 # mechones sueltos encima
-            m = 14; a, b = R.uniform(0.14, 0.36), R.uniform(0.86, 1.0); tt = np.linspace(a, b, m); col = np.clip((k + R.uniform(0.1, 0.9)) / K["locks"] * (n - 1) + R.normal(0, 0.5) * tt, 0.05, n - 1.05); i = col.astype(int); f = (col - i)[:, None]; At = np.stack([np.stack([np.interp(tt, tf, A[c, :, e]) for e in range(3)], 1) for c in range(n)]); r = np.arange(m); C = At[i, r] * (1 - f) + At[i + 1, r] * f; e = (tt - a) / (b - a)
-            C = wavy(C, R.uniform(0, 6.28), R.uniform(0.8, 1.5), tt); up = outward(C); up[:, 1] -= 0.8 * smooth(1.42, 1.34, C[:, 2]); C = C + up * (np.interp(e, (0, 0.15, 1), (-0.0015, 1, 1)) * R.uniform(0.001, 0.0035))[:, None]; lock(C, tt, R.uniform(0.0060, 0.0095) * np.interp(e, (0, 0.15, 0.6, 1), (0.45, 1, 1, 0.45)), k % 2)
+            m = 14; a, b = R.uniform(0.14, 0.36), R.uniform(0.76, 1.0); tt = np.linspace(a, b, m); col = np.clip((k + R.uniform(0.1, 0.9)) / K["locks"] * (n - 1) + R.normal(0, 0.5) * tt, 0.05, n - 1.05); i = col.astype(int); f = (col - i)[:, None]; At = np.stack([np.stack([np.interp(tt, tf, A[c, :, e]) for e in range(3)], 1) for c in range(n)]); r = np.arange(m); C = At[i, r] * (1 - f) + At[i + 1, r] * f; e = (tt - a) / (b - a)
+            C = wavy(C, R.uniform(0, 6.28), K["wave"] * R.uniform(0.7, 1.3), tt); up = outward(C); up[:, 1] -= 0.8 * smooth(1.42, 1.34, C[:, 2]); C = C + up * (np.interp(e, (0, 0.15, 1), (-0.0015, 1, 1)) * R.uniform(0.001, 0.0035))[:, None]; lock(C, tt, R.uniform(0.0060, 0.0095) * np.interp(e, (0, 0.15, 0.6, 1), (0.08, 1, 1, 0.10)), k % 2)
 
 
 # Volumen del cuerpo de la Médica, en metros: el mismo campo mueve piel, casaca, bandolera, fonendo y cinturón, así nada se atraviesa.
-FRONT = {"Medico": 0.040, "Comunicador": 0.022, "Vigia": 0.032}.get(NAME, 0.0)            # cuánto sale el pecho (la Médica, 0,030 hasta el 2026-12-23)
+FRONT = {"Medico": 0.040, "Comunicador": 0.017, "Vigia": 0.025}.get(NAME, 0.0)            # cuánto sale el pecho (la Médica, 0,030 hasta el 2026-12-23)
 def volume(P):
     x, y, z = P.T; s = np.tanh(x / 0.02); g = lambda v, c, lo, hi: np.exp(-((v - c) / np.where(v < c, lo, hi)) ** 2); D = np.zeros_like(P); ax = np.abs(x); near = smooth(0.24, 0.19, ax)
-    front = smooth(0.03, -0.06, y) * g(ax, 0.078, 0.075, 0.058) * g(z, 1.268, 0.062, 0.088); D[:, 1] -= FRONT * front; D[:, 0] += 0.23 * FRONT * s * front; D[:, 2] -= 0.13 * FRONT * front
+    if NAME == "Medico": D[:, 1] += medica.bust_at(BUST, P)                         # medica.bust
+    else: front = smooth(0.03, -0.06, y) * g(ax, 0.078, 0.075, 0.058) * g(z, 1.268, 0.062, 0.088); D[:, 1] -= FRONT * front; D[:, 0] += 0.23 * FRONT * s * front; D[:, 2] -= 0.13 * FRONT * front
     waist = g(z, 1.085, 0.085, 0.090) * near * smooth(0.16, 0.12, np.abs(y)); knee = smooth(0.70, 0.60, z) * smooth(0.12, 0.22, z) * near      # talle marcado y pernera entallada
     D[:, 0] -= 0.06 * x * waist; D[:, 1] -= 0.04 * y * waist; D[:, 0] -= 0.085 * (x - s * 0.095) * knee; D[:, 1] -= 0.06 * (y + 0.01) * knee
     if NAME not in ("Medico", "Vigia"):
-        rear = smooth(0.0, 0.07, y) * g(ax, 0.070, 0.080, 0.060) * g(z, 0.895, 0.088, 0.075); D[:, 1] += 0.018 * rear; hip = g(z, 0.885, 0.16, 0.085) * near; D[:, 0] += 0.045 * x * hip; return D
-    rear = smooth(0.0, 0.07, y) * g(ax, 0.070, 0.080, 0.060) * g(z, 0.895, 0.088, 0.100); D[:, 1] += 0.040 * rear; D[:, 0] += 0.004 * s * rear
-    hip = g(z, 0.875, 0.17, 0.10) * near; D[:, 0] += 0.085 * x * hip
+        rear = smooth(0.0, 0.07, y) * g(ax, 0.070, 0.080, 0.060) * g(z, 0.895, 0.088, 0.075); D[:, 1] += 0.012 * rear; hip = g(z, 0.885, 0.16, 0.085) * near; D[:, 0] += 0.034 * x * hip; return D
+    rear = smooth(0.0, 0.07, y) * g(ax, 0.070, 0.080, 0.060) * g(z, 0.895, 0.088, 0.100); D[:, 1] += 0.029 * rear; D[:, 0] += 0.003 * s * rear          # suavizado el 2026-12-28, a petición del usuario (era 0,040)
+    hip = g(z, 0.875, 0.17, 0.10) * near; D[:, 0] += 0.066 * x * hip
     leg = g(z, 0.72, 0.20, 0.13) * smooth(0.84, 0.76, z) * near; D[:, 0] += 0.09 * (x - s * 0.095) * leg; D[:, 1] += 0.09 * y * leg          # muslos, para que acompañen
     D[:, 1] += 0.035 * y * g(z, 1.18, 0.30, 0.12) * near                                    # torso algo menos plano
     return D
@@ -387,16 +389,16 @@ def texture(path, H):
     def stroke(x0, end, first, wide, tone, wob, lo_, hi__):
         y = np.arange(first, end); u = y / h; x = x0 + wob[0] * np.sin(u * wob[1] + wob[2]) * u + wob[3] * u * u; ww = wide * (1 - 0.8 * smooth(0.80, 1.0, (y - first) / max(1, end - first))) * smooth(-0.02, 0.03, (y - first) / h); L = int(math.ceil(wide)) + 1; X = np.floor(x).astype(int)[:, None] + np.arange(-L, L + 1); a = np.clip(ww[:, None] - np.abs(X - x[:, None]) + 0.5, 0, 1); ok = (X >= lo_) & (X < hi__); Y = np.repeat(y[:, None], X.shape[1], 1)
         sh = (1 - 0.40 * np.abs(X - x[:, None]) / np.maximum(ww, 0.5)[:, None]).clip(0.45); c = base[y][:, None] * tone * sh[..., None]; Y, X, a, c = Y[ok], X[ok], a[ok], c[ok]; C[Y, X] = C[Y, X] * (1 - a[:, None]) + c * a[:, None]; A[Y, X] = np.maximum(A[Y, X], a)
-    for q in range(3400):
+    for q in range(5200):
         x = R.uniform(0, 1536); xi = int(x); edge = min(x, 1536 - x)
         if edge < 70 and R.random() > edge / 70: continue
-        end = int(h * np.clip(0.86 + 0.09 * clump[xi] + R.normal(0, 0.055), 0.45, 0.995)); tone = R.uniform(0.62, 1.34) * (1 + 0.20 * low[xi]) * (1 + 0.10 * clump[xi]); stroke(x, end, int(R.uniform(0, 14)), R.uniform(1.0, 2.1), tone, (R.uniform(0, 7), R.uniform(3, 9), R.uniform(0, 6), R.normal(0, 9)), 0, 1536)
+        end = int(h * np.clip(0.86 + 0.09 * clump[xi] + R.normal(0, 0.055), 0.45, 0.995)); tone = R.uniform(0.50, 1.42) * (1 + 0.22 * low[xi]) * (1 + 0.20 * clump[xi]) * (1.55 if R.random() < 0.11 else 1); stroke(x, end, int(R.uniform(0, 14)), R.uniform(0.75, 1.75), tone, (R.uniform(0, 7), R.uniform(3, 9), R.uniform(0, 6), R.normal(0, 9)), 0, 1536)
     A[:int(h * 0.50), 70:1466] = np.maximum(A[:int(h * 0.50), 70:1466], np.linspace(0.3, 1, 12).repeat(1396).reshape(12, 1396)[np.minimum(np.arange(int(h * 0.50)), 11)] * smooth(h * 0.50, h * 0.42, np.arange(int(h * 0.50)))[:, None])    # maciza hasta media altura
     if NAME == "Vigia":                                                             # mechones gruesos y enteros, con las puntas juntas
         m = np.arange(int(h * 0.90)); A[:len(m), 40:1496] = np.maximum(A[:len(m), 40:1496], (smooth(0, 14, m) * smooth(h * 0.90, h * 0.80, m))[:, None])
     for v in range(4):
         x0 = 1546 + v * 124
-        for q in range(105): o = np.clip(R.normal(0, 0.42), -0.95, 0.95); stroke(x0 + 57 + o * 50, int(h * (R.uniform(0.70, 0.97) - 0.08 * abs(o))), int(R.uniform(0, 50)), R.uniform(0.9, 1.9), R.uniform(0.75, 1.45), (R.uniform(0, 5), R.uniform(3, 8), R.uniform(0, 6), R.normal(0, 7)), x0, x0 + 114)
+        for q in range(130): o = np.clip(R.normal(0, 0.42), -0.95, 0.95); stroke(x0 + 57 + o * 50, int(h * (R.uniform(0.70, 0.97) - 0.08 * abs(o))), int(R.uniform(0, 50)), R.uniform(0.75, 1.6), R.uniform(0.58, 1.60), (R.uniform(0, 5), R.uniform(3, 8), R.uniform(0, 6), R.normal(0, 7)), x0, x0 + 114)
     if NAME == "Comunicador": C[:-64, 1537:1546] = rgb(28, 150, 142); A[:-64, 1537:1546] = 1    # la goma de la trenza
     C *= (0.62 + 0.38 * smooth(0.0, 0.16, np.linspace(0, 1, h)))[:, None, None]      # la raíz, en sombra
     if True:                                                                       # pestañas: misma franja y mismas coordenadas de siempre
@@ -454,11 +456,23 @@ def ball_at(P, c, r): return ball(P, c, r)
 if NAME in FACE:
     for o in bodies: close_mouth(o); shape(o, features)
     V = verts(bodies[0])
+MEN = NAME in ("Tecnico", "Investigador", "Explorador", "Logistica", "Guardabosques")
+if MEN:                                                                             # cara y pelo propios (hombres.py)
+    import hombres
+    for o in bodies: shape(o, hombres.field(NAME, (ex, ey, ez)))
+    V = verts(bodies[0]); me = bodies[0].data
 if NAME in ("Medico", "Vigia"):
     arms([*bodies, bpy.data.objects["Accent"]])
     for o in bodies: tuck_tube(o)
+    before = [verts(o).copy() for o in bodies]
+    if NAME == "Medico": import medica; BUST = medica.bust(bodies[0])
     for o in [*bodies, bpy.data.objects["Accent"]]: shape(o)
-    V = verts(bodies[0])
+    if NAME == "Medico":                                                            # cinturón, bandolera, botiquín, fonendo y mangas, otra vez en su sitio
+        for i, o in enumerate(bodies): medica.dress(o, before[i], i)
+        _mi.clear()
+    V = verts(bodies[0]); me = bodies[0].data; mat_of = np.zeros(len(V), int)
+    for p in me.polygons: mat_of[list(p.vertices)] = p.material_index
+    if NAME == "Medico": isl = islands(me); head = max((I for I in isl if mats[mat_of[I[0]]].endswith("_Cabeza") and V[I][:, 2].min() > 1.3 and V[I][:, 2].max() > ez + 0.05), key=len)
 elif FRONT:
     for o in [*bodies, bpy.data.objects["Accent"]]: shape(o)
 if NAME in HAIR:
@@ -466,9 +480,18 @@ if NAME in HAIR:
     for i, o in enumerate(bodies): replace_hair(o, (0, 1, 2)[i], new)
     for im in bpy.data.images:
         if im.filepath and "_Pelo_" in im.filepath: im.filepath = path; im.reload()
+if MEN:
+    path = f"{TEX}/T_{NAME}_Pelo_BaseColor.png"; hombres.texture(path, hombres.HAIR[NAME], png); mat = hombres.material(NAME, path); new = hombres.locks(NAME, bodies[0], head, (ex, ey, ez))
+    for i, o in enumerate(bodies): hombres.dress(o, i, new, mat)
+    _mi.clear()
+if NAME == "Medico": before = [verts(o).copy() for o in bodies[:2]]
 if NAME in ("Medico", "Vigia"): neckline(bodies[0]); neckline(bodies[1])
+if NAME == "Medico":                                                                # en el escote, la piel del cuello se ve: allí no se mete bajo la ropa
+    for o, q in zip(bodies[:2], before): P = verts(o); w = smooth(-0.004, 0.002, medica.vee(q))[:, None]; set_verts(o, P * (1 - w) + q * w); medica.escote(o)
 manos.graft(arm, bodies, NAME, TEX, HERE, png)
+if NAME == "Medico": medica.detail(bodies, TEX, png)
 if NAME == "Vigia": import vanesa; vanesa.dress(bodies, (ex, ey, ez), TEX, png)
+import tela; tela.detail(NAME, bodies, TEX, png)
 face(bodies[0])
 for o in bodies[:2]: no_shadow(o)
 bpy.data.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=OUT, compress=True)

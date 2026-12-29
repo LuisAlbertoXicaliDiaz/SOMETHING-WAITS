@@ -379,7 +379,7 @@ namespace SomethingWaits.Tests.PlayMode
             foreach (var b in lamp.GetComponents<MonoBehaviour>()) if (b is not UnityEngine.Rendering.Universal.UniversalAdditionalLightData) Object.Destroy(b); // ahí va su margen de sombra
             foreach (Transform c in lamp.transform) c.gameObject.SetActive(false);
             lamp.enabled = true;
-            foreach (int i in new[] { (int)PlayerLook.Medico, (int)PlayerLook.Comunicador, (int)PlayerLook.Vigia })
+            for (int i = 0; i < all.Length; i++)
                 foreach (float yaw in new[] { 15f, 100f, 180f })
                 {
                     all[i].transform.rotation = Quaternion.Euler(0f, yaw, 0f);
