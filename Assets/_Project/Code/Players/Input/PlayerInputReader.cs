@@ -96,7 +96,7 @@ namespace SomethingWaits.Players
             return Cache(new PlayerInputFrame
             {
                 Move = movement,
-                Look = Cursor.lockState == CursorLockMode.Locked && look != null && ControlInput.IsGameplayActionAllowed(look) ? look.ReadValue<Vector2>() : Vector2.zero,
+                Look = Cursor.lockState == CursorLockMode.Locked && !ControlInput.LookTaken && look != null && ControlInput.IsGameplayActionAllowed(look) ? look.ReadValue<Vector2>() : Vector2.zero,
                 LookFromStick = look != null && ControlInput.IsGameplayActionAllowed(look) && look.activeControl != null && look.activeControl.device is Gamepad,
                 SprintHeld = (!oneTap && sprintAllowed && sprint.IsPressed()) || sprintLatched,
                 CrouchHeld = crouch != null && ControlInput.IsGameplayActionAllowed(crouch) && crouch.IsPressed(),

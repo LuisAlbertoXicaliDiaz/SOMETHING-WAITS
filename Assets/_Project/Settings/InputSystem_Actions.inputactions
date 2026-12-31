@@ -150,6 +150,15 @@
           "initialStateCheck": false
         },
         {
+          "name": "Phrases",
+          "type": "Button",
+          "id": "3a7be0d2-94c1-4e63-8d15-b2f07c9e1a44",
+          "expectedControlType": "Button",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": false
+        },
+        {
           "name": "Pause",
           "type": "Button",
           "id": "2e20cab7-2dd0-4d16-add8-f60ec0437998",
@@ -601,6 +610,28 @@
           "processors": "",
           "groups": "",
           "action": "Talk",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "61d4f8a9-2c3e-4b7a-a0f5-7e8d19c2b360",
+          "path": "<Keyboard>/t",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Phrases",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "e90b5c37-6fa2-4d18-b4c9-05a7f3e6d812",
+          "path": "<Gamepad>/rightStickPress",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Phrases",
           "isComposite": false,
           "isPartOfComposite": false
         },

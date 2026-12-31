@@ -323,6 +323,7 @@ namespace SomethingWaits.UI
             row.Binding("Habilidad", "La habilidad de tu personaje.", "Ability");
             row.Binding("Ficha de la habilidad", "Muestra u oculta en pantalla qué hace tu habilidad.", "AbilityInfo");
             row.Binding("Hablar", "Mantén para que te oigan los que estén cerca. Con el mando, en los menús es Y (△ en PlayStation).", "Talk");
+            row.Binding("Frases rápidas", "Mantén, apunta a una frase y suelta. La lee todo el equipo, sin micrófono, y las criaturas no se enteran.", "Phrases");
             row.Binding("Pausa", "Abre este menú. La partida sigue en marcha.", "Pause");
 
             row.Space(16f);

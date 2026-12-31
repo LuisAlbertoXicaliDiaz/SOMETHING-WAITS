@@ -124,6 +124,30 @@ namespace SomethingWaits.Players
             return true;
         }
 
+        private float saidAt = float.NegativeInfinity; // solo host
+
+        /// <summary>Jugador local: dice una de las frases rápidas a todo el equipo.</summary>
+        public void RequestSay(int phrase)
+        {
+            if (IsSpawned && IsOwner && Phrases.Exists(phrase)) SayRpc((byte)phrase);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void SayRpc(byte phrase) => ServerSay(phrase);
+
+        /// <summary>Solo host. Un muerto no avisa a los vivos (D-16), y nadie llena la pantalla de los demás. Público para pruebas.</summary>
+        public bool ServerSay(int phrase)
+        {
+            if (!IsServer || !Phrases.Exists(phrase) || Time.unscaledTime < saidAt + Phrases.Wait) return false;
+            if (TryGetComponent(out PlayerVitals vitals) && vitals.IsDead) return false;
+            saidAt = Time.unscaledTime;
+            HeardRpc((byte)phrase);
+            return true;
+        }
+
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
+        private void HeardRpc(byte phrase) => Phrases.Hear(this, phrase, Time.unscaledTime);
+
         private void OnNumberChanged(int previous, int current) => ApplyVisuals();
 
         private void ApplyVisuals()
