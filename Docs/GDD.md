@@ -29,7 +29,7 @@
 Reglas de sesión:
 - Solo se entra desde el lobby (sin incorporación tardía).
 - Si el host se desconecta, la partida termina y todos vuelven al lobby (sin migración de host en v1.0).
-- **Reconexión:** un jugador que se cae dispone de una ventana de **60 segundos** para volver; se buscará recuperar su personaje, rol e inventario si el host sigue activo. Detalles técnicos pendientes.
+- **Reconexión:** un jugador que se cae dispone de una ventana de **60 segundos** para volver; recupera su personaje, rol e inventario si el host sigue activo ([ADR-0005](decisions/ADR-0005-sin-incorporacion-tardia.md)).
 
 ## 3. Jugador: derribo, muerte y espectador
 - **Derribos antes que muertes.** Un ataque de criatura derriba; los compañeros pueden reanimar. El prototipo se centra en derribo y reanimación.
@@ -98,4 +98,4 @@ Ver [`SCOPE.md`](SCOPE.md).
 - **Espectadores** (D-16): alcance exacto de observación.
 - **Investigador** (D-17): evidencias definitivas, condiciones de aparición y herramientas.
 - **Frases rápidas** (C-07): diseño técnico y restricciones.
-- **Reconexión** (T-21): detalles técnicos de recuperación.
+- **Reconexión** (T-21): hecha; falta probarla con dos equipos y el visto bueno a sus detalles.

@@ -20,10 +20,17 @@ namespace SomethingWaits.Net
 
         public int Count => slotsByClient.Count;
 
+        /// <param name="wanted">La que tenía quien vuelve; si está cogida, la más baja.</param>
         /// <returns>Plaza asignada, o -1 si no hay plazas.</returns>
-        public int Allocate(ulong clientId)
+        public int Allocate(ulong clientId, int wanted = -1)
         {
             if (slotsByClient.TryGetValue(clientId, out int existing)) return existing;
+            if (wanted >= 0 && wanted < capacity && !used[wanted])
+            {
+                used[wanted] = true;
+                slotsByClient[clientId] = wanted;
+                return wanted;
+            }
             for (int i = 0; i < capacity; i++)
             {
                 if (used[i]) continue;

@@ -75,6 +75,29 @@ namespace SomethingWaits.Net
             return true;
         }
 
+        /// <summary>Vuelve a la partida de la que se cayó. Devuelve false si ya hay algo en marcha.</summary>
+        public bool Return(string code, string host, double patience)
+        {
+            if (IsBusy || State == RoomState.Open) return false;
+            int mine = Begin(RoomState.Searching);
+            limit = clock() + patience;
+            rooms.SignIn(signed =>
+            {
+                if (mine != attempt) return;
+                if (signed != RoomError.None) { Fail(signed); return; }
+                rooms.Return(code, host, joined =>
+                {
+                    // Llega tarde: si otro intento está en marcha va a la misma sala, y dejarla se la quitaría.
+                    if (mine != attempt) { if (joined == RoomError.None && !IsBusy && State != RoomState.Open) rooms.Leave(); return; }
+                    if (joined != RoomError.None) { Fail(joined); return; }
+                    State = RoomState.Entering;
+                    limit = clock() + patience;
+                    if (!start(false)) Fail(RoomError.NoService);
+                });
+            });
+            return true;
+        }
+
         /// <summary>Una vez por fotograma: si nadie responde, se deja de esperar.</summary>
         public void Tick()
         {
@@ -130,6 +153,8 @@ namespace SomethingWaits.Net
             RoomError.NoService => ("No hay conexión con las salas.", "Comprueba tu internet y vuelve a intentarlo."),
             RoomError.NoKeys => ("A esta copia le faltan los archivos de las salas.", "Puedes jugar solo o pedir una copia completa."),
             RoomError.NoLibrary => ("Este equipo no puede abrir las salas.", "Instala Visual C++ (viene junto al juego) y ábrelo de nuevo."),
+            RoomError.Lost => ("Se ha perdido la conexión con la partida.", "Comprueba tu internet y vuelve a entrar con el código."),
+            RoomError.TooLate => ("Ya no se puede volver a esa partida.", "Terminó, o pasaron los 60 segundos para volver."),
             RoomError.HostLeft => ("Quien creó la sala se ha ido.", "Pídele un código nuevo o crea tú la sala."),
             RoomError.None => (string.Empty, string.Empty),
             _ => ("No se ha podido entrar en la sala.", "Vuelve a intentarlo en unos segundos."),

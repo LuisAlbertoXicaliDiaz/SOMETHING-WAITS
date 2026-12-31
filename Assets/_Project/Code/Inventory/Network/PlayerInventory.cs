@@ -1,4 +1,5 @@
 using System;
+using SomethingWaits.Net;
 using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
@@ -11,7 +12,7 @@ namespace SomethingWaits.Inventory
     /// en una lista que solo él escribe. El propietario elige hueco (1–4, rueda): lo ve al instante y pide al host
     /// que lo valide y se lo enseñe a los demás. También pide usar (clic izquierdo), soltar (G) o cambiar la batería de la linterna (R).
     /// </summary>
-    public sealed class PlayerInventory : NetworkBehaviour, ICarriesObjective, IMissionItemCarrier, IWedgeCarrier, IFlareLight
+    public sealed class PlayerInventory : NetworkBehaviour, ICarriesObjective, IMissionItemCarrier, IWedgeCarrier, IFlareLight, IRemembered
     {
         [SerializeField, Min(1)] private int capacity = InventoryModel.DefaultCapacity;
         [SerializeField] private ItemCatalog catalog;
@@ -119,7 +120,7 @@ namespace SomethingWaits.Inventory
             FlareLightRegistry.Add(this);
             slots.OnListChanged += OnListChanged;
             heldSlot.OnValueChanged += OnHeldChanged;
-            selectedSlot = 0;
+            selectedSlot = IsServer ? 0 : heldSlot.Value; // quien vuelve conserva el que tenía en la mano
             if (IsServer)
             {
                 heldSlot.Value = 0;
@@ -159,14 +160,41 @@ namespace SomethingWaits.Inventory
             for (int i = 0; i < model.Capacity; i++)
             {
                 int id = model[i];
-                var item = catalog.Get(id);
-                if (item == null) continue;
-                bool critical = item.Kind is ItemKind.Objective or ItemKind.Key or ItemKind.Tool or ItemKind.Credential
-                    || (item.EffectiveRole & MissionItemRole.MandatoryRoles) != 0;
-                if (!critical) continue;
+                if (!IsCritical(id)) continue;
                 if (model.TryRemoveAt(i) != InventoryModel.Empty)
                     ServerSpawnPickup(id);
             }
+        }
+
+        /// <summary>Sin esto el equipo podría no acabar: no se va con quien se desconecta. La nota de la caja fuerte tampoco.</summary>
+        private bool IsCritical(int id)
+        {
+            var item = catalog != null ? catalog.Get(id) : null;
+            return item != null && (item.Kind is ItemKind.Objective or ItemKind.Key or ItemKind.Tool or ItemKind.Credential
+                || (item.EffectiveRole & (MissionItemRole.MandatoryRoles | MissionItemRole.CodeNote)) != 0);
+        }
+
+        private struct Memory { public int[] Items; public byte Held; }
+
+        /// <summary>Solo lo que se va con él: lo imprescindible y la bengala encendida se quedan en el suelo, y no puede haber dos.</summary>
+        void IRemembered.ServerRemember(PlayerRecord record)
+        {
+            var items = new int[model.Capacity];
+            for (int i = 0; i < items.Length; i++) if (!IsCritical(model[i]) && litFlareSlot.Value != i) items[i] = model[i];
+            record.Put(new Memory { Items = items, Held = heldSlot.Value });
+        }
+
+        void IRemembered.ServerRestore(PlayerRecord record)
+        {
+            if (!record.TryGet(out Memory was)) return;
+            ServerSetCapacity(was.Items.Length);
+            for (int i = 0; i < was.Items.Length; i++)
+            {
+                model.TrySetAt(i, was.Items[i]);
+                slots[i] = was.Items[i];
+            }
+            heldSlot.Value = was.Held;
+            SyncEquipment();
         }
 
         private bool IsDowned => TryGetComponent(out IVitals vitals) && vitals.IsDowned;

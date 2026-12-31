@@ -10,7 +10,8 @@ namespace SomethingWaits.Net
     /// - Aprobación de conexión: máximo 6 jugadores, sin incorporación tardía (ADR-0005).
     /// - Asigna plaza y punto de aparición a cada jugador.
     /// - Si el host se pierde, el cliente se cierra y vuelve al menú (ADR-0004).
-    /// La reconexión de 60 s (T-21) aún no está implementada.
+    /// - Reconexión de 60 s (T-21): el host guarda lo que llevaba quien se cae (<see cref="ReturnBook"/>) y el invitado
+    ///   reintenta solo (<see cref="ReturnPlan"/>), también después de recargar la escena.
     /// </summary>
     [RequireComponent(typeof(NetworkManager)), DefaultExecutionOrder(-1000)]
     public sealed class SessionService : MonoBehaviour
@@ -22,6 +23,12 @@ namespace SomethingWaits.Net
         private NetworkManager network;
         private IRooms rooms;
         private readonly PlayerSlotAllocator slots = new PlayerSlotAllocator();
+        private readonly ReturnBook returns = new ReturnBook();
+        private readonly System.Collections.Generic.Dictionary<ulong, PlayerRecord> arriving = new System.Collections.Generic.Dictionary<ulong, PlayerRecord>();
+        private static ReturnPlan plan; // sobrevive a la recarga de la escena
+        /// <summary>Pruebas: adelantar el reloj de los 60 s.</summary>
+        internal static Func<double> Clock = () => Time.unscaledTimeAsDouble;
+        private bool accepted, leaving, matchOver;
         private RoomError lost; // por qué se cortó, hasta que la red termine de pararse
 
         public SessionPhase Phase { get; private set; } = SessionPhase.Lobby;
@@ -37,6 +44,18 @@ namespace SomethingWaits.Net
         public event Action<string> SessionEnded;
         /// <summary>Hay sala y la red ha arrancado: true, como anfitrión.</summary>
         public event Action<bool> RoomStarted;
+
+        /// <summary>Invitado: se ha caído y está intentando volver.</summary>
+        public bool IsReturning => plan != null;
+        /// <summary>El anfitrión ya lo ha aceptado: solo queda cargar la partida.</summary>
+        public bool WasAccepted => accepted;
+        /// <summary>Segundos que quedan para volver.</summary>
+        public int ReturnSecondsLeft => plan?.SecondsLeft(Clock()) ?? 0;
+        /// <summary>Quien dibuja va a recargar la escena: los intentos los hará la sesión nueva.</summary>
+        public bool AwaitsReload { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => plan = null;
 
         private void Awake()
         {
@@ -66,9 +85,40 @@ namespace SomethingWaits.Net
 
         private void Update()
         {
-            if (network.IsConnectedClient && !network.IsServer) Rooms.Entered();
+            if (network.IsListening && !network.IsServer && (network.IsApproved || network.IsConnectedClient))
+            {
+                accepted = true; // cargar el mapa puede tardar más que la paciencia de la sala
+                Rooms.Entered();
+            }
             Rooms.Tick();
             if (Rooms.State == RoomState.Failed && network.IsListening && !network.ShutdownInProgress) network.Shutdown(); // nadie respondió a tiempo
+        }
+
+        private void LateUpdate() => TickReturn(Clock());
+
+        private void TickReturn(double now)
+        {
+            if (plan == null || AwaitsReload || network.IsServer) return;
+            if (network.IsConnectedClient) { plan = null; return; }
+            if (accepted) return; // dentro, cargando: el tiempo ya no cuenta
+            bool stopped = !network.IsListening && !network.ShutdownInProgress;
+            if (plan.Trying && Rooms.State == RoomState.Failed && stopped)
+            {
+                var end = plan.Failed(Rooms.Error, rooms.RoomGone, now);
+                if (end != RoomError.None) { EndReturn(RoomFlow.Explain(end).What); return; }
+            }
+            if (plan.IsOver(now)) { EndReturn(RoomFlow.Explain(RoomError.TooLate).What); return; }
+            if (plan.IsDue(now) && stopped && Rooms.Return(plan.Code, plan.Host, ReturnPlan.Patience)) plan.Tried();
+        }
+
+        private void EndReturn(string why)
+        {
+            plan = null;
+            leaving = true;
+            LastDisconnectReason = why;
+            Rooms.Cancel();
+            if (network.IsListening) network.Shutdown(); // avisará al pararse
+            else if (!AwaitsReload) SessionEnded?.Invoke(why);
         }
 
         private void OnDestroy()
@@ -102,7 +152,12 @@ namespace SomethingWaits.Net
         private bool Begin(bool host)
         {
             LastDisconnectReason = null;
+            if (host) plan = null;
             slots.Clear();
+            returns.Clear();
+            arriving.Clear();
+            accepted = leaving = matchOver = false;
+            lost = RoomError.None;
             Phase = SessionPhase.Lobby;
             network.NetworkConfig.ConnectionData = Version;
             // Si queda otro gestor parado de una partida anterior, el juego seguiría mirándolo a él: no saldrían las criaturas.
@@ -112,8 +167,11 @@ namespace SomethingWaits.Net
 
         private static byte[] Version => System.Text.Encoding.UTF8.GetBytes(Application.version);
 
+        /// <summary>Sale de la partida, o deja de intentar volver a ella.</summary>
         public void Leave()
         {
+            if (plan != null) { EndReturn("Has dejado de intentar volver."); return; }
+            leaving = true;
             if (network.IsListening) network.Shutdown();
         }
 
@@ -122,6 +180,31 @@ namespace SomethingWaits.Net
         {
             if (!network.IsServer) return;
             Phase = phase;
+        }
+
+        /// <summary>En todos los equipos: la partida ha terminado. Quien se caiga desde ahora no tiene adónde volver.</summary>
+        public void EndMatch()
+        {
+            matchOver = true;
+            returns.Close();
+        }
+
+        /// <summary>Solo host: el personaje va a desaparecer. Guarda lo que llevaba por si su dueño vuelve.</summary>
+        public void ServerRemember(ulong clientId, GameObject body)
+        {
+            if (!network.IsServer || network.ShutdownInProgress || clientId == NetworkManager.ServerClientId) return;
+            var record = new PlayerRecord();
+            foreach (var part in body.GetComponents<IRemembered>()) part.ServerRemember(record);
+            returns.Remember(clientId, record);
+        }
+
+        /// <summary>Solo host: si es alguien que vuelve, le devuelve lo que llevaba. Dice si lo era.</summary>
+        public bool ServerRestore(ulong clientId, GameObject body)
+        {
+            if (!network.IsServer || !arriving.TryGetValue(clientId, out var record)) return false;
+            arriving.Remove(clientId);
+            foreach (var part in body.GetComponents<IRemembered>()) part.ServerRestore(record);
+            return true;
         }
 
         /// <summary>Solo host: identidad de voz de un jugador; null sin sala o sin voz.</summary>
@@ -140,8 +223,15 @@ namespace SomethingWaits.Net
 
         private void OnApproval(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {
-            bool isHostSelf = request.ClientNetworkId == NetworkManager.ServerClientId;
-            var result = ConnectionRules.Evaluate(slots.Count, Phase, isHostSelf, request.Payload != null && Version.AsSpan().SequenceEqual(request.Payload));
+            ulong id = request.ClientNetworkId;
+            bool isHostSelf = id == NetworkManager.ServerClientId;
+            bool sameVersion = request.Payload != null && Version.AsSpan().SequenceEqual(request.Payload);
+            string user = isHostSelf ? null : rooms.UserOf(network, id);
+            // Vuelve antes de que notemos que se había caído: la conexión vieja se corta ahora, y con ella se guarda lo que llevaba.
+            if (sameVersion && returns.TryFindPresent(user, out ulong old) && old != id) network.DisconnectClient(old, null); // sin motivo: con él, Netcode lo deja para más tarde
+            bool returning = returns.TryFindAbsent(user, Clock(), out var record);
+
+            var result = ConnectionRules.Evaluate(slots.Count, Phase, isHostSelf, sameVersion, returning);
             if (!result.Approved)
             {
                 response.Approved = false;
@@ -149,17 +239,24 @@ namespace SomethingWaits.Net
                 return;
             }
 
-            int slot = slots.Allocate(request.ClientNetworkId);
+            int slot = slots.Allocate(id, returning ? record.Slot : -1);
             if (slot < 0)
             {
                 response.Approved = false;
                 response.Reason = ConnectionRules.ReasonFull;
                 return;
             }
+            returns.Enter(id, user);
+            if (returning) arriving[id] = record;
 
             response.Approved = true;
             response.CreatePlayerObject = true;
-            if (spawnPoints != null && spawnPoints.TryGetSpawnPose(slot, out var pos, out var rot))
+            if (returning && record.HasPlace)
+            {
+                response.Position = record.Position;
+                response.Rotation = record.Rotation;
+            }
+            else if (spawnPoints != null && spawnPoints.TryGetSpawnPose(slot, out var pos, out var rot))
             {
                 response.Position = pos;
                 response.Rotation = rot;
@@ -170,12 +267,14 @@ namespace SomethingWaits.Net
         {
             if (network.IsServer)
             {
+                returns.Leave(clientId, slots.TryGetSlot(clientId, out int slot) ? slot : -1, Clock());
+                arriving.Remove(clientId);
                 slots.Release(clientId);
                 return;
             }
 
             // Cliente: perdimos la conexión con el host o fuimos rechazados.
-            if (clientId == network.LocalClientId)
+            if (clientId == network.LocalClientId && !leaving)
             {
                 lost = ConnectionRules.ErrorOf(network.DisconnectReason);
                 LastDisconnectReason = RoomFlow.Explain(lost).What;
@@ -185,10 +284,16 @@ namespace SomethingWaits.Net
         private void OnClientStopped(bool wasHost)
         {
             slots.Clear();
+            returns.Clear();
             Phase = SessionPhase.Lobby;
+            bool cut = accepted && !leaving && !matchOver && lost == RoomError.Lost && Rooms.Code != null;
+            if (cut) plan = new ReturnPlan(Rooms.Code, rooms.HostId, Clock()); // antes de dejar la sala, que olvida el código
+            else if (accepted) plan = null; // nos ha echado o ha cerrado estando ya dentro
             Rooms.Stopped(lost);
             lost = RoomError.None;
+            if (plan != null && !cut) return; // un intento que no ha salido: el plan dirá si queda otro
             SessionEnded?.Invoke(LastDisconnectReason);
+            accepted = false;
         }
     }
 }

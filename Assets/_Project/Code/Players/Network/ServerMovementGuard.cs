@@ -1,3 +1,4 @@
+using SomethingWaits.Net;
 using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
@@ -10,7 +11,7 @@ namespace SomethingWaits.Players
     /// posición válida. Protege el criterio "un cliente no modifica estados autoritativos".
     /// </summary>
     [RequireComponent(typeof(PlayerMotor))]
-    public sealed class ServerMovementGuard : NetworkBehaviour
+    public sealed class ServerMovementGuard : NetworkBehaviour, IRemembered
     {
         private PlayerMotor motor;
         private IVitals vitals;
@@ -35,6 +36,16 @@ namespace SomethingWaits.Players
             lastValidPosition = lastGround = transform.position;
             timer = 0f;
         }
+
+        /// <summary>El último sitio que el host dio por bueno. Escondido, la salida: dentro no se puede aparecer.</summary>
+        void IRemembered.ServerRemember(PlayerRecord record)
+        {
+            var spot = HidingSpot.Of(OwnerClientId);
+            record.SetPlace(spot != null ? spot.ExitPosition : lastValidPosition, transform.eulerAngles.y);
+        }
+
+        /// <summary>El sitio se usa al aparecer (<see cref="SessionService"/>).</summary>
+        void IRemembered.ServerRestore(PlayerRecord record) { }
 
         /// <summary>
         /// Solo host: acepta un desplazamiento legítimo (reaparición, evento de misión, pruebas)

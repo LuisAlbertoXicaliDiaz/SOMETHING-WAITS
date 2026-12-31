@@ -198,7 +198,8 @@ namespace SomethingWaits.Tests.EditMode.Net
             Assert.AreEqual(RoomError.InMatch, ConnectionRules.ErrorOf(ConnectionRules.ReasonInMatch));
             Assert.AreEqual(RoomError.Full, ConnectionRules.ErrorOf(ConnectionRules.ReasonFull));
             Assert.AreEqual(RoomError.HostLeft, ConnectionRules.ErrorOf("Disconnected due to host shutting down."));
-            Assert.AreEqual(RoomError.HostLeft, ConnectionRules.ErrorOf(null));
+            Assert.AreEqual(RoomError.Lost, ConnectionRules.ErrorOf(null), "Sin despedida es un corte, no que el anfitrión se haya ido");
+            Assert.AreEqual(RoomError.Lost, ConnectionRules.ErrorOf("[Disconnect Event][Client-1][TransportClientId-0][ProtocolTimeout] "));
         }
 
         [Test]

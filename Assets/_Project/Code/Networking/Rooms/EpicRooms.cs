@@ -142,6 +142,31 @@ namespace SomethingWaits.Net
             });
         }
 
+        public bool RoomGone { get; private set; }
+        public string HostId => owner ? null : host?.ToString();
+
+        public void Return(string code, string hostId, Action<RoomError> done)
+        {
+            RoomGone = false;
+            Join(code, joined =>
+            {
+                if (joined == RoomError.None || joined == RoomError.NoService) { done(joined); return; }
+                // La partida no pasa por la sala: basta con saber quién es el anfitrión. La sala puede haberse cerrado por un corte suyo, o creer que seguimos dentro.
+                var back = ProductUserId.FromString(hostId);
+                if (back == null || !back.IsValid()) { done(joined); return; }
+                RoomGone = joined == RoomError.NotFound;
+                host = back;
+                if (Code == null)
+                {
+                    Code = code;
+                    owner = false;
+                    OpenVoice();
+                    if (!RoomGone) voice.StillLost(); // la voz sí necesita la sala: insistirá ella
+                }
+                done(RoomError.None);
+            });
+        }
+
         /// <summary>La voz nunca estropea la sala: si falla, se juega sin ella.</summary>
         private void OpenVoice()
         {
@@ -181,6 +206,10 @@ namespace SomethingWaits.Net
             if (clientId == NetworkManager.ServerClientId) return Me?.ToString();
             return network.ConnectedClients.ContainsKey(clientId) ? wire.UserOf(network.GetTransportIdFromClientId(clientId))?.ToString() : null;
         }
+
+        /// <summary>Lo comprueba Epic al abrir la conexión: el jugador no lo escribe ni puede cambiarlo.</summary>
+        public string UserOf(NetworkManager network, ulong clientId) =>
+            network.NetworkConfig.NetworkTransport is EpicTransport wire ? wire.UserOf(network.GetTransportIdFromClientId(clientId))?.ToString() : null;
 
         public void Leave()
         {

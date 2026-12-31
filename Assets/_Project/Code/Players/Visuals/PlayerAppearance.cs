@@ -1,3 +1,4 @@
+using SomethingWaits.Net;
 using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
@@ -21,7 +22,7 @@ namespace SomethingWaits.Players
     /// Personaje del jugador, elegido en la sala previa. El propietario lo pide y el host lo replica a todos.
     /// Aquí solo está el aspecto; las ventajas de cada uno las lee <c>SomethingWaits.Roles.PlayerRole</c> de <see cref="Look"/>.
     /// </summary>
-    public sealed class PlayerAppearance : NetworkBehaviour
+    public sealed class PlayerAppearance : NetworkBehaviour, IRemembered
     {
         private const string PrefKey = "player_look";
 
@@ -122,6 +123,18 @@ namespace SomethingWaits.Players
         {
             look.OnValueChanged -= OnLookChanged;
             all.Remove(this);
+        }
+
+        private struct Memory { public byte Look; }
+
+        void IRemembered.ServerRemember(PlayerRecord record) => record.Put(new Memory { Look = look.Value });
+
+        /// <summary>El mismo personaje. En partida nadie ha podido cogerlo; en la sala previa, puede que sí.</summary>
+        void IRemembered.ServerRestore(PlayerRecord record)
+        {
+            if (!record.TryGet(out Memory was)) return;
+            look.Value = (byte)TeamLobby.FirstFree(was.Look, TakenByOthers(), Count);
+            asked = true; // el que recuerde su equipo ya no cuenta
         }
 
         private int TakenByOthers()

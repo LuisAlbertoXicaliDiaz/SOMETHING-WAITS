@@ -1,4 +1,5 @@
 using System;
+using SomethingWaits.Net;
 using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
@@ -10,7 +11,7 @@ namespace SomethingWaits.Players
     /// Un derribado se arrastra y espera ayuda. En solitario nadie puede darla: se levanta solo una vez (D-18).
     /// </summary>
     [RequireComponent(typeof(PlayerMotor))]
-    public sealed class PlayerVitals : NetworkBehaviour, IVitals, IPrey, IDartTarget, IRevivable
+    public sealed class PlayerVitals : NetworkBehaviour, IVitals, IPrey, IDartTarget, IRevivable, IRemembered
     {
         public const ulong Nobody = ulong.MaxValue;
 
@@ -105,7 +106,7 @@ namespace SomethingWaits.Players
             halfAngle = angle * 0.5f;
             return true;
         }
-        public bool CanBeHunted => IsSpawned && !IsDowned && Time.time >= protectedUntil;
+        public bool CanBeHunted => IsSpawned && !IsDowned && !IsArriving && Time.time >= protectedUntil;
 
         private void Awake()
         {
@@ -128,12 +129,68 @@ namespace SomethingWaits.Players
             RevivableRegistry.Remove(this);
             DartBodies.Remove(this);
             life.OnValueChanged -= OnLife;
+            StopArriving();
         }
 
         private void OnLife(LifeState previous, LifeState current)
         {
+            if (restoring) return; // vuelve como estaba: no acaba de caer
             bool was = previous != LifeState.Standing, now = current != LifeState.Standing;
             if (was != now) Changed?.Invoke(this, now);
+        }
+
+        // ---------------- Volver tras un corte (T-21) ----------------
+
+        /// <summary>Lo más que se espera a que cargue el mapa: pasado esto vuelve a ser presa, para que tardar no sea un refugio (prototipo).</summary>
+        private const float ArriveAtMost = 45f;
+        private float arriveBy;
+        private bool restoring;
+        private NetworkManager arrivingAt;
+
+        /// <summary>Solo host: ya tiene cuerpo, pero su dueño aún está cargando el mapa y no puede defenderse.</summary>
+        public bool IsArriving => arrivingAt != null;
+
+        private struct Memory
+        {
+            public LifeState Life;
+            public int Downs;
+            public float BleedLeft, Stabilised;
+            public double DartedUntil;
+            public bool SecondWindUsed;
+        }
+
+        void IRemembered.ServerRemember(PlayerRecord record) => record.Put(new Memory
+        {
+            Life = model.State, Downs = model.Downs, BleedLeft = model.BleedLeft, Stabilised = StabilisedSeconds, DartedUntil = dartedUntil.Value, SecondWindUsed = secondWindUsed,
+        });
+
+        /// <summary>Derribado se fue, derribado vuelve. Mientras no está nadie puede ayudarlo, así que tampoco se desangra.</summary>
+        void IRemembered.ServerRestore(PlayerRecord record)
+        {
+            if (!record.TryGet(out Memory was)) return;
+            restoring = true;
+            model.Restore(was.Life, was.Downs, was.BleedLeft);
+            secondWindUsed = was.SecondWindUsed;
+            dartedUntil.Value = was.DartedUntil;
+            if (was.Stabilised > 0f) stabilisedUntil.Value = NetworkManager.ServerTime.Time + was.Stabilised;
+            Publish();
+            restoring = false;
+            arriveBy = Time.time + ArriveAtMost;
+            arrivingAt = NetworkManager;
+            arrivingAt.OnClientConnectedCallback += OnArrived;
+        }
+
+        private void OnArrived(ulong clientId)
+        {
+            if (clientId == OwnerClientId) StopArriving();
+        }
+
+        private void StopArriving()
+        {
+            if (arrivingAt == null) return;
+            arrivingAt.OnClientConnectedCallback -= OnArrived;
+            arrivingAt = null;
+            protectedUntil = Time.time + settings.ProtectedSeconds;
         }
 
         /// <summary>Copia las reglas al estado que ven todos.</summary>
@@ -203,10 +260,11 @@ namespace SomethingWaits.Players
         private void Update()
         {
             if (!IsSpawned || !IsServer) return;
+            if (IsArriving && Time.time > arriveBy) StopArriving();
             if (life.Value != LifeState.Downed) return;
             if (!IsBeingRevived) TrySecondWind();
             if (IsBeingRevived && !WillRecover && !(CanRevive(reviver.Value) && StandsStill(reviver.Value) && (reviveCanContinue == null || reviveCanContinue()))) ServerStopRevive();
-            if (model.Tick(Time.deltaTime, IsBeingRevived || IsStabilised))
+            if (model.Tick(Time.deltaTime, IsBeingRevived || IsStabilised || IsArriving))
             {
                 Publish();
                 ServerDied?.Invoke();

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using SomethingWaits.Inventory;
+using SomethingWaits.Net;
 using SomethingWaits.Players;
 using SomethingWaits.World;
 using Unity.Netcode;
@@ -12,7 +13,7 @@ namespace SomethingWaits.Roles
     /// Ventajas, no llaves: nada de la misión necesita un rol concreto (Docs/design/ROLES.md).
     /// </summary>
     [RequireComponent(typeof(PlayerAppearance))]
-    public sealed class PlayerRole : NetworkBehaviour, IRoleTraits
+    public sealed class PlayerRole : NetworkBehaviour, IRoleTraits, IRemembered
     {
         /// <summary>Tiempo para que llegue el personaje que pidió quien entra con la partida empezada.</summary>
         private const float LoadoutDelay = 1f;
@@ -164,6 +165,44 @@ namespace SomethingWaits.Roles
             traps.Dispose();
             supplyBoxes.Dispose();
             base.OnDestroy();
+        }
+
+        // ---------------- Volver tras un corte (T-21) ----------------
+
+        private struct Memory
+        {
+            public PlayerLook Look;
+            public double ReadyAt, ActiveUntil, AdrenalineUntil;
+            public byte Used;
+            public bool Equipped;
+            public Vector4[] Traps;
+            public Vector3[] Boxes;
+        }
+
+        void IRemembered.ServerRemember(PlayerRecord record)
+        {
+            var was = new Memory
+            {
+                Look = Look, ReadyAt = readyAt.Value, ActiveUntil = activeUntil.Value, AdrenalineUntil = adrenalineUntil.Value, Used = used.Value, Equipped = equipped,
+                Traps = new Vector4[traps.Count], Boxes = new Vector3[supplyBoxes.Count],
+            };
+            for (int i = 0; i < was.Traps.Length; i++) was.Traps[i] = traps[i];
+            for (int i = 0; i < was.Boxes.Length; i++) was.Boxes[i] = supplyBoxes[i];
+            record.Put(was);
+        }
+
+        /// <summary>Usos, esperas y lo que dejó puesto. La espera siguió corriendo mientras no estaba: va con la hora del host.</summary>
+        void IRemembered.ServerRestore(PlayerRecord record)
+        {
+            if (!record.TryGet(out Memory was)) return;
+            equipped = was.Equipped; // las baterías y huecos de más ya se le dieron al bajar
+            if (was.Look != Look) return; // solo en la sala previa: otro ha cogido su personaje
+            readyAt.Value = was.ReadyAt;
+            activeUntil.Value = was.ActiveUntil;
+            adrenalineUntil.Value = was.AdrenalineUntil;
+            used.Value = was.Used;
+            foreach (var trap in was.Traps) traps.Add(trap);
+            foreach (var box in was.Boxes) supplyBoxes.Add(box);
         }
 
         private static void OnCreature(ulong id, Vector3 position, bool seesAnyone, bool isPresent)

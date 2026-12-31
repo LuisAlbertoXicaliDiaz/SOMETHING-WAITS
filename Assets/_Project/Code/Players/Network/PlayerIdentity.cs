@@ -10,7 +10,7 @@ namespace SomethingWaits.Players
     /// Identidad replicada del jugador. Solo el host escribe el número de jugador (1..6),
     /// derivado de la plaza asignada en la aprobación de conexión.
     /// </summary>
-    public sealed class PlayerIdentity : NetworkBehaviour, IPlayerDisplayName
+    public sealed class PlayerIdentity : NetworkBehaviour, IPlayerDisplayName, IRemembered
     {
         private static readonly Color[] SlotColors =
         {
@@ -92,6 +92,47 @@ namespace SomethingWaits.Players
         {
             playerNumber.OnValueChanged -= OnNumberChanged;
             voiceId.OnValueChanged -= OnVoiceChanged;
+            TellGone();
+        }
+
+        // ---------------- Volver tras un corte (T-21) ----------------
+
+        private struct Memory { public FixedString32Bytes Name; }
+
+        void IRemembered.ServerRemember(PlayerRecord record) => record.Put(new Memory { Name = displayName.Value });
+
+        void IRemembered.ServerRestore(PlayerRecord record)
+        {
+            if (!record.TryGet(out Memory was)) return;
+            displayName.Value = was.Name;
+            asked = true;
+        }
+
+        /// <summary>Antes que ningún otro componente se despida: el inventario suelta sus cosas al desaparecer.</summary>
+        public override void OnNetworkPreDespawn()
+        {
+            if (IsServer && NetworkManager.TryGetComponent(out SessionService session)) session.ServerRemember(OwnerClientId, gameObject);
+            base.OnNetworkPreDespawn();
+        }
+
+        /// <summary>Cuando todos sus componentes ya están listos y antes de que los demás lo reciban.</summary>
+        protected override void OnNetworkPostSpawn()
+        {
+            base.OnNetworkPostSpawn();
+            if (IsServer && NetworkManager.TryGetComponent(out SessionService session) && session.ServerRestore(OwnerClientId, gameObject)) BackRpc();
+        }
+
+        [Rpc(SendTo.NotOwner)]
+        private void BackRpc()
+        {
+            if (!TeamLobby.IsOpen) PlayerFeedback.ShowInfo($"{DisplayName} ha vuelto");
+        }
+
+        /// <summary>Cada equipo lo dice por su cuenta: el que se cae ya no puede.</summary>
+        private void TellGone()
+        {
+            if (IsOwner || TeamLobby.IsOpen || PlayerNumber <= 0 || NetworkManager == null || NetworkManager.ShutdownInProgress || !NetworkManager.IsListening) return;
+            PlayerFeedback.ShowInfo($"{DisplayName} se ha desconectado. Tiene {ReturnBook.Window:0} s para volver");
         }
 
         /// <summary>Solo host. Público para pruebas.</summary>

@@ -424,6 +424,7 @@ namespace SomethingWaits.Missions
 
         private void OnStage(MissionStage previous, MissionStage current)
         {
+            if (MissionModel.IsOver(current) && NetworkManager.TryGetComponent(out SessionService session)) session.EndMatch();
             StageChanged?.Invoke(current);
             PowerChanged?.Invoke(IsPowered);
         }

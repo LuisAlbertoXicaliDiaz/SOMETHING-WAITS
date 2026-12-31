@@ -32,6 +32,19 @@ namespace SomethingWaits.Tests.PlayMode
         public IVoiceLine Voice => Line;
         public string VoiceIdOf(NetworkManager network, ulong clientId) => Code != null ? "voz-" + clientId : null;
 
+        /// <summary>Quién es cada conexión, como lo diría Epic; <see cref="Next"/> es quien va a llamar ahora.</summary>
+        public readonly System.Collections.Generic.Dictionary<ulong, string> Users = new();
+        public string Next;
+        public int Returns; // veces que se ha intentado volver
+        public string UserOf(NetworkManager network, ulong clientId)
+        {
+            if (!Users.TryGetValue(clientId, out string user) && Next != null) Users[clientId] = user = Next;
+            return user;
+        }
+        public bool RoomGone { get; set; }
+        public string HostId => "anfitrion";
+        public void Return(string code, string host, Action<RoomError> done) { Returns++; Join(code, done); }
+
         public void SignIn(Action<RoomError> done) { if (!Silent) done(RoomError.None); }
         public void Create(Action<RoomError> done)
         {

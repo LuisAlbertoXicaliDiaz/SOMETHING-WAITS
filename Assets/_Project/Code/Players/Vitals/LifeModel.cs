@@ -59,6 +59,14 @@ namespace SomethingWaits.Players
             return true;
         }
 
+        /// <summary>Vuelve tras una caída de la conexión tal como estaba.</summary>
+        public void Restore(LifeState state, int downs, float bleedLeft)
+        {
+            State = state;
+            Downs = Mathf.Max(0, downs);
+            BleedLeft = state == LifeState.Downed ? Mathf.Clamp(bleedLeft, 0.1f, Mathf.Max(0.1f, bleedOutSeconds)) : 0f;
+        }
+
         public bool Recover()
         {
             if (State != LifeState.Downed) return false;

@@ -44,7 +44,7 @@ Viene en el paquete de las salas (ADR-0010): sin paquetes nuevos, sin coste y si
 
 - Hablar: mantener **V** o **← de la cruceta**; micrófono abierto en Opciones. En los menús la cruceta mueve el foco, así que con el mando se habla con **Y / △** (L3, descartado por el usuario el 2026-12-30) *(propuesta de Claude, sin confirmar; también lo de cinemáticas y pantalla final)*.
 - Valores en `Resources/Audio/VoiceSettings.asset`.
-- La reconexión de 60 s (T-21) sigue sin existir: al volver a entrar en una sala, la voz vuelve con ella.
+- Al volver tras un corte (T-21), la voz vuelve con la sala. Si el corte fue del anfitrión, Epic cierra la sala y esa partida sigue sin voz.
 
 ## Piezas
 | Archivo | Qué hace |

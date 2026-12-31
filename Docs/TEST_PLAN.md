@@ -137,6 +137,26 @@ Con tres: dos muertos hablan entre sí y el vivo no los oye.
 
 Si algo suena robótico, a trozos o no suena, buscar `[Voz]` en `Player.log`: dice si se conectó y en qué formato llega el sonido.
 
+## 2i. Reconexión de 60 s — pruebas manuales pendientes
+
+Automático: `ReturnTests` (EditMode), `ReturnSessionTests` (anfitrión e invitado de verdad en un proceso, con sala fingida), `ReturnStateTests` y `ReturnInLabTests` (PlayMode). **Ninguna pasa por Epic ni corta internet de verdad:** eso solo se ve así.
+
+Antes: el mismo `.exe` nuevo en el PC y en la laptop. «Cortar» es apagar el wifi de la laptop. En estas pruebas la laptop es la invitada, salvo en la 8.
+
+1. En partida, con la laptop lejos de la entrada, la linterna gastada, algún objeto y la habilidad usada: cortar 15 s y volver a encender. En la laptop sale la cuenta atrás y entra sola. Comprobar sitio, personaje, nombre, objetos, batería y habilidad. En el PC se lee que se ha desconectado y que ha vuelto. Se vuelven a oír.
+2. Lo mismo llevando la tarjeta roja: se queda en el suelo donde estaba y el PC puede cogerla. No aparece otra al volver.
+3. Con la laptop derribada: vuelve derribada, y el PC puede levantarla. Repetir muerta: vuelve como espectadora.
+4. Cortar solo 3–5 s: o ni se nota, o vuelve. Nunca dos personajes iguales.
+5. Cortar más de 60 s: la laptop acaba en el menú con «Ya no se puede volver a esa partida», y con el código tampoco entra.
+6. Con la laptop cortada, cerrar la partida en el PC. Al volver internet, la laptop deja de intentarlo en menos de un minuto. Sin corte: cerrar la partida en el PC lleva a la laptop al menú enseguida, sin cuenta atrás.
+7. Durante la cuenta atrás, Cancelar (Esc, o B / ○ con el mando): vuelve al menú y se puede crear otra sala.
+8. **Apagar el router 20 s** con los dos dentro: es el caso más dudoso, porque se cae también el anfitrión. La laptop debería volver, sin voz.
+9. Cerrar el juego en la laptop con Alt+F4, abrirlo y entrar con el código antes de 60 s: recupera lo suyo.
+10. Con una criatura cerca, cortar y volver: no la derriba nada mientras carga.
+11. Anotar cuánto tarda en volver el i3 y cuánto tarda cada equipo en darse cuenta del corte.
+
+Si no vuelve, mandar `Player.log` de los dos: buscar `[Epic]`, que dice por qué se cerró la conexión.
+
 ## 3. Reglas a verificar en fases posteriores (no exhaustivo)
 - Solo se entra a la partida desde el lobby (ADR-0005).
 - Un jugador desconectado puede volver en 60 s y recupera personaje, rol e inventario si el host sigue activo; pasado ese tiempo, no (T-21).

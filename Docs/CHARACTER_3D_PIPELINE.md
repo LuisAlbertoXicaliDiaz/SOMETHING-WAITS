@@ -528,7 +528,7 @@ Las pruebas automáticas usan un solo proceso. Esto pide Multiplayer Play Mode (
 - [ ] El tráfico de red no aumenta (Multiplayer Tools).
 - [ ] FPS con 6 jugadores + 2 criaturas, y con las 6 de Pesadilla, en calidad Alta y Baja.
 
-La reconexión de 60 s (T-21) **no está implementada**, así que no se puede probar.
+La reconexión de 60 s (T-21) se prueba en `TEST_PLAN.md` §2i.
 
 ## 10. Decisiones del usuario (2026-12-22, D-25)
 

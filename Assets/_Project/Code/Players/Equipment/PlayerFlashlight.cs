@@ -1,3 +1,4 @@
+using SomethingWaits.Net;
 using SomethingWaits.World;
 using Unity.Netcode;
 using UnityEngine;
@@ -10,7 +11,7 @@ namespace SomethingWaits.Players
     /// cada equipo solo dibuja la luz a partir de ese estado (ADR-0009, propuesta).
     /// El propietario pide encender/apagar con F, y solo con F.
     /// </summary>
-    public sealed class PlayerFlashlight : NetworkBehaviour, IRechargeable, IHandEquipment
+    public sealed class PlayerFlashlight : NetworkBehaviour, IRechargeable, IHandEquipment, IRemembered
     {
         private const float ChargeSyncInterval = 0.25f;
 
@@ -212,6 +213,20 @@ namespace SomethingWaits.Players
             if (!IsServer) return;
             model.SetCharge(value);
             charge.Value = model.Charge;
+        }
+
+        // ---------------- Volver tras un corte (T-21) ----------------
+
+        private struct Memory { public float Charge; }
+
+        /// <summary>Con un cambio de batería a medias, la nueva cuenta: ya la había gastado.</summary>
+        void IRemembered.ServerRemember(PlayerRecord record) =>
+            record.Put(new Memory { Charge = Mathf.Clamp01(model.Charge + (IsRecharging ? pendingRecharge : 0f)) });
+
+        /// <summary>Vuelve apagada.</summary>
+        void IRemembered.ServerRestore(PlayerRecord record)
+        {
+            if (record.TryGet(out Memory was)) ServerSetCharge(was.Charge);
         }
 
         // ---------------- IHandEquipment ----------------

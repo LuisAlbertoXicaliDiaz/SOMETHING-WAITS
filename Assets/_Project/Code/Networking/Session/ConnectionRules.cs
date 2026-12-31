@@ -33,22 +33,26 @@ namespace SomethingWaits.Net
         /// <param name="connectedPlayers">Jugadores ya conectados (sin contar al solicitante).</param>
         /// <param name="isHostSelf">La conexión es la del propio host.</param>
         /// <param name="sameVersion">Lleva la misma versión del juego que el anfitrión.</param>
-        public static ApprovalResult Evaluate(int connectedPlayers, SessionPhase phase, bool isHostSelf, bool sameVersion = true)
+        /// <param name="returning">Ya estaba en la partida y se cayó hace menos de 60 s (T-21).</param>
+        public static ApprovalResult Evaluate(int connectedPlayers, SessionPhase phase, bool isHostSelf, bool sameVersion = true, bool returning = false)
         {
             if (isHostSelf) return new ApprovalResult(true, null);
             if (!sameVersion) return new ApprovalResult(false, ReasonVersion);
-            if (phase == SessionPhase.InMatch) return new ApprovalResult(false, ReasonInMatch);
+            if (phase == SessionPhase.InMatch && !returning) return new ApprovalResult(false, ReasonInMatch);
             if (connectedPlayers >= MaxPlayers) return new ApprovalResult(false, ReasonFull);
             return new ApprovalResult(true, null);
         }
 
-        /// <summary>Qué error de sala corresponde al motivo que dio la red. Lo que no sea nuestro (Netcode habla en inglés) es que el anfitrión ya no está.</summary>
+        /// <summary>Lo que dice Netcode cuando el anfitrión cierra la partida.</summary>
+        private const string Goodbye = "shutting down";
+
+        /// <summary>Qué error de sala corresponde al motivo que dio la red: uno nuestro, la despedida del anfitrión o, sin ninguno de los dos, un corte.</summary>
         public static RoomError ErrorOf(string reason) => reason switch
         {
             ReasonFull => RoomError.Full,
             ReasonInMatch => RoomError.InMatch,
             ReasonVersion => RoomError.OtherVersion,
-            _ => RoomError.HostLeft,
+            _ => reason != null && reason.Contains(Goodbye) ? RoomError.HostLeft : RoomError.Lost,
         };
     }
 }

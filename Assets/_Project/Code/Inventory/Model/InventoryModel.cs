@@ -58,6 +58,14 @@ namespace SomethingWaits.Inventory
             return -1;
         }
 
+        /// <summary>Pone el objeto en ese hueco, haya lo que haya. Falso si el hueco no existe.</summary>
+        public bool TrySetAt(int slot, int itemId)
+        {
+            if (!IsValidSlot(slot)) return false;
+            slots[slot] = itemId;
+            return true;
+        }
+
         /// <summary>Vacía el hueco. Devuelve el objeto que había (0 si estaba vacío o no existe).</summary>
         public int TryRemoveAt(int slot)
         {

@@ -41,6 +41,9 @@ namespace SomethingWaits.UI
         private NetworkSceneManager scenes;
         private AsyncOperation networkLoad;
 
+        /// <summary>Quien está volviendo a su partida: qué se le dice en lugar de la línea de siempre, y qué parte del tiempo le queda. Null si no es el caso.</summary>
+        public static Func<(string Line, float Left)?> Returning;
+
         /// <summary>Hay una carga tapando la pantalla (también mientras se desvanece).</summary>
         public static bool IsOpen => current != null;
         /// <summary>Tapa del todo o va camino de ello: lo de debajo no debe responder.</summary>
@@ -53,6 +56,7 @@ namespace SomethingWaits.UI
         {
             current = null;
             greeted = false;
+            Returning = null;
             LoadWarmup.Covered = () => Covers;
         }
 
@@ -118,9 +122,10 @@ namespace SomethingWaits.UI
         }
 
         /// <summary>Quien se une: tapa desde que pulsa «Unirse» hasta que tiene partida, y enseña el mapa en cuanto lo sabe.</summary>
-        public static void Follow(NetworkManager network)
+        /// <param name="sameMap">Vuelve a la partida de la que se cayó: el mapa ya se sabe.</param>
+        public static void Follow(NetworkManager network, bool sameMap = false)
         {
-            var screen = Open(null, "Buscando a tu equipo");
+            var screen = sameMap && Covers ? current : Open(sameMap ? MatchMaps.Current : (MatchMap?)null, "Buscando a tu equipo");
             screen.Unfollow();
             screen.followed = network;
             screen.scenes = network.SceneManager;
@@ -128,7 +133,7 @@ namespace SomethingWaits.UI
         }
 
         /// <summary>Se puede dejar de esperar con Cancelar: solo quien se está uniendo.</summary>
-        public static bool CanCancel => Covers && current.followed != null && !current.travelling;
+        public static bool CanCancel => Covers && (current.followed != null && !current.travelling || Returning?.Invoke() != null);
 
         private void Unfollow()
         {
@@ -185,9 +190,11 @@ namespace SomethingWaits.UI
             if (dark && !closing && clock > DarkAtMost) { Close(); return; }
             if (networkLoad != null) progress = Mathf.Max(progress, networkLoad.progress * 0.9f);
             else if (followed != null) progress = Mathf.Min(0.35f, (Time.unscaledTime - opened) * 0.05f);
+            var back = Returning?.Invoke();
             if (closing) progress = 1f;
             // Mientras se prepara, el último tramo de la barra es suyo (y nunca retrocede).
             float goal = LoadWarmup.Busy && !closing ? Mathf.Max(shownProgress, Mathf.Min(progress, 0.86f) + 0.14f * LoadWarmup.Progress) : progress;
+            if (back.HasValue && !closing) { shownProgress = back.Value.Left; return; } // no carga: se le acaba el tiempo
             shownProgress = Mathf.MoveTowards(shownProgress, goal, Mathf.Min(Time.unscaledDeltaTime, 0.05f) * 1.1f);
         }
 
@@ -210,11 +217,13 @@ namespace SomethingWaits.UI
 
             float x = HudSkin.S(112f), y = h * 0.70f, wide = Mathf.Min(w * 0.5f, HudSkin.S(820f));
             Color Ink(Color c, float k) => new(c.r, c.g, c.b, k * seen);
+            var back = Returning?.Invoke();
+            string says = back.HasValue ? back.Value.Line : line;
             string title = map.HasValue ? MatchMaps.NameOf(map.Value) : "SOMETHING WAITS";
             HudSkin.Shadowed(new Rect(x, y, w - x * 2f, HudSkin.S(84f)), title, HudSkin.Label(64f / HudSkin.TextScale, Ink(HudSkin.Text, 0.97f), TextAnchor.MiddleLeft, HudSkin.Weight.Display));
             y += HudSkin.S(88f);
-            if (!string.IsNullOrEmpty(line))
-                HudSkin.Shadowed(new Rect(x + HudSkin.S(3f), y, wide, HudSkin.TS(28f)), line, HudSkin.Label(18f, Ink(HudSkin.Accent, 0.95f), TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
+            if (!string.IsNullOrEmpty(says))
+                HudSkin.Shadowed(new Rect(x + HudSkin.S(3f), y, wide, HudSkin.TS(28f)), says, HudSkin.Label(18f, Ink(HudSkin.Accent, 0.95f), TextAnchor.MiddleLeft, HudSkin.Weight.Medium));
             y += HudSkin.TS(28f) + HudSkin.S(16f);
 
             // La línea: un hilo apagado y, encima, el tramo encendido con su brasa en la punta.
@@ -227,7 +236,7 @@ namespace SomethingWaits.UI
             y += HudSkin.S(20f);
             HudSkin.Shadowed(new Rect(x + HudSkin.S(3f), y, wide, HudSkin.TS(26f)), Tips[tip], HudSkin.Label(15f, Ink(HudSkin.Text, 0.72f), TextAnchor.MiddleLeft, HudSkin.Weight.Regular));
             if (CanCancel && now - opened > 2f)
-                InputPromptIcons.DrawHint(x, h - HudSkin.S(38f), HudSkin.S(32f), "Cancel", "Dejar de buscar", HudSkin.Text, HudSkin.TextDim, 15f);
+                InputPromptIcons.DrawHint(x, h - HudSkin.S(38f), HudSkin.S(32f), "Cancel", back.HasValue ? "Dejar de intentarlo" : "Dejar de buscar", HudSkin.Text, HudSkin.TextDim, 15f);
         }
     }
 }

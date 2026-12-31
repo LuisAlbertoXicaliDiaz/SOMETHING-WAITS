@@ -93,6 +93,7 @@ namespace SomethingWaits.UI
             LabMission.StageChanged += OnStageChanged;
             status = carriedStatus;
             carriedStatus = null;
+            LoadingScreen.Returning = DescribeReturn;
             LoadingScreen.Greet();
 
             BreathHud.Reset();
@@ -152,8 +153,23 @@ namespace SomethingWaits.UI
         {
             status = string.IsNullOrEmpty(reason) ? "Sesión cerrada." : reason;
             PlayerCameraRig.SetCursorLocked(false);
-            if (played && isActiveAndEnabled) StartCoroutine(ResetScene());
+            if (!played && !session.WasAccepted || !isActiveAndEnabled) return;
+            session.AwaitsReload = true; // si va a volver, lo intentará la escena nueva
+            StartCoroutine(ResetScene());
         }
+
+        /// <summary>«Volviendo a la partida…» con el tiempo que queda, o null si no se está volviendo.</summary>
+        private (string, float)? DescribeReturn()
+        {
+            if (session == null || !session.IsReturning) return null;
+            if (session.WasAccepted && !session.AwaitsReload) return ("Entrando otra vez en la partida…", 1f);
+            int left = session.ReturnSecondsLeft;
+            if (left != returnSecond) { returnSecond = left; returnText = $"Se ha cortado la conexión. Volviendo a la partida… {left} s"; }
+            return (returnText, left / (float)ReturnBook.Window);
+        }
+
+        private int returnSecond = -1;
+        private string returnText;
 
         /// <summary>Justo antes de que despierte la escena nueva. Si otra carga ya se llevó este menú, no hay nada que quitar: un error aquí dejaría la carga a medias.</summary>
         private void RemoveMe()
@@ -167,7 +183,7 @@ namespace SomethingWaits.UI
             carriedStatus = status;
             while (session.Network.ShutdownInProgress) yield return null;
             yield return null;
-            LoadingScreen.Travel(SceneManager.GetActiveScene().path, null, "Volviendo al menú", RemoveMe);
+            LoadingScreen.Travel(SceneManager.GetActiveScene().path, session.IsReturning ? MatchMaps.Current : (MatchMap?)null, "Volviendo al menú", RemoveMe);
         }
 
         private int reachedStages; // etapas ya vistas en esta partida: volver atrás (soltar el fusible) no es completar un paso
@@ -218,7 +234,7 @@ namespace SomethingWaits.UI
             if (Cursor.lockState != CursorLockMode.Locked && Cursor.visible == ControlInput.IsGamepad) Cursor.visible = !ControlInput.IsGamepad; // con el mando, el puntero estorba
             PageTurn.Tick(Time.unscaledDeltaTime);
             // Un instante de margen: quien entra directo a una partida no llega a cargarla. Crear partida tiene su propia pantalla.
-            bool menu = !IsConnected && pendingHost == Pending.None && !LoadingScreen.IsTravelling && Time.timeSinceLevelLoad > 0.1f && !Application.isBatchMode;
+            bool menu = !IsConnected && pendingHost == Pending.None && !session.IsReturning && !LoadingScreen.IsTravelling && Time.timeSinceLevelLoad > 0.1f && !Application.isBatchMode;
             if (!menu || page != Page.Host) MenuStage.Show(menu);
             MenuStage.Lean(page == Page.Main ? 0f : 1f);
             bool intro = IsConnected && IntroSequence.IsPlaying;
@@ -308,9 +324,10 @@ namespace SomethingWaits.UI
             float now = Time.unscaledTime;
             if (!hasBody) bodySince = -1f;
             else if (bodySince < 0f) bodySince = now;
+            if (session.IsReturning && LoadingScreen.CanCancel && ControlInput.CancelPressed) session.Leave();
             if (!LoadingScreen.Covers || LoadingScreen.IsTravelling) return LoadingScreen.IsTravelling;
             bool ready = IsConnected ? hasBody && (showing || now - bodySince > 0.5f)
-                : pendingHost == Pending.None && session.Rooms.State != RoomState.Creating && (MenuStage.Current != null || MenuStage.IsMissing || (page == Page.Host || Application.isBatchMode) && Time.timeSinceLevelLoad > 1.5f);
+                : pendingHost == Pending.None && !session.IsReturning && session.Rooms.State != RoomState.Creating && (MenuStage.Current != null || MenuStage.IsMissing || (page == Page.Host || Application.isBatchMode) && Time.timeSinceLevelLoad > 1.5f);
             if (ready) LoadingScreen.Close();
             else if (LoadingScreen.CanCancel && ControlInput.CancelPressed) session.Leave();
             return !ready;
@@ -333,6 +350,8 @@ namespace SomethingWaits.UI
         private void OnGUI()
         {
             if (session == null) return;
+            // La carga ya estaba abierta cuando nació este menú y Unity lo dejaría encima de ella: al volver a la partida no se pinta nada hasta que se quita.
+            if (session.IsReturning || IsConnected && LoadingScreen.Covers) return;
             if (OptionsPanel.IsListening && Event.current.isMouse) Event.current.Use(); // ese clic es la tecla nueva
             if (!IsConnected)
             {
@@ -560,7 +579,7 @@ namespace SomethingWaits.UI
         /// <summary>La sala ya está y la red ha arrancado: quien se une espera tapado hasta recibir la partida.</summary>
         private void OnRoomStarted(bool host)
         {
-            if (!host) LoadingScreen.Follow(session.Network);
+            if (!host) LoadingScreen.Follow(session.Network, sameMap: session.IsReturning);
         }
 
         private static int dartedSecond = int.MinValue;

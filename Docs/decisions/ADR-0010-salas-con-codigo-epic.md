@@ -33,4 +33,4 @@ Para jugar entre casas había que dar la IP y abrir puertos. El usuario quiere e
 - Dos copias en el mismo PC comparten identidad y Epic no las deja verse: la segunda se abre con `-otro`. Los jugadores virtuales de Unity estrenan identidad solos.
 - **Límite de dos copias en un PC:** la segunda sustituye la identidad guardada. Epic renueva el permiso a los 59 minutos; la primera copia renueva entonces con la identidad de la otra y se cae a la hora. Entre PC distintos no ocurre. Durante una partida de verdad no hay que abrir `-otro` ni jugadores virtuales en ese PC.
 - El PC necesita Visual C++ de Microsoft, que casi todos traen. Aprobado por el usuario el 2026-12-26: el instalador oficial (`Redist/VC_redist.x64.exe`, 14.44.35211, descargado de `aka.ms/vs/17/release/vc_redist.x64.exe`, firma de Microsoft válida) se copia junto al `.exe` al compilar, y si las salas no arrancan el juego dice que se instale.
-- La reconexión de 60 s (T-21) sigue pendiente.
+- Reconexión de 60 s (T-21): implementada en local, sin probar con dos equipos ([ADR-0005](ADR-0005-sin-incorporacion-tardia.md)).
