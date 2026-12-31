@@ -9,13 +9,15 @@ namespace SomethingWaits.UI
     internal static class VoiceHud
     {
         /// <summary>En partida: lista corta en el borde derecho. A quien no se oye desde aquí no se le nombra.</summary>
-        public static void Draw()
+        /// <returns>Dónde sigue la columna.</returns>
+        public static float Draw()
         {
             float y = Screen.height * 0.34f;
             var speaking = VoiceChat.Speaking;
             for (int i = 0; i < speaking.Count; i++) Row(ref y, HudNames.Of(speaking[i]) ?? "Compañero", HudSkin.Text, HudSkin.Accent);
             if (VoiceChat.IsMeSpeaking) Row(ref y, VoiceChat.MicrophoneFailed ? "Tu micrófono no funciona" : "Tú", HudSkin.TextDim, VoiceChat.MicrophoneFailed ? HudSkin.Danger : HudSkin.TextDim);
             else if (VoiceChat.IsTryingInVain) Row(ref y, "La voz no está conectada", HudSkin.TextDim, HudSkin.Danger);
+            return y;
         }
 
         private static void Row(ref float y, string name, Color ink, Color tone)

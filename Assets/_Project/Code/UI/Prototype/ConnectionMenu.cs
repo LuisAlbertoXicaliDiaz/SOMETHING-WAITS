@@ -362,7 +362,7 @@ namespace SomethingWaits.UI
                 if (Event.current.type == EventType.Repaint)
                     using (MarkVapor.Auto()) NetworkSteamValve.DrawSteamVeil();
                 DrawHud();
-                if (!inLobby && !(pauseOptions && !IsPlaying) && !ThreatSense.IsScaring && Event.current.type == EventType.Repaint) VoiceHud.Draw();
+                if (!inLobby && !(pauseOptions && !IsPlaying) && !ThreatSense.IsScaring && Event.current.type == EventType.Repaint) PhraseWheel.Draw(VoiceHud.Draw());
             }
             using (MarkPaso.Auto()) PageTurn.Draw();
             DrawFps();

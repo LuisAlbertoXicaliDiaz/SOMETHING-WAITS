@@ -20,21 +20,20 @@
 | Voz por proximidad | **Hecho** con la voz de Epic (reglas en [ADR-0006](../decisions/ADR-0006-chat-de-voz-proximidad.md)); falta probarlo. Inaudible para las criaturas |
 | Dispositivos (radios u otros) que amplían o estabilizan la comunicación | Aprobado como posibilidad; diseño pendiente |
 | Pings de interfaz | Previsto; no perceptibles por las criaturas |
-| Frases rápidas predefinidas | **Aprobado**. Diseño técnico y restricciones pendientes |
+| Frases rápidas predefinidas | **Hecho** (rueda con T o R3); falta probarlo |
 | Chat de texto libre | Sin decidir |
 | Voz o mensajes de espectadores hacia los vivos | **No permitido** |
 
-### Frases rápidas (aprobadas, diseño pendiente)
+### Frases rápidas (aprobadas; primera versión hecha)
 Ejemplos aprobados: «Ven aquí», «Necesito ayuda», «Encontré algo», «No hagas ruido», «Estoy perdido», «Reagrupémonos».
 - No reproducen voces humanas.
-- Pendiente: forma de presentación, alcance, límites de uso y si las criaturas pueden percibirlas de algún modo.
+- Presentación, alcance y límites de la primera versión, en DECISIONS (2026-12-30); sin confirmar.
 
 ## 3. Sonido de criaturas
 - Cada criatura tiene una **firma sonora inconfundible** (necesaria para identificarla y para el contrajuego).
 - ElevenLabs y similares: solo para audio **pregrabado** que no sea imitación de jugadores (respiraciones, ambientes, grabaciones de la historia del mundo).
 
 ## 4. Preguntas abiertas (sin decidir)
-- Diseño técnico y restricciones de las **frases rápidas**, incluido si son perceptibles por las criaturas (C-07).
 - **Chat de texto libre**: ¿se incluye?
 - Herramientas de comunicación del **Comunicador** (D-11).
 - Comportamiento de la voz a través de dispositivos cuando hay criaturas cerca (¿interferencia por proximidad?) — solo como idea a evaluar, sin voces falsas.

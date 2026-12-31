@@ -27,6 +27,7 @@ namespace SomethingWaits.UI
             "Escondido y con la linterna encendida, te encuentran igual.",
             "Un compañero caído se desangra. No tardes.",
             "Alguien dejó notas por todas partes. Léelas.",
+            "Sin micrófono también se habla: busca «Frases rápidas» en los controles.",
         };
 
         private static LoadingScreen current;

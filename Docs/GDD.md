@@ -97,5 +97,5 @@ Ver [`SCOPE.md`](SCOPE.md).
 - **Comunicador** (D-11): habilidades definitivas, valores y limitaciones.
 - **Espectadores** (D-16): alcance exacto de observación.
 - **Investigador** (D-17): evidencias definitivas, condiciones de aparición y herramientas.
-- **Frases rápidas** (C-07): diseño técnico y restricciones.
 - **Reconexión** (T-21): hecha; falta probarla con dos equipos y el visto bueno a sus detalles.
+- **Frases rápidas** (C-07): hechas; falta el visto bueno a sus límites.

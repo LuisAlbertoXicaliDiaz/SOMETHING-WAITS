@@ -73,13 +73,17 @@ namespace SomethingWaits.World
         public static DeviceKind Classify(InputDevice device) => device is DualShockGamepad ? DeviceKind.PlayStation : device is Gamepad || device is Joystick ? DeviceKind.Xbox : DeviceKind.KeyboardMouse;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset() { found.Clear(); foundIn = null; lastDevice = DeviceKind.KeyboardMouse; lastDeviceId = -1; gameplayBlockedThroughFrame = -1; gameplayMenuOpen = false; mouseDrift = Vector2.zero; releaseGate.Reset(); }
+        private static void Reset() { found.Clear(); foundIn = null; lastDevice = DeviceKind.KeyboardMouse; lastDeviceId = -1; gameplayBlockedThroughFrame = lookTakenThrough = -1; gameplayMenuOpen = false; mouseDrift = Vector2.zero; releaseGate.Reset(); }
         public static void BlockGameplayThisFrame()
         {
             gameplayBlockedThroughFrame = Time.frameCount;
             SuppressGameplayInputsUntilReleased();
         }
         public static bool GameplayBlocked => Time.frameCount <= gameplayBlockedThroughFrame || gameplayMenuOpen;
+        private static int lookTakenThrough = -1;
+        /// <summary>La rueda de frases usa el ratón o el stick de mirar: la vista no gira este fotograma ni el siguiente.</summary>
+        public static void TakeLook() => lookTakenThrough = Time.frameCount + 1;
+        public static bool LookTaken => Time.frameCount <= lookTakenThrough;
         public static void SetGameplayMenuOpen(bool open) => gameplayMenuOpen = open;
         public static void SuppressGameplayInputsUntilReleased()
         {

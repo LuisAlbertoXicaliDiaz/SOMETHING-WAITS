@@ -26,7 +26,7 @@ namespace SomethingWaits.World
             ["Move"] = "leftStick", ["Look"] = "rightStick", ["SprintToggle"] = "leftStickPress",
             ["Interact"] = "buttonSouth", ["Crouch"] = "buttonEast", ["Battery"] = "buttonWest", ["Flashlight"] = "buttonNorth",
             ["UseSelected"] = "rightTrigger", ["Aim"] = "leftTrigger", ["Previous"] = "leftShoulder", ["Next"] = "rightShoulder",
-            ["SpectatorPrevious"] = "leftShoulder", ["SpectatorNext"] = "rightShoulder", ["Drop"] = "dpad/down", ["Ability"] = "dpad/up", ["AbilityInfo"] = "dpad/right", ["Talk"] = "dpad/left", ["Pause"] = "start",
+            ["SpectatorPrevious"] = "leftShoulder", ["SpectatorNext"] = "rightShoulder", ["Drop"] = "dpad/down", ["Ability"] = "dpad/up", ["AbilityInfo"] = "dpad/right", ["Talk"] = "dpad/left", ["Phrases"] = "rightStickPress", ["Pause"] = "start",
         };
 
         public static readonly Layout[] All =
@@ -34,7 +34,7 @@ namespace SomethingWaits.World
             new("Clásica", "A interactúa, B se agacha, X cambia la batería e Y enciende la linterna. Gatillos para usar y apuntar.", Classic),
             new("Táctica", "Agacharse en R3, como en muchos shooters. B enciende la linterna e Y suelta el objeto.", With(new()
             {
-                ["Crouch"] = "rightStickPress", ["Flashlight"] = "buttonEast", ["Drop"] = "buttonNorth",
+                ["Crouch"] = "rightStickPress", ["Flashlight"] = "buttonEast", ["Drop"] = "buttonNorth", ["Phrases"] = "dpad/down",
             })),
             new("Gatillos invertidos", "Usar y apuntar en los botones superiores (RB/LB); cambiar de objeto en los gatillos (LT/RT).", With(new()
             {
@@ -43,7 +43,7 @@ namespace SomethingWaits.World
             })),
             new("Zurda", "Sticks intercambiados: te mueves con el derecho y miras con el izquierdo. Gatillos y botones superiores, también al revés.", With(new()
             {
-                ["Move"] = "rightStick", ["Look"] = "leftStick", ["SprintToggle"] = "rightStickPress",
+                ["Move"] = "rightStick", ["Look"] = "leftStick", ["SprintToggle"] = "rightStickPress", ["Phrases"] = "leftStickPress",
                 ["UseSelected"] = "leftTrigger", ["Aim"] = "rightTrigger", ["Previous"] = "rightShoulder", ["Next"] = "leftShoulder",
                 ["SpectatorPrevious"] = "rightShoulder", ["SpectatorNext"] = "leftShoulder",
             })),

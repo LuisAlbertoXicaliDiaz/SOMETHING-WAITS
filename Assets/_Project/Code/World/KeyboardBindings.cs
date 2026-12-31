@@ -19,7 +19,7 @@ namespace SomethingWaits.World
             (Forward, "<Keyboard>/w"), (Back, "<Keyboard>/s"), (Left, "<Keyboard>/a"), (Right, "<Keyboard>/d"),
             ("Sprint", "<Keyboard>/leftShift"), ("Crouch", "<Keyboard>/c"), ("Interact", "<Keyboard>/e"),
             ("Flashlight", "<Keyboard>/f"), ("Battery", "<Keyboard>/r"), ("UseSelected", "<Mouse>/leftButton"), ("Aim", "<Mouse>/rightButton"),
-            ("Drop", "<Keyboard>/g"), ("Ability", "<Keyboard>/q"), ("AbilityInfo", "<Keyboard>/h"), ("Talk", "<Keyboard>/v"),
+            ("Drop", "<Keyboard>/g"), ("Ability", "<Keyboard>/q"), ("AbilityInfo", "<Keyboard>/h"), ("Talk", "<Keyboard>/v"), ("Phrases", "<Keyboard>/t"),
         };
 
         /// <summary>Teclas con un uso fijo: menús, huecos del inventario, flechas (también mueven) y ayudas de desarrollo.</summary>
