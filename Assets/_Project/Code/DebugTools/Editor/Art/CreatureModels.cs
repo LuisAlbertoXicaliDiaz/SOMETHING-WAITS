@@ -69,9 +69,11 @@ namespace SomethingWaits.DebugTools.Editor
         private static Info Read(string name) => JsonUtility.FromJson<Info>(File.ReadAllText($"{Source}salida/{name}.json"));
 
         /// <summary>Pone los cuerpos de Blender en los prefabs y en las copias de la cinemática final. Repetible.</summary>
-        public static void Install()
+        public static void Install() => Install(Names);
+
+        private static void Install(string[] which)
         {
-            foreach (string name in Names.Where(n => File.Exists($"{Source}salida/{n}.json")))
+            foreach (string name in which.Where(n => File.Exists($"{Source}salida/{n}.json")))
             {
                 Skin(name);
                 var root = PrefabUtility.LoadPrefabContents(Prefab(name));
@@ -85,13 +87,13 @@ namespace SomethingWaits.DebugTools.Editor
             AssetDatabase.SaveAssets();
             foreach (string path in AssetDatabase.FindAssets("t:Scene", new[] { "Assets/_Project" }).Select(AssetDatabase.GUIDToAssetPath))
             {
-                if (!AssetDatabase.GetDependencies(path, true).Any(d => Names.Any(n => d == Old(n) || d == Folder(n) + n + ".asset"))) continue;
+                if (!AssetDatabase.GetDependencies(path, true).Any(d => which.Any(n => d == Old(n) || d == Folder(n) + n + ".asset"))) continue;
                 var scene = EditorSceneManager.OpenScene(path);
                 int count = 0;
                 foreach (var skin in scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<SkinnedMeshRenderer>(true)).ToArray())
                 {
                     if (PrefabUtility.IsPartOfPrefabInstance(skin)) continue;
-                    string mesh = AssetDatabase.GetAssetPath(skin.sharedMesh), name = Names.FirstOrDefault(n => mesh == Old(n) || mesh == Folder(n) + n + ".asset");
+                    string mesh = AssetDatabase.GetAssetPath(skin.sharedMesh), name = which.FirstOrDefault(n => mesh == Old(n) || mesh == Folder(n) + n + ".asset");
                     if (name == null || !File.Exists($"{Source}salida/{name}.json")) continue;
                     Dress(name, skin.transform.parent.parent, false);
                     count++;
@@ -107,6 +109,9 @@ namespace SomethingWaits.DebugTools.Editor
             Skin("Guest");
             AssetDatabase.SaveAssets();
         }
+
+        /// <summary>El Huésped entero, después de juego.py y cara_huesped.py: malla, material, huesos del prefab y copias de las escenas. No toca a las demás.</summary>
+        public static void InstallGuest() => Install(new[] { "Guest" });
 
         private static string Old(string name) => $"Assets/_Project/Art/Models/{name}.asset";
 
@@ -183,6 +188,9 @@ namespace SomethingWaits.DebugTools.Editor
                 var array = a.FindProperty("bones");
                 array.arraySize = moved.Length;
                 for (int i = 0; i < moved.Length; i++) array.GetArrayElementAtIndex(i).objectReferenceValue = moved[i];
+                string moves = $"{Folder(name)}Movimientos_{name}.bytes";
+                var file = a.FindProperty("motions");
+                if (file != null && File.Exists(moves)) file.objectReferenceValue = AssetDatabase.LoadAssetAtPath<TextAsset>(moves);
                 var door = a.FindProperty("door");
                 if (door != null && info.abre != null && info.abre.Length == 9)
                     door.quaternionValue = Quaternion.LookRotation(new Vector3(info.abre[2], info.abre[5], info.abre[8]), new Vector3(info.abre[1], info.abre[4], info.abre[7]));

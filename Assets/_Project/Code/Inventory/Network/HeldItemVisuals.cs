@@ -11,7 +11,7 @@ namespace SomethingWaits.Inventory
     /// </summary>
     [RequireComponent(typeof(PlayerInventory))]
     [DefaultExecutionOrder(40)] // antes que HandRig
-    public sealed class HeldItemVisuals : MonoBehaviour, IHeldItem
+    public sealed partial class HeldItemVisuals : MonoBehaviour, IHeldItem
     {
         [Tooltip("Palma de la mano izquierda: los modelos se colocan aquí.")]
         [SerializeField] private Transform palm;
@@ -25,6 +25,7 @@ namespace SomethingWaits.Inventory
         private readonly Dictionary<int, GameObject> models = new();
         private PlayerInventory inventory;
         private IVitals vitals;
+        private IRechargeable torch;
         private int shown = InventoryModel.Empty;
         private Light handFlareLight;
         private AudioSource handFlareAudio;
@@ -47,7 +48,6 @@ namespace SomethingWaits.Inventory
         private static Material cachedHandSparkMat;
         private static Material cachedHandSmokeMat;
         private static Material cachedVialLabelMat;
-        private static Material cachedClearMat;
         private static Texture2D cachedSoftParticleTex;
         private Vector3 palmRest;
         private Quaternion palmTurn;
@@ -58,7 +58,7 @@ namespace SomethingWaits.Inventory
         private float leaving = -1f;  // tiempo desde que empezó a guardar o soltar; negativo si no
         private bool releasing;       // ya no está en el inventario: se suelta, no se guarda
         /// <summary>Apuntar: tiempo en llevar el arma al centro, distancia de la mira al ojo (m) y cuánto se cierra la vista.</summary>
-        private const float AimSeconds = 0.16f, AimDistance = 0.26f, AimZoom = 0.82f;
+        private const float AimSeconds = 0.16f, LongAimSeconds = 0.26f, AimDistance = 0.26f, AimZoom = 0.82f;
         private float aim, baseFov;
         private bool zoomed;
 
@@ -79,6 +79,7 @@ namespace SomethingWaits.Inventory
         public bool ShowsItem => shown != InventoryModel.Empty;
         public string ShownName => ShowsItem && inventory.Catalog != null && inventory.Catalog.Get(shown) is { } d ? d.DisplayName : null;
         public Transform ItemGrip => grip;
+        public bool ReadsItem => ShowsItem && inventory.Catalog != null && inventory.Catalog.Get(shown) is { ReadInHand: true };
         public bool EquipmentSelected => Selected() is { Kind: ItemKind.Flashlight };
 
         /// <summary>Modelos activos a la vez (pruebas: como mucho uno).</summary>
@@ -94,13 +95,46 @@ namespace SomethingWaits.Inventory
 
         private ItemDefinition Selected() => inventory.Catalog != null ? inventory.Catalog.Get(inventory.HeldItemId) : null;
 
+        /// <summary>
+        /// Lo elegido. Y los demás ven además, en su mano libre, la llave, tarjeta o credencial que lleva encima: antes iba pegada al pecho, enorme, atravesada
+        /// por la ropa y siempre roja (usuario, 2026-12-31). Cambiando la batería necesita las dos manos.
+        /// </summary>
+        private ItemDefinition Seen()
+        {
+            var item = Selected();
+            // Cambiar la pila ocupa las dos manos: guarda lo que llevaba. En la vista propia, la izquierda hace el cambio (HandRig.Battery).
+            changing = torch != null && torch.IsRecharging ? changing + Time.deltaTime : 0f;
+            packing = inventory.IsOwner && changing > PackOut && changing < PackIn && Spare() != null;
+            if (changing > 0f) return packing ? Spare() : null;
+            if (inventory.IsOwner || inventory.Catalog == null || item != null && item.Kind != ItemKind.Flashlight) return item;
+            ItemDefinition key = null;
+            for (int i = 0; i < inventory.Capacity; i++)
+                if (inventory.Catalog.Get(inventory.GetItem(i)) is { Kind: ItemKind.Key or ItemKind.Credential } one && (key == null || one.Id == shown)) key = one; // la que ya enseñaba, si la conserva
+            return key != null ? key : item;
+        }
+
+        private ItemDefinition Spare()
+        {
+            for (int i = 1; pack == null && inventory.Catalog != null && i <= inventory.Catalog.Count; i++)
+                if (inventory.Catalog.Get(i) is { Kind: ItemKind.Battery } one) pack = one;
+            return pack;
+        }
+
+        private ItemDefinition pack;
+        private float changing;
+        private bool packing, packed; // la izquierda está cambiando la pila: ahora y en el fotograma anterior
+        private const float PackOut = 0.18f, PackIn = 2.74f; // segundos del cambio: sube la mano, ya sin lo que llevaba, y vuelve a estar fuera de la vista
+        public Transform Pack => packing && ShowsItem && models.TryGetValue(shown, out var spare) && spare != null ? spare.transform : null;
+
         private void Awake()
         {
             inventory = GetComponent<PlayerInventory>();
             vitals = GetComponent<IVitals>();
+            torch = GetComponent<IRechargeable>();
             palmRest = palm.localPosition;
             palmTurn = palm.localRotation;
             gameObject.AddComponent<HeldItemAim>();
+            inventory.ShotgunShown += OnShotgun;
             firstPersonArm.SetActive(false);
             fill.enabled = false;
         }
@@ -108,15 +142,25 @@ namespace SomethingWaits.Inventory
         private void LateUpdate()
         {
             bool fallen = vitals != null && vitals.IsDowned;
-            var item = inventory.IsSpawned && !fallen ? Selected() : null;
+            var item = inventory.IsSpawned && !fallen ? Seen() : null;
+            if (item == null) packing &= changing > PackOut && !fallen;
             int wanted = item != null && item.Kind != ItemKind.Flashlight ? item.Id : InventoryModel.Empty;
+            // La mano que cambia la pila entra y sale por debajo de la vista: no hay nada que guardar ni que sacar. La pila la dibuja la linterna (TorchBattery).
+            if (packing != packed)
+            {
+                if (models.TryGetValue(shown, out var before) && before != null) Draw(before, true);
+                packed = packing;
+                if (models.TryGetValue(shown, out before) && before != null) before.SetActive(false);
+                shown = InventoryModel.Empty;
+                leaving = -1f;
+            }
             // Primero se guarda (o se suelta) lo que hay en la mano y solo después sale lo nuevo. Derribado, se cae al momento.
             if (wanted != shown && shown != InventoryModel.Empty && !fallen && inventory.IsSpawned)
             {
                 if (leaving < 0f)
                 {
                     leaving = 0f;
-                    releasing = !Carries(shown);
+                    releasing = !Carries(shown) && changing <= 0f; // la pila que gasta no la suelta: la mete
                 }
                 leaving += Time.deltaTime;
                 if (leaving < (releasing ? ReleaseSeconds : StowSeconds))
@@ -138,7 +182,12 @@ namespace SomethingWaits.Inventory
             {
                 if (models.TryGetValue(shown, out var old) && old != null) old.SetActive(false);
                 shown = wanted;
-                if (wanted != InventoryModel.Empty) ModelOf(item).SetActive(true);
+                if (wanted != InventoryModel.Empty)
+                {
+                    var model = ModelOf(item);
+                    model.SetActive(true);
+                    Draw(model, !packing);
+                }
                 drawn = 0f;
                 used = 9f;
             }
@@ -411,17 +460,13 @@ namespace SomethingWaits.Inventory
 
         /// <summary>
         /// El verde fijo del modelo taparía al líquido que reacciona: en la mano se vuelve invisible.
-        /// Devuelve el material de papel del vial.
+        /// Devuelve el material del vial, para la etiqueta.
         /// </summary>
         private static Material ClearVialGlass(Transform meshRoot)
         {
-            if (!meshRoot.TryGetComponent(out Renderer body)) return null;
-            var mats = body.sharedMaterials;
-            var clear = EnsureClearVialMaterial();
-            for (int i = 0; i < mats.Length && clear != null; i++)
-                if (mats[i] != null && mats[i].name is ("GlassGreen" or "GlowGreen")) mats[i] = clear;
-            body.sharedMaterials = mats;
-            return System.Array.Find(mats, m => m != null && m.name == "Paper");
+            foreach (var part in meshRoot.GetComponentsInChildren<Renderer>(true))
+                if (part.sharedMaterial != null && part.sharedMaterial.name is ("GlassGreen" or "GlowGreen")) part.gameObject.SetActive(false);
+            return meshRoot.TryGetComponent(out Renderer body) ? body.sharedMaterial : null;
         }
 
         private static bool LocalPlayerCanReceiveVialSubtitle()
@@ -459,25 +504,10 @@ namespace SomethingWaits.Inventory
 
         private void OnDestroy()
         {
+            if (inventory != null) inventory.ShotgunShown -= OnShotgun;
+            if (flash != null) Destroy(flash.gameObject);
             if (handVialLiquidMat != null) Destroy(handVialLiquidMat);
             if (handVialBubbleMat != null) Destroy(handVialBubbleMat);
-        }
-
-        private static Material EnsureClearVialMaterial()
-        {
-            if (cachedClearMat != null) return cachedClearMat;
-            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Universal Render Pipeline/Unlit");
-            if (shader == null) return null;
-            var mat = new Material(shader) { name = "HandVialClear_Runtime", hideFlags = HideFlags.HideAndDontSave };
-            mat.SetTexture("_BaseMap", EnsureSoftParticleTexture());
-            mat.SetColor("_BaseColor", Color.clear);
-            mat.SetFloat("_Surface", 1f);
-            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            mat.SetFloat("_ZWrite", 0f);
-            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            mat.renderQueue = (int)RenderQueue.Transparent;
-            return cachedClearMat = mat;
         }
 
         /// <summary>
@@ -551,6 +581,10 @@ namespace SomethingWaits.Inventory
             mat.SetTexture("_BaseMap", tex);
             mat.SetTextureScale("_BaseMap", Vector2.one);
             mat.SetColor("_BaseColor", Color.white);
+            foreach (string baked in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap" }) mat.SetTexture(baked, null); // son de las otras piezas del vial
+            foreach (string k in new[] { "_NORMALMAP", "_METALLICSPECGLOSSMAP", "_OCCLUSIONMAP" }) mat.DisableKeyword(k);
+            mat.SetFloat("_Metallic", 0f);
+            mat.SetFloat("_Smoothness", 0.25f);
             return cachedVialLabelMat = mat;
         }
 
@@ -664,13 +698,19 @@ namespace SomethingWaits.Inventory
             return false;
         }
 
+        private static void Draw(GameObject model, bool on)
+        {
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true)) r.enabled = on;
+        }
+
         private void Finish(ItemDefinition item)
         {
+            UpdateGun();
             bool weapon = item != null && item.CanAim, own = inventory.IsOwner;
-            IsAiming = weapon && (AimForTests || (own ? view != null && ControlInput.Held("Aim") : inventory.IsAiming));
+            IsAiming = weapon && ReloadClock < 0f && (AimForTests || (own ? view != null && ControlInput.Held("Aim") : inventory.IsAiming));
             if (own) inventory.ShowAiming(IsAiming);
             // Llevar la mira al centro de la vista es solo para quien la mira; el cuerpo que ven los demás lo levanta HandRig.
-            aim = Mathf.MoveTowards(aim, IsAiming && own && view != null ? 1f : 0f, Time.deltaTime / AimSeconds);
+            aim = Mathf.MoveTowards(aim, IsAiming && own && view != null ? 1f : 0f, Time.deltaTime / (Gun != null ? LongAimSeconds : AimSeconds));
             Zoom();
             bool arm = ShowsItem && inventory.IsOwner;
             if (firstPersonArm.activeSelf != arm) firstPersonArm.SetActive(arm);
@@ -722,6 +762,8 @@ namespace SomethingWaits.Inventory
             palm.rotation = Quaternion.Slerp(Quaternion.identity, wanted * Quaternion.Inverse(now), s) * palm.rotation;
             Vector3 sight = model.TransformPoint(item.SightPoint);
             palm.position += (eye.position + eye.forward * AimDistance - sight) * s;
+            // Un arma larga sube en arco, con la boca algo caída, y se asienta en el hombro.
+            if (Gun != null && s < 1f) palm.SetPositionAndRotation(palm.position - eye.up * (0.030f * Mathf.Sin(s * Mathf.PI)), Quaternion.AngleAxis(5f * Mathf.Sin(s * Mathf.PI), eye.right) * palm.rotation);
         }
 
         /// <summary>El arma y la mano son rígidas entre sí: se gira y se mueve la mano hasta que la mira queda donde se pide.</summary>
@@ -764,6 +806,7 @@ namespace SomethingWaits.Inventory
             float flat = Mathf.Clamp01(Mathf.Cos(item.HandEuler.x * Mathf.Deg2Rad)); // lo que va derecho se suelta empujando, sin volcar la muñeca
             palm.localPosition = palmRest + item.HandPosition + UseReach * use + new Vector3(0f, -0.16f, -0.04f) * away + new Vector3(0.02f, -0.07f, 0.13f + 0.05f * (1f - flat)) * release;
             palm.localRotation = palmTurn * Quaternion.Euler(item.HandEuler) * Quaternion.Euler(item.UseEuler * use + new Vector3(22f, 0f, 0f) * away + new Vector3(28f, 0f, -35f) * (release * flat));
+            PoseGun();
         }
 
         private GameObject ModelOf(ItemDefinition item)

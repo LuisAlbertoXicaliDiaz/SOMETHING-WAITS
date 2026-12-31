@@ -58,7 +58,7 @@ def eyeball(c,look,r,iris=(.35,.22,.08),pupil=.32,size=.5,slit=False,emit=0,scle
     b.inputs["Roughness"].default_value=.06; b.inputs["Coat Weight"].default_value=1; b.inputs["Coat Roughness"].default_value=.02; b.inputs["Subsurface Weight"].default_value=.1; b.inputs["Subsurface Scale"].default_value=.004
     if emit: L(f.outputs[2],b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value=emit
     o=ball("Ojo",c,r,m); o.rotation_euler=Vector(look).to_track_quat("Z","Y").to_euler(); return o
-def horror(o,sat=.8,val=.8,veins=.5,vscale=22,vcol=(.05,.012,.03),blood=.0,bscale=5,wet=.5,sss=.12,bump=.4,grain=140,ao=1.,spots=(),concrete=None,keep=()):
+def horror(o,sat=.8,val=.8,veins=.5,vscale=22,vcol=(.05,.012,.03),blood=.0,bscale=5,wet=.5,sss=.12,bump=.4,grain=140,ao=1.,spots=(),concrete=None,keep=(),drips=()):
     """Sobre el material del juego: venas, suciedad en los pliegues, sangre, humedad y piel translúcida. spots: (centro, radio, color, fuerza)."""
     m=game(o); t=m.node_tree; b=next(n for n in t.nodes if n.type=="BSDF_PRINCIPLED"); n=t.nodes.new; L=t.links.new
     def feed(i): s=b.inputs[i]; return s.links[0].from_socket if s.links else None
@@ -92,6 +92,11 @@ def horror(o,sat=.8,val=.8,veins=.5,vscale=22,vcol=(.05,.012,.03),blood=.0,bscal
     def near(center,rad):
         d=n("ShaderNodeVectorMath"); d.operation="DISTANCE"; L(pos,d.inputs[0]); d.inputs[1].default_value=center; e=math_("ADD",d.outputs["Value"],math_("MULTIPLY",math_("SUBTRACT",noise(26,6).outputs[0],.5),rad*1.1)); return rng(e,rad*.45,rad,1,0)
     for ce,ra,co,st in spots: f=math_("MULTIPLY",near(ce,ra),st); c=mix(c,(*co,1),f); rough=math_("SUBTRACT",rough,math_("MULTIPLY",f,.35))
+    for (x_,y_),rad,top_,low_,co,st in drips:                                # chorretones: hilos verticales que se cortan a distinta altura
+        sv=n("ShaderNodeVectorMath"); sv.operation="MULTIPLY"; L(pos,sv.inputs[0]); sv.inputs[1].default_value=(1,1,.05); q=n("ShaderNodeTexNoise"); q.inputs["Scale"].default_value=48; q.inputs["Detail"].default_value=2; L(sv.outputs[0],q.inputs["Vector"])
+        z_=n("ShaderNodeSeparateXYZ"); L(pos,z_.inputs[0]); lim=math_("ADD",z_.outputs[2],math_("MULTIPLY",math_("SUBTRACT",q.outputs[0],.5),-(top_-low_)*2.6)); f=math_("MULTIPLY",rng(lim,low_,low_+.05),rng(z_.outputs[2],top_,top_+.04,1,0))
+        fl=n("ShaderNodeVectorMath"); fl.operation="MULTIPLY"; L(pos,fl.inputs[0]); fl.inputs[1].default_value=(1,1,0); d=n("ShaderNodeVectorMath"); d.operation="DISTANCE"; L(fl.outputs[0],d.inputs[0]); d.inputs[1].default_value=(x_,y_,0)
+        f=math_("MULTIPLY",math_("MULTIPLY",f,rng(q.outputs[0],.47,.53)),math_("MULTIPLY",rng(d.outputs["Value"],rad*.6,rad,1,0),st)); c=mix(c,(*co,1),f); rough=math_("SUBTRACT",rough,math_("MULTIPLY",f,.35)); height=math_("ADD",height,math_("MULTIPLY",f,.3))
     if blood:
         f=rng(noise(bscale,9,.6).outputs[0],.70-blood*.25,.74-blood*.22); c=mix(c,(.06,.003,.002,1),math_("MULTIPLY",f,.92)); rough=math_("SUBTRACT",rough,math_("MULTIPLY",f,.4)); height=math_("ADD",height,math_("MULTIPLY",f,.25))
     if concrete:                                                             # (función de máscara en nodos: eje, desde, hasta)

@@ -230,7 +230,7 @@ namespace SomethingWaits.UI
             row.Info("Tu micrófono", VoiceChat.MicrophoneText, "Habla y míralo: debe decir que te oyen. Si dice que no capta nada, elige arriba otro micrófono.");
             foreach (var other in VoiceChat.Others)
             {
-                row.Info($"Oyes a {HudNames.Of(other)}", VoiceChat.HearingText(other), "A qué distancia está y con qué volumen te llega. Al lado, 100 %; a partir de 20 m, nada. Provisional: para comprobar la voz.");
+                row.Info($"Oyes a {HudNames.Of(other)}", VoiceChat.HearingText(other), "A qué distancia está y con qué volumen te llega. Cerca, 100 %; a partir de 35 m, nada. Provisional: para comprobar la voz.");
                 bool muted = VoiceChat.IsMuted(other);
                 if (row.Toggle($"Silenciar a {HudNames.Of(other)}", muted, false, "Solo dejas de oírlo tú, hasta que cierres el juego. Esa persona te sigue oyendo.") != muted) VoiceChat.SetMuted(other, !muted);
             }
@@ -312,6 +312,7 @@ namespace SomethingWaits.UI
             row.Binding("Mirar", "Gira la vista.", "Look");
             row.Binding("Correr", "Más rápido, más ruido y menos aliento.", "Sprint");
             row.Binding("Agacharse", "Tus pasos suenan mucho menos.", "Crouch");
+            row.Binding("Saltar", keyboard ? "Gasta algo de aliento, y al caer se te oye más que corriendo." : "El mismo botón de usar, cuando no tienes nada que usar delante. Al caer se te oye.", keyboard ? "Jump" : "Interact");
             row.Binding("Usar y recoger", "Puertas, objetos, consolas, escondites y compañeros caídos.", "Interact");
             row.Binding("Linterna", "Enciéndela o apágala. Dentro de un escondite puede delatarte.", "Flashlight");
             row.Binding("Cambiar batería", "Gasta una batería de repuesto.", "Battery");

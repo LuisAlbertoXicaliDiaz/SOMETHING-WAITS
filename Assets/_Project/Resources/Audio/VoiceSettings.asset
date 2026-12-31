@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0a5cdcd868af4f19aaa73fc1fc774079, type: 3}
   m_Name: VoiceSettings
   m_EditorClassIdentifier: SomethingWaits.Voice::SomethingWaits.Voice.VoiceSettings
-  ClearDistance: 1.5
-  MaxDistance: 20
+  ClearDistance: 4
+  MaxDistance: 35
   Falloff: 0.8
-  FarCutoff: 1800
-  ThroughWalls: 0.45
-  WallCutoff: 900
+  FarCutoff: 2500
+  ThroughWalls: 0.6
+  WallCutoff: 1150

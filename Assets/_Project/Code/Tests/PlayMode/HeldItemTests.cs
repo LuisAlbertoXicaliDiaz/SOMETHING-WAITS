@@ -14,7 +14,7 @@ namespace SomethingWaits.Tests.PlayMode
     /// <summary>El objeto del hueco elegido se ve en la mano, en el propietario y en los demás, sin tocar el inventario.</summary>
     public class HeldItemTests : HostSceneFixture
     {
-        private const int Battery = 2, Key = 3, Fuse = 4;
+        private const int Battery = 2, Key = 3, Fuse = 4, CellKey = 23;
         private PlayerInventory bag;
         private HeldItemVisuals hand;
         private HandRig rig;
@@ -214,6 +214,38 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.NotZero(OnBody(go), "Guardado, vuelve al cinturón");
         }
 
+        /// <summary>
+        /// La tarjeta o llave que lleva un compañero va en su mano libre, la suya y no siempre la roja: antes iba atravesada en el pecho
+        /// (usuario, 2026-12-31). Lo que él ve en su propia mano no cambia.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AMateCarriesTheKeyInTheFreeHand()
+        {
+            var go = Object.Instantiate(session.Network.NetworkConfig.PlayerPrefab, new Vector3(1.5f, 0.05f, 2f), Quaternion.identity);
+            go.GetComponent<NetworkObject>().SpawnWithOwnership(99, destroyWithScene: true);
+            var other = go.GetComponent<PlayerInventory>();
+            var seen = go.GetComponent<HeldItemVisuals>();
+            foreach (int key in new[] { Key, 11, CellKey })
+            {
+                other.ServerTryAdd(key);
+                yield return new WaitForSeconds(Swap * 2f);
+                Assert.AreEqual(key, seen.ShownId);
+                Assert.AreEqual(1, seen.ActiveModels);
+                Assert.IsTrue(go.GetComponent<HandRig>().ShowsTorch, "La linterna sigue en la otra");
+                Assert.IsEmpty(go.GetComponentsInChildren<MeshRenderer>().Where(r => r.GetComponentsInParent<Transform>().Any(t => t.name == "Chest" || t.name == "Hips") && r.name.StartsWith("Model_")), "Nada colgado del cuerpo");
+                other.ServerTryConsume(key);
+                yield return new WaitForSeconds(Swap * 2f);
+                Assert.Zero(seen.ShownId);
+            }
+            other.ServerTryAdd(Key);
+            other.ServerSelect(1); // la batería: manda lo que ha elegido
+            yield return new WaitForSeconds(Swap * 2f);
+            Assert.AreEqual(Battery, seen.ShownId);
+            bag.Select(0);
+            yield return new WaitForSeconds(Swap);
+            Assert.Zero(hand.ShownId, "En la mano propia, solo lo elegido");
+        }
+
         /// <summary>Fusibles que se ven colgados del cuerpo, sin contar el de la mano.</summary>
         private static int OnBody(GameObject who) => who.GetComponentsInChildren<MeshRenderer>()
             .Count(r => r.name.StartsWith("Model_Fusible") && !r.GetComponentsInParent<Transform>().Any(t => t.name.StartsWith("EnMano_")));
@@ -292,6 +324,446 @@ namespace SomethingWaits.Tests.PlayMode
                 other.ServerSelect(i);
                 yield return new WaitForSeconds(0.6f);
                 Save(cam, target, $"mano_ajena_{names[i]}");
+            }
+            cam.targetTexture = null;
+            target.Release();
+        }
+
+        /// <summary>Los ocho, con una tarjeta o una llave encima y la linterna elegida; y la llave de la celda en la mano propia.</summary>
+        [UnityTest, Timeout(240000)]
+        public IEnumerator CaptureKeys()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica (-Graphics).");
+            var sun = new GameObject("Sol").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.1f;
+            sun.transform.rotation = Quaternion.Euler(35f, 20f, 0f);
+            var target = new RenderTexture(900, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var wide = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var own = player.GetComponent<PlayerCameraRig>().PlayerCamera;
+            bag.ServerTryConsume(Key);
+            bag.ServerTryAdd(CellKey);
+            int slot = System.Array.IndexOf(Contents(bag), CellKey);
+            own.targetTexture = wide;
+            foreach (PlayerLook look in System.Enum.GetValues(typeof(PlayerLook)))
+            {
+                player.GetComponent<PlayerAppearance>().ServerSetLook(look);
+                bag.Select(slot);
+                yield return new WaitForSeconds(0.7f);
+                Save(own, wide, $"llave_propia_{look}");
+            }
+            bag.ServerTryConsume(CellKey);
+            foreach (PlayerLook look in System.Enum.GetValues(typeof(PlayerLook)))
+            {
+                player.GetComponent<PlayerAppearance>().ServerSetLook(look);
+                bag.ServerTryAdd(12);
+                bag.Select(System.Array.IndexOf(Contents(bag), 12));
+                yield return new WaitForSeconds(0.7f);
+                Save(own, wide, $"tarjeta_de_{look}");
+                bag.ServerTryConsume(12);
+            }
+            torch.ServerUse(); // y con la linterna encendida en la otra mano: en el mismo sitio
+            foreach (int item in new[] { Key, 7, 8, 11, 12, 13, 17 })
+            {
+                bag.ServerTryAdd(item);
+                bag.Select(System.Array.IndexOf(Contents(bag), item));
+                yield return new WaitForSeconds(0.8f);
+                Save(own, wide, $"tarjeta_propia_{item:00}");
+                bag.ServerTryConsume(item);
+            }
+            torch.ServerUse();
+            bag.Select(0);
+            own.targetTexture = null;
+
+            var go = Object.Instantiate(session.Network.NetworkConfig.PlayerPrefab, player.transform.position + new Vector3(0f, 0f, 3f), Quaternion.Euler(0f, 180f, 0f));
+            go.GetComponent<NetworkObject>().SpawnWithOwnership(99, destroyWithScene: true);
+            var other = go.GetComponent<PlayerInventory>();
+            var cam = new GameObject("Externa").AddComponent<Camera>();
+            cam.fieldOfView = 26f;
+            cam.targetTexture = target;
+            foreach (int item in new[] { 8, 11 })
+            {
+                other.ServerTryAdd(item);
+                foreach (PlayerLook look in System.Enum.GetValues(typeof(PlayerLook)))
+                {
+                    go.GetComponent<PlayerAppearance>().ServerSetLook(look);
+                    yield return new WaitForSeconds(0.8f);
+                    cam.transform.position = go.transform.position + new Vector3(0.35f, 1.5f, -2.1f);
+                    cam.transform.LookAt(go.transform.position + Vector3.up * 1.15f);
+                    Save(cam, target, $"ajena_{item}_{look}");
+                    cam.transform.position = go.transform.TransformPoint(new Vector3(-2.1f, 1.45f, 0.45f));
+                    cam.transform.LookAt(go.transform.position + Vector3.up * 1.15f);
+                    Save(cam, target, $"ajena_lado_{item}_{look}");
+                }
+                other.ServerTryConsume(item);
+            }
+            // Un compañero al lado, con mi linterna: ni blanco ni a oscuras. Y su haz, desde un costado.
+            sun.enabled = false;
+            own.targetTexture = wide;
+            go.GetComponent<Unity.Netcode.Components.NetworkTransform>().enabled = false;
+            if (!torch.IsOn) torch.ServerUse();
+            foreach (var (side, away) in new[] { (0.6f, 1.2f), (0.6f, 2.5f), (0f, 1.5f) })
+            {
+                go.transform.SetPositionAndRotation(player.transform.position + new Vector3(side, 0f, away), Quaternion.Euler(0f, 215f, 0f));
+                yield return new WaitForSeconds(1f);
+                Save(own, wide, $"luz_{side * 10:0}_{away * 10:0}");
+            }
+            torch.ServerUse();
+            go.GetComponent<PlayerFlashlight>().ServerUse();
+            go.transform.SetPositionAndRotation(player.transform.position + new Vector3(-2f, 0f, 4f), Quaternion.Euler(0f, 80f, 0f));
+            yield return new WaitForSeconds(1f);
+            Save(own, wide, "luz_haz");
+            own.targetTexture = null;
+            cam.targetTexture = null;
+            target.Release();
+            wide.Release();
+        }
+
+        /// <summary>
+        /// Apuntando o alumbrando mientras corre, ningún brazo se deforma (usuario, 2026-12-31): ni el codo se pliega del todo, ni la muñeca
+        /// se retuerce o se quiebra, ni el brazo se va de un sitio a otro entre dos fotogramas.
+        /// </summary>
+        [UnityTest, Timeout(240000)]
+        public IEnumerator ArmsStayWholeWhenAimingOnTheRun()
+        {
+            bool images = SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
+            var go = Object.Instantiate(session.Network.NetworkConfig.PlayerPrefab, new Vector3(60f, 40f, 60f), Quaternion.identity);
+            go.GetComponent<NetworkObject>().SpawnWithOwnership(99, destroyWithScene: true);
+            go.GetComponent<Unity.Netcode.Components.NetworkTransform>().enabled = false;
+            var other = go.GetComponent<PlayerInventory>();
+            other.ServerTryConsume(Battery);
+            other.ServerTryAdd(9);
+            int gun = System.Array.IndexOf(Contents(other), 9);
+            var visuals = go.GetComponent<HeldItemVisuals>();
+            var light = go.GetComponent<PlayerFlashlight>();
+            var sun = new GameObject("Sol").AddComponent<Light>();
+            sun.type = LightType.Directional; sun.intensity = 1.1f; sun.transform.rotation = Quaternion.Euler(35f, 200f, 0f);
+            var target = images ? new RenderTexture(700, 700, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) : null;
+            var cam = new GameObject("Externa").AddComponent<Camera>();
+            cam.targetTexture = target; cam.fieldOfView = 26f; cam.enabled = false;
+            var report = new System.Text.StringBuilder();
+            var bad = new System.Collections.Generic.List<string>();
+            Vector3 at = go.transform.position;
+            Time.captureDeltaTime = 1f / 60f;
+            try
+            {
+                foreach (PlayerLook look in System.Enum.GetValues(typeof(PlayerLook)))
+                {
+                    go.GetComponent<PlayerAppearance>().ServerSetLook(look);
+                    foreach (var (name, aims, lit, speed) in new[] { ("apunta", true, false, 0f), ("apunta_anda", true, false, 3.2f), ("apunta_corre", true, false, 5.2f), ("apunta_luz_corre", true, true, 5.2f), ("arma_corre", false, false, 5.2f), ("luz_corre", false, true, 5.2f) })
+                    {
+                        light.ServerSetEquipped(lit);
+                        if (lit && !light.IsOn) light.ServerUse();
+                        if (name == "luz_corre") other.ServerTryConsume(9);
+                        else { if (!System.Array.Exists(Contents(other), i => i == 9)) other.ServerTryAdd(9); other.ServerSelect(gun); }
+                        visuals.AimForTests = aims;
+                        var skin = go.GetComponentsInChildren<CharacterSkeleton>().First(l => l.gameObject.activeInHierarchy);
+                        float[] fold = { 180f, 180f }, twist = new float[2], bend = new float[2], jump = new float[2];
+                        var last = new Vector3[2];
+                        for (int f = 0; f < 110; f++)
+                        {
+                            at += Vector3.forward * (speed / 60f);
+                            go.transform.SetPositionAndRotation(at, Quaternion.identity);
+                            yield return null; // en batch no hay final de fotograma: se mira la postura del anterior
+                            if (f < 60) continue;
+                            for (int s = 0; s < 2; s++)
+                            {
+                                int u = s == 0 ? (int)CharacterBone.LeftUpperArm : (int)CharacterBone.RightUpperArm;
+                                Vector3 a = skin.Real[u].position, b = skin.Real[u + 1].position, c = skin.Real[u + 2].position;
+                                fold[s] = Mathf.Min(fold[s], Vector3.Angle(a - b, c - b));
+                                twist[s] = Mathf.Max(twist[s], Mathf.Abs(skin.WristTwist[s]));
+                                bend[s] = Mathf.Max(bend[s], Vector3.Angle(c - b, skin.Real[u + 2].rotation * skin.FingerDirection[s]));
+                                Vector3 elbow = go.transform.InverseTransformPoint(b);
+                                if (f > 60) jump[s] = Mathf.Max(jump[s], (elbow - last[s]).magnitude * 100f);
+                                last[s] = elbow;
+                            }
+                            if (images && f is 70 or 80 or 90)
+                                foreach (var (side, from) in new[] { ("f", new Vector3(-0.9f, 1.5f, 2.2f)), ("l", new Vector3(2.3f, 1.4f, 0.5f)) })
+                                {
+                                    cam.transform.position = at + from;
+                                    cam.transform.LookAt(at + new Vector3(0f, 1.2f, 0.15f));
+                                    if (f == 70 || look == PlayerLook.Medico) Save(cam, target, $"brazo_{look}_{name}_{side}{f}");
+                                }
+                        }
+                        report.AppendLine($"{look,-14}{name,-18} codo {fold[0]:0}/{fold[1]:0}  giro {twist[0]:0}/{twist[1]:0}  muñeca {bend[0]:0}/{bend[1]:0}  salto {jump[0]:0.0}/{jump[1]:0.0} cm");
+                        if (fold.Min() < 40f || bend.Max() > 85f || twist[0] > 110f || jump.Max() > 9f) bad.Add($"{look} {name}");
+                    }
+                }
+            }
+            finally { Time.captureDeltaTime = 0f; }
+            Debug.Log("[Brazos]\n" + report);
+            if (target != null) { cam.targetTexture = null; target.Release(); }
+            Assert.IsEmpty(bad, report.ToString());
+        }
+
+        /// <summary>
+        /// Cambiando la batería ningún brazo se deforma (usuario, 2026-12-31): parado, en marcha, agachado, mirando arriba o abajo y con una tarjeta encima,
+        /// la mano va del bolsillo a la linterna sin que el codo se pliegue, la muñeca se quiebre ni nada salte.
+        /// </summary>
+        [UnityTest, Timeout(240000)]
+        public IEnumerator ArmsStayWholeWhileChangingTheBattery()
+        {
+            bool images = SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
+            const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var left = typeof(PlayerFlashlight).GetField("rechargeRemaining", hidden);
+            var crouch = typeof(PlayerMotor).GetField("crouching", hidden);
+            var pitch = typeof(PlayerMotor).GetField("aimPitch", hidden);
+            void Inside<T>(object variable, T value) => typeof(NetworkVariable<T>).GetField("m_InternalValue", hidden).SetValue(variable, value);
+            var sun = new GameObject("Sol").AddComponent<Light>();
+            sun.type = LightType.Directional; sun.intensity = 1.1f; sun.transform.rotation = Quaternion.Euler(35f, 200f, 0f);
+            var target = images ? new RenderTexture(420, 520, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) : null;
+            var cam = new GameObject("Externa").AddComponent<Camera>();
+            cam.targetTexture = target; cam.fieldOfView = 26f; cam.enabled = false;
+            int looks = System.Enum.GetValues(typeof(PlayerLook)).Length;
+            var all = new GameObject[looks];
+            for (int i = 0; i < looks; i++)
+            {
+                all[i] = Object.Instantiate(session.Network.NetworkConfig.PlayerPrefab, new Vector3(60f + i * 6f, 40f, 60f), Quaternion.identity);
+                all[i].GetComponent<NetworkObject>().SpawnWithOwnership((ulong)(90 + i), destroyWithScene: true);
+                all[i].GetComponent<Unity.Netcode.Components.NetworkTransform>().enabled = false;
+                all[i].GetComponent<PlayerAppearance>().ServerSetLook((PlayerLook)i);
+                all[i].GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
+                all[i].GetComponent<PlayerInventory>().ServerTryConsume(Battery);
+            }
+            int card = player.GetComponent<PlayerInventory>().Catalog is var list ? Enumerable.Range(1, list.Count).First(n => list.Get(n) is { Kind: ItemKind.Key }) : 0;
+            var report = new System.Text.StringBuilder();
+            var bad = new System.Collections.Generic.List<string>();
+            Time.captureDeltaTime = 1f / 60f;
+            try
+            {
+                foreach (var (name, speed, low, look, carries) in new[] { ("parado", 0f, false, 0f, false), ("andando", 3.2f, false, 0f, false), ("corriendo", 5.2f, false, 0f, false), ("agachado", 0f, true, 0f, false), ("arriba", 0f, false, -50f, false), ("abajo", 0f, false, 60f, false), ("tarjeta", 0f, false, 0f, true) })
+                {
+                    foreach (var g in all)
+                    {
+                        var motor = g.GetComponent<PlayerMotor>();
+                        Inside(crouch.GetValue(motor), low);
+                        typeof(PlayerMotor).GetMethod("OnCrouchChanged", hidden).Invoke(motor, new object[] { !low, low });
+                        Inside(pitch.GetValue(motor), (short)(look * 100f));
+                        if (carries) g.GetComponent<PlayerInventory>().ServerTryAdd(card);
+                    }
+                    var fold = new float[looks, 2]; var bend = new float[looks, 2]; var twist = new float[looks, 2]; var jump = new float[looks, 2]; var when = new float[looks, 2]; var bendAt = new float[looks, 2];
+                    var last = new Vector3[looks, 2]; var step = new Vector3[looks, 2];
+                    var idling = new bool[looks];
+                    var apart = new float[looks]; var cellStep = new float[looks]; var cellAway = new float[looks]; var cellLast = new Vector3?[looks]; var awayAt = new float[looks];
+                    for (int f = -70; f < 215; f++)
+                    {
+                        if (f == 0) idling = all.Select(g => g.GetComponent<CharacterAnimator>().Doing != IdleGesture.None).ToArray();
+                        if (f == 0) foreach (var g in all) ((NetworkVariable<float>)left.GetValue(g.GetComponent<PlayerFlashlight>())).Value = 3f;
+                        foreach (var g in all)
+                        {
+                            g.transform.SetPositionAndRotation(g.transform.position + Vector3.forward * (speed / 60f), Quaternion.identity);
+                            Inside(pitch.GetValue(g.GetComponent<PlayerMotor>()), (short)(look * 100f)); // al replicar algo, la red devuelve lo que no es suyo
+                            Inside(crouch.GetValue(g.GetComponent<PlayerMotor>()), low);
+                        }
+                        yield return null;
+                        for (int i = 0; i < looks; i++)
+                        {
+                            var skin = all[i].GetComponentsInChildren<CharacterSkeleton>().First(l => l.gameObject.activeInHierarchy);
+                            if (f >= 0) apart[i] = Mathf.Max(apart[i], Vector3.Distance(skin.Real[(int)CharacterBone.RightHand].position, all[i].GetComponent<HandRig>().BodyTorch));
+                            // La pila nueva no salta ni se separa de los dedos hasta que entra en el tubo.
+                            var pile = all[i].GetComponent<HandRig>().Battery;
+                            if (pile.Carrying)
+                            {
+                                // respecto a la linterna del cuerpo: la cámara, de la que cuelga, ya puede haber girado para el fotograma siguiente
+                                Pose holds = all[i].GetComponent<HandRig>().Body;
+                                Vector3 center = holds.position + holds.rotation * pile.transform.InverseTransformPoint(pile.Cell.TransformPoint(Vector3.up * (TorchBattery.Length * 0.5f))), near = all[i].transform.InverseTransformPoint(center);
+                                if (cellLast[i] is { } before) cellStep[i] = Mathf.Max(cellStep[i], Vector3.Distance(near, before));
+                                cellLast[i] = near;
+                                if (pile.Clock < TorchBattery.Enters && skin.Fingers.Where(x => !x.Right).Min(x => Vector3.Distance(x.Bone.position, center)) > cellAway[i]) awayAt[i] = pile.Clock;
+                                if (pile.Clock < TorchBattery.Enters) cellAway[i] = Mathf.Max(cellAway[i], skin.Fingers.Where(x => !x.Right).Min(x => Vector3.Distance(x.Bone.position, center)));
+                            }
+                            for (int s = 0; s < 2; s++)
+                            {
+                                if (f == -70) fold[i, s] = 180f;
+                                int u = s == 0 ? (int)CharacterBone.LeftUpperArm : (int)CharacterBone.RightUpperArm;
+                                Vector3 a = skin.Real[u].position, b = skin.Real[u + 1].position, c = skin.Real[u + 2].position, hand = all[i].transform.InverseTransformPoint(c), moved = hand - last[i, s];
+                                last[i, s] = hand;
+                                float change = (moved - step[i, s]).magnitude * 100f;
+                                step[i, s] = moved;
+                                if (f < 0 || f < 20 && idling[i]) continue; // lo que tardaba en dejar un gesto de espera no es de la batería
+                                fold[i, s] = Mathf.Min(fold[i, s], Vector3.Angle(a - b, c - b));
+                                float k = Vector3.Angle(c - b, skin.Real[u + 2].rotation * skin.FingerDirection[s]);
+                                if (k > bend[i, s]) { bend[i, s] = k; bendAt[i, s] = f / 60f; }
+                                twist[i, s] = Mathf.Max(twist[i, s], Mathf.Abs(skin.WristTwist[s]));
+                                if (change > jump[i, s]) { jump[i, s] = change; when[i, s] = f / 60f; }
+                            }
+                        }
+                        if (images && f >= 0 && f % 6 == 0 && name is "parado" or "agachado")
+                            foreach (int i in new[] { 0, 1 })
+                            {
+                                Vector3 at = all[i].transform.position;
+                                cam.fieldOfView = 14f;
+                                cam.transform.position = at + new Vector3(-0.35f, low ? 1.6f : 2.05f, 1.75f);
+                                cam.transform.LookAt(at + new Vector3(-0.02f, low ? 0.56f : 1.12f, low ? 0.38f : 0.25f));
+                                Save(cam, target, $"cerca_{name}_{(PlayerLook)i}_{f / 6:00}");
+                                cam.fieldOfView = 26f;
+                            }
+                        if (!images || f < 0 || f % 12 != 0) continue;
+                        foreach (int i in new[] { 0, 1 })
+                        {
+                            Vector3 at = all[i].transform.position;
+                            cam.transform.position = at + new Vector3(-1.3f, 1.5f, 2.3f);
+                            cam.transform.LookAt(at + new Vector3(0f, low ? 0.75f : 1.15f, 0.1f));
+                            Save(cam, target, $"pila_{name}_{(PlayerLook)i}_{f / 12:00}");
+                        }
+                    }
+                    for (int i = 0; i < looks; i++)
+                    {
+                        report.AppendLine($"{name,-10}{(PlayerLook)i,-14} codo {fold[i, 0]:0}/{fold[i, 1]:0}  giro {twist[i, 0]:0}/{twist[i, 1]:0}  muñeca {bend[i, 0]:0} ({bendAt[i, 0]:0.00}s)/{bend[i, 1]:0} ({bendAt[i, 1]:0.00}s)  salto {jump[i, 0]:0.0} ({when[i, 0]:0.00}s)/{jump[i, 1]:0.0} ({when[i, 1]:0.00}s) cm  a la linterna {apart[i] * 100f:0.0} cm  pila: paso {cellStep[i] * 100f:0.0}, a los dedos {cellAway[i] * 100f:0.0} cm ({awayAt[i]:0.00}s)");
+                        if (cellLast[i] == null || cellStep[i] > 0.06f || cellAway[i] > 0.05f || apart[i] > 0.13f || Mathf.Min(fold[i, 0], fold[i, 1]) < 40f || Mathf.Max(bend[i, 0], bend[i, 1]) > 120f || twist[i, 0] > 135f || jump[i, 0] > (carries ? 14f : 6f) || jump[i, 1] > 8f) bad.Add($"{name} {(PlayerLook)i}");
+                    }
+                }
+            }
+            finally { Time.captureDeltaTime = 0f; }
+            Debug.Log("[Pila]\n" + report);
+            if (target != null) { cam.targetTexture = null; target.Release(); }
+            Assert.IsEmpty(bad, report.ToString());
+        }
+
+        /// <summary>La vista propia apuntando y alumbrando, parado, andando y corriendo.</summary>
+        [UnityTest, Timeout(240000)]
+        public IEnumerator CaptureOwnArmsOnTheRun()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica (-Graphics).");
+            var sun = new GameObject("Sol").AddComponent<Light>();
+            sun.type = LightType.Directional; sun.intensity = 1.1f; sun.transform.rotation = Quaternion.Euler(35f, 20f, 0f);
+            var wide = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var own = player.GetComponent<PlayerCameraRig>().PlayerCamera;
+            bag.ServerTryConsume(Key);
+            bag.ServerTryAdd(9);
+            motor.enabled = false;
+            player.GetComponent<CharacterController>().enabled = false;
+            Vector3 at = new(60f, 40f, 60f);
+            own.targetTexture = wide;
+            Time.captureDeltaTime = 1f / 60f;
+            try
+            {
+                foreach (PlayerLook look in new[] { PlayerLook.Medico, PlayerLook.Tecnico, PlayerLook.Vigia })
+                {
+                    player.GetComponent<PlayerAppearance>().ServerSetLook(look);
+                    foreach (var (name, aims, lit, speed) in new[] { ("apunta", true, false, 0f), ("apunta_corre", true, false, 5.2f), ("apunta_luz_corre", true, true, 5.2f), ("arma_corre", false, false, 5.2f), ("luz_corre", false, true, 5.2f) })
+                    {
+                        torch.ServerSetEquipped(lit);
+                        if (lit != torch.IsOn) torch.ServerUse();
+                        bag.Select(name == "luz_corre" ? 0 : System.Array.IndexOf(Contents(bag), 9));
+                        hand.AimForTests = aims;
+                        for (int f = 0; f < 110; f++)
+                        {
+                            at += player.transform.forward * (speed / 60f);
+                            player.transform.position = at;
+                            yield return null; // en batch no hay final de fotograma: se mira la postura del anterior
+                            if (f is 80 or 92 or 104) Save(own, wide, $"propio_{look}_{name}_{f}");
+                        }
+                    }
+                }
+            }
+            finally { Time.captureDeltaTime = 0f; }
+            hand.AimForTests = false;
+            own.targetTexture = null;
+            wide.Release();
+        }
+
+        /// <summary>
+        /// Cambiar la pila en la vista propia (usuario, 2026-12-31: «parece flotar o teletransportarse»): la nueva aparece fuera de la vista, no da saltos y termina dentro de la linterna.
+        /// </summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheNewBatteryComesInTheHandAndGoesInside()
+        {
+            bool images = SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
+            var sun = new GameObject("Sol").AddComponent<Light>();
+            sun.type = LightType.Directional; sun.intensity = 1.1f; sun.transform.rotation = Quaternion.Euler(35f, 20f, 0f);
+            var wide = images ? new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) : null;
+            var own = player.GetComponent<PlayerCameraRig>().PlayerCamera;
+            var pile = player.GetComponent<HandRig>().Battery;
+            Assert.IsEmpty(pile.GetComponentsInChildren<Renderer>(true).Concat(bag.Catalog.Get(Battery).Model.GetComponentsInChildren<Renderer>(true)).Where(r => r.sharedMaterial == null).Select(r => r.name), "Sin material se ve magenta");
+            own.targetTexture = wide;
+            Vector3 lying = default;
+            foreach (int slot in new[] { 0, System.Array.IndexOf(Contents(bag), Battery) })
+            {
+                bag.Select(Mathf.Max(0, slot));
+                torch.ServerSetEquipped(true);
+                yield return new WaitForSeconds(0.6f);
+                torch.ServerSetCharge(0.1f);
+                torch.ServerBeginRecharge(1f);
+                Time.captureDeltaTime = 1f / 60f;
+                Vector3? last = null;
+                float most = 0f, appears = -9f;
+                bool inside = false;
+                try
+                {
+                    for (int f = 0; f < 216; f++)
+                    {
+                        yield return null;
+                        if (images && f % 6 == 0) Save(own, wide, $"propia_pila_{slot}_{f / 6:00}");
+                        if (!pile.Carrying) { inside |= last != null; continue; }
+                        Vector3 at = own.transform.InverseTransformPoint(pile.Cell.TransformPoint(Vector3.up * (TorchBattery.Length * 0.5f)));
+                        if (last is { } before) most = Mathf.Max(most, Vector3.Distance(before, at));
+                        else
+                        {
+                            Vector3 seen = own.WorldToViewportPoint(pile.Cell.TransformPoint(Vector3.up * TorchBattery.Length));
+                            appears = Mathf.Max(appears, seen.y);
+                        }
+                        last = at;
+                        Assert.Zero(hand.GetComponentsInChildren<Renderer>().Count(r => r.enabled && r.transform.parent != null && r.transform.root == player.transform && r.name == "Pila" && !r.transform.IsChildOf(pile.transform)), "Hay dos pilas");
+                    }
+                }
+                finally { Time.captureDeltaTime = 0f; }
+                Debug.Log($"[PilaPropia] hueco {slot}: paso mayor {most * 100f:0.0} cm; aparece a {appears:0.00} de alto");
+                Assert.Less(appears, 0f, "La pila nueva aparece dentro de la vista");
+                Assert.IsTrue(inside, "La pila no llegó a entrar");
+                Assert.Less(most, 0.06f, "La pila da un salto");
+                Assert.IsFalse(pile.ShowsCell);
+                // La gastada ha caído y está tumbada en el suelo, no a medio aire.
+                var spent = Object.FindObjectsByType<SpentCell>(FindObjectsInactive.Exclude).Last().transform;
+                Assert.Less(Mathf.Abs(spent.up.y), 0.05f, "La pila gastada no se ha tumbado");
+                Assert.Less(Mathf.Abs(spent.position.y - player.transform.position.y - 0.013f), 0.04f, "La pila gastada no está en el suelo");
+                if (slot == 0) lying = spent.position;
+            }
+            // Y en el suelo, junto a la que se ha gastado.
+            var ground = Object.Instantiate(bag.Catalog.Get(Battery).Model, lying + new Vector3(0.12f, 0f, 0.05f) + Vector3.down * 0.013f, Quaternion.identity);
+            if (images)
+            {
+                own.transform.SetPositionAndRotation(ground.transform.position + new Vector3(0.10f, 0.34f, -0.42f), Quaternion.identity);
+                own.transform.LookAt(ground.transform.position + Vector3.up * 0.03f);
+                Save(own, wide, "pila_suelo");
+            }
+            Object.Destroy(ground);
+            own.targetTexture = null;
+            if (wide != null) wide.Release();
+        }
+
+        /// <summary>Todos los objetos del catálogo, en la mano de un compañero.</summary>
+        [UnityTest, Timeout(240000)]
+        public IEnumerator CaptureEveryItem()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Necesita tarjeta gráfica (-Graphics).");
+            var sun = new GameObject("Sol").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.1f;
+            sun.transform.rotation = Quaternion.Euler(35f, 20f, 0f);
+            var target = new RenderTexture(900, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var go = Object.Instantiate(session.Network.NetworkConfig.PlayerPrefab, player.transform.position + new Vector3(0f, 0f, 3f), Quaternion.Euler(0f, 180f, 0f));
+            go.GetComponent<NetworkObject>().SpawnWithOwnership(99, destroyWithScene: true);
+            var other = go.GetComponent<PlayerInventory>();
+            var cam = new GameObject("Externa").AddComponent<Camera>();
+            cam.targetTexture = target;
+            other.ServerTryConsume(Battery);
+            foreach (PlayerLook look in new[] { PlayerLook.Medico, PlayerLook.Explorador })
+            {
+                go.GetComponent<PlayerAppearance>().ServerSetLook(look);
+                for (int item = 1; item <= other.Catalog.Count; item++)
+                {
+                    var what = other.Catalog.Get(item);
+                    if (what == null || what.Kind == ItemKind.Flashlight) continue;
+                    other.ServerTryAdd(item);
+                    other.ServerSelect(System.Array.IndexOf(Contents(other), item));
+                    yield return new WaitForSeconds(0.8f);
+                    cam.fieldOfView = 24f;
+                    cam.transform.position = go.transform.position + new Vector3(0.55f, 1.45f, -1.5f);
+                    cam.transform.LookAt(go.transform.position + new Vector3(0.12f, 1.12f, -0.2f));
+                    Save(cam, target, $"objeto_{look}_{item:00}");
+                    other.ServerTryConsume(item);
+                }
             }
             cam.targetTexture = null;
             target.Release();

@@ -19,8 +19,11 @@ namespace SomethingWaits.Creatures.Core
             return angle <= d.ViewHalfAngle ? rate : rate * 0.35f;
         }
 
+        /// <summary>Un estruendo retumba por pasillos y huecos: a partir de aquí, más paredes ya no lo apagan.</summary>
+        public const int GunshotWalls = 3;
+
         /// <summary>Intensidad que llega tras la distancia y los obstáculos.</summary>
         public static float Loudness(in Stimulus stimulus, Vector3 ear, int walls, IStimulusAttenuation attenuation, CreatureDefinition d) =>
-            attenuation.Perceived(stimulus, ear) * Mathf.Pow(d.WallTransmission, walls);
+            attenuation.Perceived(stimulus, ear) * Mathf.Pow(d.WallTransmission, stimulus.Type == StimulusType.Gunshot ? Mathf.Min(walls, GunshotWalls) : walls);
     }
 }

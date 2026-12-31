@@ -102,7 +102,7 @@ namespace SomethingWaits.Players
             if (ServerCatchFall(current)) return;
             float speedMult = Mathf.Max(1f, RoleTraits.Of(this).Speed);
             if (PlayerVitals.GodMode && OwnerClientId == NetworkManager.ServerClientId) speedMult = Mathf.Max(speedMult, 1.6f);
-            float maxSpeed = vitals != null && vitals.IsDarted ? 0f : MovementModel.MaxLegalSpeed(settings) * speedMult;
+            float maxSpeed = vitals != null && vitals.IsKnocked ? Mathf.Max(6f, MovementModel.MaxLegalSpeed(settings)) : vitals != null && vitals.IsDarted ? 0f : MovementModel.MaxLegalSpeed(settings) * speedMult;
 
             if (awaitingCorrection)
             {

@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b0af2eb0b81c69c4e9c20b3a6b4a1308, type: 3}
+  m_Name: ShotgunSettings
+  m_EditorClassIdentifier: SomethingWaits.World::SomethingWaits.World.ShotgunSettings
+  Range: 6
+  Spread: 6.5
+  CreatureSeconds: 10
+  PlayerDownSeconds: 3
+  PlayerSafeSeconds: 10
+  PlayerPush: 4
+  LoadedWhenFound: 2
+  SecondsBetweenShots: 0.45
+  ReloadSeconds: 2.4
+  NoiseScale: 3

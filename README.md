@@ -192,7 +192,7 @@ Todos necesitan **la misma versión** e internet. Funciona entre casas distintas
 1. Abre el proyecto y elige **SOMETHING WAITS → Abrir laboratorio (Lab_01)** o **Abrir bosque (Forest_01)**.
 2. Pulsa Play (con Multiplayer Play Mode para varios jugadores).
 
-Para generar un ejecutable en `Builds/Windows/`: **SOMETHING WAITS → Compilar juego para Windows**. Con las ayudas de desarrollo, en `Builds/Pruebas/`: **Compilar versión de pruebas (con F4)**.
+Para generar un ejecutable en `Builds/Windows/`: **SOMETHING WAITS → Compilar juego para Windows**. Con las ayudas de desarrollo, en `Builds/Pruebas/`: **Compilar versión de pruebas (con F4)**. **Compilar con modo Dios (F5, no repartir)** hace el `.exe` normal, pero quien crea la partida puede pulsar F5.
 
 Las salas usan Epic Online Services y sus claves no están en el repositorio: hay que tener la carpeta `Assets/StreamingAssets/EOS`. Sin ella el juego abre, pero solo se puede jugar solo.
 

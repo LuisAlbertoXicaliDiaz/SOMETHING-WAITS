@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53148e5d0d4784c4f9b69c346a6d2d9d, type: 3}
+  m_Name: Item_Cartuchos
+  m_EditorClassIdentifier: SomethingWaits.Inventory::SomethingWaits.Inventory.ItemDefinition
+  displayName: Cartuchos
+  kind: 14
+  missionRole: 0
+  color: {r: 0.72, g: 0.1, b: 0.08, a: 1}
+  size: {x: 0.08, y: 0.12, z: 0.05}
+  model: {fileID: 2994604245023609239, guid: e83409c648653aa468cf06c526630945, type: 3}
+  icon: {fileID: 0}
+  heldPosition: {x: -0, y: -0.000000004053116, z: -0.033999998}
+  heldEuler: {x: -0, y: 90, z: 90}
+  heldScale: 0.58823526
+  handPosition: {x: 0.05, y: 0.06, z: 0.03}
+  handEuler: {x: -74, y: 14, z: 0}
+  useEuler: {x: 16, y: 0, z: 0}
+  readInHand: 0
+  canAim: 0
+  sightPoint: {x: 0, y: 0, z: 0}
+  sightForward: {x: 0, y: 0, z: 1}
+  sightUp: {x: 0, y: 1, z: 0}

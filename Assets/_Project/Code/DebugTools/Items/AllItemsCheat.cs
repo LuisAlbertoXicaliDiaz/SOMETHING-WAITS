@@ -11,15 +11,22 @@ namespace SomethingWaits.DebugTools
     /// <summary>
     /// Para probar (pedido del usuario, 2026-12-15): F4 deja en el suelo, delante del host, uno de cada objeto del catálogo.
     /// Solo el host (él decide qué existe) y solo en el editor o en versiones de desarrollo, nunca en la versión final.
+    /// Excepción (usuario, 2026-12-31): «Compilar con modo Dios» deja F5, y solo F5, en ese .exe (símbolo SW_GOD de esa compilación).
     /// </summary>
     public sealed class AllItemsCheat : MonoBehaviour
     {
         public const float Radius = 1.3f;
+#if SW_GOD
+        private const bool GodBuild = true;
+#else
+        private const bool GodBuild = false;
+#endif
+        private static bool Everything => Application.isEditor || Debug.isDebugBuild;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
         {
-            if (!Application.isEditor && !Debug.isDebugBuild) return;
+            if (!Everything && !GodBuild) return;
             if (FindAnyObjectByType<AllItemsCheat>() != null) return;
             var go = new GameObject("Prueba_TodosLosObjetos (F4)");
             DontDestroyOnLoad(go);
@@ -31,12 +38,13 @@ namespace SomethingWaits.DebugTools
             var kb = Keyboard.current;
             if (kb == null) return;
             bool f4 = kb.f4Key.wasPressedThisFrame, f5 = kb.f5Key.wasPressedThisFrame, f6 = kb.f6Key.wasPressedThisFrame, f7 = kb.f7Key.wasPressedThisFrame;
+            if (!Everything) f4 = f6 = f7 = false;
             if (!f4 && !f5 && !f6 && !f7) return;
             var nm = NetworkManager.Singleton;
             if (nm == null || !nm.IsListening || nm.LocalClient?.PlayerObject == null) return;
             if (!nm.IsServer)
             {
-                PlayerFeedback.ShowLocal("Las teclas de prueba (F4–F7) solo funcionan en el host");
+                PlayerFeedback.ShowLocal(Everything ? "Las teclas de prueba (F4–F7) solo funcionan en el host" : "El modo Dios solo funciona en quien crea la partida");
                 return;
             }
             if (f4)

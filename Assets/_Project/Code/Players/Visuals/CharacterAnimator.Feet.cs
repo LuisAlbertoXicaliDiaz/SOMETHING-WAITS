@@ -17,6 +17,10 @@ namespace SomethingWaits.Players
             public float OffYaw;
             public Quaternion OffRoll = Quaternion.identity;
             public float OffHeight, Lift;
+            public float OffHeightSpeed, Start, StartSpeed; // al echar a andar: cuánto le queda al pie de su postura de parado
+            public Vector3 Was, Speed, Path; // para no frenarlo en seco si echa a andar a mitad de un paso
+            public bool Fresh;
+            public Quaternion StartRoll = Quaternion.identity;
             public Vector3 OffSpeed;
             public bool Down, Loose;         // pisando; o recolocándose en el aire porque el cuerpo cambió de rumbo
             public Vector3 Ball;             // punto clavado (mundo)
@@ -53,7 +57,7 @@ namespace SomethingWaits.Players
             float body = transform.eulerAngles.y;
             if (!feetPlaced)
             {
-                for (int i = 0; i < 2; i++) { feet[i] = new Foot { At = transform.TransformPoint(stand[i]), Yaw = body + standTurn[i].eulerAngles.y, Roll = Flat(standTurn[i]) }; }
+                for (int i = 0; i < 2; i++) { feet[i] = new Foot { At = transform.TransformPoint(stand[i]), Yaw = body + standTurn[i].eulerAngles.y, Roll = Flat(standTurn[i]) }; feet[i].Was = feet[i].At; }
                 feetPlaced = true;
                 walking = false;
             }
@@ -71,12 +75,26 @@ namespace SomethingWaits.Players
                     {
                         Vector3 gap = f.At - at;
                         f.OffHeight = gap.y; gap.y = 0f;
-                        f.Off = gap; f.OffYaw = Mathf.DeltaAngle(yaw, f.Yaw); f.OffRoll = f.Roll * Quaternion.Inverse(roll);
-                        f.OffSpeed = Vector3.zero;
+                        f.Off = gap; f.OffYaw = Mathf.DeltaAngle(yaw, f.Yaw); f.StartRoll = f.Roll * Quaternion.Inverse(roll);
+                        f.Start = 1f; f.StartSpeed = 0f;
+                        f.OffSpeed = Vector3.ClampMagnitude(new Vector3(f.Speed.x, 0f, f.Speed.z), 4f);
+                        f.OffHeightSpeed = Mathf.Clamp(f.Speed.y, -2f, 2f);
+                        f.Fresh = true;
                         f.Step = -1f; f.Down = f.Loose = false;
                     }
-                    f.OffHeight *= Mathf.Exp(-14f * dt);
-                    f.OffRoll = Quaternion.Slerp(f.OffRoll, Quaternion.identity, 1f - Mathf.Exp(-14f * dt));
+                    else if (f.Fresh)
+                    {
+                        // El paso animado ya iba lanzado: la separación empieza a la velocidad que le lleva, y el pie se le une sin tirón.
+                        Vector3 path = (at - f.Path) / dt;
+                        f.OffSpeed = Vector3.ClampMagnitude(f.OffSpeed - new Vector3(path.x, 0f, path.z), 4f);
+                        f.OffHeightSpeed = Mathf.Clamp(f.OffHeightSpeed - path.y, -2f, 2f);
+                        f.Fresh = false;
+                    }
+                    f.Path = at;
+                    // Arranca despacio: agachado, el pie de atrás sale con el talón en alto y soltarlo de golpe tiraba de la rodilla.
+                    f.Start = Mathf.SmoothDamp(f.Start, 0f, ref f.StartSpeed, 0.075f, 30f, dt);
+                    f.OffHeight = Mathf.SmoothDamp(f.OffHeight, 0f, ref f.OffHeightSpeed, 0.075f, 30f, dt);
+                    f.OffRoll = Quaternion.Slerp(Quaternion.identity, f.StartRoll, f.Start);
                     roll = f.OffRoll * roll;
                     Vector3 ball = at + Yawed(yaw) * (roll * BallOffset(i));
                     bool down = contact[i] && ball.y - transform.position.y < 0.028f;
@@ -147,6 +165,8 @@ namespace SomethingWaits.Players
                     f.Down = false;
                     f.Off = Vector3.zero; f.OffYaw = 0f; f.OffRoll = Quaternion.identity; f.OffHeight = 0f;
                 }
+                f.Speed = Vector3.ClampMagnitude((f.At - f.Was) / dt, 8f);
+                f.Was = f.At;
                 float pitch = Mathf.DeltaAngle(0f, f.Roll.eulerAngles.x);
                 f.Bend = Mathf.Lerp(f.Bend, FootDown(i) ? Mathf.Clamp(pitch, 0f, 48f) : Mathf.Clamp(pitch, 0f, 48f) * 0.25f, 1f - Mathf.Exp(-22f * dt));
             }

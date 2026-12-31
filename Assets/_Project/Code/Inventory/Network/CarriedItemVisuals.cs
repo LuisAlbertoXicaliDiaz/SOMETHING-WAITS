@@ -2,13 +2,12 @@ using UnityEngine;
 
 namespace SomethingWaits.Inventory
 {
-    /// <summary>Muestra en el cuerpo del jugador lo que lleva (fusible, llave), a partir del inventario replicado.</summary>
+    /// <summary>Muestra en el cuerpo del jugador el fusible que lleva, a partir del inventario replicado.</summary>
     [RequireComponent(typeof(PlayerInventory))]
     [DefaultExecutionOrder(45)] // después de la mano
     public sealed class CarriedItemVisuals : MonoBehaviour
     {
         [SerializeField] private GameObject objective;
-        [SerializeField] private GameObject key;
 
         private PlayerInventory inventory;
         private HeldItemVisuals hand;
@@ -18,7 +17,6 @@ namespace SomethingWaits.Inventory
             inventory = GetComponent<PlayerInventory>();
             hand = GetComponent<HeldItemVisuals>();
             Set(objective, false);
-            Set(key, false);
         }
 
         private void LateUpdate()
@@ -26,7 +24,6 @@ namespace SomethingWaits.Inventory
             // El propietario no ve su propio cuerpo.
             bool visible = inventory.IsSpawned && !inventory.IsOwner;
             Set(objective, visible && OnBody(ItemKind.Objective));
-            Set(key, visible && OnBody(ItemKind.Key));
         }
 
         /// <summary>Lo que ya se ve en la mano no se repite en el cuerpo.</summary>

@@ -118,7 +118,7 @@ namespace SomethingWaits.Tests.PlayMode
             Vector3 at = player.transform.position;
             for (int i = 0; i < 4; i++) IncidentSignals.NotifyServerCreatureSample(4242, at + Vector3.forward * (i * 2.5f - 4f), false, true);
             string told = null;
-            void Listen(string text) => told = text;
+            void Listen(string text, NoticeTopic topic, int who) => told = text;
             PlayerFeedback.LocalInfo += Listen;
             try
             {

@@ -234,6 +234,194 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.Less(jumps[0].size, 16f, "Salto brusco: " + jumps[0].what);
         }
 
+        /// <summary>
+        /// Los ocho se agachan y se levantan quietos, a medias, andando y corriendo (usuario, 2026-12-31: «más naturales»): el cuerpo baja de verdad,
+        /// cabe en los conductos, no salta y los pies que pisan no patinan. Con -Graphics guarda los fotogramas (BuildLogs/Captures/agachado/).
+        /// </summary>
+        [UnityTest]
+        public IEnumerator CrouchingIsNaturalAndNeverJumps()
+        {
+            yield return SetStage();
+            bool film = SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
+            if (film) Directory.CreateDirectory("BuildLogs/Captures/agachado");
+            target = new RenderTexture(540, 600, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.targetTexture = target;
+            cam.fieldOfView = 24f;
+            var legs = new (float until, Vector3 way, float speed, bool low, string name)[]
+            {
+                (0.6f, Vector3.zero, 0f, false, "de pie"), (1.8f, Vector3.zero, 0f, true, "agacharse"), (2.6f, Vector3.zero, 0f, false, "levantarse"),
+                (2.8f, Vector3.zero, 0f, true, "a medias"), (3.6f, Vector3.zero, 0f, false, "arrepentirse"), (4.4f, Vector3.zero, 0f, true, "agacharse otra vez"),
+                (6.4f, Vector3.forward, 1.8f, true, "andar agachado"), (7.4f, Vector3.right, 1.8f, true, "de lado"), (8.4f, Vector3.back, 1.8f, true, "hacia atrás"), (9f, Vector3.zero, 0f, true, "parar agachado"),
+                (9.8f, Vector3.forward, 1.8f, true, "salir"), (10.8f, Vector3.forward, 3.2f, false, "levantarse andando"), (11.8f, Vector3.forward, 5.2f, false, "correr"), (12.8f, Vector3.forward, 1.8f, true, "agacharse corriendo"), (13.4f, Vector3.zero, 0f, true, "final"),
+            };
+            const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var crouch = typeof(PlayerMotor).GetField("crouching", hidden);
+            var value = typeof(NetworkVariable<bool>).GetField("m_InternalValue", hidden);
+            int n = all.Length;
+            for (int i = 1; i < n; i += 2) all[i].GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
+            var turns = new Quaternion[n, 17]; var steps = new Vector3[n, 17]; var balls = new Vector3[n, 2]; var downs = new bool[n, 2]; var tall = new float[n];
+            var slides = new System.Collections.Generic.List<float>();
+            var jumps = new System.Collections.Generic.List<(float size, string what)>();
+            float highest = 0f, lowest = 9f, deepest = 9f;
+            Vector3 velocity = Vector3.zero, moved = Vector3.zero;
+            Time.captureDeltaTime = 1f / 60f;
+            try
+            {
+                for (int f = 0; f < 13.4f * 60; f++)
+                {
+                    float t = f / 60f;
+                    var leg = legs.First(l => t < l.until);
+                    velocity = Vector3.MoveTowards(velocity, leg.way * leg.speed, 14f / 60f);
+                    moved += velocity / 60f;
+                    for (int i = 0; i < n; i++)
+                    {
+                        all[i].transform.SetPositionAndRotation(Spot(i) + Vector3.left * 3f * (i % 2) + moved, Quaternion.identity);
+                        value.SetValue(crouch.GetValue(all[i].GetComponent<PlayerMotor>()), leg.low); // lo escribe su dueño, que aquí no existe
+                    }
+                    yield return null;
+                    for (int i = 0; i < n; i++)
+                    {
+                        var a = all[i].GetComponent<CharacterAnimator>();
+                        float ground = all[i].transform.position.y, head = a.Bone(CharacterBone.Head).position.y - ground;
+                        if (f == 30) tall[i] = head;
+                        // Ya asentado, agachado: la cabeza queda baja (en el conducto caben 1,40 m).
+                        if (leg.low && t > (leg.name == "agacharse corriendo" ? 12.4f : legs[System.Array.IndexOf(legs, leg) - 1].until + 0.55f)) highest = Mathf.Max(highest, head);
+                        if (leg.name == "agacharse") lowest = Mathf.Min(lowest, head / tall[i]);
+                        for (int s = 0; s < 2; s++)
+                        {
+                            var foot = a.Bone(s == 0 ? CharacterBone.LeftFoot : CharacterBone.RightFoot);
+                            Vector3 ball = foot.position + foot.rotation * new Vector3(0f, -0.10f, 0.13f);
+                            deepest = Mathf.Min(deepest, a.Bone(s == 0 ? CharacterBone.LeftLowerLeg : CharacterBone.RightLowerLeg).position.y - ground);
+                            ball.y = 0f;
+                            bool down = a.FootDown(s);
+                            if (f > 30 && down && downs[i, s]) slides.Add(Vector3.Distance(ball, balls[i, s]) * 60f);
+                            balls[i, s] = ball; downs[i, s] = down;
+                        }
+                        for (int b = 0; b < 17; b++)
+                        {
+                            Quaternion now = a.Bone((CharacterBone)b).rotation, change = now * Quaternion.Inverse(turns[i, b]);
+                            if (change.w < 0f) change = new Quaternion(-change.x, -change.y, -change.z, -change.w);
+                            Vector3 step = new Vector3(change.x, change.y, change.z) * 2f * Mathf.Rad2Deg;
+                            if (f > 30) jumps.Add(((step - steps[i, b]).magnitude, $"{t:0.00}s {leg.name} {(PlayerLook)i} {(CharacterBone)b}"));
+                            turns[i, b] = now; steps[i, b] = step;
+                        }
+                    }
+                    if (!film || f % 4 != 0) continue;
+                    foreach (int i in new[] { 0, 1, 7 })
+                    {
+                        Vector3 at = all[i].transform.position;
+                        for (int o = 0; o < n; o++) if (o != i) all[o].transform.position += Vector3.down * 50f; // solo él en la foto
+                        cam.transform.position = at + (i == 0 ? new Vector3(4.9f, 1.1f, 0.4f) : new Vector3(2.6f, 1.25f, 4.1f));
+                        cam.transform.LookAt(at + Vector3.up * 0.86f);
+                        Shot(cam, $"agachado/{(PlayerLook)i}_{f / 4:000}");
+                        for (int o = 0; o < n; o++) if (o != i) all[o].transform.position += Vector3.up * 50f;
+                    }
+                }
+            }
+            finally { Time.captureDeltaTime = 0f; }
+            slides.Sort();
+            jumps.Sort((x, y) => y.size.CompareTo(x.size));
+            float typical = slides[(int)(slides.Count * 0.95f)];
+            Debug.Log($"[AGACHADO] cabeza: como mucho a {highest:0.00} m, baja hasta el {lowest * 100f:0} %; rodilla más baja a {deepest:0.00} m; pies: 95 % por debajo de {typical:0.000} m/s; peor cambio de giro {jumps[0].size:0.0}°");
+            foreach (var j in jumps.Where(j => j.size > 6f).GroupBy(j => j.what.Substring(j.what.IndexOf(' ') + 1)).Take(16)) Debug.Log($"[SALTO] {j.First().size:0.0}° {j.First().what} (x{j.Count()})");
+            Assert.Less(highest, 1.16f, "Agachado, la cabeza queda demasiado alta para un conducto");
+            Assert.Less(lowest, 0.76f, "Casi no se agacha");
+            Assert.Greater(deepest, 0.07f, "La rodilla se mete en el suelo");
+            Assert.Less(typical, 0.10f, "Los pies patinan");
+            Assert.Less(jumps[0].size, 16f, "Salto brusco: " + jumps[0].what);
+        }
+
+        /// <summary>
+        /// Los ocho saltan parados, andando, corriendo y de lado (usuario, 2026-12-31): despegan, recogen las piernas, caen y se asientan sin tirones,
+        /// con los pies por encima del suelo. Con -Graphics guarda los fotogramas (BuildLogs/Captures/saltar/).
+        /// </summary>
+        [UnityTest]
+        public IEnumerator JumpingIsNaturalInEveryDirection()
+        {
+            yield return SetStage();
+            bool film = SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
+            if (film) Directory.CreateDirectory("BuildLogs/Captures/saltar");
+            target = new RenderTexture(540, 600, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.targetTexture = target;
+            cam.fieldOfView = 27f;
+            var legs = new (float until, Vector3 way, float speed, string name)[]
+            {
+                (1.6f, Vector3.zero, 0f, "parado"), (3.2f, Vector3.forward, 3.2f, "andando"), (5.2f, Vector3.forward, 5.2f, "corriendo"), (6.6f, Vector3.right, 3.2f, "de lado"), (8.4f, Vector3.zero, 0f, "al parar"),
+            };
+            var leaps = new[] { 0.6f, 2.3f, 4.1f, 5.8f, 7.2f };
+            const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var count = typeof(PlayerMotor).GetField("leaps", hidden);
+            var value = typeof(NetworkVariable<byte>).GetField("m_InternalValue", hidden);
+            int n = all.Length, done = 0, seen = 0;
+            for (int i = 1; i < n; i += 2) all[i].GetComponent<PlayerFlashlight>().ServerSetEquipped(true);
+            var settings = all[0].GetComponent<PlayerMotor>().Settings;
+            var turns = new Quaternion[n, 17]; var steps = new Vector3[n, 17];
+            var jumps = new System.Collections.Generic.List<(float size, string what)>();
+            float deepest = 9f, up = 0f, rise = 0f;
+            Vector3 velocity = Vector3.zero, moved = Vector3.zero;
+            Time.captureDeltaTime = 1f / 60f;
+            try
+            {
+                for (int f = 0; f < 8.4f * 60; f++)
+                {
+                    float t = f / 60f;
+                    var leg = legs.First(l => t < l.until);
+                    bool off = done < leaps.Length && t >= leaps[done];
+                    if (off) { done++; rise = JumpModel.LaunchSpeed(settings.JumpHeight, settings.Gravity); }
+                    if (rise != 0f || up > 0f)
+                    {
+                        up += rise / 60f;
+                        rise += settings.Gravity / 60f;
+                        if (up <= 0f) up = rise = 0f;
+                    }
+                    velocity = Vector3.MoveTowards(velocity, leg.way * leg.speed, 14f / 60f * (up > 0f ? settings.AirControl : 1f));
+                    moved += velocity / 60f;
+                    for (int i = 0; i < n; i++)
+                    {
+                        all[i].transform.SetPositionAndRotation(Spot(i) + Vector3.left * 3f * (i % 2) + moved + Vector3.up * up, Quaternion.identity);
+                        if (off) value.SetValue(count.GetValue(all[i].GetComponent<PlayerMotor>()), (byte)done);
+                    }
+                    Physics.SyncTransforms();
+                    yield return null;
+                    for (int i = 0; i < n; i++)
+                    {
+                        var a = all[i].GetComponent<CharacterAnimator>();
+                        if (i == 0 && a.InAir && !wasUp) seen++;
+                        if (i == 0) wasUp = a.InAir;
+                        foreach (var foot in new[] { a.Bone(CharacterBone.LeftFoot), a.Bone(CharacterBone.RightFoot) })
+                            deepest = Mathf.Min(deepest, (foot.position + foot.rotation * new Vector3(0f, -0.10f, 0.10f)).y - Stage.y);
+                        for (int b = 0; b < 17; b++)
+                        {
+                            Quaternion now = a.Bone((CharacterBone)b).rotation, change = now * Quaternion.Inverse(turns[i, b]);
+                            if (change.w < 0f) change = new Quaternion(-change.x, -change.y, -change.z, -change.w);
+                            Vector3 step = new Vector3(change.x, change.y, change.z) * 2f * Mathf.Rad2Deg;
+                            if (f > 30) jumps.Add(((step - steps[i, b]).magnitude, $"{t:0.00}s {leg.name} {(PlayerLook)i} {(CharacterBone)b}"));
+                            turns[i, b] = now; steps[i, b] = step;
+                        }
+                    }
+                    if (!film || f % 3 != 0) continue;
+                    foreach (int i in new[] { 0, 7 })
+                    {
+                        Vector3 at = all[i].transform.position, eye = at; eye.y = Stage.y;
+                        for (int o = 0; o < n; o++) if (o != i) all[o].transform.position += Vector3.down * 50f;
+                        cam.transform.position = eye + (i == 0 ? new Vector3(4.9f, 1.2f, 0.4f) : new Vector3(2.6f, 1.35f, 4.1f));
+                        cam.transform.LookAt(eye + Vector3.up * 1.12f);
+                        Shot(cam, $"saltar/{(PlayerLook)i}_{f / 3:000}");
+                        for (int o = 0; o < n; o++) if (o != i) all[o].transform.position += Vector3.up * 50f;
+                    }
+                }
+            }
+            finally { Time.captureDeltaTime = 0f; }
+            jumps.Sort((x, y) => y.size.CompareTo(x.size));
+            Debug.Log($"[SALTAR] vistos {seen} de {leaps.Length}; suela más baja {deepest:0.000} m; peor cambio de giro {jumps[0].size:0.0}°");
+            foreach (var j in jumps.Where(j => j.size > 8f).GroupBy(j => j.what.Substring(j.what.IndexOf(' ') + 1)).Take(16)) Debug.Log($"[SALTO] {j.First().size:0.0}° {j.First().what} (x{j.Count()})");
+            Assert.AreEqual(leaps.Length, seen, "Todos los saltos se ven");
+            Assert.Greater(deepest, -0.06f, "Los pies se meten en el suelo");
+            Assert.Less(jumps[0].size, 26f, "Salto brusco: " + jumps[0].what); // despegar y caer son golpes de verdad: más margen que al andar
+        }
+
+        private bool wasUp;
+
         /// <summary>Andar, ir de lado, en diagonal y hacia atrás con la linterna en la mano, vistos de frente y de perfil (SW_VIDEO=1; BuildLogs/Captures/paso/).</summary>
         [UnityTest]
         public IEnumerator FilmWalkingAndStrafing()

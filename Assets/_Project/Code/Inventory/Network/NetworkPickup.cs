@@ -28,6 +28,8 @@ namespace SomethingWaits.Inventory
         private MaterialPropertyBlock block;
 
         public int ItemId => itemId.Value;
+        /// <summary>Solo host: cartuchos que le quedan si es una escopeta que alguien ha soltado; negativo, los de fábrica.</summary>
+        public int ServerRounds { get; set; } = -1;
         public ItemDefinition Item => catalog != null ? catalog.Get(itemId.Value) : null;
         public bool IsTaken => taken;
         public ItemKind InitialKind => initialItem != null ? initialItem.Kind : default;
@@ -183,7 +185,9 @@ namespace SomethingWaits.Inventory
         protected override void ServerInteract(ulong clientId)
         {
             var inventory = InventoryOf(clientId);
-            if (inventory == null || inventory.ServerTryAdd(itemId.Value) < 0) return;
+            int slot = inventory != null ? inventory.ServerTryAdd(itemId.Value) : -1;
+            if (slot < 0) return;
+            if (ServerRounds >= 0) inventory.ServerSetRounds(slot, ServerRounds);
             taken = true;
             StimulusService.TryEmit(StimulusType.PickupItem, transform.position, clientId);
             PlayPickupSoundRpc(transform.position);

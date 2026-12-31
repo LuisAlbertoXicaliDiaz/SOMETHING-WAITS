@@ -42,5 +42,36 @@ namespace SomethingWaits.Tests.EditMode.UI
             Assert.AreEqual(total, step);
             Assert.IsFalse(ObjectiveHud.TryStep(MissionStage.Briefing, true, out _, out _));
         }
+
+        /// <summary>Usuario, 2026-12-31: los avisos, fuera del centro de la pantalla.</summary>
+        [Test]
+        public void ANoticeIsSplitIntoItsNewsAndTheRest()
+        {
+            var (main, more) = NoticeHud.Split("Pasó hace 1 s, hacia tu espalda. Es The Watcher · 2 señales clave detectadas cerca");
+            Assert.AreEqual("Pasó hace 1 s, hacia tu espalda", main);
+            CollectionAssert.AreEqual(new[] { "Es The Watcher", "2 señales clave detectadas cerca" }, more);
+            (main, more) = NoticeHud.Split("No tienes baterías");
+            Assert.AreEqual("No tienes baterías", main);
+            Assert.IsEmpty(more);
+        }
+
+        [Test]
+        public void NoticesDoNotPileUp()
+        {
+            NoticeHud.Clear();
+            try
+            {
+                for (int i = 0; i < 5; i++) NoticeHud.Push("Está cerrada", null, null, NoticeHud.Kind.Refusal, i);
+                Assert.AreEqual(1, NoticeHud.Shown.Count, "Insistir no llena la pantalla");
+                Assert.Greater(NoticeHud.Shown[0].Until, 6f, "pero lo mantiene a la vista");
+                NoticeHud.Push("Falta la tarjeta roja", null, null, NoticeHud.Kind.Refusal, 5f);
+                Assert.AreEqual(1, NoticeHud.Shown.Count, "Solo cuenta el último rechazo");
+                Assert.AreEqual("Falta la tarjeta roja", NoticeHud.Shown[0].Main);
+                for (int i = 0; i < 6; i++) NoticeHud.Push("Aviso " + i, "Equipo", null, NoticeHud.Kind.Info, 5f + i);
+                Assert.AreEqual(3, NoticeHud.Shown.Count);
+                Assert.AreEqual("Aviso 5", NoticeHud.Shown[0].Main, "El más nuevo, arriba");
+            }
+            finally { NoticeHud.Clear(); }
+        }
     }
 }

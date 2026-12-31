@@ -743,12 +743,6 @@ def icons():
         r(d, s, (86, 44, 94, 84), (255, 232, 170, 255), 2)
         r(d, s, (34, 48, 48, 54), (200, 70, 50, 255), 2)
 
-    def battery(d, s):
-        r(d, s, (50, 14, 78, 26), (190, 190, 186, 255))
-        r(d, s, (36, 24, 92, 116), (46, 50, 54, 255), 8)
-        r(d, s, (36, 24, 92, 60), (226, 178, 52, 255), 8)
-        d.polygon([(v[0] * s, v[1] * s) for v in ((70, 64), (50, 92), (62, 92), (58, 112), (80, 82), (67, 82))], fill=(236, 214, 130, 255))
-
     def key(d, s):
         r(d, s, (18, 34, 110, 96), (206, 66, 54, 255), 8)
         r(d, s, (18, 46, 110, 60), (40, 22, 20, 255), 0)
@@ -763,7 +757,7 @@ def icons():
         r(d, s, (44, 94, 84, 120), (192, 150, 90, 255), 5)
 
     icon("linterna", torch)
-    icon("bateria", battery)
+    # El de la batería sale de su modelo de Blender (ArtSource/Props/Pila/pila.py -- icono).
     icon("llave", key)
     icon("fusible", fuse)
 

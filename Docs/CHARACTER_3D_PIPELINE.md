@@ -63,7 +63,7 @@ La cojera solo aparece en la cinemática final, con código propio (`World/Extra
 - **Primera persona:** el propietario ve dos brazos rígidos, sin huesos. El izquierdo es el derecho reflejado. Cuelgan de la cámara (`HandRig` y `LeftHand`).
 - **Tercera persona:** la mano del cuerpo persigue un punto de agarre con cinemática inversa. La derecha lleva la linterna; la izquierda, el objeto elegido.
 - `Inventory/Network/HeldItemVisuals.cs` enseña el objeto según el inventario replicado.
-- `Inventory/Network/CarriedItemVisuals.cs` enseña fusible y llave, colgados de los huesos de cadera y pecho.
+- `Inventory/Network/CarriedItemVisuals.cs` enseña el fusible, colgado de la cadera. La llave o tarjeta que se lleva se ve en la mano izquierda libre (`HeldItemVisuals`, 2026-12-31): en el pecho atravesaba la ropa.
 
 ### 1.6 Prototipo ya existente (carpeta HUMANOID)
 
@@ -122,7 +122,7 @@ Dos jugadores pueden llevar el mismo aspecto; solo los separa el color. El módu
 |---|---|---|
 | `CharacterAnimator` | 17 huesos en orden, sin giro en reposo | **Se rompe** con un FBX conectado directamente |
 | `HandRig.KeepArmOpen` | Hombro, codo y mano derechos | Funciona si esos huesos siguen |
-| `CarriedItemVisuals` | Hijos de cadera y pecho | Hay que recolocar los objetos sobre la ropa nueva |
+| `CarriedItemVisuals` | Hijo de la cadera | Hay que recolocar los objetos sobre la ropa nueva |
 | `PlayerCameraRig` | Lista fija de mallas a ocultar | Una malla olvidada **tapa la cámara** del propietario |
 | `PlayerIdentity` | Lista fija de mallas a colorear | Colorea la malla **entera**: hace falta una aparte |
 | `PlayerHiding.cs:46` | Todas las mallas del jugador al esconderse | Una malla creada después quedaría visible |
@@ -702,6 +702,7 @@ Repetir la prueba: `SkeletonPostureTests` en PlayMode. Deja medidas en `BuildLog
 - **Fuente:** `ArtSource/Characters/<Nombre>/AN_<Nombre>.blend`, una acción por movimiento, con claves normales que se pueden retocar a mano. 23 por personaje: reposo, andar, andar deprisa, correr, agachado (quieto y andando), caído, arrastrarse, reanimar, usar, cambiar la batería y los doce gestos.
 - **Crear de cero** (borra los retoques hechos a mano): `blender -b CH_<Nombre>.blend --python ArtSource/Characters/Comun/mover.py -- crear <Nombre> AN_<Nombre>.blend`
 - **Llevar al juego después de retocar:** `blender -b AN_<Nombre>.blend --python ArtSource/Characters/Comun/mover.py -- exportar <Nombre> Assets/_Project/Art/Characters/<Nombre>/Movimientos_<Nombre>.bytes`. Si el archivo ya existía, no hay que tocar nada en Unity; si es nuevo, `CharacterModels.Install`.
+- **Rehacer solo una parte** (desde el 2026-12-31, 28 movimientos por personaje): sobre el `AN_<Nombre>.blend` ya hecho, `mover.py -- agachado <Nombre> <AN_Nombre.blend>` rehace «Agachado», «AgachadoQuieto», «Agacharse» y «Levantarse»; `mover.py -- salto …`, «Saltar», «SaltarCorriendo» y «Aterrizar»; `mover.py -- pila …`, «Bateria» (dónde se sostiene la linterna está en `CHANGE` y, con los mismos números, en `HandRig.ChangeAt` y `ChangeTurn`; los tiempos, en `TorchBattery`); `mover.py -- correr …`, «Correr» (el pie, siempre por debajo de 85°: a 90 el juego no sabe hacia dónde apunta y la pierna da media vuelta). Los demás no se tocan. La altura del salto la pone el juego: en Blender solo se anima el cuerpo. Después, exportar.
 - **Formato** `.bytes` (`SWMV`, lo lee `MotionSet`): giro de los 17 huesos y sitio de la cadera por fotograma, metros por ciclo y parte del ciclo con el pie en el suelo.
 - **En el juego** (`CharacterAnimator`): `.Motion` elige y mezcla por velocidad y dirección, articulación a articulación; `.Feet` clava al suelo el pie que pisa y da pasos cortos al parar, girar o cambiar de rumbo; `.Gestures` decide cuándo toca un gesto. El brazo izquierdo se corrige para tocar de verdad la cabeza, la cadera o la linterna. Marcha atrás es la de frente al revés. **De lado y en diagonal no hay animación aparte**: son los mismos pasos a lo largo del rumbo, con la cadera girada hacia donde se va (52 %), los pies algo más y el pecho al frente. Con la linterna en la mano el tronco se balancea la mitad (`Steady`) y la mano acompaña un poco el sube y baja del cuerpo.
 - **A 3,2 m/s** (la velocidad normal del juego) el cuerpo anda deprisa («Deprisa»: paso largo, talón primero, brazos sueltos). Antes hacía un trote ligero y el usuario pidió que caminara. La cadencia del sonido de pasos sale de la animación.
@@ -738,7 +739,7 @@ Sustituye al maniquí de Quaternius por una persona de **MPFB/MakeHuman**. De mo
 
 - **MPFB no está en el repositorio** (unos 500 MB en `C:\Proyectos\_herramientas\mpfb`): MPFB 2.0.18 (GPL 3, es la herramienta y no va en el juego) y los paquetes `system_assets`, `skins01`, `skins02`, `eyebrows01` y `eyelashes01`, todos CC0.
 - **Malla:** LOD0 unos 36.000 triángulos con pelo (objetivo 25.000, no es un límite), LOD1 9.800, LOD2 2.900.
-- **Agarre por objeto** (`CharacterModels.Grips.cs`): la mano en primera persona se calcula en el editor para cada objeto, cerrando los dedos hasta tocar su forma real; tarjetas y nota, en pinza. En la partida `PlayerAppearance` solo cambia de malla. Desde §16 lo tienen los seis. Si se cambia `Held…` de un objeto o su modelo, hay que repetir `CharacterModels.Install`.
+- **Agarre por objeto** (`CharacterModels.Grips.cs`): la mano en primera persona se calcula en el editor para cada objeto, cerrando los dedos hasta tocar su forma real. **Las tarjetas, la credencial y la nota, no: van posadas en Blender** (2026-12-31, abajo). En la partida `PlayerAppearance` solo cambia de malla. Desde §16 lo tienen los seis. Si se cambia `Held…` de un objeto o su modelo, hay que repetir `CharacterModels.Install`.
 - **Movimiento:** `mover.py` tiene más vaivén, giro de cadera y hombros, inclinación y hundimiento al pisar en andar, deprisa y carrera. Regenerado en los seis el 2026-12-23.
 - **Linterna:** margen de sombra propio (`TorchShadow`); con el general, la cara se hacía sombra a sí misma.
 - **Espejo:** su lámpara baja al acercarse y la luz de la linterna vuelve desde el reflejo. Junto a una pared, la mano propia baja en lugar de meterse en la cámara.
@@ -760,6 +761,10 @@ A petición del usuario, con sus imágenes de referencia: dedos separados y de d
 - **Ropa de todos (2026-12-28), `tela.py`:** último paso de `acabado.py`. Pinta costuras con pespunte, pliegues, desgaste y trama según el sitio del cuerpo, y cose bolsillos, trabillas y botones con volumen. `STYLE` dice qué lleva cada uno; la Médica solo recibe pliegues y desgaste, porque lo demás lo pone `medica.py`. También parte siempre de las texturas horneadas.
 - **Silueta y pelo (2026-12-28):** a petición del usuario, pecho, cadera y glúteo de las tres mujeres se suavizan un poco (`FRONT` y `volume` en `acabado.py`, `amount` de `medica.bust`). Las melenas llevan 130 hebras finas más, solo en LOD0 (`hairs` en `HAIR`).
 - **Triángulos de LOD0 desde el 2026-12-28:** Técnico 30.360, Médica 65.750, Investigador 35.352, Explorador 38.348, Comunicadora 55.839, Logística 35.571, Guardabosques 50.104, Vigía 64.306.
+- **Agarre de tarjetas, posado en Blender (2026-12-31):** `ArtSource/Characters/Comun/agarre_tarjeta.py`. Puño medio cerrado, la tarjeta sobre el costado del índice y la yema del pulgar encima.
+  - Crear (borra los retoques): `blender -b --python agarre_tarjeta.py -- posar <Nombre> [Credencial] [fotos]`. Sale del `CH_<Nombre>.fbx` del juego.
+  - Retocar: abrir `Comun/Agarres/Tarjeta_<Nombre>.blend` (o `Credencial_…`), acción «Tarjeta», y exportar con `blender -b <ese archivo> --python agarre_tarjeta.py -- exportar <Nombre> [Credencial]`. Unity lee `Agarres/salida/*.json` al repetir `CharacterModels.Install`.
+  - La tarjeta manda: todo se guarda respecto a ella. Si cambia su tamaño en la mano, `HELD` en el guion y `CardInHand` en `PrototypeAssetBuilder.Cards.cs` tienen que ser iguales.
 - **Agarre:** cada dedo se cierra por separado hasta tocar el objeto, en los seis personajes. Si cambian una mano, un objeto o su `Held…`, hay que repetir `CharacterModels.Install`.
 
 ## 17. Personal de las cintas VHS (2026-12-26)

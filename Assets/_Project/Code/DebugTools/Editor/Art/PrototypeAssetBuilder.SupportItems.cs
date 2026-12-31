@@ -21,9 +21,6 @@ namespace SomethingWaits.DebugTools.Editor
         public const string SyringeSettingsPath = "Assets/_Project/Data/Items/SyringeSettings.asset";
         public const string DoorWedgeSettingsPath = "Assets/_Project/Data/Items/DoorWedgeSettings.asset";
         public const string SupportItemsSettingsPath = "Assets/_Project/Data/Items/SupportItemsSettings.asset";
-        private const string SupportMeshesPath = "Assets/_Project/Art/Models/SupportItems.asset";
-        private const string FlareLabelTexturePath = TextureFolder + "/Label_Bengala.png";
-        private const string FlareLabelMaterialPath = "Assets/_Project/Data/Items/Mat_FlareLabel.mat";
 
         /// <summary>Crea o actualiza bengala, jeringa y cuña, sus ajustes y los enlaza al jugador. Después regenerar Lab + WallResident.</summary>
         [MenuItem("SOMETHING WAITS/Prototipo/Regenerar objetos de apoyo (Fase 2)")]
@@ -44,93 +41,15 @@ namespace SomethingWaits.DebugTools.Editor
             var wedgeSettings = GetOrCreate<DoorWedgeSettings>(DoorWedgeSettingsPath);
             GetOrCreate<SupportItemsSettings>(SupportItemsSettingsPath);
 
-            var labelMat = EnsureFlareLabelMaterial();
-            var meshes = MeshContainer(SupportMeshesPath);
-
-            // 1. BENGALA DE EMERGENCIA (~30 cm: mitad inferior roja, mitad superior blanca, tapa negra y etiqueta propia).
-            var flareMesh = BuildFlareMesh(labelMat);
-            var flareFloor = SaveModel(flareMesh, "Model_Bengala", meshes, new Vector3(0f, 0.026f, 0f), Quaternion.Euler(0f, 22f, 90f), 1.0f);
-            SetModel(flareItem, flareFloor, null);
-
-            // 2. JERINGA DE ADRENALINA (~18 cm: émbolo metálico, cuerpo de vidrio con líquido verde y aguja fina).
-            var syringeMesh = BuildSyringeMesh();
-            var syringeFloor = SaveModel(syringeMesh, "Model_Jeringa", meshes, new Vector3(0f, 0.020f, 0f), Quaternion.Euler(0f, -18f, 90f), 1.05f);
-            SetModel(syringeItem, syringeFloor, null);
-
-            // 3. CUÑA PARA PUERTAS (cuña sólida naranja/goma con estrías antideslizantes).
-            var wedgeMesh = BuildDoorWedgeMesh();
-            var wedgeFloor = SaveModel(wedgeMesh, "Model_Cuna", meshes, Vector3.zero, Quaternion.Euler(0f, 28f, 0f), 1.15f);
-            SetModel(doorWedgeItem, wedgeFloor, null);
-
-            var flarePrefab = BuildFlarePrefab(flareMesh, flareSettings, meshes);
-            AssetDatabase.SaveAssetIfDirty(meshes);
+            BuildHandModels(); // bengala, jeringa y cuña, de Blender
+            var flarePrefab = BuildFlarePrefab(flareSettings);
 
             LinkSupportItemsToPlayer(flarePrefab, flareSettings, syringeSettings, wedgeSettings);
             AssetDatabase.SaveAssets();
             Debug.Log("[PrototypeAssetBuilder] Objetos de apoyo (bengala, jeringa, cuña) regenerados.");
         }
 
-        private static PropMesh BuildFlareMesh(Material labelMat)
-        {
-            var m = new PropMesh();
-            // Tubo de 30 cm centrado en Y (-0.15 a +0.15), radio 2,2 cm.
-            m.Cylinder(M.Rubber, new Vector3(0f, -0.155f, 0f), new Vector3(0f, -0.132f, 0f), 0.0235f, 20, 0.002f); // tapa base negra
-            m.Cylinder(M.MetalRed, new Vector3(0f, -0.132f, 0f), new Vector3(0f, 0.000f, 0f), 0.022f, 20);          // mitad inferior roja (agarre)
-            for (int i = 0; i < 4; i++)
-                m.Cylinder(M.Rubber, new Vector3(0f, -0.112f + i * 0.024f, 0f), new Vector3(0f, -0.106f + i * 0.024f, 0f), 0.0228f, 20);
-            m.Cylinder(M.MetalWhite, new Vector3(0f, 0.000f, 0f), new Vector3(0f, 0.135f, 0f), 0.022f, 20);         // mitad superior blanca
-            m.Cylinder(M.Rubber, new Vector3(0f, 0.135f, 0f), new Vector3(0f, 0.155f, 0f), 0.0238f, 20, 0.002f);    // tapa negra superior
-            m.Cylinder(M.MetalDark, new Vector3(0f, 0.152f, 0f), new Vector3(0f, 0.162f, 0f), 0.013f, 16);          // boquilla encendedor
-
-            // Etiqueta propia «BENGALA DE EMERGENCIA» en la mitad superior blanca (dos caras opuestas ligeramente separadas).
-            if (labelMat != null)
-            {
-                m.Panel(labelMat, new Vector3(0f, 0.068f, 0.0232f), Vector3.forward, new Vector2(0.026f, 0.110f));
-                m.Panel(labelMat, new Vector3(0f, 0.068f, -0.0232f), Vector3.back, new Vector2(0.026f, 0.110f));
-            }
-            return m;
-        }
-
-        private static PropMesh BuildSyringeMesh()
-        {
-            var m = new PropMesh();
-            // Jeringa de ~18 cm centrada en Y (-0.09 a +0.09).
-            m.Cylinder(M.MetalDark, new Vector3(0f, -0.092f, 0f), new Vector3(0f, -0.084f, 0f), 0.017f, 16);  // tope émbolo
-            m.Cylinder(M.Chrome, new Vector3(0f, -0.084f, 0f), new Vector3(0f, -0.038f, 0f), 0.005f, 12);     // vástago
-            m.Box(M.MetalDark, new Vector3(0f, -0.036f, 0f), new Vector3(0.038f, 0.006f, 0.016f), 0.001f);    // pestaña dedos
-            m.Cylinder(M.Glass, new Vector3(0f, -0.035f, 0f), new Vector3(0f, 0.048f, 0f), 0.0125f, 18);      // cuerpo transparente
-            m.Cylinder(M.GlowGreen, new Vector3(0f, -0.028f, 0f), new Vector3(0f, 0.038f, 0f), 0.0095f, 16);  // adrenalina
-            m.Cylinder(M.Rubber, new Vector3(0f, -0.034f, 0f), new Vector3(0f, -0.024f, 0f), 0.0108f, 16);    // junta émbolo
-            m.Cylinder(M.MetalDark, new Vector3(0f, 0.048f, 0f), new Vector3(0f, 0.060f, 0f), 0.0075f, 14);   // collarín aguja
-            m.Cylinder(M.Chrome, new Vector3(0f, 0.060f, 0f), new Vector3(0f, 0.096f, 0f), 0.0018f, 10);      // aguja
-            return m;
-        }
-
-        private static PropMesh BuildDoorWedgeMesh()
-        {
-            var m = new PropMesh();
-            // Cuña escalonada suave de 16 cm de largo (Z de -0.08 a +0.08), 7,5 cm de ancho, subiendo de 0,6 cm a 4,8 cm.
-            const int slices = 10;
-            float length = 0.16f;
-            float width = 0.076f;
-            for (int i = 0; i < slices; i++)
-            {
-                float t0 = i / (float)slices;
-                float t1 = (i + 1) / (float)slices;
-                float tm = (t0 + t1) * 0.5f;
-                float h = Mathf.Lerp(0.008f, 0.048f, tm);
-                float z = Mathf.Lerp(-length * 0.5f, length * 0.5f, tm);
-                float segLen = length / slices + 0.001f;
-                m.Box(M.Rubber, new Vector3(0f, 0.004f, z), new Vector3(width, 0.008f, segLen), 0.001f);
-                if (h > 0.008f)
-                    m.Box(M.MetalRed, new Vector3(0f, 0.008f + (h - 0.008f) * 0.5f, z), new Vector3(width * 0.96f, h - 0.008f, segLen), 0.001f);
-                if (i % 2 == 1)
-                    m.Box(M.Rubber, new Vector3(0f, h + 0.001f, z), new Vector3(width * 0.86f, 0.003f, segLen * 0.45f), 0f);
-            }
-            return m;
-        }
-
-        private static GameObject BuildFlarePrefab(PropMesh flareMesh, FlareSettings settings, Object meshes)
+        private static GameObject BuildFlarePrefab(FlareSettings settings)
         {
             var root = new GameObject("Flare");
             try
@@ -141,7 +60,7 @@ namespace SomethingWaits.DebugTools.Editor
                 nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
                 nt.Interpolate = true;
 
-                flareMesh.Build("Bengala_Malla", root.transform, meshes, Vector3.zero, 0f, isStatic: false);
+                FlareBody(root.transform);
 
                 var tip = new GameObject("Tip").transform;
                 tip.SetParent(root.transform, false);
@@ -255,92 +174,5 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(scatter, "settings", GetOrCreate<SupportItemsSettings>(SupportItemsSettingsPath));
         }
 
-        /// <summary>Textura y material propios de la etiqueta «BENGALA DE EMERGENCIA» (generada por código).</summary>
-        private static Material EnsureFlareLabelMaterial()
-        {
-            const int w = 256, h = 64;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, mipChain: false);
-            var pixels = new Color[w * h];
-            Color white = new Color(0.95f, 0.94f, 0.91f, 1f);
-            Color red = new Color(0.78f, 0.12f, 0.10f, 1f);
-            Color ink = new Color(0.10f, 0.10f, 0.12f, 1f);
-
-            for (int y = 0; y < h; y++)
-            {
-                bool border = y < 8 || y >= h - 8;
-                for (int x = 0; x < w; x++)
-                    pixels[y * w + x] = border ? red : white;
-            }
-
-            DrawBitmapText(pixels, w, h, "BENGALA DE", 28, 36, 4, ink);
-            DrawBitmapText(pixels, w, h, "EMERGENCIA", 28, 12, 4, red);
-
-            // El texto se lee a lo largo del tubo: la imagen se gira un cuarto de vuelta.
-            var turned = new Color[w * h];
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                    turned[x * h + (h - 1 - y)] = pixels[y * w + x];
-            tex.Reinitialize(h, w);
-            tex.SetPixels(turned);
-            tex.Apply();
-            File.WriteAllBytes(FlareLabelTexturePath, tex.EncodeToPNG());
-            Object.DestroyImmediate(tex);
-            AssetDatabase.ImportAsset(FlareLabelTexturePath, ImportAssetOptions.ForceUpdate);
-
-            var imported = AssetDatabase.LoadAssetAtPath<Texture2D>(FlareLabelTexturePath);
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(FlareLabelMaterialPath);
-            if (mat == null)
-            {
-                var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-                mat = new Material(shader) { name = "Mat_FlareLabel" };
-                AssetDatabase.CreateAsset(mat, FlareLabelMaterialPath);
-            }
-            mat.SetTexture("_BaseMap", imported);
-            mat.SetColor("_BaseColor", Color.white);
-            EditorUtility.SetDirty(mat);
-            return mat;
-        }
-
-        private static void DrawBitmapText(Color[] pixels, int w, int h, string text, int startX, int startY, int scale, Color color)
-        {
-            int x = startX;
-            foreach (char ch in text)
-            {
-                var glyph = Glyph(ch);
-                for (int row = 0; row < 5; row++)
-                {
-                    int bits = glyph[row];
-                    for (int col = 0; col < 4; col++)
-                    {
-                        if ((bits & (1 << (3 - col))) == 0) continue;
-                        for (int dy = 0; dy < scale; dy++)
-                            for (int dx = 0; dx < scale; dx++)
-                            {
-                                int px = x + col * scale + dx;
-                                int py = startY + (4 - row) * scale + dy;
-                                if (px >= 0 && px < w && py >= 0 && py < h)
-                                    pixels[py * w + px] = color;
-                            }
-                    }
-                }
-                x += 5 * scale;
-            }
-        }
-
-        private static int[] Glyph(char c) => c switch
-        {
-            'A' => new[] { 0b0110, 0b1001, 0b1111, 0b1001, 0b1001 },
-            'B' => new[] { 0b1110, 0b1001, 0b1110, 0b1001, 0b1110 },
-            'C' => new[] { 0b0111, 0b1000, 0b1000, 0b1000, 0b0111 },
-            'D' => new[] { 0b1110, 0b1001, 0b1001, 0b1001, 0b1110 },
-            'E' => new[] { 0b1111, 0b1000, 0b1110, 0b1000, 0b1111 },
-            'G' => new[] { 0b0111, 0b1000, 0b1011, 0b1001, 0b0111 },
-            'I' => new[] { 0b1110, 0b0100, 0b0100, 0b0100, 0b1110 },
-            'L' => new[] { 0b1000, 0b1000, 0b1000, 0b1000, 0b1111 },
-            'M' => new[] { 0b1001, 0b1111, 0b1111, 0b1001, 0b1001 },
-            'N' => new[] { 0b1001, 0b1101, 0b1011, 0b1001, 0b1001 },
-            'R' => new[] { 0b1110, 0b1001, 0b1110, 0b1010, 0b1001 },
-            _ => new[] { 0, 0, 0, 0, 0 },
-        };
     }
 }

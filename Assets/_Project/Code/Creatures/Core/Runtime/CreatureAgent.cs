@@ -177,7 +177,16 @@ namespace SomethingWaits.Creatures.Core
         public bool IsDarted => Time.time < dartedUntil;
 
         /// <summary>Un dardo la deja quieta unos segundos: ni piensa, ni anda, ni ataca. Dentro de un conducto no le llega.</summary>
-        public bool ServerDart(DartSettings settings) => ServerStun(settings != null ? settings.CreatureSeconds : 0f);
+        public bool ServerDart(DartSettings settings)
+        {
+            if (!ServerStun(settings != null ? settings.CreatureSeconds : 0f)) return false;
+            hasDart.Value = true;
+            return true;
+        }
+
+        // Aturdida por un dardo lo lleva clavado; por un escopetazo, un cepo o una descarga, no.
+        private readonly NetworkVariable<bool> hasDart = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        public bool HasDart => hasDart.Value;
 
         /// <summary>La deja quieta <paramref name="seconds"/> segundos (dardo, cortocircuito o cepo). Dentro de un conducto o pared no le llega.</summary>
         public bool ServerStun(float seconds)
@@ -187,6 +196,7 @@ namespace SomethingWaits.Creatures.Core
             float now = NetworkManager.ServerTime.TimeAsFloat;
             Vector4 was = stun.Value;
             bool still = now < was.w;
+            if (!still) hasDart.Value = false;
             Vector3 from = DartComesFrom();
             stun.Value = new Vector4(still ? was.x : from.x, still ? was.y : from.z, still ? was.z : now, Mathf.Max(was.w, now + seconds));
             if (nav.isOnNavMesh) nav.ResetPath();

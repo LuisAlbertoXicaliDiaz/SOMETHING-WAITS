@@ -21,12 +21,12 @@ namespace SomethingWaits.Tests.EditMode.Voice
         [Test]
         public void VoiceIsWholeUpCloseAndGoneFarAway()
         {
-            Assert.AreEqual((1.5f, 20f), (Settings.ClearDistance, Settings.MaxDistance));
+            Assert.AreEqual((4f, 35f), (Settings.ClearDistance, Settings.MaxDistance));
             Assert.AreEqual(1f, VoiceRules.Gain(0f, Settings));
-            Assert.AreEqual(1f, VoiceRules.Gain(1.5f, Settings));
-            Assert.AreEqual(0f, VoiceRules.Gain(20f, Settings));
+            Assert.AreEqual(1f, VoiceRules.Gain(4f, Settings));
+            Assert.AreEqual(0f, VoiceRules.Gain(35f, Settings));
             Assert.AreEqual(0f, VoiceRules.Gain(400f, Settings));
-            for (float d = 1.5f; d < 20f; d += 0.5f) Assert.Greater(VoiceRules.Gain(d, Settings), VoiceRules.Gain(d + 0.5f, Settings), $"{d} m");
+            for (float d = 4f; d < 35f; d += 0.5f) Assert.Greater(VoiceRules.Gain(d, Settings), VoiceRules.Gain(d + 0.5f, Settings), $"{d} m");
         }
 
         [Test]
@@ -184,10 +184,10 @@ namespace SomethingWaits.Tests.EditMode.Voice
         public void EveryStepAwayIsHeard()
         {
             float Db(float metres) => 20f * Mathf.Log10(VoiceRules.Gain(metres, Settings));
-            for (float d = 2f; d <= 16f; d += 2f) Assert.Less(Db(d + 2f), Db(d) - 1.2f, $"De {d} a {d + 2f} m se nota");
-            Assert.That(Db(6f), Is.InRange(-14f, -8f));
-            Assert.Less(Db(16f), -20f);
-            Assert.Greater(VoiceRules.Cutoff(2f, Settings), VoiceRules.Cutoff(12f, Settings) * 3f);
+            for (float d = 4f; d <= 30f; d += 2f) Assert.Less(Db(d + 2f), Db(d) - 1f, $"De {d} a {d + 2f} m se nota");
+            Assert.Greater(Db(8f), -6f, "En la misma sala se entiende (usuario, 2026-12-31)");
+            Assert.Less(Db(28f), -20f);
+            Assert.Greater(VoiceRules.Cutoff(4f, Settings), VoiceRules.Cutoff(28f, Settings) * 3f);
         }
 
         [Test]
@@ -222,6 +222,30 @@ namespace SomethingWaits.Tests.EditMode.Voice
                 Assert.Greater(Speak(0.03f, 2f), own * 0.05f, "Apagado, pasa todo");
             }
             finally { VoiceGate.Depth = before; }
+        }
+
+        /// <summary>El usuario, 2026-12-31: «se pierde muy fácil la voz aunque estemos cerca». En su registro, el micrófono llegaba al máximo al gritar
+        /// y después hablaba normal: el filtro tomaba el grito por su voz de siempre y callaba lo demás.</summary>
+        [Test]
+        public void AfterAShoutTheNormalVoiceIsStillHeard()
+        {
+            var gate = new VoiceGate();
+            var random = new System.Random(3);
+            float Speak(float level, float seconds)
+            {
+                double sum = 0; int n = (int)(seconds * 48000);
+                for (int i = 0; i < n; i++)
+                {
+                    float v = gate.Next(i % 24000 < 14400 ? level * (float)(random.NextDouble() * 2 - 1) : 0f, 48000);
+                    sum += v * v;
+                }
+                return Mathf.Sqrt((float)(sum / n));
+            }
+            Speak(0.07f, 4f);
+            Speak(1f, 2f);
+            Speak(0.07f, 1.5f);
+            Assert.Greater(Speak(0.07f, 1f), 0.03f, "Segundo y medio después del grito ya se le oye");
+            Assert.Greater(Speak(0.07f, 5f), 0.05f, "Y enseguida con su volumen");
         }
 
         [Test]

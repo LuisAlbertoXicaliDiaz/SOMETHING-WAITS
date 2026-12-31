@@ -92,9 +92,7 @@ namespace SomethingWaits.Tests.PlayMode
                 Assert.AreEqual(1f, pose.StunAmount, 0.01f, $"{name}: aturdida");
                 Assert.IsTrue(pose.DartShown, $"{name}: con el dardo clavado");
                 if (id == "trepador") Assert.Less(pose.LastHeight, 1.0f, $"{name}: cae del techo al suelo");
-                // El Carnicero dobla sus propias patas: se compara con lo que medía antes del dardo.
-                else if (id == MatchSetup.ForestOnly) Assert.Less(pose.LastHeight, before - 0.15f, $"{name}: cae sobre la tripa");
-                else Assert.Greater(pose.LastLowered, 0.04f, $"{name}: se viene abajo respecto a su animación");
+                else Assert.Less(pose.LastHeight, before - 0.15f, $"{name}: se viene abajo");
                 if (cam != null)
                 {
                     Vector3 c = agent.transform.position;

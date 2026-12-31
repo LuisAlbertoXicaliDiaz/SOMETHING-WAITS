@@ -48,6 +48,13 @@ namespace SomethingWaits.Players
             }
         }
 
+        /// <summary>Gasto de golpe (un salto).</summary>
+        public void Spend(float amount)
+        {
+            Value = Math.Max(0f, Value - Math.Max(0f, amount));
+            if (Value <= 0f) IsExhausted = true;
+        }
+
         public void Reset()
         {
             Value = 1f;

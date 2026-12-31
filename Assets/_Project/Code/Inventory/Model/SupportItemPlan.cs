@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace SomethingWaits.Inventory
 {
     /// <summary>
-    /// Reparto determinista por semilla de los objetos de apoyo (bengala, jeringa, cuña, lanzadardos) sobre los sitios libres
+    /// Reparto determinista por semilla de los objetos de apoyo (bengala, jeringa, cuña, lanzadardos, escopeta y cartuchos) sobre los sitios libres
     /// que quedan después de los obligatorios, las pilas y los señuelos.
     /// </summary>
     public static class SupportItemPlan
@@ -32,9 +32,11 @@ namespace SomethingWaits.Inventory
             int wedges,
             int seed,
             IReadOnlyList<string> favoredZones = null,
-            int dartGuns = 0)
+            int dartGuns = 0,
+            int shotguns = 0,
+            int shells = 0)
         {
-            int total = Math.Max(0, flares) + Math.Max(0, syringes) + Math.Max(0, wedges) + Math.Max(0, dartGuns);
+            int total = Math.Max(0, flares) + Math.Max(0, syringes) + Math.Max(0, wedges) + Math.Max(0, dartGuns) + Math.Max(0, shotguns) + Math.Max(0, shells);
             if (zoneOfFreeSpot == null || zoneOfFreeSpot.Count == 0 || total == 0)
                 return Array.Empty<Assignment>();
 
@@ -43,6 +45,7 @@ namespace SomethingWaits.Inventory
             for (int i = 0; i < syringes; i++) kinds.Add(ItemKind.Syringe);
             for (int i = 0; i < wedges; i++) kinds.Add(ItemKind.DoorWedge);
             for (int i = 0; i < dartGuns; i++) kinds.Add(ItemKind.DartGun);
+            for (int i = 0; i < shells; i++) kinds.Add(ItemKind.Shells);
 
             var byZone = new SortedDictionary<string, List<int>>(StringComparer.Ordinal);
             for (int i = 0; i < zoneOfFreeSpot.Count; i++)
@@ -64,6 +67,8 @@ namespace SomethingWaits.Inventory
                 int j = random.Next(i + 1);
                 (kinds[i], kinds[j]) = (kinds[j], kinds[i]);
             }
+            // La escopeta, la primera: si no hay sitio para todo, que no sea lo que falte.
+            for (int i = 0; i < shotguns; i++) kinds.Insert(0, ItemKind.Shotgun);
 
             for (int k = 0; k < kinds.Count && usedSpots.Count < zoneOfFreeSpot.Count; k++)
             {

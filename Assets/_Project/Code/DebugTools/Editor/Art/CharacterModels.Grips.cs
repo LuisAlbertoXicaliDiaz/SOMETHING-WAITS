@@ -17,8 +17,9 @@ namespace SomethingWaits.DebugTools.Editor
     internal static partial class CharacterModels
     {
         private const float FistAngle = 52f;
-        private static readonly Vector3 FistElbow = new(0.55f, -0.14f, -0.82f), CardElbow = new(0.30f, -0.74f, -0.60f);
+        private static readonly Vector3 FistElbow = new(0.55f, -0.14f, -0.82f);
         private const float WristMax = 38f;
+        private static readonly Vector3 CardLift = new(0.10f, 0.005f, 0.045f), KeyLift = new(0.02f, -0.07f, 0f); // el cuerpo la lleva delante, con el codo doblado: con el brazo estirado parecía una bandeja
         private static readonly Vector3 ArmFrom = new Vector3(-0.36f, -0.46f, -0.81f).normalized;
         private static readonly string[] Closing = { "Index", "Fingers", "Ring", "Pinky" };
         private static readonly float[] CurlRate = { 1f, 1.05f, 0.62f }, CurlMax = { 84f, 98f, 58f };
@@ -30,14 +31,21 @@ namespace SomethingWaits.DebugTools.Editor
         private sealed class Style
         {
             public Vector3 Palm = new(0.45f, 0.90f, 0f);
+            public float Wrist = WristMax; // lo más que se dobla la muñeca buscando el antebrazo
             public float Angle = FistAngle, At = -0.012f, Reach = 0.70f, MaxCurl = 1f;
             public bool Wrap; // el pulgar rodea el mango y se cruza por delante de los dedos
             public float[] Index; // tope propio del índice: estirado sobre el mango
             public Vector3? ThumbSpot, ThumbWay, ThumbSide;
+            public bool Straight; // la muñeca recta, sin buscar el antebrazo de la vista
+            public float Pinch; // > 0: el objeto no va en el puño, sino entre la yema del pulgar y el costado del índice; a esta distancia de la palma
         }
+
+        private static bool Gun(string label) => label.EndsWith("Lanzadardos", StringComparison.Ordinal) || label.EndsWith("Escopeta", StringComparison.Ordinal);
 
         private static Style StyleOf(string item) => item switch
         {
+            // Con las yemas, por la mitad de atrás: la otra mitad entra en la recámara.
+            "Cartuchos" => new Style { Palm = new(0.98f, 0.20f, 0f), Angle = 80f, At = -0.018f, Reach = 0.95f, ThumbSide = new(0.15f, 1f, 0f), ThumbWay = new(0.70f, 0.05f, 0.60f), ThumbSpot = new(0f, 0f, 0.004f) },
             // De lado, como un vaso: la palma en un costado, los dedos por delante y el pulgar por detrás.
             "Bateria" or "Fusible" or "Mono" => new Style { Palm = new(0.98f, 0.20f, 0f), Angle = 82f, At = 0f, ThumbSide = new(0.10f, 1f, 0f), ThumbWay = new(0.80f, 0.05f, 0.45f), ThumbSpot = new(-0.004f, 0f, 0.026f) },
             "Bengala" => new Style { Palm = new(0.94f, 0.34f, 0f), Angle = 76f, At = 0f },
@@ -49,12 +57,101 @@ namespace SomethingWaits.DebugTools.Editor
             // Puño de herramienta.
             "Palanca" or "Cizalla" => new Style { Palm = new(0.86f, 0.50f, 0f), Angle = 76f, Reach = 0.60f, Wrap = true },
             "Manivela" => new Style { Palm = new(0.80f, 0.60f, 0f), Angle = 74f, Reach = 0.60f, Wrap = true },
+            // Por debajo del guardamanos: la palma hacia arriba y los dedos por el otro costado.
+            "Escopeta_Apoyo" => new Style { Palm = new(0.42f, 0.91f, 0f), Angle = 52f, Wrist = 56f, At = 0f, Reach = 0.74f, ThumbSide = new(-0.95f, 0.20f, 0f), ThumbWay = new(-0.10f, 0.45f, 0.88f), ThumbSpot = new(0f, 0.004f, 0.030f) },
             // El índice, al gatillo.
-            "Lanzadardos" => new Style { Index = new[] { 46f, 58f, 30f }, Wrap = true },
+            "Lanzadardos" or "Escopeta" => new Style { Index = new[] { 46f, 58f, 30f }, Wrap = true },
             // Pinzada por un lado: los dedos debajo y el pulgar encima.
             "Cuna" => new Style { Palm = new(0.10f, 0.99f, 0f), Angle = 68f, Reach = 1.18f, MaxCurl = 0.45f, ThumbSide = new(0f, 1f, 0f), ThumbWay = new(0.92f, -0.20f, 0.35f), ThumbSpot = new(-0.018f, 0f, 0.016f) },
+            // Como para meterla en la cerradura: el puño a medio cerrar, la anilla sobre el costado del índice y el pulgar encima.
+            "LlaveCelda" => new Style { Palm = new(0.98f, 0.20f, 0f), Angle = 88f, At = -0.075f, Reach = 1.10f, Pinch = 0.026f, MaxCurl = 0.86f, Index = new[] { 58f, 80f, 40f }, ThumbSide = new(0f, 0f, 1f), ThumbWay = new(0.30f, -0.94f, -0.12f), ThumbSpot = new(0f, 0f, 0.006f) },
             _ => new Style(),
         };
+
+        /// <summary>
+        /// Cómo coge un personaje una tarjeta, posado en Blender sobre su mano (agarre_tarjeta.py): todo respecto a la tarjeta, en metros y ejes de Unity.
+        /// Los giros son los que hace cada hueso desde su reposo.
+        /// </summary>
+        [Serializable]
+        private sealed class CardGrip
+        {
+            public float scale;
+            public float[] wrist, hand, elbow, turns;
+            public string[] bones;
+
+            public static CardGrip Of(string kind, string name)
+            {
+                string path = $"ArtSource/Characters/Comun/Agarres/salida/{kind}_{name}.json";
+                var g = JsonUtility.FromJson<CardGrip>(System.IO.File.ReadAllText(path));
+                if (Mathf.Abs(g.scale - PrototypeAssetBuilder.CardInHand) > 1e-4f) throw new InvalidOperationException($"{path}: está posado sobre una tarjeta de otro tamaño ({g.scale})");
+                return g;
+            }
+
+            public static Vector3 Vector(float[] v) => new(v[0], v[1], v[2]);
+            public static Quaternion Turn(float[] v, int i = 0) => new Quaternion(v[i], v[i + 1], v[i + 2], v[i + 3]).normalized;
+        }
+
+        /// <summary>El modelo tal como sale de Blender, para saber cómo está cada hueso en reposo.</summary>
+        private static Dictionary<string, Quaternion> RestTurns(string name)
+        {
+            var model = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/{name}/CH_{name}.fbx"));
+            try
+            {
+                model.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                return model.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("SW_", StringComparison.Ordinal)).ToDictionary(t => t.name, t => t.rotation);
+            }
+            finally { Object.DestroyImmediate(model); }
+        }
+
+        /// <summary>La mano izquierda con una tarjeta, una credencial o la nota: la postura viene de Blender y aquí solo se lleva a su sitio.</summary>
+        private static Mesh HoldCard(string name, CharacterSkeleton source, ItemDefinition item, string label, bool save, List<CharacterSkeleton.HeldPose> poses)
+        {
+            var grip = CardGrip.Of(item.Kind == ItemKind.Credential ? "Credencial" : "Tarjeta", name);
+            var rest = RestTurns(name);
+            var copy = Object.Instantiate(source.gameObject);
+            var thing = Object.Instantiate(item.Model);
+            try
+            {
+                copy.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                copy.SetActive(true);
+                thing.transform.SetPositionAndRotation(item.HeldPosition, Quaternion.Euler(item.HeldEuler));
+                thing.transform.localScale = Vector3.one * item.HeldScale;
+                var filter = thing.GetComponentInChildren<MeshFilter>();
+                var card = filter.transform;
+                Vector3 at = card.position;
+                // La nota es más larga: se coge a la misma distancia de su borde de abajo.
+                if (item.Kind is not (ItemKind.Key or ItemKind.Credential)) at -= card.forward * (-filter.sharedMesh.bounds.min.z * card.lossyScale.z - 0.0856f * 0.5f * grip.scale);
+
+                var s = copy.GetComponent<CharacterSkeleton>();
+                const int upper = (int)CharacterBone.LeftUpperArm;
+                Transform a = s.Real[upper], b = s.Real[upper + 1], c = s.Real[upper + 2];
+                Vector3 elbow = card.rotation * CardGrip.Vector(grip.elbow);
+                a.rotation = Quaternion.FromToRotation(b.position - a.position, -elbow) * a.rotation;
+                b.rotation = Quaternion.FromToRotation(c.position - b.position, -elbow) * b.rotation;
+                Quaternion hand = card.rotation * CardGrip.Turn(grip.hand);
+                c.rotation = hand * rest[c.name];
+                s.ForearmRoll = 0.8f;
+                s.RollForearm(CharacterBone.LeftUpperArm, 0);
+                a.position += at + card.rotation * CardGrip.Vector(grip.wrist) - c.position;
+                for (int i = 0; i < grip.bones.Length; i++) // cada articulación después de la anterior
+                    s.Fingers.First(f => f.Bone.name == grip.bones[i]).Bone.rotation = hand * CardGrip.Turn(grip.turns, i * 4) * rest[grip.bones[i]];
+
+                poses.Add(new CharacterSkeleton.HeldPose { Item = item.DisplayName, Wrist = c.position, Hand = c.rotation, Fingers = s.Fingers.Where(f => !f.Right).Select(f => f.Bone.localRotation).ToArray() });
+                if (!save) return null;
+                var skin = copy.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "Body_LOD0");
+                var baked = new Mesh();
+                skin.BakeMesh(baked, true);
+                var result = Cut(baked, skin, a, true, out _);
+                Object.DestroyImmediate(baked);
+                Debug.Log($"[Agarre] {name} {label}: posado en Blender, muñeca {Vector3.Angle(c.position - b.position, hand * rest[c.name] * s.FingerDirection[0]):0}°, giro {s.WristTwist[0]:0}°, {result.triangles.Length / 3} triángulos");
+                return Save(result, $"FP_{name}_{label}");
+            }
+            finally
+            {
+                Object.DestroyImmediate(copy);
+                Object.DestroyImmediate(thing);
+            }
+        }
 
         /// <summary>Lo que se agarra, con su forma real, colocado como va en la mano.</summary>
         private sealed class Solid : IDisposable
@@ -154,7 +251,7 @@ namespace SomethingWaits.DebugTools.Editor
         }
 
         /// <summary>Una mano (0 izquierda, 1 derecha) cerrada sobre un objeto colocado como va en el juego.</summary>
-        private static (Mesh mesh, Material[] materials, float[] curl) Grip(string name, CharacterSkeleton source, int side, Solid solid, string label, bool card, Style style, Vector3 turn, bool save, List<CharacterSkeleton.HeldPose> poses, string item)
+        private static (Mesh mesh, Material[] materials, float[] curl) Grip(string name, CharacterSkeleton source, int side, Solid solid, string label, Style style, Vector3 turn, bool save, List<CharacterSkeleton.HeldPose> poses, string item)
         {
             var copy = Object.Instantiate(source.gameObject);
             copy.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
@@ -175,30 +272,21 @@ namespace SomethingWaits.DebugTools.Editor
                 var near = solid.Points.Where(p => p.z > -0.045f && p.z < 0.045f && new Vector2(p.x, p.y).magnitude < 0.045f).ToList();
                 if (near.Count < 8) near = solid.Points;
                 Vector3 low = near.Aggregate(Vector3.Min), high = near.Aggregate(Vector3.Max), centre = (low + high) * 0.5f;
-                Card(solid.Points, out Vector3 middle, out Vector3 face, out Vector3 up, out float half);
-                centre.z = label == "Derecha" ? -0.030f : label.EndsWith("Lanzadardos", StringComparison.Ordinal) ? -0.045f : style.At; // a qué altura del mango va la mano
+                if (style.Pinch > 0f) centre = Vector3.zero;
+                centre.z = label == "Derecha" ? -0.030f : Gun(label) ? -0.045f : style.At; // a qué altura del mango va la mano
 
-                Vector3 along, inward, elbow, hold, across = default;
-                if (card)
-                {
-                    // Pinza: los dedos por detrás, el pulgar por delante y la carta de cara a quien la mira.
-                    inward = face;
-                    along = (up * 0.86f + Flip(Vector3.left) * 0.50f).normalized;
-                    along = Vector3.ProjectOnPlane(along, inward).normalized;
-                    elbow = Flip(CardElbow);
-                    hold = middle - up * (half * 0.45f);
-                }
-                else
+                Vector3 along, inward, elbow, hold, across;
                 {
                     Vector3 palm = side == 0 ? new Vector3(-style.Palm.x, style.Palm.y, 0f).normalized : PalmFaces.normalized; // como mano derecha; Flip la pasa a la izquierda
                     inward = Flip(palm);
                     across = Flip(Vector3.Cross(Vector3.forward, palm));
                     along = Vector3.forward * Mathf.Cos(style.Angle * Mathf.Deg2Rad) + across * Mathf.Sin(style.Angle * Mathf.Deg2Rad);
                     // El antebrazo llega siempre desde abajo y desde su lado, gire como gire la mano.
-                    bool natural = side == 0 && !label.EndsWith("Lanzadardos", StringComparison.Ordinal);
+                    bool natural = side == 0 && !Gun(label);
                     elbow = natural ? Quaternion.Inverse(Quaternion.Euler(turn)) * ArmFrom : Flip(FistElbow);
                     // Y si aun así la muñeca se doblaría más de lo que da una mano, el antebrazo entra más en línea con ella.
-                    if (natural) elbow = Vector3.RotateTowards(elbow, -along, Mathf.Max(0f, Vector3.Angle(elbow, -along) - WristMax) * Mathf.Deg2Rad, 0f);
+                    if (style.Straight) elbow = -along;
+                    else if (natural) elbow = Vector3.RotateTowards(elbow, -along, Mathf.Max(0f, Vector3.Angle(elbow, -along) - style.Wrist) * Mathf.Deg2Rad, 0f);
                     hold = centre;
                 }
 
@@ -210,15 +298,15 @@ namespace SomethingWaits.DebugTools.Editor
                 s.RollForearm((CharacterBone)upper, side);
 
                 // ---- La palma se acerca hasta tocar ----
-                float reach = Vector3.Distance(c.position, Bone("Fingers1").position) * (card ? 1.04f : style.Reach), gap = card ? 0.060f : 0.075f;
+                float reach = Vector3.Distance(c.position, Bone("Fingers1").position) * style.Reach, gap = 0.075f;
                 void Place(float g) => a.position += hold - along * reach - inward * g - c.position;
-                if (card) foreach (string n in Closing) Joint(n + 1).Bone.localRotation = Joint(n + 1).Rest * Quaternion.AngleAxis(-26f, Joint(n + 1).Axis);
                 Place(gap);
-                bool Touches() => card ? flesh.Depth(c, solid) > 0.0002f || fingers.Any(f => !f.Bone.name.Contains("Thumb") && flesh.Depth(f.Bone, solid) > 0.0002f) : flesh.Depth(c, solid) > 0.0015f;
-                while (gap > 0.012f)
+                bool Touches() => flesh.Depth(c, solid) > 0.0015f;
+                if (style.Pinch > 0f) Place(gap = style.Pinch);
+                else while (gap > 0.012f)
                 {
                     Place(gap - 0.001f);
-                    if (Touches()) { Place(gap + (card ? 0.0015f : 0f)); break; }
+                    if (Touches()) { Place(gap); break; }
                     gap -= 0.001f;
                 }
 
@@ -228,9 +316,9 @@ namespace SomethingWaits.DebugTools.Editor
                 {
                     string finger = Closing[f];
                     var joints = new[] { Joint(finger + 1), Joint(finger + 2), Joint(finger + 3) };
-                    var angle = new[] { card ? -26f : -14f, 0f, 0f }; // para una tarjeta la mano se abre plana detrás
+                    var angle = new[] { -14f, 0f, 0f };
                     int free = 0; // la primera articulación que aún puede moverse
-                    float Top(int j) => finger == "Index" && style.Index != null ? style.Index[j] : CurlMax[j] * (card ? 0.55f : style.MaxCurl);
+                    float Top(int j) => finger == "Index" && style.Index != null ? style.Index[j] : CurlMax[j] * style.MaxCurl;
                     void Set(int j) => joints[j].Bone.localRotation = joints[j].Rest * Quaternion.AngleAxis(angle[j], joints[j].Axis);
                     for (int j = 0; j < 3; j++) Set(j);
                     for (int step = 0; step < 120 && free < 3; step++)
@@ -241,19 +329,17 @@ namespace SomethingWaits.DebugTools.Editor
                             Set(j);
                         }
                         int touched = -1;
-                        for (int j = free; j < 3; j++) if (flesh.Depth(joints[j].Bone, solid) > (card ? 0.0001f : 0.0012f)) { touched = j; break; }
-                        if (touched >= 0 && card) // un papel no cede: se deshace el último paso
-                            for (int j = free; j < 3; j++) { angle[j] -= CurlRate[j]; Set(j); }
+                        for (int j = free; j < 3; j++) if (flesh.Depth(joints[j].Bone, solid) > 0.0012f) { touched = j; break; }
                         if (touched >= 0) free = touched + 1;
                         if (angle[free < 3 ? free : 2] >= Top(free < 3 ? free : 2) - 0.01f) free++;
                     }
-                    if (finger == "Index" && item == "Lanzadardos") for (int j = 0; j < 3; j++) { angle[j] = style.Index[j]; Set(j); } // por dentro del guardamonte, al gatillo
+                    if (finger == "Index" && Gun(label)) for (int j = 0; j < 3; j++) { angle[j] = style.Index[j]; Set(j); } // por dentro del guardamonte, al gatillo
                     for (int j = 0; j < 3; j++) curl[f * 3 + j] = angle[j];
                 }
                 // Un dedo que no encuentra nada (el objeto acaba antes), o que tropieza nada más empezar, se cierra como su vecino.
                 bool Lost(int f) => curl[f * 3] > CurlMax[0] - 1f || curl[f * 3] < -11f;
                 int first = style.Index == null ? 0 : 1; // el índice con sitio propio no cuenta
-                if (!card && style.MaxCurl >= 1f)
+                if (style.MaxCurl >= 1f)
                 {
                     var lost = Enumerable.Range(first, 4 - first).Where(Lost).ToArray();
                     foreach (int f in lost)
@@ -269,16 +355,22 @@ namespace SomethingWaits.DebugTools.Editor
                     }
                 }
 
+                // La mano sube hasta que el índice toca la llave por debajo.
+                for (int step = 0; style.Pinch > 0f && step < 90; step++)
+                {
+                    if (fingers.Any(f => !f.Bone.name.Contains("Thumb") && flesh.Depth(f.Bone, solid) > 0.0005f)) break;
+                    a.position += Vector3.forward * 0.001f;
+                }
+
                 // ---- El pulgar, por el otro lado ----
                 Transform t1 = Bone("Thumb1"), t2 = Bone("Thumb2"), t3 = Bone("Thumb3");
                 Quaternion r1 = t1.localRotation, r2 = t2.localRotation, r3 = t3.localRotation;
                 Vector3 last = Quaternion.Inverse(t3.rotation) * (t3.position - t2.position).normalized;
                 float thick = Mathf.Clamp(Mathf.Max(high.x - low.x, high.y - low.y) * 0.5f, 0.006f, 0.034f);
-                Vector3 outward = card ? face : Flip(new Vector3(0.40f, 0.92f, 0f)).normalized;
-                Vector3 tipWay = card ? (up * 0.75f + Flip(Vector3.left) * -0.35f - face * 0.30f).normalized : Flip(new Vector3(-0.42f, -0.10f, 0.90f)).normalized;
-                Vector3 thumbSide = (Bone("Index1").position - Bone("Fingers1").position).normalized;
-                Vector3 spot = card ? hold + thumbSide * 0.024f - up * 0.004f : new Vector3(centre.x, centre.y, 0.030f);
-                if (!card && side == 0)
+                Vector3 outward = Flip(new Vector3(0.40f, 0.92f, 0f)).normalized;
+                Vector3 tipWay = Flip(new Vector3(-0.42f, -0.10f, 0.90f)).normalized;
+                Vector3 spot = new Vector3(centre.x, centre.y, 0.030f);
+                if (side == 0)
                 {
                     outward = (style.ThumbSide ?? inward * 0.65f - across * 0.76f).normalized;
                     tipWay = (style.ThumbWay ?? Vector3.forward * 0.9f + across * 0.42f).normalized;
@@ -290,15 +382,13 @@ namespace SomethingWaits.DebugTools.Editor
                     }
                     if (style.ThumbSpot is { } fixedSpot) spot = new Vector3(centre.x, centre.y, 0f) + fixedSpot;
                 }
-                float out_ = card ? 0.006f : style.ThumbSpot != null ? 0.004f : thick * 0.6f;
+                float out_ = style.ThumbSpot != null ? 0.004f : thick * 0.6f;
                 for (int step = 0; step < 70; step++, out_ += 0.001f)
                 {
                     t1.localRotation = r1; t2.localRotation = r2; t3.localRotation = r3;
                     TwoBone.Solve(t1, t2, t3, spot + outward * out_ - tipWay * 0.012f, style.Wrap ? outward - across : outward + Flip(Vector3.right) * 0.6f, 1f);
                     t3.rotation = Quaternion.FromToRotation(t3.rotation * last, tipWay) * t3.rotation;
-                    // En una tarjeta la yema tiene que quedar delante: desde ella hasta los ojos no puede cruzarse el papel.
-                    if (card && solid.Depth(t3.position + tipWay * 0.018f, hold + face * 0.15f) > 0f) continue;
-                    if (flesh.Depth(t3, solid) < 0.0012f && (card || flesh.Depth(t2, solid) < 0.0015f)) break;
+                    if (flesh.Depth(t3, solid) < 0.0012f && flesh.Depth(t2, solid) < 0.0015f) break;
                 }
 
                 poses?.Add(new CharacterSkeleton.HeldPose { Item = item, Wrist = c.position, Hand = c.rotation, Fingers = fingers.Select(f => f.Bone.localRotation).ToArray() });
@@ -308,7 +398,7 @@ namespace SomethingWaits.DebugTools.Editor
                 var result = Cut(baked, skin, a, side == 0, out var used);
                 Object.DestroyImmediate(baked);
                 float wrist = Vector3.Angle(along, -elbow);
-                Debug.Log($"[Agarre] {name} {label}: {(card ? "pinza" : "puño")} palma {gap * 1000f:0} mm, índice {curl[0]:0}/{curl[1]:0}/{curl[2]:0}, corazón {curl[3]:0}/{curl[4]:0}/{curl[5]:0}, anular {curl[6]:0}/{curl[7]:0}/{curl[8]:0}, meñique {curl[9]:0}/{curl[10]:0}/{curl[11]:0}, muñeca {wrist:0}°, pulgar a {out_ * 1000f:0} mm, {result.triangles.Length / 3} triángulos");
+                Debug.Log($"[Agarre] {name} {label}: puño, palma {gap * 1000f:0} mm, índice {curl[0]:0}/{curl[1]:0}/{curl[2]:0}, corazón {curl[3]:0}/{curl[4]:0}/{curl[5]:0}, anular {curl[6]:0}/{curl[7]:0}/{curl[8]:0}, meñique {curl[9]:0}/{curl[10]:0}/{curl[11]:0}, muñeca {wrist:0}°, pulgar a {out_ * 1000f:0} mm, {result.triangles.Length / 3} triángulos");
                 var own = source.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "Body_LOD0").sharedMaterials;
                 return (Save(result, $"FP_{name}_{label}"), used.Select(i => own[i]).ToArray(), curl);
             }
@@ -318,28 +408,6 @@ namespace SomethingWaits.DebugTools.Editor
             }
         }
 
-        /// <summary>Tarjetas, credencial y nota: casi sin grosor. Da su centro, hacia dónde mira (a los ojos) y cuál es su «arriba».</summary>
-        private static void Card(List<Vector3> points, out Vector3 middle, out Vector3 face, out Vector3 up, out float half)
-        {
-            middle = points.Aggregate(Vector3.zero, (s, p) => s + p) / points.Count;
-            face = Vector3.back; up = Vector3.up; half = 0.04f;
-            // La dirección en la que menos ocupa, buscada alrededor de una semiesfera.
-            float best = float.MaxValue;
-            for (int i = 0; i < 600; i++)
-            {
-                float y = 1f - (i + 0.5f) / 600f, r = Mathf.Sqrt(1f - y * y), t = i * 2.39996f;
-                var d = new Vector3(Mathf.Cos(t) * r, y, Mathf.Sin(t) * r);
-                float lo = float.MaxValue, hi = float.MinValue;
-                for (int k = 0; k < points.Count; k += 1 + points.Count / 1500) { float q = Vector3.Dot(points[k], d); lo = Mathf.Min(lo, q); hi = Mathf.Max(hi, q); }
-                if (hi - lo < best) { best = hi - lo; face = d; }
-            }
-            if (Vector3.Dot(face, new Vector3(0f, 0.35f, -1f)) < 0f) face = -face;
-            up = Vector3.ProjectOnPlane(Vector3.up, face).normalized;
-            float a = float.MaxValue, b = float.MinValue;
-            foreach (var p in points) { float q = Vector3.Dot(p - middle, up); a = Mathf.Min(a, q); b = Mathf.Max(b, q); }
-            half = (b - a) * 0.5f;
-        }
-
         /// <summary>Los agarres de un personaje: la linterna en la derecha y cada objeto en la izquierda.</summary>
         private static List<PlayerAppearance.ItemHand> Grips(string name, PlayerLook look, CharacterSkeleton s, List<(Mesh mesh, Material[] materials)> hands)
         {
@@ -347,7 +415,7 @@ namespace SomethingWaits.DebugTools.Editor
             var torch = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.FindAssets("Model_Linterna_Mano t:Prefab").Select(AssetDatabase.GUIDToAssetPath).First());
             using (var solid = new Solid(torch, Vector3.zero, Vector3.zero, 1f))
             {
-                var (mesh, materials, curl) = Grip(name, s, 1, solid, "Derecha", false, new Style(), Vector3.zero, true, null, null);
+                var (mesh, materials, curl) = Grip(name, s, 1, solid, "Derecha", new Style(), Vector3.zero, true, null, null);
                 hands.Add((mesh, materials));
                 // El cuerpo, visto desde fuera, cierra los dedos lo mismo.
                 for (int i = 0; i < s.Fingers.Length; i++)
@@ -375,20 +443,41 @@ namespace SomethingWaits.DebugTools.Editor
             foreach (var item in items)
             {
                 if (item.Model == null || item.Kind == ItemKind.Flashlight) continue;
-                using var solid = new Solid(item.Model, item.HeldPosition, item.HeldEuler, item.HeldScale);
-                bool card = item.Kind is ItemKind.Key or ItemKind.Credential || item.name.Contains("Nota");
-                string key = $"{item.HeldPosition}{item.HeldEuler}{item.HeldScale}{(card ? "carta" : item.name)}{(item.Kind == ItemKind.Key ? 1 : 0)}";
+                bool card = (item.Kind is ItemKind.Key or ItemKind.Credential || item.name.Contains("Nota")) && StyleOf(item.name.Replace("Item_", "")).Pinch <= 0f;
                 string label = item.name.Replace("Item_", "");
+                string key = card && item.Kind == ItemKind.Key ? "tarjeta" : label; // las cinco tarjetas se cogen igual y comparten malla
                 if (!done.TryGetValue(key, out var one))
                 {
                     var got = new List<CharacterSkeleton.HeldPose>();
-                    var mesh = Grip(name, s, 0, solid, "Izquierda_" + label, card, StyleOf(label), item.HandEuler, save, got, item.DisplayName).mesh;
+                    Mesh mesh;
+                    if (card) mesh = HoldCard(name, s, item, "Izquierda_" + label, save, got);
+                    else
+                    {
+                        using var solid = new Solid(item.Model, item.HeldPosition, item.HeldEuler, item.HeldScale);
+                        mesh = Grip(name, s, 0, solid, "Izquierda_" + label, StyleOf(label), item.HandEuler, save, got, item.DisplayName).mesh;
+                    }
                     done[key] = one = (mesh, got[0]);
                 }
                 made.Add((item.DisplayName, one.mesh));
+                if (item.Kind == ItemKind.Shells && save)
+                {
+                    // La misma mano con la muñeca recta, para meterlos en la escopeta (HandRig.Shotgun): el brazo sale por debajo de la vista.
+                    using var pair = new Solid(item.Model, item.HeldPosition, item.HeldEuler, item.HeldScale);
+                    var style = StyleOf(label);
+                    style.Straight = true;
+                    made.Add((HandRig.LoadingName, Grip(name, s, 0, pair, "Izquierda_" + label + "_Carga", style, item.HandEuler, true, null, null).mesh));
+                }
+                if (item.Kind == ItemKind.Shotgun && save)
+                {
+                    // La otra mano, en el guardamanos (HandRig.Shotgun): el arma derecha y su centro en el origen.
+                    Quaternion stand = Quaternion.Inverse(PrototypeAssetBuilder.Lying);
+                    using var gun = new Solid(item.Model, -(stand * PrototypeAssetBuilder.ShotgunLift + PrototypeAssetBuilder.ShotgunHinge + ShotgunModel.ForeCentre) * item.HeldScale, stand.eulerAngles, item.HeldScale);
+                    made.Add((HandRig.ForeName, Grip(name, s, 0, gun, "Izquierda_Escopeta_Apoyo", StyleOf("Escopeta_Apoyo"), new Vector3(24f, 0f, 0f), true, null, null).mesh));
+                }
                 var pose = one.pose;
                 pose.Item = item.DisplayName;
-                pose.Bend = item.Kind == ItemKind.DartGun ? 0f : card ? 32f : 22f; // el arma apunta: no gira
+                pose.Bend = item.Kind is ItemKind.DartGun or ItemKind.Shotgun ? 0f : card ? 34f : 22f; // el arma apunta: no gira; la tarjeta, de cara a quien la lleva y no tumbada
+                pose.Lift = card ? CardLift : item.Kind == ItemKind.Key ? KeyLift : Vector3.zero;
                 poses.Add(pose);
             }
             s.Held = poses.ToArray();

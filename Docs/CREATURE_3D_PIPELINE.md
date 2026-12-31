@@ -17,6 +17,8 @@ Rediseño de las seis aprobado por el usuario el 2026-12-23. Cambian cuerpo, tex
 - Un solo material por criatura. El pelo fino y los hilos toman el color de una franja de muestras al pie del atlas.
 - Malla y texturas salen juntas de cada ejecución: el despiece cambia de una a otra, así que no sirve rehacer solo una.
 - Las láminas abiertas (la cara del Residente) deben mirar hacia fuera: Unity oculta el revés.
+- El Huésped lleva desde el 2026-12-29 su diseño antiguo, a petición del usuario. Para rehacerlo: `juego.py -- huesped`, después `cara_huesped.py` (dibuja los ojos y encuentra solo dónde están) y `CreatureModels.InstallGuest`, que no toca a las demás criaturas.
+- Sus movimientos están en `Guest_animado.blend` (una acción por movimiento) y salen de `huesped_mover.py`: `-- hoja todos` saca fotos en `BuildLogs/Huesped/` y `-- crear` guarda el .blend y exporta `Movimientos_Guest.bytes`. Los lee `CreatureMotions`, el mismo lector que usa Dogdi. Lo que se cambie a mano en el .blend no llega al juego: hay que cambiarlo en el script. Si se rehace el cuerpo, volver a exportar.
 - El pelo del Huésped se aligera por anillos enteros; con la reducción automática se levanta en la coronilla.
 - Lo que cuelga (`Colgante_…`) lo mueve `CreatureDangle`, después del animador y del susto. No cuenta para la altura ni para el suelo en `CreatureBodyPose`.
 - El Residente abre la cabeza por la grieta (`ResidentAnimator.door`), no bajando la mandíbula. En la pared, la piel que se rasga va encima de su cara.
@@ -24,6 +26,15 @@ Rediseño de las seis aprobado por el usuario el 2026-12-23. Cambian cuerpo, tex
 ## Movimiento
 
 `BoneRig.Swing` y `BoneRig.Reach` dan peso: tronco, cuello y cabeza llegan con muelle, cada tramo más suelto que el anterior, y se aprietan al atacar. El paso mide lo que avanza el cuerpo mientras el pie apoya.
+
+### Aturdidas
+
+`aturdir.py` anima en Blender cómo cae, se rinde y se levanta cada criatura (`Cae`, `Rendida`, `Levanta`). Para retocar una:
+
+- `blender -b --factory-startup --python ArtSource/Creatures/Rediseno/aturdir.py -- Goat hoja` deja las fotos en `BuildLogs/Aturdidas/`; con `crear`, escribe el `.blend` en `aturdidas/` y el archivo que lee el juego en `Resources/Aturdidas/`.
+- Usa la malla y los huesos de `salida/`: si se cambia el modelo de una criatura, hay que volver a pasarlo.
+- Las rodillas dan en el suelo a los 0,60 s (`HIT`, y `KneesHit` en `CreatureBodyPose`, que las pone encima del animador y las mezcla al empezar y al acabar).
+- `StunKneelTests` con `-Graphics` deja las ocho en `BuildLogs/Captures/aturdidas.png`.
 
 ## Triángulos (antes: 115.000–686.000 y de 5 a 13 materiales)
 

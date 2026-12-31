@@ -54,8 +54,15 @@ namespace SomethingWaits.DebugTools.Editor
             var saved = PrefabUtility.SaveAsPrefabAsset(root, $"{ItemModelFolder}/Model_LlaveCelda.prefab");
             Object.DestroyImmediate(root);
             SetModel(cellKeyItem, saved, null);
-            SetHeld(cellKeyItem, V(0f, 0.02f, 0.115f), new Vector3(-55f, 20f, 0f), 0.80f); // por la anilla
+            HoldCellKey(cellKeyItem);
             AssetDatabase.SaveAssetIfDirty(meshes);
+        }
+
+        /// <summary>Tumbada sobre el índice, con el paletón hacia delante: la coge por la anilla, como para abrir.</summary>
+        internal static void HoldCellKey(ItemDefinition key)
+        {
+            SetHeld(key, V(0f, -0.036f, -0.008f), new Vector3(90f, 0f, 0f), 0.80f);
+            SetHand(key, V(0.055f, 0.085f, 0.05f), new Vector3(-102f, 10f, 0f), new Vector3(0f, 45f, 0f)); // y la gira
         }
 
         /// <summary>

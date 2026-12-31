@@ -10,9 +10,9 @@ namespace SomethingWaits.UI
     {
         /// <summary>En partida: lista corta en el borde derecho. A quien no se oye desde aquí no se le nombra.</summary>
         /// <returns>Dónde sigue la columna.</returns>
-        public static float Draw()
+        public static float Draw(float under = 0f)
         {
-            float y = Screen.height * 0.34f;
+            float y = Mathf.Max(Screen.height * 0.34f, under);
             var speaking = VoiceChat.Speaking;
             for (int i = 0; i < speaking.Count; i++) Row(ref y, HudNames.Of(speaking[i]) ?? "Compañero", HudSkin.Text, HudSkin.Accent);
             if (VoiceChat.IsMeSpeaking) Row(ref y, VoiceChat.MicrophoneFailed ? "Tu micrófono no funciona" : "Tú", HudSkin.TextDim, VoiceChat.MicrophoneFailed ? HudSkin.Danger : HudSkin.TextDim);

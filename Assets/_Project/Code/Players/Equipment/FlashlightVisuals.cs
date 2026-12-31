@@ -15,7 +15,7 @@ namespace SomethingWaits.Players
     {
         private const float BeamLength = 7f;
         private const float BeamHalfAngle = 17f;
-        private const int Segments = 32;
+        private const int Segments = 48;
         private const float FilmHalo = 0.38f, FilmGlare = 0.7f;
 
         private static readonly int Strength = Shader.PropertyToID("_Strength");

@@ -31,6 +31,21 @@ namespace SomethingWaits.Players
         [Tooltip("Segundos de transición de altura al agacharse o levantarse.")]
         [Min(0.01f)] public float CrouchTransitionSeconds = 0.15f;
 
+        [Header("Saltar")]
+        [Tooltip("Altura del salto (m). Por debajo de las barandillas (0,96 la más baja): sirve para subirse a una caja, no para salirse del sitio.")]
+        [Range(0f, 0.65f)] public float JumpHeight = 0.55f;
+        [Tooltip("Parte del aliento que gasta cada salto.")]
+        [Range(0f, 1f)] public float JumpStamina = 0.10f;
+        [Tooltip("Descanso tras caer antes de poder saltar otra vez (s).")]
+        [Min(0f)] public float JumpRestSeconds = 0.22f;
+        [Tooltip("Cuánto se puede cambiar de dirección en el aire, respecto al suelo.")]
+        [Range(0f, 1f)] public float AirControl = 0.35f;
+        [Tooltip("Ruido al caer, respecto a un paso corriendo. Lo oyen las criaturas.")]
+        [Min(0f)] public float LandingNoise = 1.15f;
+
+        /// <summary>Lo que dura en el aire un salto en llano (s).</summary>
+        public float JumpSeconds => Mathf.Max(0.1f, 2f * JumpModel.LaunchSpeed(JumpHeight, Gravity) / Mathf.Max(0.1f, -Gravity));
+
         [Header("Cámara")]
         [Min(0f)] public float LookSensitivity = 0.08f;
         [Range(10f, 89f)] public float MaxPitch = 80f;

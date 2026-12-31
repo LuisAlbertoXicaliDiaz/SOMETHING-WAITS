@@ -34,7 +34,8 @@ namespace SomethingWaits.UI
 
         /// <summary>Lo que hace el botón de usar con este objeto.</summary>
         internal static string UseLabel(ItemDefinition item, bool flareLit, bool reading) =>
-            item.CanAim ? "Disparar"
+            item.Kind == ItemKind.Shells ? "Recargar"
+            : item.CanAim ? "Disparar"
             : item.Kind == ItemKind.Decoy ? "Dar cuerda y lanzar"
             : item.Kind == ItemKind.Flare ? (flareLit ? "Lanzar" : "Encender")
             : item.Kind == ItemKind.Syringe ? "Reanimar compañero"
@@ -123,13 +124,15 @@ namespace SomethingWaits.UI
             }
             float fresh = Mathf.Clamp01((Time.unscaledTime - nameSince) / 0.18f); // el nombre entra al cambiar de objeto
             var name = HudSkin.Label(17f, HudGauge.Of(Color.Lerp(HudSkin.Accent, HudSkin.Text, fresh), alpha), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold);
-            string use = UseLabel(item, inventory.IsHoldingLitFlare, PlayerInventory.ReadingCodeNote);
-            float title = HudMeasure.Width(item.DisplayName, name), aim = item.CanAim ? InputPromptIcons.MeasureHint(key, "Apuntar", 14f) + gap : 0f;
+            bool gun = item.Kind == ItemKind.Shotgun, empty = gun && inventory.RoundsIn(inventory.SelectedSlot) == 0;
+            string called = !gun ? item.DisplayName : item.DisplayName + (empty ? " · vacía" : $" · {inventory.RoundsIn(inventory.SelectedSlot)} de 2");
+            string useKey = empty ? "Battery" : "UseSelected", use = empty ? "Recargar" : UseLabel(item, inventory.IsHoldingLitFlare, PlayerInventory.ReadingCodeNote);
+            float title = HudMeasure.Width(called, name), aim = item.CanAim ? InputPromptIcons.MeasureHint(key, "Apuntar", 14f) + gap : 0f;
             float x = (Screen.width - title - gap - aim - (use == null ? 0f : InputPromptIcons.MeasureHint(key, use, 14f) + gap) - InputPromptIcons.MeasureHint(key, "Soltar", 14f)) * 0.5f;
-            HudSkin.Shadowed(new Rect(x, row - key * 0.5f, title + 4f, key), item.DisplayName, name);
+            HudSkin.Shadowed(new Rect(x, row - key * 0.5f, title + 4f, key), called, name);
             x += title + gap;
             if (item.CanAim) x += InputPromptIcons.DrawHint(x, row, key, "Aim", "Apuntar", text, dim, 14f) + gap;
-            if (use != null) x += InputPromptIcons.DrawHint(x, row, key, "UseSelected", use, text, dim, 14f) + gap;
+            if (use != null) x += InputPromptIcons.DrawHint(x, row, key, useKey, use, text, dim, 14f) + gap;
             InputPromptIcons.DrawHint(x, row, key, "Drop", "Soltar", text, dim, 14f);
         }
     }

@@ -60,6 +60,18 @@ namespace SomethingWaits.Players
             GripItem();
         }
 
+        /// <summary>El brazo izquierdo de la vista propia.</summary>
+        public Transform LeftArm => arms.Length > 1 && arms[1] != null ? arms[1].transform : null;
+
+        /// <summary>La mano izquierda de este personaje cerrada sobre un objeto, y su piel.</summary>
+        public Mesh HandOn(string item, out Material[] skin)
+        {
+            int now = Mathf.Clamp(look.Value, 0, Count - 1), left = now * 2 + 1;
+            skin = left < armMaterials.Length ? armMaterials[left].Materials : null;
+            foreach (var h in itemHands) if ((int)h.Look == now && h.Item == item) return h.Mesh;
+            return null;
+        }
+
         /// <summary>La mano izquierda toma la forma del objeto que lleva.</summary>
         private void GripItem()
         {

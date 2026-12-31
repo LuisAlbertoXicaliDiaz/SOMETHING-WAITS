@@ -23,6 +23,11 @@ MonoBehaviour:
   CrouchHeight: 1.1
   EyeOffsetFromTop: 0.15
   CrouchTransitionSeconds: 0.15
+  JumpHeight: 0.55
+  JumpStamina: 0.1
+  JumpRestSeconds: 0.22
+  AirControl: 0.35
+  LandingNoise: 1.15
   LookSensitivity: 0.08
   MaxPitch: 80
   Gravity: -20

@@ -143,6 +143,7 @@ namespace SomethingWaits.DebugTools
             StimulusType.BrokenGlass => "Cristales",
             StimulusType.LooseCans => "Latas",
             StimulusType.Toy => "Mono de cuerda",
+            StimulusType.Gunshot => "Escopetazo",
             _ => type.ToString(),
         };
 

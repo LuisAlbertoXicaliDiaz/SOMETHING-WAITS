@@ -125,14 +125,14 @@ namespace SomethingWaits.Players
         [Rpc(SendTo.NotOwner)]
         private void BackRpc()
         {
-            if (!TeamLobby.IsOpen) PlayerFeedback.ShowInfo($"{DisplayName} ha vuelto");
+            if (!TeamLobby.IsOpen) PlayerFeedback.ShowInfo($"{DisplayName} ha vuelto", NoticeTopic.Team);
         }
 
         /// <summary>Cada equipo lo dice por su cuenta: el que se cae ya no puede.</summary>
         private void TellGone()
         {
             if (IsOwner || TeamLobby.IsOpen || PlayerNumber <= 0 || NetworkManager == null || NetworkManager.ShutdownInProgress || !NetworkManager.IsListening) return;
-            PlayerFeedback.ShowInfo($"{DisplayName} se ha desconectado. Tiene {ReturnBook.Window:0} s para volver");
+            PlayerFeedback.ShowInfo($"{DisplayName} se ha desconectado. Tiene {ReturnBook.Window:0} s para volver", NoticeTopic.Team);
         }
 
         /// <summary>Solo host. Público para pruebas.</summary>

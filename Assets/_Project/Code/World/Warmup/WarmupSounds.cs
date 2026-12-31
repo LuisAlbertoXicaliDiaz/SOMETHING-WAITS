@@ -15,8 +15,9 @@ namespace SomethingWaits.World
             "cabrio_aviso cabrio_aviso_grabado cabrio_balido cabrio_balido*8 cabrio_captura_golpe cabrio_captura_grito cabrio_embestida*2 cabrio_golpe_puerta cabrio_resoplido*2 " +
             "camioneta_derrape camioneta_golpe camioneta_huida camioneta_intento camioneta_marcha camioneta_ralenti " +
             "comedero_comer comedero_sirena compuerta_suelta dardo_disparo dardo_impacto dardo_pared escaner_arranque escaner_centrifuga escaner_chirrido escaner_fin " +
+            "escopeta_abre escopeta_carga escopeta_cierra escopeta_disparo escopeta_pitido escopeta_vacia escopeta_vaina " +
             "generador_arranque generador_marcha golpe_caza golpe_mirada " +
-            "huesped_alarido huesped_captura_golpe huesped_captura_grito huesped_golpe huesped_grito huesped_llamada inquietud_cerca*6 inquietud_fondo lata*4 lejos*8 " +
+            "huesped_alarido huesped_captura_golpe huesped_captura_grito huesped_golpe huesped_grito huesped_llamada huesped_murmullo huesped_nana inquietud_cerca*6 inquietud_fondo lata*4 lejos*8 " +
             "mono_cuerda mono_engranaje mono_platillos*2 " +
             "observador_abre observador_captura_golpe observador_captura_grito observador_golpe observador_grito observador_huida " +
             "pisada_agua*4 pisada_cristal*3 " +

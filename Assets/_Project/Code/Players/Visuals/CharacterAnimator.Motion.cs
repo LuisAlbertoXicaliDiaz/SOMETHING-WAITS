@@ -14,7 +14,7 @@ namespace SomethingWaits.Players
         private float gaitMix, forwardStride, strideNow = 1f, slowness = 1f, planted = 0.5f;
         private Vector2 goSpeed;
         private float hipDrop, hipDropSpeed;
-        private float goX, goZ = 1f, heading, headingSpeed, backwards, backwardsSpeed, hipYaw, hipYawSpeed, hipLevel,  moveSpeed, crouchSpeed, crawl;
+        private float goX, goZ = 1f, heading, headingSpeed, backwards, backwardsSpeed, hipYaw, hipYawSpeed, hipLevel, moveSpeed, crawl;
         private Vector3 dangle, dangleVelocity;   // brazos sueltos: llegan tarde y se pasan un poco
         private readonly Vector3[] ideal = new Vector3[2], stand = new Vector3[2];
         private readonly Quaternion[] idealTurn = new Quaternion[2], standTurn = new Quaternion[2];
@@ -35,6 +35,8 @@ namespace SomethingWaits.Players
         public void SetMotion(TextAsset asset)
         {
             motion = MotionSet.Of(asset, rest);
+            ResetDip();
+            ResetLeap();
             overlay = null; ghost = 0f; feetPlaced = false; doing = IdleGesture.None;
             for (int i = 0; i < 5; i++) trunkNow[i] = trunkGhost[i] = Quaternion.identity;
             for (int i = 0; i < 3; i++) armNow[i] = armGhost[i] = Quaternion.identity;
@@ -64,7 +66,7 @@ namespace SomethingWaits.Players
             slowness = Mathf.Clamp(speed / Mathf.Lerp(1.5f, 1.8f, crouch), 0.45f, 1f);
             strideNow = forwardStride * slowness * (1f - 0.20f * Sideways) * (1f - 0.12f * backwards);
             backwards = Mathf.SmoothDamp(backwards, retreating ? 1f : 0f, ref backwardsSpeed, 0.08f, 20f, dt);
-            hipYaw = Mathf.SmoothDamp(hipYaw, aside * HipTurn * (retreating ? -1f : 1f) * (1f - 0.25f * crouch) * (walking ? 1f : 0f), ref hipYawSpeed, 0.13f, 400f, dt);
+            hipYaw = Mathf.SmoothDamp(hipYaw, aside * HipTurn * (retreating ? -1f : 1f) * (walking ? 1f : 0f), ref hipYawSpeed, 0.13f, 400f, dt);
         }
 
         /// <summary>0 hacia delante o hacia atrás, 1 completamente de lado.</summary>
@@ -72,6 +74,8 @@ namespace SomethingWaits.Players
 
         /// <summary>La muñeca derecha respecto a la izquierda al sujetar el arma con las dos manos.</summary>
         private static readonly Vector3 SupportHand = new Vector3(0.085f, -0.055f, -0.015f);
+        /// <summary>Y respecto al guardamanos de un arma larga.</summary>
+        private static readonly Vector3 LongGunHand = new Vector3(0.060f, -0.040f, -0.050f);
 
         /// <summary>Al echar a andar, primero sale el pie que está más atrás; el otro ya está a medio apoyo.</summary>
         private void StartPhase()
@@ -121,7 +125,9 @@ namespace SomethingWaits.Players
         /// </summary>
         private void Steady()
         {
-            float aim = Mathf.Max(Mathf.SmoothStep(0f, 1f, armed), handRig.Raised) * (1f - Mathf.InverseLerp(3.6f, 5f, Speed));
+            // Corriendo, la linterna ya no manda en el tronco; un arma en alto, sí: se corre erguido, con los hombros hacia donde apunta.
+            float aim = Mathf.Max(Mathf.SmoothStep(0f, 1f, armed) * (1f - Mathf.InverseLerp(3.6f, 5f, Speed)), handRig.Raised);
+            for (int b = (int)CharacterBone.Spine; b <= (int)CharacterBone.Head; b++) ahead.Turn[b] = Quaternion.Slerp(ahead.Turn[b], still.Turn[b], 0.65f * handRig.Raised);
             float twist = Mathf.DeltaAngle(0f, ahead.Turn[(int)CharacterBone.Chest].eulerAngles.y);
             Quaternion calm = Yawed(-twist * 0.55f * aim);
             for (int b = (int)CharacterBone.Chest; b <= (int)CharacterBone.RightHand; b++)
@@ -150,19 +156,36 @@ namespace SomethingWaits.Players
 
         private void Pose(float dt, float speed, float fallen, float kneel)
         {
+            // En el suelo, por estar derribado o por un escopetazo: ni pies plantados ni tronco que mire.
+            float floor = Mathf.Max(fallen, knocked);
             SampleStill();
             if (move > 0.001f || going) SampleWalk(speed);
-            bool planting = fallen < 0.5f;
-            if (planting) PlaceFeet(dt, going, ideal, idealTurn, contact, stand, standTurn); else feetPlaced = false;
+            bool planting = floor < 0.5f;
+            if (airClock >= 0f) CarryFeet(); else feetAloft = false;
+            if (airClock >= 0f) { }
+            else if (planting) PlaceFeet(dt, going, ideal, idealTurn, contact, stand, standTurn); else feetPlaced = false;
             MotionPose.Mix(still, move > 0.001f ? ahead : still, move, pose);
+            AddDip(pose, 1f - floor);
+            AddLeap(pose, 1f - floor);
 
-            float upright = 1f - fallen;
+            float upright = 1f - floor;
             if (kneel > 0f) { motion["Reanimar"].Sample(Time.time * PushRate, spare); MotionPose.Mix(pose, spare, kneel, pose); }
             if (fallen > 0f) SampleFallen(speed, dt, fallen);
-            ChooseOverlay(dt, fallen);
+            if (knocked > 0f) MotionPose.Mix(pose, knockPose, knocked, pose);
+            // La escopeta al hombro: espalda encorvada, cabeza sobre la culata (mover.py). Las piernas siguen con lo suyo.
+            float mounted = handRig.Mounted * upright * (1f - kneel);
+            if (mounted > 0f)
+            {
+                var stance = motion["ApuntarEscopeta"];
+                stance.Sample(Time.time / stance.Seconds, spare);
+                for (int b = (int)CharacterBone.Spine; b <= (int)CharacterBone.RightHand; b++) pose.Turn[b] = Quaternion.Slerp(pose.Turn[b], spare.Turn[b], mounted);
+            }
+            ChooseOverlay(dt, floor);
+            bool pack = overlay != null && overlay.Name == "Bateria";
+            if (!pack || changing > 0f || handRig.ItemGrip == null) changing = Mathf.MoveTowards(changing, pack ? 1f : 0f, dt * 3.4f); // primero guarda lo que lleva
 
             // ---- Cadera y tronco ----
-            float turnToPatient = kneel > 0f && patient != null ? PatientYaw() * kneel : 0f, legs = upright * (1f - kneel);
+            float turnToPatient = kneel > 0f && patient != null ? PatientYaw() * kneel : 0f, legs = upright * (1f - kneel) * (1f - air);
             float pitch = Mathf.Clamp(motor.AimPitch, -75f, 75f) * upright * (1f - kneel);
             float pant = Mathf.Sin(Time.time * 4.4f) * effort * 2.4f * upright;
             Vector3 lean = sway * upright;
@@ -170,7 +193,7 @@ namespace SomethingWaits.Players
             lean += new Vector3(-4f * backwards, 0f, -3f * goX) * (move * upright * (1f - kneel));
             // El hombro de la linterna, algo adelantado; apuntando, el del arma y bastante más.
             float raised = handRig.Raised * upright * (1f - kneel);
-            float blade = Mathf.Lerp(-6f * Mathf.SmoothStep(0f, 1f, armed) * upright * (1f - kneel) * (1f - crouch), 15f, raised);
+            float blade = Mathf.Lerp(-6f * Mathf.SmoothStep(0f, 1f, armed) * upright * (1f - kneel) * (1f - crouch), handRig.LongGun ? 0f : 15f, raised);
             Vector3 hips = rest[0] + Yawed(hipYaw * legs) * pose.Hips + hipDrift * legs + hipsNow * legs;
             hips.y += 0.03f * Mathf.Max(Sideways, 0.6f * backwards) * move * legs * (1f - crouch); // con el paso más corto se va más erguido
             float needed = legs > 0.01f ? Mathf.Max(0f, hips.y - HipsWithinReach(hips)) * legs : 0f;
@@ -179,17 +202,19 @@ namespace SomethingWaits.Players
             hipLevel = Mathf.Lerp(hipLevel, hips.y, 1f - Mathf.Exp(-4f * dt));
             Bounce = Mathf.Clamp(hips.y - hipLevel, -0.03f, 0.03f) * move;
             Set(CharacterBone.Hips, hips, Yawed(hipYaw * legs + turnToPatient * 0.5f) * Quaternion.Euler(lean.x * 0.4f, lean.y * 0.35f, lean.z * 0.5f) * trunkNow[0] * pose.Turn[0]);
-            Rotate(CharacterBone.Spine, Yawed(hipYaw * 0.5f * legs + blade * 0.4f + turnToPatient * 0.8f) * Quaternion.Euler(pitch * 0.12f + lean.x * 0.7f, lean.y * 0.7f, lean.z * 0.8f) * trunkNow[1] * pose.Turn[1]);
-            Quaternion chest = Yawed(hipYaw * 0.12f * legs + blade + turnToPatient) * Quaternion.Euler(pitch * 0.28f + lean.x - pant, lean.y, lean.z) * trunkNow[2];
+            Rotate(CharacterBone.Spine, Yawed(hipYaw * 0.5f * legs + blade * 0.4f + turnToPatient * 0.8f) * Quaternion.Euler(pitch * Mathf.Lerp(0.12f, 0.22f, mounted) + lean.x * 0.7f, lean.y * 0.7f, lean.z * 0.8f) * trunkNow[1] * pose.Turn[1]);
+            Quaternion chest = Yawed(hipYaw * 0.12f * legs + blade + turnToPatient) * Quaternion.Euler(pitch * Mathf.Lerp(0.28f, 0.62f, mounted) + lean.x - pant, lean.y, lean.z) * trunkNow[2];
             Rotate(CharacterBone.Chest, chest * pose.Turn[2]);
-            Rotate(CharacterBone.Neck, Yawed(turnToPatient) * Quaternion.Euler(pitch * 0.55f + lean.x * 0.3f, 0f, 0f) * trunkNow[3] * pose.Turn[3]);
-            Quaternion head = Yawed(turnToPatient) * Quaternion.Euler(pitch * 0.85f - lean.x * 0.35f, -lean.y * 0.5f, -lean.z * 0.4f) * trunkNow[4] * pose.Turn[4];
+            Rotate(CharacterBone.Neck, Yawed(turnToPatient) * Quaternion.Euler(pitch * Mathf.Lerp(0.55f, 0.80f, mounted) + lean.x * 0.3f, 0f, 0f) * trunkNow[3] * pose.Turn[3]);
+            Quaternion head = Yawed(turnToPatient) * Quaternion.Euler(pitch * Mathf.Lerp(0.85f, 1f, mounted) - lean.x * 0.35f, -lean.y * 0.5f, -lean.z * 0.4f) * trunkNow[4] * pose.Turn[4];
             Rotate(CharacterBone.Head, head);
             HeadYaw = Mathf.DeltaAngle(0f, head.eulerAngles.y);
+            handRig.SeatGun(bones[(int)CharacterBone.LeftUpperArm].position, bones[(int)CharacterBone.Chest].position);
 
             // ---- Piernas ----
             // Al caer se sueltan los pies del suelo enseguida: con el cuerpo tumbado, la rodilla ya no tiene un «delante».
-            for (int i = 0; i < 2; i++) PoseLeg(i, Mathf.SmoothStep(0f, 1f, 1f - fallen * 2.4f) * (1f - kneel));
+            for (int i = 0; i < 2; i++) PoseLeg(i, Mathf.SmoothStep(0f, 1f, 1f - floor * 2.4f) * (1f - kneel) * (1f - air));
+            if (airClock >= 0f) FeetFollowLegs(dt);
 
             // ---- Brazos: cuelgan del pecho, pero la gravedad manda más que él ----
             Quaternion carried = Quaternion.Euler(pitch * 0.10f + lean.x * 0.3f + dangle.x, hipYaw * 0.12f * legs + turnToPatient + lean.y, lean.z * 0.4f + dangle.z) * Quaternion.Slerp(Quaternion.identity, trunkNow[2], 0.7f);
@@ -199,15 +224,17 @@ namespace SomethingWaits.Players
             if (carrying > 0f)
             {
                 if (handRig.ItemGrip != null) carryAt = transform.InverseTransformPoint(handRig.ToBody(handRig.ItemGrip.position));
-                float k = Mathf.SmoothStep(0f, 1f, carrying) * (overlay != null && overlay.Name == "Bateria" ? 0f : 1f);
-                BlendArm(CharacterBone.LeftUpperArm, carryAt, new Vector3(-0.20f, -0.60f, -0.80f), k);
+                // Para cambiar la batería suelta antes lo que llevaba: la mano baja con ello, no salta.
+                float k = Mathf.SmoothStep(0f, 1f, carrying) * (1f - knocked) * (1f - Mathf.SmoothStep(0f, 1f, changing));
+                BlendArm(CharacterBone.LeftUpperArm, carryAt, Vector3.Lerp(new Vector3(-0.20f, -0.60f, -0.80f), HandRig.TriggerElbow, mounted), k);
                 // Apuntando sin linterna, la otra mano sujeta la del arma por debajo.
-                if (raised > 0f && armed < 1f)
-                    BlendArm(CharacterBone.RightUpperArm, Local(CharacterBone.LeftHand) + SupportHand, new Vector3(0.55f, -0.85f, -0.35f), raised * k * (1f - Mathf.SmoothStep(0f, 1f, armed)));
+                float both = handRig.SupportAt(out Vector3 fore);
+                if ((raised > 0f || both > 0f) && armed < 1f)
+                    BlendArm(CharacterBone.RightUpperArm, both > 0f ? transform.InverseTransformPoint(fore) + LongGunHand : Local(CharacterBone.LeftHand) + SupportHand, Vector3.Lerp(new Vector3(0.55f, -0.85f, -0.35f), HandRig.ForeElbow, mounted), Mathf.Max(raised, both * upright) * k * (1f - Mathf.SmoothStep(0f, 1f, armed)));
             }
             if (armed > 0f)
             {
-                float k = Mathf.SmoothStep(0f, 1f, armed);
+                float k = Mathf.SmoothStep(0f, 1f, armed) * (1f - knocked);
                 Quaternion a = Turn(CharacterBone.RightUpperArm), b = Turn(CharacterBone.RightLowerArm), c = Turn(CharacterBone.RightHand), trunk = Turn(CharacterBone.Chest);
                 if (handRig.ShowsTorch && fallen <= 0f)
                 {
@@ -219,6 +246,7 @@ namespace SomethingWaits.Players
                 else for (int i = 0; i < 3; i++) Rotate(CharacterBone.RightUpperArm + i, trunk * torchArm[i]);
                 if (k < 1f) Chain(CharacterBone.RightUpperArm, trunk, trunk, a, b, c, 1f - k);
             }
+            if (knocked > 0f && handRig.ShowsTorch) TorchInFall();
         }
 
         private void PoseLeg(int i, float k)
@@ -230,7 +258,7 @@ namespace SomethingWaits.Players
                 var f = feet[i];
                 float yaw = Mathf.DeltaAngle(transform.eulerAngles.y, f.Yaw);
                 // La rodilla va hacia donde apunta el pie.
-                Vector3 pole = Yawed(yaw * 0.8f) * new Vector3(s * Mathf.Lerp(0.02f, 0.24f, crouch), 0.1f, 1f);
+                Vector3 pole = Yawed(yaw * 0.8f) * new Vector3(s * Mathf.Lerp(0.02f, 0.17f, crouch), 0.1f, 1f);
                 Solve(upper, transform.InverseTransformPoint(f.At), pole);
                 bones[(int)upper + 2].rotation = transform.rotation * Yawed(yaw) * f.Roll;
             }
@@ -369,7 +397,10 @@ namespace SomethingWaits.Players
                     Quaternion wasTurn = Quaternion.identity, nowTurn;
                     if (a == 4)
                     {
-                        was = new Vector3(manner.Torch.x, 1.66f + manner.Torch.y, manner.Torch.z);
+                        bool change = overlay.Name == "Bateria";
+                        Vector3 held = change ? HandRig.ChangeAt : manner.Torch;
+                        was = new Vector3(held.x, 1.66f + held.y, held.z);
+                        if (change) wasTurn = HandRig.ChangeTurn;
                         now = transform.InverseTransformPoint(handRig.Body.position);
                         nowTurn = Quaternion.Inverse(transform.rotation) * handRig.Body.rotation;
                     }

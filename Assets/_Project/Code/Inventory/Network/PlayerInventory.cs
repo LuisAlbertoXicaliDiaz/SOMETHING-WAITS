@@ -12,7 +12,7 @@ namespace SomethingWaits.Inventory
     /// en una lista que solo él escribe. El propietario elige hueco (1–4, rueda): lo ve al instante y pide al host
     /// que lo valide y se lo enseñe a los demás. También pide usar (clic izquierdo), soltar (G) o cambiar la batería de la linterna (R).
     /// </summary>
-    public sealed class PlayerInventory : NetworkBehaviour, ICarriesObjective, IMissionItemCarrier, IWedgeCarrier, IFlareLight, IRemembered
+    public sealed partial class PlayerInventory : NetworkBehaviour, IDropsHeld, ICarriesObjective, IMissionItemCarrier, IWedgeCarrier, IFlareLight, IRemembered
     {
         [SerializeField, Min(1)] private int capacity = InventoryModel.DefaultCapacity;
         [SerializeField] private ItemCatalog catalog;
@@ -127,6 +127,8 @@ namespace SomethingWaits.Inventory
                 litFlareSlot.Value = -1;
                 litFlareStartedAt.Value = -1d;
                 vialReactionLevel.Value = 0;
+                rounds.Value = 0;
+                gunBusyUntil.Value = 0d;
                 vialDetector.Reset();
                 vialLevelTestOverride = null;
                 ServerCreatureProximity.EnsureSubscribed();
@@ -174,14 +176,14 @@ namespace SomethingWaits.Inventory
                 || (item.EffectiveRole & (MissionItemRole.MandatoryRoles | MissionItemRole.CodeNote)) != 0);
         }
 
-        private struct Memory { public int[] Items; public byte Held; }
+        private struct Memory { public int[] Items; public byte Held; public ushort Rounds; }
 
         /// <summary>Solo lo que se va con él: lo imprescindible y la bengala encendida se quedan en el suelo, y no puede haber dos.</summary>
         void IRemembered.ServerRemember(PlayerRecord record)
         {
             var items = new int[model.Capacity];
             for (int i = 0; i < items.Length; i++) if (!IsCritical(model[i]) && litFlareSlot.Value != i) items[i] = model[i];
-            record.Put(new Memory { Items = items, Held = heldSlot.Value });
+            record.Put(new Memory { Items = items, Held = heldSlot.Value, Rounds = rounds.Value });
         }
 
         void IRemembered.ServerRestore(PlayerRecord record)
@@ -194,6 +196,7 @@ namespace SomethingWaits.Inventory
                 slots[i] = was.Items[i];
             }
             heldSlot.Value = was.Held;
+            rounds.Value = was.Rounds;
             SyncEquipment();
         }
 
@@ -289,7 +292,7 @@ namespace SomethingWaits.Inventory
             if (Pressed(4)) Select((selectedSlot + Capacity - 1) % Capacity);
             if (Pressed(5)) Select((selectedSlot + 1) % Capacity);
             if (Pressed(6)) RequestDrop(selectedSlot);
-            if (Pressed(7)) RequestUseBattery();
+            if (Pressed(7)) RequestReloadOrBattery();
             if (Pressed(8)) RequestUseSelected();
             var scroll = actions[9];
             float wheel = scroll != null && ControlInput.IsGameplayActionAllowed(scroll) ? scroll.ReadValue<float>() : 0f;
@@ -376,7 +379,9 @@ namespace SomethingWaits.Inventory
                 ReadingCodeNote = !ReadingCodeNote;
                 return;
             }
-            if (item != null && item.Kind == ItemKind.DartGun && dropOrigin != null) FireDartRpc(selectedSlot, dropOrigin.forward);
+            if (item != null && item.Kind == ItemKind.Shells) RequestReload();
+            else if (item != null && item.Kind == ItemKind.Shotgun && dropOrigin != null) FireShotgunRpc(selectedSlot, dropOrigin.forward);
+            else if (item != null && item.Kind == ItemKind.DartGun && dropOrigin != null) FireDartRpc(selectedSlot, dropOrigin.forward);
             else if (item != null && item.Kind == ItemKind.Decoy && dropOrigin != null) ThrowDecoyRpc(selectedSlot, dropOrigin.forward);
             else if (item != null && item.Kind == ItemKind.Flare && dropOrigin != null) UseFlareRpc(selectedSlot, dropOrigin.forward);
             else if (item != null && item.Kind == ItemKind.Syringe && dropOrigin != null) UseSyringeRpc(selectedSlot, dropOrigin.forward);
@@ -779,6 +784,10 @@ namespace SomethingWaits.Inventory
             ItemUseResult.UseOnTarget => $"Llévalo a su sitio y pulsa {ControlInput.Prompt("Interact")}",
             ItemUseResult.DartHit => "Dardo en el blanco",
             ItemUseResult.DartMissed => "El dardo se ha perdido",
+            ItemUseResult.ShotgunEmpty => FindItemOfKindText(),
+            ItemUseResult.ShotgunNoShells => "No tienes cartuchos",
+            ItemUseResult.ShotgunStillLoaded => "Aún le queda un cartucho",
+            ItemUseResult.ShellsNeedGun => "Son para la escopeta",
             ItemUseResult.DecoyThrown => null,
             ItemUseResult.FlareLit => null,
             ItemUseResult.FlareThrown => null,
@@ -911,6 +920,7 @@ namespace SomethingWaits.Inventory
             int slot = model.TryAdd(itemId);
             if (slot < 0) return -1;
             slots[slot] = itemId;
+            if (catalog != null && catalog.Get(itemId) is { Kind: ItemKind.Shotgun }) SetRounds(slot, ShotgunConfig.LoadedWhenFound);
             ServerItemAdded?.Invoke(this, itemId);
             SyncEquipment();
             return slot;
@@ -940,6 +950,7 @@ namespace SomethingWaits.Inventory
             }
             int itemId = model[slot];
             if (itemId == InventoryModel.Empty || pickupPrefab == null) return null;
+            int loaded = RoundsIn(slot);
 
             model.TryRemoveAt(slot);
             slots[slot] = InventoryModel.Empty;
@@ -947,6 +958,7 @@ namespace SomethingWaits.Inventory
             SyncEquipment();
 
             var pickup = ServerSpawnPickup(itemId);
+            if (catalog != null && catalog.Get(itemId) is { Kind: ItemKind.Shotgun }) pickup.ServerRounds = loaded; // los cartuchos que le quedaban van con ella
             StimulusService.TryEmit(StimulusType.DropItem, pickup.transform.position, OwnerClientId);
             return pickup;
         }
@@ -1014,5 +1026,11 @@ namespace SomethingWaits.Inventory
         SyringeNoTarget = 16,
         WedgePlaced = 17,
         WedgeInvalidDoor = 18,
+        ShotgunFired = 19,
+        ShotgunEmpty = 20,
+        ShotgunNoShells = 21,
+        ShotgunStillLoaded = 22,
+        ShotgunReloaded = 23,
+        ShellsNeedGun = 24,
     }
 }

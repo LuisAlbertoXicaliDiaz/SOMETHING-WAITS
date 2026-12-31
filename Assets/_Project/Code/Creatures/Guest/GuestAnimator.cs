@@ -14,8 +14,9 @@ namespace SomethingWaits.Creatures.Guest
     }
 
     /// <summary>
-    /// Animación procedural de El Huésped. Casi no se mueve: lo que inquieta es que la cabeza sí, despacio y
-    /// demasiado, y que a veces cambia de postura a tirones, como si faltaran fotogramas.
+    /// Mueve al Huésped con los movimientos de Blender (huesped_mover.py): elige uno según lo que hace, lo funde con el anterior y ajusta
+    /// el paso a la velocidad real. Encima, hacia dónde mira y algún tirón de cabeza, como si faltaran fotogramas.
+    /// Solo dentro de los conductos y asomado a un marco, donde manda el sitio, se coloca por cálculo.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public sealed class GuestAnimator : MonoBehaviour, IPuppetAnimator
@@ -30,6 +31,16 @@ namespace SomethingWaits.Creatures.Guest
 
         [SerializeField] private Transform root;
         [SerializeField] private Transform[] bones;
+        [SerializeField] private TextAsset motions;
+
+        private CreatureMotions library;
+        private CreatureMotions.Motion now;
+        private int[] slot;
+        private Quaternion[] sampled, shown, from;
+        private Vector3 shownHips, fromHips;
+        private Quaternion aim = Quaternion.identity;
+        private float time, fade = 1f, fadeSeconds = 0.2f, actionLeft, pace;
+        private bool acting;
 
         private BoneRig rig;
         private CreatureBodyPose bodyPose;
@@ -50,6 +61,10 @@ namespace SomethingWaits.Creatures.Guest
         public float ReachTarget { get; set; }
         /// <summary>Se agacha y escucha con la cabeza vuelta, 0–1.</summary>
         public float ListenTarget { get; set; }
+        /// <summary>Lo que está haciendo. Null: se deduce de los objetivos de arriba (fotos y pruebas).</summary>
+        public CreatureState? State { get; set; }
+        /// <summary>Movimiento de Blender que se ve.</summary>
+        public string Playing => now?.Name;
         /// <summary>Apoya un pie: velocidad en m/s.</summary>
         public event System.Action<float> Stepped;
 
@@ -63,6 +78,14 @@ namespace SomethingWaits.Creatures.Guest
         {
             bodyPose = GetComponentInParent<CreatureBodyPose>();
             rig = new BoneRig(root, bones);
+            if (motions == null) return;
+            library = CreatureMotions.Load(motions);
+            slot = System.Array.ConvertAll(library.Bones, n => System.Array.FindIndex(bones, b => b.name == n));
+            sampled = new Quaternion[slot.Length];
+            shown = new Quaternion[slot.Length];
+            from = new Quaternion[slot.Length];
+            now = library["Quieto"];
+            shownHips = now.Sample(0f, shown);
         }
 
         /// <summary>Coloca la postura de golpe (al aparecer, y en las capturas).</summary>
@@ -80,13 +103,122 @@ namespace SomethingWaits.Creatures.Guest
         public void Puppet(CreatureState state, Vector3 look)
         {
             LookAt = look;
+            State = state;
             ReachTarget = state == CreatureState.Chase ? 1f : 0f;
             GnashTarget = state == CreatureState.Chase ? 0.7f : 0f;
             SmileTarget = 0.7f;
             TiltTarget = state == CreatureState.Chase ? 0f : 0.6f;
         }
 
-        public void PuppetSlam() { }
+        public void PuppetSlam() => HitDoor();
+
+        public void OnActed(CreatureAction action)
+        {
+            if (library == null) return;
+            switch (action)
+            {
+                case CreatureAction.Screech: if (Playing != "Elige") Act("Elige", 0.9f, 0.08f); break;
+                case CreatureAction.WindUp: Act("Agarra", 1.1f, 0.10f); break;
+                case CreatureAction.Strike: if (Playing != "Agarra") Act("Agarra", 0.7f, 0.05f, StrikeAt); break;
+                case CreatureAction.Scratch: Act("Araña", 2.15f, 0.12f); break;
+            }
+        }
+
+        /// <summary>Un golpe a la puerta que tiene delante.</summary>
+        public void HitDoor()
+        {
+            if (library == null || pace > 1f || acting && (Playing != "Aporrea" || time < 0.45f)) return;
+            Act("Aporrea", 0.68f, 0.09f);
+        }
+
+        private const float StrikeAt = 0.44f; // en «Agarra», cuando los brazos salen
+        private const float Moving = 0.15f, SeekFrom = 1.75f, RunFrom = 2.7f;
+
+        private void Act(string motion, float seconds, float blend, float at = 0f)
+        {
+            Play(motion, blend, at);
+            acting = true;
+            actionLeft = seconds;
+        }
+
+        private void Play(string motion, float blend, float at = 0f)
+        {
+            System.Array.Copy(shown, from, shown.Length);
+            fromHips = shownHips;
+            fade = 0f;
+            fadeSeconds = Mathf.Max(0.01f, blend);
+            now = library[motion];
+            time = at;
+        }
+
+        private void Choose(CreatureState state, float dt)
+        {
+            if (acting)
+            {
+                actionLeft -= dt;
+                bool over = actionLeft <= 0f || Playing == "Araña" && state != CreatureState.Roam || Playing == "Aporrea" && pace > 1f
+                    || Playing == "Agarra" && state == CreatureState.Retreat;
+                if (!over) return;
+                acting = false;
+            }
+            bool hunting = state is CreatureState.Chase or CreatureState.Attack or CreatureState.Alert;
+            string want;
+            if (pace > Moving && state != CreatureState.Recover)
+                want = hunting || pace > (Playing == "Persigue" ? RunFrom - 0.3f : RunFrom) ? "Persigue"
+                    : state is CreatureState.Search or CreatureState.Inspect or CreatureState.Investigate || pace > (Playing == "Busca" ? SeekFrom - 0.25f : SeekFrom) ? "Busca" : "Anda";
+            else want = state switch
+            {
+                CreatureState.Listen => "Escucha",
+                CreatureState.Stalk => "Mira",
+                CreatureState.Alert or CreatureState.Chase or CreatureState.Attack => "Elige",
+                CreatureState.Recover => "Recobra",
+                CreatureState.Search or CreatureState.Inspect or CreatureState.Investigate => "Registra",
+                _ => "Quieto",
+            };
+            if (Playing == want) return;
+            float blend = want switch { "Escucha" => 0.06f, "Mira" => 0.35f, "Persigue" => 0.18f, "Quieto" => 0.5f, "Elige" => 0.12f, _ => 0.25f };
+            // Parada en mitad de la caza no vuelve a gritar: se queda en la postura final.
+            Play(want, blend, want == "Elige" && state != CreatureState.Alert ? library[want].Seconds : 0f);
+        }
+
+        /// <summary>Sin estado (fotos y pruebas), lo que piden los objetivos.</summary>
+        private CreatureState Guess() => ReachTarget > 0.6f ? CreatureState.Attack : ListenTarget > 0.5f ? CreatureState.Listen : TiltTarget > 0.5f ? CreatureState.Stalk : CreatureState.Roam;
+
+        /// <summary>Escribe el movimiento; con <paramref name="weight"/> menor que uno, mezclado con la postura calculada que ya tienen los huesos.</summary>
+        private void Write(CreatureState state, float weight, float twitch, float dt)
+        {
+            float at = now.Metres > 0f ? phase * now.Seconds : State == null && state == CreatureState.Attack && Playing == "Elige" ? 0f : time;
+            shownHips = now.Sample(at, sampled);
+            fade = Mathf.MoveTowards(fade, 1f, dt / fadeSeconds);
+            float k = Mathf.SmoothStep(0f, 1f, fade);
+            shownHips = Vector3.Lerp(fromHips, shownHips, k);
+            for (int i = 0; i < shown.Length; i++) shown[i] = k < 1f ? Quaternion.Slerp(from[i], sampled[i], k) : sampled[i];
+            if (weight <= 0f) return;
+            bones[0].position = Vector3.Lerp(bones[0].position, root.TransformPoint(shownHips), weight);
+            for (int i = 0; i < slot.Length; i++) if (slot[i] >= 0) bones[slot[i]].localRotation = Quaternion.Slerp(bones[slot[i]].localRotation, shown[i], weight);
+
+            Transform neck = Bone(GuestBone.Neck), neck2 = Bone(GuestBone.Neck2), head = Bone(GuestBone.Head);
+            float look = acting && Playing is "Araña" or "Aporrea" ? 0f : state switch
+            {
+                CreatureState.Stalk => 0.9f,
+                CreatureState.Chase => 0.75f,
+                CreatureState.Attack => 0.6f,
+                CreatureState.Alert => time > 0.6f ? 0.7f : 0f, // mientras grita, mira al techo
+                _ => 0f,
+            };
+            var want = Quaternion.identity;
+            if (LookAt.HasValue && look > 0f)
+            {
+                Vector3 to = LookAt.Value - head.position;
+                if (Vector3.Dot(to, root.forward) > -0.3f * to.magnitude && to.sqrMagnitude > 0.05f)
+                    want = Quaternion.Slerp(Quaternion.identity, Quaternion.RotateTowards(Quaternion.identity, Quaternion.FromToRotation(head.forward, to), 75f), look);
+            }
+            aim = Quaternion.Slerp(aim, want, 1f - Mathf.Exp(-6f * dt));
+            var turn = Quaternion.Slerp(Quaternion.identity, aim, weight);
+            neck.rotation = Quaternion.Slerp(Quaternion.identity, turn, 0.20f) * neck.rotation;
+            neck2.rotation = Quaternion.Slerp(Quaternion.identity, turn, 0.30f) * neck2.rotation;
+            head.rotation = Quaternion.AngleAxis(-twitch * 13f * weight, head.forward) * Quaternion.Slerp(Quaternion.identity, turn, 0.50f) * head.rotation;
+        }
 
         private void LateUpdate()
         {
@@ -110,7 +242,14 @@ namespace SomethingWaits.Creatures.Guest
             walk = Mathf.MoveTowards(walk, speed > 0.1f ? 1f : 0f, dt * 5f);
             hurry = Mathf.MoveTowards(hurry, Mathf.InverseLerp(2.0f, 4.6f, speed) * (1f - crawl), dt * 1.2f);
             float before = phase;
-            float strideLen = Mathf.Lerp(Mathf.Lerp(StepSlow, StepFast, hurry), CrawlStride, crawl);
+            pace = Mathf.Lerp(pace, speed, 1f - Mathf.Exp(-12f * dt));
+            var state = State ?? Guess();
+            if (library != null)
+            {
+                Choose(state, dt);
+                time += dt;
+            }
+            float strideLen = Mathf.Lerp(now != null && now.Metres > 0f ? now.Metres : Mathf.Lerp(StepSlow, StepFast, hurry), CrawlStride, crawl);
             phase = Mathf.Repeat(phase + speed / strideLen * dt, 1f);
             if (walk > 0.5f && (phase < before || (before < 0.5f && phase >= 0.5f))) Stepped?.Invoke(speed);
 
@@ -120,7 +259,10 @@ namespace SomethingWaits.Creatures.Guest
                 jerkUntil = Time.time + Random.Range(0.06f, 0.16f);
                 jerk = Random.value < 0.5f ? -1f : 1f;
             }
-            Pose(Time.time < jerkUntil ? jerk : 0f);
+            float twitch = Time.time < jerkUntil ? jerk : 0f;
+            float drawn = library == null ? 0f : (1f - crawl) * (Side == 0 ? 1f : 1f - Mathf.SmoothStep(0f, 1f, lean));
+            if (drawn < 1f) Pose(twitch);
+            if (library != null) Write(state, drawn, twitch, dt);
         }
 
         private void Aim(float k)

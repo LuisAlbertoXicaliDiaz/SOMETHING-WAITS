@@ -31,6 +31,7 @@ namespace SomethingWaits.Players
             public Vector3 Wrist;
             public Quaternion Hand;
             public float Bend; // lo que puede quedar doblada la muñeca en el cuerpo (grados); 0 = el objeto no gira, apunta
+            public Vector3 Lift; // cuánto más arriba, adentro y atrás la lleva el cuerpo, en sus ejes: en la vista propia no cambia
             public Quaternion[] Fingers; // en el orden de los dedos izquierdos de Fingers
         }
 
@@ -80,7 +81,7 @@ namespace SomethingWaits.Players
         private HandRig hands;
         private PlayerHiding hiding;
         private CharacterAnimator animator;
-        private float right, left;
+        private float right, left, pinch;
 
         private void Awake()
         {
@@ -171,6 +172,8 @@ namespace SomethingWaits.Players
             {
                 turned = hands.ItemName;
                 hands.ItemTurn = Quaternion.identity;
+                int pose = Array.FindIndex(Held, h => h.Item == turned);
+                hands.ItemRaise = pose >= 0 ? Held[pose].Lift : Vector3.zero;
             }
             if (holdsItem) grasp = Array.FindIndex(Held, h => h.Item == hands.ItemName);
             else if (left <= 0f) grasp = -1;
@@ -181,13 +184,17 @@ namespace SomethingWaits.Players
             }
             else if (HumanGrip && holdsItem) Hold(0, item, hands.ToBody(palm.rotation) * Vector3.forward, left);
             // Apuntando sin linterna, la derecha abraza el puño que lleva el arma.
-            float support = HumanGrip && free && holdsItem ? hands.Raised * left * (1f - right) : 0f;
-            if (support > 0f) Support(Mathf.SmoothStep(0f, 1f, support));
+            // Con un arma larga la sujeta siempre, por el guardamanos.
+            float longGun = HumanGrip && free && holdsItem ? hands.SupportAt(out fore) : 0f;
+            float support = HumanGrip && free && holdsItem ? Mathf.Max(hands.Raised, longGun) * left * (1f - right) : 0f;
+            if (support > 0f) Support(Mathf.SmoothStep(0f, 1f, support), longGun > 0f);
             if (free)
             {
                 Clear(0, 1f - Mathf.SmoothStep(0f, 1f, left), dt);
                 Clear(1, 1f - Mathf.SmoothStep(0f, 1f, right), dt);
             }
+            pinch = Mathf.MoveTowards(pinch, free && hands.Battery != null && hands.Battery.Carrying ? 1f : 0f, dt * 6f);
+            if (free && hands.Battery != null && hands.Changing > 0f) ChangeBattery();
             for (int i = 0; follower && i < 2; i++) Reach(i);
             RollForearm(CharacterBone.LeftUpperArm, 0);
             RollForearm(CharacterBone.RightUpperArm, 1);
@@ -207,8 +214,41 @@ namespace SomethingWaits.Players
                 f.Bone.localRotation = own
                     ? Quaternion.Slerp(f.Rest * Quaternion.AngleAxis(f.Relaxed, f.Axis), Held[grasp].Fingers[n], left)
                     : f.Rest * Quaternion.AngleAxis(Mathf.Lerp(f.Relaxed, f.Closed, f.Right ? Mathf.Max(right, support * 0.72f) : left), f.Axis);
+                if (f.Right && longGun > 0f && support > 0f)
+                {
+                    // Los dedos abrazan el guardamanos, que es más grueso que la linterna.
+                    string part = f.Bone.name;
+                    float curl = part.Contains("Thumb") ? 24f : part[^1] switch { '1' => 40f, '2' => 58f, _ => 34f };
+                    f.Bone.localRotation = Quaternion.Slerp(f.Bone.localRotation, f.Rest * Quaternion.AngleAxis(curl, f.Axis), Mathf.SmoothStep(0f, 1f, support));
+                }
+                if (!f.Right && pinch > 0f)
+                {
+                    string part = f.Bone.name;
+                    float curl = part.Contains("Thumb") ? 18f : part[^1] switch { '1' => 30f, '2' => 34f, _ => 14f };
+                    f.Bone.localRotation = Quaternion.Slerp(f.Bone.localRotation, f.Rest * Quaternion.AngleAxis(curl, f.Axis), Mathf.SmoothStep(0f, 1f, pinch));
+                }
                 if (!f.Right) n++;
             }
+        }
+
+        /// <summary>Cambiando la pila: las yemas llegan de verdad a la tapa y a la boca de la linterna, y la nueva va entre ellas, a lo largo de los dedos.</summary>
+        private void ChangeBattery()
+        {
+            const int i = (int)CharacterBone.LeftUpperArm;
+            Transform a = Real[i], b = Real[i + 1], c = Real[i + 2];
+            Vector3 fingers = c.rotation * FingerDirection[0], inPalm = c.rotation * PalmNormal[0];
+            Vector3 center = c.position + fingers * 0.125f + inPalm * 0.036f;
+            float weight = hands.Battery.FingersAt(out var point) * (1f - left);
+            Vector3 pole = b.position - (a.position + c.position) * 0.5f;
+            if (weight > 0f && pole.sqrMagnitude > 1e-6f)
+            {
+                Vector3 off = Vector3.ClampMagnitude(hands.Body.position + hands.Body.rotation * point - center, 0.26f) * weight, was = c.position;
+                Quaternion keep = c.rotation;
+                TwoBone.Solve(a, b, c, c.position + off, pole.normalized, 1f);
+                c.rotation = keep;
+                center += c.position - was;
+            }
+            hands.CarryInBody(center, (fingers + inPalm * 0.12f).normalized);
         }
 
         private int grasp = -1;
@@ -311,7 +351,7 @@ namespace SomethingWaits.Players
             Vector3 pole = b.position - (a.position + c.position) * 0.5f;
             if (pole.sqrMagnitude < 1e-6f) return;
             // Codo caído, pegado al costado y algo por detrás: como se lleva algo en la mano, no como un ala.
-            Vector3 down = (-0.20f * root.right - 0.60f * root.up - 0.80f * root.forward).normalized;
+            Vector3 down = root.TransformDirection(Vector3.Lerp(new Vector3(-0.20f, -0.60f, -0.80f), HandRig.TriggerElbow, hands.Mounted)).normalized;
             TwoBone.Solve(a, b, c, hands.ToBody(palm.TransformPoint(pose.Wrist)), Vector3.Lerp(pole.normalized, down, weight), weight);
             c.rotation = hand;
         }
@@ -352,7 +392,8 @@ namespace SomethingWaits.Players
         {
             float s = side == 0 ? -1f : 1f;
             Transform root = hands.transform;
-            if (Vector3.Dot(axis, root.forward + root.up) < 0f) axis = -axis;
+            // La linterna siempre se coge con el pulgar hacia el cristal, también mirando al suelo: con esto la mano daba media vuelta de golpe al pasar de 45°.
+            if (side == 0 && Vector3.Dot(axis, root.forward + root.up) < 0f) axis = -axis;
             Vector3 inward = Vector3.ProjectOnPlane(-s * root.right + PalmUp * root.up, axis);
             if (inward.sqrMagnitude < 0.01f) return; // objeto atravesado: se deja la copia exacta
             inward.Normalize();
@@ -372,17 +413,27 @@ namespace SomethingWaits.Players
         }
 
         /// <summary>La mano derecha rodea por delante los dedos de la izquierda, como al empuñar una pistola con las dos.</summary>
-        private void Support(float weight)
+        private Vector3 fore;
+
+        private void Support(float weight, bool longGun)
         {
             const int i = (int)CharacterBone.RightUpperArm;
             Transform a = Real[i], b = Real[i + 1], c = Real[i + 2], fist = Real[(int)CharacterBone.LeftHand], root = hands.transform;
             Vector3 centre = fist.position + fist.rotation * FingerDirection[0] * PalmReach;
             Vector3 inward = (-root.right + root.up * 0.20f - root.forward * 0.35f).normalized; // los dedos cierran por delante
             Vector3 along = Vector3.ProjectOnPlane(root.forward + root.up * 0.45f - root.right * 0.15f, inward).normalized;
+            if (longGun)
+            {
+                // La palma por debajo, los dedos hacia el otro lado y hacia delante.
+                centre = fore;
+                Quaternion gun = hands.GunTurn;
+                inward = gun * new Vector3(-0.42f, 0.91f, 0f);
+                along = Vector3.ProjectOnPlane(gun * new Vector3(-0.72f, 0f, 0.70f), inward).normalized;
+            }
             Quaternion hand = Quaternion.LookRotation(along, inward) * Quaternion.Inverse(Quaternion.LookRotation(FingerDirection[1], PalmNormal[1]));
             hand = Quaternion.Slerp(c.rotation, hand, weight);
             Vector3 wrist = centre - inward * (PalmDepth - 0.010f) - along * PalmReach * 0.8f - root.up * 0.012f;
-            Vector3 pole = (root.right * 0.45f - root.up * 0.9f - root.forward * 0.2f).normalized;
+            Vector3 pole = root.TransformDirection(longGun ? Vector3.Lerp(new Vector3(0.45f, -0.9f, -0.2f), HandRig.ForeElbow, hands.Mounted) : new Vector3(0.45f, -0.9f, -0.2f)).normalized;
             TwoBone.Solve(a, b, c, wrist, pole, weight);
             c.rotation = hand;
         }

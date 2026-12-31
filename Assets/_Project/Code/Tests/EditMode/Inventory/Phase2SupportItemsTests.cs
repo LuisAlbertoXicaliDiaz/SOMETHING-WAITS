@@ -88,6 +88,45 @@ namespace SomethingWaits.Tests.EditMode.Inventory
             }
         }
 
+        /// <summary>Una escopeta por partida, en un sitio distinto cada vez, y dos recargas; en Pesadilla, solo los cartuchos que trae puestos.</summary>
+        [Test]
+        public void OneShotgunPerMatchWithItsShells()
+        {
+            var s = AssetDatabase.LoadAssetAtPath<SupportItemsSettings>("Assets/_Project/Data/Items/SupportItemsSettings.asset");
+            var zones = Enumerable.Range(0, 24).Select(i => "Zona" + i / 3).ToArray();
+            foreach (var diff in new[] { MatchDifficulty.Facil, MatchDifficulty.Normal, MatchDifficulty.Dificil, MatchDifficulty.Pesadilla })
+            {
+                var c = s.CountsFor(diff, 2);
+                Assert.AreEqual(1, c.Shotguns);
+                Assert.AreEqual(diff == MatchDifficulty.Pesadilla ? 0 : 2, c.Shells);
+                var where = new System.Collections.Generic.HashSet<int>();
+                for (int seed = 1; seed <= 200; seed++)
+                {
+                    var plan = SupportItemPlan.Choose(zones, c.Flares, c.Syringes, c.Wedges, seed, null, c.DartGuns, c.Shotguns, c.Shells);
+                    Assert.AreEqual(c.Shells, plan.Count(a => a.Kind == ItemKind.Shells));
+                    where.Add(plan.Single(a => a.Kind == ItemKind.Shotgun).SpotIndex);
+                    CollectionAssert.AllItemsAreUnique(plan.Select(a => a.SpotIndex).ToArray());
+                }
+                Assert.Greater(where.Count, 12, "Cada partida en otro sitio");
+                Assert.AreEqual(ItemKind.Shotgun, SupportItemPlan.Choose(new[] { "A" }, 2, 2, 2, 7, null, 3, 1, 2).Single().Kind, "Con un solo hueco, la escopeta");
+            }
+        }
+
+        [Test]
+        public void PelletsStayInsideTheConeAndTheCreatureGetsTenSeconds()
+        {
+            var s = AssetDatabase.LoadAssetAtPath<ShotgunSettings>("Assets/_Project/Data/Items/ShotgunSettings.asset");
+            Assert.IsNotNull(s);
+            Assert.GreaterOrEqual(s.CreatureSeconds, 10f, "Al menos 10 s para poder huir (usuario, 2026-12-31)");
+            foreach (var forward in new[] { Vector3.forward, Vector3.right, Vector3.up, Vector3.down, new Vector3(1f, -1f, 0.3f).normalized })
+                for (int i = 0; i < ShotgunSettings.Pellets; i++)
+                {
+                    var p = ShotgunSettings.Pellet(i, forward, s.Spread);
+                    Assert.AreEqual(1f, p.magnitude, 0.001f);
+                    Assert.LessOrEqual(Vector3.Angle(forward, p), s.Spread + 0.1f);
+                }
+        }
+
         [Test]
         public void SyringeRulesEnforceDistanceSightDownedOnlyAndSingleReviver()
         {

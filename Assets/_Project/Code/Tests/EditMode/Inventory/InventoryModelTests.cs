@@ -107,7 +107,9 @@ namespace SomethingWaits.Tests.EditMode.Inventory
             // Conserva IDs 1–17 anteriores y añade 18–20 para Fase 2 (bengala, jeringa y cuña, 2026-12-22).
             var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemCatalog>("Assets/_Project/Data/Items/ItemCatalog.asset");
             Assert.IsNotNull(catalog);
-            Assert.AreEqual(23, catalog.Count); // 23: la llave de la celda de Dogdi (2026-12-26)
+            Assert.AreEqual(25, catalog.Count); // 25: la escopeta y sus cartuchos (2026-12-31)
+            Assert.AreEqual(("Escopeta", ItemKind.Shotgun), (catalog.Get(24).DisplayName, catalog.Get(24).Kind));
+            Assert.AreEqual(("Cartuchos", ItemKind.Shells), (catalog.Get(25).DisplayName, catalog.Get(25).Kind));
             Assert.AreEqual(("Llave de la celda", ItemKind.Key), (catalog.Get(23).DisplayName, catalog.Get(23).Kind));
             Assert.AreEqual(("Linterna", ItemKind.Flashlight), (catalog.Get(1).DisplayName, catalog.Get(1).Kind));
             Assert.AreEqual(("Batería", ItemKind.Battery), (catalog.Get(2).DisplayName, catalog.Get(2).Kind));

@@ -23,5 +23,7 @@ namespace SomethingWaits.World
         LooseCans = 12,
         // Mono de cuerda con platillos (2026-12-15, provisional): ruido sin dueño mientras toca.
         Toy = 13,
+        // Escopetazo (2026-12-31, provisional): lo más ruidoso que hay.
+        Gunshot = 14,
     }
 }

@@ -645,7 +645,7 @@ namespace SomethingWaits.Roles
         private void Tell(ulong clientId, string text) => TellRpc(text, RpcTarget.Single(clientId, RpcTargetUse.Temp));
 
         [Rpc(SendTo.SpecifiedInParams)]
-        private void TellRpc(string text, RpcParams rpcParams) => PlayerFeedback.ShowInfo(text);
+        private void TellRpc(string text, RpcParams rpcParams) => PlayerFeedback.ShowInfo(text, NoticeTopic.Ability, (int)Look);
 
         [Rpc(SendTo.SpecifiedInParams)]
         private void RefuseRpc(string text, RpcParams rpcParams) => PlayerFeedback.ShowLocal(text);
@@ -654,7 +654,7 @@ namespace SomethingWaits.Roles
         private void IdentifiedRpc(string creature)
         {
             Identified = creature;
-            PlayerFeedback.ShowInfo($"{DisplayName} lo ha identificado: es {creature}");
+            PlayerFeedback.ShowInfo($"{DisplayName} lo ha identificado: es {creature}", NoticeTopic.Ability, (int)Look);
         }
 
         [Rpc(SendTo.ClientsAndHost)]

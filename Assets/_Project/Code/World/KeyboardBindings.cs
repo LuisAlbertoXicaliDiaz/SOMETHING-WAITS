@@ -17,7 +17,7 @@ namespace SomethingWaits.World
         private static readonly (string Id, string Path)[] Defaults =
         {
             (Forward, "<Keyboard>/w"), (Back, "<Keyboard>/s"), (Left, "<Keyboard>/a"), (Right, "<Keyboard>/d"),
-            ("Sprint", "<Keyboard>/leftShift"), ("Crouch", "<Keyboard>/c"), ("Interact", "<Keyboard>/e"),
+            ("Sprint", "<Keyboard>/leftShift"), ("Crouch", "<Keyboard>/c"), ("Jump", "<Keyboard>/space"), ("Interact", "<Keyboard>/e"),
             ("Flashlight", "<Keyboard>/f"), ("Battery", "<Keyboard>/r"), ("UseSelected", "<Mouse>/leftButton"), ("Aim", "<Mouse>/rightButton"),
             ("Drop", "<Keyboard>/g"), ("Ability", "<Keyboard>/q"), ("AbilityInfo", "<Keyboard>/h"), ("Talk", "<Keyboard>/v"), ("Phrases", "<Keyboard>/t"),
         };

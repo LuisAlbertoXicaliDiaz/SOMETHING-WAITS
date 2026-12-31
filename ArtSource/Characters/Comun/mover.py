@@ -1,6 +1,11 @@
 """Paso aparte: las animaciones de cada personaje.
 
   Crear:    blender -b CH_Nombre.blend --python mover.py -- crear <Nombre> <AN_Nombre.blend>
+  Agachado: blender -b AN_Nombre.blend --python mover.py -- agachado <Nombre> <AN_Nombre.blend>   (rehace solo esos cuatro movimientos)
+  Salto:    blender -b AN_Nombre.blend --python mover.py -- salto <Nombre> <AN_Nombre.blend>      (rehace solo los tres del salto)
+  Correr:   blender -b AN_Nombre.blend --python mover.py -- correr <Nombre> <AN_Nombre.blend>     (rehace solo la carrera)
+  Derribo:  blender -b AN_Nombre.blend --python mover.py -- derribo <Nombre> <AN_Nombre.blend>    (rehace solo caer por el escopetazo y levantarse)
+  Escopeta: blender -b AN_Nombre.blend --python mover.py -- escopeta <Nombre> <AN_Nombre.blend>   (rehace solo apuntar con ella)
   Exportar: blender -b AN_Nombre.blend --python mover.py -- exportar <Nombre> <Movimientos_Nombre.bytes>
 
 «Crear» pone en el esqueleto del personaje una acción por movimiento, con claves normales de Blender que se pueden retocar a mano.
@@ -129,6 +134,13 @@ class Pose:
         n = (target - self.pos("LeftUpperArm")).normalized(); z = Vector((1, .5, -.6)); z = (z - n * z.dot(n)).normalized()
         return z * math.cos(angle) + n.cross(z) * math.sin(angle)
 
+    def leg(self, side, thigh, knee, toe_up, out=3.):
+        """Pierna en el aire: muslo hacia delante, rodilla doblada y punta del pie hacia arriba (negativo, estirada), en grados."""
+        s = 1 if side == "Left" else -1
+        u = self.q["Hips"] @ R(Y, -s * out) @ R(X, -thigh); f = u @ R(X, knee)
+        self.q[side + "UpperLeg"] = u @ self.r.frame(side + "UpperLeg").inverted(); self.q[side + "LowerLeg"] = f @ self.r.frame(side + "LowerLeg").inverted()
+        self.q[side + "Foot"] = R(Z, s * 5) @ R(X, -toe_up)
+
     def hand(self, side, fingers, palm):
         s = 1 if side == "Left" else -1
         self.q[side + "Hand"] = basis(-fingers, None, palm * -s) @ self.r.frame(side + "Hand").inverted()
@@ -169,11 +181,13 @@ GAITS = {
     "Deprisa": dict(v=3.2, L=2.02, duty=.50, lift=1., foot=[(0, 21), (.06, 4), (.11, 0), (.29, 0), (.39, -16), (.50, -57), (.60, -55), (.76, -12), (.89, 15)],
         hip=[(0, 33), (.12, 25), (.27, 4), (.42, -14), (.52, -9), (.66, 21), (.80, 36), (.91, 36)], knee=[(0, 6), (.11, 20), (.23, 13), (.34, 9), (.43, 20), (.53, 46), (.64, 66), (.76, 48), (.90, 10)],
         bob=.026, peak=.27, lean=5, pelvis=(12, 5.0, 2.0), side=.022, chest=12, arm=(29, -2), elbow=(34, 17), inn=11, press=.8, drop=.010, nod=2.0),
-    "Correr": dict(v=5.2, L=3.25, duty=.33, lift=1., foot=[(0, 7), (.05, 0), (.08, 0), (.16, 0), (.24, -20), (.33, -60), (.45, -88), (.62, -58), (.80, -6), (.93, 10)],
-        hip=[(0, 37), (.10, 28), (.20, 6), (.34, -18), (.44, -8), (.62, 38), (.75, 56), (.88, 48)], knee=[(0, 18), (.10, 38), (.18, 36), (.32, 18), (.42, 46), (.56, 104), (.66, 98), (.82, 44), (.94, 15)],
-        bob=.050, peak=.415, lean=14, pelvis=(14, 6.4, 3.4), side=.012, chest=21, arm=(50, -8), elbow=(90, 24), inn=26, press=.5, drop=.020, nod=3.6),
-    "Agachado": dict(v=1.8, L=1.18, duty=.60, lift=1., foot=[(0, 6), (.08, 0), (.14, 0), (.34, 0), (.46, -20), (.60, -46), (.70, -38), (.84, -4), (.94, 8)],
-        hip=None, knee=None, bob=.010, peak=.31, lean=0, pelvis=(6, 2., 1.), side=.022, chest=5, arm=(9, 6), elbow=(58, 8), inn=22, press=.4),
+    # Pisa cerca del cuerpo y con el pie casi plano, apoya poco y vuela: el talón sube hacia el glúteo, la rodilla tira hacia delante y el tronco va echado.
+    "Correr": dict(v=5.2, L=3.15, duty=.29, lift=1., foot=[(0, 5), (.04, 0), (.14, 0), (.21, -20), (.29, -60), (.41, -78), (.57, -60), (.76, -10), (.92, 7)],
+        hip=[(0, 34), (.08, 27), (.18, 6), (.30, -21), (.40, -12), (.58, 40), (.71, 63), (.85, 53)], knee=[(0, 19), (.08, 35), (.15, 34), (.28, 15), (.38, 50), (.52, 116), (.62, 110), (.79, 56), (.93, 21)],
+        bob=.040, peak=.395, lean=17, pelvis=(11, 5.0, 3.0), side=.010, chest=17, arm=(42, -13), elbow=(88, 13), inn=20, press=.5, drop=.010, nod=2.4, centre=.40),
+    # Agachado se avanza con pasos largos y pegados al suelo: el tronco casi no sube ni baja y las rodillas van hacia delante, no abiertas.
+    "Agachado": dict(v=1.8, L=1.26, duty=.59, lift=1., foot=[(0, 13), (.07, 3), (.13, 0), (.34, 0), (.46, -20), (.59, -46), (.70, -42), (.83, -6), (.93, 12)],
+        hip=None, knee=None, bob=.012, peak=.31, lean=0, pelvis=(10, 3., 1.5), side=.030, chest=9, arm=(13, -6), elbow=(84, 10), inn=26, press=.4, drop=.008, centre=.49),
 }
 
 
@@ -193,7 +207,7 @@ def feet_of(rig, g, crouched):
     a0, a1 = stance(duty), stance(0.) ; v0 = (stance(duty) - stance(duty - e)) / e; v1 = (stance(e) - stance(0.)) / e
     T = 1 - duty
     if crouched:
-        via = [(duty + T * .5, np.array([(a0[0] + a1[0]) / 2 + .03, rig.ankle + .115]))]
+        via = [(duty + T * .5, np.array([(a0[0] + a1[0]) / 2 + .02, rig.ankle + .100]))]
     else:
         # El vuelo sale de los ángulos reales, corregido para que empiece y acabe donde el pie deja y toca el suelo.
         hz = g["height"]; w = [fk(duty) + [0, hz], fk(1.) + [0, hz]]; via = []
@@ -220,7 +234,7 @@ def gait(rig, who, name):
     leg = sum(rig.leg_len); joint = rig.at["LeftUpperLeg"] - rig.at["Hips"]; lane = abs(rig.at["LeftFoot"].x)
     g["height"] = rig.ankle + leg * .95
     ankle, pitch = feet_of(rig, g, low); yaw_a, list_a, tilt_a = g["pelvis"]; list_a *= who.sway
-    width = lane + (.035 if low else (-.030 if name == "Andar" else -.045 if name == "Deprisa" else -.055)) + who.wide * .3
+    width = lane + (.012 if low else (-.030 if name == "Andar" else -.045 if name == "Deprisa" else -.055)) + who.wide * .3
     def pelvis(p):
         c, s = math.cos(2 * math.pi * p), math.sin(2 * math.pi * p)
         yaw = -yaw_a * math.cos(2 * math.pi * (p - .02))        # al pisar con la izquierda, la cadera izquierda va por delante
@@ -233,10 +247,11 @@ def gait(rig, who, name):
     bob = lambda p: g["bob"] * math.cos(4 * math.pi * (p - g["peak"])) - g.get("drop", 0.) * sink(p)
     def body(p, z):
         o = Pose(rig); yaw, lst, tilt, side = pelvis(p); lean = g["lean"] + who.lean * (.0 if low else .6)
-        o.hips = Vector((side, rig.at["Hips"].y - (.0 if not low else -.12), z + bob(p)))
+        o.hips = Vector((side, rig.at["Hips"].y - (.0 if not low else -.075), z + bob(p)))
         if low:
-            o.q["Hips"] = turn(21 + tilt, yaw, lst); o.q["Spine"] = turn(36, -yaw * .2, -lst * .4); o.q["Chest"] = turn(43 + 1.2 * math.cos(4 * math.pi * (p - .12)), -g["chest"] / yaw_a * yaw, -lst * .7)
-            o.q["Neck"] = turn(18, -yaw * .3, 0); o.q["Head"] = turn(3, 0, 0)
+            nod = math.cos(4 * math.pi * (p - .12)); l = who.lean * .5
+            o.q["Hips"] = turn(20 + l + tilt, yaw, lst); o.q["Spine"] = turn(33 + l + .6 * nod, yaw * .1, -lst * .4); o.q["Chest"] = turn(39 + l + 1.6 * nod, -g["chest"] / yaw_a * yaw, -lst * .8)
+            o.q["Neck"] = turn(20 + .8 * nod, -yaw * .3, -lst * .2); o.q["Head"] = turn(2 - .5 * nod, 0, who.tilt * .5)
         else:
             nod = g.get("nod", 1.1) * math.cos(4 * math.pi * (p - .10))
             o.q["Hips"] = turn(lean * .55 + tilt, yaw, lst); o.q["Spine"] = turn(lean * .85, yaw * .15, -lst * .45); o.q["Chest"] = turn(lean * 1.1 + nod * .8, -g["chest"] / yaw_a * yaw, -lst * .75)
@@ -246,9 +261,9 @@ def gait(rig, who, name):
         out = []
         for s, side, q in ((1, "Left", p), (-1, "Right", p + .5)):
             fwd, z = ankle(q % 1.); w = q % 1.; air = max(0., math.sin(math.pi * (w - duty) / (1 - duty))) if w > duty else 0.
-            out.append((side, Vector((s * (width + .012 * air), rig.at["LeftFoot"].y - fwd, z)), pitch(w), s * (who.turn * .55 if not low else 14), Vector((s * (.45 if low else .10), -1, .15 if low else 0))))
+            out.append((side, Vector((s * (width + .012 * air), rig.at["LeftFoot"].y - fwd, z)), pitch(w), s * who.turn * (.8 if low else .55), Vector((s * (.17 if low else .10), -1, .10 if low else 0))))
         return out
-    if low: base = .40 * rig.at["Hips"].z / .884
+    if low: base = LOW * rig.at["Hips"].z / .884
     else:
         base = 9.
         for i in range(200):
@@ -265,7 +280,7 @@ def gait(rig, who, name):
             # El brazo va a la contra de su pierna; el codo y la muñeca llegan un poco después que el hombro.
             amp, mid = g["arm"]; amp *= who.swing; w = -math.cos(2 * math.pi * (q - .03)); lag = -math.cos(2 * math.pi * (q - .09)); late = -math.cos(2 * math.pi * (q - .15))
             flex = mid + amp * w + 2.5 * math.cos(4 * math.pi * (q - .1)); el, ea = g["elbow"]
-            o.swing_arm(side, flex + (18 if low else 0), who.out * (.85 if not low else 1.1), el + ea * lag + (who.bend - 17), g["inn"] * (.7 + .3 * lag), 6 - 9 * late, 8)
+            o.swing_arm(side, flex + (22 if low else 0), (who.out * .85 if not low else who.out * .8 + 19), el + ea * lag + (who.bend - 17), g["inn"] * (.7 + .3 * lag), 6 - 9 * late, 8)
         return o
     return pose
 
@@ -298,21 +313,110 @@ def idle(rig, who, T=16.):
     return pose
 
 
+LOW = .525   # altura de la cadera agachado (m), en una persona con la cadera a 0,884 de pie
+
+
 def crouched(rig, who, T=8.):
     def pose(t):
-        b = math.sin(2 * math.pi * t / 4); s = math.sin(2 * math.pi * t / 8); o = Pose(rig); a = rig.at; k = a["Hips"].z / .884
-        o.hips = Vector((.012 * s, a["Hips"].y + .13, .395 * k + .003 * b)); o.q["Hips"] = turn(18, 4, -1.5 * s); o.q["Spine"] = turn(32 - .5 * b, 2, 0); o.q["Chest"] = turn(38 - 1.4 * b, -2 + s, 1.0 * s); o.q["Neck"] = turn(18 - .5 * b, 0, 0); o.q["Head"] = turn(3 + b * .4, 2 * s, who.tilt * .6)
-        # Un pie plano delante y el otro apoyado en la punta, como se agacha la gente.
-        o.foot("Left", Vector((abs(a["LeftFoot"].x) + .045, a["LeftFoot"].y - .16, rig.ankle)), 0, 16, Vector((.42, -1, .2)))
-        lift = 38; q = R(X, lift); off = -(q @ rig.ball); o.foot("Right", Vector((-abs(a["LeftFoot"].x) - .035, a["LeftFoot"].y + .20 + off.y + rig.ball.y, off.z)), -lift, -12, Vector((-.38, -1, 0)))
-        for side in ("Left", "Right"): o.swing_arm(side, 32 + b, 13, 62 + b, 24, 6, 8)
+        """Un pie plano delante y el otro detrás, sobre la punta y con la rodilla cerca del suelo. El peso se mece muy poco entre los dos."""
+        b = math.sin(2 * math.pi * t / 4 - .4 * math.sin(2 * math.pi * t / 4)); s = math.sin(2 * math.pi * t / 8); o = Pose(rig); a = rig.at; k = a["Hips"].z / .884; l = who.lean * .5; h = who.hip
+        o.hips = Vector((.010 * s * h + .012, a["Hips"].y + .055 + .008 * s, (LOW - .055) * k + .003 * b)); o.q["Hips"] = turn(12 + l, -13 + s, -2. - 1.2 * s * h)
+        o.q["Spine"] = turn(23 + l - .6 * b, -9 + .5 * s, -.5); o.q["Chest"] = turn(28 + l - 1.5 * b, -5 - s, 1.5 + .8 * s * h); o.q["Neck"] = turn(14 - .6 * b, -2, who.tilt * .3); o.q["Head"] = turn(2 + b * .4, 1.5 * s, who.tilt * .7)
+        lane = abs(a["LeftFoot"].x); wide = who.wide * .4
+        o.foot("Left", Vector((lane + .010 + wide, a["LeftFoot"].y - .235, rig.ankle)), 0, 4 + who.turn * .5, Vector((.13, -1, .2)))
+        lift = 46; q = R(X, lift); off = -(q @ rig.ball); ball = a["LeftFoot"].y + rig.ball.y + .335
+        o.foot("Right", Vector((-lane - .020 - wide, ball + off.y, off.z)), -lift, -10 - who.turn * .4, Vector((-.30, -1, -.25)))
+        # El antebrazo izquierdo descansa sobre el muslo, con la mano suelta por delante de la rodilla; el derecho, recogido, listo para lo que lleve.
+        knee = o.pos("LeftLowerLeg"); o.reach("LeftUpperArm", knee + Vector((-.02, .085, .095 + .002 * b)), Vector((1, .75, -.2)))
+        o.q["LeftHand"] = o.q["LeftLowerArm"] @ R(X, 24)
+        o.swing_arm("Right", 14 + b, 12 + who.out * .2, 88 + b, 34, 2, 8)
         return o
     return pose
+
+
+def lowering(rig, who, up):
+    """Bajar o levantarse entero, desde la postura de pie hasta la de agachado (o al revés).
+    Bajar: el cuerpo se deja caer, se hunde un poco de más y se asienta; el pecho y la cabeza llegan tarde y los brazos se abren para equilibrar.
+    Levantarse: primero se echa el pecho encima de los pies y luego empujan las piernas."""
+    T = .56 if up else .50; tall, small = idle(rig, who)(0.), crouched(rig, who)(0.); A, B = (small, tall) if up else (tall, small)
+    if up:
+        hip = spline([0, .12, .34, .60, .82, 1.], [0, .015, .40, .93, 1.0, 1.]); trunk = spline([0, .20, .45, .75, 1.], [0, -.02, .28, .86, 1.])
+        tip = spline([0, .20, .42, .72, .90, 1.], [0, 7, 9, 1, -1.5, 0]); arms = spline([0, .25, .55, .85, 1.], [0, -4, -13, 4, 0])
+    else:
+        hip = spline([0, .10, .30, .52, .64, .82, 1.], [0, .05, .56, 1.04, 1.085, 1.01, 1.]); trunk = spline([0, .14, .42, .68, 1.], [0, .06, .78, 1.03, 1.])
+        tip = spline([0, .16, .38, .62, .84, 1.], [0, 3, 10, 5, -1.5, 0]); arms = spline([0, .18, .42, .70, 1.], [0, 5, -15, -5, 0])
+    steps = (("Right", .04, .52), ("Left", .22, .70)) if not up else (("Left", .10, .58), ("Right", .30, .80))
+    def pose(s):
+        u = min(1., max(0., s / T)); o = Pose(rig); h, k = hip(u), trunk(u); o.hips = A.hips.lerp(B.hips, h); add = tip(u); swing = arms(u)
+        for b, w in (("Hips", .45), ("Spine", .8), ("Chest", 1.), ("Neck", .55), ("Head", -.15)): o.q[b] = R(X, add * w) @ A.q[b].slerp(B.q[b], min(1., max(0., k)))
+        for side, t0, t1 in steps:
+            e = ease((u - t0) / (t1 - t0)); a, b = A.pos(side + "Foot"), B.pos(side + "Foot"); p = a.lerp(b, e); p.z += .045 * math.sin(math.pi * e)
+            sd = 1 if side == "Left" else -1; o.reach(side + "UpperLeg", p, Vector((sd * .16, -1, .1))); o.q[side + "Foot"] = R(X, 10 * math.sin(math.pi * e)) @ A.q[side + "Foot"].slerp(B.q[side + "Foot"], e)
+        for sd, side in ((1, "Left"), (-1, "Right")):
+            for b in ("UpperArm", "LowerArm", "Hand"):
+                rel = lambda P: P.q["Chest"].inverted() @ P.q[side + b]
+                o.q[side + b] = o.q["Chest"] @ R(Y, -sd * max(0., -swing) * .8) @ R(X, -swing * (1.25 if b != "UpperArm" else 1.)) @ rel(A).slerp(rel(B), min(1., max(0., k)))
+        return o
+    return T, pose
+
+
+# ---------------------------------------------------------------- saltar
+
+AIR = .47   # segundos en el aire de un salto normal (MovementSettings.JumpHeight y Gravity)
+
+
+def leap(rig, who, running):
+    """En el aire: 0 = los pies dejan el suelo, .5 = lo más alto, 1 = a punto de tocar. La altura la pone el juego; aquí solo el cuerpo.
+    Parado: impulso con las puntas y los brazos, rodillas recogidas arriba y piernas que buscan el suelo.
+    Corriendo: zancada con la izquierda por delante y la derecha, la que ha empujado, estirada atrás."""
+    c = lambda *k: spline([0, .22, .50, .78, 1.], k)
+    if running:
+        trunk = c(13, 12, 9, 11, 15); hip = c(.035, .01, -.01, -.01, -.015); yaw = c(-9, -8, -5, -2, 0)
+        L = c(52, 62, 56, 40, 27), c(74, 72, 50, 24, 13), c(-8, -5, 0, 6, 9); D = c(-26, -24, -10, 4, 8), c(14, 34, 58, 66, 58), c(-58, -48, -36, -28, -20)
+        AL = c(-30, -34, -26, -8, 6), c(12, 18, 26, 24, 16), c(62, 58, 50, 48, 54); AR = c(38, 50, 46, 26, 8), c(10, 16, 26, 26, 16), c(88, 80, 62, 52, 56)
+    else:
+        trunk = c(3, 5, 12, 11, 9); hip = c(.05, .015, -.03, -.02, -.01); yaw = c(0, 0, 0, 0, 0)
+        L = c(-2, 26, 60, 38, 17), c(5, 40, 92, 52, 24), c(-52, -40, -20, -8, -4); D = c(-5, 15, 44, 30, 12), c(5, 34, 82, 50, 22), c(-55, -44, -26, -10, -6)
+        AL = c(24, 30, 12, 0, 4), c(14, 26, 40, 42, 28), c(78, 96, 84, 62, 46); AR = c(16, 24, 18, 8, 6), c(14, 24, 36, 38, 26), c(84, 100, 92, 68, 50)
+    def pose(s):
+        u = min(1., max(0., s / AIR)); o = Pose(rig); a = rig.at; l = trunk(u) + who.lean * .4; y = yaw(u); o.hips = a["Hips"] + Vector((0, 0, hip(u)))
+        o.q["Hips"] = turn(l * .5, y, 0); o.q["Spine"] = turn(l * .85, y * .2, 0); o.q["Chest"] = turn(l, -y * .9, 0); o.q["Neck"] = turn(l * .4, -y * .3, 0); o.q["Head"] = turn(-1, 0, who.tilt * .5)
+        for side, K in (("Left", L), ("Right", D)): o.leg(side, K[0](u), K[1](u), K[2](u), 3 + who.wide * 40)
+        for side, K in (("Left", AL), ("Right", AR)): o.swing_arm(side, K[0](u) * who.swing, K[1](u) + who.out * .3, K[2](u), 22, 4, 8)
+        return o
+    return pose
+
+
+def landing(rig, who):
+    """Caer: las rodillas y la cadera se tragan el golpe, el pecho se adelanta, los brazos bajan abiertos y todo vuelve a su sitio."""
+    T = .46; base = idle(rig, who)(0.)
+    sink = spline([0, .12, .30, .52, .78, 1.], [0, .10, .165, .085, .012, 0.]); tip = spline([0, .14, .34, .58, .82, 1.], [0, 7, 17, 9, 1, 0]); arms = spline([0, .16, .40, .66, 1.], [0, 10, 16, 5, 0]); nod = spline([0, .22, .44, .75, 1.], [0, 7, 5, -1, 0])
+    def pose(s):
+        u = min(1., max(0., s / T)); o = Pose(rig); o.q.update({b: q.copy() for b, q in base.q.items()}); o.hips = base.hips + Vector((0, .055 * tip(u) / 17, -sink(u))); k = tip(u)
+        for b, w in (("Hips", .55), ("Spine", .9), ("Chest", 1.15), ("Neck", .6)): o.q[b] = R(X, k * w) @ base.q[b]
+        o.q["Head"] = R(X, nod(u)) @ base.q["Head"]
+        for sd, side in ((1, "Left"), (-1, "Right")):
+            o.reach(side + "UpperLeg", base.pos(side + "Foot"), Vector((sd * .22, -1, 0)))
+            for b in ("UpperArm", "LowerArm", "Hand"): o.q[side + b] = R(Y, -sd * arms(u) * .9) @ R(X, -arms(u) * (.5 if b == "UpperArm" else 1.7)) @ base.q[side + b]
+        return o
+    return T, pose
 
 
 # ---------------------------------------------------------------- gestos (mano izquierda, cabeza y tronco)
 
 ANCHORS = ("Head", "Chest", "Hips", "Torch")
+
+
+# Cambiando la batería: dónde (desde los ojos) y cómo sostiene el cuerpo la linterna, en los ejes del juego. Los mismos números, en HandRig.ChangeAt y ChangeTurn.
+CHANGE = (.06, -.40, .37), (-29, 30)
+
+
+def change_turn():
+    """Giro de la linterna en ese momento, en los ejes de Blender: cristal arriba y a la derecha, tapa hacia la mano izquierda."""
+    p, y = (rad(a) for a in CHANGE[1]); cp, sp, cy, sy = math.cos(p), math.sin(p), math.cos(y), math.sin(y)
+    def go(v):
+        a, b, c = -v.x, v.z, -v.y; b, c = b * cp - c * sp, b * sp + c * cp; a, c = a * cy + c * sy, -a * sy + c * cy; return Vector((-a, -c, b))
+    m = Matrix([go(X), go(Y), go(Z)]).transposed(); return m.to_quaternion()
 
 
 def torch_at(rig, who):
@@ -353,8 +457,9 @@ def gestures(rig, who):
     G["Usar"] = dict(T=.95, head=[(0, 0, 0, 0), (.25, 5, 4, 0), (.95, 0, 0, 0)], trunk=[(0, 0, 0, 0), (.30, 5, -7, 0), (.95, 0, 0, 0)],
         hand=[(.36, "Chest", V(-.02, .05, .50), n(.15, .25, 1), n(.45, -1, .1), n(-.8, -1, -.2)), (.48, "Chest", V(-.02, .04, .515), n(.15, .2, 1), n(.45, -1, .1), n(-.8, -1, -.2))])
     G["Bateria"] = dict(T=3., head=[(0, 0, 0, 0), (.3, 22, -8, 0), (1.05, 24, 6, -2), (1.5, 24, -6, 0), (2.5, 22, -8, 0), (3., 0, 0, 0)], trunk=[(0, 0, 0, 0), (.4, 6, -2, 0), (1.05, 5, 6, -2), (1.6, 6, -2, 0), (2.6, 5, -2, 0), (3., 0, 0, 0)],
-        hand=[(.38, "Torch", V(-.075, -0.043, -.165), n(.8, .2, .55), n(-.15, .9, .2), n(-1, -.8, -.2)), (.58, "Torch", V(-.085, -0.048, -.225), n(.8, .2, .55), n(-.45, .8, .1), n(-1, -.8, -.3)), (1.08, "Hips", V(-.225, .015, .060), n(.40, -.85, .40), n(.8, .45, .25), n(-1, .1, -.6)), (1.22, "Hips", V(-.225, -.005, .060), n(.40, -.85, .40), n(.8, .45, .25), n(-1, .1, -.6)),
-              (1.80, "Torch", V(-.085, -0.048, -.225), n(.8, .2, .55), n(-.15, .9, .2), n(-1, -.8, -.3)), (2.08, "Torch", V(-.075, -0.043, -.150), n(.8, .2, .55), n(-.15, .9, .2), n(-1, -.8, -.2)), (2.30, "Torch", V(-.075, -0.058, -.155), n(.8, .3, .5), n(-.45, .8, .1), n(-1, -.7, -.2)), (2.50, "Torch", V(-.075, -0.033, -.150), n(.8, .2, .55), n(-.15, .9, .2), n(-1, -.9, -.2))])
+        # La pila va entre las yemas (CharacterSkeleton: 13,5 cm por delante de la muñeca) y los tiempos son los de TorchBattery.cs: abre la tapa, se aparta para que caiga la gastada, al bolsillo, la mete y cierra.
+        change=True, hand=[(.42, "Torch", V(-.055, -.055, -.262), n(.30, .22, .92), n(.90, .10, -.35), n(-1, -.7, -.3)), (.62, "Torch", V(-.095, -.085, -.275), n(.30, .22, .92), n(.75, .65, -.35), n(-1, -.7, -.3)), (1.05, "Hips", V(-.235, .015, .070), n(.35, -.85, .40), n(.8, .45, .25), n(-1, .1, -.5)), (1.20, "Hips", V(-.235, -.005, .070), n(.35, -.85, .40), n(.8, .45, .25), n(-1, .1, -.5)),
+              (1.76, "Torch", V(-.065, -.051, -.276), n(.30, .22, .92), n(.75, .65, -.35), n(-1, -.7, -.3)), (2.02, "Torch", V(-.062, -.049, -.250), n(.30, .22, .92), n(.75, .65, -.35), n(-1, -.7, -.3)), (2.16, "Torch", V(-.075, -.070, -.288), n(.30, .22, .92), n(.75, .65, -.35), n(-1, -.7, -.3)), (2.34, "Torch", V(-.055, -.048, -.268), n(.30, .22, .92), n(.90, .10, -.35), n(-1, -.7, -.3)), (2.50, "Torch", V(-.055, -.048, -.268), n(.30, .22, .92), n(.75, .65, -.35), n(-1, -.7, -.3))])
     return G
 
 
@@ -376,7 +481,8 @@ def gesture(rig, who, name, g):
         hang(o, who, "Left", .5, b); hang(o, who, "Right", .5, b); return o
     def spot(o, key):
         _, anchor, at, fingers, palm, pole = key
-        if anchor == "Torch": p, _d = torch_at(rig, who); q = Quaternion()
+        if anchor == "Torch" and g.get("change"): c = CHANGE[0]; p = V(c[0], 1.66 + c[1], c[2]); q = change_turn()
+        elif anchor == "Torch": p, _d = torch_at(rig, who); q = Quaternion()
         elif anchor == "Thigh": a, b = o.pos("LeftUpperLeg"), o.pos("LeftLowerLeg"); p = a.lerp(b, .60); q = Quaternion()
         else: p = o.pos(anchor); q = o.q[anchor]
         side = Vector((-1 if False else 1, 1, 1)); return p + q @ at, q @ fingers, q @ palm, q.slerp(Quaternion(), .5) @ pole
@@ -390,7 +496,7 @@ def gesture(rig, who, name, g):
             if t <= tb: break
         u = (t - ta) / max(1e-4, tb - ta); k = ease(u); far = (b[0] - a[0]).length
         p = a[0].lerp(b[0], k)
-        if ta == 0. or tb == T or far > .22: p += (Vector((.10, -.17, -.02)) if name != "Bateria" else Vector((.05, -.05, .02))) * min(1., far / .5) * math.sin(math.pi * k)   # rodea el cuerpo, no lo atraviesa
+        if ta == 0. or tb == T or far > .22: p += (Vector((.10, -.17, -.02)) if name != "Bateria" else Vector((.06, -.12, .04))) * min(1., far / .5) * math.sin(math.pi * k)   # rodea el cuerpo, no lo atraviesa
         # Codo y muñeca van de una postura a la otra por la articulación, no por el aire: ni medias vueltas ni muñecas imposibles.
         def joints(key):
             o.reach("LeftUpperArm", key[0], key[3]); o.hand("Left", key[1], key[2]); return o.swivel(key[0], key[3]), o.q["LeftLowerArm"].inverted() @ o.q["LeftHand"]
@@ -426,6 +532,54 @@ def crawl(rig, who, still):
     return pose
 
 
+def blend(rig, A, B, k):
+    """De una postura a otra, articulación a articulación."""
+    o = Pose(rig); o.hips = A.hips.lerp(B.hips, k)
+    for b in BONES:
+        p = rig.parent[b]; la, lb = (A.q[p].inverted() @ A.q[b], B.q[p].inverted() @ B.q[b]) if p else (A.q[b], B.q[b]); q = la.slerp(lb, k); o.q[b] = o.q[p] @ q if p else q
+    return o
+
+
+FALL, RISE = .80, 1.40   # segundos de caer y de levantarse (CharacterAnimator.Knock los lee del movimiento)
+
+
+def knocked(rig, who):
+    """El escopetazo de un compañero: el golpe le dobla el pecho hacia atrás, los pies dejan el suelo, cae de culo, luego de espaldas, y la cabeza y las piernas rebotan.
+    El empujón lo pone el juego; aquí el cuerpo cae casi en el sitio."""
+    base = idle(rig, who)(0.); K = rig.at["Hips"].z / .884; c = lambda *k: spline([0, .12, .32, .54, .68, .80, 1.], k)
+    z = c(.884, .90, .74, .155, .135, .145, .128); y = c(0, .03, .13, .22, .24, .25, .25)
+    hip = c(0, -6, -30, -48, -76, -86, -87); spine = c(2, -16, -30, -42, -80, -87, -88); chest = c(3, -26, -22, -32, -80, -90, -89); neck = c(3, -4, 6, 0, -66, -84, -82); head = c(1, 16, 26, 14, -72, -70, -84)
+    L = c(4, 6, 42, 74, 66, 46, 12), c(8, 12, 40, 58, 44, 36, 14), c(0, 6, 22, 30, 62, 76, 74); D = c(-4, 12, 54, 88, 70, 52, 34), c(6, 26, 62, 82, 70, 66, 62), c(0, 0, 14, 20, 48, 60, 40)
+    AL = c(4, 34, 74, 52, 40, 18, 4), c(12, 24, 40, 62, 74, 72, 66), c(16, 40, 34, 30, 34, 22, 16); AR = c(4, 26, 62, 30, 24, 14, 2), c(12, 28, 48, 50, 56, 52, 48), c(18, 52, 44, 26, 40, 30, 26)
+    def pose(s):
+        u = min(1., max(0., s / FALL)); o = Pose(rig); o.hips = Vector((0, rig.at["Hips"].y + y(u), z(u) * K)); side = 5 * math.sin(math.pi * min(1., u * 1.3))
+        for b, f, w in (("Hips", hip, 1.), ("Spine", spine, 1.), ("Chest", chest, 1.), ("Neck", neck, .6), ("Head", head, .3)): o.q[b] = R(Y, side * w) @ R(X, f(u))
+        for sd, C in (("Left", L), ("Right", D)): o.leg(sd, C[0](u), C[1](u), C[2](u), 7)
+        for sd, C in (("Left", AL), ("Right", AR)): o.swing_arm(sd, C[0](u), C[1](u), C[2](u), 10, 6, 8)
+        return blend(rig, base, o, ease(u / .15))
+    return pose
+
+
+def rising(rig, who):
+    """Desde el suelo: se incorpora sobre un codo, se sienta, mete los pies debajo y se levanta por la postura de agachado."""
+    flat = knocked(rig, who)(FALL); low = crouched(rig, who)(0.); T, stand_up = lowering(rig, who, True); K = rig.at["Hips"].z / .884; A = .48; B = RISE - T - A
+    sit = Pose(rig); sit.hips = Vector((0, rig.at["Hips"].y + .23, .135 * K)); [sit.q.__setitem__(b, turn(p, w)) for b, p, w in (("Hips", -28, -6), ("Spine", -4, -9), ("Chest", 14, -12), ("Neck", 18, -4), ("Head", 12, 6))]
+    lane = abs(rig.at["LeftFoot"].x) + .03; feet = {"Left": Vector((lane, -.36, rig.ankle)), "Right": Vector((-lane - .03, -.24, rig.ankle))}
+    for s, side in ((1, "Left"), (-1, "Right")): sit.foot(side, feet[side], 0, s * 8, Vector((s * .25, -1, .9)))
+    sit.reach("RightUpperArm", Vector((-.27, rig.at["Hips"].y + .42, .05)), Vector((-.6, 1, .2))); sit.hand("Right", Vector((-.5, .7, -.2)), Vector((0, 0, -1))); sit.swing_arm("Left", 52, 16, 40, 20, 4, 8)
+    def pose(s):
+        if s >= A + B: return stand_up(s - A - B)
+        if s < A:
+            k = ease(s / A); o = blend(rig, flat, sit, k)                              # primero la cabeza y el pecho, la cadera casi no se mueve
+            up = ease(s / A * 1.25); o.q["Neck"] = flat.q["Neck"].slerp(sit.q["Neck"], up); o.q["Head"] = flat.q["Head"].slerp(sit.q["Head"], up); P, Q, t = flat, sit, k
+        else: t = ease((s - A) / B); o = blend(rig, sit, low, t); P, Q = sit, low; o.hips.y -= .05 * math.sin(math.pi * t)
+        for sd, side in ((1, "Left"), (-1, "Right")):
+            e = ease(t * 1.5 - (.5 if side == "Right" else 0)) if s >= A else t; a, b = P.pos(side + "Foot"), Q.pos(side + "Foot"); p = a.lerp(b, e); p.z = max(p.z, rig.ankle) + .05 * math.sin(math.pi * e)
+            if s >= A: o.reach(side + "UpperLeg", p, Vector((sd * .25, -1, .6))); o.q[side + "Foot"] = P.q[side + "Foot"].slerp(Q.q[side + "Foot"], e)
+        return o
+    return pose
+
+
 def revive(rig, who):
     def pose(p):
         """Compresiones: una rodilla en el suelo, brazos rectos y todo el tronco bajando."""
@@ -437,6 +591,30 @@ def revive(rig, who):
     return pose
 
 
+# ---------------------------------------------------------------- escopeta
+
+# Dónde apoya la culata: desde la articulación del hombro izquierdo, en los ejes del juego (derecha, arriba, delante). Los mismos números, en HandRig.Pocket.
+POCKET = (.035, .010, .085)
+# El arma, desde el centro de la cantonera y a su tamaño en la mano: puño, guardamanos por debajo y boca (derecha, arriba, delante).
+GUN = dict(grip=(0, .002, .311), fore=(0, .039, .538), muzzle=(0, .078, .862))
+
+
+def shotgun(rig, who, T=4.):
+    """Apuntar con la escopeta (foto del usuario, 2026-12-31): espalda encorvada hacia delante, hombros subidos, la cabeza adelantada y caída sobre la culata,
+    y el brazo de delante a medio doblar, con la palma por debajo. El arma va en la izquierda (la derecha lleva la linterna), así que el hombro adelantado es el derecho.
+    De aquí el juego usa el tronco, la cabeza y los codos; las piernas, las de andar o correr."""
+    def pose(t):
+        b = math.sin(2 * math.pi * t / T); o = stand(rig, who, 0., 0., 0.); a = rig.at; lane = abs(a["LeftFoot"].x)
+        o.hips = a["Hips"] + Vector((.0, -.015, -.045)); o.q["Hips"] = turn(8, 14, 0)
+        o.foot("Right", Vector((-lane - .02, a["RightFoot"].y - .20, rig.ankle)), 0, -4); o.foot("Left", Vector((lane + .03, a["LeftFoot"].y + .17, rig.ankle)), 0, 24)
+        o.q["Spine"] = turn(24 - .3 * b, 21, 0); o.q["Chest"] = turn(45 - .7 * b, 30, 3); o.q["Neck"] = turn(58 - .3 * b, 15, 9); o.q["Head"] = turn(12, 5, 14)
+        at = o.pos("LeftUpperArm") + V(*POCKET); G = {k: at + V(*v) for k, v in GUN.items()}; o.gun = at
+        o.reach("LeftUpperArm", G["grip"] + V(-.030, -.045, -.060), V(-.75, -.75, -.10)); o.hand("Left", V(.45, .35, .80), V(.80, -.10, -.55))
+        o.reach("RightUpperArm", G["fore"] + V(.030, -.045, -.075), V(.18, -1., -.10)); o.hand("Right", V(-.55, .15, .80), V(-.25, .95, .10))
+        return o
+    return pose
+
+
 # ---------------------------------------------------------------- acciones
 
 def clips(rig, who):
@@ -445,8 +623,12 @@ def clips(rig, who):
     T = 16.; f = idle(rig, who, T); out["Reposo"] = (T, 10, 1, 0, 1, f)
     for n, g in GAITS.items(): t = g["L"] / g["v"]; f = gait(rig, who, n); out[n] = (t, 30 / t, 1, g["L"], g["duty"], lambda s, f=f, t=t: f(s / t))
     T = 8.; out["AgachadoQuieto"] = (T, 10, 1, 0, 1, crouched(rig, who, T))
+    for n, up in (("Agacharse", False), ("Levantarse", True)): T, f = lowering(rig, who, up); out[n] = (T, 60, 0, 0, 1, f)
+    out["Saltar"] = (AIR, 60, 0, 0, 1, leap(rig, who, False)); out["SaltarCorriendo"] = (AIR, 60, 0, 0, 1, leap(rig, who, True)); T, f = landing(rig, who); out["Aterrizar"] = (T, 60, 0, 0, 1, f)
     f = crawl(rig, who, False); out["Arrastrarse"] = (1.4, 24, 1, 1., 1, lambda s, f=f: f(s / 1.4))
     f2 = crawl(rig, who, True); out["Caido"] = (3., 12, 1, 0, 1, lambda s: f2(s / 3.))
+    out["Derribo"] = (FALL, 60, 0, 0, 1, knocked(rig, who)); out["Incorporarse"] = (RISE, 60, 0, 0, 1, rising(rig, who))
+    out["ApuntarEscopeta"] = (4., 12, 1, 0, 1, shotgun(rig, who))
     f3 = revive(rig, who); t3 = 1 / 1.85; out["Reanimar"] = (t3, 40, 1, 0, 1, lambda s: f3(s / t3))
     for n, g in gestures(rig, who).items(): out[n] = (g["T"], 24, 0, 0, 1, gesture(rig, who, n, g))
     return out
@@ -455,11 +637,18 @@ def clips(rig, who):
 FPS = 60
 
 
-def crear(name, path):
+CROUCH = ("Agachado", "AgachadoQuieto", "Agacharse", "Levantarse")
+JUMP = ("Saltar", "SaltarCorriendo", "Aterrizar")
+PARTS = {"agachado": CROUCH, "salto": JUMP, "correr": ("Correr",), "pila": ("Bateria",), "derribo": ("Derribo", "Incorporarse"), "escopeta": ("ApuntarEscopeta",)}
+
+
+def crear(name, path, only=None):
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE"); rig = Rig(arm); who = WHO[name]; sc = bpy.context.scene; sc.render.fps = FPS
     for pb in arm.pose.bones: pb.rotation_mode = "QUATERNION"
     arm.animation_data_create(); info = {}
     for clip, (T, rate, loop, L, duty, f) in clips(rig, who).items():
+        if only and clip not in only: continue
+        if clip in bpy.data.actions: bpy.data.actions.remove(bpy.data.actions[clip])
         act = bpy.data.actions.new(clip); act.use_fake_user = True; arm.animation_data.action = act
         n = max(2, round(T * rate)); last = {}; track = {}; worst = 0.
         for i in range(n + 1):
@@ -479,6 +668,7 @@ def crear(name, path):
             c.update()
         act["segundos"], act["bucle"], act["metros"], act["apoyo"] = T, loop, float(L), float(duty); info[clip] = round(worst, 3)
     print("ACCIONES", name, info); arm.animation_data.action = bpy.data.actions["Reposo"]; sc.frame_start = 0; sc.frame_end = round(16 * FPS)
+    if only: bpy.ops.wm.save_as_mainfile(filepath=path, compress=True); return
     for m in [o for o in bpy.data.objects if o.type == "MESH" and o.name not in ("Body_LOD0", "Accent")]: bpy.data.objects.remove(m)
     bpy.ops.outliner.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
 
@@ -508,4 +698,4 @@ def exportar(name, path):
 
 
 if __name__ == "__main__":
-    mode, name, path = sys.argv[sys.argv.index("--") + 1:][:3]; (crear if mode == "crear" else exportar)(name, path)
+    mode, name, path = sys.argv[sys.argv.index("--") + 1:][:3]; crear(name, path, PARTS[mode]) if mode in PARTS else (crear if mode == "crear" else exportar)(name, path)

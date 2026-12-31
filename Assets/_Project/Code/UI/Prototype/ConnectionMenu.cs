@@ -31,9 +31,6 @@ namespace SomethingWaits.UI
         private bool played;
         private bool inLobby;
         private float stageChangedAt = float.NegativeInfinity;
-        private string rejection;
-        private float rejectionUntil;
-        private bool messageIsInfo;
         private bool showDebug;
         private bool pauseForControllerDisconnect;
         private int sourceMenuFocus;
@@ -96,6 +93,7 @@ namespace SomethingWaits.UI
             LoadingScreen.Returning = DescribeReturn;
             LoadingScreen.Greet();
 
+            NoticeHud.Clear();
             BreathHud.Reset();
             FlashlightHud.Reset();
             InventoryHud.Reset();
@@ -133,20 +131,15 @@ namespace SomethingWaits.UI
 
         private void OnRejected(InteractionResult result, string message) => ShowMessage(string.IsNullOrEmpty(message) ? InteractionText.Describe(result) : message);
 
-        /// <summary>Avisos útiles (habilidades): en claro y con tiempo de leerlos.</summary>
-        private void ShowInfo(string message)
-        {
-            rejection = message;
-            messageIsInfo = true;
-            rejectionUntil = Time.unscaledTime + Mathf.Clamp(message.Length * 0.075f, 2.8f, 6.5f);
-        }
+        private float refusedAt = -10f; // para el parpadeo del candado y de la reanimación
+
+        private void ShowInfo(string message, NoticeTopic topic, int which) => NoticeHud.Info(message, topic, which);
 
         private void ShowMessage(string message)
         {
             if (string.IsNullOrEmpty(message)) return;
-            rejection = message;
-            messageIsInfo = false;
-            rejectionUntil = Time.unscaledTime + 2.4f;
+            refusedAt = Time.unscaledTime;
+            if (cachedInteractor == null || cachedInteractor.Target is not CellPadlock) NoticeHud.Refuse(message); // el candado ya dice qué le falta
         }
 
         private void OnSessionEnded(string reason)
@@ -362,7 +355,7 @@ namespace SomethingWaits.UI
                 if (Event.current.type == EventType.Repaint)
                     using (MarkVapor.Auto()) NetworkSteamValve.DrawSteamVeil();
                 DrawHud();
-                if (!inLobby && !(pauseOptions && !IsPlaying) && !ThreatSense.IsScaring && Event.current.type == EventType.Repaint) PhraseWheel.Draw(VoiceHud.Draw());
+                if (!inLobby && !(pauseOptions && !IsPlaying) && !ThreatSense.IsScaring && Event.current.type == EventType.Repaint) PhraseWheel.Draw(VoiceHud.Draw(NoticeHud.Bottom));
             }
             using (MarkPaso.Auto()) PageTurn.Draw();
             DrawFps();
@@ -738,7 +731,7 @@ namespace SomethingWaits.UI
             }
 
             using (MarkVida.Auto()) VitalsHud.Draw(local, crouched: !hidden && motor != null && motor.IsCrouching);
-            if (vitals != null && vitals.IsDarted && !vitals.IsDowned)
+            if (vitals != null && vitals.DartedSeconds > 0f && !vitals.IsDowned)
                 using (MarkDardo.Auto()) DrawDarted(vitals.DartedSeconds);
             if (LabMission.Instance != null) DrawObjective(LabMission.Instance, downed);
             using (MarkEquipo.Auto()) DrawSessionInfo(nm, identity);
@@ -764,10 +757,7 @@ namespace SomethingWaits.UI
                 if (IsPlaying && !KeypadHud.IsOpen && !(ReadableNote.Open != null && ReadableNote.Open.IsMap))
                     using (MarkMira.Auto()) DrawCrosshair(interactor);
             }
-            else if (IsPlaying)
-            {
-                using (MarkAviso.Auto()) DrawRejectionOnly();
-            }
+            using (MarkAviso.Auto()) NoticeHud.Draw();
 
             if (IsPlaying)
                 using (MarkCinta.Auto()) TapeHud.Draw();
@@ -811,7 +801,7 @@ namespace SomethingWaits.UI
             if (stage == MissionStage.CollectSpecimens)
             {
                 mask = mission.SpecimenMask;
-                // Una más: el aviso del centro lo ve todo el equipo, la haya cogido quien la haya cogido.
+                // Una más: el aviso lo ve todo el equipo, la haya cogido quien la haya cogido.
                 if (stage == cachedObjectiveStage && (mask | 1 << 8) != (cachedSystemsMask | 1 << 8)) { stageChangedAt = Time.unscaledTime; stepCompletedNotice = false; }
                 if (mission.SignalFound) mask |= 1 << 8;
                 foreach (var s in mission.Specimens) if (s != null && s.IsWaiting) waiting++;
@@ -867,7 +857,7 @@ namespace SomethingWaits.UI
             float cx = Screen.width * 0.5f, cy = Screen.height * 0.5f;
             string action = interactor != null ? interactor.Prompt : null;
             bool hasTarget = !string.IsNullOrEmpty(action);
-            HoldHud.Draw(cachedLocal, interactor, messageIsInfo ? 0f : Mathf.Clamp01(rejectionUntil - Time.unscaledTime));
+            HoldHud.Draw(cachedLocal, interactor, Mathf.Clamp01(refusedAt + 2.4f - Time.unscaledTime));
 
             bool own = HoldHud.Bottom > 0f || hasTarget && HoldHud.Covers(interactor.Target);
 
@@ -890,18 +880,6 @@ namespace SomethingWaits.UI
                 InputPromptIcons.Draw(new Rect(ix, strip.center.y - iconS * 0.5f, iconS, iconS), "Interact", HudSkin.Accent);
                 HudSkin.Shadowed(new Rect(ix + iconS + spacing, strip.y, textW + 4f, strip.height), action, style);
             }
-
-            if (!own || interactor == null || interactor.Target is not CellPadlock) DrawRejectionOnly(HoldHud.Bottom); // el candado ya dice qué le falta
-        }
-
-        private void DrawRejectionOnly(float under = 0f)
-        {
-            if (string.IsNullOrEmpty(rejection) || Time.unscaledTime >= rejectionUntil) return;
-            float a = Mathf.Clamp01((rejectionUntil - Time.unscaledTime) / 0.45f);
-            var c = messageIsInfo ? HudSkin.Accent : HudSkin.Danger;
-            c.a = a;
-            float cy = Screen.height * 0.5f;
-            HudSkin.Shadowed(new Rect(0, under > 0f ? under + HudSkin.S(6f) : cy + HudSkin.S(80f), Screen.width, HudSkin.S(26f)), rejection, HudSkin.Label(16f, c, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
         }
 
         private void DrawDebug(PlayerMotor motor)

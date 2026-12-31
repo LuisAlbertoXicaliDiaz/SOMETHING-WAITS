@@ -30,18 +30,20 @@ namespace SomethingWaits.UI
         public static Texture2D Crouch => crouch ??= BuildCrouch();
         public static Texture2D Warning => warning ??= BuildWarning();
         public static Texture2D Key => key ??= BuildKey();
-        public static Texture2D BlackKeycard => blackKeycard ??= BuildKeycard("ui_black_keycard", new Color(0.13f, 0.14f, 0.17f), new Color(0.86f, 0.68f, 0.22f));
-        public static Texture2D RedKeycard => redKeycard ??= BuildKeycard("ui_red_keycard", new Color(0.78f, 0.13f, 0.11f), new Color(1f, 0.55f, 0.45f));
-        public static Texture2D BlueKeycard => blueKeycard ??= BuildKeycard("ui_blue_keycard", new Color(0.13f, 0.34f, 0.86f), new Color(0.55f, 0.78f, 1f));
-        public static Texture2D GreenKeycard => greenKeycard ??= BuildKeycard("ui_green_keycard", new Color(0.12f, 0.62f, 0.26f), new Color(0.6f, 1f, 0.62f));
-        public static Texture2D YellowKeycard => yellowKeycard ??= BuildKeycard("ui_yellow_keycard", new Color(0.95f, 0.76f, 0.10f), new Color(1f, 0.95f, 0.6f));
+        /// <summary>Los de las tarjetas salen de su propio modelo (ArtSource/Props/Tarjetas); si faltaran, el dibujado.</summary>
+        private static Texture2D Card(string name) { var t = UnityEngine.Resources.Load<Texture2D>("UI/Tarjetas/" + name); return t != null ? t : null; }
+        public static Texture2D BlackKeycard => blackKeycard ??= Card("TarjetaNegra") ?? BuildKeycard("ui_black_keycard", new Color(0.13f, 0.14f, 0.17f), new Color(0.86f, 0.68f, 0.22f));
+        public static Texture2D RedKeycard => redKeycard ??= Card("TarjetaRoja") ?? BuildKeycard("ui_red_keycard", new Color(0.78f, 0.13f, 0.11f), new Color(1f, 0.55f, 0.45f));
+        public static Texture2D BlueKeycard => blueKeycard ??= Card("TarjetaAzul") ?? BuildKeycard("ui_blue_keycard", new Color(0.13f, 0.34f, 0.86f), new Color(0.55f, 0.78f, 1f));
+        public static Texture2D GreenKeycard => greenKeycard ??= Card("TarjetaVerde") ?? BuildKeycard("ui_green_keycard", new Color(0.12f, 0.62f, 0.26f), new Color(0.6f, 1f, 0.62f));
+        public static Texture2D YellowKeycard => yellowKeycard ??= Card("TarjetaAmarilla") ?? BuildKeycard("ui_yellow_keycard", new Color(0.95f, 0.76f, 0.10f), new Color(1f, 0.95f, 0.6f));
         public static Texture2D BoltCutter => boltCutter ??= BuildBoltCutter();
         public static Texture2D Vial => vial ??= BuildVial();
         public static Texture2D Crank => crank ??= BuildCrank();
         public static Texture2D CodeNote => codeNote ??= BuildCodeNote();
         public static Texture2D CellKey => cellKey ??= BuildCellKey();
         // Versiones a color para el inventario; las blancas siguen sirviendo para el HUD tintado (linterna, pila).
-        public static Texture2D CredentialColor => badgeColor ??= BuildBadgeColor();
+        public static Texture2D CredentialColor => badgeColor ??= Card("Credencial") ?? BuildBadgeColor();
         public static Texture2D DartGunColor => dartGunColor ??= BuildDartGunColor();
         public static Texture2D FuseColor => fuseColor ??= BuildFuseColor();
         public static Texture2D BatteryColor => batteryColor ??= BuildBatteryColor();
@@ -65,6 +67,8 @@ namespace SomethingWaits.UI
             ItemKind.Syringe => SyringeColor,
             ItemKind.DoorWedge => DoorWedgeColor,
             ItemKind.VideoTape => TapeColor,
+            ItemKind.Shotgun => Shotgun,
+            ItemKind.Shells => Shells,
             _ => null,
         };
 
@@ -85,6 +89,10 @@ namespace SomethingWaits.UI
             if ((role & MissionItemRole.CellKey) != 0) return CellKey;
             return null;
         }
+        private static Texture2D shotgun, shells;
+        public static Texture2D Shotgun => shotgun ??= Drawn("Escopeta") ?? BuildDartGun();
+        public static Texture2D Shells => shells ??= Drawn("Cartuchos") ?? BuildGenericItem();
+        private static Texture2D Drawn(string name) { var t = UnityEngine.Resources.Load<Texture2D>("UI/Objetos/" + name); return t != null ? t : null; }
         public static Texture2D Fuse => fuse ??= BuildFuse();
         public static Texture2D Tool => tool ??= BuildTool();
         public static Texture2D Crowbar => crowbar ??= BuildCrowbar();
@@ -108,6 +116,8 @@ namespace SomethingWaits.UI
             ItemKind.Syringe => SyringeColor,
             ItemKind.DoorWedge => DoorWedgeColor,
             ItemKind.VideoTape => TapeColor,
+            ItemKind.Shotgun => Shotgun,
+            ItemKind.Shells => Shells,
             _ => GenericItem,
         };
 

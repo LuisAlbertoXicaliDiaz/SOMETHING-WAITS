@@ -25,6 +25,7 @@ MonoBehaviour:
   handPosition: {x: 0.05, y: 0.125, z: 0.11}
   handEuler: {x: -80, y: 16, z: 0}
   useEuler: {x: 0, y: 0, z: 30}
+  readInHand: 0
   canAim: 0
   sightPoint: {x: 0, y: 0, z: 0}
   sightForward: {x: 0, y: 0, z: 1}

@@ -29,11 +29,11 @@ namespace SomethingWaits.Creatures.Hound
         [Tooltip("Brillo de los ojos abiertos. No alumbran: solo se ven.")]
         [SerializeField, Min(0f)] private float eyeGlow = 3.5f;
 
-        private HoundMotions library;
+        private CreatureMotions library;
         private int[] slot;
         private Quaternion[] sampled, shown, from;
         private Vector3 shownHips, fromHips, lastPosition;
-        private HoundMotions.Motion now;
+        private CreatureMotions.Motion now;
         private MaterialPropertyBlock block;
         private Transform neck, neck2, head, leftLid, rightLid;
         private Quaternion aim = Quaternion.identity;
@@ -51,7 +51,7 @@ namespace SomethingWaits.Creatures.Hound
         public string Playing => now?.Name;
         public CreatureState? Shown { get; set; }
         public Transform Head => head;
-        public HoundMotions Library => library ??= HoundMotions.Load(motions);
+        public CreatureMotions Library => library ??= CreatureMotions.Load(motions);
 
         private void Awake()
         {

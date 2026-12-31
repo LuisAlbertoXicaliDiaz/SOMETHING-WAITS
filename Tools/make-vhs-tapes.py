@@ -60,6 +60,31 @@ SCRIPT = {
     "2": [("azul", 1.2), ("aviso", 3.2), *[("toma", n) for n in ("ronda", "capsula", "sensor", "almacen", "celda", "laboratorio", "huida", "jaulas", "pasillo_alto", "quirofano", "mano", "final")], ("nieve", 1.4)],
     "3": [("azul", 1.0), ("ficha", 4.0), *[("toma", n) for n in ("viv_recepcion", "viv_galeria", "viv_comedor", "viv_perro", "viv_quirofano", "viv_frigorifica", "muelle", "sotano_achique", "ala_oeste")], ("cierre", 4.8), ("nieve", 1.0)],
     "4": [("azul", 1.0), ("exp02_inicio", 4.6), ("toma", "guest_foto"), ("toma", "guest_bata"), ("toma", "guest_asoma"), ("toma", "guest_celda"), ("toma", "guest_acelera"), ("toma", "guest_registra"), ("exp02_fin", 5.2), ("nieve", 1.2)],
+    "5": [("azul", 1.0), ("f5_inicio", 4.2), *[("toma", n) for n in ("f5_llegada", "f5_hoguera_abuelo", "f5_sendero_paseo", "f5_lago_muelle", "f5_torre_vigia", "f5_comedor_vida", "f5_cocina_cocinero", "f5_colonia_noche", "f5_bunker_aviso", "f5_humo_torre")], ("f5_cierre", 5.0), ("nieve", 1.2)],
+    "6": [("azul", 1.0), ("f6_inicio", 4.6), *[("toma", n) for n in ("f6_intro_bunker", "f6_caminata_cocina", "f6_prueba_quietud", "f6_prueba_despertar", "f6_matadero", "f6_cabana8", "f6_andres_reloj", "f6_camara_vacia", "f6_epilogo_vanesa")], ("f6_cierre", 5.4), ("nieve", 1.4)],
+}
+CAMP_NOTES = {
+    "f5_llegada": ("ESTACIÓN 02 · PUERTA", 18 * 3600 + 42 * 60 + 10, "Andrés recibe a Vanesa antes del cierre."),
+    "f5_hoguera_abuelo": ("ACAMPADA · HOGUERA", 19 * 3600 + 14 * 60 + 3, "«Aprendió a leer el monte a sus hombros.»"),
+    "f5_sendero_paseo": ("CABAÑAS · SENDERO", 19 * 3600 + 28 * 60 + 41, "Treinta años cuidando el mismo bosque."),
+    "f5_lago_muelle": ("EMBARCADERO · LAGO", 19 * 3600 + 46 * 60 + 19, "Tres faroles encendidos cada noche."),
+    "f5_torre_vigia": ("TORRE DE VIGILANCIA", 20 * 3600 + 5 * 60 + 8, "Cuatro meses de guardia. Radio y prismáticos."),
+    "f5_comedor_vida": ("COMEDOR · TURNO TARDE", 20 * 3600 + 31 * 60 + 22, "«Somos veintiuno. Se ponen veintiún platos.»"),
+    "f5_cocina_cocinero": ("COCINA · CÁMARA FRÍA", 20 * 3600 + 44 * 60 + 50, "El cocinero llegó con su propia careta."),
+    "f5_colonia_noche": ("COLONIA OESTE · FUEGO", 21 * 3600 + 12 * 60 + 16, "Una noche tranquila antes de septiembre."),
+    "f5_bunker_aviso": ("SECTOR ESTE · BÚNKER", 21 * 3600 + 38 * 60 + 55, "Últimas cajas selladas bajo la lluvia."),
+    "f5_humo_torre": ("NOCHE · LÍMITE SUR", 23 * 3600 + 19 * 60 + 4, "«Esa columna de humo no está en ningún mapa.»"),
+}
+BUTCHER_FILE = {
+    "f6_intro_bunker": ("EXP. 08 · BÚNKER", "Pidió dormir en la cámara fría. Nadie lo vio comer."),
+    "f6_caminata_cocina": ("ENSAYO 08-A · CÁMARA FRÍA", "Pieza 1: ciervo. Pieza 2: ciervo. Pieza 3: con reloj."),
+    "f6_prueba_quietud": ("ENSAYO 08-B · QUIETUD", "Inmóvil y a oscuras, pasa oliendo y sigue de largo."),
+    "f6_prueba_despertar": ("ENSAYO 08-C · MOVIMIENTO", "Si corres, se levanta hueso a hueso y te caza."),
+    "f6_matadero": ("CAMPO · MATADERO", "Caretas clavadas hacia el sendero. Cadena arrastrada."),
+    "f6_cabana8": ("COLONIA · CABAÑA 8", "Las sillas volvían a mirar a la pared. Había una más."),
+    "f6_andres_reloj": ("RONDA · ANDRÉS ROBLES", "Devolvió las llaves ese mismo día. No volvió."),
+    "f6_camara_vacia": ("INVENTARIO · CIERRE", "No faltaba nada. Al alba la mesa estaba vacía."),
+    "f6_epilogo_vanesa": ("EPÍLOGO · CARRETERA", "«El delantal seguía colgado en su sitio.»"),
 }
 INSPECTION = {
     "viv_recepcion": ("BIOTERIO · RECEPCIÓN", 10 * 3600 + 18 * 60 + 4, "01 · Control de entradas y pesaje."),
@@ -193,6 +218,80 @@ def card(kind, t):
                     d.text((48, y0), line, font=font(sz), fill=col)
                 y0 += sz + 15
         return im
+    if kind in ("f5_inicio", "f5_cierre"):
+        im = Image.new("RGB", (W, H), (22, 20, 14))
+        d = ImageDraw.Draw(im)
+        d.rectangle((30, 30, W - 30, H - 30), outline=(172, 134, 78), width=2)
+        d.rectangle((30, 30, W - 30, 74), fill=(62, 46, 26))
+        d.text((48, 41), "ESTACIÓN FORESTAL 02  ·  CUADERNO DE CAMPO", font=font(18), fill=(244, 232, 206))
+        if kind == "f5_inicio":
+            lines = [
+                ("VERANO EN LA 02", 34, (246, 234, 204)),
+                ("19 AGO 1991  ·  CINTA PERSONAL (SP)", 19, (214, 178, 120)),
+                ("", 14, (200, 200, 200)),
+                ("ANDRÉS Y VANESA ROBLES", 20, (236, 224, 198)),
+                ("Campamento, lago, torre y comedor.", 18, (208, 200, 180)),
+                ("Antes de que se cerrara la valla.", 18, (208, 200, 180)),
+            ]
+            y0 = 118
+            for i, (line, sz, col) in enumerate(lines):
+                if t > 0.18 + i * 0.30 and line:
+                    d.text((48, y0), line, font=font(sz), fill=col)
+                y0 += sz + 16
+        else:
+            lines = [
+                ("FIN DE LA CINTA  ·  21 AGO 1991", 22, (244, 232, 204)),
+                ("", 16, (200, 200, 200)),
+                ("«Le contestaron que ese valle no existe.", 18, (230, 220, 194)),
+                (" Su abuelo leyó el cuaderno, se quedó", 18, (230, 220, 194)),
+                (" blanco y le pidió que no volviera.", 18, (230, 220, 194)),
+                (" Ella ya tenía hecha la mochila.»", 18, (226, 172, 118)),
+            ]
+            y0 = 122
+            for i, (line, sz, col) in enumerate(lines):
+                if t > 0.22 + i * 0.42 and line:
+                    d.text((48, y0), line, font=font(sz), fill=col)
+                y0 += sz + 16
+        return im
+    if kind in ("f6_inicio", "f6_cierre"):
+        im = Image.new("RGB", (W, H), (10, 10, 12))
+        d = ImageDraw.Draw(im)
+        d.rectangle((28, 28, W - 28, H - 28), outline=(146, 44, 38), width=2)
+        d.rectangle((28, 28, W - 28, 74), fill=(52, 18, 18))
+        d.text((46, 40), "PROGRAMA VIGIL  ·  EXPEDIENTE 08", font=font(20), fill=(238, 224, 214))
+        if kind == "f6_inicio":
+            lines = [
+                ("THE BUTCHER  /  EL CARNICERO", 26, (244, 234, 222)),
+                ("PROCEDENCIA: ESTACIÓN FORESTAL 02", 18, (214, 118, 106)),
+                ("", 14, (180, 180, 180)),
+                ("NOTA: «El expediente 07 no está en el", 17, (216, 212, 204)),
+                (" archivador. Cuatro años de cocinero.", 17, (216, 212, 204)),
+                (" Careta sin costuras por detrás.»", 17, (216, 212, 204)),
+                ("", 12, (180, 180, 180)),
+                ("REGISTRO DE ENSAYOS · NO DIFUNDIR", 16, (172, 156, 150)),
+            ]
+            y0 = 104
+            for i, (line, sz, col) in enumerate(lines):
+                if t > 0.18 + i * 0.28 and line:
+                    d.text((46, y0), line, font=font(sz), fill=col)
+                y0 += sz + 14
+        else:
+            lines = [
+                ("CIERRE DEL EXPEDIENTE 08", 24, (242, 234, 224)),
+                ("", 16, (180, 180, 180)),
+                ("«Pesaron las piezas una a una para ver", 18, (226, 222, 212)),
+                (" qué faltaba. No faltaba nada.", 18, (226, 222, 212)),
+                (" Por la mañana la mesa estaba vacía", 18, (226, 222, 212)),
+                (" y el delantal, colgado en su sitio.»", 18, (216, 112, 102)),
+                ("", 12, (180, 180, 180)),
+                ("ESTACIÓN FORESTAL 02 · CLAUSURADA", 16, (172, 156, 150)),
+            ]
+            y0 = 110
+            for i, (line, sz, col) in enumerate(lines):
+                if t > 0.22 + i * 0.38 and line:
+                    d.text((46, y0), line, font=font(sz), fill=col)
+                y0 += sz + 15
+        return im
     top, low = np.array([24, 74, 92.0]), np.array([4, 16, 30.0])
     k = np.linspace(0, 1, H)[:, None, None]
     im = Image.fromarray(np.repeat(top * (1 - k) + low * k, W, 1).astype("u1"))
@@ -311,6 +410,63 @@ def guest_osd(im, name, t):
         put(44, H - 53 + (18 - sz) // 2, line, f=f_txt, fill=(240, 234, 222))
 
 
+def camp_osd(im, name, t):
+    """OSD cálido de videocámara personal Hi8/VHS (Cinta 5 · Verano en la 02)."""
+    d = ImageDraw.Draw(im)
+    f_small = font(18)
+    place, start, note = CAMP_NOTES[name]
+    now = start + int(t)
+
+    def put(x, y, text, f=f_small, fill=(246, 238, 214)):
+        for ox, oy in ((1, 1), (2, 2), (-1, 0), (0, -1)):
+            d.text((x + ox, y + oy), text, font=f, fill=(18, 14, 10))
+        d.text((x, y), text, font=f, fill=fill)
+
+    if t % 1.2 < 0.78:
+        d.ellipse((34, 34, 46, 46), fill=(224, 58, 36))
+    put(54, 28, "SP  19 AGO 1991")
+    put(54, 50, "%02d:%02d:%02d" % (now // 3600, now // 60 % 60, now % 60), fill=(230, 214, 178))
+    pw = d.textlength(place, font=f_small)
+    put(W - pw - 34, 28, place, fill=(242, 218, 168))
+    if t > 0.55:
+        sz = 18
+        f_note = font(sz, "IBMPlexMono-Medium.ttf")
+        while sz > 12 and d.textlength(note, font=f_note) > W - 88:
+            sz -= 1
+            f_note = font(sz, "IBMPlexMono-Medium.ttf")
+        d.rectangle((26, H - 60, W - 26, H - 24), fill=(20, 17, 12))
+        d.rectangle((26, H - 60, 33, H - 24), fill=(214, 148, 68))
+        put(44, H - 52 + (18 - sz) // 2, note, f=f_note, fill=(246, 236, 208))
+
+
+def butcher_osd(im, name, t):
+    """OSD de expediente clasificado (Cinta 6 · The Butcher / El Carnicero)."""
+    d = ImageDraw.Draw(im)
+    f_hdr = font(18)
+    hdr, line = BUTCHER_FILE[name]
+
+    def put(x, y, text, f=f_hdr, fill=(234, 230, 222)):
+        for ox, oy in ((1, 1), (2, 2), (-1, 0), (0, -1)):
+            d.text((x + ox, y + oy), text, font=f, fill=(8, 8, 10))
+        d.text((x, y), text, font=f, fill=fill)
+
+    d.rectangle((26, 24, W - 26, 56), fill=(14, 11, 12))
+    d.rectangle((26, 24, 33, 56), fill=(168, 42, 34))
+    put(44, 30, hdr, f=f_hdr, fill=(234, 220, 212))
+    tag = "THE BUTCHER"
+    tw = d.textlength(tag, font=f_hdr)
+    put(W - tw - 38, 30, tag, f=f_hdr, fill=(218, 106, 94))
+    if t > 0.55:
+        sz = 18
+        f_txt = font(sz, "IBMPlexMono-Medium.ttf")
+        while sz > 12 and d.textlength(line, font=f_txt) > W - 88:
+            sz -= 1
+            f_txt = font(sz, "IBMPlexMono-Medium.ttf")
+        d.rectangle((26, H - 62, W - 26, H - 24), fill=(12, 10, 11))
+        d.rectangle((26, H - 62, 33, H - 24), fill=(168, 42, 34))
+        put(44, H - 53 + (18 - sz) // 2, line, f=f_txt, fill=(240, 234, 222))
+
+
 # ---------------- Defectos de cinta ----------------
 
 def blur_rows(a, n):
@@ -346,6 +502,18 @@ def tape(im, n, damage):
         a = np.clip((a - 4) * 1.18, 0, 255)
         y = a @ np.array([0.299, 0.587, 0.114], np.float32)
         cb, cr = (a[..., 2] - y) * 0.564 * 0.62 + 3, (a[..., 0] - y) * 0.713 * 0.68 + 1
+    elif TAPE == "5":
+        # Cinta doméstica cálida de verano (Hi8/VHS 1991): tonos ámbar suaves y negros levantados.
+        a = np.clip(a * 1.06 + 4, 0, 255)
+        y = a @ np.array([0.299, 0.587, 0.114], np.float32)
+        cb, cr = (a[..., 2] - y) * 0.564 * 1.08 - 6, (a[..., 0] - y) * 0.713 * 1.10 + 7
+    elif TAPE == "6":
+        # Registro nocturno clasificado: azul acero frío desaturado donde el rojo de la sangre permanece vivo.
+        a = np.clip((a - 5) * 1.28, 0, 255)
+        blood = np.clip((a[..., 0] - np.maximum(a[..., 1], a[..., 2]) - 14) / 38, 0, 1)
+        y = a @ np.array([0.299, 0.587, 0.114], np.float32)
+        cb = (a[..., 2] - y) * 0.564 * (0.48 + 0.42 * blood) + 4 * (1 - blood)
+        cr = (a[..., 0] - y) * 0.713 * (0.48 + 0.85 * blood) - 2 * (1 - blood)
     else:
         cb, cr = cb * 1.12 - 4, cr * 1.12 + 5
     soft = blur_rows(y, 1)
@@ -387,6 +555,10 @@ def frame(job):
             inspection_osd(im, value, t)
         elif TAPE == "4":
             guest_osd(im, value, t)
+        elif TAPE == "5":
+            camp_osd(im, value, t)
+        elif TAPE == "6":
+            butcher_osd(im, value, t)
         else:
             security(im, value, t)
     else:
@@ -415,6 +587,24 @@ def frame(job):
             damage = max(damage, 0.90)
         if value == "guest_registra" and left < 10:
             damage = max(damage, 0.75)
+    if TAPE == "5" and kind == "toma":
+        if i < 3 or left < 3:
+            damage = max(damage, 0.40)
+        if value == "f5_cocina_cocinero" and (4.6 <= t <= 4.78):
+            damage = max(damage, 0.48)
+        if value == "f5_humo_torre" and (t > 6.8 or left < 18):
+            damage = max(damage, 0.85 if left < 12 else 0.50)
+    if TAPE == "6" and kind == "toma":
+        if i < 3 or left < 3:
+            damage = max(damage, 0.58)
+        if value == "f6_caminata_cocina" and (4.2 <= t <= 4.42 or 6.65 <= t <= 6.88):
+            damage = max(damage, 0.85)
+        if value == "f6_prueba_despertar" and (2.3 <= t <= 2.52 or 7.3 <= t <= 7.62 or left < 10):
+            damage = max(damage, 0.92)
+        if value == "f6_cabana8" and (4.1 <= t <= 4.5 or 6.5 <= t <= 6.85):
+            damage = max(damage, 0.92)
+        if value == "f6_epilogo_vanesa" and (6.8 <= t <= 7.05 or left < 18):
+            damage = max(damage, 0.95 if left < 12 else 0.60)
     return tape(im, n, damage).tobytes()
 
 
@@ -544,6 +734,101 @@ def tune_guest(seconds):
             key(melody[step % len(melody)] + 12, at + beat * 0.5, beat * 1.6, 0.032)
         at += beat * 1.5
         step += 1
+    return out[: int(seconds * SR)]
+
+
+def tune_camp(seconds):
+    """Música cálida de guitarra acústica / pad nostálgico en Sol mayor (Cinta 5 · Verano en la 02)."""
+    out = np.zeros(int(seconds * SR) + SR * 4)
+    beat = 60 / 82
+
+    def pluck(midi, at, length, gain):
+        t = np.arange(int(length * SR)) / SR
+        f = 440 * 2 ** ((midi - 69) / 12)
+        env = np.exp(-t * 2.15) * np.minimum(1, t * 240) * np.minimum(1, (length - t) * 20)
+        sig = (np.sin(2 * np.pi * f * t) * 0.66
+               + np.sin(2 * np.pi * f * 2.001 * t) * 0.24 * np.exp(-t * 3.0)
+               + np.sin(2 * np.pi * f * 3.0 * t) * 0.08 * np.exp(-t * 5.2))
+        add(out, sig * env, at, gain)
+
+    def warm_pad(midi, at, length, gain):
+        t = np.arange(int(length * SR)) / SR
+        f = 440 * 2 ** ((midi - 69) / 12)
+        env = np.minimum(1, t / 0.55) * np.minimum(1, (length - t) / 0.75)
+        sig = np.sin(2 * np.pi * f * t) * 0.72 + np.sin(2 * np.pi * f * 1.0025 * t) * 0.28
+        add(out, sig * env, at, gain)
+
+    # Gmaj7 -> Em7 -> Cmaj7 -> Dadd9
+    chords = [
+        (43, 55, 59, 62, 66),
+        (40, 52, 55, 59, 62),
+        (48, 55, 60, 64, 67),
+        (50, 57, 62, 64, 66),
+    ]
+    melody = [74, 71, 67, 69, 71, 74, 76, 74, 71, 67, 64, 67, 69, 71, 69, 66]
+    bar, at = 0, 0.0
+    while at < seconds:
+        c = chords[bar % 4]
+        warm_pad(c[0], at, beat * 4.4, 0.095)
+        for m in c[2:]:
+            warm_pad(m, at, beat * 4.2, 0.025)
+        pattern = [c[1], c[2], c[3], c[4], c[3], c[2], c[4], c[3]]
+        for k, m in enumerate(pattern):
+            pluck(m, at + k * beat * 0.5, beat * 1.65, 0.062 if k % 2 == 0 else 0.044)
+        if bar >= 1:
+            pluck(melody[(bar * 2) % len(melody)], at, beat * 2.1, 0.068)
+            pluck(melody[(bar * 2 + 1) % len(melody)], at + beat * 2.0, beat * 2.1, 0.060)
+        at += 4 * beat
+        bar += 1
+    return out[: int(seconds * SR)]
+
+
+def tune_butcher(seconds):
+    """Banda sonora industrial-oscura para el Expediente 08 (The Butcher): pulso subgrave, cadena metálica y cuerdas disonantes."""
+    out = np.zeros(int(seconds * SR) + SR * 4)
+    rng = np.random.default_rng(808)
+    beat = 60 / 68
+
+    t_all = np.arange(int(seconds * SR)) / SR
+    sub = (np.sin(2 * np.pi * 55.0 * t_all) * 0.11
+           + np.sin(2 * np.pi * 82.41 * t_all) * 0.055
+           + np.sin(2 * np.pi * 58.27 * t_all) * 0.042 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.13 * t_all)))
+    add(out, sub * (0.70 + 0.30 * np.sin(2 * np.pi * 0.09 * t_all)), 0, 1.0)
+
+    def thump(at, gain):
+        n = int(0.45 * SR)
+        x = np.arange(n) / SR
+        s = np.sin(2 * np.pi * (92 * np.exp(-x * 11) + 38) * x) * np.exp(-x * 7.5)
+        add(out, s, at, gain)
+
+    def clang(at, gain, pitch=1.0):
+        n = int(1.3 * SR)
+        x = np.arange(n) / SR
+        hit = (np.sin(2 * np.pi * 392 * pitch * x) * 0.35
+               + np.sin(2 * np.pi * 614 * pitch * x) * 0.25
+               + np.sin(2 * np.pi * 972 * pitch * x) * 0.15) * np.exp(-x * 3.8)
+        scrape = filtered(rng.normal(0, 1, n), 1200, 4200) * np.exp(-x * 11.0) * 0.25
+        add(out, (hit + scrape), at, gain)
+
+    def bowed(midi, at, length, gain):
+        t = np.arange(int(length * SR)) / SR
+        f = 440 * 2 ** ((midi - 69) / 12)
+        env = np.minimum(1, t / 0.85) * np.minimum(1, (length - t) / 0.95)
+        sig = np.sin(2 * np.pi * f * t) * 0.65 + np.sin(2 * np.pi * f * 1.004 * t) * 0.35 + np.sin(2 * np.pi * f * 2.0 * t) * 0.14
+        add(out, sig * env, at, gain)
+
+    notes = [(45, 52, 57), (46, 52, 58), (45, 51, 57), (41, 48, 53)]
+    bar, at = 0, 0.0
+    while at < seconds:
+        chord = notes[bar % 4]
+        for m in chord:
+            bowed(m + 12, at, beat * 4.2, 0.030)
+        thump(at, 0.24)
+        thump(at + beat * 1.45, 0.16)
+        if bar % 2 == 1:
+            clang(at + beat * 2.5, 0.09, 0.92 + (bar % 3) * 0.08)
+        at += 4 * beat
+        bar += 1
     return out[: int(seconds * SR)]
 
 
@@ -697,6 +982,180 @@ def sound(shots, total):
         add(mix, load("huesped_grito", 0.85), c + 4.8, 0.45)
         # Cierre: golpe grave lejano.
         add(mix, load("huesped_golpe", 0.7), at["exp02_fin"] + 3.6, 0.40)
+    elif TAPE == "5":
+        # Verano en la 02: videocámara cálida de campamento con guitarra acústica, hoguera, viento y presagio del cocinero.
+        hum = np.arange(len(mix)) / SR
+        mix += 0.009 * np.sin(2 * np.pi * 60 * hum)
+        add(mix, loop("bosque_viento", seconds), 0, 0.20)
+        step = [load(f"bosque_paso_{i}", 1.15) for i in range(1, 7)]
+
+        def steps(start, end, every, gain):
+            t, i = start, 0
+            while t < end:
+                add(mix, step[i % 6], t, gain)
+                t += every
+                i += 1
+
+        def cam_click(at_s):
+            n = int(0.055 * SR)
+            x = np.arange(n) / SR
+            cl = rng.normal(0, 1, n) * np.exp(-x * 120) + np.sin(2 * np.pi * 880 * x) * np.exp(-x * 100) * 0.4
+            add(mix, cl, at_s, 0.22)
+
+        for k, _, s, _, _ in shots:
+            if k in ("toma", "f5_cierre"):
+                cam_click(s / FPS)
+
+        # Música cálida que empieza en el rótulo y se ralentiza/oscurece en el final.
+        song = tune_camp(seconds + 4)
+        a0, cook, end_shot, fin = at["f5_inicio"], at["f5_cocina_cocinero"], at["f5_humo_torre"], at["f5_cierre"]
+        music = bent(song, seconds - a0, [
+            (0, 0.45), (0.8, 1.0),
+            (cook - a0, 1.0), (cook - a0 + 2.5, 0.94), (cook - a0 + 6.5, 1.0),
+            (end_shot - a0 + 2.0, 0.96), (end_shot - a0 + 5.0, 0.80),
+            (fin - a0 + 1.0, 0.72), (fin - a0 + 3.8, 0.36), (fin - a0 + 4.9, 0.12),
+        ])
+        add(mix, music, a0, 0.95)
+
+        add(mix, loop("camioneta_ralenti", 7.6), at["f5_llegada"], 0.16)
+        steps(at["f5_llegada"] + 0.3, at["f5_llegada"] + 4.5, 0.56, 0.22)
+        add(mix, loop("bosque_hoguera", 9.8), at["f5_hoguera_abuelo"], 0.38)
+        steps(at["f5_sendero_paseo"] + 0.1, at["f5_sendero_paseo"] + 8.1, 0.54, 0.26)
+        add(mix, loop("bosque_viento", 8.6), at["f5_torre_vigia"], 0.26)
+        steps(at["f5_comedor_vida"] + 0.2, at["f5_comedor_vida"] + 5.5, 0.56, 0.20)
+        # Cocina: se presagia el cocinero con un resoplido suave y grave.
+        c = at["f5_cocina_cocinero"]
+        steps(c + 0.2, c + 3.2, 0.58, 0.24)
+        add(mix, load("cerdo_resoplido_1", 0.92), c + 4.6, 0.42)
+        add(mix, load("cerdo_olfateo", 0.88), c + 6.1, 0.30)
+        add(mix, loop("bosque_hoguera", 8.6), at["f5_colonia_noche"], 0.36)
+        # Búnker: comienzan las primeras gotas.
+        c = at["f5_bunker_aviso"]
+        add(mix, loop("bosque_lluvia", 7.8), c, 0.24)
+        steps(c + 0.2, c + 4.8, 0.52, 0.26)
+        # Última noche: lluvia ligera, rama rota y chillido lejano cuando se levanta la silueta.
+        c = at["f5_humo_torre"]
+        add(mix, loop("bosque_lluvia", 9.6), c, 0.20)
+        add(mix, load("bosque_rama_1"), c + 3.2, 0.42)
+        add(mix, load("cerdo_lejos_1", 0.92), c + 5.8, 0.46)
+        add(mix, load("cerdo_resoplido_2", 0.85), c + 7.9, 0.38)
+        add(mix, load("huesped_golpe", 0.72), fin + 3.2, 0.30)
+    elif TAPE == "6":
+        # Expediente 08 (The Butcher): lluvia, niebla, banda industrial-oscura y grabaciones reales de cerdo CC0.
+        hum = np.arange(len(mix)) / SR
+        mix += 0.015 * np.sin(2 * np.pi * 60 * hum)
+        add(mix, loop("ambiente_fondo", seconds), 0, 0.30)
+        step = [load(f"bosque_paso_{i}", 1.15) for i in range(1, 7)]
+
+        def steps(start, end, every, gain):
+            t, i = start, 0
+            while t < end:
+                add(mix, step[i % 6], t, gain)
+                t += every
+                i += 1
+
+        def flesh(t, gain=1.0, deep=1.0):
+            n = int(0.42 * SR)
+            x = np.arange(n) / SR
+            wet = filtered(rng.normal(0, 1, n), 480, 2500) * np.exp(-x * 9) * (0.35 + 0.65 * (np.interp(x, np.linspace(0, 0.42, 26), rng.random(26)) > 0.45))
+            thump = np.sin(2 * np.pi * (145 * np.exp(-x * 16) + 58) * x) * np.exp(-x * 14)
+            add(mix, wet * 0.52 + thump * 0.95 * deep, t, gain)
+
+        def slide_click(at_s):
+            n = int(0.055 * SR)
+            x = np.arange(n) / SR
+            cl = rng.normal(0, 1, n) * np.exp(-x * 125) + np.sin(2 * np.pi * 720 * x) * np.exp(-x * 105) * 0.45
+            add(mix, cl, at_s, 0.28)
+
+        for k, _, s, _, _ in shots:
+            if k in ("toma", "f6_cierre"):
+                slide_click(s / FPS)
+
+        song = tune_butcher(seconds + 4)
+        a0, quiet, wake, fin = at["f6_inicio"], at["f6_prueba_quietud"], at["f6_prueba_despertar"], at["f6_cierre"]
+        music = bent(song, seconds - a0, [
+            (0, 0.45), (0.8, 1.0),
+            (quiet - a0, 0.92), (quiet - a0 + 8.5, 0.85),
+            (wake - a0 + 2.0, 1.0), (wake - a0 + 7.5, 1.05),
+            (fin - a0 + 1.0, 0.82), (fin - a0 + 4.4, 0.42), (fin - a0 + 5.2, 0.14),
+        ])
+        add(mix, music, a0, 0.86)
+
+        # 1. Búnker: hocico y resoplido junto a los tanques.
+        c = at["f6_intro_bunker"]
+        add(mix, loop("cerdo_hozar", 4.5), c + 0.5, 0.36)
+        add(mix, load("cerdo_olfateo"), c + 4.2, 0.48)
+        add(mix, load("cerdo_grunido_1", 0.92), c + 6.2, 0.52)
+        add(mix, load("cerdo_cadena_1"), c + 7.4, 0.38)
+        # 2. Cocina / cámara fría: golpes pesados y cadena en la puerta de acero.
+        c = at["f6_caminata_cocina"]
+        steps(c + 0.1, c + 3.1, 0.34, 0.36)
+        add(mix, load("cerdo_aviso", 0.94), c + 2.3, 0.50)
+        add(mix, load("compuerta_suelta", 0.82), c + 4.2, 0.72)
+        add(mix, load("cerdo_grunido_4", 0.9), c + 4.35, 0.58)
+        add(mix, load("cerdo_cadena_2"), c + 5.3, 0.46)
+        add(mix, load("compuerta_suelta", 0.76), c + 6.7, 0.84)
+        add(mix, load("cerdo_chillido_2", 0.9), c + 6.8, 0.62)
+        # 3. Ensayo 08-B · Quietud: lluvia constante, pasos pesados de pezuña y olfateo pasando de largo.
+        c = at["f6_prueba_quietud"]
+        add(mix, loop("bosque_lluvia", 10.6), c, 0.40)
+        add(mix, loop("aturdido_respiracion", 6.2), c + 2.6, 0.40)
+        for i in range(9):
+            add(mix, load(f"cerdo_paso_{(i % 3) + 1}"), c + 0.6 + i * 0.95, 0.38)
+        add(mix, load("cerdo_olfateo"), c + 4.3, 0.65)
+        add(mix, load("cerdo_grunido_2", 0.88), c + 4.9, 0.52)
+        add(mix, load("cerdo_cadena_3"), c + 6.8, 0.36)
+        # 4. Ensayo 08-C · Despertar: carreras, chillido al levantarse, carga y golpe brutal.
+        c = at["f6_prueba_despertar"]
+        add(mix, loop("bosque_lluvia", 11.6), c, 0.42)
+        steps(c, c + 3.5, 0.22, 0.48)
+        add(mix, load("bosque_rama_2"), c + 1.2, 0.52)
+        add(mix, load("cerdo_aviso", 0.95), c + 1.4, 0.68)
+        add(mix, load("cerdo_chillido_1", 0.96), c + 2.35, 0.84)
+        for i in range(6):
+            add(mix, load(f"cerdo_paso_{(i % 3) + 1}"), c + 4.35 + i * 0.34, 0.58)
+        add(mix, load("cerdo_resuello"), c + 4.6, 0.55)
+        add(mix, load("cerdo_captura_golpe"), c + 7.35, 1.05)
+        flesh(c + 7.38, 1.25, 1.4)
+        add(mix, load("cerdo_captura_grito"), c + 7.55, 0.88)
+        flesh(c + 8.3, 0.85, 1.1)
+        # 5. Matadero: lluvia fuerte, cadenas y resuello.
+        c = at["f6_matadero"]
+        add(mix, loop("bosque_lluvia", 10.6), c, 0.48)
+        add(mix, load("cerdo_cadena_1"), c + 1.8, 0.58)
+        add(mix, load("cerdo_cadena_2"), c + 4.1, 0.54)
+        add(mix, load("cerdo_resuello"), c + 4.8, 0.50)
+        add(mix, load("cerdo_grunido_7", 0.86), c + 6.8, 0.60)
+        add(mix, load("cerdo_resoplido_4", 0.9), c + 8.6, 0.48)
+        # 6. Cabaña 8: pasos sobre madera, silencio al apagarse la luz, golpe y sangre.
+        c = at["f6_cabana8"]
+        add(mix, loop("bosque_lluvia", 10.1), c, 0.22)
+        steps(c + 0.1, c + 3.4, 0.56, 0.32)
+        add(mix, load("compuerta_suelta", 1.1)[: SR // 3], c + 4.1, 0.48)
+        add(mix, load("cerdo_grunido_5", 0.88), c + 4.5, 0.62)
+        add(mix, load("cerdo_captura_golpe"), c + 6.55, 1.0)
+        flesh(c + 6.58, 1.15, 1.35)
+        add(mix, load("cerdo_chillido_4", 0.92), c + 6.72, 0.78)
+        # 7. Ronda de Andrés: lluvia, chillido lejano y retirada rápida.
+        c = at["f6_andres_reloj"]
+        add(mix, loop("bosque_lluvia", 9.6), c, 0.32)
+        add(mix, load("cerdo_lejos_2", 0.94), c + 3.45, 0.70)
+        add(mix, load("bosque_rama_3"), c + 4.8, 0.40)
+        steps(c + 5.8, c + 9.2, 0.30, 0.42)
+        # 8. Cámara vacía: silencio frío y un último gruñido lejano.
+        c = at["f6_camara_vacia"]
+        t_f = np.arange(int(9.5 * SR)) / SR
+        add(mix, 0.040 * np.sin(2 * np.pi * 84 * t_f) + 0.018 * np.sin(2 * np.pi * 168 * t_f), c, 1.0)
+        add(mix, load("cerdo_grunido_10", 0.84), c + 5.6, 0.38)
+        add(mix, load("compuerta_suelta", 0.95)[: SR // 2], c + 7.4, 0.34)
+        # 9. Epílogo Vanesa: lluvia intensa, pasos, se gira y gruñido/chillido final.
+        c = at["f6_epilogo_vanesa"]
+        add(mix, loop("bosque_lluvia", 11.1), c, 0.46)
+        steps(c + 0.2, c + 3.8, 0.56, 0.30)
+        add(mix, load("cerdo_cadena_3"), c + 4.8, 0.48)
+        add(mix, load("cerdo_grunido_8", 0.85), c + 6.8, 0.64)
+        add(mix, load("cerdo_chillido_5", 0.9), c + 8.6, 0.68)
+        add(mix, load("huesped_golpe", 0.68), fin + 3.6, 0.48)
     elif TAPE == "1":
         # Lo que se oye por debajo de la música en las salas nuevas.
         for i in range(5):

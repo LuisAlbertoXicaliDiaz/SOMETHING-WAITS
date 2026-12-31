@@ -30,9 +30,11 @@ namespace SomethingWaits.Inventory
         public static int LastSyringes { get; private set; }
         public static int LastWedges { get; private set; }
         public static int LastDartGuns { get; private set; }
+        public static int LastShotguns { get; private set; }
+        public static int LastShells { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStats() => LastFlares = LastSyringes = LastWedges = LastDartGuns = 0;
+        private static void ResetStats() => LastFlares = LastSyringes = LastWedges = LastDartGuns = LastShotguns = LastShells = 0;
 
         private void Update()
         {
@@ -72,7 +74,7 @@ namespace SomethingWaits.Inventory
 
         private void Spawn(ItemScatter scatter, SupportItemsSettings.Counts counts, bool solo)
         {
-            LastFlares = LastSyringes = LastWedges = LastDartGuns = 0;
+            ResetStats();
             if (pickupPrefab == null || catalog == null) return;
 
             // Recoge posiciones de pickups ya existentes en escena (obligatorios, pilas, lanzadardos, monos).
@@ -112,8 +114,9 @@ namespace SomethingWaits.Inventory
                 counts.Wedges,
                 scatter.ActiveSeed ^ 0x53757070,
                 scatter.FavoredZones,
-                counts.DartGuns);
-            var dartGunItem = OfKind(ItemKind.DartGun);
+                counts.DartGuns,
+                counts.Shotguns,
+                counts.Shells);
 
             foreach (var a in assignments)
             {
@@ -124,8 +127,7 @@ namespace SomethingWaits.Inventory
                     ItemKind.Flare => flareItem,
                     ItemKind.Syringe => syringeItem,
                     ItemKind.DoorWedge => doorWedgeItem,
-                    ItemKind.DartGun => dartGunItem,
-                    _ => null,
+                    _ => OfKind(kind),
                 };
                 if (def == null) continue;
                 int id = catalog.IdOf(def);
@@ -142,6 +144,8 @@ namespace SomethingWaits.Inventory
                 else if (kind == ItemKind.Syringe) LastSyringes++;
                 else if (kind == ItemKind.DoorWedge) LastWedges++;
                 else if (kind == ItemKind.DartGun) LastDartGuns++;
+                else if (kind == ItemKind.Shotgun) LastShotguns++;
+                else if (kind == ItemKind.Shells) LastShells++;
             }
         }
 

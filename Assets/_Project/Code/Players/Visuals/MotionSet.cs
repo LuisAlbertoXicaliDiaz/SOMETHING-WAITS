@@ -118,6 +118,16 @@ namespace SomethingWaits.Players
             Ankle[1] = MotionSet.At(this, rest, (int)CharacterBone.RightFoot);
         }
 
+        /// <summary>La misma postura con los lados cambiados: sirve la pierna derecha por delante sin animarla dos veces.</summary>
+        internal void Mirror()
+        {
+            static Quaternion Flip(Quaternion q) => new Quaternion(q.x, -q.y, -q.z, q.w);
+            Hips.x = -Hips.x;
+            for (int i = 0; i <= (int)CharacterBone.Head; i++) Turn[i] = Flip(Turn[i]);
+            foreach (int left in new[] { (int)CharacterBone.LeftUpperArm, (int)CharacterBone.LeftUpperLeg })
+                for (int i = left; i < left + 3; i++) (Turn[i], Turn[i + 3]) = (Flip(Turn[i + 3]), Flip(Turn[i]));
+        }
+
         /// <summary>Mezcla dos posturas; el destino puede ser una de ellas.</summary>
         public static void Mix(MotionPose a, MotionPose b, float k, MotionPose to)
         {

@@ -1,5 +1,6 @@
 using System.Linq;
 using NUnit.Framework;
+using SomethingWaits.Creatures.Core;
 using SomethingWaits.Creatures.Hound;
 using UnityEditor;
 using UnityEngine;
@@ -9,8 +10,8 @@ namespace SomethingWaits.Tests.EditMode
     /// <summary>Los movimientos de Blender llegan enteros y encajan con el esqueleto del prefab.</summary>
     public class HoundMotionsTests
     {
-        private static HoundMotions motions;
-        private static HoundMotions Motions => motions ??= new(AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Art/Creatures/Hound/Movimientos_Hound.bytes").bytes);
+        private static CreatureMotions motions;
+        private static CreatureMotions Motions => motions ??= new(AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Art/Creatures/Hound/Movimientos_Hound.bytes").bytes);
 
         [Test]
         public void EveryMotionIsThere()

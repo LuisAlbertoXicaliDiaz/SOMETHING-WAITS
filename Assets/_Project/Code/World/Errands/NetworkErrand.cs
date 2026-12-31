@@ -80,9 +80,9 @@ namespace SomethingWaits.World
             if (IsComplete)
             {
                 CompletedAt = Time.unscaledTime;
-                PlayerFeedback.ShowInfo(finished);
+                PlayerFeedback.ShowInfo(finished, NoticeTopic.Errand);
             }
-            else PlayerFeedback.ShowInfo($"{title}: {Done} de {Total}");
+            else PlayerFeedback.ShowInfo($"{title}: {Done} de {Total}", NoticeTopic.Errand);
         }
 
         private void Show()

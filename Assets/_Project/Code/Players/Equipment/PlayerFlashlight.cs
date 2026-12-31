@@ -170,9 +170,41 @@ namespace SomethingWaits.Players
             float distance = settings.FullPowerDistance;
             var t = beam.transform;
             if (Physics.Raycast(t.position, t.forward, out var hit, distance, ~0, QueryTriggerInteraction.Ignore)) distance = hit.distance;
-            float target = Mathf.Max(0.06f, Mathf.Pow(Mathf.Clamp01(distance / settings.FullPowerDistance), 1.5f));
+            float target = Mathf.Max(0.06f, Mathf.Min(Mathf.Pow(Mathf.Clamp01(distance / settings.FullPowerDistance), 1.5f), BodyFactor()));
             nearFactor = nearFactor < 0f ? target : Mathf.Lerp(nearFactor, target, 1f - Mathf.Exp(-10f * Time.deltaTime));
             return nearFactor;
+        }
+
+        private const float BodyLight = 5f, BodyRadius = 0.2f, ArmReach = 0.35f, NearBody = 1.3f, FarBody = 3f; // lo más que recibe un cuerpo cercano; más, y sale blanco
+
+        /// <summary>
+        /// Un compañero al lado, fuera del centro del haz, no lo ve el rayo de arriba: recibía la potencia de alumbrar lejos y salía quemado
+        /// (usuario, 2026-12-31). Cuenta lo cerca que está y lo que le llega del cono.
+        /// </summary>
+        private float BodyFactor()
+        {
+            var t = beam.transform;
+            float least = 1f, inner = Mathf.Cos(settings.InnerSpotAngle * 0.5f * Mathf.Deg2Rad), outer = Mathf.Cos(settings.SpotAngle * 0.5f * Mathf.Deg2Rad);
+            foreach (var mate in PlayerAppearance.All)
+            {
+                if (mate == null || mate.gameObject == gameObject) continue;
+                for (float up = 0.6f; up < 1.7f; up += 0.45f)
+                {
+                    Vector3 to = mate.transform.position + Vector3.up * up - t.position;
+                    // Lo primero que alcanza el haz es el brazo o el costado de ese lado, no el centro del cuerpo.
+                    Vector3 axis = t.forward * Mathf.Max(0f, Vector3.Dot(to, t.forward));
+                    to = Vector3.MoveTowards(to, axis, ArmReach);
+                    float far = to.magnitude;
+                    if (far > FarBody || far < 0.05f) continue;
+                    float cone = Mathf.Clamp01((Vector3.Dot(t.forward, to / far) - outer) / (inner - outer));
+                    if (cone <= 0f) continue;
+                    float skin = Mathf.Max(0.2f, far - BodyRadius), factor = BodyLight * skin * skin / (settings.Intensity * cone * cone);
+                    factor = Mathf.Lerp(factor, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(NearBody, FarBody, far))); // con alguien delante a unos metros se sigue viendo el fondo
+                    // Al otro lado de una pared no le llega.
+                    if (factor < least && !(Physics.Raycast(t.position, to / far, out var hit, far - 0.4f, ~0, QueryTriggerInteraction.Ignore) && hit.collider.GetComponentInParent<PlayerAppearance>() == null)) least = factor;
+                }
+            }
+            return least;
         }
 
         // ---------------- Solicitudes ----------------

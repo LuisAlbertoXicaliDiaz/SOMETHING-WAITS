@@ -9,18 +9,11 @@ namespace SomethingWaits.Creatures.Guest
     public static class GuestSounds
     {
         private const float Tau = 2f * Mathf.PI;
-        private static AudioClip lullaby, noticed, gone, murmur, wheeze, grab, step, cloth, nails;
-        // Melodía propia, en menor, con una nota que siempre cae donde no debe.
-        private static readonly float[] Notes = { 220f, 261.6f, 246.9f, 220f, 174.6f, 207.7f, 220f, 0f };
-
-        public static AudioClip Lullaby => ProceduralSounds.Ensure(ref lullaby, () => ProceduralSounds.Soft("guest_lullaby", 9.6f, 0.45f, 620f, (t, i) =>
-        {
-            int n = Mathf.Min((int)(t / 1.2f), Notes.Length - 1);
-            float u = t / 1.2f - n, f = Notes[n] * (1f + 0.010f * Mathf.Sin(Tau * 4.3f * t) - 0.012f * u);
-            if (Notes[n] <= 0f) return 0f;
-            float body = Mathf.Sin(Mathf.PI * Mathf.Clamp01(u)) * (0.8f + 0.2f * Mathf.Sin(Tau * 5.1f * t));
-            return (Mathf.Sin(Tau * f * t) * 0.6f + Mathf.Sin(Tau * f * 2f * t) * 0.14f + ProceduralSounds.Noise(i) * 0.05f) * body;
-        }, 0.2f));
+        private static AudioClip noticed, gone, wheeze, grab, step, cloth, nails;
+        /// <summary>
+        /// La nana que tararea a boca cerrada (Tools/audio/make_guest_hum.py): melodía propia, en menor, que acaba en una nota que no es. Bucle.
+        /// </summary>
+        public static AudioClip Lullaby => SoundFiles.Get("huesped_nana");
 
         /// <summary>Al cruzar la mirada: un hueco grave que se abre. Sin golpe.</summary>
         public static AudioClip Noticed => ProceduralSounds.Ensure(ref noticed, () => ProceduralSounds.Soft("guest_noticed", 3.2f, 0.5f, 520f, (t, i) =>
@@ -29,13 +22,8 @@ namespace SomethingWaits.Creatures.Guest
             return (Mathf.Sin(Tau * 55f * t) + Mathf.Sin(Tau * 58.3f * t) * 0.8f + Mathf.Sin(Tau * 233f * t) * 0.10f + Mathf.Sin(Tau * 247f * t) * 0.10f) * swell;
         }, 0.1f));
 
-        /// <summary>Mientras registra: la misma nana, rota y casi sin voz. Bucle.</summary>
-        public static AudioClip Murmur => ProceduralSounds.Ensure(ref murmur, () => ProceduralSounds.Soft("guest_murmur", 4.8f, 0.30f, 480f, (t, i) =>
-        {
-            int n = Mathf.Min((int)(t / 0.8f), 5);
-            float u = t / 0.8f - n, f = Notes[(n * 3) % 7] * 0.5f * (1f - 0.04f * u);
-            return n % 3 == 2 ? 0f : (Mathf.Sin(Tau * f * t) * 0.6f + ProceduralSounds.Noise(i) * 0.12f) * Mathf.Sin(Mathf.PI * Mathf.Clamp01(u * 1.3f));
-        }, 0.1f));
+        /// <summary>Mientras registra: la misma nana a trozos, que se corta para escuchar. Bucle.</summary>
+        public static AudioClip Murmur => SoundFiles.Get("huesped_murmullo");
 
         /// <summary>Persiguiendo: aire que entra y sale entre los dientes. Bucle.</summary>
         public static AudioClip Wheeze => ProceduralSounds.Ensure(ref wheeze, () => ProceduralSounds.Soft("guest_wheeze", 1.5f, 0.5f, 1500f, ProceduralSounds.Filtered(0.22f,

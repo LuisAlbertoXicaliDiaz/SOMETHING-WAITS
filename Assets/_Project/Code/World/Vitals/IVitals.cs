@@ -17,6 +17,8 @@ namespace SomethingWaits.World
         bool IsDowned { get; }
         /// <summary>Dormido por un dardo tranquilizante. No puede moverse, usar objetos ni interactuar.</summary>
         bool IsDarted => false;
+        /// <summary>Tirado al suelo por un escopetazo.</summary>
+        bool IsKnocked => false;
         /// <summary>Muerte definitiva: nadie puede reanimarlo y deja de contar para la misión (D-09).</summary>
         bool IsDead { get; }
         /// <summary>Derribado, pero ya se está levantando por su cuenta (segunda oportunidad en solitario).</summary>

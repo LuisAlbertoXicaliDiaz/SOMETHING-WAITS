@@ -15,7 +15,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 # recorte (izquierda, arriba, ancho) y luces (x, y, radio x, radio y, fuerza); lo demás se pierde en lo oscuro.
 IDS = {
     "rastreador": ((0.10, 0.20, 0.62), ((0.36, 0.42, 0.085, 0.045, 0.9),)),            # unos dientes
-    "huesped": ((0.28, 0.14, 0.60), ((0.60, 0.35, 0.048, 0.034, 1.0), (0.62, 0.46, 0.05, 0.03, 0.28))),   # un ojo
+    "huesped": ((0.14, 0.14, 0.60), ((0.44, 0.34, 0.048, 0.034, 1.0), (0.445, 0.45, 0.05, 0.03, 0.28))),   # un ojo
     "observador": ((0.26, 0.02, 0.66), ((0.576, 0.18, 0.050, 0.036, 1.6),)),          # un ojo entre alambres
     "trepador": ((0.22, 0.14, 0.72), ((0.47, 0.418, 0.046, 0.036, 0.85), (0.84, 0.32, 0.07, 0.07, 0.22))),  # un ojo y una pata
     "residente": ((0.24, 0.12, 0.62), ((0.625, 0.41, 0.050, 0.050, 0.9),)),            # los dientes de la grieta

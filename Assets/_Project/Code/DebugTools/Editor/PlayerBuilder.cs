@@ -15,6 +15,13 @@ namespace SomethingWaits.DebugTools.Editor
         [MenuItem("SOMETHING WAITS/Compilar juego para Windows", priority = 20)]
         public static void BuildWindows() => WhenStopped(() => Build(Output, BuildOptions.None));
 
+        /// <summary>
+        /// Como el de repartir, y en la misma carpeta, pero quien crea la partida puede pulsar F5 (usuario, 2026-12-31: «solo a esta versión»).
+        /// El símbolo vale para esta compilación y no se guarda en el proyecto: la siguiente normal sale sin él.
+        /// </summary>
+        [MenuItem("SOMETHING WAITS/Compilar con modo Dios (F5, no repartir)", priority = 22)]
+        public static void BuildWindowsGod() => WhenStopped(() => Build(Output, BuildOptions.None, "SW_GOD"));
+
         /// <summary>Con las ayudas de desarrollo (F4, jugador automático) y el aviso «Development Build» en la esquina. No es para repartir.</summary>
         [MenuItem("SOMETHING WAITS/Compilar versión de pruebas (con F4)", priority = 21)]
         public static void BuildWindowsTest() => WhenStopped(() => Build(TestOutput, BuildOptions.Development));
@@ -44,7 +51,7 @@ namespace SomethingWaits.DebugTools.Editor
             System.IO.File.Copy(source, System.IO.Path.Combine(System.IO.Path.GetDirectoryName(output), "Instalar si fallan las salas - Visual C++.exe"), true);
         }
 
-        private static void Build(string output, BuildOptions options)
+        private static void Build(string output, BuildOptions options, params string[] defines)
         {
             string[] args = System.Environment.GetCommandLineArgs();
             int at = System.Array.IndexOf(args, "-playerOutput");
@@ -55,6 +62,7 @@ namespace SomethingWaits.DebugTools.Editor
                 locationPathName = output,
                 target = BuildTarget.StandaloneWindows64,
                 options = options,
+                extraScriptingDefines = defines,
             });
             if (report.summary.result == BuildResult.Succeeded) AddVisualC(output);
             Debug.Log($"[PlayerBuilder] {report.summary.result}: {output}, {report.summary.totalErrors} errores");

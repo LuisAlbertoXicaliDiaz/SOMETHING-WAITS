@@ -19,7 +19,7 @@ namespace SomethingWaits.Creatures.Swine
         private BoneRig rig;
         private CreatureBodyPose bodyPose;
         private Vector3 lastPosition, velocity;
-        private float lastYaw, turn, phase, move, up, sniff, feed, hunt, duck, mouth, crawl, fall, nextLook;
+        private float lastYaw, turn, phase, move, up, sniff, feed, hunt, duck, mouth, crawl, nextLook;
         private float squeal = 9f, windUp = 9f, strike = 9f, doorHit = 9f, grunt = 9f;
         private bool low;
         private Vector3 jawRest;
@@ -103,8 +103,8 @@ namespace SomethingWaits.Creatures.Swine
 
             if (bodyPose == null) bodyPose = GetComponentInParent<CreatureBodyPose>();
             crawl = bodyPose != null ? Mathf.SmoothStep(0f, 1f, bodyPose.Amount) : 0f;
-            // Con un dardo se le doblan las patas y cae sobre la tripa; de pie, primero se viene abajo a cuatro patas.
-            fall = bodyPose != null ? Mathf.SmoothStep(0f, 1f, bodyPose.StunAmount) : 0f;
+            // Con un dardo, CreatureBodyPose lo pone de rodillas; aquí solo deja de estar de pie, para despertar a cuatro patas.
+            float fall = bodyPose != null ? Mathf.SmoothStep(0f, 1f, bodyPose.StunAmount) : 0f;
             bool stands = fall < 0.05f && (state is CreatureState.Alert or CreatureState.Chase or CreatureState.Attack || state == CreatureState.Recover && up > 0.3f);
             up = Mathf.MoveTowards(up, stands && crawl < 0.2f ? 1f : 0f, dt * (crawl > 0.2f ? 4f : fall > 0.05f ? 1.8f : stands ? 0.85f : 0.7f));
             sniff = Mathf.MoveTowards(sniff, state is CreatureState.Roam or CreatureState.Search or CreatureState.Investigate or CreatureState.Inspect or CreatureState.Retreat ? 1f : 0f, dt * 1.5f);
@@ -152,7 +152,7 @@ namespace SomethingWaits.Creatures.Swine
             float rising = Mathf.Sin(s * Mathf.PI), t1 = Tic(time, 0f), t2 = Tic(time, 40f), root1 = feed * q * free;
 
             // ---- Tronco ----
-            Vector3 four = rig.Rest(0) + new Vector3(wave * 0.030f, beat * 0.014f + breathe * 0.006f - 0.03f * sniff - 0.38f * Mathf.Max(crawl, fall * 0.9f), 0f);
+            Vector3 four = rig.Rest(0) + new Vector3(wave * 0.030f, beat * 0.014f + breathe * 0.006f - 0.03f * sniff - 0.38f * crawl, 0f);
             Vector3 two = new Vector3(wave * 0.055f + rising * 0.08f, 1.00f + beat * 0.030f + breathe * 0.006f - 0.10f * duck - 0.05f * hunt - 0.05f * smash, -0.12f - 0.04f * hunt + 0.10f * smash);
             rig.Place(0, Vector3.Lerp(four, two, s), Quaternion.Slerp(Quaternion.Euler(-3f * crawl, wave * 5f, roll * 4f), Quaternion.Euler(-72f, 0f, 0f) * Quaternion.Euler(0f, roll * 5f, wave * 6f), s));
             float bend = 14f * hunt + 24f * duck + 40f * smash - 16f * raise - 13f * cry + 16f * bang;
@@ -182,10 +182,7 @@ namespace SomethingWaits.Creatures.Swine
             // De pie ladea la careta, como si le pesara.
             var headTwo = gaze * Quaternion.Euler(6f + 8f * hunt - 26f * cry - 10f * raise + 18f * smash, 0f, 13f + Mathf.Sin(time * 0.8f) * 9f + Mathf.Sin(time * 49f) * 3f * cry);
             var head = Quaternion.Slerp(headFour, headTwo, s) * Quaternion.Euler(t1 * 9f - jerk * 12f + beat * 2.5f, t2 * 16f, t1 * 20f + wave * 3f);
-            // Aturdido, la careta se queda tirada de lado contra el suelo.
-            head = Quaternion.Slerp(head, Quaternion.Euler(16f + breathe * 2f, 10f, 34f), fall);
             var neck = Quaternion.Slerp(Quaternion.Euler(24f * nose + 34f * root1 + 28f * crawl - jerk * 6f, sweep * 0.3f * nose, 0f), Quaternion.Euler(-34f + bend * 0.4f - 10f * cry, 0f, 5f), s);
-            neck = Quaternion.Slerp(neck, Quaternion.Euler(44f + breathe * 2f, 0f, 8f), fall);
             rig.Swing(Neck, neck, Mathf.Lerp(3f, 7f, Mathf.Max(smash, jerk)), 0.55f);
             rig.Swing(Head, head, Mathf.Lerp(2.9f, 9f, Mathf.Max(Mathf.Abs(t1) + Mathf.Abs(t2), Mathf.Max(smash, jerk))), 0.42f);
             float open = Mathf.Max(cry * (0.85f + 0.15f * Mathf.Sin(time * 63f)), Mathf.Max(smash * 0.9f, Mathf.Max(hunt * (0.22f + 0.10f * breathe), Mathf.Max(root1 * 0.35f * Mathf.Abs(Mathf.Sin(time * 5f)), 0.05f + jerk * 0.30f))));

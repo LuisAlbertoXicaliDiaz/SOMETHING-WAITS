@@ -15,6 +15,9 @@ namespace SomethingWaits.Players
         public bool InteractPressed;
         public bool InteractHeld;
         public bool LookFromStick;
+        public bool JumpPressed;
+        /// <summary>El botón de usar es también el de saltar cuando no hay nada que usar delante (en el mando no quedan botones libres).</summary>
+        public bool InteractMayJump;
     }
 
     /// <summary>
@@ -29,6 +32,7 @@ namespace SomethingWaits.Players
         private InputAction crouch;
         private InputAction interact;
         private InputAction sprintToggle;
+        private InputAction jump;
         private bool sprintLatched;
         private bool sprintMovementSeen;
         private int cachedFrame = int.MinValue;
@@ -55,6 +59,7 @@ namespace SomethingWaits.Players
             crouch = actions.FindAction("Player/Crouch");
             interact = actions.FindAction("Player/Interact");
             sprintToggle = actions.FindAction("Player/SprintToggle", false);
+            jump = actions.FindAction("Player/Jump", false);
         }
 
         private void OnEnable()
@@ -68,7 +73,7 @@ namespace SomethingWaits.Players
             bool blocked = !InputEnabled || ControlInput.GameplayBlocked || ControlInput.PausePressed;
             if (cachedFrame == Time.frameCount)
             {
-                if (blocked && (cachedInput.Move != Vector2.zero || cachedInput.Look != Vector2.zero || cachedInput.SprintHeld || cachedInput.CrouchHeld || cachedInput.CrouchPressed || cachedInput.InteractPressed || cachedInput.InteractHeld))
+                if (blocked && (cachedInput.Move != Vector2.zero || cachedInput.Look != Vector2.zero || cachedInput.SprintHeld || cachedInput.CrouchHeld || cachedInput.CrouchPressed || cachedInput.InteractPressed || cachedInput.InteractHeld || cachedInput.JumpPressed))
                     return Cache(default);
                 return cachedInput;
             }
@@ -102,6 +107,8 @@ namespace SomethingWaits.Players
                 CrouchHeld = crouch != null && ControlInput.IsGameplayActionAllowed(crouch) && crouch.IsPressed(),
                 CrouchPressed = crouch != null && ControlInput.IsGameplayActionAllowed(crouch) && crouch.WasPressedThisFrame(),
                 InteractPressed = interact != null && ControlInput.IsGameplayActionAllowed(interact) && interact.WasPressedThisFrame(),
+                JumpPressed = jump != null && ControlInput.IsGameplayActionAllowed(jump) && jump.WasPressedThisFrame(),
+                InteractMayJump = interact != null && interact.activeControl != null && interact.activeControl.device is Gamepad,
                 InteractHeld = interact != null && ControlInput.IsGameplayActionAllowed(interact) && interact.IsPressed(),
             });
         }

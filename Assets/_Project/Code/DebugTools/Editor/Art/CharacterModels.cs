@@ -23,6 +23,12 @@ namespace SomethingWaits.DebugTools.Editor
             var root = PrefabUtility.LoadPrefabContents(PrototypeAssetBuilder.PlayerPrefabPath);
             try
             {
+                PrototypeAssetBuilder.BuildCards();
+                PrototypeAssetBuilder.BuildBattery();
+                PrototypeAssetBuilder.HoldLikeInRealLife();
+                PrototypeAssetBuilder.HoldCellKey(AssetDatabase.LoadAssetAtPath<SomethingWaits.Inventory.ItemDefinition>("Assets/_Project/Data/Items/Item_LlaveCelda.asset"));
+                // La tarjeta que iba pegada al pecho: ahora la lleva en la mano (HeldItemVisuals).
+                foreach (var old in root.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("Model_Llave", StringComparison.Ordinal) && t.parent.name == nameof(CharacterBone.Chest)).ToArray()) Object.DestroyImmediate(old.gameObject);
                 Dress(root);
                 PrefabUtility.SaveAsPrefabAsset(root, PrototypeAssetBuilder.PlayerPrefabPath);
             }
@@ -42,6 +48,7 @@ namespace SomethingWaits.DebugTools.Editor
             foreach (Transform old in character.Cast<Transform>().ToArray())
                 if (old.name is "Tecnico" or "Tecnica" || old.name.StartsWith("Look_", StringComparison.Ordinal)) Object.DestroyImmediate(old.gameObject);
 
+            PrototypeAssetBuilder.DressTorch(root);
             var looks = new List<Object>();
             var bodies = new List<Object>();
             var accents = new List<Object>();

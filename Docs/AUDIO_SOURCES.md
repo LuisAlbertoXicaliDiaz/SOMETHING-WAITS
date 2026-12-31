@@ -83,10 +83,11 @@ Generados íntegramente por código en `ProceduralSounds.cs`, sin grabaciones ni
 - `vial_clink`: doble tintineo de cristal agudo cuando la muestra en mano se agita cerca de una criatura (no produce estímulos para las criaturas).
 
 Escáner de Dirección: creados por `Tools/audio/make_scanner_sounds.py` (numpy), sin grabaciones ni licencias de terceros:
-- `escaner_arranque.wav`: el vial encaja, la abrazadera suelta aire y el rotor coge vueltas.
-- `escaner_centrifuga.wav`: bucle de 4 s con un rotor que cojea, el cristal vibrando y un latido dentro. Sube de tono al avanzar el análisis.
-- `escaner_chirrido.wav`: chirrido del eje cada 2,5 s. Es el ruido que atrae a las criaturas.
-- `escaner_fin.wav`: frenazo, golpe del cierre y zumbador roto.
+- `escaner_arranque.wav`: al colocar el vial. Rehecho el 2026-12-31 a petición del usuario («muy feo y genérico»): el cristal roza la guía y asienta con su líquido, la tapa cierra en dos tiempos, la junta traga aire y el rotor arranca con esfuerzo.
+- `escaner_centrifuga.wav`: bucle de 4 s. Rotor pesado y descompensado dentro de un mueble de chapa, rodamientos picados, el vial suelto en su soporte y dos golpes blandos desde dentro. Sube de tono al avanzar el análisis.
+- `escaner_chirrido.wav`: cada 2,5 s el rodamiento se agarra: tirones de acero, gemido de chapa y golpes. Es el ruido que atrae a las criaturas.
+- `escaner_fin.wav`: el rotor se para con el freno rozando (al final se oye cada vuelta), salta el cierre, escapa el aire y suena una campanilla vieja.
+- Los tres últimos, rehechos también el 2026-12-31 («cambia el sonido que emite esta cosa»): sonaban a zumbido electrónico.
 
 ## Lanzadardos (2026-12-23)
 
@@ -212,3 +213,21 @@ La primera versión, sintética, se descartó: al usuario le sonaba a eructos (t
 ## Inquietud del fondo (2026-12-30)
 
 `inquietud_fondo` (bucle de 32 s) e `inquietud_cerca_1–6` salen solo de grabaciones **CC0** que ya estaban en el juego, estiradas y con eco: `lata_1–4` y `ascensor_puertas`, `ascensor_sube` (orígenes arriba). Se crean con `Tools/audio/make_unease_sounds.py`. Van con el volumen de Ambiente.
+
+## La nana del Huésped (2026-12-29)
+
+Todo sintético y propio, con `Tools/audio/make_guest_hum.py`: melodía inventada, voz calculada, sin grabaciones ni voces de nadie (C-03).
+- `huesped_nana` (bucle de 19,8 s): cuando ronda o se va. Es la pista de que no sabe que estás ahí.
+- `huesped_murmullo` (bucle de 13 s): la misma, más grave y a trozos, mientras registra.
+
+## Escopeta (2026-12-31)
+
+Se montan con `Tools/audio/make_shotgun_sounds.py`; los originales están en `Downloads/Sonidos/Escopeta`.
+
+| Archivo | Origen | Licencia |
+|---|---|---|
+| `escopeta_disparo` | Benelli Nova, calibre 12 (`Nova/O_21P.wav` y `O_17P.wav`), de [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library), elegido por el usuario entre cuatro. Más grave y con eco añadido | CC0 |
+| `escopeta_abre`, `escopeta_carga`, `escopeta_cierra`, `escopeta_vacia`, `escopeta_vaina` | [Shotgun Reload Sound effects](https://opengameart.org/content/shotgun-reload-sound-effects) | CC0 |
+| `escopeta_pitido` | Calculado, sin grabaciones | Propio |
+
+El primer disparo que se usó llevaba trozos del sonido original de DOOM y se quitó el 2026-12-31. No volver a ponerlo.

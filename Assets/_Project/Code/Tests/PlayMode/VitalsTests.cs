@@ -46,6 +46,45 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.IsNull(player.GetComponent<PlayerInteractor>().Target);
         }
 
+        /// <summary>F5 (usuario, 2026-12-31): al anfitrión no lo derriban; a los demás, sí; y se puede quitar.</summary>
+        [UnityTest]
+        public IEnumerator GodModeProtectsOnlyTheHostAndCanBeTurnedOff()
+        {
+            yield return WaitGrounded();
+            var other = SpawnOther(new Vector3(0f, 0.05f, 3f));
+            yield return Frames(3);
+            var settings = UnityEngine.InputSystem.InputSystem.settings;
+            var (background, editor) = (settings.backgroundBehavior, settings.editorInputBehaviorInPlayMode);
+            settings.backgroundBehavior = UnityEngine.InputSystem.InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = UnityEngine.InputSystem.InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var keys = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
+            IEnumerator F5()
+            {
+                keys.MakeCurrent();
+                UnityEngine.InputSystem.InputSystem.QueueStateEvent(keys, new UnityEngine.InputSystem.LowLevel.KeyboardState(UnityEngine.InputSystem.Key.F5));
+                yield return Frames(2);
+                UnityEngine.InputSystem.InputSystem.QueueStateEvent(keys, new UnityEngine.InputSystem.LowLevel.KeyboardState());
+                yield return Frames(2);
+            }
+            try
+            {
+                yield return F5();
+                Assert.IsTrue(PlayerVitals.GodMode);
+                Assert.IsFalse(Mine.ServerHit(Vector3.zero));
+                Assert.IsFalse(Mine.IsDowned);
+                Assert.IsTrue(other.ServerHit(Vector3.zero), "Al invitado no lo protege");
+                yield return F5();
+                Assert.IsFalse(PlayerVitals.GodMode);
+                Assert.IsTrue(Mine.ServerHit(Vector3.zero));
+            }
+            finally
+            {
+                PlayerVitals.GodMode = false;
+                UnityEngine.InputSystem.InputSystem.RemoveDevice(keys);
+                (settings.backgroundBehavior, settings.editorInputBehaviorInPlayMode) = (background, editor);
+            }
+        }
+
         [UnityTest]
         public IEnumerator ATeammateRevivesByStayingClose()
         {

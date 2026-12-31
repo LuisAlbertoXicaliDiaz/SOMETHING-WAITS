@@ -13,9 +13,10 @@ namespace SomethingWaits.Voice
         private const float Open = 20000f;
         /// <summary>
         /// Una voz nunca pasa de <see cref="Ceiling"/>: el resto es para el juego. Al 200 % llegaba al doble del máximo, saturaba la salida y tapaba
-        /// la cinemática y el ascensor (usuario, 2026-12-30). El tope va antes de la distancia: si no, de lejos seguía sonando a tope.
+        /// la cinemática y el ascensor (usuario, 2026-12-30). Con la mitad se quedaba corta («muy baja aunque esté al máximo», 2026-12-31): ahora, tres cuartos.
+        /// El tope va antes de la distancia: si no, de lejos seguía sonando a tope.
         /// </summary>
-        internal const float Ceiling = 0.5f, Knee = 0.28f, Boost = 1.2f;
+        internal const float Ceiling = 0.75f, Knee = 0.42f, Boost = 1.8f;
         private static AudioClip steady;
 
         private AudioSource source;

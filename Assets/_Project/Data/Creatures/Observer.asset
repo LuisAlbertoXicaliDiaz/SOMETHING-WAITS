@@ -21,7 +21,7 @@ MonoBehaviour:
   WitnessSeconds: 0.8
   HideoutMemorySeconds: 14
   HearingThreshold: 4
-  WallTransmission: 0.6
+  WallTransmission: 0.66
   SmellRadius: 0
   AttackDistance: 1.5
   StrikeReach: 2.35

@@ -32,9 +32,9 @@ Viene en el paquete de las salas (ADR-0010): sin paquetes nuevos, sin coste y si
 ## Reglas (diseño aprobado el 2026-12-30)
 | Caso | Qué pasa |
 |---|---|
-| En partida | Entera a 1,5 m y nada desde 20 m; cada paso se nota y de lejos pierde el brillo (el usuario pidió el 2026-12-30 que se perdiera poco a poco; antes, 3–25 m). Tras una pared o puerta cerrada queda el 45 % y solo lo grave |
-| Mezcla | Una voz nunca pasa de la mitad de la salida, tampoco al 200 %: tapaba la cinemática y el ascensor (`VoiceSpeaker.Ceiling`) |
-| Ruido de fondo | `VoiceGate` calla lo que suena bastante más flojo que quien habla. Se aplica al recibir, porque Epic no deja tocar lo que envía. Opciones: Apagado, Normal, Fuerte. El volumen automático de Epic va apagado |
+| En partida | Entera hasta 4 m y nada desde 35 m; entre medias baja poco a poco y de lejos pierde el brillo (el usuario pidió más alcance el 2026-12-31: «se pierde muy fácil aunque estemos cerca»; antes, 1,5–20 m; *cifras de Claude, sin confirmar*). Tras una pared o puerta cerrada queda el 60 % y solo lo grave |
+| Mezcla | Una voz nunca pasa de tres cuartos de la salida, tampoco al 200 % (la mitad se quedaba corta: «muy baja aunque esté al máximo», 2026-12-31): tapaba la cinemática y el ascensor (`VoiceSpeaker.Ceiling`) |
+| Ruido de fondo | `VoiceGate` calla lo que suena bastante más flojo que quien habla. Un grito ya no sube ese listón: antes, después de gritar, la voz normal quedaba en silencio varios segundos. Se aplica al recibir, porque Epic no deja tocar lo que envía. Opciones: Apagado, Normal, Fuerte. El volumen automático de Epic va apagado |
 | Sala de espera, cinemáticas y pantalla final | Todos igual, sin distancia |
 | Derribado | Habla con normalidad |
 | Muerto | Oye a los vivos cerca de quien observa; solo le oyen otros muertos, sin distancia (D-16) |

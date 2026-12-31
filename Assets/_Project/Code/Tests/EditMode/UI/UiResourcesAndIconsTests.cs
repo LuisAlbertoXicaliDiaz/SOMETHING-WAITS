@@ -108,6 +108,8 @@ namespace SomethingWaits.Tests.EditMode.UI
                 ProceduralUiIcons.FuseColor,
                 ProceduralUiIcons.BatteryColor,
                 ProceduralUiIcons.TorchColor,
+                ProceduralUiIcons.Shotgun,
+                ProceduralUiIcons.Shells,
                 AbilityIcons.Of(PlayerLook.Tecnico), AbilityIcons.Of(PlayerLook.Medico), AbilityIcons.Of(PlayerLook.Investigador),
                 AbilityIcons.Of(PlayerLook.Explorador), AbilityIcons.Of(PlayerLook.Comunicador), AbilityIcons.Of(PlayerLook.Logistica), AbilityIcons.Of(PlayerLook.Guardabosques), AbilityIcons.Of(PlayerLook.Vigia),
                 AbilityIcons.Of(AbilityFact.Reach), AbilityIcons.Of(AbilityFact.Lasts), AbilityIcons.Of(AbilityFact.Wait), AbilityIcons.Of(AbilityFact.Uses),

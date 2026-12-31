@@ -18,21 +18,27 @@ namespace SomethingWaits.World
             [Min(0)] public int Wedges;
             [Tooltip("Además del que siempre está en Seguridad.")]
             [Min(0)] public int DartGuns;
+            [Tooltip("Una por partida: para que haya que buscarla y repartírsela.")]
+            [Min(0)] public int Shotguns;
+            [Tooltip("Pares de cartuchos: cada uno, una recarga entera.")]
+            [Min(0)] public int Shells;
 
-            public Counts(int flares, int syringes, int wedges, int dartGuns)
+            public Counts(int flares, int syringes, int wedges, int dartGuns, int shotguns, int shells)
             {
                 Flares = flares;
                 Syringes = syringes;
                 Wedges = wedges;
                 DartGuns = dartGuns;
+                Shotguns = shotguns;
+                Shells = shells;
             }
         }
 
         [Header("Cantidades por dificultad")]
-        public Counts Facil = new(2, 2, 2, 4);
-        public Counts Normal = new(2, 1, 2, 3);
-        public Counts Dificil = new(1, 1, 1, 2);
-        public Counts Pesadilla = new(1, 1, 0, 1);
+        public Counts Facil = new(2, 2, 2, 4, 1, 2);
+        public Counts Normal = new(2, 1, 2, 3, 1, 2);
+        public Counts Dificil = new(1, 1, 1, 2, 1, 2);
+        public Counts Pesadilla = new(1, 1, 0, 1, 1, 0);
 
         private static SupportItemsSettings defaults;
 

@@ -7,7 +7,7 @@ namespace SomethingWaits.UI
     /// <summary>
     /// La misión, arriba a la izquierda: en cuál de las tres vais, el emblema del paso con las marcas de lo que lleváis, qué hay que
     /// conseguir y por qué, y si son varias cosas, cuáles tenéis ya. Nunca dice dónde está nada (usuario, 2026-12-27).
-    /// Al cambiar de paso, un aviso en el centro.
+    /// Al cambiar de paso, un aviso arriba a la derecha.
     /// </summary>
     internal static class ObjectiveHud
     {
@@ -89,7 +89,11 @@ namespace SomethingWaits.UI
             if (have > 0f) Items(mission, tx, line + detailH + HudSkin.S(7f), HudSkin.TS(25f));
 
             ErrandHud.Draw(x, y + h + HudSkin.S(16f), tx);
-            if (age <= 4f && !downed) Banner(mission, age, completed);
+            if (age <= 4f && !downed && changedAt != announced)
+            {
+                announced = changedAt;
+                Announce(mission, completed);
+            }
         }
 
         private static bool HasItems(LabMission m) => m.Stage switch
@@ -144,25 +148,19 @@ namespace SomethingWaits.UI
             return x + size + HudSkin.S(10f);
         }
 
-        private static void Banner(LabMission mission, float age, bool completed)
+        private static float announced = float.NegativeInfinity;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => announced = float.NegativeInfinity;
+
+        /// <summary>Al cambiar de paso, un aviso con los demás (NoticeHud); el objetivo se queda encendido un momento en su sitio.</summary>
+        private static void Announce(LabMission mission, bool completed)
         {
             var (number, chapter) = MissionModel.Chapter(mission.Stage, mission.HuntsSpecimens);
             bool opens = number > 0 && (completed && (mission.Stage is MissionStage.FindFuse or MissionStage.ScanSample || mission.Stage == MissionStage.ActivateExtraction && mission.Scanner == null)
                 || mission.Stage is MissionStage.FindRedKeycard || number == 1 && mission.HuntsSpecimens && SpecimenHunt.Count(mission.SpecimenMask) == 0);
-            float a = Mathf.Clamp01(age * 3f) * Mathf.Clamp01((4f - age) / 0.8f);
-            var style = HudSkin.Label(22f, HudGauge.Of(HudSkin.Text, a), TextAnchor.MiddleCenter, HudSkin.Weight.Display, wrap: true);
-            float w = Mathf.Min(Screen.width * 0.72f, HudMeasure.Width(main, style) + HudSkin.S(120f));
-            float h = Mathf.Max(HudSkin.TS(46f), HudMeasure.Height(main, style, w - HudSkin.S(60f)) + HudSkin.S(18f)), dial = HudSkin.TS(54f);
-            var r = new Rect((Screen.width - w) * 0.5f, Screen.height * 0.22f, w, h);
-            float above = r.y - HudSkin.S(8f);
-            if (completed || opens)
-            {
-                HudSkin.Shadowed(new Rect(0f, above - HudSkin.TS(22f), Screen.width, HudSkin.TS(22f)), opens ? $"{chapterText}: {chapter}" : "Paso completado", HudSkin.Label(15f, HudGauge.Of(HudSkin.Accent, a), TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
-                above -= HudSkin.TS(28f);
-            }
-            Emblem(new Rect(r.center.x - dial * 0.5f, above - dial, dial, dial), mission, Mathf.Clamp01(age / 0.9f), true, HudGauge.Of(HudSkin.Text, a), a);
-            HudSkin.SoftStrip(r, a * 0.85f, danger: false, underline: true);
-            HudSkin.Shadowed(new Rect(r.x + HudSkin.S(30f), r.y, r.width - HudSkin.S(60f), r.height), main, style);
+            var colored = ObjectiveIcons.Colored(mission.Stage, mission.Cell);
+            NoticeHud.Push(main, opens ? $"{chapterText}: {chapter}" : completed ? "Paso completado" : "Objetivo", colored != null ? colored : ObjectiveIcons.Of(mission.Stage), NoticeHud.Kind.Step, Time.unscaledTime, colored != null);
         }
     }
 }

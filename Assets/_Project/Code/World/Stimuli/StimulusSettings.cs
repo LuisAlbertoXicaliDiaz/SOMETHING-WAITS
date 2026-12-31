@@ -54,6 +54,7 @@ namespace SomethingWaits.World
             new Entry { Type = StimulusType.BrokenGlass, Intensity = 42f },
             new Entry { Type = StimulusType.LooseCans, Intensity = 30f },
             new Entry { Type = StimulusType.Toy, Intensity = 40f },
+            new Entry { Type = StimulusType.Gunshot, Intensity = 90f },
         };
 
         /// <summary>Intensidad configurada (0 si el tipo no está en la tabla).</summary>

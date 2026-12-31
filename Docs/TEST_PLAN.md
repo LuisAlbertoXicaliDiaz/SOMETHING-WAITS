@@ -119,7 +119,7 @@ Antes: en el portal de Epic, política «Jugadores», Voice con `createLobbyConf
 
 Con dos equipos:
 1. Crear sala y entrar con el código. En la sala, mantener V: el otro oye y ve el micrófono junto al nombre. Escribir una «v» en el nombre no debe abrir el micrófono.
-2. En partida, alejarse andando mientras el otro habla: baja a cada paso y a los 20 m ya no se oye. Girar la cabeza: la voz cambia de lado.
+2. En partida, alejarse andando mientras el otro habla: entera hasta unos 4 m, se entiende bien en la misma sala y a los 35 m ya no se oye. Gritar y seguir hablando normal: no se corta. Girar la cabeza: la voz cambia de lado.
    - Con el otro hablando y «Voces» al 200 %, se siguen oyendo la cinemática, la consola y el ascensor.
    - Alguien habla a un metro o más del micrófono: no se le oye en «Normal». Susurrar junto al micrófono sí debe oírse; si no, el filtro corta demasiado.
 3. Hablar con una pared en medio y con una puerta cerrada; abrirla mientras se habla.
@@ -158,6 +158,59 @@ Antes: el mismo `.exe` nuevo en el PC y en la laptop. «Cortar» es apagar el wi
 11. Anotar cuánto tarda en volver el i3 y cuánto tarda cada equipo en darse cuenta del corte.
 
 Si no vuelve, mandar `Player.log` de los dos: buscar `[Epic]`, que dice por qué se cerró la conexión.
+
+## 2j. Criaturas aturdidas — pruebas manuales pendientes
+
+- [ ] Con la pistola de dardos, cada criatura cae de rodillas a su manera, se queda rendida y se levanta justo antes de volver a moverse.
+- [ ] Al Trepador se le da colgado del techo: cae y queda sobre los antebrazos.
+- [ ] Corriendo, contra una pared o en una escalera, la postura no se hunde ni atraviesa demasiado.
+- [ ] Al Residente, con medio cuerpo fuera de la pared: solo se le vence el tronco.
+- [ ] El cepo (4 s) y el cortocircuito (3 s) también la arrodillan y le da tiempo a levantarse.
+- [ ] El otro jugador lo ve igual.
+
+## 2k. Objetos en la mano, luz de cerca y vial — pruebas manuales pendientes
+
+- [ ] Un compañero con una tarjeta o la llave de la celda encima la lleva en la mano izquierda, no en el pecho; cada tarjeta, de su color. Al cambiar la batería la guarda.
+- [ ] Llave de la celda: pulgar encima e índice debajo, en la vista propia y vista por el otro.
+- [ ] Alumbrar a un compañero a un metro: se le ve la ropa, no sale blanco. Su haz, de lado, sin rayas.
+- [ ] Máquina de Dirección, entera: colocar el vial, giro, chirridos y frenada. Que enlacen, que no cansen y que el chirrido siga avisando de peligro.
+- [ ] Cada tarjeta y la credencial en la mano: se lee el color, el pulgar no tapa el nombre y no atraviesa los dedos. Con luz y a oscuras.
+- [ ] Las mismas en el suelo, sobre un mueble y en el inventario.
+- [ ] Ante el espejo y visto por otro: apuntar con el lanzadardos parado, andando, corriendo y agachado, con y sin linterna. Ni codos por encima de la cabeza ni muñecas retorcidas.
+
+## 2l. Versión con modo Dios — prueba manual pendiente
+
+- [ ] Compilada con **Compilar con modo Dios**: F5 lo activa y desactiva a quien crea la partida; al invitado le avisa de que no puede. F4, F6 y F7 no hacen nada.
+- [ ] Compilada con la opción de siempre: F5 no hace nada. Es la que se reparte.
+
+## 2m. Agacharse y saltar — pruebas manuales pendientes
+
+- [ ] Ante el espejo y visto por otro: agacharse, andar agachado en todas direcciones, levantarse y arrepentirse a medias. Con linterna, con objeto y con el lanzadardos.
+- [ ] Saltar parado, andando, corriendo, de lado y hacia atrás, en primera persona y visto por el otro equipo: despega y cae a la vez en los dos.
+- [ ] Correr visto por otro y ante el espejo, con y sin linterna, y pasar de andar a correr y frenar.
+- [ ] La vista al caer se hunde un poco y no marea. Con «menos movimiento» en Opciones, casi nada.
+- [ ] Cambiar la batería parado, andando, corriendo, agachado y mirando al suelo, en la vista propia, ante el espejo y visto por otro; también con una tarjeta o un objeto en la izquierda.
+- [ ] La pila nueva: se reconoce en el suelo a oscuras, en la mano y en el inventario; al recargar se abre la tapa, cae la gastada y la nueva entra en la linterna, en la vista propia y vista por otro.
+- [ ] Con mando: A salta solo si no hay nada que usar delante; junto a una puerta u objeto, lo usa.
+- [ ] Recorrer los dos mapas saltando: mesas, cajas junto a barandillas, balcón de la torre, entreplanta y hueco del Sótano. Apuntar cualquier sitio al que se llegue y no se deba, o donde una criatura no alcance.
+- [ ] Saltar cerca de una criatura que no te ha visto: la caída la atrae como correr.
+- [ ] Debajo de un techo bajo y dentro de los conductos: no se atraviesa nada.
+
+### Escopeta y objetos de Blender (2026-12-31)
+Automático: `ShotgunTests`, `ShotgunNoiseLabTests`, `ShotgunNoiseForestTests`, `Phase2SupportItemsTests`; fotos con `HandItemPhotoTests` (BuildLogs/Captures/mano).
+- [ ] Buscarla en los dos mapas: hay una, cada partida en otro sitio, y dos parejas de cartuchos (ninguna en Pesadilla).
+- [ ] Disparar a cada criatura de cerca: cae 10 s, da tiempo a huir, se levanta y no lleva ningún dardo.
+- [ ] El disparo atrae a las criaturas desde la otra punta del mapa, en los dos mapas.
+- [ ] **Con dos equipos:** disparar al compañero de frente, por detrás y de lado, contra una pared, en una escalera y junto a una barandilla. En ambos equipos cae hacia el mismo lado, no atraviesa nada, se levanta a los 3 s y no pierde vida.
+- [ ] A quien cae se le ve soltar lo que llevaba y puede recogerlo; la linterna no.
+- [ ] Recargar parado, andando y con la linterna encendida, en la vista propia y visto por el otro.
+- [ ] Con «menos movimiento» y «menos parpadeo», el retroceso, la caída y el fogonazo son suaves.
+- [ ] Volumen del disparo de cerca, de lejos y para el que lo recibe.
+- [ ] Coger y mirar los doce objetos rehechos, en la mano, en el suelo y en el compañero.
+- [ ] Apuntar con la escopeta quieto, andando, corriendo, agachado y mirando arriba y abajo, en la vista propia y visto por el otro, con y sin linterna (`ShotgunAimTests`).
+- [ ] Apuntar con el lanzadardos: se ve a través de la mira.
+- [ ] Los avisos salen arriba a la derecha y da tiempo a leerlos: analizar rastros, una puerta cerrada, un encargo y un cambio de objetivo. Con alguien hablando, su nombre queda debajo (`HudBlocksTests`, `ScreenCaptureTests.CaptureNotices`).
+- [ ] Llevar cada objeto con la linterna en la mano y guardada: el brazo izquierdo y el objeto se ven bien, también andando, corriendo y pegado a una pared.
 
 ## 3. Reglas a verificar en fases posteriores (no exhaustivo)
 - Solo se entra a la partida desde el lobby (ADR-0005).

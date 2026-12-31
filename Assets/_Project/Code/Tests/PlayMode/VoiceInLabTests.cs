@@ -58,7 +58,7 @@ namespace SomethingWaits.Tests.PlayMode
                 go.transform.position = player.transform.position + Vector3.forward * metres;
                 yield return Say();
                 var speaker = VoiceChat.SpeakerOf(who);
-                Assert.AreEqual(metres < 20f, speaker.IsPlaying, $"{metres} m");
+                Assert.AreEqual(metres < VoiceSettings.Current.MaxDistance, speaker.IsPlaying, $"{metres} m");
                 if (!speaker.IsPlaying) continue;
                 Assert.AreEqual(1f, speaker.Source.spatialBlend);
                 Assert.Less(speaker.Gain, before * 0.5f, $"{metres} m");

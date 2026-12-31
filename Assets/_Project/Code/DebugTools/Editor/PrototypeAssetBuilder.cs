@@ -155,8 +155,7 @@ namespace SomethingWaits.DebugTools.Editor
                 flareItem, syringeItem, doorWedgeItem,
                 welcomeTapeItem, escapeTapeItem, cellKeyItem,
             });
-            cat.AssignIds();
-            EditorUtility.SetDirty(cat);
+            WriteShotgunItems(); // al final
             return cat;
         }
 
@@ -359,6 +358,7 @@ namespace SomethingWaits.DebugTools.Editor
                 SetRef(inventory, "catalog", catalog);
                 SetRef(inventory, "pickupPrefab", pickupPrefab.GetComponent<NetworkObject>());
                 SetRef(inventory, "dropOrigin", pivot.transform);
+                SetRef(inventory, "shotgun", GetOrCreate<ShotgunSettings>(ShotgunSettingsPath));
                 SetRef(inventory, "darts", GetOrCreate<DartSettings>("Assets/_Project/Data/Items/DartSettings.asset"));
                 var decoyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(DecoyPrefabPath);
                 if (decoyPrefab != null) SetRef(inventory, "decoyPrefab", decoyPrefab.GetComponent<NetworkObject>());
@@ -393,7 +393,6 @@ namespace SomethingWaits.DebugTools.Editor
                 // Lo que lleva encima, visible para los demás.
                 var carried = root.AddComponent<CarriedItemVisuals>();
                 SetRef(carried, "objective", Attach(fuseItem.Model, bones[(int)CharacterBone.Hips], new Vector3(-0.20f, -0.06f, 0.06f), Quaternion.Euler(0f, 0f, 8f)));
-                SetRef(carried, "key", Attach(keyItem.Model, bones[(int)CharacterBone.Chest], new Vector3(0.10f, 0.02f, 0.145f), Quaternion.Euler(-90f, 0f, 0f)));
 
                 AddVitals(root, pivot.transform, animator);
 

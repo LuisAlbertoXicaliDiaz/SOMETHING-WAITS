@@ -80,6 +80,7 @@ namespace SomethingWaits.Creatures.Guest
 
         private void ShowPose(CreatureState state)
         {
+            animator.State = state;
             bool eager = state is CreatureState.Stalk or CreatureState.Alert or CreatureState.Chase or CreatureState.Attack;
             animator.Side = 0;
             animator.PeekTarget = 0f;
@@ -121,6 +122,7 @@ namespace SomethingWaits.Creatures.Guest
 
         private void OnActed(CreatureAction action)
         {
+            animator.OnActed(action);
             switch (action)
             {
                 case CreatureAction.Screech: mouth.PlayOneShot(GuestSounds.Calling, 1f); break;
@@ -134,6 +136,7 @@ namespace SomethingWaits.Creatures.Guest
 
         private void OnDoorHit()
         {
+            animator.HitDoor();
             feet.pitch = Random.Range(0.85f, 1.05f);
             feet.PlayOneShot(GuestSounds.Nails, 0.7f);
         }

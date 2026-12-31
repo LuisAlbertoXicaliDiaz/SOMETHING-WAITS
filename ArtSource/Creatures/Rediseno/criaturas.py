@@ -14,7 +14,7 @@ def shots(parts,face,front,fd,body=None,dist=3.1,near=.8,lens=62,h=1.,k=1.,back=
     light("SPOT",face+fd*1.3+s*.55-np.array([0,0,.35]),face,46*k,(1,.93,.82),.03,40); light("AREA",face-fd*.5-s*.75+np.array([0,0,.35]),face,20*k,(1,.06,.03),.35); light("AREA",face-fd*.35+s*.8+np.array([0,0,.5]),face,11*k,(.45,.7,1),.3)
     camera(face+fd*near,face,lens,5.6); render(f"{OUT}{WHO}_{tag}_cara.png",900,900)
 EXTRA=lambda c,k:None
-def plain(p): [game(o) for o in p.values()]
+def plain(p): [game(o) for o in p.values() if 'info' in o]
 
 def rastreador():
     p=load("bicho_02_quieto_frente"); E=np.array([-.065,1.057,.94]); X=u([.985,.17,0]); Y=u([-.17,.985,0])
@@ -49,40 +49,36 @@ def rastreador():
     d+=[strand(up[R.integers(len(up))],lo[R.integers(len(lo))],.01,.0011) for _ in range(5)]; tubes("baba",d,mat("baba",(.75,.68,.6),.05,alpha=.55,trans=.6,coat=1)); shots(p,E2+[0,.02,-.13],(.45,1,.02),(.12,1,.03),near=1.05)
 
 def huesped():
+    """El diseño antiguo, tal cual (usuario, 2026-12-29: «el antiguo daba más miedo», «me gusta este diseño»): mismas proporciones y texturas que el cuerpo
+    esculpido en Unity. El rediseño del 2026-12-23 (cuello y manos más largos, sangre, mandíbula descolgada) está en el historial de git."""
     p=load("huesped_5_persigue_frente"); M=np.array([-.06,.45,1.60]); U=u([-.24,-.12,.96]); X=u([.96,.02,.27]); F=u(np.cross(U,X)); F=F if F[1]>0 else -F
-    if NOW: return plain(p) or shots(p,M+[0,0,.07],(.12,1,0),(-.12,1,-.12),near=1.0)
-    def neck(v): w=ss(1.36,1.56,v[:,2])*ss(.05,.2,v[:,1]); return v+np.array([.0,.03,.15])*w[:,None]
-    H=np.array([0,.03,.15]); M=M+H; deform(p,neck)
-    def jaw(v):                                                               # la boca se descuelga y se abre hacia los lados
-        q=v-M; a=q@U; x=q@X; f=q@F; w=ss(.16,.06,np.abs(x))*ss(-.17,-.05,f)*ss(-.30,-.10,a); d=np.where(a<.045,(a-.045)*.42,0); d=np.maximum(d,-.05)
-        return v+U*(d*w)[:,None]+X*(x*.30*ss(.10,.0,np.abs(a))*w)[:,None]
-    deform(p,jaw,("Face","Throat","Lip","Tooth"))
-    for k in("GuestHand","GuestNail"): v=V(p[k]); L=v[:,0]<.02; [v.__setitem__((j,2),(v[j,2].max() if 0 else z)-(z-v[j,2])*1.0) for j,z in()]; setV(p[k],v)
-    hv=V(p["GuestHand"]); 
-    for s in(-1,1):
-        j=(hv[:,0]*s>.03*s*0+0) if s>0 else hv[:,0]<=0
-        if not j.any(): continue
-        top=np.quantile(hv[j,2],.97); wr=hv[j][hv[j,2]>top-.03].mean(0); tip=hv[j][hv[j,2]<np.quantile(hv[j,2],.03)].mean(0); d=u(tip-wr)
-        for k in("GuestHand","GuestNail"): v=V(p[k]); jj=(v[:,0]>0) if s>0 else (v[:,0]<=0); a=(v-wr)@d; v[jj]+=(d*(np.maximum(a-.09,0)*.55)[:,None])[jj]; setV(p[k],v)
-    eyes=[np.array([-.132,.448,1.713])+H,np.array([-.048,.450,1.738])+H]; pit=[(tuple(e),.062,(.004,.002,.003),.97) for e in eyes]; mouth=(tuple(M-U*.05),.095,(.07,.005,.005),.6)
-    horror(p["GuestFace"],.55,1.05,veins=.75,vscale=26,vcol=(.03,.02,.045),blood=.12,wet=.45,sss=.18,bump=.75,spots=[mouth]+pit)
-    for k in("GuestLip","GuestThroat"): horror(p[k],1.,.75,veins=0,wet=1,sss=.2,bump=.6)
-    horror(p["GuestTooth"],.75,.62,veins=0,blood=.55,bscale=38,wet=.7,bump=.3); horror(p["GuestSkin"],.5,.65,veins=.9,vscale=20,wet=.5,spots=[((0.0,.42,1.58),.17,(.05,.004,.004),.7)])
-    horror(p["GuestHand"],.6,.55,veins=.7,vscale=30,blood=.5,bscale=14,wet=.5); horror(p["GuestNail"],1,.8,veins=0)
-    for k in("GuestRobe","GuestGown","SuitDark"): horror(p[k],.6,.55,veins=0,blood=.42,bscale=5.5,wet=.12,sss=0,bump=.5,ao=.9,spots=[((-.02,.35,1.40),.27,(.045,.003,.003),.93),((0,.25,1.15),.20,(.05,.004,.003),.75)])
-    for k in("GuestHair","GuestStrand"): horror(p[k],.8,.45,veins=0,wet=.8,sss=0,bump=.2,ao=.5)
-    p["GuestEye"].hide_render=True
-    for e in eyes: eyeball(e-F*.002,np.array([-.04,1,-.10]),.0215,(.50,.50,.46),.42,.20,sclera=(.60,.52,.42))
-    t=tree(p["GuestFace"]); hs=[]; top=M+U*.27-F*.05
-    for i in range(64):                                                      # mechones mojados que caen sobre la cara
-        x=R.normal(0,.055); x+=.046*np.sign(x) if i%9 else 0; q=top+X*x*.55+F*(.03+R.random()*.04); pts=[]; L=R.uniform(.25,.62)
-        for k in range(26):
-            a=k/25*L; g=q+X*(x*.55*min(1,a/.12)+.006*math.sin(a*30+i))-U*a*.8-np.array([0,0,a*.2]); h=t.find_nearest(Vector(g+F*.03)); c=np.array(h[0]) if h[0] else g; o=(c+np.array(h[1])*.006) if a<.27 and h[3]<.09 else None; o=o if o is not None else (pts[-1]+np.array([.0008*math.sin(k+i),.0004,-L/25])) if pts else g; pts.append(o)
-        pts=np.array(pts); 
-        for _ in range(3): pts[1:-1]=(pts[:-2]+2*pts[1:-1]+pts[2:])/4
-        hs.append((pts,np.linspace(.0016,.0004,26)*R.uniform(.6,1.3)))
-    tubes("pelo",hs,mat("pelo",(.006,.005,.006),.25,coat=.8),2)
-    tv=V(p["GuestTooth"]); d=[drip(tv[R.integers(len(tv))],R.uniform(.04,.24),R.uniform(.0008,.0018)) for _ in range(20)]; tubes("baba",d,mat("negra",(.02,.003,.004),.08,coat=1)); shots(p,M+[0,0,.05],(.12,1,0),(-.12,1,-.12),near=1.05,dist=3.5)
+    plain(p)
+    if NOW: return shots(p,M+[0,0,.07],(.12,1,0),(-.12,1,-.12),near=1.0)
+    # Ropa: «mas detalles a su vestimenta como mas sangre» (usuario, 2026-12-29). La tela conserva su color; la sangre manda en la pechera, los puños y el bajo.
+    old=(.026,.003,.002); new=(.070,.005,.004); hv=V(p["GuestHand"]); wr=[]
+    for s in(-1,1): q=hv[(hv[:,0]*s)>0]; z=np.quantile(q[:,2],.005)+.27; wr.append(q[np.abs(q[:,2]-z)<.02].mean(0))   # muñecas
+    lo=V(p["GuestRobe"])[:,2].min(); chin=M-U*.10
+    spots=[((chin[0]+.03,chin[1]-.12,1.40),.30,old,.95),((0.,.28,1.30),.22,new,.88),((.05,.24,1.0),.17,old,.8),((-.08,.24,.74),.12,new,.8)]+[(tuple(w+[0,0,.03]),.17,old,.92) for w in wr]+[(tuple(w+[0,.02,-.01]),.11,new,.88) for w in wr]+[((x,y,lo+.06),ra,old,.85) for x,y,ra in((-.16,.14,.32),(.14,.20,.30),(.02,-.20,.32))]
+    drips=[((0.,.22),.30,1.36,.55,new,.95),((.02,.20),.28,1.0,.16,old,.9)]
+    for k in("GuestRobe","GuestGown","SuitDark"):
+        if k in p: horror(p[k],.95,.92,veins=0,blood=.34,bscale=7,wet=.10,sss=0,bump=.45,ao=.9,spots=spots,drips=drips)
+    horror(p["GuestHand"],1.,.85,veins=.4,vscale=30,blood=.42,bscale=16,wet=.35,sss=0,bump=.4,spots=[(tuple(w-[0,0,.16]),.13,new,.75) for w in wr])
+    robe=V(p["GuestRobe"]); rn_=N(p["GuestRobe"]); rag=[]
+    def shred(i,l,k=1.): t_=np.linspace(0,1,12)[:,None]; a=robe[i]+rn_[i]*.002; rag.append((a+rn_[i]*.012*np.sin(t_*2.2)+np.array([.010*k,.004,0])*np.sin(t_*(4+3*R.random())+i)-np.array([0,0,1.])*l*t_,(1-t_[:,0]*.75)*R.uniform(.0014,.0030)))
+    for w in wr:                                                             # hilachas de los puños y del bajo
+        j=np.flatnonzero((np.linalg.norm(robe[:,:2]-w[:2],axis=1)<.12)&(robe[:,2]<w[2]+.035)&(robe[:,2]>w[2]-.12)); j=j[robe[j,2]<np.quantile(robe[j,2],.25)] if len(j) else j
+        for i in R.choice(j,min(11,len(j)),False): shred(i,R.uniform(.05,.15))
+    j=np.flatnonzero((robe[:,2]>lo+.05)&(robe[:,2]<lo+.16)); [shred(i,min(R.uniform(.04,.12),robe[i,2]-lo-.004),.5) for i in R.choice(j,26,False)]
+    tubes("hilachas",rag,mat("hilachas",(.055,.040,.030),.8),2)
+    for k in("GuestEye","GuestPupil"):
+        if k in p: p[k].hide_render=True
+    for e in(np.array([-.132,.448,1.713]),np.array([-.048,.450,1.738])): eyeball(e-F*.002,np.array([-.04,1,-.10]),.0215,(.20,.21,.18),.40,.30,sclera=(.74,.68,.50))   # el dibujo del juego lo pone cara_huesped.py
+    hs=[]; top=M+U*.20-F*.07
+    for i in range(18):                                                      # mechones finos a los lados, sin tapar la cara: son los que se mecen al andar
+        s=1 if i%2 else -1; q=top+X*s*R.uniform(.088,.100)+F*R.uniform(-.03,.03); L=R.uniform(.40,.62); a=np.linspace(0,1,26)[:,None]
+        hs.append((q-U*a*.16-np.array([0,0,1.])*a*(L-.16)+X*s*.006*np.sin(a*5+i),np.linspace(.0016,.0004,26)*R.uniform(.7,1.2)))
+    tubes("pelo",hs,mat("pelo",(.006,.005,.006),.35),2)
+    shots(p,M+[0,0,.07],(.12,1,0),(-.12,1,-.12),near=1.0)
 
 def observador():
     p=load("observador_7_ataque"); C=np.array([-.028,.16,1.965])

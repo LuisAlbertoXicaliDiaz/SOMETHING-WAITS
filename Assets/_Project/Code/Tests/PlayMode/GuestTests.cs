@@ -76,21 +76,33 @@ namespace SomethingWaits.Tests.PlayMode
             agent.GetComponent<GuestPresence>().enabled = false;
             agent.GetComponent<UnityEngine.AI.NavMeshAgent>().enabled = false;
             var guest = agent.GetComponent<GuestAnimator>();
-            IEnumerator Take(string name, float yaw, float speed, float reach, float listen, float tilt, float smile)
+            IEnumerator Take(string name, float yaw, float speed, float reach, float listen, float tilt, float smile, CreatureState state = CreatureState.Roam, CreatureAction action = CreatureAction.None, float wait = 0f)
             {
+                guest.State = state;
                 guest.ReachTarget = reach;
                 guest.ListenTarget = listen;
                 guest.TiltTarget = tilt;
                 guest.SmileTarget = smile;
                 yield return stage.Walk(agent.transform, yaw, speed, 70, () => guest.LookAt = null);
+                if (action != CreatureAction.None)
+                {
+                    guest.OnActed(action);
+                    yield return new WaitForSeconds(wait);
+                }
                 stage.Shoot("huesped_" + name);
             }
             yield return Take("1_quieto", 20f, 0f, 0f, 0f, 0f, 0f);
-            yield return Take("2_escucha", 35f, 0f, 0f, 1f, 0f, 0f);
+            yield return Take("2_escucha", 35f, 0f, 0f, 1f, 0f, 0f, CreatureState.Listen);
             yield return Take("3_anda", 70f, 1.2f, 0f, 0f, 0f, 0f);
-            yield return Take("4_persigue", 60f, 4.6f, 0.22f, 0f, 0f, 0.5f);
-            yield return Take("5_persigue_frente", 8f, 4.6f, 0.22f, 0f, 0f, 0.5f);
-            yield return Take("6_agarra", 30f, 0f, 1f, 0f, 0f, 1f);
+            yield return Take("4_persigue", 60f, 4.6f, 0.22f, 0f, 0f, 0.5f, CreatureState.Chase);
+            yield return Take("5_persigue_frente", 8f, 4.6f, 0.22f, 0f, 0f, 0.5f, CreatureState.Chase);
+            yield return Take("6_agarra", 30f, 0f, 1f, 0f, 0f, 1f, CreatureState.Attack, CreatureAction.WindUp, 0.55f);
+            Assert.AreEqual("Agarra", guest.Playing);
+            yield return Take("7_mira", 15f, 0f, 0f, 0f, 1f, 0f, CreatureState.Stalk);
+            yield return Take("8_elige", 25f, 0f, 0f, 0f, 0f, 1f, CreatureState.Alert, CreatureAction.Screech, 0.45f);
+            Assert.AreEqual("Elige", guest.Playing);
+            yield return Take("9_registra", 40f, 0f, 0f, 0f, 0f, 0f, CreatureState.Inspect);
+            Assert.AreEqual("Registra", guest.Playing);
             agent.GetComponent<GuestPresence>().enabled = true;
             yield return stage.Scare(agent.GetComponent<GuestJumpscare>(), player, "huesped");
             stage.Release();

@@ -24,6 +24,10 @@ namespace SomethingWaits.Inventory
         DoorWedge = 11,
         /// <summary>Cinta VHS: se ve en el televisor de la estación forestal.</summary>
         VideoTape = 12,
+        /// <summary>Escopeta de dos cañones: aturde a las criaturas y tira a los compañeros. No se gasta: se recarga.</summary>
+        Shotgun = 13,
+        /// <summary>Dos cartuchos de escopeta: una recarga entera.</summary>
+        Shells = 14,
     }
 
     /// <summary>Datos de un tipo de objeto. El id lo asigna el catálogo y es lo que viaja por red.</summary>
@@ -51,6 +55,8 @@ namespace SomethingWaits.Inventory
         [SerializeField] private Vector3 handEuler;
         [Tooltip("Giro de la mano en lo más alto del gesto de usar (prototipo).")]
         [SerializeField] private Vector3 useEuler;
+        [Tooltip("Se lee en la mano (tarjetas, credencial, nota): la mano se queda en su sitio aunque la linterna esté guardada.")]
+        [SerializeField] private bool readInHand;
 
         [Header("Apuntar (armas)")]
         [Tooltip("Se puede llevar al centro de la vista y apuntar con la mira.")]
@@ -67,6 +73,7 @@ namespace SomethingWaits.Inventory
         public Vector3 HandPosition => handPosition;
         public Vector3 HandEuler => handEuler;
         public Vector3 UseEuler => useEuler;
+        public bool ReadInHand => readInHand;
         public Vector3 HeldPosition => heldPosition;
         public Vector3 HeldEuler => heldEuler;
         public float HeldScale => heldScale;

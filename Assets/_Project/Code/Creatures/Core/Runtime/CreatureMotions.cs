@@ -3,13 +3,13 @@ using System.IO;
 using System.Text;
 using UnityEngine;
 
-namespace SomethingWaits.Creatures.Hound
+namespace SomethingWaits.Creatures.Core
 {
     /// <summary>
-    /// Movimientos de Dogdi hechos en Blender (ArtSource/Creatures/Hound/hound_mover.py), tal como salen de allí: giro de cada hueso
+    /// Movimientos hechos en Blender (hound_mover.py de Dogdi y huesped_mover.py del Huésped), tal como salen de allí: giro de cada hueso
     /// respecto a su padre y sitio de la cadera. Aquí no se inventa ninguna postura.
     /// </summary>
-    public sealed class HoundMotions
+    public sealed class CreatureMotions
     {
         public sealed class Motion
         {
@@ -50,25 +50,23 @@ namespace SomethingWaits.Creatures.Hound
         }
 
         private const int Version = 1;
-        private static TextAsset lastFile;
-        private static HoundMotions last;
+        private static readonly Dictionary<TextAsset, CreatureMotions> Loaded = new();
         private readonly Dictionary<string, Motion> motions = new();
 
         public string[] Bones { get; private set; }
         public IReadOnlyCollection<Motion> All => motions.Values;
         public Motion this[string name] => motions[name];
 
-        public static HoundMotions Load(TextAsset file)
+        public static CreatureMotions Load(TextAsset file)
         {
-            if (last != null && lastFile == file) return last;
-            lastFile = file;
-            return last = new HoundMotions(file.bytes);
+            if (Loaded.TryGetValue(file, out var known)) return known;
+            return Loaded[file] = new CreatureMotions(file.bytes);
         }
 
-        public HoundMotions(byte[] data)
+        public CreatureMotions(byte[] data)
         {
             using var r = new BinaryReader(new MemoryStream(data));
-            if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "SWHM" || r.ReadInt32() != Version) throw new InvalidDataException("Movimientos de Dogdi: archivo desconocido");
+            if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "SWHM" || r.ReadInt32() != Version) throw new InvalidDataException("Movimientos de criatura: archivo desconocido");
             Bones = new string[r.ReadInt32()];
             for (int i = 0; i < Bones.Length; i++)
             {

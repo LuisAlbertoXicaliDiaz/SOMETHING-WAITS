@@ -418,6 +418,46 @@ namespace SomethingWaits.Tests.PlayMode
             }
         }
 
+        /// <summary>Usuario, 2026-12-31: los avisos estorbaban en mitad de la pantalla.</summary>
+        [UnityTest]
+        public IEnumerator CaptureNotices()
+        {
+            if (Application.isBatchMode) Assert.Ignore("Necesita el editor con ventana.");
+            var text = AccessibilityPreferences.TextSize;
+            bool card = GraphicsPreferences.ShowAbilityCard;
+            try
+            {
+                AccessibilityPreferences.TextSize = TextSizeOption.Normal;
+                GraphicsPreferences.ShowAbilityCard = true;
+                SetGameView1080p();
+                yield return WaitGrounded();
+                if (SomethingWaits.Missions.LabMission.Instance != null) SomethingWaits.Missions.LabMission.Instance.ServerCloseLobby();
+                player.GetComponent<PlayerAppearance>().ServerSetLook(PlayerLook.Investigador);
+                yield return new WaitForSeconds(2f);
+                yield return Shot("avisos_paso");
+                yield return new WaitForSeconds(9f);
+                Assert.IsEmpty(NoticeHud.Shown, "Se van solos");
+                PlayerFeedback.ShowInfo("Pasó hace 1 s, hacia tu espalda. Es The Watcher · 2 señales clave detectadas cerca", NoticeTopic.Ability, (int)PlayerLook.Investigador);
+                yield return new WaitForSeconds(0.5f);
+                yield return Shot("avisos_rastro");
+                PlayerFeedback.ShowInfo("Bombas de achique: 1 de 3", NoticeTopic.Errand);
+                yield return new WaitForSeconds(0.3f);
+                PlayerFeedback.ShowLocal("Hace falta la tarjeta roja de seguridad");
+                yield return new WaitForSeconds(0.6f);
+                yield return Shot("avisos_tres");
+                SetGameViewSize(1280, 720, "1280x720 Preview");
+                AccessibilityPreferences.TextSize = TextSizeOption.MuyGrande;
+                yield return new WaitForSeconds(0.6f);
+                yield return Shot("avisos_720_letra_grande");
+            }
+            finally
+            {
+                AccessibilityPreferences.TextSize = text;
+                GraphicsPreferences.ShowAbilityCard = card;
+                SetGameView1080p();
+            }
+        }
+
         /// <summary>Usuario, 2026-12-23: la esquina de la linterna no se leía, y una ficha con lo que hace la habilidad.</summary>
         [UnityTest]
         public IEnumerator CaptureAbilityCard()

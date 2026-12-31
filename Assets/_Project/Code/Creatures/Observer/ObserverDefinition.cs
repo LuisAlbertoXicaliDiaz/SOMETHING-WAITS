@@ -18,6 +18,7 @@ namespace SomethingWaits.Creatures.Observer
             CertaintySeconds = new Vector2(0.4f, 1.8f);
             AttentionDecay = 0.25f;
             HearingThreshold = 4f;
+            WallTransmission = 0.66f; // con 0,6 el escáner no le llegaba desde el pasillo de su planta
             SmellRadius = 0f;
             AttackDistance = 1.5f;
             StrikeReach = 2.35f;

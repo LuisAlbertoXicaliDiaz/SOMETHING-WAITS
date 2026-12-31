@@ -95,10 +95,12 @@ namespace SomethingWaits.Players
         public void PlayUse() => gestureTime = 0f;
 
         /// <summary>De pie, sin correr ni hacer gestos: los brazos solo acompañan el paso.</summary>
-        public bool ArmsJustSwing => Speed < 3.8f && crouch < 0.02f && down <= 0f && helping <= 0f && gestureTime < 0f && Doing == IdleGesture.None && !flashlight.IsRecharging;
+        public bool ArmsJustSwing => Speed < 3.8f && crouch < 0.02f && down <= 0f && helping <= 0f && gestureTime < 0f && air <= 0f && landClock < 0f && Doing == IdleGesture.None && !flashlight.IsRecharging;
 
         /// <summary>El brazo derecho está con la linterna (no cayendo, ni guardándola).</summary>
-        public bool HoldsTorch => armed > 0f && handRig.ShowsTorch && !(vitals != null && vitals.IsDowned);
+        public bool HoldsTorch => armed > 0f && handRig.ShowsTorch && knocked <= 0f && !(vitals != null && vitals.IsDowned);
+
+        private float changing; // 0 lleva lo suyo, 1 tiene la mano libre para cambiar la batería
 
         private void LateUpdate()
         {
@@ -115,7 +117,8 @@ namespace SomethingWaits.Players
             float speed = Speed;
             bool moving = speed > (walking ? 0.22f : 0.35f);
             move = Mathf.SmoothDamp(move, moving ? 1f : 0f, ref moveSpeed, moving ? 0.07f : 0.11f, 30f, dt);
-            crouch = Mathf.Clamp01(Mathf.SmoothDamp(crouch, motor.IsCrouching ? 1f : 0f, ref crouchSpeed, 0.09f, 30f, dt));
+            Stoop(dt);
+            crouch = stoop;
             bool fallen = vitals != null && vitals.IsDowned;
             FindPatient(fallen);
             helping = Mathf.MoveTowards(helping, patient != null ? 1f : 0f, dt * 3.5f);
@@ -129,14 +132,17 @@ namespace SomethingWaits.Players
             armed = Mathf.MoveTowards(armed, handRig.ShowsTorch && !fallen ? 1f : 0f, dt * 4f);
             carrying = Mathf.MoveTowards(carrying, handRig.ItemGrip != null && !fallen ? 1f : 0f, dt * 4f);
 
+            Knock(dt);
+            Leap(dt, speed, fallen || knocked > 0f || spot != null || helping > 0f);
             ChooseGait(speed, dt);
-            if (moving && !walking) StartPhase();
+            bool grounded = airClock < 0f;
+            if (moving && !walking && grounded) StartPhase();
             float before = phase;
-            if (moving) phase = Mathf.Repeat(phase + speed / strideNow * dt, 1f);
-            if (moving && walking && down < 0.5f && (phase < before || (before < 0.5f && phase >= 0.5f))) Footstep(speed, Mathf.InverseLerp(3.4f, 5f, speed));
+            if (moving && grounded) phase = Mathf.Repeat(phase + speed / strideNow * dt, 1f);
+            if (moving && walking && grounded && down < 0.5f && (phase < before || (before < 0.5f && phase >= 0.5f))) Footstep(speed, Mathf.InverseLerp(3.4f, 5f, speed));
             going = moving;
 
-            UpdateGesture(dt, fallen || spot != null || helping > 0f);
+            UpdateGesture(dt, !grounded || fallen || knocked > 0f || spot != null || helping > 0f);
             Pose(dt, speed, Mathf.SmoothStep(0f, 1f, down), Mathf.SmoothStep(0f, 1f, helping));
             if (spot != null && !fallen) PoseHiding(spot, hiding.Depth);
         }

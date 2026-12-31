@@ -11,7 +11,7 @@ namespace SomethingWaits.Players
     /// Un derribado se arrastra y espera ayuda. En solitario nadie puede darla: se levanta solo una vez (D-18).
     /// </summary>
     [RequireComponent(typeof(PlayerMotor))]
-    public sealed class PlayerVitals : NetworkBehaviour, IVitals, IPrey, IDartTarget, IRevivable, IRemembered
+    public sealed class PlayerVitals : NetworkBehaviour, IVitals, IPrey, IDartTarget, IKnockable, IRevivable, IRemembered
     {
         public const ulong Nobody = ulong.MaxValue;
 
@@ -38,7 +38,7 @@ namespace SomethingWaits.Players
         public event Action ServerDied;
         /// <summary>En todos los equipos: alguien cae (true) o se levanta (false).</summary>
         public static event Action<PlayerVitals, bool> Changed;
-        /// <summary>Solo pruebas en host (Editor / Development Build, F5): el anfitrión no recibe golpes ni gasta estamina.</summary>
+        /// <summary>Solo pruebas en host (Editor, Development Build o el .exe compilado con modo Dios; F5): el anfitrión no recibe golpes ni gasta estamina.</summary>
         public static bool GodMode { get; set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -53,7 +53,39 @@ namespace SomethingWaits.Players
 
         /// <summary>Segundos que le quedan dormido por un dardo (0 si nada).</summary>
         public float DartedSeconds => IsSpawned ? Mathf.Max(0f, (float)(dartedUntil.Value - NetworkManager.ServerTime.Time)) : 0f;
-        public bool IsDarted => DartedSeconds > 0f;
+        /// <summary>Sin poder hacer nada: dormido por un dardo o tirado por un escopetazo.</summary>
+        public bool IsDarted => DartedSeconds > 0f || IsKnocked;
+
+        // Escopetazo de un compañero: hacia dónde sale despedido (x, z), cuándo cayó y cuándo está otra vez de pie. Lo ven todos los equipos.
+        private readonly NetworkVariable<Vector4> knock = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private float knockSafeUntil;
+
+        public bool IsKnocked => TryGetKnock(out _, out _, out _);
+
+        /// <summary>En todos los equipos: lo que lleva en el suelo, lo que le falta para estar de pie y el empujón (m/s).</summary>
+        public bool TryGetKnock(out float elapsed, out float left, out Vector3 push)
+        {
+            Vector4 k = knock.Value;
+            float now = IsSpawned ? NetworkManager.ServerTime.TimeAsFloat : 0f;
+            elapsed = Mathf.Max(0f, now - k.z);
+            left = k.w - now;
+            push = new Vector3(k.x, 0f, k.y);
+            return IsSpawned && k.w > 0f && left > 0f && !IsDowned;
+        }
+
+        /// <summary>Solo host: lo tira al suelo sin hacerle daño. Ni derribado, ni escondido, ni recién levantado.</summary>
+        public bool ServerKnock(Vector3 from, ShotgunSettings s)
+        {
+            if (!IsServer || IsDowned || IsDead || HidingSpot.Of(OwnerClientId) != null || Time.time < knockSafeUntil) return false;
+            Vector3 away = transform.position - from;
+            away.y = 0f;
+            away = away.sqrMagnitude > 0.0001f ? away.normalized : -transform.forward;
+            float now = NetworkManager.ServerTime.TimeAsFloat;
+            knock.Value = new Vector4(away.x * s.PlayerPush, away.z * s.PlayerPush, now, now + s.PlayerDownSeconds);
+            knockSafeUntil = Time.time + s.PlayerDownSeconds + s.PlayerSafeSeconds;
+            if (TryGetComponent(out IDropsHeld hands)) hands.ServerDropHeld();
+            return true;
+        }
 
         /// <summary>Un compañero le ha dado con el dardo: no puede moverse unos segundos.</summary>
         public bool ServerDart(DartSettings darts)

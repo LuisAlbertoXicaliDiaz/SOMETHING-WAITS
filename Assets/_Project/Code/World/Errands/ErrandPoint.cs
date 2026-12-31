@@ -50,7 +50,7 @@ namespace SomethingWaits.World
         {
             PlaySound(ProceduralSounds.Spark);
             PlaySound(ProceduralSounds.PowerDown);
-            if (errand != null) PlayerFeedback.ShowInfo(errand.Undone);
+            if (errand != null) PlayerFeedback.ShowInfo(errand.Undone, NoticeTopic.Errand);
             SoundSubtitles.ReportSpatial("Un chispazo", transform.position, audioSource != null ? audioSource.maxDistance : 20f);
         }
 
