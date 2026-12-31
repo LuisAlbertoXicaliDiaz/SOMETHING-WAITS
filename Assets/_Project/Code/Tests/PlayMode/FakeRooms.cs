@@ -5,6 +5,20 @@ using Unity.Netcode.Transports.UTP;
 
 namespace SomethingWaits.Tests.PlayMode
 {
+    /// <summary>Voz fingida: la prueba dice quién habla.</summary>
+    public sealed class FakeVoice : IVoiceLine
+    {
+        public readonly System.Collections.Generic.Dictionary<string, VoiceBuffer> People = new();
+        public VoiceLineState State { get; set; } = VoiceLineState.On;
+        public bool Sending { get; set; }
+        public bool HearsMe { get; set; }
+        public bool MicrophoneFailed { get; set; }
+        public string Microphone { get; set; } = string.Empty;
+        public System.Collections.Generic.IReadOnlyList<string> Microphones { get; set; } = System.Array.Empty<string>();
+        public VoiceBuffer From(string voiceId) => voiceId != null && People.TryGetValue(voiceId, out var b) ? b : null;
+        public void Tick(double now) { }
+    }
+
     /// <summary>Salas fingidas sobre la conexión directa: contestan lo que diga la prueba, en el acto o cuando ella quiera.</summary>
     public sealed class FakeRooms : IRooms
     {
@@ -14,6 +28,9 @@ namespace SomethingWaits.Tests.PlayMode
         public bool Silent; // Epic no contesta
         public int Created, Left;
         public string Code { get; private set; }
+        public FakeVoice Line = new();
+        public IVoiceLine Voice => Line;
+        public string VoiceIdOf(NetworkManager network, ulong clientId) => Code != null ? "voz-" + clientId : null;
 
         public void SignIn(Action<RoomError> done) { if (!Silent) done(RoomError.None); }
         public void Create(Action<RoomError> done)

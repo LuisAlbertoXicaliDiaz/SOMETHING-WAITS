@@ -1,3 +1,4 @@
+using SomethingWaits.World;
 using UnityEngine;
 
 namespace SomethingWaits.Creatures.Core
@@ -18,7 +19,7 @@ namespace SomethingWaits.Creatures.Core
             if (Time.time >= nextCheck)
             {
                 nextCheck = Time.time + 0.2f;
-                if (ear == null || !ear.isActiveAndEnabled) ear = Object.FindAnyObjectByType<AudioListener>();
+                ear = Ears.Current(ear);
                 if (ear != null)
                 {
                     Vector3 to = ear.transform.position;

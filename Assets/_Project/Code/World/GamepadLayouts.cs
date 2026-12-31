@@ -26,7 +26,7 @@ namespace SomethingWaits.World
             ["Move"] = "leftStick", ["Look"] = "rightStick", ["SprintToggle"] = "leftStickPress",
             ["Interact"] = "buttonSouth", ["Crouch"] = "buttonEast", ["Battery"] = "buttonWest", ["Flashlight"] = "buttonNorth",
             ["UseSelected"] = "rightTrigger", ["Aim"] = "leftTrigger", ["Previous"] = "leftShoulder", ["Next"] = "rightShoulder",
-            ["SpectatorPrevious"] = "leftShoulder", ["SpectatorNext"] = "rightShoulder", ["Drop"] = "dpad/down", ["Ability"] = "dpad/up", ["AbilityInfo"] = "dpad/right", ["Pause"] = "start",
+            ["SpectatorPrevious"] = "leftShoulder", ["SpectatorNext"] = "rightShoulder", ["Drop"] = "dpad/down", ["Ability"] = "dpad/up", ["AbilityInfo"] = "dpad/right", ["Talk"] = "dpad/left", ["Pause"] = "start",
         };
 
         public static readonly Layout[] All =
@@ -94,6 +94,7 @@ namespace SomethingWaits.World
             "dpad/down" => "↓",
             "dpad/up" => "↑",
             "dpad/right" => "→",
+            "dpad/left" => "←",
             "start" => playStation ? "Options" : "Menu",
             _ => control,
         };

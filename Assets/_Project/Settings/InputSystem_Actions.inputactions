@@ -141,6 +141,15 @@
           "initialStateCheck": false
         },
         {
+          "name": "Talk",
+          "type": "Button",
+          "id": "5d1f0c1e-3b0b-4f5a-9b57-6c1d3b8f2a71",
+          "expectedControlType": "Button",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": false
+        },
+        {
           "name": "Pause",
           "type": "Button",
           "id": "2e20cab7-2dd0-4d16-add8-f60ec0437998",
@@ -570,6 +579,28 @@
           "processors": "",
           "groups": "",
           "action": "AbilityInfo",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "8f3c1b52-0a4e-4b0f-8a3e-90c1a7d5e6b2",
+          "path": "<Keyboard>/v",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Talk",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "c27a9e04-71f8-4d2c-9c0b-1e6f42b7d8a3",
+          "path": "<Gamepad>/dpad/left",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Talk",
           "isComposite": false,
           "isPartOfComposite": false
         },

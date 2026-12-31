@@ -1,5 +1,6 @@
 using SomethingWaits.Players;
 using SomethingWaits.Roles;
+using SomethingWaits.Voice;
 using SomethingWaits.World;
 using UnityEngine;
 
@@ -169,6 +170,7 @@ namespace SomethingWaits.UI
             }
             HudSkin.MenuGrid(0, PlayerAppearance.Count, Layout.Columns);
             HudSkin.BeginMenu(code != null ? Items + 1 : Items);
+            VoiceChat.Typing = typing || spelling;
             bool still = AccessibilityPreferences.ReduceCameraMotion;
             bool amReady = mine != null && mine.Ready, blockedTile = false;
             // Listo: las fotos son una sola, la mía. Las demás ocupan su mismo sitio para el foco, así que el marco no se va a otra.
@@ -213,6 +215,7 @@ namespace SomethingWaits.UI
                 jobs[i] ??= PlayerAppearance.NameOf(look);
                 CaseFile.Write(new Rect(x, y, wide, row), names[i], 18f, free ? CaseFile.Ink : CaseFile.InkSoft, k, TextAnchor.MiddleCenter, HudSkin.Weight.Display);
                 CaseFile.Write(new Rect(x, y + row, wide, at.JobHeight), jobs[i], 13.5f, CaseFile.InkSoft, k, TextAnchor.UpperCenter, HudSkin.Weight.Medium);
+                if ((here || !free) && owner != null) VoiceHud.Beside(new Rect(x, at.OwnerAt(i).y, wide, at.OwnerAt(i).height), here ? myTag : PlayerName(owner), owner, k);
                 if (here || !free)
                     CaseFile.Write(new Rect(x, at.OwnerAt(i).y, wide, at.OwnerAt(i).height), here ? myTag : PlayerName(owner), 18f, CaseFile.InkBlue, k, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold);
 
@@ -229,6 +232,8 @@ namespace SomethingWaits.UI
                 HudSkin.Label(17f, new Color(HudSkin.Text.r, HudSkin.Text.g, HudSkin.Text.b, 0.82f * k), TextAnchor.UpperLeft, HudSkin.Weight.Regular, wrap: true));
             if (ready != statusReady || total != statusTotal) statusText = StatusFor(statusReady = ready, statusTotal = total);
             HudSkin.Shadowed(at.Status, blockedTile ? "Suelta tu ficha para cambiar." : statusText, HudSkin.Label(17f, new Color(HudSkin.Accent.r, HudSkin.Accent.g, HudSkin.Accent.b, k), TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
+
+            VoiceHud.LobbyHint(at.Status, k);
 
             var command = Command.None;
             string main = isHost ? othersReady ? MatchMaps.InForest ? "Entrar en el bosque" : "Bajar al laboratorio" : MatchMaps.InForest ? "Entrar sin esperar" : "Bajar sin esperar" : amReady ? "Todavía no" : "Estoy listo";

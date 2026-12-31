@@ -8,9 +8,9 @@ namespace SomethingWaits.World
     /// </summary>
     public static class AudioMix
     {
-        private const string Key = "sw.music", AmbienceKey = "sw.ambience", EffectsKey = "sw.effects", ScaresKey = "sw.scares", BackgroundKey = "sw.background";
+        private const string Key = "sw.music", AmbienceKey = "sw.ambience", EffectsKey = "sw.effects", ScaresKey = "sw.scares", BackgroundKey = "sw.background", VoiceKey = "sw.voice";
         public const float DefaultMusic = 0.8f;
-        private static float? music, ambience, effects, scares;
+        private static float? music, ambience, effects, scares, voice;
         private static bool? background;
         private static float master = 1f, duck = 1f, focus = 1f;
 
@@ -34,6 +34,19 @@ namespace SomethingWaits.World
         /// <summary>Golpe y grito de la captura.</summary>
         public static float Scares { get => scares ??= Saved(ScaresKey); set => Save(ref scares, ScaresKey, value, Scares); }
 
+        /// <summary>Las voces del equipo. Puede pasar de 1: hay micrófonos muy flojos.</summary>
+        public static float Voice
+        {
+            get => voice ??= Mathf.Clamp(PlayerPrefs.GetFloat(VoiceKey, 1f), 0f, MostVoice);
+            set
+            {
+                if (Mathf.Approximately(value, Voice)) return;
+                voice = Mathf.Clamp(value, 0f, MostVoice);
+                PlayerPrefs.SetFloat(VoiceKey, voice.Value);
+            }
+        }
+        public const float MostVoice = 2f;
+
         /// <summary>Falso: el juego calla mientras su ventana no está delante.</summary>
         public static bool PlayInBackground
         {
@@ -51,6 +64,9 @@ namespace SomethingWaits.World
         public static float AmbienceGain => Ambience * master * duck * focus;
         /// <summary>Sin <see cref="Duck"/>: el grito es lo único que no se aparta.</summary>
         public static float ScareGain => Scares * master * focus;
+
+        /// <summary>Independiente de los efectos: bajar los pasos no baja a los compañeros. Sin <see cref="Voice"/>, que se aplica antes del tope del altavoz.</summary>
+        public static float VoiceGain => master * duck * focus;
 
         private static float Saved(string key) => Mathf.Clamp01(PlayerPrefs.GetFloat(key, 1f));
 
@@ -98,7 +114,7 @@ namespace SomethingWaits.World
         private static void Reset()
         {
             duck = focus = 1f;
-            music = ambience = effects = scares = null;
+            music = ambience = effects = scares = voice = null;
             background = null;
             Application.focusChanged -= OnFocus;
             Application.focusChanged += OnFocus;

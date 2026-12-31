@@ -18,6 +18,9 @@ namespace SomethingWaits.World
         [SerializeField] private Vector2 silenceEverySeconds = new Vector2(70f, 130f);
         [SerializeField] private Vector2 silenceSeconds = new Vector2(8f, 15f);
 
+        /// <summary>Sube las capas de partida (usuario, 2026-12-30: «el volumen es bajo y la tensión no se siente»). El golpe de aviso ya sonaba fuerte.</summary>
+        private const float Louder = 1.5f;
+
         private static readonly double[] Notes = { 82.4, 87.3, 116.5, 123.5, 164.8 };
         private static AudioClip drone, strings, pulse, swell, menuTheme;
         private static AudioClip[] notes;
@@ -109,11 +112,13 @@ namespace SomethingWaits.World
             }
             bool silent = calm && Time.time < silentUntil;
 
-            Fade(droneSource, silent ? 0f : droneVolume * Mathf.Lerp(0.75f, 1.15f, threat) * mix, dt * 0.12f);
-            Fade(stringsSource, stringsVolume * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.10f, 0.60f, threat)) * mix, dt * 0.16f);
-            Fade(pulseSource, pulseVolume * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.85f, threat)) * mix, dt * 0.5f);
+            // Sala, cinemáticas y final: como estaba, para no tapar las voces.
+            float more = TeamLobby.IsOpen || IntroSequence.IsPlaying || EscapeSequence.IsPlaying ? 1f : Louder;
+            Fade(droneSource, silent ? 0f : droneVolume * more * Mathf.Lerp(0.75f, 1.15f, threat) * mix, dt * 0.12f);
+            Fade(stringsSource, stringsVolume * more * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.10f, 0.60f, threat)) * mix, dt * 0.16f);
+            Fade(pulseSource, pulseVolume * more * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.85f, threat)) * mix, dt * 0.5f);
 
-            Fade(dreadSource, dreadVolume * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.75f, threat)) * mix, dt * 0.25f);
+            Fade(dreadSource, dreadVolume * more * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.75f, threat)) * mix, dt * 0.25f);
 
             if (threat > 0.5f && !alarmed)
             {
@@ -128,7 +133,7 @@ namespace SomethingWaits.World
             if (!silent && threat < 0.4f && notes != null && notes.Length > 0)
             {
                 var note = notes[Random.Range(0, notes.Length)];
-                if (note != null) accents.PlayOneShot(note, noteVolume * Random.Range(0.5f, 1f) * mix);
+                if (note != null) accents.PlayOneShot(note, noteVolume * more * Random.Range(0.5f, 1f) * mix);
             }
         }
 

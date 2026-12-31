@@ -7,7 +7,7 @@ namespace SomethingWaits.UI
     /// <summary>Un dibujo por paso de la misión y el corazón de la vida, con el trazo de <see cref="AbilityIcons"/>.</summary>
     internal static class ObjectiveIcons
     {
-        private static readonly Texture2D[] cache = new Texture2D[12];
+        private static readonly Texture2D[] cache = new Texture2D[13];
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetCache() => System.Array.Clear(cache, 0, cache.Length);
@@ -29,6 +29,8 @@ namespace SomethingWaits.UI
         public static Texture2D Generator => cache[4] ??= Make("generador", Bolt);
         public static Texture2D People => cache[7] ??= Make("equipo", Team);
         public static Texture2D Heart => cache[9] ??= Make("corazon", HeartShape);
+
+        public static Texture2D Lungs => cache[12] ??= Make("pulmones", LungsShape);
 
         public static Texture2D Lock => cache[10] ??= Make("candado", p => Padlock(p, open: false));
         public static Texture2D LockOpen => cache[11] ??= Make("candado_abierto", p => Padlock(p, open: true));
@@ -128,6 +130,23 @@ namespace SomethingWaits.UI
             ProceduralUiIcons.Disc(p, V(104, 76), 10f);
             Arc(p, V(24, 34), 20f, 70f, 180f, 5f);
             Arc(p, V(104, 34), 20f, 0f, 110f, 5f);
+        }
+
+        /// <summary>Dos lóbulos llenos, más anchos abajo, y la tráquea entre ellos.</summary>
+        private static void LungsShape(Color[] p)
+        {
+            Line(p, V(64, 120), V(64, 84), 5f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Line(p, V(64, 86), V(64 + side * 14, 72), 4.5f);
+                for (int i = 0; i <= 44; i++)
+                {
+                    float t = i / 44f, y = Mathf.Lerp(16f, 98f, t);
+                    float outer = 24f + 30f * Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Lerp(0.40f, 1f, t)), 0.62f); // el costado, redondo
+                    float inner = 14f + 7f * Mathf.Pow(1f - t, 3f) + 8f * Mathf.Clamp01((t - 0.72f) / 0.28f);
+                    Line(p, V(64 + side * inner, y + 5f * (1f - t)), V(64 + side * Mathf.Max(inner + 1f, outer - 5f), y - 5f * (1f - t)), 4f);
+                }
+            }
         }
 
         private static void HeartShape(Color[] p)

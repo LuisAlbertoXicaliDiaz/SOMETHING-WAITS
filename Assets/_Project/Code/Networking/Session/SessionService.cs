@@ -124,6 +124,9 @@ namespace SomethingWaits.Net
             Phase = phase;
         }
 
+        /// <summary>Solo host: identidad de voz de un jugador; null sin sala o sin voz.</summary>
+        public string VoiceIdOf(ulong clientId) => network.IsServer ? rooms.VoiceIdOf(network, clientId) : null; // a las salas, no a Rooms: el anfitrión aparece antes de que la suya conste abierta
+
         public bool TryGetSlot(ulong clientId, out int slot) => slots.TryGetSlot(clientId, out slot);
 
         /// <summary>Conexión directa, sin sala: jugar solo, pruebas y jugadores virtuales.</summary>

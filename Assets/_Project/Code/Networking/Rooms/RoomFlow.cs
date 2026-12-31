@@ -22,6 +22,8 @@ namespace SomethingWaits.Net
         public RoomState State { get; private set; }
         public RoomError Error { get; private set; }
         public string Code => State == RoomState.Open || State == RoomState.Entering ? rooms.Code : null;
+        /// <summary>La voz de la sala abierta, o null.</summary>
+        public IVoiceLine Voice => Code != null ? rooms.Voice : null;
         public bool IsBusy => State == RoomState.Creating || State == RoomState.Searching || State == RoomState.Entering;
 
         public RoomFlow(IRooms rooms, Func<bool, bool> start, Func<double> clock)

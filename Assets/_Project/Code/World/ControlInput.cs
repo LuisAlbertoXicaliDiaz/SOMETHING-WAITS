@@ -48,6 +48,23 @@ namespace SomethingWaits.World
             var action = Action(name);
             return action != null && IsGameplayActionAllowed(action) ? action.ReadValue<float>() : 0f;
         }
+        /// <summary>
+        /// Mantener para hablar. Vale también con menús abiertos, pero ahí la cruceta mueve el foco: con el mando se habla con Y o △, que en los menús no hacen nada más.
+        /// </summary>
+        public static bool TalkHeld(bool inMenu)
+        {
+            var action = Action("Talk");
+            if (action != null)
+            {
+                var controls = action.controls;
+                for (int i = 0; i < controls.Count; i++)
+                    if (!(inMenu && controls[i].device is Gamepad) && controls[i] is UnityEngine.InputSystem.Controls.ButtonControl { isPressed: true }) return true;
+            }
+            if (!inMenu) return false;
+            var pads = Gamepad.all;
+            for (int i = 0; i < pads.Count; i++) if (pads[i].buttonNorth.isPressed) return true;
+            return false;
+        }
         public static DeviceKind LastDevice => lastDevice;
         public static int LastDeviceId => lastDeviceId;
         public static bool IsGamepad => lastDevice != DeviceKind.KeyboardMouse;

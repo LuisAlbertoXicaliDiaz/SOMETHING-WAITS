@@ -208,3 +208,7 @@ La primera versión, sintética, se descartó: al usuario le sonaba a eructos (t
 |---|---|
 | `menu_mover_1–3` (pasar de opción), `menu_valor` (cambiar un ajuste) | [Typewriter #2 (id 2835)](https://bigsoundbank.com/typewriter-2-s2835.html) |
 | `menu_elegir`, `menu_volver` | [Electric switch (id 0026)](https://bigsoundbank.com/electric-switch-s0026.html) |
+
+## Inquietud del fondo (2026-12-30)
+
+`inquietud_fondo` (bucle de 32 s) e `inquietud_cerca_1–6` salen solo de grabaciones **CC0** que ya estaban en el juego, estiradas y con eco: `lata_1–4` y `ascensor_puertas`, `ascensor_sube` (orígenes arriba). Se crean con `Tools/audio/make_unease_sounds.py`. Van con el volumen de Ambiente.

@@ -188,6 +188,15 @@ namespace SomethingWaits.UI
             Path(p, 5.5f, V(28, 112), V(37, 91), V(60, 98));
         });
 
+        /// <summary>Micrófono: la voz del equipo.</summary>
+        public static Texture2D Microphone => Make(21, "microfono", p =>
+        {
+            Line(p, V(48, 92), V(48, 66), 5.5f); Line(p, V(80, 92), V(80, 66), 5.5f);
+            Arc(p, 64, 92, 16, 18, 0, 180, 5.5f); Arc(p, 64, 66, 16, 18, 180, 360, 5.5f);
+            Arc(p, 64, 66, 34, 36, 180, 360, 5.5f);
+            Line(p, V(64, 30), V(64, 14), 5.5f); Line(p, V(42, 12), V(86, 12), 5.5f);
+        });
+
         public static Texture2D Cube => Make(20, "programas", p =>
         {
             Path(p, 5f, V(64, 114), V(108, 90), V(108, 40), V(64, 14), V(20, 40), V(20, 90), V(64, 114));

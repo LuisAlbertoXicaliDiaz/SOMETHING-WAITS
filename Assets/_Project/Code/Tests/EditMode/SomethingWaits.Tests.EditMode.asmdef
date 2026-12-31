@@ -12,6 +12,7 @@
         "SomethingWaits.Roles",
         "SomethingWaits.Missions",
         "SomethingWaits.UI",
+        "SomethingWaits.Voice",
         "Unity.Netcode.Runtime",
         "Unity.InputSystem",
         "Unity.InputSystem.TestFramework",

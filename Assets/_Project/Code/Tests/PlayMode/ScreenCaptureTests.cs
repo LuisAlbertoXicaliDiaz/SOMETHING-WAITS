@@ -108,6 +108,31 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.AreEqual(fog, RenderSettings.fogDensity, 1e-4f, "El aire del mapa vuelve a su sitio");
         }
 
+        /// <summary>El aliento a medias, bajo y agotado (usuario, 2026-12-30: la barra era solo una línea). Necesita el editor con ventana.</summary>
+        [UnityTest]
+        public IEnumerator CaptureTheBreath()
+        {
+            if (Application.isBatchMode) Assert.Ignore("Necesita el editor con ventana.");
+            Directory.CreateDirectory("BuildLogs/Captures");
+            SetGameView1080p();
+            yield return WaitGrounded();
+            var input = player.GetComponent<PlayerInputReader>();
+            var place = player.transform.position;
+            foreach (var (share, name) in new[] { (0.62f, "medio"), (0.15f, "bajo"), (0f, "agotado") })
+            {
+                input.Simulated = new PlayerInputFrame { Move = Vector2.up, SprintHeld = true };
+                for (float limit = Time.time + 15f; Time.time < limit && (share > 0f ? motor.Stamina01 > share : !motor.IsExhausted);)
+                {
+                    if ((player.transform.position - place).magnitude > 4f) yield return TeleportLocal(place);
+                    yield return null;
+                }
+                input.Simulated = new PlayerInputFrame();
+                yield return new WaitForSeconds(0.25f);
+                yield return Shot("aliento_" + name);
+            }
+            input.Simulated = null;
+        }
+
         /// <summary>
         /// Capturas de revisión a 1920x1080 del menú principal y del HUD (objetos, estamina, batería baja, escondite y mando).
         /// Necesita el editor con ventana (sin -batchmode).

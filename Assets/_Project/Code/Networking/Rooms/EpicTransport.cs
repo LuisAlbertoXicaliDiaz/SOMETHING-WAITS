@@ -32,6 +32,8 @@ namespace SomethingWaits.Net
         private ulong nextId, onRequest, onOpen, onClosed;
 
         public override ulong ServerClientId => 0;
+        /// <summary>Quién está al otro lado de una conexión, o null.</summary>
+        public ProductUserId UserOf(ulong transportId) => byId.TryGetValue(transportId, out var peer) ? peer.User : null;
         public override void Initialize(NetworkManager networkManager = null) { }
         public override ulong GetCurrentRtt(ulong clientId) => 0; // Epic no lo da
 

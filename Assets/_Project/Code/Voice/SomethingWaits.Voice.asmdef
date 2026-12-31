@@ -1,0 +1,21 @@
+{
+    "name": "SomethingWaits.Voice",
+    "rootNamespace": "SomethingWaits.Voice",
+    "references": [
+        "SomethingWaits.Core",
+        "SomethingWaits.Net",
+        "SomethingWaits.World",
+        "SomethingWaits.Players",
+        "SomethingWaits.Missions",
+        "Unity.Netcode.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

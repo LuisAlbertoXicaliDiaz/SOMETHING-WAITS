@@ -119,7 +119,7 @@ namespace SomethingWaits.World
                 scream.maxDistance = 26f;
                 scream.dopplerLevel = 0f;
             }
-            var listener = FindAnyObjectByType<AudioListener>();
+            var listener = Ears.Current();
             bool near = listener != null && (listener.transform.position - audioSource.transform.position).magnitude < NearDistance;
             scream.spatialBlend = near ? 0.35f : 1f;
             scream.volume = AudioMix.ScareGain;

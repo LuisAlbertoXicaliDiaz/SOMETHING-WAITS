@@ -17,7 +17,7 @@
 ## 2. Canales de comunicación
 | Canal | Estado |
 |---|---|
-| Voz por proximidad | **Aprobado**. Inaudible para las criaturas |
+| Voz por proximidad | **Hecho** con la voz de Epic (reglas en [ADR-0006](../decisions/ADR-0006-chat-de-voz-proximidad.md)); falta probarlo. Inaudible para las criaturas |
 | Dispositivos (radios u otros) que amplían o estabilizan la comunicación | Aprobado como posibilidad; diseño pendiente |
 | Pings de interfaz | Previsto; no perceptibles por las criaturas |
 | Frases rápidas predefinidas | **Aprobado**. Diseño técnico y restricciones pendientes |
@@ -36,6 +36,5 @@ Ejemplos aprobados: «Ven aquí», «Necesito ayuda», «Encontré algo», «No 
 ## 4. Preguntas abiertas (sin decidir)
 - Diseño técnico y restricciones de las **frases rápidas**, incluido si son perceptibles por las criaturas (C-07).
 - **Chat de texto libre**: ¿se incluye?
-- Proveedor técnico de voz (ADR-0006).
 - Herramientas de comunicación del **Comunicador** (D-11).
 - Comportamiento de la voz a través de dispositivos cuando hay criaturas cerca (¿interferencia por proximidad?) — solo como idea a evaluar, sin voces falsas.

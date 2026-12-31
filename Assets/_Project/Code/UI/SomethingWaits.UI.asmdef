@@ -10,6 +10,7 @@
         "SomethingWaits.Missions",
         "SomethingWaits.Roles",
         "SomethingWaits.Director",
+        "SomethingWaits.Voice",
         "Unity.InputSystem",
         "Unity.Netcode.Runtime",
         "Unity.RenderPipelines.Core.Runtime",

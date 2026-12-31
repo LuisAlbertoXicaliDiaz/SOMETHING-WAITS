@@ -12,6 +12,7 @@
         "SomethingWaits.Roles",
         "SomethingWaits.Missions",
         "SomethingWaits.UI",
+        "SomethingWaits.Voice",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime",
         "SomethingWaits.DebugTools",

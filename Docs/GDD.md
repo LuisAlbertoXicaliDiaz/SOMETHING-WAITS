@@ -99,4 +99,3 @@ Ver [`SCOPE.md`](SCOPE.md).
 - **Investigador** (D-17): evidencias definitivas, condiciones de aparición y herramientas.
 - **Frases rápidas** (C-07): diseño técnico y restricciones.
 - **Reconexión** (T-21): detalles técnicos de recuperación.
-- Proveedor técnico del chat de voz (T-18).

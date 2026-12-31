@@ -111,6 +111,32 @@ Con dos personas o más:
 2. Reanimar a un compañero: quien reanima ve cuánto falta, el caído ve quién lo ayuda, y los segundos cuadran en los dos. Repetir con la Médica y con la jeringa. Apartarse a medias.
 3. Uno encuentra la celda y el otro está lejos: a los dos les cambia la misión.
 
+## 2h. Chat de voz — pruebas manuales pendientes
+
+Automático: `VoiceTests` y `VoiceKeyTests` (EditMode); `VoiceChatTests` (PlayMode, con una voz fingida). **Ninguna prueba pasa por los servidores de Epic ni usa un micrófono.**
+
+Antes: en el portal de Epic, política «Jugadores», Voice con `createLobbyConference` activo. El mismo `.exe` nuevo en los dos equipos y auriculares en ambos. No valen dos copias en un PC.
+
+Con dos equipos:
+1. Crear sala y entrar con el código. En la sala, mantener V: el otro oye y ve el micrófono junto al nombre. Escribir una «v» en el nombre no debe abrir el micrófono.
+2. En partida, alejarse andando mientras el otro habla: baja a cada paso y a los 20 m ya no se oye. Girar la cabeza: la voz cambia de lado.
+   - Con el otro hablando y «Voces» al 200 %, se siguen oyendo la cinemática, la consola y el ascensor.
+   - Alguien habla a un metro o más del micrófono: no se le oye en «Normal». Susurrar junto al micrófono sí debe oírse; si no, el filtro corta demasiado.
+3. Hablar con una pared en medio y con una puerta cerrada; abrirla mientras se habla.
+4. Opciones → Sonido: volumen de voces, otro micrófono, micrófono abierto y silenciar al otro. Repetir con el mando (← de la cruceta en partida, Y o △ en menús). En la caja fuerte, ← mueve el selector sin abrir el micrófono.
+5. Derribado: se le oye. Muerto: el vivo no le oye y él sí oye al vivo que observa.
+6. Quitar el micrófono hablando y volver a ponerlo. Entrar sin micrófono, y con el permiso de micrófono de Windows quitado: se juega y se oye igual.
+7. Silenciar al otro, esperar un minuto y quitarle el silencio: la fila sigue en Opciones y se le vuelve a oír. Repetir desde el otro equipo.
+8. Cortar internet unos segundos al invitado: la voz vuelve sola en menos de medio minuto. Salir y entrar en otra sala: la voz vuelve.
+9. En el i3: FPS con los dos hablando y sin hablar.
+10. Con una criatura cerca, hablar quieto: no debe reaccionar.
+
+Con tres: dos muertos hablan entre sí y el vivo no los oye.
+
+**Abierto (2026-12-30):** el usuario oyó la voz igual de lejos que de cerca. Con una voz fingida no se reproduce en ninguno de los dos mapas (`VoiceInLabTests`, `VoiceInForestTests`). También vio que, al pasar de micrófono abierto a tecla, dejaban de oírse los dos. Con dos conexiones reales de Epic en un PC (tono generado), el juego recibe bien en ambos casos: a 30 m no sale nada y vuelve tras cambiar de modo o de micrófono. Quedan por comprobar los micrófonos y la partida vista desde el invitado: mirar **Opciones → Sonido → «Tu micrófono» y «Oyes a…»** en los dos equipos, separados o con auriculares (en la misma habitación, el cancelador de eco puede callar a ambos). **Causa de la distancia, encontrada (2026-12-30) con dos ejecutables:** el invitado medía desde el oído apagado del otro jugador (0 m siempre) o desde la cámara general (unos 44 m, silencio); arreglado con `Ears`, y medido a 2, 12 y 30 m en los dos lados. **Causa del parpadeo y del corte:** en partida, el menú seguía en «Crear partida» o «Unirse»; volver con Esc desde la pausa hacía su apagón y cancelaba la sala de Epic, con la voz, mientras la partida seguía. Arreglado en `ConnectionMenu` y cubierto por `GoingBackFromThePauseMenuDoesNotCloseTheRoom`. Falta confirmarlo entre PC y laptop. El registro apunta ya la distancia y el volumen cada 3 s mientras llega voz.
+
+Si algo suena robótico, a trozos o no suena, buscar `[Voz]` en `Player.log`: dice si se conectó y en qué formato llega el sonido.
+
 ## 3. Reglas a verificar en fases posteriores (no exhaustivo)
 - Solo se entra a la partida desde el lobby (ADR-0005).
 - Un jugador desconectado puede volver en 60 s y recupera personaje, rol e inventario si el host sigue activo; pasado ese tiempo, no (T-21).

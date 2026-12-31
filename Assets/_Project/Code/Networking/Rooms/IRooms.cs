@@ -20,5 +20,9 @@ namespace SomethingWaits.Net
         void Leave();
         /// <summary>Pone el transporte de la sala en la red. Se llama justo antes de arrancar como anfitrión o como invitado.</summary>
         bool Connect(Unity.Netcode.NetworkManager network, bool host);
+        /// <summary>La voz de la sala, o null si estas salas no tienen.</summary>
+        IVoiceLine Voice => null;
+        /// <summary>Solo host: con qué nombre conoce la voz a ese jugador, o null.</summary>
+        string VoiceIdOf(Unity.Netcode.NetworkManager network, ulong clientId) => null;
     }
 }

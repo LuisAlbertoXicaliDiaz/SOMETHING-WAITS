@@ -17,6 +17,8 @@ namespace SomethingWaits.Net
         public string Code { get; private set; }
         private bool owner, renewed;
         private ProductUserId host;
+        private readonly EpicVoice voice = new EpicVoice();
+        public IVoiceLine Voice => voice;
 
         private static EOSManager.EOSSingleton Eos => EOSManager.Instance;
         private static ProductUserId Me => Eos.GetProductUserId();
@@ -78,22 +80,32 @@ namespace SomethingWaits.Net
             connect.DeleteDeviceId(ref delete, null, (ref DeleteDeviceIdCallbackInfo info) => Create());
         }
 
-        public void Create(Action<RoomError> done) => Create(done, 3);
+        public EpicRooms() => voice.RoomLost = ReturnForVoice;
 
-        private void Create(Action<RoomError> done, int tries)
+        public void Create(Action<RoomError> done) => Create(done, 3, true);
+
+        private void Create(Action<RoomError> done, int tries, bool withVoice)
         {
             string code = RoomCode.New();
             var options = new CreateLobbyOptions
             {
                 LocalUserId = Me, MaxLobbyMembers = ConnectionRules.MaxPlayers, PermissionLevel = LobbyPermissionLevel.Publicadvertised, BucketId = Bucket,
-                LobbyId = Prefix + code, EnableJoinById = true, DisableHostMigration = true, AllowInvites = false, PresenceEnabled = false, EnableRTCRoom = false
+                LobbyId = Prefix + code, EnableJoinById = true, DisableHostMigration = true, AllowInvites = false, PresenceEnabled = false,
+                EnableRTCRoom = withVoice, LocalRTCOptions = withVoice ? EpicVoice.Options : (LocalRTCOptions?)null, RTCRoomJoinActionType = LobbyRTCRoomJoinActionType.ManualJoin
             };
             Lobbies.CreateLobby(ref options, null, (ref CreateLobbyCallbackInfo info) =>
             {
-                if (info.ResultCode == Result.LobbyLobbyAlreadyExists && tries > 1) { Create(done, tries - 1); return; }
+                if (info.ResultCode == Result.LobbyLobbyAlreadyExists && tries > 1) { Create(done, tries - 1, withVoice); return; }
+                if (withVoice && info.ResultCode != Result.Success && info.ResultCode != Result.LobbyLobbyAlreadyExists && info.ResultCode != Result.NoConnection && info.ResultCode != Result.TimedOut)
+                {
+                    Debug.LogWarning($"[Voz] Epic no deja crear la sala con voz ({info.ResultCode}): se intenta sin ella. ¿Está activo el permiso «createLobbyConference» en el portal?");
+                    Create(done, tries, false);
+                    return;
+                }
                 if (info.ResultCode != Result.Success) { done(Say(info.ResultCode)); return; }
                 Code = code;
                 owner = true;
+                OpenVoice();
                 done(RoomError.None);
             });
         }
@@ -116,7 +128,7 @@ namespace SomethingWaits.Net
 
                 var ask = new LobbyDetailsGetLobbyOwnerOptions();
                 var roomOwner = room.GetLobbyOwner(ref ask);
-                var join = new JoinLobbyOptions { LobbyDetailsHandle = room, LocalUserId = Me, PresenceEnabled = false };
+                var join = new JoinLobbyOptions { LobbyDetailsHandle = room, LocalUserId = Me, PresenceEnabled = false, LocalRTCOptions = EpicVoice.Options, RTCRoomJoinActionType = LobbyRTCRoomJoinActionType.ManualJoin };
                 Lobbies.JoinLobby(ref join, null, (ref JoinLobbyCallbackInfo joined) =>
                 {
                     room.Release();
@@ -124,9 +136,50 @@ namespace SomethingWaits.Net
                     Code = code;
                     owner = false;
                     host = roomOwner;
+                    OpenVoice();
                     done(RoomError.None);
                 });
             });
+        }
+
+        /// <summary>La voz nunca estropea la sala: si falla, se juega sin ella.</summary>
+        private void OpenVoice()
+        {
+            try { voice.Open(Prefix + Code, Me); }
+            catch (Exception e) { Debug.LogException(e); voice.Close(true); }
+        }
+
+        /// <summary>
+        /// Un corte de internet puede sacar a un invitado de la sala de Epic sin cortarle la partida, que va por otra conexión: vuelve a la sala solo por la voz.
+        /// El anfitrión no puede: al salir él, Epic cierra la sala.
+        /// </summary>
+        private void ReturnForVoice()
+        {
+            string code = Code;
+            if (code == null) return;
+            if (owner) { voice.StillLost(); return; }
+            var options = new JoinLobbyByIdOptions { LobbyId = Prefix + code, LocalUserId = Me, PresenceEnabled = false, LocalRTCOptions = EpicVoice.Options, RTCRoomJoinActionType = LobbyRTCRoomJoinActionType.ManualJoin };
+            Lobbies.JoinLobbyById(ref options, null, (ref JoinLobbyByIdCallbackInfo info) =>
+            {
+                if (code != Code)
+                {
+                    // Se salió mientras Epic contestaba: que no quede dentro de una sala que ya no usa.
+                    if (info.ResultCode != Result.Success) return;
+                    var leave = new LeaveLobbyOptions { LocalUserId = Me, LobbyId = Prefix + code };
+                    Lobbies.LeaveLobby(ref leave, null, (ref LeaveLobbyCallbackInfo left) => { });
+                    return;
+                }
+                Debug.Log($"[Voz] De vuelta en la sala: {info.ResultCode}");
+                if (info.ResultCode == Result.Success) OpenVoice();
+                else voice.StillLost();
+            });
+        }
+
+        public string VoiceIdOf(NetworkManager network, ulong clientId)
+        {
+            if (Code == null || !(network.NetworkConfig.NetworkTransport is EpicTransport wire)) return null;
+            if (clientId == NetworkManager.ServerClientId) return Me?.ToString();
+            return network.ConnectedClients.ContainsKey(clientId) ? wire.UserOf(network.GetTransportIdFromClientId(clientId))?.ToString() : null;
         }
 
         public void Leave()
@@ -134,7 +187,9 @@ namespace SomethingWaits.Net
             if (Code == null) return;
             string id = Prefix + Code;
             Code = null;
-            if (!Started) return; // al cerrar el juego, Epic ya se ha ido
+            bool alive = Started;
+            voice.Close(alive);
+            if (!alive) return; // al cerrar el juego, Epic ya se ha ido
             if (owner)
             {
                 var options = new DestroyLobbyOptions { LocalUserId = Me, LobbyId = id };

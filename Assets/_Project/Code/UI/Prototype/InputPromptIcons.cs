@@ -78,6 +78,8 @@ namespace SomethingWaits.UI
                     return device == ControlInput.DeviceKind.KeyboardMouse
                         ? "mouse_scroll_vertical_outline"
                         : FromGamepadButton(ControlInput.ButtonFor("Next", device), device);
+                case "TalkMenu": // en los menús la cruceta mueve el foco
+                    return device == ControlInput.DeviceKind.KeyboardMouse ? FromKeyboardPrompt(ControlInput.PromptFor("Talk", device)) : FromGamepadButton(GamepadLayouts.LabelFor("buttonNorth", device == ControlInput.DeviceKind.PlayStation), device);
                 case "Select1": return "keyboard_1_outline";
                 case "Select2": return "keyboard_2_outline";
                 case "Select3": return "keyboard_3_outline";
@@ -109,6 +111,7 @@ namespace SomethingWaits.UI
                     "↓" => "playstation_dpad_down_outline",
                     "↑" => "playstation_dpad_up_outline",
                     "→" => "playstation_dpad_right_outline",
+                    "←" => "playstation_dpad_left_outline",
                     "Options" => "playstation5_button_options_outline",
                     _ => null,
                 };
@@ -129,6 +132,7 @@ namespace SomethingWaits.UI
                 "↓" => "xbox_dpad_down_outline",
                 "↑" => "xbox_dpad_up_outline",
                 "→" => "xbox_dpad_right_outline",
+                "←" => "xbox_dpad_left_outline",
                 "Menu" => "xbox_button_menu_outline",
                 _ => null,
             };

@@ -30,6 +30,11 @@ namespace SomethingWaits.Players
         private readonly NetworkVariable<FixedString32Bytes> displayName = new NetworkVariable<FixedString32Bytes>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        /// <summary>Quién es en la voz de la sala. Lo pone el host con lo que dice la conexión: nadie puede hacerse pasar por otro.</summary>
+        private readonly NetworkVariable<FixedString64Bytes> voiceId = new NetworkVariable<FixedString64Bytes>(
+            default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private string voiceText = string.Empty;
+
         private MaterialPropertyBlock block;
         private const string PrefKey = "player_name";
         /// <summary>Letras que caben en la ficha.</summary>
@@ -62,6 +67,8 @@ namespace SomethingWaits.Players
         /// <summary>1..6, o 0 si aún no está asignado.</summary>
         public int PlayerNumber => playerNumber.Value;
         public string DisplayName => displayName.Value.ToString();
+        /// <summary>Vacío si no hay voz.</summary>
+        public string VoiceId => voiceText;
 
         public override void OnNetworkSpawn()
         {
@@ -71,7 +78,10 @@ namespace SomethingWaits.Players
                 int slot = session != null && session.TryGetSlot(OwnerClientId, out int s) ? s : (int)OwnerClientId;
                 playerNumber.Value = slot + 1;
                 displayName.Value = new FixedString32Bytes(DefaultName);
+                if (session != null) ServerSetVoice(session.VoiceIdOf(OwnerClientId));
             }
+            voiceId.OnValueChanged += OnVoiceChanged;
+            voiceText = voiceId.Value.ToString();
             if (IsOwner && ChosenName.Length > 0) RequestNameRpc(ChosenName);
 
             playerNumber.OnValueChanged += OnNumberChanged;
@@ -81,7 +91,16 @@ namespace SomethingWaits.Players
         public override void OnNetworkDespawn()
         {
             playerNumber.OnValueChanged -= OnNumberChanged;
+            voiceId.OnValueChanged -= OnVoiceChanged;
         }
+
+        /// <summary>Solo host. Público para pruebas.</summary>
+        public void ServerSetVoice(string id)
+        {
+            if (IsServer) voiceId.Value = new FixedString64Bytes(id ?? string.Empty);
+        }
+
+        private void OnVoiceChanged(FixedString64Bytes previous, FixedString64Bytes current) => voiceText = current.ToString();
 
         private string DefaultName => $"Jugador {playerNumber.Value}";
 

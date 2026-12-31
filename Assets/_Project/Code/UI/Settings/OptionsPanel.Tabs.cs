@@ -1,5 +1,6 @@
 using System;
 using SomethingWaits.Players;
+using SomethingWaits.Voice;
 using SomethingWaits.World;
 using UnityEngine;
 
@@ -180,6 +181,8 @@ namespace SomethingWaits.UI
                 "El golpe y el grito cuando te atrapan. Bájalo si juegas de noche o con auriculares. Suena una muestra al soltarlo.", new Extra { Icon = OptionIcons.Jaws });
             if (!Mathf.Approximately(before, AudioMix.Scares)) QueueSample(scare: true);
 
+            Voice(row);
+
             row.Section("Escucha", OptionIcons.Headphones);
             AudioMix.PlayInBackground = row.Toggle("Sonar en segundo plano", AudioMix.PlayInBackground, true,
                 "Sigue sonando al cambiar a otra ventana. Si lo quitas, el juego calla hasta que vuelvas.");
@@ -190,10 +193,47 @@ namespace SomethingWaits.UI
 
             row.Space(16f);
             if (!row.Link("Restablecer sonido", "Devuelve los ajustes de esta pestaña a como venían.")) return;
-            PlayerPreferences.Volume = AudioMix.Ambience = AudioMix.Effects = AudioMix.Scares = 1f;
+            PlayerPreferences.Volume = AudioMix.Ambience = AudioMix.Effects = AudioMix.Scares = AudioMix.Voice = 1f;
             AudioMix.Music = AudioMix.DefaultMusic;
             AudioMix.PlayInBackground = true;
             AccessibilityPreferences.SoundSubtitles = false;
+            VoicePreferences.OpenMicrophone = false;
+            VoicePreferences.Microphone = string.Empty;
+            VoicePreferences.Filter = VoicePreferences.DefaultFilter;
+        }
+
+        private static readonly string[] FilterLabels = { "Apagado", "Normal", "Fuerte" };
+        private static readonly string[] TalkLabels = { "Mantener una tecla", "Micrófono abierto" };
+        private static readonly System.Collections.Generic.List<string> microphones = new();
+        private static float microphonesAt = -1f;
+
+        private static void Voice(Rows row)
+        {
+            row.Section("Voz del equipo", OptionIcons.Microphone);
+            AudioMix.Voice = row.Slider("Voces", AudioMix.Voice, 0f, AudioMix.MostVoice, 1f, Percent,
+                "Volumen de tus compañeros. Bajar los efectos no las baja. Se oyen menos cuanto más lejos y tras una pared.");
+            VoicePreferences.Filter = row.Step("Filtro de ruido", FilterLabels, VoicePreferences.Filter, VoicePreferences.DefaultFilter,
+                "Quita a la gente y los ruidos que se cuelan por los micrófonos de tus compañeros. Fuerte puede cortar a quien susurra.");
+            VoicePreferences.OpenMicrophone = row.Step("Hablar", TalkLabels, VoicePreferences.OpenMicrophone ? 1 : 0, 0,
+                "Mantén la tecla o el botón de hablar, o deja el micrófono abierto todo el rato. Abierto y con altavoces, tus compañeros pueden oírse a sí mismos.") == 1;
+
+            if (Time.unscaledTime >= microphonesAt) // enchufar uno lo añade sin salir de aquí
+            {
+                microphonesAt = Time.unscaledTime + 2f;
+                VoiceChat.ListMicrophones(microphones);
+            }
+            int chosen = microphones.IndexOf(VoicePreferences.Microphone) + 1;
+            int next = row.Step("Micrófono", i => i == 0 ? "El de Windows" : microphones[i - 1], chosen, microphones.Count + 1, 0,
+                microphones.Count == 0 ? "No hay ninguno conectado. Puedes jugar y oír a los demás igualmente." : "El que oyen tus compañeros. Si se desenchufa, se usa el de Windows.");
+            if (next != chosen) VoicePreferences.Microphone = next == 0 ? string.Empty : microphones[next - 1];
+            row.Info("Estado de la voz", VoiceChat.StateText, "La voz funciona en las salas con código. Pasa por los servidores de Epic y el juego no la graba. Las criaturas no la oyen.");
+            row.Info("Tu micrófono", VoiceChat.MicrophoneText, "Habla y míralo: debe decir que te oyen. Si dice que no capta nada, elige arriba otro micrófono.");
+            foreach (var other in VoiceChat.Others)
+            {
+                row.Info($"Oyes a {HudNames.Of(other)}", VoiceChat.HearingText(other), "A qué distancia está y con qué volumen te llega. Al lado, 100 %; a partir de 20 m, nada. Provisional: para comprobar la voz.");
+                bool muted = VoiceChat.IsMuted(other);
+                if (row.Toggle($"Silenciar a {HudNames.Of(other)}", muted, false, "Solo dejas de oírlo tú, hasta que cierres el juego. Esa persona te sigue oyendo.") != muted) VoiceChat.SetMuted(other, !muted);
+            }
         }
 
         private static AudioSource sample;
@@ -282,6 +322,7 @@ namespace SomethingWaits.UI
             row.Binding("Soltar", "Deja en el suelo lo que llevas en la mano.", "Drop");
             row.Binding("Habilidad", "La habilidad de tu personaje.", "Ability");
             row.Binding("Ficha de la habilidad", "Muestra u oculta en pantalla qué hace tu habilidad.", "AbilityInfo");
+            row.Binding("Hablar", "Mantén para que te oigan los que estén cerca. Con el mando, en los menús es Y (△ en PlayStation).", "Talk");
             row.Binding("Pausa", "Abre este menú. La partida sigue en marcha.", "Pause");
 
             row.Space(16f);

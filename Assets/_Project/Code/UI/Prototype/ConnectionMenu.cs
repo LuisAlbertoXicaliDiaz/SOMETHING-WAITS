@@ -40,8 +40,6 @@ namespace SomethingWaits.UI
         private float pauseBlend, menuShade;
 
         // Atenuación automática del HUD (Alien: Isolation / GTFO).
-        private HudAutoFade staminaFade;
-        private float lastStamina = 1f;
 
         // Caché simple para no regenerar textos ni buscar componentes en cada fotograma.
         private MissionStage cachedObjectiveStage = (MissionStage)255;
@@ -97,10 +95,9 @@ namespace SomethingWaits.UI
             carriedStatus = null;
             LoadingScreen.Greet();
 
-            staminaFade.Reset(0f);
+            BreathHud.Reset();
             FlashlightHud.Reset();
             InventoryHud.Reset();
-            lastStamina = 1f;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -276,11 +273,12 @@ namespace SomethingWaits.UI
                 if (page != Page.Main || pauseOptions || IsConnected || session.Rooms.IsBusy) UiSounds.Back();
                 if (OptionsPanel.TryCancelDisplayConfirm()) return;
                 if (!IsConnected && session.Rooms.IsBusy) { session.Rooms.Cancel(); return; }
-                if (page == Page.Join && JoinRoomHud.StopWriting()) return;
+                if (!IsConnected && page == Page.Join && JoinRoomHud.StopWriting()) return;
                 if (pauseOptions) { pauseOptions = false; HudSkin.ResetFocus(1); }
+                // En partida sigue puesta la página desde la que se entró: volver a ella hacía un apagón y cerraba la sala.
+                else if (IsConnected) { pauseForControllerDisconnect = false; PlayerCameraRig.SetCursorLocked(true); ControlInput.SetGameplayMenuOpen(false); }
                 else if (page == Page.Host && HostSetupHud.Reading >= 0) HostSetupHud.CloseStory();
                 else if (page != Page.Main) Go(Page.Main);
-                else if (IsConnected) { pauseForControllerDisconnect = false; PlayerCameraRig.SetCursorLocked(true); ControlInput.SetGameplayMenuOpen(false); }
                 return;
             }
             if (!IsConnected) return;
@@ -345,6 +343,7 @@ namespace SomethingWaits.UI
                 if (Event.current.type == EventType.Repaint)
                     using (MarkVapor.Auto()) NetworkSteamValve.DrawSteamVeil();
                 DrawHud();
+                if (!inLobby && !(pauseOptions && !IsPlaying) && !ThreatSense.IsScaring && Event.current.type == EventType.Repaint) VoiceHud.Draw();
             }
             using (MarkPaso.Auto()) PageTurn.Draw();
             DrawFps();
@@ -417,7 +416,7 @@ namespace SomethingWaits.UI
             if (page == Page.Options) OptionsPanel.ResetFocus();
             status = null;
             HudSkin.ResetFocus(page == Page.Main ? sourceMenuFocus : 0);
-            session.Rooms.Cancel(); // un error de antes no se queda en la pantalla siguiente
+            if (!IsConnected) session.Rooms.Cancel(); // un error de antes no se queda en la pantalla siguiente; en partida cerraría la sala y su voz
             if (page == Page.Host) HostSetupHud.Begin();
             else if (page == Page.Join) JoinRoomHud.Begin();
             GUI.FocusControl(null);
@@ -734,7 +733,7 @@ namespace SomethingWaits.UI
             if (!hidden)
             {
                 if (motor != null)
-                    using (MarkResistencia.Auto()) DrawStamina(motor);
+                    using (MarkResistencia.Auto()) BreathHud.Draw(motor);
                 if (inventory != null)
                     using (MarkInventario.Auto()) InventoryHud.Draw(inventory, IsPlaying);
                 if (flashlight != null && flashlight.IsEquipped)
@@ -842,37 +841,6 @@ namespace SomethingWaits.UI
             if (EscapeSequence.Instance != null && EscapeSequence.Instance.HasFinished) since = Mathf.Min(since, EscapeSequence.Instance.SinceEnd);
             bool leave = mission.Stage == MissionStage.Completed ? ReturnHud.Draw(since, mission.ElapsedSeconds, UiSound()) : DefeatHud.Draw(since, mission.ElapsedSeconds, UiSound());
             if (leave) session.Leave();
-        }
-
-        private void DrawStamina(PlayerMotor motor)
-        {
-            float now = Time.unscaledTime;
-            bool depleted = motor.Stamina01 < 0.999f;
-            if (Mathf.Abs(motor.Stamina01 - lastStamina) > 0.005f)
-            {
-                lastStamina = motor.Stamina01;
-                if (depleted) staminaFade.Wake(now, 1.0f);
-            }
-            float alpha = Event.current.type == EventType.Repaint
-                ? staminaFade.Tick(now, Time.unscaledDeltaTime, urgent: motor.IsExhausted || depleted, restAlpha: 0f, fadeInSpeed: 8f, fadeOutSpeed: 2.2f)
-                : staminaFade.Alpha;
-            if (alpha <= 0.01f) return;
-
-            float w = HudSkin.S(276f), h = HudSkin.S(4f);
-            float x = (Screen.width - w) * 0.5f;
-            float y = Screen.height - HudSkin.S(142f);
-
-            if (motor.IsExhausted)
-            {
-                var warn = HudSkin.Danger;
-                warn.a = alpha;
-                HudSkin.GlowRect(new Rect(x, y - HudSkin.S(24f), w, HudSkin.S(34f)), new Color(HudSkin.Danger.r, HudSkin.Danger.g, HudSkin.Danger.b, 0.16f * alpha));
-                HudSkin.Shadowed(new Rect(x, y - HudSkin.S(20f), w, HudSkin.S(16f)), "Sin aliento", HudSkin.Label(13f, warn, TextAnchor.MiddleCenter, HudSkin.Weight.SemiBold));
-            }
-
-            // La misma regla de marcas que el resto del HUD.
-            var fill = motor.IsExhausted ? HudSkin.Danger : motor.Stamina01 < 0.25f ? HudSkin.Accent : HudSkin.Text;
-            HudGauge.TickBar(new Rect(x, y - HudSkin.S(3f), w, h + HudSkin.S(3f)), motor.Stamina01, fill, 0.92f * alpha);
         }
 
         private void DrawCrosshair(PlayerInteractor interactor)
