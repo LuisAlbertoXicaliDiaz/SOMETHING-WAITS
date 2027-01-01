@@ -8,7 +8,7 @@ namespace SomethingWaits.UI
     /// <summary>Un dibujo por paso de la misión y el corazón de la vida, con el trazo de <see cref="AbilityIcons"/>.</summary>
     internal static class ObjectiveIcons
     {
-        private static readonly Texture2D[] cache = new Texture2D[16];
+        private static readonly Texture2D[] cache = new Texture2D[17];
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetCache() => System.Array.Clear(cache, 0, cache.Length);
@@ -24,6 +24,7 @@ namespace SomethingWaits.UI
             MissionStage.ScanSample or MissionStage.CollectSpecimens => cache[5] ??= Make("vial", Vial),
             MissionStage.WaitForElevator => cache[6] ??= Make("resistir", Hold),
             MissionStage.Gather => People,
+            MissionStage.Surprise => cache[16] ??= Make("sorpresa", Wrench),
             _ => cache[8] ??= Make("ascensor", Lift),
         };
 
@@ -70,6 +71,13 @@ namespace SomethingWaits.UI
             Line(p, V(82, 104), V(100, 120), 6f);
             Line(p, V(44, 42), V(84, 76), 4f);
             Line(p, V(84, 42), V(44, 76), 4f);
+        }
+
+        private static void Wrench(Color[] p)
+        {
+            Line(p, V(28, 28), V(78, 78), 7f);
+            Arc(p, V(90, 90), 22f, 65f, 305f, 7f);
+            Arc(p, V(28, 28), 10f, 0f, 360f, 5f);
         }
 
         private static void Padlock(Color[] p, bool open)

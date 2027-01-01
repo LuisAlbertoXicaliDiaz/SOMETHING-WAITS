@@ -58,7 +58,23 @@ namespace SomethingWaits.World
         /// <summary>Solo host: ha terminado o la han omitido todos.</summary>
         public event Action ServerFinished;
 
-        public string[] Lines => lines;
+        private string[] cachedLines;
+        private string cachedLinesSource;
+
+        public string[] Lines
+        {
+            get
+            {
+                var active = SurpriseMission.Active;
+                string radio = active != null && active.IsActiveMission ? SurpriseRules.RadioOf(active.Kind) : string.Empty;
+                if (lines == null || lines.Length == 0 || string.IsNullOrEmpty(radio)) return lines;
+                if (cachedLinesSource == radio && cachedLines != null && cachedLines.Length == lines.Length) return cachedLines;
+                cachedLines = (string[])lines.Clone();
+                cachedLines[cachedLines.Length - 1] = radio;
+                cachedLinesSource = radio;
+                return cachedLines;
+            }
+        }
         public string Objective => objective;
         public float FirstLineAt => firstLineAt;
         public float SecondsPerLine => secondsPerLine;

@@ -16,21 +16,32 @@ namespace SomethingWaits.UI
             MissionStage.FindRedKeycard, MissionStage.FindCredentials, MissionStage.FindFuse, MissionStage.DeliverFuse, MissionStage.ActivateGenerators,
             MissionStage.ScanSample, MissionStage.ActivateExtraction, MissionStage.WaitForElevator, MissionStage.Gather,
         };
+        private static readonly MissionStage[] VariableSurprise =
+        {
+            MissionStage.FindRedKeycard, MissionStage.FindCredentials, MissionStage.FindFuse, MissionStage.DeliverFuse, MissionStage.ActivateGenerators,
+            MissionStage.Surprise, MissionStage.ScanSample, MissionStage.ActivateExtraction, MissionStage.WaitForElevator, MissionStage.Gather,
+        };
         private static readonly MissionStage[] Classic =
         {
             MissionStage.FindFuse, MissionStage.DeliverFuse, MissionStage.StartGenerator, MissionStage.RestoreSystems,
             MissionStage.ActivateExtraction, MissionStage.WaitForElevator, MissionStage.Gather,
         };
+        private static readonly MissionStage[] ClassicSurprise =
+        {
+            MissionStage.FindFuse, MissionStage.DeliverFuse, MissionStage.StartGenerator, MissionStage.RestoreSystems,
+            MissionStage.Surprise, MissionStage.ActivateExtraction, MissionStage.WaitForElevator, MissionStage.Gather,
+        };
 
         private static readonly MissionStage[] Hunt = { MissionStage.CollectSpecimens, MissionStage.ActivateGenerators, MissionStage.ActivateExtraction, MissionStage.WaitForElevator, MissionStage.Gather };
+        private static readonly MissionStage[] HuntSurprise = { MissionStage.CollectSpecimens, MissionStage.ActivateGenerators, MissionStage.Surprise, MissionStage.ActivateExtraction, MissionStage.WaitForElevator, MissionStage.Gather };
 
         private static string whole, main = string.Empty, detail = string.Empty, chapterText = string.Empty;
         private static int chapterKey = -1;
 
         /// <summary>Qué paso es, desde 1, y cuántos hay. Falso si esa etapa no es un paso de la misión.</summary>
-        internal static bool TryStep(MissionStage stage, bool variable, out int step, out int total, bool hunt = false)
+        internal static bool TryStep(MissionStage stage, bool variable, out int step, out int total, bool hunt = false, bool surprise = false)
         {
-            var all = hunt ? Hunt : variable ? Variable : Classic;
+            var all = hunt ? (surprise ? HuntSurprise : Hunt) : variable ? (surprise ? VariableSurprise : Variable) : (surprise ? ClassicSurprise : Classic);
             total = all.Length;
             step = System.Array.IndexOf(all, stage) + 1;
             return step > 0;
@@ -74,10 +85,14 @@ namespace SomethingWaits.UI
 
             HudSkin.CornerShadeLeft(new Rect(0f, HudSkin.S(4f), tx + w + HudSkin.S(20f), y + h - HudSkin.S(4f)), 0.9f); // incluye la línea de la sesión
 
-            bool isStep = TryStep(stage, mission.GeneratorsRequired > 0, out int step, out int total, mission.HuntsSpecimens);
+            var activeSurprise = SurpriseMission.Active;
+            bool hasSurprise = activeSurprise != null && activeSurprise.IsSpawned && activeSurprise.IsActiveMission;
+            string surpriseTitle = hasSurprise ? SurpriseRules.TitleOf(activeSurprise.Kind) : null;
+            bool isStep = TryStep(stage, mission.GeneratorsRequired > 0, out int step, out int total, mission.HuntsSpecimens, hasSurprise);
             Emblem(new Rect(x, y, dial, dial), mission, isStep ? (step - 1f) / total + pulse * 0.001f : 0f, pulse > 0f, Color.Lerp(HudSkin.Text, HudSkin.Accent, pulse), 1f);
-            var (number, chapter) = MissionModel.Chapter(stage, mission.HuntsSpecimens);
-            if (chapterKey != number) { chapterKey = number; chapterText = number > 0 ? $"Misión {number} de {MissionModel.Chapters}" : "Misión"; }
+            var (number, chapter) = MissionModel.Chapter(stage, mission.HuntsSpecimens, surpriseTitle);
+            int key = number * 2 + (hasSurprise ? 1 : 0);
+            if (chapterKey != key) { chapterKey = key; chapterText = number > 0 ? $"Misión {number} de {MissionModel.ChaptersOf(hasSurprise)}" : "Misión"; }
 
             HudSkin.Shadowed(new Rect(tx, y - HudSkin.S(1f), w, head), chapterText, title);
             if (number > 0)
@@ -88,7 +103,9 @@ namespace SomethingWaits.UI
             if (detail.Length > 0) HudSkin.Shadowed(new Rect(tx, line + HudSkin.S(3f), w, detailH), detail, small);
             if (have > 0f) Items(mission, tx, line + detailH + HudSkin.S(7f), HudSkin.TS(25f));
 
-            ErrandHud.Draw(x, y + h + HudSkin.S(16f), tx);
+            float below = y + h + HudSkin.S(16f);
+            below = SurpriseHud.Draw(x, below, tx);
+            ErrandHud.Draw(x, below, tx);
             if (age <= 4f && !downed && changedAt != announced)
             {
                 announced = changedAt;
@@ -156,8 +173,10 @@ namespace SomethingWaits.UI
         /// <summary>Al cambiar de paso, un aviso con los demás (NoticeHud); el objetivo se queda encendido un momento en su sitio.</summary>
         private static void Announce(LabMission mission, bool completed)
         {
-            var (number, chapter) = MissionModel.Chapter(mission.Stage, mission.HuntsSpecimens);
-            bool opens = number > 0 && (completed && (mission.Stage is MissionStage.FindFuse or MissionStage.ScanSample || mission.Stage == MissionStage.ActivateExtraction && mission.Scanner == null)
+            var activeSurprise = SurpriseMission.Active;
+            string surpriseTitle = activeSurprise != null && activeSurprise.IsSpawned && activeSurprise.IsActiveMission ? SurpriseRules.TitleOf(activeSurprise.Kind) : null;
+            var (number, chapter) = MissionModel.Chapter(mission.Stage, mission.HuntsSpecimens, surpriseTitle);
+            bool opens = number > 0 && (completed && (mission.Stage is MissionStage.FindFuse or MissionStage.ScanSample or MissionStage.Surprise || mission.Stage == MissionStage.ActivateExtraction && mission.Scanner == null)
                 || mission.Stage is MissionStage.FindRedKeycard || number == 1 && mission.HuntsSpecimens && SpecimenHunt.Count(mission.SpecimenMask) == 0);
             var colored = ObjectiveIcons.Colored(mission.Stage, mission.Cell);
             NoticeHud.Push(main, opens ? $"{chapterText}: {chapter}" : completed ? "Paso completado" : "Objetivo", colored != null ? colored : ObjectiveIcons.Of(mission.Stage), NoticeHud.Kind.Step, Time.unscaledTime, colored != null);

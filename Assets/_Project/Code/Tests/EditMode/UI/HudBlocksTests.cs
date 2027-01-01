@@ -43,6 +43,16 @@ namespace SomethingWaits.Tests.EditMode.UI
             Assert.IsFalse(ObjectiveHud.TryStep(MissionStage.Briefing, true, out _, out _));
         }
 
+        [Test]
+        public void TheSurpriseIsOneMoreStepOnlyWhenThereIsOne()
+        {
+            Assert.IsTrue(ObjectiveHud.TryStep(MissionStage.Surprise, false, out int step, out int total, hunt: true, surprise: true));
+            Assert.AreEqual((3, 6), (step, total));
+            Assert.IsFalse(ObjectiveHud.TryStep(MissionStage.Surprise, false, out _, out _, hunt: true, surprise: false));
+            Assert.IsTrue(ObjectiveHud.TryStep(MissionStage.Gather, false, out step, out total, hunt: true, surprise: false));
+            Assert.AreEqual((5, 5), (step, total));
+        }
+
         /// <summary>Usuario, 2026-12-31: los avisos, fuera del centro de la pantalla.</summary>
         [Test]
         public void ANoticeIsSplitIntoItsNewsAndTheRest()

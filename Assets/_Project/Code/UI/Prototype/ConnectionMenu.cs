@@ -187,6 +187,7 @@ namespace SomethingWaits.UI
         {
             stageChangedAt = Time.unscaledTime;
             cachedObjectiveStage = (MissionStage)255;
+            bool firstStage = reachedStages == 0 && stage != MissionStage.Briefing && stage != MissionStage.LayoutError && !MissionModel.IsOver(stage);
             bool advanced = stage != MissionStage.Briefing
                 && stage != MissionStage.LayoutError
                 && stage != MissionStage.Failed
@@ -196,6 +197,8 @@ namespace SomethingWaits.UI
             else reachedStages |= 1 << (int)stage;
             stepCompletedNotice = advanced && !MissionModel.IsOver(stage);
             if (advanced && !MissionModel.IsOver(stage)) PlayStepCompleteChime();
+            if (firstStage && SurpriseMission.Active != null && SurpriseMission.Active.IsActiveMission)
+                NoticeHud.Push(SurpriseRules.TitleOf(SurpriseMission.Active.Kind), "Esta noche", ObjectiveIcons.Of(MissionStage.Surprise), NoticeHud.Kind.Info, Time.unscaledTime);
 
             if (MissionModel.IsOver(stage)) DefeatHud.Begin();
             if (MissionModel.IsOver(stage))
@@ -802,7 +805,9 @@ namespace SomethingWaits.UI
             {
                 mask = mission.SpecimenMask;
                 // Una más: el aviso lo ve todo el equipo, la haya cogido quien la haya cogido.
-                if (stage == cachedObjectiveStage && (mask | 1 << 8) != (cachedSystemsMask | 1 << 8)) { stageChangedAt = Time.unscaledTime; stepCompletedNotice = false; }
+                if (stage == MissionStage.Surprise)
+                return cachedObjectiveText = mission.Objective;
+            if (stage == cachedObjectiveStage && (mask | 1 << 8) != (cachedSystemsMask | 1 << 8)) { stageChangedAt = Time.unscaledTime; stepCompletedNotice = false; }
                 if (mission.SignalFound) mask |= 1 << 8;
                 foreach (var s in mission.Specimens) if (s != null && s.IsWaiting) waiting++;
             }
@@ -812,6 +817,8 @@ namespace SomethingWaits.UI
             int fuses = mission.Generator != null ? mission.Generator.FusesPlaced : 0;
             // Alguien ha dado con la celda, o su llave: es noticia para todos.
             if (stage == MissionStage.FindCredentials && stage == cachedObjectiveStage && mission.Cell != cachedCell) { stageChangedAt = Time.unscaledTime; stepCompletedNotice = false; }
+            if (stage == MissionStage.Surprise)
+                return cachedObjectiveText = mission.Objective;
             if (stage == cachedObjectiveStage &&
                 mission.PlayersInside == cachedObjectiveInside &&
                 mission.PlayersTotal == cachedObjectiveTotal &&
