@@ -18,6 +18,7 @@ namespace SomethingWaits.World
         private Collider[] solids;
         private bool hasPendingPiece;
         private byte pendingPiece;
+        private int outlined;
 
         public string Zone => zone;
         public MissionPieceId Piece => (MissionPieceId)piece.Value;
@@ -78,6 +79,13 @@ namespace SomethingWaits.World
             for (int i = 0; i < looks.Length; i++)
                 if (looks[i] != null && looks[i].activeSelf != (visible && i == index))
                     looks[i].SetActive(visible && i == index);
+            if (IsSpawned && visible && LookOf(Piece) is { } look && (outlined & 1 << index) == 0)
+            {
+                outlined |= 1 << index;
+                // Las pequeñas van encima de una caja: el contorno, solo en la pieza.
+                var top = look.transform.Find("Encima");
+                OutlineRequests.Ask(top != null ? top.gameObject : look);
+            }
             if (solids != null)
                 foreach (var c in solids)
                     if (c != null) c.enabled = visible;

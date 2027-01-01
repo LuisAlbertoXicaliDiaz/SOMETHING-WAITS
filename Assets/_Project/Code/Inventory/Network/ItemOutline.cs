@@ -24,11 +24,13 @@ namespace SomethingWaits.Inventory
             public MeshRenderer Outline;
             public float Reach;
             public bool Lit;
+            public System.Func<bool> Wanted;
         }
 
         private static readonly Dictionary<Mesh, Mesh> Hulls = new();
         private static readonly List<Entry> Entries = new();
         private static ItemOutlineDriver driver;
+        private static Material shared;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset()
@@ -36,12 +38,14 @@ namespace SomethingWaits.Inventory
             Hulls.Clear();
             Entries.Clear();
             driver = null;
+            shared = null;
         }
 
-        public static void Add(GameObject model, Material material)
+        public static void Add(GameObject model, Material material, System.Func<bool> wanted = null)
         {
             CullWhenTiny(model); // antes de crear los contornos: no entran en el grupo
             if (material == null) return;
+            shared = material;
             float reach = (material.HasProperty("_FadeTo") ? material.GetFloat("_FadeTo") : 4f) + ExtraReach;
             foreach (var filter in model.GetComponentsInChildren<MeshFilter>())
             {
@@ -54,7 +58,7 @@ namespace SomethingWaits.Inventory
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 r.receiveShadows = false;
                 r.enabled = false;
-                Entries.Add(new Entry { Outline = r, Reach = reach });
+                Entries.Add(new Entry { Outline = r, Reach = reach, Wanted = wanted });
             }
             if (driver == null && Entries.Count > 0 && Application.isPlaying)
             {
@@ -71,6 +75,7 @@ namespace SomethingWaits.Inventory
         internal static void Refresh()
         {
             if (IntroCamera.IsActive) return;
+            AddRequested();
             var camera = ActiveCameraCache.Get();
             if (camera == null) return;
             Vector3 eye = camera.transform.position;
@@ -83,11 +88,24 @@ namespace SomethingWaits.Inventory
                     Entries.RemoveAt(Entries.Count - 1);
                     continue;
                 }
-                bool near = (e.Outline.transform.position - eye).sqrMagnitude < e.Reach * e.Reach;
+                bool near = (e.Outline.transform.position - eye).sqrMagnitude < e.Reach * e.Reach && (e.Wanted == null || e.Wanted());
                 if (near == e.Lit) continue;
                 e.Outline.enabled = near;
                 e.Lit = near;
                 Entries[i] = e;
+            }
+        }
+
+        /// <summary>Las piezas y la cápsula de la misión sorpresa. Las que aún no se ven esperan.</summary>
+        private static void AddRequested()
+        {
+            var pending = OutlineRequests.Pending;
+            for (int i = pending.Count - 1; i >= 0; i--)
+            {
+                var ask = pending[i];
+                if (ask.Model != null && (shared == null || !ask.Model.activeInHierarchy)) continue;
+                pending.RemoveAt(i);
+                if (ask.Model != null) Add(ask.Model, shared, ask.Wanted);
             }
         }
 

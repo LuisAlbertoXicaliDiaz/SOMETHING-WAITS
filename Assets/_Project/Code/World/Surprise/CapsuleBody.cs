@@ -13,6 +13,7 @@ namespace SomethingWaits.World
 
         private const float Small = 0.92f, Big = 0.98f; // a tamaño 1 asoma por el vidrio
         private float phase = 1f;
+        private bool outlined;
         private ulong Local => NetworkManager.LocalClientId;
 
         public override bool IsAvailable => mission != null && mission.IsSpawned && mission.IsActiveMission && mission.IsFree && !mission.IsComplete && mission.HolderId != Local;
@@ -30,6 +31,15 @@ namespace SomethingWaits.World
         public void Show(bool on)
         {
             if (body != null && body.activeSelf != on) body.SetActive(on);
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            base.OnNetworkSpawn();
+            if (outlined) return;
+            outlined = true;
+            // Solo en el suelo: en brazos taparía la vista a quien la lleva.
+            OutlineRequests.Ask(body, () => IsAvailable && mission.State == CapsuleState.Resting);
         }
 
         public void Place(in Pose at) => transform.SetPositionAndRotation(at.position, at.rotation);
