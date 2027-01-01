@@ -12,10 +12,12 @@ namespace SomethingWaits.UI
     /// </summary>
     internal static class HoldHud
     {
-        internal enum Kind { None, LockShut, LockReady, LockTurning, LockOpen, ReviveOffer, ReviveTaken, Reviving, Revived, BeingRevived, GettingUp }
+        internal enum Kind { None, LockShut, LockReady, LockTurning, LockOpen, ReviveOffer, ReviveTaken, Reviving, Revived, BeingRevived, GettingUp, TruckReady, TruckMounting, TruckDone }
 
         private const float FlashSeconds = 1.6f;
         private static CellPadlock turning;
+        private static TruckMount mounting;
+        private static MissionPieceId mountingPiece, shownPiece;
         private static PlayerVitals patient;
         private static Kind flash;
         private static string flashName;
@@ -34,6 +36,8 @@ namespace SomethingWaits.UI
         private static void ResetStatics()
         {
             turning = null;
+            mounting = null;
+            mountingPiece = shownPiece = MissionPieceId.None;
             patient = told = null;
             flash = toldKind = shownKind = Kind.None;
             flashName = toldName = null;
@@ -45,7 +49,8 @@ namespace SomethingWaits.UI
         }
 
         /// <summary>Este objetivo tiene su propio dibujo: la mira no escribe su aviso.</summary>
-        public static bool Covers(NetworkInteractable target) => target is CellPadlock or PlayerRevive;
+        public static bool Covers(NetworkInteractable target) =>
+            target is CellPadlock or PlayerRevive || target is TruckMount mount && mount.ActivePiece != MissionPieceId.None;
 
         private static PlayerVitals told;
         /// <summary>Se está ofreciendo reanimar a este compañero: su aviso flotante sobra.</summary>
@@ -85,6 +90,21 @@ namespace SomethingWaits.UI
             Kind.Revived => ($"{name} vuelve a estar en pie", string.Empty),
             Kind.BeingRevived => ($"{name} te está reanimando", $"Aguanta · {seconds} s"),
             Kind.GettingUp => ("Te estás levantando", $"Segunda oportunidad · {seconds} s"),
+            Kind.TruckReady => name switch
+            {
+                "manguera" => ("Manguera", "Mantén para montar"),
+                "bidón" => ("Bidón de gasolina", "Mantén para echar"),
+                "batería" => ("Batería cargada", "Mantén para montar"),
+                _ => ("Pieza", "Mantén para montar"),
+            },
+            Kind.TruckMounting => name switch
+            {
+                "manguera" => ("Montando la manguera", $"No sueltes · {seconds} s"),
+                "bidón" => ("Echando la gasolina", $"No sueltes · {seconds} s"),
+                "batería" => ("Montando la batería", $"No sueltes · {seconds} s"),
+                _ => ("Montando la pieza", $"No sueltes · {seconds} s"),
+            },
+            Kind.TruckDone => ("Pieza montada", string.Empty),
             _ => (string.Empty, string.Empty),
         };
 
@@ -116,6 +136,7 @@ namespace SomethingWaits.UI
         {
             Kind.None => 0,
             Kind.LockShut or Kind.LockReady or Kind.LockTurning or Kind.LockOpen => 1,
+            Kind.TruckReady or Kind.TruckMounting or Kind.TruckDone => 3,
             _ => 2,
         };
 
@@ -151,6 +172,24 @@ namespace SomethingWaits.UI
                 turning = held;
                 (share, seconds) = (done, Mathf.Max(1, Mathf.CeilToInt(held.HoldSeconds * (1f - done) - 0.05f)));
                 return Kind.LockTurning;
+            }
+            if (mounting != null)
+            {
+                if (mounting.Repair != null && mounting.Repair.IsMounted(mountingPiece)) Flash(Kind.TruckDone, SurpriseRules.NameOf(mountingPiece));
+                if (mounting.HoldProgressOf(me) <= 0f || mounting.Repair == null || mounting.Repair.IsMounted(mountingPiece)) mounting = null;
+            }
+            if (hands.Holding is TruckMount heldMount && heldMount.HoldProgressOf(me) is > 0f and var pct)
+            {
+                mounting = heldMount;
+                mountingPiece = shownPiece = heldMount.ActivePiece;
+                (name, share, seconds) = (SurpriseRules.NameOf(mountingPiece), pct, Mathf.Max(1, Mathf.CeilToInt(heldMount.HoldSeconds * (1f - pct) - 0.05f)));
+                return Kind.TruckMounting;
+            }
+            if (hands.Target is TruckMount mount && mount.ActivePiece != MissionPieceId.None)
+            {
+                shownPiece = mount.ActivePiece;
+                name = SurpriseRules.NameOf(shownPiece);
+                return Kind.TruckReady;
             }
             if (hands.Target is CellPadlock padlock) return padlock.LocalHasKey ? Kind.LockReady : Kind.LockShut;
             if (hands.Target is PlayerRevive revive && revive.Vitals is { } down && down.Life == LifeState.Downed)
@@ -192,7 +231,9 @@ namespace SomethingWaits.UI
                 (toldKind, toldSeconds, toldName) = (kind, seconds, name);
                 (title, help) = Say(kind, name, seconds);
             }
-            bool shut = kind == Kind.LockShut, life = Family(kind) == 2, busy = kind is Kind.LockTurning or Kind.Reviving or Kind.BeingRevived or Kind.GettingUp, done = kind is Kind.LockOpen or Kind.Revived;
+            bool shut = kind == Kind.LockShut, life = Family(kind) == 2, truck = Family(kind) == 3;
+            bool busy = kind is Kind.LockTurning or Kind.Reviving or Kind.BeingRevived or Kind.GettingUp or Kind.TruckMounting;
+            bool done = kind is Kind.LockOpen or Kind.Revived or Kind.TruckDone;
             var tone = kind is Kind.ReviveOffer ? HudSkin.Danger : HudSkin.Accent;
             var ink = shut ? Color.Lerp(HudSkin.TextDim, HudSkin.Danger, refused) : kind is Kind.ReviveOffer ? HudSkin.Danger : busy || done ? HudSkin.Accent : HudSkin.Text;
 
@@ -209,7 +250,7 @@ namespace SomethingWaits.UI
 
             float beat = life && !done ? Mathf.Clamp01(HudGauge.Beat(Mathf.Repeat(Time.unscaledTime * (busy ? 1.25f : 1.9f), 1f))) * AccessibilityPreferences.MotionScale : 0f;
             float shake = shut ? Mathf.Sin(Time.unscaledTime * 42f) * refused * HudSkin.S(4f) * AccessibilityPreferences.MotionScale : 0f;
-            var icon = life ? ObjectiveIcons.Heart : kind == Kind.LockOpen ? ObjectiveIcons.LockOpen : ObjectiveIcons.Lock;
+            var icon = life ? ObjectiveIcons.Heart : truck ? ObjectiveIcons.Piece(shownPiece) : kind == Kind.LockOpen ? ObjectiveIcons.LockOpen : ObjectiveIcons.Lock;
             RoleHud.Dial(new Rect(cx - dial * 0.5f + shake, top, dial, dial), icon, done ? 1f : share, busy || done || kind == Kind.ReviveOffer, HudGauge.Of(ink, alpha), alpha, tone, fit: 0.46f * (1f + 0.14f * beat));
 
             float y = top + dial + gap;
@@ -217,7 +258,7 @@ namespace SomethingWaits.UI
             y += titleH;
             if (helpH <= 0f) return y;
             var soft = Color.Lerp(HudSkin.TextDim, HudSkin.Text, 0.7f);
-            if (kind is Kind.LockReady or Kind.LockTurning or Kind.ReviveOffer)
+            if (kind is Kind.LockReady or Kind.LockTurning or Kind.ReviveOffer or Kind.TruckReady or Kind.TruckMounting)
             {
                 float key = HudSkin.TS(28f), hint = InputPromptIcons.MeasureHint(key, help, 16f);
                 InputPromptIcons.DrawHint(cx - hint * 0.5f, y + helpH * 0.5f, key, "Interact", help, HudGauge.Of(HudSkin.Accent, alpha), HudGauge.Of(soft, alpha), 16f);

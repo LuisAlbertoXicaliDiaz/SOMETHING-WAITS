@@ -1,4 +1,4 @@
-namespace SomethingWaits.Inventory
+namespace SomethingWaits.World
 {
     /// <summary>Acción que se mantiene pulsada unos segundos. C# puro. Soltar o dejar de cumplir las condiciones empieza de cero.</summary>
     public sealed class HoldModel

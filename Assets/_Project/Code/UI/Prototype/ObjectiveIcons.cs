@@ -1,4 +1,5 @@
 using SomethingWaits.Missions;
+using SomethingWaits.World;
 using UnityEngine;
 using static SomethingWaits.UI.AbilityIcons;
 
@@ -7,7 +8,7 @@ namespace SomethingWaits.UI
     /// <summary>Un dibujo por paso de la misión y el corazón de la vida, con el trazo de <see cref="AbilityIcons"/>.</summary>
     internal static class ObjectiveIcons
     {
-        private static readonly Texture2D[] cache = new Texture2D[13];
+        private static readonly Texture2D[] cache = new Texture2D[16];
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetCache() => System.Array.Clear(cache, 0, cache.Length);
@@ -34,6 +35,42 @@ namespace SomethingWaits.UI
 
         public static Texture2D Lock => cache[10] ??= Make("candado", p => Padlock(p, open: false));
         public static Texture2D LockOpen => cache[11] ??= Make("candado_abierto", p => Padlock(p, open: true));
+
+        public static Texture2D Piece(MissionPieceId piece) => piece switch
+        {
+            MissionPieceId.Battery => cache[13] ??= Make("bateria_camioneta", CarBattery),
+            MissionPieceId.Hose => cache[14] ??= Make("manguera", Hose),
+            MissionPieceId.Jerrycan => cache[15] ??= Make("bidon", Jerrycan),
+            _ => Generator,
+        };
+
+        private static void CarBattery(Color[] p)
+        {
+            Path(p, 5.5f, V(18, 28), V(110, 28), V(110, 86), V(18, 86), V(18, 28));
+            ProceduralUiIcons.FillRect(p, 30, 86, 48, 100);
+            ProceduralUiIcons.FillRect(p, 80, 86, 98, 100);
+            Line(p, V(30, 56), V(50, 56), 4.5f);
+            Line(p, V(78, 56), V(98, 56), 4.5f);
+            Line(p, V(88, 46), V(88, 66), 4.5f);
+        }
+
+        private static void Hose(Color[] p)
+        {
+            Arc(p, V(64, 64), 34f, 0f, 360f, 6.5f);
+            Line(p, V(64, 98), V(106, 98), 6.5f);
+            Line(p, V(64, 30), V(22, 30), 6.5f);
+            ProceduralUiIcons.FillRect(p, 102, 88, 114, 108);
+            ProceduralUiIcons.FillRect(p, 14, 20, 26, 40);
+        }
+
+        private static void Jerrycan(Color[] p)
+        {
+            Path(p, 5.5f, V(26, 20), V(102, 20), V(102, 88), V(76, 112), V(26, 112), V(26, 20));
+            Line(p, V(42, 98), V(68, 98), 5f);
+            Line(p, V(82, 104), V(100, 120), 6f);
+            Line(p, V(44, 42), V(84, 76), 4f);
+            Line(p, V(84, 42), V(44, 76), 4f);
+        }
 
         private static void Padlock(Color[] p, bool open)
         {

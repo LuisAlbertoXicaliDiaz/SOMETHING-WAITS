@@ -1,5 +1,5 @@
 using NUnit.Framework;
-using SomethingWaits.Inventory;
+using SomethingWaits.World;
 
 namespace SomethingWaits.Tests.EditMode.Inventory
 {
