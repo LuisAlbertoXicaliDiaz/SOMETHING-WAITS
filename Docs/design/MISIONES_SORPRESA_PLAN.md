@@ -1,7 +1,7 @@
 # Misiones sorpresa · Plan de construcción
 
 > **Para quien lo ejecute:** SUB-SKILL OBLIGATORIA si la tienes: superpowers:executing-plans, tarea a tarea. Los pasos llevan casilla (`- [ ]`).
-> **Estado:** diseño aprobado y reparto pedido por el usuario (2026-12-31). Este plan detalla la **entrega 1** (la base y «La camioneta no arranca»). Las entregas 2 a 4 tendrán el suyo cuando el usuario haya probado la anterior.
+> **Estado (2026-12-31):** las cuatro entregas están programadas y colocadas. La 1 la hizo Antigravity; las 2, 3 y 4, Claude, a petición del usuario («terminalo todo tu de una vez»), sin plan aparte: las reglas salen del diseño y las medidas, de los contratos de abajo. Falta la prueba del usuario. Este documento detalla paso a paso solo la entrega 1.
 
 **Objetivo:** en el bosque, cada partida anuncia al entrar la misión sorpresa; se buscan tres piezas, se carga la batería y se monta todo en la camioneta para poder salir.
 
@@ -26,9 +26,9 @@ Pedido por el usuario: «mientras tú haces los modelos, que Antigravity haga lo
 | Entrega | Claude | Antigravity |
 |---|---|---|
 | 1 · Base y camioneta | Batería, manguera, bidón y cargador (**hechos**) | Tareas 1 a 6 |
-| 2 · Presión en Criogenia | Manómetro, avisadores, válvulas y volantes | Plan propio |
-| 3 · Pedir auxilio | Mesa de radio, tres piezas e interruptores | Plan propio |
-| 4 · El traslado | Cápsula, anclaje, llaves, base y postura de los ocho personajes | Plan propio |
+| 2 · Presión en Criogenia | Manómetro, avisadores, válvulas y volantes (**hechos**, [medidas](#contrato-de-la-entrega-2-presión-en-criogenia)) | Nada: lo hizo Claude |
+| 3 · Pedir auxilio | Mesa de radio, tres piezas e interruptores (**hechos**, [medidas](#contrato-de-la-entrega-3-pedir-auxilio)) | Nada: lo hizo Claude |
+| 4 · El traslado | Cápsula, anclaje, llaves, base y postura de los ocho personajes (**hechos**, [medidas](#contrato-de-la-entrega-4-el-traslado)) | Nada: lo hizo Claude |
 
 ## Contrato de la entrega 1
 
@@ -61,6 +61,83 @@ Las posiciones «en la camioneta» son locales a la camioneta aparcada. El capó
 **Entregados** por Claude el 2026-12-31, en `Assets/_Project/Resources/Audio`. Los tres bucles empalman sin corte: se reproducen enteros con `loop`. Si hace falta otro, se pide en «Peticiones»: no se sustituye por uno hecho por código.
 
 **Textos en pantalla.** Los estilos que ya hay, sin inventar otros: `HudSkin`, `HudGauge`, `HudMeasure`, `NoticeHud` a través de `PlayerFeedback.ShowInfo(..., NoticeTopic.Errand)`, y el aro de mantener pulsado de `HoldHud`.
+
+## Modelos de las entregas 2 a 4
+
+Hechos en Blender el 2026-12-31 y ya colocados (`PrototypeAssetBuilder.LabSurprise.cs`, `PrototypeAssetBuilder.ForestDistress.cs`). Se cargan como los de la entrega 1: `BakedProps.Load("ArtSource/Props/<X>/salida/<X>.bin", labMeshes)` y `BakedProps.Skin("<X>")`, con `<X>` = `Presion`, `Auxilio` o `Traslado`.
+
+Metros, ejes y giros de Unity; el frente mira a −Z. «Pared» quiere decir que el origen está en la pared y la pieza sobresale hacia −Z. Los sitios son locales a la pieza que se nombra. «Brilla» quiere decir material propio, de los `Glow…` que ya hay. Los sonidos de estas tres se piden en `SurpriseSounds.cs`: mientras falte una grabación propia suena otra que ya está en el juego, o nada.
+
+### Contrato de la entrega 2: Presión en Criogenia
+
+| Parte | Origen | Dónde va |
+|---|---|---|
+| `Manometro` | pared, centro de la esfera | centro a 1,55 de altura; mide 0,75 × 0,87 |
+| `Aguja` | su eje | `(0, 0, -0.100)` del `Manometro`; giro Z = `120 - 2.6667 * presión`, de 0 a 90 |
+| `Franja_Facil`, `_Normal`, `_Dificil`, `_Pesadilla` | el de la `Aguja` | una sola, en `(0, 0, -0.106)`; mismo giro, con la presión buscada. Lo verde cubre 6, 4, 3 o 2 puntos a cada lado; lo rojo empieza 15 por encima |
+| `Avisador` | pared, centro | tres en Criogenia, a 0,80 de altura y 0,30 entre ellos |
+| `Pulsador` | su cara | `(0.048, 0, -0.092)` del `Avisador`; al pulsar entra 0,006 hacia +Z |
+| `Repetidor` | pared, centro | uno junto a cada válvula |
+| `Mas`, `Quieta`, `Menos` | su centro | en los dos: `y` 0,062, 0 y −0,062, `z` −0,096; `x` −0,045 en el `Avisador` y 0 en el `Repetidor`. Brillan verde, ámbar y rojo; apagadas, con la textura |
+| `Rotulo_Contencion`, `_Laboratorio`, `_Bombas` | su centro | `(0, 0.122, -0.0915)` de `Avisador` y `Repetidor` |
+| `Valvula` | pared, centro del eje | a 1,25 de altura; mide 1,10 de alto y sale 0,34 |
+| `Indice` | su punta | `(-0.08 + 0.04 * posición, 0.262, -0.224)` de la `Valvula`, posición de 0 a 4 |
+| `Volante` | su centro | puesto, `(0, 0, -0.300)` de la `Valvula`; gira en Z (a la izquierda abre: Z positivo). Suelto en el suelo, a 0,030 y con X 90° |
+
+Las válvulas son iguales; dos salen sin `Volante`.
+
+### Contrato de la entrega 3: Pedir auxilio
+
+| Parte | Origen | Dónde va |
+|---|---|---|
+| `Mesa` | suelo, centro | 1,70 × 0,72; quien opera se pone en −Z |
+| `Lampara`, `Ampolla`, `Filamento` | base de la lámpara | los tres juntos en `(0.175, 0.915, 0.04)`; sueltos, de pie, a 0,015 del suelo. La `Ampolla` es vidrio; el `Filamento` brilla solo con corriente |
+| `Cristal` | su cara de contacto | `(0.425, 0.935, -0.051)`; suelto, tumbado con X 90° y a 0,020 |
+| `Manipulador` | centro de la base | `(0.12, 0.76, -0.215)`; suelto, apoyado a 0 |
+| `Brazo` | su eje | `(0, 0.0405, 0.018)` del `Manipulador`, siempre con él; al transmitir baja con X −4° |
+| `Aguja` | su eje | `(-0.245, 0.984, -0.0435)`; giro Z de +50° (nada) a −50° (señal limpia) |
+| `Boton_Izquierda`, `Boton_Derecha` | su base | `(-0.50, 0.810, -0.234)` y `(-0.38, 0.810, -0.234)`, los dos con X −28°; al pulsar entran 0,005 por su eje Y |
+| `Testigo` | su centro | `(0.485, 1.185, -0.0515)`; pone «EN EL AIRE». Encendido, su textura de color va **también** como mapa de emisión, o el texto desaparece |
+| `Interruptor` | pared, centro | a 1,40 de altura; la puerta abierta ocupa hasta 0,37 a su izquierda |
+| `Palanca` | su eje | `(0, -0.060, -0.062)` del `Interruptor`; X 0° con línea, −100° saltada |
+| `Piloto` | su centro | `(0.082, 0.140, -0.046)` del `Interruptor`; brilla rojo cuando ha saltado |
+
+Los sitios sin nombre de pieza son de la `Mesa`.
+
+### Contrato de la entrega 4: El traslado
+
+| Parte | Origen | Dónde va |
+|---|---|---|
+| `Capsula`, `Vidrio`, `Latido` | centro de la cápsula | los tres juntos; en el suelo, a 0,170. El `Vidrio` es vidrio; el `Latido` late con escala entre 0,92 y 0,98: a tamaño 1 asoma un milímetro por el vidrio |
+| `Anclaje` | pared, centro | a 1,25 de altura; la cápsula va en `(0, 0, -0.215)` |
+| `Garra_Izquierda`, `Garra_Derecha` | su bisagra | `(-0.160, 0.175, -0.072)` y `(0.160, 0.175, -0.072)` del `Anclaje`; X 0° cerrada, 75° abierta |
+| `Llave` | donde entra en el anclaje | `(-0.268, 0.180, -0.075)` y `(0.268, 0.180, -0.075)` del `Anclaje`; gira en Z. Suelta, a 0,0195 del suelo y con Z −90° |
+| `Base` | suelo, centro | junto al ascensor; la cápsula se apoya en `(0, 0.640, 0)` |
+| `Piloto` | su centro | `(0.062, 0.372, -0.108)` de la `Base`; brilla rojo sin cápsula y verde con ella |
+
+**Llevarla.** La postura está hecha en Blender para los ocho, en `ArtSource/Characters/Comun/Agarres/salida/Capsula_<Nombre>.json`, con los mismos ejes que las tarjetas (`CharacterModels.Grips.cs`, `CardGrip` y `RestTurns`). No hace falta buscar las manos por código ni retocar dedos.
+
+- `D[SW_Chest]` = giro actual del pecho por el inverso de su giro en reposo (`RestTurns`).
+- Para cada hueso de `bones`, en ese orden: `D[hueso] = D[anterior] * turns[i]`, y su giro es `D[hueso] * reposo[hueso]`. El anterior es el pecho para el brazo, el brazo para el antebrazo, el antebrazo para la mano, la mano para la primera falange y la falange previa para las demás.
+- La cápsula va en `pecho.position + D[SW_Chest] * capsule`, con giro `D[SW_Chest] * turn`. Como cuelga del pecho igual que los brazos, las manos no se despegan al andar.
+- `lean`: grados que la espalda se echa atrás. Se reparten entre `SW_Spine` y `SW_Chest` y el cuello compensa.
+
+Para retocar una: abrir `Agarres/Capsula_<Nombre>.blend`, mover la acción «Capsula» y exportar como dice la cabecera de `llevar_capsula.py`.
+
+### Sonidos de las entregas 2 a 4 (sin descargar)
+
+Candidatos buscados el 2026-12-31, todos grabaciones **CC0** según su ficha. **No se descargan sin permiso del usuario.** Al añadir el archivo a `Resources/Audio`, el juego lo usa solo.
+
+| Archivo del juego | Candidato | Tamaño | Mientras tanto |
+|---|---|---|---|
+| `valvula_giro` | [Rueda oxidada, Nox_Sound](https://freesound.org/people/Nox_Sound/sounds/559470/) | 1,3 MB | `escopeta_cierra` |
+| `vapor_revienta` | [Olla a presión, Joseph Sardin](https://bigsoundbank.com/pressure-cooker-s0805.html) | 9,3 MB | `capo_cerrar` |
+| `radio_ruido` | [Ruido de onda corta 2, zmobie](https://freesound.org/people/zmobie/sounds/257879/) | 0,24 MB | nada |
+| `radio_telegrafo` | [Manipulador Morse, Mediaman57](https://freesound.org/people/Mediaman57/sounds/347147/) | 2,8 MB | nada |
+| `chispas` | [Soldaduras cortas, Joseph Sardin](https://bigsoundbank.com/short-welds-s0952.html) | 0,9 MB | nada |
+| `capsula_latido` | [Latido 4, Joseph Sardin](https://bigsoundbank.com/heart-beat-4-s1929.html) | 6,5 MB | nada |
+
+`interruptor_salta` e `interruptor_sube` salen de la grabación 1092, ya descargada para la camioneta. El resto usa grabaciones que ya están en el juego.
 
 ## Reglas para todas las tareas
 
