@@ -146,7 +146,7 @@ namespace SomethingWaits.Tests.PlayMode
                     var pig = Butcher();
                     if (t < 3.6f)
                     {
-                        helper.Go("Correr", 1.35f * Mathf.Max(0f, t + 0.2f), Ground,
+                        helper.Go("Correr", 1.35f * Mathf.Max(0f, t + 0.2f),
                             PathPt(-4.8f, -13.0f), PathPt(-1.8f, -13.8f), PathPt(-0.2f, -14.0f));
                         helper.Face("Miedo", 1f);
                         helper.Look = pig.transform.position + Vector3.up * 1.1f;

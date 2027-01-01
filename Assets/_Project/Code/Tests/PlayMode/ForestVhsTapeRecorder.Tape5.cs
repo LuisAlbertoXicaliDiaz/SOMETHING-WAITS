@@ -263,7 +263,7 @@ namespace SomethingWaits.Tests.PlayMode
                 {
                     guard.Do("Cruzados");
                     guard.Look = t < 3.4f ? EyesS(chemist) : V(31.0f, 1.5f, 20.0f);
-                    bool inside = chemist.Go("Andar", 1.25f * (t + 0.5f), Ground,
+                    bool inside = chemist.Go("Andar", 1.25f * (t + 0.5f),
                         PathPt(36.4f, 19.6f), PathPt(36.4f, 23.6f), PathPt(36.4f, 26.2f));
                     if (inside) chemist.Do("Reposo", 0.3f);
                     CrateFor(chemist);
