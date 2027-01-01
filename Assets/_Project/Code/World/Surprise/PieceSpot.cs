@@ -16,6 +16,8 @@ namespace SomethingWaits.World
 
         private readonly NetworkVariable<byte> piece = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private Collider[] solids;
+        private bool hasPendingPiece;
+        private byte pendingPiece;
 
         public string Zone => zone;
         public MissionPieceId Piece => (MissionPieceId)piece.Value;
@@ -39,6 +41,11 @@ namespace SomethingWaits.World
         public override void OnNetworkSpawn()
         {
             piece.OnValueChanged += OnPieceChanged;
+            if (IsServer && hasPendingPiece)
+            {
+                hasPendingPiece = false;
+                piece.Value = pendingPiece;
+            }
             Show();
         }
 
@@ -47,6 +54,12 @@ namespace SomethingWaits.World
         /// <summary>Solo host: coloca una pieza en este sitio (None para dejarlo vacío).</summary>
         public void ServerSet(MissionPieceId next)
         {
+            if (!IsSpawned)
+            {
+                hasPendingPiece = true;
+                pendingPiece = (byte)next;
+                return;
+            }
             if (!IsServer) return;
             piece.Value = (byte)next;
         }

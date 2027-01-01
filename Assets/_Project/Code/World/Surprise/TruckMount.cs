@@ -53,6 +53,8 @@ namespace SomethingWaits.World
 
         public string GetLockedPrompt() => repair != null ? repair.MissingPrompt : string.Empty;
         public string DescribeMissingForClient(NetworkInteractable target, ulong clientId) => GetLockedPrompt();
+        /// <summary>Solo pruebas: comprueba si otro cliente podría empezar a montar.</summary>
+        public InteractionResult ServerCanMount(ulong clientId) => ServerCanInteract(clientId);
 
         protected override InteractionResult ServerCanInteract(ulong clientId)
         {

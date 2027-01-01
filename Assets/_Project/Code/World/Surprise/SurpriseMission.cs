@@ -34,6 +34,8 @@ namespace SomethingWaits.World
         private readonly NetworkVariable<byte> foundMask = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> powered = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> barrierOpen = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private bool hasPendingActivation, pendingActive;
+        private int pendingSeed;
 
         public abstract SurpriseKind Kind { get; }
         public virtual MissionPieceId[] Pieces => SurpriseRules.PiecesOf(Kind);
@@ -67,6 +69,12 @@ namespace SomethingWaits.World
             foundMask.OnValueChanged += OnFoundChanged;
             powered.OnValueChanged += OnWorldChanged;
             barrierOpen.OnValueChanged += OnWorldChanged;
+            if (IsServer && hasPendingActivation)
+            {
+                hasPendingActivation = false;
+                if (pendingActive) ServerActivate(pendingSeed);
+                else ServerDeactivate();
+            }
             if (active.Value) Active = this;
         }
 
@@ -98,6 +106,13 @@ namespace SomethingWaits.World
         /// <summary>Solo host: activa esta misión con la semilla de la partida.</summary>
         public void ServerActivate(int seed)
         {
+            if (!IsSpawned)
+            {
+                hasPendingActivation = true;
+                pendingActive = true;
+                pendingSeed = seed;
+                return;
+            }
             if (!IsServer) return;
             foundMask.Value = 0;
             active.Value = true;
@@ -108,6 +123,12 @@ namespace SomethingWaits.World
         /// <summary>Solo host: deja esta misión apagada en esta partida.</summary>
         public void ServerDeactivate()
         {
+            if (!IsSpawned)
+            {
+                hasPendingActivation = true;
+                pendingActive = false;
+                return;
+            }
             if (!IsServer) return;
             active.Value = false;
             if (Active == this) Active = null;

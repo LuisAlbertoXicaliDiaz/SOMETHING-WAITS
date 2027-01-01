@@ -33,12 +33,12 @@ namespace SomethingWaits.DebugTools.Editor
         {
             var m = new PropMesh();
             P.Desk(m.At(V(4.5f, 0f, -35.05f), 180f), 1.7f);
-            P.Papers(m.At(V(4.1f, 0f, -35.15f)), 0.765f, 31);
+            P.Papers(m.At(V(4.90f, 0f, -35.34f)), 0.765f, 31, 0.14f);
             P.Chair(m.At(V(4.6f, 0f, -35.9f), 170f));
             P.Shelf(m.At(V(4.3f, 0f, -37.2f), 180f), 1.6f, 33);
             P.Extinguisher(m.At(V(2.85f, 0f, -37.1f), -90f));
             m.At(Vector3.zero);
-            Truck(m.At(ExitTruckAt, ExitTruckYaw), "verde"); // la que los trajo y la que los saca
+            exitTruckRoot = Truck(m.At(ExitTruckAt, ExitTruckYaw), "verde", includeHood: false); // el capó lo mueve la misión sorpresa
             m.At(Vector3.zero);
             m.Build("Llegada", labStatic, labMeshes);
             // La única luz de la garita, de pilas: se entra viendo algo.

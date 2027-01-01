@@ -365,6 +365,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             BuildLabCreature(entry, vents);
             SetArray(mission, "specimens", BuildSpecimens()); // antes del reparto: ningún objeto cae encima
+            SetArray(mission, "surprises", new Object[] { BuildForestSurprise() });
             BuildItemScatter(items);
             Pickup(pickups, pickupPrefab, "Lanzadardos", dartGunItem, V(5.0f, 0.77f, -35.0f)); // en la mesa de la garita, donde se empieza
             foreach (var (spec, safe) in builtContainers)

@@ -408,7 +408,7 @@ namespace SomethingWaits.DebugTools.Editor
         /// Camioneta de los guardas (frente +Z), modelada en Blender (ArtSource/Props/Camioneta/camioneta.py) con tres pinturas:
         /// «verde», «amarilla» y «blanca». Con <paramref name="hood"/>, el capó levantado y el motor a la vista.
         /// </summary>
-        private static void Truck(PropMesh m, string paint, bool hood = false)
+        private static Transform Truck(PropMesh m, string paint, bool hood = false, bool includeHood = true)
         {
             var parts = BakedProps.Load("ArtSource/Props/Camioneta/salida/Camioneta.bin", labMeshes);
             var skin = BakedProps.Skin("Camioneta", paint);
@@ -417,10 +417,12 @@ namespace SomethingWaits.DebugTools.Editor
             root.localPosition = m.Matrix.GetPosition();
             root.localRotation = m.Matrix.rotation;
             BakedProps.Put("Cuerpo", root, parts["Cuerpo"], skin, Vector3.zero, Quaternion.identity, isStatic: true);
-            BakedProps.Put("Capo", root, parts["Capo"], skin, V(0f, 1.075f, 1.03f), Quaternion.Euler(hood ? -52f : 0f, 0f, 0f), isStatic: true);
+            if (includeHood)
+                BakedProps.Put("Capo", root, parts["Capo"], skin, V(0f, 1.075f, 1.03f), Quaternion.Euler(hood ? -52f : 0f, 0f, 0f), isStatic: true);
             BakedProps.Put("Vidrio", root, parts["Vidrio"], BakedProps.Skin("Camioneta", paint, "Camioneta_Vidrio", clear: 0.62f), Vector3.zero, Quaternion.identity, isStatic: true, shadows: false);
             m.Collider(V(0f, 0.75f, 0f), V(1.95f, 1.2f, 4.9f));
             m.Collider(V(0f, 1.5f, 0.05f), V(1.75f, 0.9f, 1.5f));
+            return root;
         }
 
         private static void PicnicTable(PropMesh m)
