@@ -181,5 +181,83 @@ namespace SomethingWaits.Tests.EditMode.Missions
             Assert.AreEqual(MissionStage.LayoutError, MissionModel.Evaluate(broken));
             Assert.IsTrue(MissionModel.IsOver(MissionStage.LayoutError));
         }
+
+        private static MissionFacts Forest(bool pending) => new()
+        {
+            Started = true,
+            SpecimensRequired = 6,
+            SpecimensFound = 6,
+            RequiredGenerators = 3,
+            ActiveGeneratorsRunning = 3,
+            SurprisePending = pending,
+        };
+
+        [Test]
+        public void TheSurpriseComesAfterTheLightAndBeforeLeaving()
+        {
+            Assert.AreEqual(MissionStage.Surprise, MissionModel.Evaluate(Forest(true)));
+            Assert.AreEqual(MissionStage.ActivateExtraction, MissionModel.Evaluate(Forest(false)));
+        }
+
+        [Test]
+        public void WithTheBarrierOpenTheSurpriseStillShows()
+        {
+            var f = Forest(true);
+            f.ExtractionActivated = true;
+            f.ElevatorOpen = true;
+            Assert.AreEqual(MissionStage.Surprise, MissionModel.Evaluate(f));
+        }
+
+        [Test]
+        public void NobodyEscapesWithTheSurprisePending()
+        {
+            var f = Forest(true);
+            f.ExtractionActivated = true;
+            f.ElevatorOpen = true;
+            f.Escaped = true;
+            Assert.AreNotEqual(MissionStage.Completed, MissionModel.Evaluate(f));
+        }
+
+        [Test]
+        public void EveryoneDownedStillLosesWithTheSurprisePending()
+        {
+            var f = Forest(true);
+            f.EveryoneDowned = true;
+            Assert.AreEqual(MissionStage.Failed, MissionModel.Evaluate(f));
+        }
+
+        [Test]
+        public void WithoutLightTheSurpriseWaits()
+        {
+            var f = Forest(true);
+            f.ActiveGeneratorsRunning = 2;
+            Assert.AreEqual(MissionStage.ActivateGenerators, MissionModel.Evaluate(f));
+        }
+
+        [Test]
+        public void InTheLabItComesBeforeTheScan()
+        {
+            var f = new MissionFacts
+            {
+                Started = true,
+                UseVariableFlow = true,
+                FuseInstalled = true,
+                RequiredGenerators = 3,
+                ActiveGeneratorsRunning = 3,
+                SampleMissing = true,
+                SurprisePending = true,
+            };
+            Assert.AreEqual(MissionStage.Surprise, MissionModel.Evaluate(f));
+        }
+
+        [Test]
+        public void WithASurpriseThereAreFourParts()
+        {
+            Assert.AreEqual((3, "La camioneta no arranca"), MissionModel.Chapter(MissionStage.Surprise, true, "La camioneta no arranca"));
+            Assert.AreEqual((4, "Salir del bosque"), MissionModel.Chapter(MissionStage.Gather, true, "La camioneta no arranca"));
+            Assert.AreEqual((3, "Salir del bosque"), MissionModel.Chapter(MissionStage.Gather, true));
+            Assert.AreEqual(4, MissionModel.ChaptersOf(true));
+            Assert.AreEqual(3, MissionModel.ChaptersOf(false));
+        }
     }
 }

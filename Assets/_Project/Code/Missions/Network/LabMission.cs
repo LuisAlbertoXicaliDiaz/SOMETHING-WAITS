@@ -32,6 +32,8 @@ namespace SomethingWaits.Missions
         [SerializeField] private NetworkSpecimen[] specimens = Array.Empty<NetworkSpecimen>();
         [Tooltip("Encargo que, completo, dice en qué edificio está cada muestra. Opcional.")]
         [SerializeField] private NetworkErrand signal;
+        [Tooltip("Misiones sorpresa disponibles en esta escena. El host elige una con semilla sin repetir la anterior.")]
+        [SerializeField] private SurpriseMission[] surprises = Array.Empty<SurpriseMission>();
         [Tooltip("Segundos que todos deben permanecer dentro antes de cerrar (prototipo, Claude Code).")]
         [SerializeField, Min(0f)] private float gatherSeconds = 3f;
         [Tooltip("Segundos con todos derribados antes de perder (prototipo, Claude Code).")]
@@ -125,6 +127,7 @@ namespace SomethingWaits.Missions
             MissionStage.FindFuse or MissionStage.DeliverFuse when generator != null && generator.FusesRequired > 1 =>
                 MissionModel.DescribeFuses(generator.FusesPlaced, generator.FusesRequired),
             MissionStage.ScanSample when scanner != null && scanner.IsAnalyzing => "Espera a que termine el análisis",
+            MissionStage.Surprise when SurpriseMission.Active != null => SurpriseMission.Active.Objective,
             _ => MissionModel.Describe(stage.Value, playersInside.Value, playersTotal.Value),
         };
 
@@ -132,7 +135,7 @@ namespace SomethingWaits.Missions
         public NetworkGenerator[] GeneratorCandidates => generatorCandidates;
 
         /// <summary>IPowerSource para la consola de extracción y luces: solo responde con energía validada.</summary>
-        public bool IsPowered => layoutValid.Value && stage.Value is MissionStage.ScanSample or MissionStage.ActivateExtraction or MissionStage.WaitForElevator or MissionStage.Gather or MissionStage.Completed;
+        public bool IsPowered => layoutValid.Value && stage.Value is MissionStage.Surprise or MissionStage.ScanSample or MissionStage.ActivateExtraction or MissionStage.WaitForElevator or MissionStage.Gather or MissionStage.Completed;
         public NetworkScanner Scanner => scanner;
         public event Action<bool> PowerChanged;
         public NetworkGenerator Generator => generator;
@@ -297,6 +300,7 @@ namespace SomethingWaits.Missions
                 Debug.LogError($"[LabMission] No se puede iniciar la partida: {layoutErrorMessage}");
                 stage.Value = MissionStage.LayoutError;
             }
+            InitializeSurprise();
         }
 
         /// <summary>Bosque: el reparto de llaves y herramientas de siempre y, con la misma semilla, una muestra en cada zona y qué generadores hay.</summary>
@@ -325,10 +329,41 @@ namespace SomethingWaits.Missions
             }
             layoutValid.Value = ok && powered && chosen.Count == SpecimenHunt.Required;
             ApplyGeneratorMask();
+            InitializeSurprise();
             if (layoutValid.Value) return;
             layoutErrorMessage = !ok ? layoutProvider.LastLayoutError : powered ? "Alguna zona no tiene sitio para su muestra." : "No hay bastantes generadores.";
             Debug.LogError($"[LabMission] No se puede iniciar la partida: {layoutErrorMessage}");
             stage.Value = MissionStage.LayoutError;
+        }
+
+        private void InitializeSurprise()
+        {
+            if (surprises == null || surprises.Length == 0) return;
+            if (!layoutValid.Value || !SurpriseMission.Enabled)
+            {
+                foreach (var s in surprises) if (s != null) s.ServerDeactivate();
+                return;
+            }
+            var available = new List<SurpriseKind>(surprises.Length);
+            for (int i = 0; i < surprises.Length; i++)
+                if (surprises[i] != null && surprises[i].Kind != SurpriseKind.None)
+                    available.Add(surprises[i].Kind);
+            var forced = SurpriseMission.ForcedKind;
+            var kind = forced != SurpriseKind.None && available.Contains(forced)
+                ? forced
+                : SurpriseRules.Pick(available, SurpriseHistoryStore.Last(MatchMaps.Current), matchSeed.Value);
+            SurpriseMission chosen = null;
+            for (int i = 0; i < surprises.Length; i++)
+            {
+                var s = surprises[i];
+                if (s == null) continue;
+                if (chosen == null && s.Kind == kind) chosen = s;
+                else s.ServerDeactivate();
+            }
+            if (chosen == null) return;
+            chosen.ServerActivate(matchSeed.Value);
+            if (SurpriseMission.PersistHistory && forced == SurpriseKind.None)
+                SurpriseHistoryStore.Record(MatchMaps.Current, chosen.Kind);
         }
 
         private void OnSpecimenTaken(NetworkSpecimen taken) => specimenMask.Value |= (byte)(1 << taken.Area);
@@ -354,6 +389,8 @@ namespace SomethingWaits.Missions
                 if (systems != null)
                     foreach (var s in systems) if (s != null && !s.OutOfService && !s.IsActivated) s.ServerTryInteract(NetworkManager.ServerClientId);
             }
+            if (SurpriseMission.Active != null && SurpriseMission.Active.IsActiveMission)
+                SurpriseMission.Active.ServerForceComplete();
         }
 
         /// <summary>Solo pruebas en host (F7): completa la misión y lanza la cinemática final al instante.</summary>
@@ -453,6 +490,7 @@ namespace SomethingWaits.Missions
         private void OnExtractionRequested()
         {
             if (!IsPowered) return;
+            if (SurpriseMission.IsPending && SurpriseMission.Active.BlocksCall) return;
             elevator.ServerCall();
         }
 
@@ -485,7 +523,8 @@ namespace SomethingWaits.Missions
             }
             Set(playersTotal, living);
             Set(playersInside, inside);
-            UpdateElevator(MissionModel.EveryoneInside(inside, living));
+            bool surprisePending = SurpriseMission.IsPending;
+            UpdateElevator(MissionModel.EveryoneInside(inside, living) && !surprisePending);
             if (present == 0 || standing > 0) allDownSince = -1f;
             else if (allDownSince < 0f) allDownSince = Time.time;
 
@@ -519,17 +558,24 @@ namespace SomethingWaits.Missions
                     generator.ServerForcePowered();
             }
 
+            bool poweredNow = HuntsSpecimens
+                ? runningCount >= generatorsRequired.Value
+                : variableFlowActive
+                    ? (fuseInstalled && generatorsRequired.Value > 0 && runningCount >= generatorsRequired.Value)
+                    : (generator != null && generator.IsPowered);
+            bool elevatorOpen = elevator != null && elevator.State is ElevatorState.Open or ElevatorState.Closing;
+            if (SurpriseMission.Active != null && SurpriseMission.Active.IsActiveMission)
+                SurpriseMission.Active.ServerSetWorldState(poweredNow, elevatorOpen);
+
             var next = MissionModel.Evaluate(new MissionFacts
             {
                 Started = entryConsole.IsActivated && !IntroSequence.IsPlaying,
                 FuseCarried = fuse,
                 FuseInstalled = fuseInstalled,
-                Powered = variableFlowActive
-                    ? (fuseInstalled && generatorsRequired.Value > 0 && runningCount >= generatorsRequired.Value)
-                    : (generator != null && generator.IsPowered),
+                Powered = poweredNow,
                 SystemsRestored = systems.All(s => s.IsActivated),
                 ExtractionActivated = extractionConsole.IsActivated,
-                ElevatorOpen = elevator.State is ElevatorState.Open or ElevatorState.Closing,
+                ElevatorOpen = elevatorOpen,
                 Escaped = escaped,
                 EveryoneDowned = allDownSince >= 0f && Time.time - allDownSince >= defeatSeconds,
                 UseVariableFlow = variableFlowActive,
@@ -542,6 +588,7 @@ namespace SomethingWaits.Missions
                 SpecimensRequired = HuntsSpecimens ? SpecimenHunt.Required : 0,
                 SpecimensFound = SpecimenHunt.Count(specimenMask.Value),
                 SampleMissing = scanner != null && !scanner.IsScanned,
+                SurprisePending = surprisePending,
             });
             if (next == stage.Value) return;
             if (MissionModel.IsOver(next)) elapsed.Value = Time.time - startedAt;

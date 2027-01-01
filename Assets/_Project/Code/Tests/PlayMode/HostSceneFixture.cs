@@ -43,6 +43,9 @@ namespace SomethingWaits.Tests.PlayMode
         /// <summary>La sala previa solo se ve en sus propias pruebas.</summary>
         protected virtual bool LobbyEnabled => false;
 
+        /// <summary>Las misiones sorpresa solo se activan en sus propias pruebas.</summary>
+        protected virtual bool SurpriseEnabled => false;
+
         /// <summary>Las ventajas de los roles, apagadas salvo en sus propias pruebas: cambian los valores comunes.</summary>
         protected virtual bool RolesEnabled => false;
 
@@ -57,6 +60,9 @@ namespace SomethingWaits.Tests.PlayMode
             SomethingWaits.Inventory.ItemScatter.Enabled = ScatterEnabled;
             SomethingWaits.World.IntroSequence.Enabled = IntroEnabled;
             SomethingWaits.World.TeamLobby.Enabled = LobbyEnabled;
+            SomethingWaits.World.SurpriseMission.Enabled = SurpriseEnabled;
+            SomethingWaits.World.SurpriseMission.PersistHistory = false;
+            SomethingWaits.World.SurpriseMission.ForcedKind = SomethingWaits.World.SurpriseKind.None;
 #if UNITY_EDITOR
             var op = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
                 SceneToLoad, new LoadSceneParameters(LoadSceneMode.Single));

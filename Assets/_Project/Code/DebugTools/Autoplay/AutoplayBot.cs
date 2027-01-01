@@ -93,6 +93,7 @@ namespace SomethingWaits.DebugTools
             CreatureSpawner.Enabled = !args.Contains("-nocreature");
             IntroSequence.Enabled = false;
             TeamLobby.Enabled = false;
+            SurpriseMission.Enabled = false;
             Application.runInBackground = true;
         }
 

@@ -28,6 +28,8 @@ namespace SomethingWaits.Missions
         ScanSample = 14,
         /// <summary>Bosque: juntar las seis muestras del 07.</summary>
         CollectSpecimens = 15,
+        /// <summary>Misión sorpresa de la partida, entre la luz y la salida.</summary>
+        Surprise = 16,
     }
 
     /// <summary>Hechos del mundo que el host observa; de ellos se deduce la etapa.</summary>
@@ -56,6 +58,8 @@ namespace SomethingWaits.Missions
         /// <summary>Bosque: muestras del 07 que hay que juntar (0 = este mapa no va de eso) y las que ya tiene el equipo.</summary>
         public int SpecimensRequired;
         public int SpecimensFound;
+        /// <summary>La misión sorpresa de esta partida aún no se ha completado.</summary>
+        public bool SurprisePending;
     }
 
     /// <summary>
@@ -71,8 +75,9 @@ namespace SomethingWaits.Missions
             if (f.SpecimensRequired > 0) return EvaluateSpecimens(f);
             if (f.UseVariableFlow) return EvaluateVariable(f);
 
-            if (f.Escaped) return MissionStage.Completed;
+            if (f.Escaped && !f.SurprisePending) return MissionStage.Completed;
             if (f.EveryoneDowned) return MissionStage.Failed;
+            if (f.Powered && f.SurprisePending) return MissionStage.Surprise;
             if (f.ExtractionActivated) return f.ElevatorOpen ? MissionStage.Gather : MissionStage.WaitForElevator;
             if (f.Powered) return f.SystemsRestored ? MissionStage.ActivateExtraction : MissionStage.RestoreSystems;
             if (f.FuseInstalled) return MissionStage.StartGenerator;
@@ -83,10 +88,11 @@ namespace SomethingWaits.Missions
         {
             bool all = f.SpecimensFound >= f.SpecimensRequired;
             bool power = f.ActiveGeneratorsRunning >= f.RequiredGenerators; // sin generadores que encender (0), ya la hay
-            if (f.Escaped && all && power && f.ExtractionActivated) return MissionStage.Completed;
+            if (f.Escaped && all && power && f.ExtractionActivated && !f.SurprisePending) return MissionStage.Completed;
             if (f.EveryoneDowned) return MissionStage.Failed;
             if (!all) return MissionStage.CollectSpecimens;
             if (!power) return MissionStage.ActivateGenerators;
+            if (f.SurprisePending) return MissionStage.Surprise;
             if (!f.ExtractionActivated) return MissionStage.ActivateExtraction;
             return f.ElevatorOpen ? MissionStage.Gather : MissionStage.WaitForElevator;
         }
@@ -94,8 +100,9 @@ namespace SomethingWaits.Missions
         private static MissionStage EvaluateVariable(in MissionFacts f)
         {
             bool allGeneratorsRunning = f.FuseInstalled && f.RequiredGenerators > 0 && f.ActiveGeneratorsRunning >= f.RequiredGenerators;
-            if (f.Escaped && allGeneratorsRunning && f.ExtractionActivated) return MissionStage.Completed;
+            if (f.Escaped && allGeneratorsRunning && f.ExtractionActivated && !f.SurprisePending) return MissionStage.Completed;
             if (f.EveryoneDowned) return MissionStage.Failed;
+            if (allGeneratorsRunning && f.SurprisePending) return MissionStage.Surprise;
             if (allGeneratorsRunning && f.ExtractionActivated) return f.ElevatorOpen ? MissionStage.Gather : MissionStage.WaitForElevator;
             if (allGeneratorsRunning) return f.SampleMissing ? MissionStage.ScanSample : MissionStage.ActivateExtraction;
             if (f.FuseInstalled) return MissionStage.ActivateGenerators;
@@ -144,17 +151,23 @@ namespace SomethingWaits.Missions
         public static string DescribeFuses(int placed, int required) =>
             $"Encuentra y coloca los fusibles ({placed}/{required}) · En Dirección solo hay uno.";
 
-        /// <summary>La misión, en tres partes. El número de la que toca (0 si esa etapa no es de ninguna) y cómo se llama.</summary>
-        public static (int Number, string Title) Chapter(MissionStage stage, bool hunt) => stage switch
+        /// <summary>La misión, en tres partes (o cuatro si hay misión sorpresa). El número de la que toca (0 si esa etapa no es de ninguna) y cómo se llama.</summary>
+        public static (int Number, string Title) Chapter(MissionStage stage, bool hunt, string surprise = null)
         {
-            MissionStage.FindRedKeycard or MissionStage.FindCredentials => (1, "Entrar en Dirección"),
-            MissionStage.CollectSpecimens => (1, "Reunir las muestras"),
-            MissionStage.FindFuse or MissionStage.DeliverFuse or MissionStage.StartGenerator or MissionStage.RestoreSystems or MissionStage.ActivateGenerators => (2, "Devolver la luz"),
-            MissionStage.ScanSample or MissionStage.ActivateExtraction or MissionStage.WaitForElevator or MissionStage.Gather => (3, hunt ? "Salir del bosque" : "Salir de aquí"),
-            _ => (0, string.Empty),
-        };
+            bool hasSurprise = !string.IsNullOrEmpty(surprise);
+            return stage switch
+            {
+                MissionStage.FindRedKeycard or MissionStage.FindCredentials => (1, "Entrar en Dirección"),
+                MissionStage.CollectSpecimens => (1, "Reunir las muestras"),
+                MissionStage.FindFuse or MissionStage.DeliverFuse or MissionStage.StartGenerator or MissionStage.RestoreSystems or MissionStage.ActivateGenerators => (2, "Devolver la luz"),
+                MissionStage.Surprise when hasSurprise => (3, surprise),
+                MissionStage.ScanSample or MissionStage.ActivateExtraction or MissionStage.WaitForElevator or MissionStage.Gather => (hasSurprise ? 4 : 3, hunt ? "Salir del bosque" : "Salir de aquí"),
+                _ => (0, string.Empty),
+            };
+        }
 
         public const int Chapters = 3;
+        public static int ChaptersOf(bool surprise) => surprise ? 4 : Chapters;
 
         public static string Describe(MissionStage stage, int inside, int connected) => stage switch
         {
@@ -167,6 +180,7 @@ namespace SomethingWaits.Missions
             MissionStage.ActivateGenerators => "Enciende los generadores · Sin luz, el ascensor no responde. Os van a oír.",
             MissionStage.RestoreSystems => MatchMaps.InForest ? "Restablece los sistemas de la estación" : "Restablece los sistemas del laboratorio",
             MissionStage.CollectSpecimens => "Reúne las muestras del 07",
+            MissionStage.Surprise => "Completa el objetivo pendiente",
             MissionStage.ScanSample => "Analiza una muestra · El ascensor no baja sin ella.",
             MissionStage.ActivateExtraction => MatchMaps.InForest ? "Abre la barrera de la carretera desde la garita" : "Llama al ascensor · Tarda en llegar, y no sois los únicos que lo oyen.",
             MissionStage.WaitForElevator => MatchMaps.InForest ? "Sobrevive mientras se levanta la barrera" : "Sobrevive mientras llega el ascensor",
