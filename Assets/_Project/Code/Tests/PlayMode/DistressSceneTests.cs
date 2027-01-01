@@ -19,6 +19,13 @@ namespace SomethingWaits.Tests.PlayMode
         private static DistressRadio Radio => Object.FindAnyObjectByType<DistressRadio>();
         private static DistressBreaker Breaker(int i) => Object.FindObjectsByType<DistressBreaker>().Single(b => b.Index == i);
 
+        private static bool Sounds(string clip)
+        {
+            foreach (var source in Object.FindObjectsByType<AudioSource>(FindObjectsInactive.Exclude))
+                if (source.isPlaying && source.clip != null && source.clip.name == clip) return true;
+            return false;
+        }
+
         private IEnumerator OpenGate()
         {
             yield return WaitGrounded();
@@ -94,6 +101,8 @@ namespace SomethingWaits.Tests.PlayMode
 
             yield return Use(Radio);
             Assert.IsTrue(mission.IsTransmitting);
+            yield return null;
+            Assert.IsTrue(Sounds("radio_telegrafo"), "Se oye el telégrafo mientras se transmite");
             int resets = 0;
             for (float t = 0f; t < 110f && !mission.IsComplete; t += Time.deltaTime)
             {
@@ -101,6 +110,8 @@ namespace SomethingWaits.Tests.PlayMode
                 {
                     resets++;
                     var breaker = Breaker(mission.Tripped);
+                    yield return null;
+                    Assert.IsTrue(Sounds("chispas"), "El interruptor saltado suelta chispas");
                     Assert.AreEqual("Subir el interruptor", breaker.GetPrompt());
                     yield return CanBeAimedAt(breaker);
                     Assert.AreEqual(InteractionResult.Ok, breaker.ServerTryInteract(LocalClientId));

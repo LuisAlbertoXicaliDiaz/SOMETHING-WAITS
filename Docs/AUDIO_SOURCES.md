@@ -246,3 +246,18 @@ Se cortan, nivelan y empalman con `Tools/audio/make_repair_sounds.py`.
 | `cargador_zumbido` (bucle) | [Electrical transformer hum #1 (id 0064)](https://bigsoundbank.com/electric-transformer-1-s0064.html), Joseph Sardin |
 | `cargador_listo` | [Electric circuit breaker (id 1092)](https://bigsoundbank.com/electric-circuit-breaker-s1092.html), Joseph Sardin |
 | `pieza_coger` | `lata_2`, que ya estaba en el juego (origen arriba) |
+
+## Presión en Criogenia, Pedir auxilio y El traslado (2027-01-01)
+
+Solo grabaciones, **ninguna hecha por código** (pedido del usuario). Descargadas con su permiso; licencia **CC0** leída en cada ficha. Originales en `Downloads\Sonidos\MisionesSorpresa`; de Freesound se usa el MP3 de escucha.
+Se cortan, nivelan y empalman con `Tools/audio/make_surprise_sounds.py`.
+
+| Archivo del juego | Original |
+|---|---|
+| `valvula_giro` | [Foley Mechanism Wheel Moderate Rusty Loop](https://freesound.org/people/Nox_Sound/sounds/559470/), Nox_Sound |
+| `vapor_revienta` | [Pressure cooker (id 0805)](https://bigsoundbank.com/pressure-cooker-s0805.html), Joseph Sardin |
+| `radio_ruido` (bucle) | [Short Wave Radio Noise 2](https://freesound.org/people/zmobie/sounds/257879/), zmobie |
+| `radio_telegrafo` (bucle) | [SOS-MorseCode](https://freesound.org/people/Mediaman57/sounds/347147/), Mediaman57 |
+| `chispas` (bucle) | [Short MIG/MAG welds (id 0952)](https://bigsoundbank.com/short-welds-s0952.html), Joseph Sardin |
+| `capsula_latido` | [Heartbeat #4 (id 1929)](https://bigsoundbank.com/heart-beat-4-s1929.html), Joseph Sardin |
+| `interruptor_salta`, `interruptor_sube` | [Electric circuit breaker (id 1092)](https://bigsoundbank.com/electric-circuit-breaker-s1092.html), Joseph Sardin |

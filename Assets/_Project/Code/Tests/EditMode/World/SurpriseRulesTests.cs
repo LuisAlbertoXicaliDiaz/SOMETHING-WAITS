@@ -158,6 +158,13 @@ namespace SomethingWaits.Tests.EditMode.World
         }
 
         [Test]
+        public void RecordedSoundsAreInTheGame()
+        {
+            foreach (string[] names in new[] { SurpriseSounds.Valve, SurpriseSounds.Burst, SurpriseSounds.Static, SurpriseSounds.Morse, SurpriseSounds.Trip, SurpriseSounds.Sparks, SurpriseSounds.Lever, SurpriseSounds.Heart })
+                Assert.AreEqual(names[0], SurpriseSounds.Get(names)?.name);
+        }
+
+        [Test]
         public void EveryPieceHasItsOwnBit()
         {
             int seen = 0;

@@ -124,20 +124,9 @@ Los sitios sin nombre de pieza son de la `Mesa`.
 
 Para retocar una: abrir `Agarres/Capsula_<Nombre>.blend`, mover la acción «Capsula» y exportar como dice la cabecera de `llevar_capsula.py`.
 
-### Sonidos de las entregas 2 a 4 (sin descargar)
+### Sonidos de las entregas 2 a 4
 
-Candidatos buscados el 2026-12-31, todos grabaciones **CC0** según su ficha. **No se descargan sin permiso del usuario.** Al añadir el archivo a `Resources/Audio`, el juego lo usa solo.
-
-| Archivo del juego | Candidato | Tamaño | Mientras tanto |
-|---|---|---|---|
-| `valvula_giro` | [Rueda oxidada, Nox_Sound](https://freesound.org/people/Nox_Sound/sounds/559470/) | 1,3 MB | `escopeta_cierra` |
-| `vapor_revienta` | [Olla a presión, Joseph Sardin](https://bigsoundbank.com/pressure-cooker-s0805.html) | 9,3 MB | `capo_cerrar` |
-| `radio_ruido` | [Ruido de onda corta 2, zmobie](https://freesound.org/people/zmobie/sounds/257879/) | 0,24 MB | nada |
-| `radio_telegrafo` | [Manipulador Morse, Mediaman57](https://freesound.org/people/Mediaman57/sounds/347147/) | 2,8 MB | nada |
-| `chispas` | [Soldaduras cortas, Joseph Sardin](https://bigsoundbank.com/short-welds-s0952.html) | 0,9 MB | nada |
-| `capsula_latido` | [Latido 4, Joseph Sardin](https://bigsoundbank.com/heart-beat-4-s1929.html) | 6,5 MB | nada |
-
-`interruptor_salta` e `interruptor_sube` salen de la grabación 1092, ya descargada para la camioneta. El resto usa grabaciones que ya están en el juego.
+Descargados el 2027-01-01 con permiso del usuario y ya en el juego; orígenes en `Docs/AUDIO_SOURCES.md`. Falta su opinión. `avisador_pulso`, `pieza_encaja`, `antena_zumbido`, `capsula_suelo` y `capsula_base` siguen usando la grabación de reserva de `SurpriseSounds.cs`.
 
 ## Reglas para todas las tareas
 
