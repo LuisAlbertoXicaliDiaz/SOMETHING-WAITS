@@ -60,6 +60,15 @@ namespace SomethingWaits.World
             piece.Value = (byte)next;
         }
 
+        /// <summary>Solo host, para probar (F4): trae este sitio, con su pieza, a otro punto en todos los equipos.</summary>
+        public void ServerBring(Vector3 to)
+        {
+            if (IsServer && IsSpawned) BringRpc(to);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void BringRpc(Vector3 to) => transform.position = to;
+
         private void OnPieceChanged(byte previous, byte current) => Show();
 
         private void Show()

@@ -66,5 +66,13 @@ namespace SomethingWaits.World
             StimulusService.TryEmit(StimulusType.Switch, transform.position, clientId);
             ServerActivated?.Invoke();
         }
+
+        /// <summary>Solo host, para probar: se activa sin tener que estar delante.</summary>
+        public void ServerForceActivated()
+        {
+            if (!IsServer || OutOfService || activated.Value) return;
+            activated.Value = true;
+            ServerActivated?.Invoke();
+        }
     }
 }

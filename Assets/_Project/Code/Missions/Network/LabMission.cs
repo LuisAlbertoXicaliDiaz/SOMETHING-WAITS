@@ -395,6 +395,26 @@ namespace SomethingWaits.Missions
                 SurpriseMission.Active.ServerForceComplete();
         }
 
+        /// <summary>Solo pruebas en host (F8): empieza la partida si hace falta y devuelve la luz, sin tocar la misión sorpresa.</summary>
+        public void ServerForcePower()
+        {
+            if (!IsServer) return;
+            if (gathering.Value) ServerCloseLobby();
+            if (entryConsole != null) entryConsole.ServerForceActivated();
+            if (HuntsSpecimens)
+            {
+                foreach (var s in specimens) if (s != null && s.IsWaiting) s.ServerSetPresent(false);
+                specimenMask.Value = (byte)((1 << SpecimenHunt.Areas.Length) - 1);
+            }
+            else if (generator != null)
+            {
+                for (int i = 0; i < 4 && !generator.HasFuse; i++) generator.ServerInstallFuse();
+                if (!generator.IsPowered) generator.ServerForcePowered();
+            }
+            if (generatorCandidates != null)
+                foreach (var g in generatorCandidates) if (g != null && g.IsCandidateActive && !g.IsPowered) g.ServerForcePowered();
+        }
+
         /// <summary>Solo pruebas en host (F7): completa la misión y lanza la cinemática final al instante.</summary>
         public void ServerForceEscape()
         {
