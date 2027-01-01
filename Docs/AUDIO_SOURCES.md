@@ -231,3 +231,18 @@ Se montan con `Tools/audio/make_shotgun_sounds.py`; los originales están en `Do
 | `escopeta_pitido` | Calculado, sin grabaciones | Propio |
 
 El primer disparo que se usó llevaba trozos del sonido original de DOOM y se quitó el 2026-12-31. No volver a ponerlo.
+
+## La camioneta no arranca (2026-12-31)
+
+Solo grabaciones, **ninguna hecha por código** (pedido del usuario). Descargadas con su permiso; licencia **CC0** leída en cada ficha ese día. Originales en `Downloads\Sonidos\PiezasCamioneta`.
+Se cortan, nivelan y empalman con `Tools/audio/make_repair_sounds.py`.
+
+| Archivo del juego | Original |
+|---|---|
+| `montar_trinquete` (bucle) | [Small ratchet wrench (id 0794)](https://bigsoundbank.com/small-ratchet-s0794.html), Joseph Sardin |
+| `montar_gasolina` (bucle) | [pour 1](https://freesound.org/people/piotrkier/sounds/700152/) y [pour 2](https://freesound.org/people/piotrkier/sounds/700153/), piotrkier; el MP3 de escucha de Freesound |
+| `capo_cerrar` | [Car hood closing (id 0119)](https://bigsoundbank.com/car-hood-closing-s0119.html), Joseph Sardin |
+| `cargador_pinzas` | [Electric shock (id 0134)](https://bigsoundbank.com/electric-shock-s0134.html), Joseph Sardin |
+| `cargador_zumbido` (bucle) | [Electrical transformer hum #1 (id 0064)](https://bigsoundbank.com/electric-transformer-1-s0064.html), Joseph Sardin |
+| `cargador_listo` | [Electric circuit breaker (id 1092)](https://bigsoundbank.com/electric-circuit-breaker-s1092.html), Joseph Sardin |
+| `pieza_coger` | `lata_2`, que ya estaba en el juego (origen arriba) |
