@@ -805,9 +805,7 @@ namespace SomethingWaits.UI
             {
                 mask = mission.SpecimenMask;
                 // Una más: el aviso lo ve todo el equipo, la haya cogido quien la haya cogido.
-                if (stage == MissionStage.Surprise)
-                return cachedObjectiveText = mission.Objective;
-            if (stage == cachedObjectiveStage && (mask | 1 << 8) != (cachedSystemsMask | 1 << 8)) { stageChangedAt = Time.unscaledTime; stepCompletedNotice = false; }
+                if (stage == cachedObjectiveStage && (mask | 1 << 8) != (cachedSystemsMask | 1 << 8)) { stageChangedAt = Time.unscaledTime; stepCompletedNotice = false; }
                 if (mission.SignalFound) mask |= 1 << 8;
                 foreach (var s in mission.Specimens) if (s != null && s.IsWaiting) waiting++;
             }

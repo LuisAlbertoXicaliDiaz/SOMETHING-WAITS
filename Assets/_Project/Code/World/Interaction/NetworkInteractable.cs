@@ -41,6 +41,9 @@ namespace SomethingWaits.World
         /// <summary>Ahora mismo se puede apuntar a él. Falso = como si no fuera interactuable (p. ej. un compañero en pie).</summary>
         public virtual bool IsAvailable => true;
 
+        /// <summary>Se puede usar llevando la cápsula de «El traslado».</summary>
+        public virtual bool WorksWithFullHands => false;
+
         /// <summary>Texto de la acción que se muestra al apuntar (p. ej. "Abrir puerta").</summary>
         public abstract string GetPrompt();
 
@@ -98,6 +101,8 @@ namespace SomethingWaits.World
             if (!NetworkManager.ConnectedClients.TryGetValue(clientId, out var client) || client.PlayerObject == null)
                 return InteractionResult.NotAllowed;
             if (client.PlayerObject.TryGetComponent(out IVitals vitals) && (vitals.IsDowned || vitals.IsDarted)) return InteractionResult.NotAllowed;
+            // Con la cápsula en brazos no queda mano para nada más.
+            if (!WorksWithFullHands && TransferMission.IsCarrying(clientId)) return InteractionResult.HandsFull;
             // Desde dentro de un escondite solo se puede salir de él.
             if (HidingSpot.Of(clientId) is { } hiding && hiding != this) return InteractionResult.NotAllowed;
 
@@ -138,6 +143,15 @@ namespace SomethingWaits.World
 
         /// <summary>Aplica la acción. Solo host; debe cambiar estado replicado.</summary>
         protected abstract void ServerInteract(ulong clientId);
+
+        /// <summary>Solo host: sigue en pie, fuera de un escondite y al alcance, para lo que se hace manteniendo pulsado.</summary>
+        protected bool ServerStillHolds(ulong clientId)
+        {
+            if (!NetworkManager.ConnectedClients.TryGetValue(clientId, out var client) || client.PlayerObject == null) return false;
+            var body = client.PlayerObject;
+            if (body.TryGetComponent(out IVitals vitals) && (vitals.IsDowned || vitals.IsDarted) || HidingSpot.Of(clientId) != null) return false;
+            return DistanceFrom(body.transform.position + Vector3.up * PlayerCenterHeight) <= interactionRange + ServerSlack;
+        }
 
         public float DistanceFrom(Vector3 point)
         {

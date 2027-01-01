@@ -206,7 +206,7 @@ namespace SomethingWaits.DebugTools.Editor
             Sign(m, "transmision", V(28f, 2.62f, 3.68f), Vector3.forward);
             m.At(Vector3.zero);
             m.Build("Transmision_Muros", labStatic, labMeshes);
-            BuildMast(V(34f, 0f, 9f));
+            BuildMast(MastAt);
 
             // ---- Garaje y calderas ----
             m = new PropMesh();

@@ -106,7 +106,7 @@ namespace SomethingWaits.Players
             for (int i = 0; i < n; i++)
             {
                 var h = Hits[i];
-                if (h.distance <= 0f || h.collider.transform.IsChildOf(transform)) continue;
+                if (h.distance <= 0f || Own(h.collider)) continue;
                 var candidate = h.collider.GetComponentInParent<NetworkInteractable>();
                 if (candidate == null || !candidate.IsAvailable) continue;
                 Vector3 toCenter = h.collider.bounds.center - ray.origin;
@@ -130,6 +130,9 @@ namespace SomethingWaits.Players
             return block.collider.GetComponentInParent<NetworkInteractable>() == target;
         }
 
+        /// <summary>Su propio cuerpo, y la cápsula que lleva en brazos.</summary>
+        private bool Own(Collider c) => c.transform.IsChildOf(transform) || TransferMission.IsOwnCapsule(c, OwnerClientId);
+
         /// <summary>Impacto más cercano que no sea del propio jugador.</summary>
         private bool TryNearest(int count, out RaycastHit nearest)
         {
@@ -139,7 +142,7 @@ namespace SomethingWaits.Players
             for (int i = 0; i < count; i++)
             {
                 var h = Hits[i];
-                if (h.collider.transform.IsChildOf(transform)) continue;
+                if (Own(h.collider)) continue;
                 if (h.distance < best)
                 {
                     best = h.distance;

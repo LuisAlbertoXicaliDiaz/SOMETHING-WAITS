@@ -23,5 +23,17 @@ namespace SomethingWaits.World
             if (clip == null) Debug.LogError($"[SoundFiles] Falta el sonido '{name}'.");
             return Loaded[name] = clip;
         }
+
+        private static readonly HashSet<string> Missing = new();
+
+        /// <summary>Como <see cref="Get"/>, pero que falte no es un error: devuelve null.</summary>
+        public static AudioClip Find(string name)
+        {
+            if (ProceduralSounds.ComputingOnly || Missing.Contains(name)) return null;
+            if (Loaded.TryGetValue(name, out var clip) && clip != null) return clip;
+            clip = Resources.Load<AudioClip>("Audio/" + name);
+            if (clip == null) { Missing.Add(name); return null; }
+            return Loaded[name] = clip;
+        }
     }
 }

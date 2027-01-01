@@ -11,7 +11,7 @@ namespace SomethingWaits.World
     {
         [Tooltip("Zona abierta a la que pertenece este sitio (para repartir las piezas en zonas distintas).")]
         [SerializeField] private string zone = string.Empty;
-        [Tooltip("Modelos indexados por MissionPieceId (0 vacío, 1 batería, 2 manguera, 3 bidón).")]
+        [Tooltip("Modelos indexados por MissionPieceId (0, vacío). Los de las misiones del otro mapa pueden faltar.")]
         [SerializeField] private GameObject[] looks = System.Array.Empty<GameObject>();
 
         private readonly NetworkVariable<byte> piece = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -22,14 +22,10 @@ namespace SomethingWaits.World
         public string Zone => zone;
         public MissionPieceId Piece => (MissionPieceId)piece.Value;
         public override bool IsAvailable => Piece != MissionPieceId.None;
+        /// <summary>Un modelo por pieza, en el índice de <see cref="MissionPieceId"/>.</summary>
+        public GameObject LookOf(MissionPieceId id) => (int)id < looks.Length ? looks[(int)id] : null;
 
-        public override string GetPrompt() => Piece switch
-        {
-            MissionPieceId.Battery => "Coger la batería",
-            MissionPieceId.Hose => "Coger la manguera",
-            MissionPieceId.Jerrycan => "Coger el bidón",
-            _ => string.Empty,
-        };
+        public override string GetPrompt() => IsAvailable ? "Coger " + SurpriseRules.TheNameOf(Piece) : string.Empty;
 
         protected override void Awake()
         {

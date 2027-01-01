@@ -8,7 +8,7 @@ namespace SomethingWaits.World
     /// Consola de un solo uso (autorizar la entrada, llamar al ascensor). El host la activa y el estado se replica.
     /// También es fuente de energía: las luces o puertas asociadas reaccionan al activarla.
     /// </summary>
-    public sealed class NetworkConsole : NetworkInteractable, IPowerSource
+    public sealed class NetworkConsole : NetworkInteractable, IPowerSource, ILockPromptProvider
     {
         [SerializeField] private string prompt = "Activar consola";
         [SerializeField] private string activatedPrompt = "Consola activada";
@@ -32,6 +32,14 @@ namespace SomethingWaits.World
         /// <summary>Es de un solo uso: ya activada, no ofrece nada más.</summary>
         public override bool IsAvailable => !OutOfService && !activated.Value;
 
+        /// <summary>
+        /// Por qué no se puede usar todavía, o null. Se mira antes de activarla: es de un solo uso y, si se gastara sin efecto, la partida no se podría terminar.
+        /// </summary>
+        public Func<string> Refusal { get; set; }
+
+        public string GetLockedPrompt() => Refusal?.Invoke() ?? string.Empty;
+        public string DescribeMissingForClient(NetworkInteractable target, ulong clientId) => GetLockedPrompt();
+
         public override void OnNetworkSpawn()
         {
             activated.OnValueChanged += OnChanged;
@@ -47,10 +55,10 @@ namespace SomethingWaits.World
             PowerChanged?.Invoke(current);
         }
 
-        public override string GetPrompt() => activated.Value ? activatedPrompt : !HasPower && unpoweredPrompt.Length > 0 ? unpoweredPrompt : prompt;
+        public override string GetPrompt() => activated.Value ? activatedPrompt : !HasPower && unpoweredPrompt.Length > 0 ? unpoweredPrompt : HasPower && Refusal?.Invoke() is { Length: > 0 } why ? why : prompt;
 
         protected override InteractionResult ServerCanInteract(ulong clientId) =>
-            OutOfService ? InteractionResult.NotAllowed : activated.Value ? InteractionResult.Busy : InteractionResult.Ok;
+            OutOfService ? InteractionResult.NotAllowed : activated.Value ? InteractionResult.Busy : GetLockedPrompt().Length > 0 ? InteractionResult.Locked : InteractionResult.Ok;
 
         protected override void ServerInteract(ulong clientId)
         {

@@ -82,9 +82,11 @@ namespace SomethingWaits.DebugTools.Editor
         }
 
         /// <summary>Se queda con lo que mueven el brazo y sus hijos. El brazo izquierdo del prefab va reflejado (escala -1): su malla se guarda al revés.</summary>
-        private static Mesh Cut(Mesh baked, SkinnedMeshRenderer skin, Transform from, bool mirror, out List<int> used)
+        private static Mesh Cut(Mesh baked, SkinnedMeshRenderer skin, Transform from, bool mirror, out List<int> used) => Cut(baked, skin, new[] { from }, mirror, out used);
+
+        private static Mesh Cut(Mesh baked, SkinnedMeshRenderer skin, Transform[] from, bool mirror, out List<int> used)
         {
-            var own = skin.bones.Select(t => t.IsChildOf(from)).ToArray();
+            var own = skin.bones.Select(t => from.Any(t.IsChildOf)).ToArray();
             var weights = skin.sharedMesh.boneWeights;
             float Share(int v)
             {

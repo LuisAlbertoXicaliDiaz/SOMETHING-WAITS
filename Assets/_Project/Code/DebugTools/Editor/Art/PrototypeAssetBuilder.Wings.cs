@@ -287,7 +287,7 @@ namespace SomethingWaits.DebugTools.Editor
             Sign(m, "laboratorio", V(-16.9f, 2.62f, 12.17f), Vector3.forward);
             Sign(m, "contencion", V(-12.17f, 2.60f, 20f), Vector3.left);
             Sign(m, "criogenia", V(-11.83f, 2.60f, 20f), Vector3.right);
-            Poster(m, "poster_contencion", V(-14.6f, 1.7f, 12.16f), Vector3.forward);
+            Poster(m, "poster_contencion", V(-19.84f, 1.7f, 24.9f), Vector3.right);
             Poster(m, "poster_esconderse", V(-12.16f, 1.65f, 17.6f), Vector3.left);
             m.Build("Zona_K", labStatic, labMeshes);
 

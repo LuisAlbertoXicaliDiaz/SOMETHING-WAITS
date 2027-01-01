@@ -54,10 +54,13 @@ namespace SomethingWaits.DebugTools.Editor
             var accents = new List<Object>();
             var hands = new List<(Mesh mesh, Material[] materials)>();
             var own = new List<PlayerAppearance.ItemHand>();
+            var capsules = new List<(Mesh mesh, Material[] materials)>();
             foreach (PlayerLook look in Enum.GetValues(typeof(PlayerLook)))
             {
                 var s = BuildLook(look.ToString(), character, logic);
                 own.AddRange(Grips(look.ToString(), look, s, hands));
+                s.Capsule = CapsuleOf(look.ToString(), s);
+                capsules.Add(CapsuleArms(look.ToString(), s));
                 s.gameObject.SetActive(look == 0);
                 looks.Add(s);
                 foreach (var r in s.GetComponentsInChildren<SkinnedMeshRenderer>(true)) (r.name == "Accent" ? accents : bodies).Add(r);
@@ -65,6 +68,7 @@ namespace SomethingWaits.DebugTools.Editor
             var appearance = root.GetComponent<PlayerAppearance>();
             Set(appearance, "looks", looks);
             SetHands(appearance, root, hands);
+            SetCapsuleArms(root, capsules);
             TorchShadow(root.GetComponent<PlayerFlashlight>().Beam);
             appearance.SetItemHands(own.ToArray());
             EditorUtility.SetDirty(appearance);

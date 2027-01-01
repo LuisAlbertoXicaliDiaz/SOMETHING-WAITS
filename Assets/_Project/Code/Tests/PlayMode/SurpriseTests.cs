@@ -18,6 +18,7 @@ namespace SomethingWaits.Tests.PlayMode
         protected override string SceneToLoad => "Assets/_Project/Scenes/Forest_01.unity";
         protected override bool ScatterEnabled => true;
         protected override bool SurpriseEnabled => true;
+        protected override SurpriseKind SurpriseForced => SurpriseKind.Truck;
 
         private static LabMission Mission => LabMission.Instance;
         private static TruckRepair Repair => Object.FindAnyObjectByType<TruckRepair>();
@@ -269,7 +270,7 @@ namespace SomethingWaits.Tests.PlayMode
             Shoot("BuildLogs/Sorpresa/camioneta_montada.png", frontEye, Quaternion.LookRotation(frontLook - frontEye), flashlight: false);
         }
 
-        private static void Shoot(string file, Vector3 eye, Quaternion look, bool flashlight, float fov = 65f, float flashScale = 1f)
+        internal static void Shoot(string file, Vector3 eye, Quaternion look, bool flashlight, float fov = 65f, float flashScale = 1f)
         {
             var go = new GameObject("Camara_Sorpresa");
             var cam = go.AddComponent<Camera>();

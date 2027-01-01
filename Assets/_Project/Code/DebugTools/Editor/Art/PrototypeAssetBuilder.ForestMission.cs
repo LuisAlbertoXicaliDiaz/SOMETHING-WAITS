@@ -365,7 +365,7 @@ namespace SomethingWaits.DebugTools.Editor
 
             BuildLabCreature(entry, vents);
             SetArray(mission, "specimens", BuildSpecimens()); // antes del reparto: ningún objeto cae encima
-            SetArray(mission, "surprises", new Object[] { BuildForestSurprise() });
+            SetArray(mission, "surprises", BuildForestSurprises());
             BuildItemScatter(items);
             Pickup(pickups, pickupPrefab, "Lanzadardos", dartGunItem, V(5.0f, 0.77f, -35.0f)); // en la mesa de la garita, donde se empieza
             foreach (var (spec, safe) in builtContainers)
@@ -520,6 +520,7 @@ namespace SomethingWaits.DebugTools.Editor
             ("Bosque_Botes", "Embarcadero", "Registro de barcas", "Salieron dos barcas. Volvieron dos barcas.\n\nEn la segunda venían los remos colocados, las mantas dobladas y el termo todavía caliente. Hemos dragado los primeros diez metros. La sonda no encuentra los siguientes."),
             ("Bosque_Turno", "Calderas", "Parte del turno de noche", "Las calderas se apagaron el día 3. Desde el día 4 sale humo por la chimenea cada madrugada, un cuarto de hora justo.\n\nHe puesto candado. He dormido contra la puerta. El candado estaba caliente."),
             ("Bosque_Antena", "Transmision", "Registro de la antena", "La antena no emite. Solo recibe; siempre fue para eso.\n\nLo que recibe es el parte diario de esta estación, con la clave del operador de guardia. Llega la víspera.\n\nEl de mañana dura cuatro segundos."),
+            ("Bosque_Ultima", "Transmision", "Hoja suelta, a lápiz", "Anoche le dimos la vuelta entre los tres. Dos giraban y uno escuchaba. Si recibe, también puede llamar.\n\nContestaron a la primera, con la clave buena y el saludo de siempre. Preguntaron cuántos quedábamos.\n\nLa Central no pregunta eso. La Central tiene la lista."),
             ("Bosque_Bunker", "Bunker", "Pared del búnker, copiada a limpio", "No construimos esto para guardarlo. Lo encontramos hecho: la puerta, el pasillo, la habitación del fondo con su mesa y su silla.\n\nEn la 04 dirán que apareció al cavar los cimientos. Aquí ya estaba cuando plantaron el bosque. Creo que lo plantaron encima para que no se viera."),
             ("Bosque_Llamadas", "Control", "Hoja de empalmes", "La línea de la antena va por postes y salta con nada. Para levantarla, siempre en este orden: garaje, estación, antena. La corriente sube, no baja.\n\nSi se empieza por otra, salta entera y se oye en todo el valle.\n\nCon la línea entera, la antena distingue un frasco del 07 a un kilómetro. Nosotros solo oímos el zumbido."),
             ("Bosque_Enfermo", "Enfermeria", "Parte médico del guarda", "Paciente: el guarda del monte, 57 años. Dice que duerme bien. Tiene las botas mojadas cada mañana y el lago está a doscientos metros de su cama.\n\nLe hemos atado una campanilla a la puerta. Suena a las tres.\n\nHa pedido que no lo despertemos. Dice que ya vuelve solo."),

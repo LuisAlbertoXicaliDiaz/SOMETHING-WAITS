@@ -420,29 +420,7 @@ namespace SomethingWaits.DebugTools.Editor
             light.name = "Luz_Chispas_Achique";
             light.enabled = false;
 
-            var ps = sparksRoot.AddComponent<ParticleSystem>();
-            var main = ps.main;
-            main.playOnAwake = false;
-            main.loop = false;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.28f, 0.55f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.7f, 1.6f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.025f, 0.055f);
-            main.startColor = new Color(1f, 0.76f, 0.34f, 0.9f);
-            main.gravityModifier = 0.65f;
-            main.maxParticles = 24;
-            var emission = ps.emission;
-            emission.enabled = false;
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = 32f;
-            shape.radius = 0.04f;
-            var renderer = sparksRoot.GetComponent<ParticleSystemRenderer>();
-            if (renderer != null)
-            {
-                renderer.sharedMaterial = M.Dust;
-                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
-
+            var ps = BuildSparks(sparksRoot);
             var sparks = panel.gameObject.AddComponent<BilgePanelSparks>();
             SetRef(sparks, "panel", panel);
             SetRef(sparks, "sparkLight", light);

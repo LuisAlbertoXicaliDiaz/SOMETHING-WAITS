@@ -176,6 +176,14 @@ namespace SomethingWaits.Players
                 frame.CrouchHeld = true;
             }
 
+            // Con la cápsula en brazos: despacio, sin correr, saltar ni agacharse.
+            bool burdened = !isDowned && TransferMission.IsCarrying(OwnerClientId);
+            if (burdened)
+            {
+                crouchToggle.Clear();
+                frame.SprintHeld = frame.CrouchHeld = frame.CrouchPressed = frame.JumpPressed = frame.InteractMayJump = false;
+            }
+
             bool canStand = !crouching.Value || CanStandUp();
             bool wantsJump = frame.JumpPressed || (frame.InteractPressed && frame.InteractMayJump && (interactor == null || interactor.Target == null));
             // Agachado con un toque, saltar levanta: el siguiente ya salta.
@@ -214,7 +222,9 @@ namespace SomethingWaits.Players
             Vector3 wishDir = transform.right * frame.Move.x + transform.forward * frame.Move.y;
             if (wishDir.sqrMagnitude > 1f) wishDir.Normalize();
             float speedScale = god ? Mathf.Max(traits.Speed, 1.6f) : traits.Speed;
-            Vector3 targetVelocity = wishDir * MovementModel.TargetSpeed(Mode, settings) * speedScale;
+            float pace = MovementModel.TargetSpeed(Mode, settings) * speedScale;
+            if (burdened) pace = Mathf.Min(pace, TransferMission.CarrySpeed);
+            Vector3 targetVelocity = wishDir * pace;
             horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, targetVelocity, (knockedNow ? KnockBrake : settings.Acceleration * (jump.InAir ? settings.AirControl : 1f)) * deltaTime);
 
             bool grounded = controller.isGrounded && verticalVelocity <= 0f;

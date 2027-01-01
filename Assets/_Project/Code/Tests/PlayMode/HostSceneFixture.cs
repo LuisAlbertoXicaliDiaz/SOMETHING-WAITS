@@ -45,6 +45,8 @@ namespace SomethingWaits.Tests.PlayMode
 
         /// <summary>Las misiones sorpresa solo se activan en sus propias pruebas.</summary>
         protected virtual bool SurpriseEnabled => false;
+        /// <summary>Cuál toca (None = sorteo).</summary>
+        protected virtual SomethingWaits.World.SurpriseKind SurpriseForced => SomethingWaits.World.SurpriseKind.None;
 
         /// <summary>Las ventajas de los roles, apagadas salvo en sus propias pruebas: cambian los valores comunes.</summary>
         protected virtual bool RolesEnabled => false;
@@ -62,7 +64,7 @@ namespace SomethingWaits.Tests.PlayMode
             SomethingWaits.World.TeamLobby.Enabled = LobbyEnabled;
             SomethingWaits.World.SurpriseMission.Enabled = SurpriseEnabled;
             SomethingWaits.World.SurpriseMission.PersistHistory = false;
-            SomethingWaits.World.SurpriseMission.ForcedKind = SomethingWaits.World.SurpriseKind.None;
+            SomethingWaits.World.SurpriseMission.ForcedKind = SurpriseForced;
 #if UNITY_EDITOR
             var op = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
                 SceneToLoad, new LoadSceneParameters(LoadSceneMode.Single));

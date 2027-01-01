@@ -202,7 +202,9 @@ namespace SomethingWaits.Inventory
 
         private bool IsDowned => TryGetComponent(out IVitals vitals) && vitals.IsDowned;
         private bool IsDarted => TryGetComponent(out IVitals vitals) && vitals.IsDarted;
-        private bool IsIncapacitated => IsDowned || IsDarted;
+        /// <summary>Con la cápsula de «El traslado» en brazos no se puede usar, soltar ni recargar nada.</summary>
+        private bool HandsFull => IsSpawned && TransferMission.IsCarrying(OwnerClientId);
+        private bool IsIncapacitated => IsDowned || IsDarted || HandsFull;
 
         private static bool IsFinite(Vector3 v) =>
             !float.IsNaN(v.x) && !float.IsInfinity(v.x)
@@ -278,6 +280,7 @@ namespace SomethingWaits.Inventory
             // Tampoco cabe encendida en un escondite: queda ardiendo fuera.
             if (IsSpawned && IsServer && litFlareSlot.Value >= 0 && HidingSpot.Of(OwnerClientId) is { } spot)
                 ServerLeaveLitFlareAt(spot.ExitPosition);
+            if (IsSpawned && IsServer && litFlareSlot.Value >= 0 && HandsFull) ServerLeaveLitFlareAt(transform.position);
             if (IsSpawned && IsServer) ServerTickVialDetector();
 
             // Se deja de leer al cambiar de objeto, soltarla o caer.
@@ -286,6 +289,11 @@ namespace SomethingWaits.Inventory
             if (TryGetComponent(out IVitals vitals) && vitals.IsDead) return;
             if (ControlInput.GameplayBlocked) return;
             FindActions();
+            if (HandsFull)
+            {
+                if (Pressed(6)) ((TransferMission)SurpriseMission.Active).RequestPutDown();
+                return;
+            }
             for (int i = 0; i < 4; i++)
                 if (Pressed(i)) Select(i);
             if (Capacity >= 5 && Keyboard.current != null && Keyboard.current.digit5Key.wasPressedThisFrame) Select(4);

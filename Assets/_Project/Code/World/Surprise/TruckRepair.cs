@@ -33,7 +33,8 @@ namespace SomethingWaits.World
         private readonly NetworkVariable<bool> introDone = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private readonly TruckRepairModel model = new();
-        private bool wasComplete;
+        private bool wasComplete, lookedForConsole;
+        private NetworkInteractable entryConsole;
 
         public override SurpriseKind Kind => SurpriseKind.Truck;
         public override bool IsComplete => (mountedMask.Value & AllMountedBits) == AllMountedBits;
@@ -149,7 +150,7 @@ namespace SomethingWaits.World
             introDone.Value = false;
             wasComplete = false;
             model.Reset();
-            PlacePieces(seed);
+            ServerPlacePieces(spots, new[] { truckOrigin != null ? truckOrigin.position : transform.position }, MinPieceDistance, seed);
             ApplyVisuals(snapHood: true);
         }
 
@@ -157,30 +158,6 @@ namespace SomethingWaits.World
         {
             SyncModel();
             model.Found(piece);
-        }
-
-        private void PlacePieces(int seed)
-        {
-            foreach (var s in spots) if (s != null) s.ServerSet(MissionPieceId.None);
-            var validSpots = new System.Collections.Generic.List<PieceSpot>(spots.Length);
-            var entries = new System.Collections.Generic.List<(string Zone, Vector3 Position)>(spots.Length);
-            for (int i = 0; i < spots.Length; i++)
-            {
-                var s = spots[i];
-                if (s == null) continue;
-                validSpots.Add(s);
-                entries.Add((s.Zone, s.transform.position));
-            }
-            var pieces = Pieces;
-            Vector3 away = truckOrigin != null ? truckOrigin.position : transform.position;
-            var chosen = PiecePlan.Choose(entries, pieces.Length, away, MinPieceDistance, seed);
-            if (chosen.Length != pieces.Length)
-            {
-                Debug.LogError($"[TruckRepair] No hay bastantes sitios válidos para repartir las {pieces.Length} piezas (encontrados: {entries.Count}, distancia mínima: {MinPieceDistance} m).");
-                return;
-            }
-            for (int i = 0; i < pieces.Length; i++)
-                validSpots[chosen[i]].ServerSet(pieces[i]);
         }
 
         /// <summary>Solo host: pone la batería a cargar.</summary>
@@ -220,8 +197,7 @@ namespace SomethingWaits.World
         public override void ServerForceComplete()
         {
             if (!IsServer) return;
-            foreach (var s in spots) if (s != null) s.ServerSet(MissionPieceId.None);
-            ServerSetFoundMask(AllMountedBits);
+            ServerFindAll(spots);
             chargeState.Value = (byte)TruckChargeState.Charged;
             mountedMask.Value = AllMountedBits;
             introDone.Value = true;
@@ -240,8 +216,8 @@ namespace SomethingWaits.World
             if (!IsSpawned) return;
             if (IsServer && IsActiveMission && !introDone.Value && !IntroSequence.IsPlaying)
             {
-                var console = GameObject.Find("Consola_Entrada")?.GetComponent<NetworkInteractable>();
-                if (console == null || !console.IsAvailable) introDone.Value = true;
+                if (!lookedForConsole) (lookedForConsole, entryConsole) = (true, GameObject.Find("Consola_Entrada")?.GetComponent<NetworkInteractable>());
+                if (entryConsole == null || !entryConsole.IsAvailable) introDone.Value = true;
             }
             if (hood != null)
             {

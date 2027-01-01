@@ -67,6 +67,15 @@ namespace SomethingWaits.World
             return true;
         }
 
+        /// <summary>Solo host: un ruido que se oye hasta <paramref name="metres"/>, sin importar lo que valga su tipo en la tabla.</summary>
+        public static bool TryEmitAudible(StimulusType type, Vector3 position, float metres, ulong sourceClientId = Stimulus.NoSource)
+        {
+            var service = Instance;
+            if (service == null) return false;
+            float whole = service.IntensityOf(type), perPoint = service.settings != null ? service.settings.RangePerIntensityPoint : 0.6f;
+            return whole > 0f && perPoint > 0f && TryEmit(type, position, sourceClientId, metres / perPoint / whole);
+        }
+
         /// <summary>Solo host: vacía el registro (inicio de partida).</summary>
         public void ServerClear() => log?.Clear();
     }

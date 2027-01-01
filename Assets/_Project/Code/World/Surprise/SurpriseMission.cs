@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -31,7 +32,7 @@ namespace SomethingWaits.World
         }
 
         private readonly NetworkVariable<bool> active = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
-        private readonly NetworkVariable<byte> foundMask = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<ushort> foundMask = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> powered = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> barrierOpen = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private bool hasPendingActivation, pendingActive;
@@ -55,7 +56,7 @@ namespace SomethingWaits.World
             }
         }
 
-        public bool Has(MissionPieceId piece) => piece != MissionPieceId.None && (foundMask.Value & Bit(piece)) != 0;
+        public bool Has(MissionPieceId piece) => piece != MissionPieceId.None && (foundMask.Value & SurpriseRules.Bit(piece)) != 0;
 
         public abstract bool IsComplete { get; }
         /// <summary>Si es verdadero, no se puede llamar a la extracción hasta completar la misión.</summary>
@@ -94,11 +95,11 @@ namespace SomethingWaits.World
             OnActivatedChanged(current);
         }
 
-        private void OnFoundChanged(byte previous, byte current) => OnPiecesChanged(current);
+        private void OnFoundChanged(ushort previous, ushort current) => OnPiecesChanged(current);
         private void OnWorldChanged(bool previous, bool current) => OnWorldStateChanged();
 
         protected virtual void OnActivatedChanged(bool isActive) { }
-        protected virtual void OnPiecesChanged(byte mask) { }
+        protected virtual void OnPiecesChanged(ushort mask) { }
         protected virtual void OnWorldStateChanged() { }
         protected virtual void OnServerActivate(int seed) { }
         protected virtual void OnServerPieceTaken(MissionPieceId piece) { }
@@ -147,20 +148,75 @@ namespace SomethingWaits.World
         {
             if (!IsServer || !active.Value || piece == MissionPieceId.None) return false;
             if (Array.IndexOf(Pieces, piece) < 0) return false;
-            byte bit = Bit(piece);
+            ushort bit = SurpriseRules.Bit(piece);
             if ((foundMask.Value & bit) != 0) return false;
             foundMask.Value |= bit;
             OnServerPieceTaken(piece);
             return true;
         }
 
-        protected void ServerSetFoundMask(byte mask)
+        protected void ServerSetFoundMask(ushort mask)
         {
             if (IsServer && foundMask.Value != mask) foundMask.Value = mask;
         }
 
         public abstract void ServerForceComplete();
 
-        private static byte Bit(MissionPieceId piece) => (byte)(1 << ((int)piece - 1));
+        /// <summary>Solo host: todas las piezas pasan a contar como encontradas y dejan de estar por el mapa.</summary>
+        protected void ServerFindAll(PieceSpot[] spots)
+        {
+            if (!IsServer) return;
+            foreach (var s in spots) if (s != null) s.ServerSet(MissionPieceId.None);
+            ushort mask = 0;
+            foreach (var p in Pieces) mask |= SurpriseRules.Bit(p);
+            ServerSetFoundMask(mask);
+        }
+
+        /// <summary>Solo host: reparte las piezas en zonas distintas y lejos de donde se usan. Falso si no hay sitios bastantes.</summary>
+        protected bool ServerPlacePieces(PieceSpot[] spots, IReadOnlyList<Vector3> away, float minDistance, int seed)
+        {
+            var valid = new List<PieceSpot>(spots.Length);
+            var entries = new List<(string Zone, Vector3 Position)>(spots.Length);
+            foreach (var s in spots)
+            {
+                if (s == null) continue;
+                s.ServerSet(MissionPieceId.None);
+                valid.Add(s);
+                entries.Add((s.Zone, s.transform.position));
+            }
+            var pieces = Pieces;
+            var chosen = PiecePlan.Choose(entries, pieces.Length, away, minDistance, seed);
+            if (chosen.Length != pieces.Length)
+            {
+                Debug.LogError($"[{Kind}] No hay bastantes sitios para repartir {pieces.Length} piezas ({entries.Count} sitios, a {minDistance} m o más).");
+                return false;
+            }
+            for (int i = 0; i < pieces.Length; i++) valid[chosen[i]].ServerSet(pieces[i]);
+            return true;
+        }
+
+        /// <summary>Solo host: una persona en pie, o ninguna (los demás, caídos o muertos).</summary>
+        protected bool ServerOnlyOneStanding()
+        {
+            int standing = 0;
+            foreach (var client in NetworkManager.ConnectedClientsList)
+            {
+                if (client.PlayerObject == null) continue;
+                if (!client.PlayerObject.TryGetComponent(out IVitals vitals) || !vitals.IsDowned) standing++;
+            }
+            return standing <= 1;
+        }
+
+        /// <summary>Lo que dice la salida mientras esta misión no deja llamarla.</summary>
+        public string CallRefusal => callRefusal ??= $"Sin respuesta: falta «{SurpriseRules.TitleOf(Kind)}»";
+        private string callRefusal;
+
+        /// <summary>Enseña u oculta lo que solo existe cuando toca esta misión.</summary>
+        protected static void ShowAll(GameObject[] things, bool on)
+        {
+            foreach (var t in things) if (t != null && t.activeSelf != on) t.SetActive(on);
+        }
+
+        protected double ServerNow => IsSpawned && NetworkManager != null ? NetworkManager.ServerTime.Time : 0d;
     }
 }

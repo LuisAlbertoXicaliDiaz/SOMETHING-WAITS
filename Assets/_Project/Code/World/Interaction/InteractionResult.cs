@@ -13,6 +13,7 @@ namespace SomethingWaits.World
         InventoryFull = 7,
         MissingFuse = 8,
         RemoteControlled = 9,
+        HandsFull = 10, // lleva la cápsula con las dos manos
     }
 
     public static class InteractionText
@@ -28,6 +29,7 @@ namespace SomethingWaits.World
             InteractionResult.InventoryFull => "Inventario lleno",
             InteractionResult.MissingFuse => "Falta el fusible",
             InteractionResult.RemoteControlled => "Se abre desde la consola",
+            InteractionResult.HandsFull => "Tienes las dos manos ocupadas",
             _ => null,
         };
     }

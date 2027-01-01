@@ -155,6 +155,8 @@ namespace SomethingWaits.Missions
             // En el flujo variable la luz vuelve con los generadores: las consolas del flujo clásico no hacen nada.
             bool classic = generatorCandidates == null || generatorCandidates.Length == 0;
             foreach (var s in systems) if (s != null) s.OutOfService = !classic;
+            // Igual en todos los equipos: la salida dice qué falta en vez de gastarse sin llamar a nadie.
+            if (extractionConsole != null) extractionConsole.Refusal = () => SurpriseMission.IsPending && SurpriseMission.Active.BlocksCall ? SurpriseMission.Active.CallRefusal : null;
             if (!IsServer) return;
 
             InitializeServerLayout();
@@ -490,7 +492,6 @@ namespace SomethingWaits.Missions
         private void OnExtractionRequested()
         {
             if (!IsPowered) return;
-            if (SurpriseMission.IsPending && SurpriseMission.Active.BlocksCall) return;
             elevator.ServerCall();
         }
 

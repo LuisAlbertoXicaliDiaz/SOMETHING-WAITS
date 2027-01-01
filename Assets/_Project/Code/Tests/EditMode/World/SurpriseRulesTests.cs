@@ -127,5 +127,54 @@ namespace SomethingWaits.Tests.EditMode.World
                 }
             }
         }
+
+        [Test]
+        public void ObjectivesSayWhatIsMissingButNeverWhere()
+        {
+            string[] forbidden = { "criogenia", "contención", "sótano", "quirófano", "muelle", "comedor", "cabaña", "garaje", "almacén", "taller", "dormitorios" };
+            var texts = new System.Collections.Generic.List<string>();
+            foreach (SurpriseKind kind in Enum.GetValues(typeof(SurpriseKind)))
+            {
+                Assert.LessOrEqual(SurpriseRules.PiecesOf(kind).Length, 3);
+                foreach (var piece in SurpriseRules.PiecesOf(kind))
+                {
+                    Assert.IsNotEmpty(SurpriseRules.NameOf(piece));
+                    Assert.IsNotEmpty(SurpriseRules.TheNameOf(piece));
+                }
+            }
+            for (int wheels = 0; wheels <= 2; wheels++)
+                for (int loose = 0; loose <= 2; loose++) texts.Add(PressureModel.Describe(wheels, loose, loose == 0));
+            for (int keys = 0; keys <= 2; keys++)
+                foreach (CapsuleState state in Enum.GetValues(typeof(CapsuleState))) { texts.Add(TransferModel.Describe(keys, state, false)); texts.Add(TransferModel.Describe(keys, state, true)); }
+            var parts = SurpriseRules.PiecesOf(SurpriseKind.Distress);
+            texts.Add(DistressModel.Describe(parts, parts, false, false, false, 0f));
+            texts.Add(DistressModel.Describe(Array.Empty<MissionPieceId>(), parts, false, false, false, 0f));
+            texts.Add(DistressModel.Describe(Array.Empty<MissionPieceId>(), Array.Empty<MissionPieceId>(), true, true, true, 0.5f));
+            foreach (string text in texts)
+            {
+                StringAssert.EndsWith(".", text);
+                foreach (string word in forbidden) StringAssert.DoesNotContain(word, text.ToLowerInvariant());
+            }
+        }
+
+        [Test]
+        public void EveryPieceHasItsOwnBit()
+        {
+            int seen = 0;
+            foreach (SurpriseKind kind in Enum.GetValues(typeof(SurpriseKind)))
+                foreach (var piece in SurpriseRules.PiecesOf(kind))
+                {
+                    Assert.AreEqual(0, seen & SurpriseRules.Bit(piece), $"{piece}");
+                    seen |= SurpriseRules.Bit(piece);
+                }
+        }
+
+        [Test]
+        public void PiecesStayAwayFromEveryPlaceWhereTheyAreUsed()
+        {
+            var spots = new[] { ("A", new Vector3(0f, 0f, 0f)), ("B", new Vector3(100f, 0f, 0f)), ("C", new Vector3(50f, 0f, 0f)), ("D", new Vector3(50f, 0f, 30f)) };
+            for (int seed = 0; seed < 50; seed++)
+                CollectionAssert.AreEquivalent(new[] { 2, 3 }, PiecePlan.Choose(spots, 2, new[] { new Vector3(5f, 0f, 0f), new Vector3(95f, 0f, 0f) }, 20f, seed));
+        }
     }
 }

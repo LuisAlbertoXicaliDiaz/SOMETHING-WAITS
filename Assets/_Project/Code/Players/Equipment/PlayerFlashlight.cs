@@ -118,6 +118,7 @@ namespace SomethingWaits.Players
                 rechargeRemaining.Value = left;
             }
 
+            if (isOn.Value && HandsFull) isOn.Value = false;
             model.Tick(dt, isOn.Value);
             if (isOn.Value && model.IsEmpty) isOn.Value = false;
 
@@ -231,7 +232,7 @@ namespace SomethingWaits.Players
         {
             if (!IsServer) return EquipmentUseResult.Busy;
             if (!equipped.Value) return EquipmentUseResult.NotEquipped;
-            if (IsRecharging) return EquipmentUseResult.Busy;
+            if (IsRecharging || HandsFull) return EquipmentUseResult.Busy;
             if (Time.time - lastToggleTime < settings.ToggleCooldownSeconds) return EquipmentUseResult.Ok; // pulsación repetida: se ignora
             if (!isOn.Value && model.IsEmpty) return EquipmentUseResult.Empty;
             lastToggleTime = Time.time;
@@ -276,7 +277,10 @@ namespace SomethingWaits.Players
 
         // ---------------- IRechargeable ----------------
 
-        public bool ServerCanRecharge => IsServer && equipped.Value && !IsRecharging && model.Charge < 0.99f;
+        /// <summary>Lleva la cápsula de «El traslado»: la linterna va guardada.</summary>
+        private bool HandsFull => IsSpawned && TransferMission.IsCarrying(OwnerClientId);
+
+        public bool ServerCanRecharge => IsServer && equipped.Value && !HandsFull && !IsRecharging && model.Charge < 0.99f;
 
         public bool ServerBeginRecharge(float amount01)
         {

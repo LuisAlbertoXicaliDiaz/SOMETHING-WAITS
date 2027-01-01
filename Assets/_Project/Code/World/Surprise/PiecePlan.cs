@@ -10,7 +10,11 @@ namespace SomethingWaits.World
     /// </summary>
     public static class PiecePlan
     {
-        public static int[] Choose(IReadOnlyList<(string Zone, Vector3 Position)> spots, int pieces, Vector3 away, float minDistance, int seed)
+        public static int[] Choose(IReadOnlyList<(string Zone, Vector3 Position)> spots, int pieces, Vector3 away, float minDistance, int seed) =>
+            Choose(spots, pieces, new[] { away }, minDistance, seed);
+
+        /// <param name="away">Los sitios donde se usan las piezas: ninguna sale cerca de ninguno.</param>
+        public static int[] Choose(IReadOnlyList<(string Zone, Vector3 Position)> spots, int pieces, IReadOnlyList<Vector3> away, float minDistance, int seed)
         {
             if (spots == null || pieces <= 0) return Array.Empty<int>();
 
@@ -20,7 +24,7 @@ namespace SomethingWaits.World
 
             for (int i = 0; i < spots.Count; i++)
             {
-                if (Vector3.Distance(spots[i].Position, away) < minDist) continue;
+                if (Near(spots[i].Position, away, minDist)) continue;
                 string zone = spots[i].Zone ?? string.Empty;
                 if (!byZone.TryGetValue(zone, out var list))
                 {
@@ -47,6 +51,12 @@ namespace SomethingWaits.World
                 result[i] = candidates[rng.Next(candidates.Count)];
             }
             return result;
+        }
+
+        private static bool Near(Vector3 at, IReadOnlyList<Vector3> away, float min)
+        {
+            for (int i = 0; away != null && i < away.Count; i++) if (Vector3.Distance(at, away[i]) < min) return true;
+            return false;
         }
     }
 }

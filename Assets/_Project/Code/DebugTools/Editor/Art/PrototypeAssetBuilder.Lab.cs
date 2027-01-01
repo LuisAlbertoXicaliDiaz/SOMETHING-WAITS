@@ -194,6 +194,7 @@ namespace SomethingWaits.DebugTools.Editor
             SetRef(mission, "elevator", elevator);
 
             BuildLabCreature(entry, vents);
+            SetArray(mission, "surprises", BuildLabSurprises()); // antes del reparto: ningún objeto cae encima
             BuildItemScatter(items);
             BuildHoundHome(entry);
             BuildMatchVariations(missionGo);

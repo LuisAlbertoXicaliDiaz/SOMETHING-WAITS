@@ -12,7 +12,7 @@ using M = SomethingWaits.DebugTools.Editor.LabMaterials;
 namespace SomethingWaits.DebugTools.Editor
 {
     /// <summary>
-    /// Colocación en el bosque de la misión sorpresa «La camioneta no arranca» (Docs/design/MISIONES_SORPRESA_PLAN.md).
+    /// Misiones sorpresa del bosque (Docs/design/MISIONES_SORPRESA_PLAN.md): «La camioneta no arranca» y los sitios de piezas que comparte con «Pedir auxilio».
     /// Modelos de Blender: ArtSource/Props/PiezasCamioneta y el capó de Camioneta.bin.
     /// </summary>
     public static partial class PrototypeAssetBuilder
@@ -42,7 +42,7 @@ namespace SomethingWaits.DebugTools.Editor
             ("SendaNorte", "SendaNorte", 10.0f, 15.8f, true),
         };
 
-        private static SurpriseMission BuildForestSurprise()
+        private static Object[] BuildForestSurprises()
         {
             var settings = EnsureAsset<SurpriseSettings>(SurpriseSettingsPath);
             var parts = BakedProps.Load("ArtSource/Props/PiezasCamioneta/salida/PiezasCamioneta.bin", labMeshes);
@@ -97,6 +97,8 @@ namespace SomethingWaits.DebugTools.Editor
 
             // Sitios de piezas repartidos en zonas abiertas.
             var spots = new List<Object>();
+            var radioParts = new Parts("Auxilio");
+            var glass = RadioGlass();
             foreach (var s in TruckPieceSpots)
             {
                 float y = s.outdoor ? GroundHeight(s.x, s.z) : 0f;
@@ -104,28 +106,23 @@ namespace SomethingWaits.DebugTools.Editor
                 if (Vector3.Distance(at, ExitTruckAt) < settings.MinPieceDistance)
                     Debug.LogWarning($"[PrototypeAssetBuilder] Pieza_{s.name} está a menos de {settings.MinPieceDistance} m de la camioneta.");
                 if (NavMesh.SamplePosition(at, out var navHit, 1.5f, NavMesh.AllAreas))
-                    at = V(navHit.position.x, s.outdoor ? GroundHeight(navHit.position.x, navHit.position.z) : 0f, navHit.position.z);
+                {
+                    // El suelo de verdad: las tarimas del embarcadero y de las cabañas están por encima del terreno.
+                    at = navHit.position;
+                    if (Physics.Raycast(at + Vector3.up * 0.6f, Vector3.down, out var ground, 1.5f, ~(1 << ProbeLayer), QueryTriggerInteraction.Ignore)) at = ground.point;
+                    else Debug.LogWarning($"[PrototypeAssetBuilder] Pieza_{s.name} no tiene suelo debajo de {at}.");
+                    Debug.Log($"[PrototypeAssetBuilder] Pieza_{s.name} en {at}");
+                }
                 else
                     Debug.LogWarning($"[PrototypeAssetBuilder] Pieza_{s.name} no tiene malla de navegación cerca de {at}.");
 
-                var root = Interactive("Pieza_" + s.name, at, s.name.Length * 37f, out var spotAudio);
-                spotAudio.maxDistance = 14f;
-                var box = root.AddComponent<BoxCollider>();
-                box.isTrigger = true;
-                box.center = V(0f, 0.24f, 0f);
-                box.size = V(0.45f, 0.48f, 0.45f);
-
-                var battery = BakedProps.Put("Bateria", root.transform, parts["Bateria"], skin, Vector3.zero, Quaternion.identity, isStatic: false);
-                var hose = BakedProps.Put("Manguera", root.transform, parts["Manguera"], skin, V(0f, 0.09f, 0f), Quaternion.identity, isStatic: false);
-                var jerrycan = BakedProps.Put("Bidon", root.transform, parts["Bidon"], skin, Vector3.zero, Quaternion.identity, isStatic: false);
-                battery.SetActive(false);
-                hose.SetActive(false);
-                jerrycan.SetActive(false);
-
-                var spot = root.AddComponent<PieceSpot>();
-                SetRef(spot, "audioSource", spotAudio);
-                SetString(spot, "zone", s.zone);
-                SetArray(spot, "looks", new Object[] { null, battery, hose, jerrycan });
+                var spot = BuildPieceSpot(s.zone, s.name, at, s.name.Length * 37f,
+                    (MissionPieceId.Battery, root => BakedProps.Put("Bateria", root, parts["Bateria"], skin, Vector3.zero, Quaternion.identity, isStatic: false)),
+                    (MissionPieceId.Hose, root => BakedProps.Put("Manguera", root, parts["Manguera"], skin, V(0f, 0.09f, 0f), Quaternion.identity, isStatic: false)),
+                    (MissionPieceId.Jerrycan, root => BakedProps.Put("Bidon", root, parts["Bidon"], skin, Vector3.zero, Quaternion.identity, isStatic: false)),
+                    (MissionPieceId.Crystal, root => OnCrate(root, "Cristal", top => radioParts.Put("Cristal", top, V(0f, 0.020f, 0f), V(90f, 0f, 0f)))),
+                    (MissionPieceId.Tube, root => OnCrate(root, "Lampara", top => LooseTube(radioParts, glass, top, V(0f, 0.015f, 0f), out _))),
+                    (MissionPieceId.Telegraph, root => OnCrate(root, "Manipulador", top => LooseKey(radioParts, top, Vector3.zero, out _))));
                 spots.Add(spot);
             }
 
@@ -139,7 +136,10 @@ namespace SomethingWaits.DebugTools.Editor
             SetArray(repair, "headlights", headlights.Cast<Object>().ToArray());
             SetRef(repair, "truckAudio", truckAudio);
             Debug.Log($"[PrototypeAssetBuilder] Misión sorpresa camioneta: {spots.Count} sitios, cargador en {charger.transform.position}.");
-            return repair;
+            Physics.SyncTransforms();
+            var distress = BuildDistress(settings, radioParts);
+            SetArray(distress, "spots", spots.ToArray()); // los mismos sitios: solo hay una misión por partida
+            return new Object[] { repair, distress };
         }
 
         private static BatteryCharger BuildBatteryCharger(Dictionary<string, Mesh> parts, Material skin, TruckRepair repair)

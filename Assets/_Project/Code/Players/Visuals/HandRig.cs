@@ -166,6 +166,7 @@ namespace SomethingWaits.Players
             if (on) bounce.enabled = false; // en el espejo quedaría pegada a la cara
             else bounce.enabled = flashlight.Beam.enabled && !fromOutside;
             outside = on;
+            ShowCapsuleArms();
         }
         /// <summary>Lo que lleva está ahora mismo en las manos del cuerpo.</summary>
         public bool IsOutside => outside;
@@ -208,7 +209,7 @@ namespace SomethingWaits.Players
 
             // Guardada si se ha elegido otra cosa y no se está usando: encendida o cambiando la batería, sigue en la mano.
             bool loading = held != null && held.ReloadClock >= 0f; // para meter los cartuchos hacen falta las dos manos: la luz sigue, la linterna baja
-            bool equipped = flashlight.IsEquipped && !loading && (held == null || held.EquipmentSelected || flashlight.IsOn || flashlight.IsRecharging);
+            bool equipped = flashlight.IsEquipped && !loading && !HoldsCapsule && (held == null || held.EquipmentSelected || flashlight.IsOn || flashlight.IsRecharging);
             // Se saca y se guarda bajando la mano; derribado o sin linterna, desaparece al momento.
             bool stowable = flashlight.IsEquipped && !(TryGetComponent(out PlayerVitals fallen) && fallen.IsDowned);
             torchUp = stowable ? Mathf.MoveTowards(torchUp, equipped ? 1f : 0f, dt / TorchStowSeconds) : (equipped ? 1f : 0f);
@@ -303,6 +304,7 @@ namespace SomethingWaits.Players
             MoveLoadingHand();
             HoldFore();
             PlaceBody(carriedTurn, down, stowed, running, breath);
+            MoveCapsule(dt, lag, breath, beat, amount);
             if (fromOutside) ShowOutside(true);
             if (battery != null) battery.Release();
         }

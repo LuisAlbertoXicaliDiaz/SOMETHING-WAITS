@@ -101,6 +101,7 @@ namespace SomethingWaits.Inventory
         /// </summary>
         private ItemDefinition Seen()
         {
+            if (inventory.IsSpawned && TransferMission.IsCarrying(inventory.OwnerClientId)) return null; // las dos manos, en la cápsula
             var item = Selected();
             // Cambiar la pila ocupa las dos manos: guarda lo que llevaba. En la vista propia, la izquierda hace el cambio (HandRig.Battery).
             changing = torch != null && torch.IsRecharging ? changing + Time.deltaTime : 0f;

@@ -78,6 +78,24 @@ namespace SomethingWaits.Players
         /// <summary>Giro de cada muñeca sobre el eje del antebrazo en este fotograma, en grados (izquierda, derecha).</summary>
         public readonly float[] WristTwist = new float[2];
 
+        /// <summary>La cápsula de «El traslado» a dos manos, posada en Blender (llevar_capsula.py) y preparada en el editor.</summary>
+        [Serializable]
+        public struct CapsulePose
+        {
+            public Vector3 At;              // respecto al pecho
+            public Quaternion Turn;
+            public float Lean;              // lo que la espalda se echa atrás por el peso (grados)
+            public Quaternion ChestRest;    // inverso del giro del pecho en reposo
+            public Transform[] Bones;       // brazo, antebrazo, mano y dedos: primero la izquierda
+            public int[] From;              // de qué hueso de la lista cuelga cada uno; −1, del pecho
+            public Quaternion[] Turns;
+            public Quaternion[] Rests;
+        }
+
+        public CapsulePose Capsule;
+        private Quaternion[] capsuleTurns;
+        private float lifting;
+
         private HandRig hands;
         private PlayerHiding hiding;
         private CharacterAnimator animator;
@@ -167,6 +185,7 @@ namespace SomethingWaits.Players
             }
             right = Mathf.MoveTowards(right, holdsTorch ? 1f : 0f, dt * 6f);
             left = Mathf.MoveTowards(left, holdsItem ? 1f : 0f, dt * 6f);
+            lifting = hands != null && hands.HoldsCapsule && Capsule.Bones is { Length: > 0 } ? Mathf.MoveTowards(lifting, 1f, dt * 3.2f) : Mathf.MoveTowards(lifting, 0f, dt * 5f);
             if (HumanGrip && free && right > 0f && hands.ShowsTorch) Hold(1, torch, hands.Body.forward, Mathf.SmoothStep(0f, 1f, right));
             if (hands != null && hands.ItemName != turned)
             {
@@ -229,6 +248,38 @@ namespace SomethingWaits.Players
                 }
                 if (!f.Right) n++;
             }
+            if (hands == null) return;
+            if (lifting > 0f) HoldCapsule(Mathf.SmoothStep(0f, 1f, lifting));
+            else hands.CapsuleOutside = null;
+        }
+
+        /// <summary>
+        /// La cápsula va fija al pecho y los brazos salen de él, así que las manos no se despegan al andar.
+        /// Todo son giros respecto a la postura de reposo: D[pecho] = giro · reposo⁻¹; D[hueso] = D[anterior] · turns; giro = D · reposo.
+        /// </summary>
+        private void HoldCapsule(float weight)
+        {
+            var c = Capsule;
+            Transform spine = Real[(int)CharacterBone.Spine], chest = Real[(int)CharacterBone.Chest], head = Real[(int)CharacterBone.Head];
+            Quaternion gaze = head.rotation, back = Quaternion.AngleAxis(-c.Lean * 0.5f * weight, hands.transform.right);
+            spine.rotation = back * spine.rotation;
+            chest.rotation = back * chest.rotation;
+            head.rotation = gaze; // sigue mirando adonde miraba
+            hands.CapsuleOutside = PoseCapsule(chest, weight);
+        }
+
+        /// <summary>Pone los brazos en la cápsula y devuelve dónde queda. También lo usa el editor para recortar los de la vista propia.</summary>
+        public Pose PoseCapsule(Transform chest, float weight)
+        {
+            var c = Capsule;
+            Quaternion body = chest.rotation * c.ChestRest;
+            capsuleTurns ??= new Quaternion[c.Bones.Length];
+            for (int i = 0; i < c.Bones.Length; i++)
+            {
+                capsuleTurns[i] = (c.From[i] < 0 ? body : capsuleTurns[c.From[i]]) * c.Turns[i];
+                c.Bones[i].rotation = Quaternion.Slerp(c.Bones[i].rotation, capsuleTurns[i] * c.Rests[i], weight);
+            }
+            return new Pose(chest.position + body * c.At, body * c.Turn);
         }
 
         /// <summary>Cambiando la pila: las yemas llegan de verdad a la tapa y a la boca de la linterna, y la nueva va entre ellas, a lo largo de los dedos.</summary>
