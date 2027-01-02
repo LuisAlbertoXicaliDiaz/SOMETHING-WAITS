@@ -34,6 +34,16 @@ namespace SomethingWaits.World
             Count = Math.Min(Count + 1, marks.Length);
         }
 
+        /// <summary>Borra las marcas a menos de <paramref name="radius"/> en horizontal y en la misma planta: el vapor se lleva el olor.</summary>
+        public void Erase(Vector3 centre, float radius)
+        {
+            for (int i = 0; i < Count; i++)
+            {
+                Vector3 d = marks[i].Position - centre;
+                if (Mathf.Abs(d.y) < 2.2f && d.x * d.x + d.z * d.z <= radius * radius) marks[i] = new TrailMark(marks[i].Scent, marks[i].Position, double.NegativeInfinity);
+            }
+        }
+
         public void Clear()
         {
             Count = 0;

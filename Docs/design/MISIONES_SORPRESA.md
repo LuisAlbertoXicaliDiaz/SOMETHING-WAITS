@@ -39,14 +39,14 @@ Todo lo de este apartado es **[C]**, salvo la idea general de cada una, que el u
 **Por qué:** la línea de frío está cayendo y el sector norte se sella si no se estabiliza.
 
 - En Criogenia hay un **manómetro** grande, con una franja verde y una zona roja. Debajo, tres **avisadores**, uno por válvula.
-- Las tres **válvulas** están en Contención, Laboratorio y Sala de bombas. A las de Laboratorio y Bombas les falta el volante: son las piezas, y se colocan en cuanto se tienen. La de Contención está completa, porque a esa sala no se entra hasta que vuelve la luz. El manómetro tampoco marca nada sin luz.
+- Las tres **válvulas** están en Contención, Laboratorio y Sala de bombas. A las de Laboratorio y Bombas les falta el volante: son las piezas, y se colocan en cuanto se tienen. La de Contención está completa. Desde el 2027-01-01 a esa sala se entra sin luz, pero la válvula no responde hasta que vuelve. El manómetro tampoco marca nada sin luz.
 - Cada válvula tiene dos mandos, abrir y cerrar, y cinco posiciones (0 a 4). Cada una empuja la aguja distinto: 4, 7 u 11 puntos por posición. No lo pone en ningún sitio: se descubre mirando.
 - Con cada pulsación, el avisador cambia la luz que hay junto a su válvula: **más**, **menos** o **quieta**. Hace falta porque la voz no llega de una sala a otra, y así también sirve sin micrófono.
 - Con la aguja 8 s seguidos en lo verde, queda hecho.
 - Si la aguja pasa demasiado tiempo en lo rojo, la línea **revienta**: mucho ruido y las tres válvulas vuelven a cero. Los volantes no se pierden.
 - **Solo un jugador en pie:** los avisadores se encienden solos y dicen lo que pide cada válvula. Basta una vuelta y volver a comprobar.
 
-Son válvulas nuevas. Las cuatro de vapor que ya hay sirven para tapar la vista y no se tocan.
+Son válvulas nuevas. Las cuatro de vapor que ya hay tapan la vista, aturden a la criatura que toca el chorro y borran el rastro; no forman parte de la misión.
 
 ### 2. El traslado
 
@@ -102,7 +102,7 @@ La camioneta no cambia con la dificultad. Las válvulas empiezan cerradas y la p
 ## Para que sea justo
 
 - Las piezas salen **solo en sitios sin llave ni herramienta**, en zonas distintas y a más de 20 m de donde se usan. Así ninguna partida puede quedar imposible.
-- Criogenia se alcanza sin llaves cuando vuelve la luz, por la puerta de Contención.
+- Criogenia se alcanza sin llaves ni luz por la puerta de Contención (desde el 2027-01-01).
 - La sala de transmisión pide la tarjeta roja, que ya es obligatoria y siempre se puede alcanzar.
 - Las criaturas solo notan los ruidos y lo que ven. No saben qué misión toca ni dónde están las piezas.
 - Fallar cuesta ruido y tiempo, nunca la partida.

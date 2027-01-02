@@ -16,6 +16,12 @@ namespace SomethingWaits.World
 
         private readonly Volume volume;
         private readonly DepthOfField focus;
+        private readonly ColorAdjustments faded;
+        private readonly Vignette edges;
+        private readonly FilmGrain dust;
+        private bool remembering;
+        private float mapExposure, mapContrast, mapSaturation;
+        private Color mapFilter = Color.white;
         private readonly Light key, fill, back;
         private readonly Camera cam;
         private readonly Color indoors;
@@ -38,6 +44,7 @@ namespace SomethingWaits.World
             volume.profile = ScriptableObject.CreateInstance<VolumeProfile>();
             focus = volume.profile.Add<DepthOfField>();
             focus.mode.Override(DepthOfFieldMode.Bokeh);
+            (faded, edges, dust) = (volume.profile.Add<ColorAdjustments>(), volume.profile.Add<Vignette>(), volume.profile.Add<FilmGrain>());
             key = Lamp("Luz principal", LightType.Spot, LightShadows.Soft);
             fill = Lamp("Luz de relleno", LightType.Point, LightShadows.None);
             back = Lamp("Contraluz", LightType.Spot, LightShadows.Soft);
@@ -62,6 +69,7 @@ namespace SomethingWaits.World
         {
             volume.enabled = true;
             focus.active = false;
+            faded.active = edges.active = dust.active = false;
             key.enabled = fill.enabled = back.enabled = false;
             cam.backgroundColor = indoors;
             if (mapFog is { } fog) RenderSettings.fogColor = fog;
@@ -73,6 +81,31 @@ namespace SomethingWaits.World
             Begin();
             volume.enabled = false;
             if (bed.isPlaying) bed.Stop();
+        }
+
+        /// <summary>Un recuerdo (0–1): color gastado y cálido, los bordes que se pierden y el grano de una película vieja.</summary>
+        public void Old(float k)
+        {
+            bool on = k > 0.01f;
+            faded.active = edges.active = dust.active = on;
+            if (!on) { remembering = false; return; }
+            if (!remembering)
+            {
+                // Lo que ya corrige el mapa (y el brillo elegido en Opciones): se parte de ahí, no de cero.
+                remembering = true;
+                var now = VolumeManager.instance.stack?.GetComponent<ColorAdjustments>();
+                if (now != null) (mapExposure, mapContrast, mapSaturation, mapFilter) = (now.postExposure.value, now.contrast.value, now.saturation.value, now.colorFilter.value);
+            }
+            faded.saturation.Override(Mathf.Lerp(mapSaturation, -34f, k));
+            faded.contrast.Override(Mathf.Lerp(mapContrast, 4f, k));
+            faded.postExposure.Override(mapExposure + 0.70f * k);
+            faded.colorFilter.Override(Color.Lerp(mapFilter, new Color(1f, 0.83f, 0.66f), k));
+            edges.intensity.Override(Mathf.Lerp(0.2f, 0.42f, k));
+            edges.smoothness.Override(0.62f);
+            edges.color.Override(new Color(0.06f, 0.035f, 0.02f));
+            dust.type.Override(FilmGrainLookup.Medium4);
+            dust.intensity.Override(0.55f * k);
+            dust.response.Override(0.55f);
         }
 
         /// <param name="metres">A qué distancia está lo nítido.</param>

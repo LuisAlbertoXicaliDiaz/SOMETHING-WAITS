@@ -150,7 +150,7 @@ namespace SomethingWaits.DebugTools.Editor
         /// Árboles, tocones y rocas, modelados en Blender (ArtSource/Forest/bosque.py) con corteza y ramas de fotos: cada uno trae su versión
         /// de lejos. Nombres: Pino_101, Pino_101_lejos…
         /// </summary>
-        private static Dictionary<string, Species[]> LoadSpecies()
+        private static Dictionary<string, Species[]> LoadSpecies(System.Func<string, bool> want = null)
         {
             Material Named(string n) => n switch { "Bark" => M.Bark, "BarkDead" => M.BarkDead, "Pine" => M.Pine, "Rock" => M.Rock, "WoodWorn" => M.WoodWorn, _ => throw new System.ArgumentException(n) };
             using var r = new System.IO.BinaryReader(System.IO.File.OpenRead(ForestMeshes));
@@ -176,6 +176,7 @@ namespace SomethingWaits.DebugTools.Editor
                     tris[k] = new int[t * 3];
                     for (int i = 0; i < tris[k].Length; i++) tris[k][i] = r.ReadInt32() + start;
                 }
+                if (want != null && !want(name)) continue; // el laboratorio solo planta unos pocos
                 var mesh = new Mesh { name = name, indexFormat = pos.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
                 mesh.SetVertices(pos);
                 mesh.SetNormals(nor);

@@ -46,7 +46,7 @@ namespace SomethingWaits.DebugTools.Editor
             errandRewards.Add((chest, new[] { dartGunItem, syringeItem, batteryItem }, "Bosque_Ronda", "Última ronda",
                 "Treinta años firmando cinco relojes. Lo hacía para demostrar que alguien pasaba por aquí de noche.\n\nEl último invierno llegué a la verja y el reloj ya estaba firmado. Con mi letra. Marcaba diez minutos más que el mío.\n\nDejo el arcón cerrado. Quien complete la ronda entera, que se quede lo que hay. Se lo habrá ganado antes que yo."));
             errandRewards.Add((crate, new[] { decoyItem, syringeItem, batteryItem }, "Bosque_Orilla", "Dentro de la caja, seco",
-                "Si lees esto es que habéis encendido los tres.\n\nNo son para que veamos el lago. Son para que lo que hay en el lago sepa dónde está la orilla. Lleva cuatro años dando vueltas y cada noche deja algo en la arena, como quien paga.\n\nHoy ha dejado esta caja. Las mantas son nuestras. Las perdimos el año que viene."));
+                "Si lees esto es que encendieron los tres.\n\nNo son para que veamos el lago. Son para que lo que hay en el lago sepa dónde está la orilla. Lleva cuatro años dando vueltas y cada noche deja algo en la arena, como quien paga.\n\nHoy ha dejado esta caja. Las mantas son nuestras. Las perdimos el año que viene."));
 
             // ---- 1. La ronda del guarda ----
             var clocks = RoundClocks.Select((s, i) => BuildRoundClock(s.name, V(s.x, GroundHeight(s.x, s.z), s.z), s.yaw, i)).ToArray();

@@ -11,7 +11,7 @@ namespace SomethingWaits.Players
     /// Todo se calcula al montar el prefab (Docs/CHARACTER_3D_PIPELINE.md, 4.2). No envía nada por la red.
     /// </summary>
     [DefaultExecutionOrder(110)] // después de la cinemática final (95), el animador (100) y el espectador (105)
-    public sealed class CharacterSkeleton : MonoBehaviour, IEscapeHands
+    public sealed partial class CharacterSkeleton : MonoBehaviour, IEscapeHands
     {
         [Serializable]
         public struct Finger
@@ -120,6 +120,7 @@ namespace SomethingWaits.Players
             f.Logic = Logic; f.Real = Real; f.Offset = Offset; f.Fingers = Fingers; f.ForearmRoll = ForearmRoll;
             f.PalmNormal = PalmNormal; f.FingerDirection = FingerDirection; f.PalmReach = PalmReach; f.PalmDepth = PalmDepth;
             f.follower = true;
+            f.RestPose = RestPose; f.Motion = Motion; f.Toes = Toes; f.ToeRest = ToeRest;
             // Lo que se guarda en Closed es la mano sobre la linterna, casi abierta: para cerrarla sobre algo fino hace falta un puño.
             f.fist = Array.ConvertAll(Fingers, x => x.Bone.name.Contains("Thumb") ? 30f : x.Bone.name[^1] switch { '1' => 66f, '2' => 82f, _ => 46f });
             heir = f;
@@ -134,7 +135,12 @@ namespace SomethingWaits.Players
         private readonly Placed[] placed = new Placed[2];
 
         IEscapeHands IEscapeHands.Follower => heir;
-        void IEscapeHands.Release() => placed[0] = placed[1] = default;
+        void IEscapeHands.Release()
+        {
+            placed[0] = placed[1] = default;
+            closing[0] = closing[1] = 0f;
+        }
+
         void IEscapeHands.Place(int side, Vector3 point, Vector3 fingers, Vector3 palm, float closed, float weight) =>
             placed[side] = new Placed { Point = point, Fingers = fingers.normalized, Palm = Vector3.ProjectOnPlane(palm, fingers).normalized, Closed = closed, Weight = weight };
 
@@ -163,11 +169,11 @@ namespace SomethingWaits.Players
             if (Logic == null || Real == null || Logic.Length == 0) return;
             Real[0].position = Logic[0].position;
             for (int i = 0; i < Real.Length; i++) Real[i].rotation = Logic[i].rotation * Offset[i]; // los padres van antes que los hijos
-            for (int i = 0; animator != null && i < 2; i++)
+            for (int i = 0; (animator != null || follower) && i < 2; i++)
             {
                 if (Toes[i] == null) continue;
                 int foot = i == 0 ? (int)CharacterBone.LeftFoot : (int)CharacterBone.RightFoot;
-                Toes[i].rotation = Quaternion.AngleAxis(-animator.ToeBend(i), Logic[foot].right) * (Real[foot].rotation * ToeRest[i]);
+                Toes[i].rotation = Quaternion.AngleAxis(-(follower ? toeBend[i] : animator.ToeBend(i)), Logic[foot].right) * (Real[foot].rotation * ToeRest[i]);
             }
 
             Vector3 torch = default, item = default;
@@ -222,7 +228,7 @@ namespace SomethingWaits.Players
                 for (int i = 0; i < Fingers.Length; i++)
                 {
                     var p = placed[Fingers[i].Right ? 1 : 0];
-                    Fingers[i].Bone.localRotation = Fingers[i].Rest * Quaternion.AngleAxis(Mathf.Lerp(Fingers[i].Relaxed, fist[i], p.Closed * p.Weight), Fingers[i].Axis);
+                    Fingers[i].Bone.localRotation = Fingers[i].Rest * Quaternion.AngleAxis(Mathf.Lerp(Fingers[i].Relaxed, fist[i], Mathf.Max(p.Closed * p.Weight, closing[Fingers[i].Right ? 1 : 0] * (1f - p.Weight))), Fingers[i].Axis);
                 }
                 return;
             }

@@ -153,7 +153,7 @@ namespace SomethingWaits.UI
             var style = HudSkin.Label(14f, done ? HudSkin.Text : HudSkin.TextDim, TextAnchor.MiddleLeft, HudSkin.Weight.Medium);
             float tx = x + size + HudSkin.S(9f);
             HudSkin.Shadowed(new Rect(tx, y, HudSkin.TS(200f), size), name, style);
-            if (done) HudSkin.Shadowed(new Rect(tx + HudMeasure.Width(name, style) + HudSkin.S(10f), y, HudSkin.TS(120f), size), "la tenéis", HudSkin.Label(13f, HudSkin.Accent, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
+            if (done) HudSkin.Shadowed(new Rect(tx + HudMeasure.Width(name, style) + HudSkin.S(10f), y, HudSkin.TS(120f), size), "ya la tienen", HudSkin.Label(13f, HudSkin.Accent, TextAnchor.MiddleLeft, HudSkin.Weight.SemiBold));
         }
 
         /// <summary>Lo que ya está, encendido y subrayado; lo que falta, apagado.</summary>

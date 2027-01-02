@@ -112,7 +112,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return new WaitForSeconds(0.55f);
             LookAt(mission.Capsule.transform.position);
             Assert.AreEqual(mission.Capsule, Interactor.FindTarget(), "Se apunta a ella en el suelo");
-            Assert.AreEqual("Coger la cápsula", mission.Capsule.GetPrompt());
+            Assert.AreEqual("Tomar la cápsula", mission.Capsule.GetPrompt());
             Assert.AreEqual(InteractionResult.Ok, mission.Capsule.ServerTryInteract(LocalClientId));
             Assert.IsTrue(TransferMission.IsCarrying(LocalClientId));
         }

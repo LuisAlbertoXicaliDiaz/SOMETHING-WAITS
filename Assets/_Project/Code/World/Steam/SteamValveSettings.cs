@@ -20,6 +20,12 @@ namespace SomethingWaits.World
         [Tooltip("Distancia muy corta (en metros) por debajo de la cual la criatura sí ve aunque haya vapor.")]
         [Min(0f)] public float ClearSightDistance = 1.6f;
 
+        [Header("Quema (usuario, 2027-01-01: que hagan algo más que echar vapor)")]
+        [Tooltip("Segundos que queda en el suelo la criatura a la que pilla el vapor. Una vez por cada apertura. 0 = no quema.")]
+        [Min(0f)] public float ScaldSeconds = 5f;
+        [Tooltip("Parte del radio de la nube en la que el vapor quema y borra el rastro.")]
+        [Range(0.2f, 1f)] public float ScaldShare = 0.9f;
+
         [Header("Ruido (StimulusType.Machinery)")]
         [Tooltip("Escala sobre StimulusType.Machinery al abrir la válvula.")]
         [Range(0.1f, 2f)] public float OpenNoiseScale = 0.85f;

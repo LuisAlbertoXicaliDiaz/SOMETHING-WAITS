@@ -40,6 +40,18 @@ namespace SomethingWaits.Tests.EditMode.Creatures
         }
 
         [Test]
+        public void SteamWipesOnlyTheMarksItCovers()
+        {
+            var f = new TrailField(10);
+            f.Add(1, new Vector3(0, 0, 0), 1);
+            f.Add(1, new Vector3(0, 0, 1), 2);
+            f.Add(1, new Vector3(0, 0, 9), 3);
+            f.Erase(new Vector3(0, 1f, 0), 2.5f);
+            Assert.IsFalse(f.TryFind(Vector3.zero, 3f, 4, 40f, Any, null, out _), "El rastro bajo la nube desaparece");
+            Assert.IsTrue(f.TryFind(new Vector3(0, 0, 9), 3f, 4, 40f, Any, null, out _), "El de más allá sigue ahí");
+        }
+
+        [Test]
         public void OldestMarksAreOverwrittenWhenFull()
         {
             var f = new TrailField(3);

@@ -9,6 +9,9 @@ namespace SomethingWaits.World
     public interface ICarriedInFilm
     {
         bool IsCarried(Renderer r);
+
+        /// <summary>La misma linterna, para ponérsela a los actores de la película.</summary>
+        FilmTorchParts Torch { get; }
     }
 
     /// <summary>
@@ -18,7 +21,7 @@ namespace SomethingWaits.World
     /// Al terminar o omitir, se desactiva al instante devolviendo el control limpio a PlayerCameraRig. Bandas y fundidos los dibuja IntroHud.
     /// </summary>
     [DefaultExecutionOrder(95)]
-    public sealed class IntroCamera : MonoBehaviour
+    public sealed partial class IntroCamera : MonoBehaviour
     {
         public readonly struct Shot
         {
@@ -39,37 +42,55 @@ namespace SomethingWaits.World
 
         public static Shot[] Shots => MatchMaps.InForest ? forestShots : labShots;
 
+        /// <summary>Cuándo empieza el último plano en cada mapa.</summary>
+        private const float LabRun = 42.8f, ForestRun = 55.9f;
+
         /// <summary>El patio de la superficie, en el decorado de la cinemática final (PrototypeAssetBuilder.Escape.cs).</summary>
         private static readonly Vector3 Yard = new(300f, 30f, 0f);
 
         /// <summary>
-        /// El laboratorio, unos 24 s: el edificio cerrado bajo la lluvia, el control de entrada vacío, el ascensor muerto, los tubos de Criogenia
-        /// hasta el que está roto y vacío, el grupo de cara ante la compuerta y el pasillo central, donde se lanza hacia la cámara y corta a negro.
+        /// El laboratorio, unos 47 s (usuario, 2027-01-01: «no parece un laboratorio secreto, parece una bodega»): un cartel de estación meteorológica en una
+        /// valla, el portón blindado en la montaña al que llega el grupo bajo la lluvia, tres caras con lo que trae cada uno, la habitación sin puerta, el
+        /// ascensor que cuenta a un pasajero que no está, el control vacío, el tubo roto de Criogenia, el grupo ante la compuerta y el pasillo central, donde
+        /// se lanza hacia la cámara y corta a negro. Las escenas, en IntroCamera.Scenes.cs.
         /// </summary>
         private static readonly Shot[] labShots =
         {
-            new("superficie", 0.0f,  4.9f,  Yard + new Vector3(-9.5f, 8.2f, -25f), Yard + new Vector3(-7.2f, 4.0f, -20.5f), Yard + new Vector3(-3.4f, 1.5f, -14.5f), Yard + new Vector3(1.5f, 4.6f, 0f), Yard + new Vector3(0.6f, 2.5f, 0f), 46f, 0.013f),
-            new("seguridad",  4.9f,  9.2f,  new Vector3(5.2f, 1.28f, -17.2f), new Vector3(3.6f, 1.22f, -16.7f), new Vector3(1.9f, 1.2f, -16.9f), new Vector3(-0.6f, 0.95f, -19.8f), new Vector3(-3.6f, 0.95f, -19.4f), 44f, 0.03f),
-            new("ascensor",   9.2f,  13.3f, new Vector3(11.0f, 0.42f, 17.4f), new Vector3(11.0f, 0.7f, 19.4f), new Vector3(11.0f, 1.35f, 21.4f), new Vector3(11.0f, 1.25f, 26f), new Vector3(11.0f, 1.35f, 26f), 46f, 0.026f),
-            new("criogenia",  13.3f, 17.3f, new Vector3(-13.4f, 1.34f, 23.0f), new Vector3(-14.4f, 1.3f, 21.6f), new Vector3(-16.0f, 1.22f, 20.3f), new Vector3(-18.9f, 1.25f, 17.6f), new Vector3(-18.95f, 1.2f, 18.9f), 46f, 0.03f),
-            new("grupo",      17.3f, 19.6f, new Vector3(-1.7f, 1.35f, -24.7f), new Vector3(-1.5f, 1.35f, -25f), new Vector3(-1.3f, 1.35f, -25.3f), new Vector3(0f, 1.3f, -28.8f), new Vector3(0f, 1.3f, -28.8f), 42f, 0.02f), // la cámara busca las caras: ver GroupPose
-            new("avance",     19.6f, 24.3f, new Vector3(-0.35f, 1.0f, -8.2f), new Vector3(-0.3f, 1.02f, -6.8f), new Vector3(-0.2f, 1.08f, -5.4f), new Vector3(0.1f, 1.15f, 6f), new Vector3(0f, 1.2f, 6f), 48f, 0.03f),
+            new("valla",      0.0f,  4.4f,  Yard + new Vector3(3.3f, 1.35f, -20.6f), Yard + new Vector3(3.5f, 1.45f, -20.1f), Yard + new Vector3(3.5f, 1.58f, -19.4f), Yard + new Vector3(4.7f, 1.62f, -17.05f), Yard + new Vector3(3.3f, 1.95f, -17.05f), 40f, 0.016f),
+            new("superficie", 4.4f,  10.6f, Yard + new Vector3(-9.9f, 4.4f, -16.3f), Yard + new Vector3(-9.4f, 3.8f, -15.6f), Yard + new Vector3(-8.7f, 3.3f, -14.8f), Yard + new Vector3(0.6f, 2.0f, 2f), Yard + new Vector3(0.9f, 2.7f, 6f), 48f, 0.014f),
+            new("caras_1",    10.6f, 14.0f,  Yard + new Vector3(0.4f, 1.6f, -1.2f), Yard + new Vector3(0.4f, 1.6f, -1.2f), Yard + new Vector3(0.4f, 1.6f, -1.2f), Yard + new Vector3(0f, 1.6f, -2.5f), Yard + new Vector3(0f, 1.6f, -2.5f), 34f, 0.013f),
+            new("caras_2",    14.0f, 17.4f, Yard + new Vector3(0.4f, 1.6f, -1.2f), Yard + new Vector3(0.4f, 1.6f, -1.2f), Yard + new Vector3(0.4f, 1.6f, -1.2f), Yard + new Vector3(0f, 1.6f, -2.5f), Yard + new Vector3(0f, 1.6f, -2.5f), 34f, 0.013f),
+            new("caras_3",    17.4f, 20.8f, Yard + new Vector3(0.4f, 1.6f, -1.2f), Yard + new Vector3(0.4f, 1.6f, -1.2f), Yard + new Vector3(0.4f, 1.6f, -1.2f), Yard + new Vector3(0f, 1.6f, -2.5f), Yard + new Vector3(0f, 1.6f, -2.5f), 34f, 0.013f),
+            new("habitacion", 20.8f, 26.6f, RoomAt + new Vector3(2.3f, 1.7f, -1.7f), RoomAt + new Vector3(1.5f, 1.5f, -1.3f), RoomAt + new Vector3(0.6f, 1.2f, -0.9f), RoomAt, RoomAt, 42f, 0.02f),
+            new("ascensor",   26.6f, 30.8f, new Vector3(11.0f, 0.55f, 19.0f), new Vector3(11.0f, 1.0f, 20.9f), new Vector3(11.0f, 1.75f, 22.6f), new Vector3(11.0f, 1.55f, 26f), new Vector3(10.1f, 1.86f, 26f), 46f, 0.026f),
+            new("seguridad",  30.8f, 35.0f, new Vector3(5.2f, 1.28f, -17.2f), new Vector3(3.6f, 1.22f, -16.7f), new Vector3(1.9f, 1.2f, -16.9f), new Vector3(-0.6f, 0.95f, -19.8f), new Vector3(-3.6f, 0.95f, -19.4f), 44f, 0.03f),
+            new("criogenia",  35.0f, 38.2f, new Vector3(-13.4f, 1.34f, 23.0f), new Vector3(-14.4f, 1.3f, 21.6f), new Vector3(-16.0f, 1.22f, 20.3f), new Vector3(-18.9f, 1.25f, 17.6f), new Vector3(-18.95f, 1.2f, 18.9f), 46f, 0.03f),
+            new("grupo",      38.2f, LabRun, new Vector3(-1.7f, 1.35f, -24.7f), new Vector3(-1.5f, 1.35f, -25f), new Vector3(-1.3f, 1.35f, -25.3f), new Vector3(0f, 1.3f, -28.8f), new Vector3(0f, 1.3f, -28.8f), 42f, 0.02f), // la cámara busca las caras: ver GroupPose
+            new("avance",     LabRun, LabRun + 4.7f, new Vector3(-0.35f, 1.0f, -8.2f), new Vector3(-0.3f, 1.02f, -6.8f), new Vector3(-0.2f, 1.08f, -5.4f), new Vector3(0.1f, 1.15f, 6f), new Vector3(0f, 1.2f, 6f), 48f, 0.03f),
         };
 
         /// <summary>
-        /// El bosque (usuario, 2026-12-24: «mucho más enfocada al bosque, no estilo cámaras»). Todo en plano de cine y sin rótulos:
-        /// la carretera a ras de suelo con la camioneta recién llegada, que apaga los faros ante la barrera (usuario, 2026-12-26: las copas desde
-        /// el aire no parecían el bosque del mapa), la hoguera encendida sin nadie, el lago a ras de agua, las cabañas espiadas desde los
+        /// El bosque (usuario, 2026-12-24: «mucho más enfocada al bosque, no estilo cámaras»). Abre con un recuerdo de Vanesa (usuario, 2027-01-01: «debería
+        /// sentirse como un flashback de Vanesa adulta y una transición de hace años»): hoy, sola en la torre, vuelve a ver el humo; los años corren hacia atrás
+        /// y en el mismo sitio y con el mismo encuadre está ella con ocho, al lado de su abuelo; y vuelta a hoy. Después, todo en plano de cine: la carretera a
+        /// ras de suelo con la camioneta recién llegada (usuario, 2026-12-26), las caras, la hoguera encendida sin nadie, las cabañas espiadas desde los
         /// árboles, el grupo ante la verja visto desde lejos y la carretera, donde algo la cruza.
         /// </summary>
         private static readonly Shot[] forestShots =
         {
-            new("carretera", 0.0f, 4.8f,  new Vector3(1.9f, 0.62f, -57.2f), new Vector3(1.7f, 0.8f, -54.2f), new Vector3(1.0f, 1.05f, -51.6f), new Vector3(-1.5f, 1.9f, -41f), new Vector3(-1.9f, 1.6f, -41f), 44f, 0.042f),
-            new("hoguera",  4.8f,  9.0f,  new Vector3(-13.2f, 0.75f, -22.2f), new Vector3(-16.4f, 0.85f, -23.0f), new Vector3(-20.6f, 1.0f, -25.2f), new Vector3(-24f, 0.75f, -27f), new Vector3(-24f, 0.65f, -27f), 46f, 0.024f),
-            new("lago",     9.0f,  12.6f, new Vector3(9.5f, 0.35f, 40.5f), new Vector3(6.0f, 0.4f, 39.8f), new Vector3(2.6f, 0.55f, 38.4f), new Vector3(-6.5f, 1.6f, 30.0f), new Vector3(-5.6f, 1.4f, 29.0f), 50f, 0.016f),
-            new("cabanas",  12.6f, 15.2f, new Vector3(-20.6f, 1.5f, 12.4f), new Vector3(-21.3f, 1.5f, 11.8f), new Vector3(-22.0f, 1.5f, 11.0f), new Vector3(-34.0f, 1.6f, 8.6f), new Vector3(-33.0f, 1.5f, 8.2f), 44f, 0.024f),
-            new("grupo",    15.2f, 18.9f, new Vector3(4.6f, 1.5f, -50.5f), new Vector3(3.2f, 1.6f, -48.6f), new Vector3(1.9f, 1.7f, -46.0f), new Vector3(-0.2f, 1.3f, -36.5f), new Vector3(0.0f, 1.25f, -36.0f), 48f, 0.022f),
-            new("avance",   18.9f, 24.3f, new Vector3(1.7f, 1.5f, -31.0f), new Vector3(2.1f, 1.5f, -27.4f), new Vector3(1.7f, 1.5f, -24.2f), new Vector3(1.1f, 1.3f, -14f), new Vector3(0.9f, 1.3f, -12f), 50f, 0.024f),
+            new("recuerdo_hoy",      0.0f,  5.6f,  Lookout, Lookout, Lookout, Lookout, Lookout, 46f, 0.014f),
+            new("recuerdo_hoy_cara", 5.6f,  10.2f, Lookout, Lookout, Lookout, Lookout, Lookout, 36f, 0.014f),
+            new("recuerdo",          10.2f, 15.8f, Lookout, Lookout, Lookout, Lookout, Lookout, 46f, 0.014f),
+            new("recuerdo_cara",     15.8f, 25.2f, Lookout, Lookout, Lookout, Lookout, Lookout, 36f, 0.014f),
+            new("recuerdo_vuelta",   25.2f, 29.8f, Lookout, Lookout, Lookout, Lookout, Lookout, 36f, 0.014f),
+            new("carretera", 29.8f, 33.8f, new Vector3(1.9f, 0.62f, -57.2f), new Vector3(1.7f, 0.8f, -54.2f), new Vector3(1.0f, 1.05f, -51.6f), new Vector3(-1.5f, 1.9f, -41f), new Vector3(-1.9f, 1.6f, -41f), 44f, 0.042f),
+            new("caras_1", 33.8f, 37.1f, RoadStand, RoadStand, RoadStand, RoadStand, RoadStand, 34f, 0.026f),
+            new("caras_2", 37.1f, 40.4f, RoadStand, RoadStand, RoadStand, RoadStand, RoadStand, 34f, 0.026f),
+            new("caras_3", 40.4f, 43.7f, RoadStand, RoadStand, RoadStand, RoadStand, RoadStand, 34f, 0.026f),
+            new("hoguera",  43.7f, 47.2f, new Vector3(-13.2f, 0.75f, -22.2f), new Vector3(-16.4f, 0.85f, -23.0f), new Vector3(-20.6f, 1.0f, -25.2f), new Vector3(-24f, 0.75f, -27f), new Vector3(-24f, 0.65f, -27f), 46f, 0.024f),
+            new("cabanas",  47.2f, 49.9f, new Vector3(-20.6f, 1.5f, 12.4f), new Vector3(-21.3f, 1.5f, 11.8f), new Vector3(-22.0f, 1.5f, 11.0f), new Vector3(-34.0f, 1.6f, 8.6f), new Vector3(-33.0f, 1.5f, 8.2f), 44f, 0.024f),
+            new("grupo",    49.9f, ForestRun, new Vector3(4.6f, 1.5f, -50.5f), new Vector3(3.2f, 1.6f, -48.6f), new Vector3(1.9f, 1.7f, -46.0f), new Vector3(-0.2f, 1.3f, -36.5f), new Vector3(0.0f, 1.25f, -36.0f), 48f, 0.022f),
+            new("avance",   ForestRun, ForestRun + 5.4f, new Vector3(1.7f, 1.5f, -31.0f), new Vector3(2.1f, 1.5f, -27.4f), new Vector3(1.7f, 1.5f, -24.2f), new Vector3(1.1f, 1.3f, -14f), new Vector3(0.9f, 1.3f, -12f), 50f, 0.024f),
         };
 
         /// <summary>
@@ -77,10 +98,12 @@ namespace SomethingWaits.World
         /// a negro con ella encima. Nunca cruza puertas. Las patas las mueve su animación según la velocidad.
         /// </summary>
         /// En el bosque no hay apagón: cruza la carretera de un lado a otro, se para en medio, mira y desaparece entre los pinos.
-        public static float GlimpseFrom => MatchMaps.InForest ? 20.0f : 20.15f;
-        public static float GlimpseStop => MatchMaps.InForest ? 21.9f : 20.65f;
-        public static float GlimpseBolt => MatchMaps.InForest ? 22.7f : 21.05f;
-        public static float GlimpseTo => MatchMaps.InForest ? 23.5f : 22.05f;
+        public static float GlimpseFrom => MatchMaps.InForest ? ForestRun + 1.1f : LabRun + 0.55f;
+        public static float GlimpseStop => MatchMaps.InForest ? ForestRun + 3.0f : LabRun + 1.05f;
+        public static float GlimpseBolt => MatchMaps.InForest ? ForestRun + 3.8f : LabRun + 1.45f;
+        public static float GlimpseTo => MatchMaps.InForest ? ForestRun + 4.6f : LabRun + 2.45f;
+        /// <summary>El primer objetivo, en pantalla: en el laboratorio, ya a negro.</summary>
+        public static float ObjectiveAt => MatchMaps.InForest ? ForestRun + 2.7f : LabRun + 2.5f;
         public static Vector3 GlimpseStart => MatchMaps.InForest ? new(6.6f, 0f, -15.2f) : new(0.35f, 0f, 4.4f);
         public static Vector3 GlimpseHalt => MatchMaps.InForest ? new(1.3f, 0f, -15.8f) : new(0.05f, 0f, 3.2f);
         public static Vector3 GlimpseEnd => MatchMaps.InForest ? new(-5.6f, 0f, -17.0f) : new(-0.2f, 0f, -5.75f);
@@ -133,6 +156,12 @@ namespace SomethingWaits.World
             return Shots.Length - 1;
         }
 
+        public static Shot ShotNamed(string name)
+        {
+            foreach (var s in Shots) if (s.Name == name) return s;
+            return Shots[0];
+        }
+
         [Tooltip("Lo que cruza el pasillo al final (copia quieta del modelo de la criatura; inactiva fuera de ese instante).")]
         [SerializeField] private Transform glimpse;
         [Header("Laboratorio: el plano de la superficie")]
@@ -144,7 +173,7 @@ namespace SomethingWaits.World
         [Header("Bosque: el plano de la carretera")]
         [SerializeField] private IntroHeadlights headlights;
 
-        /// <summary>Cuándo se apagan los faros de la camioneta: con «desde ahí, a pie».</summary>
+        /// <summary>Cuándo se apagan los faros de la camioneta, desde que empieza su plano.</summary>
         public const float HeadlightsOff = 3.55f;
 
         private Camera cam;
@@ -203,6 +232,7 @@ namespace SomethingWaits.World
             outlines.Clear();
             groupShot = -1;
             film?.Off();
+            Dismiss();
             if (headlights != null) headlights.Set(-1f, cam);
             ShowYard(false);
         }
@@ -284,8 +314,12 @@ namespace SomethingWaits.World
             FilmScreen.Hold(cam);
             float t = PreviewTime ?? IntroSequence.Instance.Elapsed;
             ApplyPose(t, IntroSequence.Instance.Duration);
-            // Fuera, la lluvia; dentro, el zumbido del edificio, que se calla antes del susto.
-            film?.Bed(t < Shots[0].End ? "bosque_lluvia" : "ambiente_fondo", t < Shots[0].End ? 0.55f * Mathf.Clamp01(t / 0.8f) : t < GlimpseFrom - 0.2f ? 0.6f : 0f);
+            if (film == null) return;
+            // Fuera, la lluvia; abajo, casi nada; dentro, el zumbido del edificio, que se calla antes del susto.
+            string now = Shots[ShotAt(t)].Name;
+            if (now is "valla" or "superficie" || now.StartsWith("caras")) film.Bed("bosque_lluvia", 0.5f * Mathf.Clamp01(t / 0.8f));
+            else if (now == "habitacion") film.Bed("inquietud_fondo", 0.55f);
+            else film.Bed("ambiente_fondo", t < GlimpseFrom - 0.2f ? 0.6f : 0f);
         }
 
         private bool dressed; // algún plano ha tocado la niebla o las luces: hay que devolverlas
@@ -301,8 +335,18 @@ namespace SomethingWaits.World
             float u = Mathf.Clamp01((elapsed - shot.Start) / Mathf.Max(0.01f, shot.End - shot.Start));
             Vector3 look = Vector3.Lerp(shot.FromLook, shot.ToLook, Mathf.SmoothStep(0f, 1f, u));
             Vector3 pos = shot.At(u);
-            if (headlights != null) headlights.Set(elapsed, cam);
-            if (film != null) DressLab(shot, elapsed, ref pos, ref look);
+            float fov = shot.Fov;
+            Hire();
+            Stage(shot.Name);
+            if (headlights != null) headlights.Set(elapsed >= ShotNamed("carretera").Start ? elapsed - ShotNamed("carretera").Start : -1f, cam);
+            if (film != null) DressLab(shot, elapsed, ref pos, ref look, ref fov);
+            else if (shot.Name.StartsWith("recuerdo") || shot.Name.StartsWith("caras"))
+            {
+                FilmedLook();
+                if (shot.Name.StartsWith("recuerdo")) Remember(shot, elapsed, ref pos, ref look, ref fov);
+                else Faces(shot, elapsed, RoadStand, memory, ref pos, ref look, ref fov);
+            }
+            else PlainLook();
             if (shot.Fog > 0f)
             {
                 if (mapFog < 0f) mapFog = RenderSettings.fogDensity;
@@ -310,7 +354,7 @@ namespace SomethingWaits.World
             }
             if (AccessibilityPreferences.MotionScale > 0f)
                 pos += new Vector3(Mathf.PerlinNoise(elapsed * 0.7f, 0f) - 0.5f, Mathf.PerlinNoise(0f, elapsed * 0.9f) - 0.5f, 0f) * (0.04f * AccessibilityPreferences.MotionScale); // cámara en mano, apenas
-            cam.fieldOfView = shot.Fov;
+            cam.fieldOfView = fov;
             cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation((look - pos).normalized, Vector3.up));
 
             // La criatura asoma al fondo del pasillo, mira y huye.
@@ -329,12 +373,13 @@ namespace SomethingWaits.World
         }
 
         /// <summary>Luz, enfoque y decorado de cada plano del laboratorio.</summary>
-        private void DressLab(in Shot shot, float t, ref Vector3 pos, ref Vector3 look)
+        private void DressLab(in Shot shot, float t, ref Vector3 pos, ref Vector3 look, ref float fov)
         {
+            bool outside = shot.Name is "valla" or "superficie" || shot.Name.StartsWith("caras");
             var cold = new Color(0.62f, 0.80f, 1f);
             film.Begin();
-            ShowYard(shot.Name == "superficie");
-            cam.useOcclusionCulling = shot.Name != "superficie"; // el patio no está en la oclusión calculada del laboratorio
+            ShowYard(outside);
+            cam.useOcclusionCulling = !outside && shot.Name != "habitacion"; // no están en la oclusión calculada del laboratorio
             if (alarms.Count == 0)
             {
                 foreach (var lamp in FindObjectsByType<Light>(FindObjectsInactive.Include))
@@ -347,10 +392,27 @@ namespace SomethingWaits.World
             float distance = Vector3.Distance(pos, look);
             switch (shot.Name)
             {
-                case "superficie":
-                    FilmLook.Rain(yardRain, 1f, new Vector4(Yard.x - 1.9f, -1.8f, Yard.x + 1.9f, 3.1f));
-                    film.Key(Yard + new Vector3(15f, 14f, -20f), Yard + new Vector3(-1f, 2f, -3f), cold, 1000f, 64f, 60f); // la luna, de lado
+                case "valla":
+                    FilmLook.Rain(yardRain, 1f, Vector4.zero);
+                    film.Key(Yard + new Vector3(12f, 9f, -33f), Yard + new Vector3(4.6f, 1.6f, -17f), cold, 620f, 46f, 42f);
                     film.Night();
+                    film.Focus(Mathf.Lerp(Vector3.Distance(pos, Yard + new Vector3(5.2f, 1.6f, -17f)), 26f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2.7f, 3.5f, t))), 58f); // del cartel a lo que esconde
+                    break;
+                case "superficie":
+                    FilmLook.Rain(yardRain, 1f, Vector4.zero);
+                    film.Key(Yard + new Vector3(19f, 19f, -20f), Yard + new Vector3(-1f, 3f, 5f), cold, 7800f, 70f, 70f); // la luna, de lado: la montaña y el patio tienen que verse
+                    film.Night();
+                    Arrive(t - shot.Start);
+                    break;
+                case "caras_1":
+                case "caras_2":
+                case "caras_3":
+                    FilmLook.Rain(yardRain, 1f, Vector4.zero);
+                    film.Night();
+                    Faces(shot, t, Yard + new Vector3(0f, 0f, -2.55f), film, ref pos, ref look, ref fov);
+                    break;
+                case "habitacion":
+                    BrickRoom(shot, t, ref pos, ref look);
                     break;
                 case "seguridad":
                     // La única luz entra desde el fondo y la mesa vacía queda recortada; la lámpara averiada tiembla.
@@ -360,6 +422,7 @@ namespace SomethingWaits.World
                     break;
                 case "ascensor":
                     film.Key(new Vector3(11f, 3.05f, 24.3f), new Vector3(11f, 0f, 25.1f), new Color(1f, 0.82f, 0.60f), 30f, 96f, 9f);
+                    counter.Show(t < shot.Start + CountsSomeone ? 0 : 1);
                     film.Focus(distance, 45f);
                     break;
                 case "criogenia":

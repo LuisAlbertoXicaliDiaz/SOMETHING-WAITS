@@ -64,7 +64,7 @@ namespace SomethingWaits.Tests.PlayMode
                 EscapeSequence.Instance.ServerPlay(new[] { LocalClientId }, 0);
                 Assert.IsTrue(EscapeSequence.IsPlaying);
                 var cuts = (Map == "bosque" ? ForestEscapeFilm.Cuts : EscapeCamera.Cuts).Prepend(0f).ToArray();
-                float end = Map == "bosque" ? 32f : EscapeCamera.EndAt;
+                float end = Map == "bosque" ? ForestEscapeFilm.EndAt : EscapeCamera.EndAt;
                 shots = cuts.Select((c, i) => ($"plano{i + 1}", (c + (i + 1 < cuts.Length ? cuts[i + 1] : end)) * 0.5f)).ToArray();
                 yield return Film("final", shots, levels, EscapeSequence.Instance, t => EscapeCamera.PreviewTime = t, tag, report);
             }

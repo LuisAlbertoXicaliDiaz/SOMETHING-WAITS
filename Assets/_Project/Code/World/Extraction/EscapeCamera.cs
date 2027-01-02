@@ -6,24 +6,32 @@ using UnityEngine.Rendering;
 namespace SomethingWaits.World
 {
     /// <summary>
-    /// Dibuja la cinemática final en cada equipo, guiada por <see cref="EscapeSequence.Elapsed"/> (34 s). Rehecha el 2026-12-26.
-    /// Planos: 1) desde la cabina, el grupo llega corriendo y las lámparas del pasillo se apagan detrás, una a una, 2) la criatura pasa junto a la
-    /// cámara hacia las puertas, 3) la mano por la rendija, 4) golpea, 5) por dentro, las hojas se abollan, 6) las caras, 7) la cabina sube por el hueco,
-    /// 8) la criatura mira arriba y trepa tras ellos, 9) las puertas se abren a la lluvia, 10) el grupo se aleja hacia la cámara; detrás, la cabina se
-    /// queda a oscuras y, al volver la luz, ya no está vacía. Corte a negro.
+    /// Dibuja la cinemática final en cada equipo, guiada por <see cref="EscapeSequence.Elapsed"/>. Tercera versión, 2027-01-01 (usuario: «no deberían entrar al
+    /// ascensor corriendo», «debería explicar un poco más el lore», «se supone que debe salir hacia arriba»). Ya están dentro y las puertas no cierran: el pasillo
+    /// se apaga hacia ellos, la criatura llega, mete la mano y golpea; suben y ella trepa detrás. Desde ahí (EscapeCamera.Epilogue.cs), la Central cuenta qué
+    /// había abajo; el contador marca uno de más; la trampilla se abre y la cabina sale de la tierra; no cuadran las cuentas; y unas pisadas pasan de largo.
     /// </summary>
     [DefaultExecutionOrder(95)]
-    public sealed class EscapeCamera : MonoBehaviour
+    public sealed partial class EscapeCamera : MonoBehaviour
     {
-        // Tiempos (s) de cada plano y de los sucesos (duración total 34 s, ≤ 38 s).
-        public const float CabinAt = 4.4f, SlamAt = 7.13f, InsideAt = 8.6f, FacesAt = 11.2f, ShaftAt = 14.0f, PitAt = 17.4f, SurfaceAt = 21.0f, YardAt = 24.0f, EndAt = 30.9f;
-        public static readonly float[] Cuts = { CabinAt, InsideAt, FacesAt, ShaftAt, PitAt, SurfaceAt, YardAt };
+        // Cuándo empieza cada plano (s).
+        public const float CabinAt = 4.4f, SlamAt = 7.13f, InsideAt = 8.6f, FacesAt = 11.2f, ShaftAt = 14.0f, PitAt = 17.4f, AskAt = 21.0f, RoomTaleAt = 25.2f, LabTaleAt = 31.0f, NamesAt = 36.6f,
+            CountAt = 42.0f, CornerAt = 45.6f, SurfaceAt = 50.0f, YardAt = 56.2f, RadioAt = 63.8f, VisitAt = 71.2f, ChairAt = 78.0f, PrintsAt = 82.8f, EndAt = 88.4f;
+        /// <summary>Con los rótulos del final, ya a negro.</summary>
+        public const float Length = EndAt + 4.6f;
+        public static readonly float[] Cuts = { CabinAt, InsideAt, FacesAt, ShaftAt, PitAt, AskAt, RoomTaleAt, LabTaleAt, NamesAt, CountAt, CornerAt, SurfaceAt, YardAt, RadioAt, VisitAt, ChairAt, PrintsAt };
         public const float DoorsCloseFrom = 4.8f, DoorsCloseTo = 7.15f;
         public const float LungeFrom = 4.75f, ClawFrom = 6.45f, ClawTo = 7.10f;
-        public const float RiseFrom = 13.0f, RiseTo = 21.2f, DoorsOpenFrom = 21.8f, DoorsOpenTo = 23.2f;
-        public const float WalkOutFrom = 23.5f, WalkOutTo = 30.4f;
-        /// <summary>El final: la cabina se queda a oscuras, vuelve la luz con alguien dentro y se va para siempre.</summary>
-        public const float CabinDarkAt = 28.8f, VisitorAt = 29.6f, VisitorTo = 30.75f;
+        public const float RiseFrom = 13.0f, RiseTo = 21.2f, DoorsOpenFrom = YardAt - 0.9f, DoorsOpenTo = YardAt + 0.5f;
+        public const float WalkOutFrom = YardAt + 0.3f, WalkOutTo = YardAt + 6.4f;
+        /// <summary>La trampilla: cuándo se abre, cuándo asoma la cabina y cuándo se la vuelve a tragar la tierra.</summary>
+        public const float HatchFrom = SurfaceAt + 0.7f, HatchTo = SurfaceAt + 2.6f, EmergeFrom = SurfaceAt + 1.9f, EmergeTo = SurfaceAt + 4.9f, SinkFrom = DoorsShutTo + 0.1f, SinkTo = DoorsShutTo + 2.6f;
+        /// <summary>Cuánto se queda la cabina por debajo del suelo mientras suben hablando.</summary>
+        private const float Below = 3.7f;
+        /// <summary>La cabina se queda a oscuras, vuelve la luz con alguien dentro y las puertas se cierran con él.</summary>
+        public const float CabinDarkAt = VisitAt + 0.5f, VisitorAt = VisitAt + 1.35f, DoorsShutFrom = VisitAt + 3.9f, DoorsShutTo = VisitAt + 4.9f;
+        /// <summary>El contador de la cabina suma a alguien que no se ve.</summary>
+        public const float CountsOneMore = CountAt + 1.15f;
         private const float ClimbFrom = 18.75f, OnTheWall = 19.15f;
         public static readonly float[] Bangs = { 7.25f, 9.6f, 10.6f, 11.7f, 12.5f };
 
@@ -96,7 +104,8 @@ namespace SomethingWaits.World
 
         private static readonly (float at, string clip, float volume)[] Cues =
         {
-            (0.05f, "!step", 0.30f), (0.32f, "!step", 0.34f), (0.6f, "!step", 0.38f), (0.88f, "!step", 0.42f), (1.16f, "!step", 0.46f), (1.44f, "!step", 0.5f), (1.72f, "!step", 0.5f), (2.0f, "!step", 0.5f), (2.3f, "!step", 0.45f),
+            (0.35f, "interruptor_salta", 0.5f), (1.15f, "interruptor_salta", 0.55f), (1.55f, "interruptor_salta", 0.6f), // el botón, una y otra vez
+            (2.35f, "!far", 0.35f), (3.25f, "!far", 0.5f),
             (1.3f, "!lamp", 0.35f), (1.85f, "!lamp", 0.42f), (2.4f, "!lamp", 0.5f), (2.95f, "!lamp", 0.6f), (3.5f, "!lamp", 0.72f), (4.05f, "!lamp", 0.85f),
             (CabinAt + 0.1f, "!charge", 0.9f),
             (DoorsCloseFrom, "!slide", 0.78f),
@@ -106,17 +115,35 @@ namespace SomethingWaits.World
             (17.2f, "!rumble", 0.4f),
             (PitAt + 0.25f, "!lost", 0.6f),
             (OnTheWall - 0.1f, "!claws", 0.7f), (OnTheWall + 0.5f, "!claws", 0.6f), (OnTheWall + 1.0f, "!claws", 0.5f), (OnTheWall + 1.45f, "!claws", 0.4f),
+            (AskAt + 0.05f, "radio_ruido", 0.16f), (RoomTaleAt, "golpe_mirada", 0.22f), (NamesAt + 1.5f, "radio_ruido", 0.14f), (NamesAt + 3.9f, "golpe_mirada", 0.45f),
+            (CountAt + 0.1f, "!rumble", 0.35f), (CountsOneMore, "interruptor_salta", 0.9f),
+            (CornerAt + 0.5f, "aturdido_respiracion", 0.5f),
+            (HatchFrom - 0.05f, "!hit", 0.55f), (HatchFrom + 0.1f, "ascensor_puertas", 0.9f), (EmergeFrom, "!rumble", 0.7f), (EmergeTo - 0.1f, "!hit", 0.6f),
             (DoorsOpenFrom - 0.25f, "!bell", 0.65f),
             (DoorsOpenFrom, "!slide", 0.55f),
-            (CabinDarkAt, "!lamp", 0.7f),
-            (VisitorAt, "golpe_mirada", 0.75f),
-            (VisitorTo, "!lamp", 0.9f),
-            (31.7f, "!slide", 0.4f), // ya a negro: las puertas se cierran y la cabina baja
-            (32.4f, "!bell", 0.35f),
+            (RadioAt + 0.05f, "radio_ruido", 0.2f), (RadioAt + 4.5f, "radio_ruido", 0.16f),
+            (CabinDarkAt, "!lamp", 0.7f), (VisitorAt, "golpe_mirada", 0.75f), (VisitAt + 3.8f, "radio_ruido", 0.14f), (DoorsShutFrom, "!slide", 0.6f), (SinkFrom, "!rumble", 0.5f), (SinkTo - 0.1f, "!hit", 0.5f),
+            (PrintsAt + 1.4f, "radio_ruido", 0.16f),
+            (EndAt + 0.5f, "aturdido_respiracion", 0.6f), // ya a negro, a un palmo
         };
+
+        private Transform hatchLeft, hatchRight, armour, armourLamps;
+        private readonly Transform[] beacons = new Transform[2];
+
+        /// <summary>Las piezas del exterior (PrototypeAssetBuilder.Installation.cs), por su nombre.</summary>
+        private void FindYard()
+        {
+            if (set == null || film != null) return;
+            var yard = set.transform.Find("Exterior");
+            if (yard == null) return;
+            (hatchLeft, hatchRight) = (yard.Find("Hoja_I"), yard.Find("Hoja_D"));
+            (beacons[0], beacons[1]) = (yard.Find("Rotativa_I"), yard.Find("Rotativa_D"));
+            (armour, armourLamps) = (cabin.Find("Blindaje"), cabin.Find("Blindaje_Luz"));
+        }
 
         private void Awake()
         {
+            FindYard();
             var go = new GameObject("EscapeCamera");
             go.transform.SetParent(transform, false);
             cam = go.AddComponent<Camera>();
@@ -172,8 +199,10 @@ namespace SomethingWaits.World
                 nextCue++;
             }
             // Abajo zumba el edificio; arriba llueve, también con la pantalla ya en negro.
-            bool outside = t >= SurfaceAt;
-            look?.Bed(outside ? "bosque_lluvia" : "ambiente_fondo", outside ? 0.55f * Mathf.Clamp01((t - SurfaceAt) / 0.8f) * Mathf.Clamp01((33.8f - t) / 1.4f) : t < RiseFrom ? 0.45f : 0f);
+            bool outside = t >= SurfaceAt, below = t >= ChairAt && t < PrintsAt || t >= RoomTaleAt && t < LabTaleAt;
+            look?.Bed(below ? "inquietud_fondo" : outside ? "bosque_lluvia" : "ambiente_fondo", below ? 0.6f
+                : outside ? 0.5f * Mathf.Clamp01((t - SurfaceAt) / 0.8f) * Mathf.Clamp01((EndAt - t) / 0.1f) : t < RiseFrom ? 0.45f : t >= AskAt ? 0.3f : 0f);
+            Footfalls(t);
         }
 
         private void Play(string clip, float volume)
@@ -182,7 +211,7 @@ namespace SomethingWaits.World
             var voice = ForestEscapeFilm.Voices[Mathf.Clamp(activeCreatureIndex, 0, ForestEscapeFilm.Voices.Length - 1)];
             AudioClip c = clip switch
             {
-                "!step" => ProceduralSounds.Footstep(nextCue),
+                "!far" => ProceduralSounds.DuctStep,
                 "!lamp" => ProceduralSounds.LampCut,
                 "!slide" => SoundFiles.Get("ascensor_puertas"),
                 "!hit" => ProceduralSounds.MetalPanelHit,
@@ -217,6 +246,7 @@ namespace SomethingWaits.World
                     var player = PlayerOf(nm, seq.EscapedAt(i));
                     if (player != null) templates.Add(player.transform);
                 }
+                FilmCast.Fill(templates);
             }
 
             if (PreviewPlayerCount.HasValue && templates.Count > 0)
@@ -233,10 +263,18 @@ namespace SomethingWaits.World
             for (int i = 0; i < templates.Count && i < slots.Length; i++)
             {
                 int slotIdx = slotOrder[Mathf.Min(i, slotOrder.Length - 1)];
-                var actor = EscapeActor.Create(templates[i], slots[slotIdx], i);
+                var actor = FilmCast.Hire(templates[i], slots[slotIdx], i);
                 if (actor != null) actors.Add(actor);
             }
+            Riders = actors.Count;
+            if (film == null) Dress();
+            Script = FilmScript.Ending(film != null, actors.ConvertAll(a => a.Person), totalCount);
         }
+
+        /// <summary>El guion de esta huida; null si no hay cinemática en marcha.</summary>
+        public static IReadOnlyList<FilmLine> Script { get; private set; }
+        /// <summary>Cuántos salen en la película.</summary>
+        public static int Riders { get; private set; }
 
         /// <summary>
         /// El cuerpo de un jugador, también el de otro visto desde un invitado: <c>GetPlayerNetworkObject</c> solo se lo da al anfitrión,
@@ -283,6 +321,9 @@ namespace SomethingWaits.World
         {
             foreach (var a in actors) if (a.Root != null) Destroy(a.Root.gameObject);
             actors.Clear();
+            Script = null;
+            Undress();
+            Hatch(0f, 0f, false);
             DeactivateAllCreatures();
             if (film != null) film.Clear();
             if (cabinLight != null) (cabinLight.intensity, cabinLight.color) = (lightFull, lightColor);
@@ -310,8 +351,10 @@ namespace SomethingWaits.World
 
             float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RiseFrom, RiseTo, t));
             float lurch = t > RiseFrom && t < RiseFrom + 0.55f ? Mathf.Sin((t - RiseFrom) * 38f) * 0.03f * motion * (1f - (t - RiseFrom) / 0.55f) : 0f;
-            float shaftVib = t >= ShaftAt && t < PitAt ? Mathf.Sin(t * 28f) * 0.015f * motion : 0f;
-            cabin.localPosition = new Vector3(0f, rise * shaftHeight + lurch + shaftVib, 0f);
+            float shaftVib = t >= ShaftAt && t < PitAt || t >= AskAt && t < SurfaceAt ? Mathf.Sin(t * 28f) * 0.006f * motion : 0f;
+            float emerge = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(EmergeFrom, EmergeTo, t)) * Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(SinkFrom, SinkTo, t));
+            cabin.localPosition = new Vector3(0f, rise * (shaftHeight - Below) + emerge * Below + lurch + shaftVib, 0f);
+            Hatch(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(HatchFrom, HatchTo, t)) * Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(SinkTo - 0.9f, SinkTo + 0.5f, t)), t, t >= SurfaceAt);
 
             // Puertas: se cierran hasta dejar una rendija donde entra la garra (6,45–7,10 s), la empujan fuera y se cierran del todo.
             float open;
@@ -323,7 +366,7 @@ namespace SomethingWaits.World
             }
             else
             {
-                open = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(DoorsOpenFrom, DoorsOpenTo, t));
+                open = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(DoorsOpenFrom, DoorsOpenTo, t)) * Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(DoorsShutFrom, DoorsShutTo, t));
             }
 
             float jolt = 0f, dent = 0f;
@@ -334,6 +377,7 @@ namespace SomethingWaits.World
                 jolt = Mathf.Max(jolt, Mathf.Exp(-(t - b) * 8.5f));
             }
             float x = Mathf.Lerp(doorClosedX, doorOpenX, open);
+            if (t >= AskAt) dent = 0f; // por fuera se ven rectas
             float push = jolt * 0.075f + dent * 0.012f; // abolladura claramente creciente con cada golpe
             leftDoor.localPosition = new Vector3(-x, 0f, push);
             rightDoor.localPosition = new Vector3(x, 0f, push * 0.85f);
@@ -343,13 +387,14 @@ namespace SomethingWaits.World
             // Luz de cabina: falla con golpes y arranque, suave si ReduceFlicker. Al final se apaga y vuelve roja, con alguien dentro.
             if (cabinLight != null)
             {
-                bool unsteady = jolt > 0.18f || (t > RiseFrom && t < RiseFrom + 0.65f), visit = t >= VisitorAt - 0.2f;
+                bool unsteady = jolt > 0.18f || (t > RiseFrom && t < RiseFrom + 0.65f), visit = t >= VisitorAt - 0.2f, corner = t >= CornerAt && t < SurfaceAt;
                 float flicker = !unsteady
                     ? 1f
                     : AccessibilityPreferences.ReduceFlicker
                         ? Mathf.Lerp(0.55f, 1f, 0.5f + 0.5f * Mathf.Sin(t * 2.2f))
                         : (Mathf.PerlinNoise(t * 28f, 0.3f) > 0.42f ? 1f : 0.18f);
-                if (t >= CabinDarkAt) flicker = visit ? Mathf.Clamp01((t - VisitorAt) / 0.12f) * Mathf.Clamp01((VisitorTo - t) / 0.08f) : 1f - Mathf.Clamp01((t - CabinDarkAt) / 0.18f);
+                if (corner && !AccessibilityPreferences.ReduceFlicker && t > CornerAt + 2.55f && t < CornerAt + 2.67f) flicker = 0.1f;
+                if (t >= CabinDarkAt) flicker = visit ? Mathf.Clamp01((t - VisitorAt) / 0.12f) : 1f - Mathf.Clamp01((t - CabinDarkAt) / 0.18f);
                 cabinLight.intensity = lightFull * flicker * (visit ? 2.6f : 1f);
                 cabinLight.color = visit ? new Color(1f, 0.20f, 0.11f) : lightColor;
                 if (cabinTube != null) cabinTube.enabled = flicker > 0.3f && !visit;
@@ -360,22 +405,25 @@ namespace SomethingWaits.World
             AnimateLunger(t);
             AnimateWatcher(t);
             AnimateActors(t, jolt);
-            FilmLook.Rain(drops, t >= SurfaceAt ? 1f : 0f, new Vector4(root.position.x - 1.9f, root.position.z - 1.85f, root.position.x + 1.9f, root.position.z + 3.1f));
+            FilmLook.Rain(drops, t >= SurfaceAt && (t < ChairAt || t >= PrintsAt) ? 1f : 0f, emerge > 0.9f ? new Vector4(root.position.x - 1.8f, root.position.z - 0.1f, root.position.x + 1.8f, root.position.z + 3.0f) : Vector4.zero); // bajo el techo de la cabina no llueve
 
             // ---- Planos de cámara ----
             Vector3 pos, aim, up = Vector3.up;
             float fov, shake = 0f;
             var cold = new Color(0.62f, 0.80f, 1f);
             look.Begin();
-            if (t < CabinAt)
+            Props(t);
+            if (Epilogue(t, out pos, out aim, out fov, out shake)) { }
+            else if (t < CabinAt)
             {
-                // 1. Desde el fondo de la cabina: llegan corriendo y la oscuridad viene detrás.
+                // 1. Desde el fondo de la cabina, por encima del hombro: la puerta no cierra y el pasillo se apaga hacia ellos.
                 float u = Mathf.SmoothStep(0f, 1f, t / CabinAt);
-                pos = Vector3.Lerp(new Vector3(0.62f, 2.22f, 2.62f), new Vector3(0.42f, 2.10f, 2.62f), u);
-                aim = Vector3.Lerp(new Vector3(-0.05f, 0.75f, -6f), new Vector3(-0.05f, 0.85f, -5f), u);
-                fov = Mathf.Lerp(38f, 46f, u);
-                shake = 0.22f;
-                look.Focus(Mathf.Lerp(9f, 5f, u), 32f);
+                bool full = actors.Count >= 4;
+                pos = Vector3.Lerp(new Vector3(-0.72f, full ? 2.22f : 1.86f, 2.62f), new Vector3(-0.52f, full ? 2.16f : 1.74f, 2.30f), u);
+                aim = Vector3.Lerp(new Vector3(0.10f, 1.18f, -5f), new Vector3(0.02f, 1.16f, -7f), u);
+                fov = Mathf.Lerp(52f, 44f, u);
+                shake = 0.16f;
+                look.Focus(Mathf.Lerp(4.5f, 9f, u), 30f);
             }
             else if (SeenFromInside(t))
             {
@@ -414,6 +462,7 @@ namespace SomethingWaits.World
                 float u = Mathf.InverseLerp(InsideAt, FacesAt, t);
                 pos = Vector3.Lerp(new Vector3(-1.36f, 0.95f, 2.66f), new Vector3(-1.28f, 1.05f, 2.4f), u) + cabin.localPosition;
                 aim = new Vector3(0.22f, 1.28f, 0f) + cabin.localPosition;
+                if (actors.Count >= 4) (pos, aim) = (pos + Vector3.up * 1.30f, aim + Vector3.down * 0.15f); // con la cabina llena, por encima de las cabezas
                 fov = 56f;
                 shake = jolt * 1.3f;
                 look.Focus(2.9f, 28f);
@@ -440,7 +489,7 @@ namespace SomethingWaits.World
                 look.Fill(At(new Vector3(-0.6f, Mathf.Min(cabin.localPosition.y + 4.2f, 14.5f), 0.6f)), new Color(1f, 0.74f, 0.46f), 5f, 9f);
                 look.Key(At(new Vector3(1.4f, 4.5f, 2.6f)), At(new Vector3(-0.5f, -1.4f, 0.7f)), new Color(1f, 0.26f, 0.16f), 90f, 70f, 9f); // en el fondo, algo mira
             }
-            else if (t < SurfaceAt)
+            else if (t < AskAt)
             {
                 // 8. Desde un rincón del foso: mira hacia arriba, salta a la pared y trepa tras la cabina.
                 bool low = activeCreatureIndex == 3;
@@ -453,29 +502,7 @@ namespace SomethingWaits.World
                 look.Key(At(new Vector3(1.7f, 2.2f, 0.3f)), At(new Vector3(-0.5f, -0.4f, 1.4f)), new Color(1f, 0.34f, 0.22f), 22f, 86f, 9f);
                 look.Fill(At(new Vector3(0.6f, body.y + 1.4f, 0.9f)), new Color(1f, 0.70f, 0.45f), 2.6f * onWall, 6f);
             }
-            else if (t < YardAt)
-            {
-                // 9. A ras de agua en el patio: suena la campana y la luz de la cabina se abre sobre el suelo mojado.
-                float u = Mathf.InverseLerp(SurfaceAt, YardAt, t);
-                pos = Vector3.Lerp(new Vector3(1.5f, 0.26f, -6.4f), new Vector3(1.2f, 0.42f, -5.8f), u) + Vector3.up * shaftHeight;
-                aim = new Vector3(0f, shaftHeight + 1.25f, 0f);
-                fov = 44f;
-                look.Focus(6.2f, 45f);
-                look.Key(At(new Vector3(-9f, shaftHeight + 9f, -11f)), At(new Vector3(0f, shaftHeight, -2f)), cold, 300f, 60f, 34f);
-                CabinSpill();
-            }
-            else
-            {
-                // 10. La cámara retrocede delante de ellos; la cabina iluminada queda detrás, desenfocada, hasta que deja de estar vacía.
-                float u = Mathf.InverseLerp(YardAt, WalkOutTo, t), turnTo = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(CabinDarkAt + 0.1f, VisitorAt, t));
-                pos = Vector3.Lerp(new Vector3(1.25f, 1.22f, -5.6f), new Vector3(1.75f, 1.38f, -11.6f), Mathf.SmoothStep(0f, 1f, u * 0.5f + 0.5f) * 2f - 1f) + Vector3.up * shaftHeight;
-                float walkers = Mathf.Lerp(0.4f, -7.2f, u);
-                aim = Vector3.Lerp(new Vector3(0.1f, 1.2f, walkers), new Vector3(0.35f, 1.35f, 0f), Mathf.Lerp(0.35f, 0.75f, turnTo)) + Vector3.up * shaftHeight;
-                fov = Mathf.Lerp(40f, 30f, Mathf.Max(u * 0.5f, turnTo));
-                look.Key(At(new Vector3(8f, shaftHeight + 4.6f, -10.5f)), At(new Vector3(-0.3f, shaftHeight + 1.2f, walkers)), new Color(0.80f, 0.88f, 1f), 190f * (1f - 0.7f * turnTo), 48f, 30f);
-                CabinSpill();
-                look.Focus(Mathf.Lerp(Mathf.Abs(pos.z - walkers), Mathf.Abs(pos.z), turnTo), 70f);
-            }
+            else (pos, aim, fov) = (new Vector3(0f, shaftHeight + 1.5f, -6f), new Vector3(0f, shaftHeight + 1.3f, 0f), 40f);
 
             pos = At(pos);
             aim = At(aim);
@@ -487,14 +514,31 @@ namespace SomethingWaits.World
             cam.transform.SetPositionAndRotation(pos, rot);
             cam.fieldOfView = fov;
 
-            // La luz de la cabina sale por la puerta y se alarga sobre el suelo mojado.
-            void CabinSpill()
-            {
-                look.Night();
-                look.Back(At(new Vector3(0f, shaftHeight + 2.45f, 2.4f)), At(new Vector3(0f, shaftHeight + 0.2f, -3.4f)), cabinLight.color, 120f * cabinLight.intensity / lightFull, 62f, 18f);
-            }
-
             Vector3 At(Vector3 local) => root.TransformPoint(local);
+        }
+
+        /// <summary>La trampilla, las rotativas y el blindaje de la cabina, que solo existe de tierra para arriba: dentro del hueco no cabría la cámara.</summary>
+        private void Hatch(float open, float t, bool outside)
+        {
+            if (hatchLeft == null) return;
+            hatchLeft.localRotation = Quaternion.Euler(0f, 0f, 104f * open);
+            hatchRight.localRotation = Quaternion.Euler(0f, 0f, -104f * open);
+            foreach (var part in new[] { armour, armourLamps }) if (part != null && part.gameObject.activeSelf != outside) part.gameObject.SetActive(outside);
+            bool warns = outside && (t < YardAt + 1.2f || t >= SinkFrom - 0.3f && t < SinkTo + 0.9f);
+            for (int i = 0; i < 2; i++)
+            {
+                if (beacons[i] == null) continue;
+                if (beacons[i].gameObject.activeSelf != warns) beacons[i].gameObject.SetActive(warns);
+                beacons[i].localRotation = Quaternion.Euler(0f, t * (AccessibilityPreferences.ReduceFlicker ? 50f : 190f) * (i == 0 ? 1f : -1f) + i * 90f, 0f);
+            }
+        }
+
+        /// <summary>La luz de la cabina sale por la puerta y se alarga sobre el suelo mojado.</summary>
+        private void CabinSpill()
+        {
+            float open = Mathf.InverseLerp(doorClosedX, doorOpenX, rightDoor.localPosition.x);
+            look.Night();
+            look.Back(set.transform.TransformPoint(new Vector3(0f, shaftHeight + 2.45f, 2.4f)), set.transform.TransformPoint(new Vector3(0f, shaftHeight + 0.2f, -3.4f)), cabinLight.color, 120f * open * cabinLight.intensity / lightFull, 62f, 18f);
         }
 
         private void Lamp(int i, float on)
@@ -553,12 +597,12 @@ namespace SomethingWaits.World
         private void AnimateWatcher(float t)
         {
             if (activeWatcher == null) return;
-            bool visit = t >= VisitorAt - 0.6f && t < EndAt, show = t >= 15.9f && t < SurfaceAt || visit;
+            bool visit = t >= VisitorAt - 0.6f && t < ChairAt, show = t >= 15.9f && t < AskAt || visit;
             if (activeWatcher.gameObject.activeSelf != show) activeWatcher.gameObject.SetActive(show);
             if (!show) return;
             if (visit)
             {
-                activeWatcher.SetLocalPositionAndRotation(new Vector3(0.05f, shaftHeight, 1.15f), Quaternion.Euler(0f, 180f, 0f));
+                activeWatcher.SetLocalPositionAndRotation(new Vector3(0.05f, cabin.localPosition.y, 1.15f), Quaternion.Euler(0f, 180f, 0f));
                 watcherFigure?.Show(EscapeAct.Watch, cam.transform.position, default, default);
                 return;
             }
@@ -568,72 +612,6 @@ namespace SomethingWaits.World
             Vector3 at = Vector3.Lerp(watcherStart, foot, jump) + Vector3.up * (Mathf.Sin(jump * Mathf.PI) * 0.35f + climb * (2.3f + 1.1f * climb));
             activeWatcher.SetLocalPositionAndRotation(at, Quaternion.Slerp(watcherTurn, wall, Mathf.SmoothStep(0f, 1f, jump)));
             watcherFigure?.Show(jump > 0f ? EscapeAct.Run : EscapeAct.Watch, cabin.position + set.transform.TransformVector(new Vector3(0f, 0f, 1.4f)), default, default);
-        }
-
-        /// <summary>Hasta dónde llega cada uno en el patio (x, z): delante el herido y quien lo sostiene. A la derecha del todo queda libre la vista de la cabina.</summary>
-        private static readonly Vector2[] Dock = { new(-0.45f, -7.5f), new(-0.97f, -7.55f), new(0.40f, -6.7f), new(-1.75f, -6.6f), new(-1.05f, -5.9f), new(-0.10f, -5.6f) };
-
-        /// <summary>Uno tras otro: primero los que se ponen al fondo.</summary>
-        private float ArrivesAt(int i, bool backRow) => 2.5f + 0.3f * (backRow ? i - 3 : i + Mathf.Max(0, actors.Count - 3));
-
-        /// <summary>Entra corriendo en la cabina y se da la vuelta. Falso cuando ya está en su sitio.</summary>
-        private bool RunIn(EscapeActor a, int i, float t)
-        {
-            const float speed = 4.4f;
-            Vector3 slot = a.Slot.localPosition;
-            float left = ArrivesAt(i, slot.z > 1.3f) - t;
-            if (left < -0.5f) return false;
-            float gap = speed * (left <= 0f ? 0f : left < 0.5f ? left * left : left - 0.25f), z = slot.z - gap;
-            float x = Mathf.Lerp(slot.x * 0.68f, slot.x, Mathf.InverseLerp(-0.2f, slot.z, z)), turn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, -0.5f, left));
-            a.Root.SetPositionAndRotation(cabin.TransformPoint(new Vector3(x, 0f, z)), cabin.rotation * Quaternion.Euler(0f, a.Slot.localEulerAngles.y * turn, 0f));
-            float back = i == actors.Count - 1 ? -58f * Mathf.Sin(Mathf.InverseLerp(1.2f, 2.3f, t) * Mathf.PI) : 0f;
-            a.Walk(t, -gap, Mathf.Clamp01(left * 3f), 0f, back, Mathf.Clamp01(left * 2.2f));
-            return true;
-        }
-
-        /// <summary>
-        /// Dentro respiran, se encogen con cada golpe y se miran. Fuera salen andando: el primero cojea apoyado en el segundo;
-        /// quien sale solo se para y mira atrás. Si falta alguien, el grupo deja su sitio vacío y uno se vuelve hacia la puerta.
-        /// </summary>
-        private void AnimateActors(float t, float jolt)
-        {
-            bool missing = totalCount > escapedCount, pair = actors.Count >= 2;
-            for (int i = 0; i < actors.Count; i++)
-            {
-                var a = actors[i];
-                if (a.Root == null) continue;
-                bool visible = !SeenFromInside(t);
-                if (a.Root.gameObject.activeSelf != visible) a.Root.gameObject.SetActive(visible);
-                if (RunIn(a, i, t)) continue;
-                a.Root.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-                if (t < WalkOutFrom)
-                {
-                    a.Stand(t, jolt, pair ? Mathf.Sin(t * 0.85f + i * 1.37f) * 34f : Mathf.Sin(t * 0.6f) * 9f,
-                        Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RiseFrom + 0.2f, RiseFrom + 0.8f, t)) * (t < SurfaceAt ? 1f : 0f));
-                    continue;
-                }
-
-                Vector3 slot = a.Slot.localPosition;
-                Vector2 end = Dock[Mathf.Min(i, Dock.Length - 1)];
-                if (missing && pair) end.x += i < 2 ? -0.55f : 0.35f; // el sitio de quien falta
-                bool backRow = slot.z > 1.3f, solo = actors.Count == 1;
-                float from = WalkOutFrom + (backRow ? 1.05f : 0f) + (i > 1 ? 0.10f * i : 0f), until = solo ? WalkOutTo - 1.9f : WalkOutTo;
-                float walkedOut = slot.z - end.y, u = Mathf.InverseLerp(from, until, t);
-                float z = slot.z - walkedOut * u;
-                // Por la puerta van algo más juntos; una vez fuera, cada uno a su sitio.
-                float x = z > -0.4f ? Mathf.Lerp(slot.x, slot.x * 0.74f, Mathf.InverseLerp(slot.z, -0.1f, z)) : Mathf.Lerp(slot.x * 0.74f, end.x, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.4f, end.y, z)));
-                float moving = Mathf.Clamp01((t - from) * 4f) * Mathf.Clamp01((until - t) * 3f + (u < 1f ? 0.15f : 0f)), limp = pair && i == 0 ? 1f : 0f;
-                float turn = solo ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(until + 0.35f, until + 1.5f, t)) : 0f;
-                bool looksBack = missing && pair && i == actors.Count - 1;
-                float head = solo ? 48f * turn : looksBack ? 62f * Mathf.Sin(Mathf.InverseLerp(26.6f, 28.6f, t) * Mathf.PI) : 0f;
-                a.Root.SetPositionAndRotation(cabin.TransformPoint(new Vector3(x, 0f, z)), cabin.rotation * Quaternion.Euler(0f, 180f + 100f * turn, 0f));
-                a.Walk(t, walkedOut * u, moving, limp, head);
-            }
-            if (!pair || t < WalkOutFrom || actors[0].Root == null || actors[1].Root == null) return;
-            // El brazo derecho del herido por los hombros del otro, que lo agarra por la cintura.
-            float close = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.95f, 0.62f, Vector3.Distance(actors[0].Root.position, actors[1].Root.position)));
-            actors[0].Hold(1, actors[1].Shoulder(1) + Vector3.up * 0.09f, close);
-            actors[1].Hold(0, Vector3.Lerp(actors[0].Root.position + Vector3.up * 1.02f, actors[0].Chest, 0.2f) - actors[1].Root.forward * 0.14f, close);
         }
     }
 }

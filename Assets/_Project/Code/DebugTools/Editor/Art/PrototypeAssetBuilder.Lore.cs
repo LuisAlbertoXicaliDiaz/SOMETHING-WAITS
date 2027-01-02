@@ -40,15 +40,15 @@ namespace SomethingWaits.DebugTools.Editor
             ("Lore_Celda_5", "Celdas", "Copiado de la pared · Celda quinta",
                 "En la celda vacía hay algo rascado en el yeso. Lo copio tal cual:\n\n«yo no soy el que espera. yo guardo el sitio. cuando vengan los seis me dejará levantarme».\n\nEstá escrito por dentro y a más de dos metros y medio del suelo. La cama sigue hecha."),
             ("Lore_Central", "Direccion", "Dirección · Carta a la Central",
-                "Lo de abajo no nos quiere a nosotros. Por eso seguimos vivos los que seguimos.\n\nNos pedisteis seis nombres y os los di. A cada uno le falta alguien que entró aquí, o le falta dormir por algo que oyó. Vendrán solos y creerán que ha sido idea suya.\n\nNo los mandéis. Os lo pido por escrito, porque sé que ya habéis redactado la orden de entrada."),
+                "Lo de abajo no nos quiere a nosotros. Por eso seguimos vivos los que seguimos.\n\nNos pidieron seis nombres y se los di. A cada uno le falta alguien que entró aquí, o le falta dormir por algo que oyó. Vendrán solos y creerán que ha sido idea suya.\n\nNo los manden. Se lo pido por escrito, porque sé que ya redactaron la orden de entrada."),
             ("Lore_Marcos", "Vestuarios", "Carta sin enviar · Marcos",
                 "Tomás: no es el catre lo que me protege. Lo he entendido hoy. Pasa de largo porque no me busca a mí.\n\nAnoche me dejó las herramientas junto a la cama, ordenadas por tamaños y con los mangos hacia la puerta. Solo tú las pones así.\n\nSi te piden que vengas, di que no. Si ya has venido, no me busques."),
             ("Lore_Cirujana", "Quirofano", "Carta sin enviar · Domingo",
                 "Querida Elena: he apagado la lámpara, como me pedía. A oscuras se le entiende mejor. Escribe con el dedo en la sábana.\n\nDice que no está enfermo. Dice que es una puerta y que alguien tiene que quedarse sujetándola.\n\nEsta mañana me faltaba la bata. Hace un rato he visto a quién le queda bien."),
             ("Lore_Informe_07", "Muestras", "Informe 07 · Copia recuperada",
-                "«No es tejido de un organismo. Es tejido de un lugar. Crece hacia la gente que lo recuerda. Recomiendo destruir la muestra y no volver a hablar de ella.»\n\nLa firma está recortada con cuidado.\n\nAl margen, otra letra: «despedidlo, pero no lo perdáis de vista. Lo necesitaremos dentro de tres años»."),
+                "«No es tejido de un organismo. Es tejido de un lugar. Crece hacia la gente que lo recuerda. Recomiendo destruir la muestra y no volver a hablar de ella.»\n\nLa firma está recortada con cuidado.\n\nAl margen, otra letra: «despídanlo, pero no lo pierdan de vista. Lo necesitaremos dentro de tres años»."),
             ("Lore_Conductos", "Deposito", "Plano de conductos · Hoja retirada",
-                "Esta hoja no se entrega a nadie de fuera.\n\nHay un tramo tapiado que no construimos nosotros. Al otro lado alguien golpea la piedra, tres golpes y una pausa, como quien lleva dos días atrapado en una cueva.\n\nNo piquéis la pared. Ya la hemos abierto cuatro veces y nunca había nadie. Los golpes empezaron el día en que pusimos ese nombre en la lista."),
+                "Esta hoja no se entrega a nadie de fuera.\n\nHay un tramo tapiado que no construimos nosotros. Al otro lado alguien golpea la piedra, tres golpes y una pausa, como quien lleva dos días atrapado en una cueva.\n\nNo piquen la pared. Ya la hemos abierto cuatro veces y nunca había nadie. Los golpes empezaron el día en que pusimos ese nombre en la lista."),
             ("Lore_Radio", "Entreplanta", "Registro de radio · 3:12",
                 "El canal se abre solo. Nadie ha tocado el aparato.\n\nAl otro lado hay una mujer, de la Central. Nos pregunta los nombres y nos pide que aguantemos. No contestamos: lo que respira junto al micrófono no es ninguno de nosotros.\n\nLa escucha con mucha atención. Cuando se corta, se queda al lado de la radio, por si vuelve."),
             ("Lore_Ruta", "Muelle", "Hoja de ruta · Muelle",
@@ -60,7 +60,7 @@ namespace SomethingWaits.DebugTools.Editor
             ("Lore_Nido", "Nido", "Parte de limpieza · Nido",
                 "En cada capullo hemos encontrado un objeto personal: un reloj, una alianza, unas llaves de casa. Todos limpios. No los pierde nadie, los guarda.\n\nNos llevamos los llenos. Quedan seis vacíos que no sabemos cómo descolgar.\n\nEstán abiertos, y por dentro están tibios."),
             ("Lore_Ascensor", "Extraccion", "Extracción · Para quien vaya a subir",
-                "El escáner no busca enfermos. Busca a quien ya no sube solo.\n\nSi la cabina tarda en cerrar no es una avería: os está contando. Si le sale uno de más, volverá a empezar.\n\nY si conseguís salir, no digáis en voz alta cómo lo hicisteis. Hay alguien abajo que todavía no lo sabe."),
+                "El escáner no busca enfermos. Busca a quien ya no sube solo.\n\nSi la cabina tarda en cerrar no es una avería: los está contando. Si le sale uno de más, volverá a empezar.\n\nY si consiguen salir, no digan en voz alta cómo lo hicieron. Hay alguien abajo que todavía no lo sabe."),
         };
 
         /// <summary>Al final de la construcción, con los muebles, las puertas y la navegación ya puestos.</summary>

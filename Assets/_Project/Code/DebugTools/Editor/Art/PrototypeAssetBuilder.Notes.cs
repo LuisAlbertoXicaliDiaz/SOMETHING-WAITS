@@ -13,7 +13,7 @@ namespace SomethingWaits.DebugTools.Editor
         private static void BuildNotes()
         {
             Note("Seguridad", V(-1.2f, 1.5f, -14.16f), Vector3.back, "Orden de turno · Seguridad",
-                "Turno de noche. Cierre de emergencia ordenado por Dirección.\n\nLa tarjeta roja no está en su cajetín. Quien la llevaba pasó por medio edificio antes del cierre: mirad en las mesas y los estantes de las salas abiertas.\n\nSin la roja no se entra en Observación ni en Criogenia.");
+                "Turno de noche. Cierre de emergencia ordenado por Dirección.\n\nLa tarjeta roja no está en su cajetín. Quien la llevaba pasó por medio edificio antes del cierre: miren en las mesas y los estantes de las salas abiertas.\n\nSin la roja no se entra en Observación ni en la Subestación.");
             Note("Almacen", V(2.16f, 1.5f, -4.4f), Vector3.right, "Albarán 0417 · Almacén",
                 "Recibido: cuatro cápsulas de criogenia, selladas.\n\nPesan más de lo que pone en la hoja. Una golpea por dentro al moverla. El transportista no ha querido firmar.\n\nAl irse tiró una caja de latas y nadie las ha recogido. Si las pisas, se entera todo el pasillo.");
             Note("Taller", V(15.5f, 1.5f, -14.16f), Vector3.back, "Parte de mantenimiento",
@@ -27,7 +27,7 @@ namespace SomethingWaits.DebugTools.Editor
             Note("Invernadero", V(23.4f, 1.5f, 10.16f), Vector3.forward, "Cultivos · Nota interna",
                 "Las lámparas violetas tienen circuito propio: aquí siempre habrá algo de luz.\n\nCuidado con los cristales entre bancales. Crujen mucho más de lo que parece.\n\nLas plantas se inclinan hacia la pared este. Al otro lado no hay nada.");
             Note("Criogenia", V(-13.4f, 1.5f, 12.16f), Vector3.forward, "Criogenia · Revisión",
-                "Cápsula 3: rota desde dentro. Las otras tres, estables.\n\nNo os quedéis mirándolas. No es una norma de seguridad, es un favor que os pido.\n\nEl sellado de la celda central de Contención sigue sin arreglar. Avisado tres veces.");
+                "Cápsula 3: rota desde dentro. Las otras tres, estables.\n\nNo se queden mirándolas. No es una norma de seguridad, es un favor que les pido.\n\nEl sellado de la celda central de Contención sigue sin arreglar. Avisado tres veces.");
             // El susto de los tubos (CapsuleScare): cambia de tubo cada partida y despierta al que lo mira de cerca unos diez segundos.
             Note("Criogenia_Tubos", V(-12.16f, 1.5f, 16.0f), Vector3.left, "Criogenia · Escrito a mano",
                 "Tres tubos ocupados. Dos duermen. El otro lo finge, y cada noche es uno distinto.\n\nTiene los ojos cosidos y aun así sabe quién lo mira. Si te acercas y le aguantas la mirada, empieza a contar. Yo conté con él.\n\nLlegamos a diez.\n\nEl cristal aguantó. Yo no he vuelto a dormir.");
@@ -37,7 +37,7 @@ namespace SomethingWaits.DebugTools.Editor
                 "Nichos ocupados al empezar el turno: cinco.\nNichos ocupados al terminarlo: tres.\n\nNo ha entrado nadie. Las puertas se abren desde dentro, lo he comprobado.\n\nDejad el suelo mojado. Donde hay agua se pierde el rastro.");
             // Ala oeste (2026-12-23). Enlazan con CharacterStories: Marcos es el hermano del técnico; la cirujana, la maestra de la médica.
             Note("Celdas", U(-9.3f, 1.5f, -8.84f), Vector3.forward, "Relevo de celadores · Ala oeste",
-                "Ocho celdas, siete ingresados. En la quinta no hay nadie desde el lunes y aun así alguien se come la bandeja.\n\nMarcos, el de mantenimiento, ha pedido dormir aquí. Dice que los barrotes son lo único que no cruje por la noche. Le he dejado la primera, la de la cama.\n\nSi os escondéis en una celda, apagad la linterna: la reja no tapa la luz.");
+                "Ocho celdas, siete ingresados. En la quinta no hay nadie desde el lunes y aun así alguien se come la bandeja.\n\nMarcos, el de mantenimiento, ha pedido dormir aquí. Dice que los barrotes son lo único que no cruje por la noche. Le he dejado la primera, la de la cama.\n\nSi se esconden en una celda, apaguen la linterna: la reja no tapa la luz.");
             Note("Terapia", U(-10.0f, 1.5f, -9.16f), Vector3.back, "Actas de grupo · Sesión 14",
                 "Nueve sillas, ocho pacientes. Al sentarse, todos han dejado libre la misma.\n\nLes pido que me cuenten qué ven en ella. Contestan a la vez y con las mismas palabras. Ninguno mueve la boca.\n\nSuspendo la hidroterapia: la número tres ha roto la lona desde dentro. Que nadie llene las bañeras.");
             Note("ArchivoMedico", U(-0.84f, 1.5f, -11.95f), Vector3.right, "Archivo médico · Nota sin firma",
@@ -45,7 +45,7 @@ namespace SomethingWaits.DebugTools.Editor
             Note("Observacion", U(17.84f, 1.5f, 4.4f), Vector3.left, "Diario de observación",
                 "El paciente solo dibuja a uno. Siempre el mismo, y cada día más cerca.\n\nLe hemos preguntado quién es. Ha señalado el cristal, a nuestra espalda.\n\nDesde hoy nadie se sienta en la cabina de espaldas a la puerta.");
             Note("Direccion", U(24.9f, 1.5f, 3.16f), Vector3.forward, "Último informe del director",
-                "He quitado el fusible principal. Sin él no arranca ningún generador, y sin generadores no se abre Extracción. Que no salga nada de aquí.\n\nLo guardo en este despacho, tras la tarjeta negra y la credencial.\n\nSi leéis esto, lo habéis vuelto a abrir. La puerta de emergencia solo se abre desde este lado. Usadla.");
+                "He quitado el fusible principal. Sin él no arranca ningún generador, y sin generadores no se abre Extracción. Que no salga nada de aquí.\n\nLo guardo en este despacho, tras la tarjeta negra y la credencial.\n\nSi leen esto, lo volvieron a abrir. La puerta de emergencia solo se abre desde este lado. Úsenla.");
 
             // ---- Documentos de criaturas (6 salas sin nota previa) ----
             Note("Criatura_Rastreador", V(16.16f, 1.5f, -10.5f), Vector3.right, "Expediente 01 · El Rastreador",
@@ -83,7 +83,7 @@ namespace SomethingWaits.DebugTools.Editor
             Note("Muestras_07", U(30.16f, 1.5f, -11.35f), Vector3.right, "Registro de laboratorio · Muestra 07",
                 "Del Sujeto 07 antes de que cerraran Quirófano. La muestra no deja de reaccionar.\n\nAl principio creímos que vibraba el suelo, pero el líquido se agita y golpea el cristal cada vez que algo se acerca por el pasillo, incluso al otro lado del muro o en otra planta.\n\nAl final del turno empezamos a llevar el tubo en la mano solo para saber cuándo callarnos. Guardado en el bolsillo no sirve de nada.");
             Note("Direccion_Muestra07", U(29.84f, 1.45f, 8.75f), Vector3.left, "Nota ensangrentada · Dirección",
-                "Llegué hasta la puerta del despacho con la Muestra 07 en la mano. No dejaba de tintinear contra el cristal.\n\nEl director no se fiaba de nadie: ató el ascensor al escáner para comprobar qué sigue vivo ahí abajo antes de dejar salir la cabina. Sin ese filtro no responde.\n\nMe faltan dos pasos para el lector y ya no puedo levantarme. Si encontráis el tubo, metedlo y apartaos.");
+                "Llegué hasta la puerta del despacho con la Muestra 07 en la mano. No dejaba de tintinear contra el cristal.\n\nEl director no se fiaba de nadie: ató el ascensor al escáner para comprobar qué sigue vivo ahí abajo antes de dejar salir la cabina. Sin ese filtro no responde.\n\nMe faltan dos pasos para el lector y ya no puedo levantarme. Si encuentran el tubo, métanlo y apártense.");
         }
 
         /// <summary>Tablilla con una hoja, sujeta a la pared. <paramref name="normal"/> mira hacia la sala.</summary>

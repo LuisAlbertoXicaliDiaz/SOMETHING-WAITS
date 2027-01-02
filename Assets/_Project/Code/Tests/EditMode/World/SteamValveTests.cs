@@ -85,5 +85,14 @@ namespace SomethingWaits.Tests.EditMode.World
             Assert.GreaterOrEqual(center, mid);
             Assert.LessOrEqual(center, 0.48f + 1e-4f, "No debe tapar del todo la pantalla");
         }
+
+        [Test]
+        public void OnlyWhoStandsInTheCloudIsScalded()
+        {
+            var cloud = new SteamCloudVolume(new Vector3(0f, 1.2f, 0f), 2.5f, 1.5f);
+            Assert.IsTrue(SteamCloudGeometry.Inside(new Vector3(0.5f, 0f, 0.5f), in cloud, 0.9f));
+            Assert.IsFalse(SteamCloudGeometry.Inside(new Vector3(2.45f, 0f, 0f), in cloud, 0.9f), "Rozar el borde no quema");
+            Assert.IsFalse(SteamCloudGeometry.Inside(new Vector3(6f, 0f, 0f), in cloud, 0.9f));
+        }
     }
 }

@@ -594,7 +594,7 @@ def revive(rig, who):
 # ---------------------------------------------------------------- escopeta
 
 # Dónde apoya la culata: desde la articulación del hombro izquierdo, en los ejes del juego (derecha, arriba, delante). Los mismos números, en HandRig.Pocket.
-POCKET = (.035, .010, .085)
+POCKET = (-.022, -.018, .118)
 # El arma, desde el centro de la cantonera y a su tamaño en la mano: puño, guardamanos por debajo y boca (derecha, arriba, delante).
 GUN = dict(grip=(0, .002, .311), fore=(0, .039, .538), muzzle=(0, .078, .862))
 

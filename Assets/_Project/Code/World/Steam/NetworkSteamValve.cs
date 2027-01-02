@@ -8,6 +8,7 @@ namespace SomethingWaits.World
     /// Válvula de vapor interactuable en red. El cliente solicita abrirla; el host valida, activa la nube
     /// por tiempo replicado (visible igual en host, clientes y reconexiones) y emite ruido real de maquinaria.
     /// Corta la vista de las criaturas (en ambos sentidos, salvo muy cerca) y estorba al jugador sin cegarlo.
+    /// Además (usuario, 2027-01-01) quema: la criatura que toca la nube cae al suelo unos segundos, y borra el rastro de quien pasa por ella.
     /// </summary>
     public sealed class NetworkSteamValve : NetworkInteractable, ISteamCloudSource
     {
@@ -38,6 +39,7 @@ namespace SomethingWaits.World
         private double nextHissPulseAt;
         private ulong lastActivator = Stimulus.NoSource;
         private float wheelSpin;
+        private readonly System.Collections.Generic.HashSet<Transform> scalded = new(); // las que ya ha quemado esta apertura
 
         private static Texture2D veilTexture;
         private static int veilDrawnFrame = -1;
@@ -59,6 +61,8 @@ namespace SomethingWaits.World
         public float OpenNoiseScale => settings != null ? settings.OpenNoiseScale : DefaultOpenNoiseScale;
         public float HissPulseInterval => settings != null ? settings.HissPulseInterval : DefaultHissPulseInterval;
         public float HissPulseNoiseScale => settings != null ? settings.HissPulseNoiseScale : DefaultHissPulseNoiseScale;
+        public float ScaldSeconds => settings != null ? settings.ScaldSeconds : 5f;
+        public float ScaldShare => settings != null ? settings.ScaldShare : 0.9f;
         public float PlayerVeilMaxAlpha => settings != null ? settings.PlayerVeilMaxAlpha : DefaultPlayerVeilMaxAlpha;
 
         public Vector3 CloudCenter => cloudOrigin != null ? cloudOrigin.position : transform.position + Vector3.up * 1.2f;
@@ -103,7 +107,7 @@ namespace SomethingWaits.World
         {
             SteamValveState.Active => "Vapor activo",
             SteamValveState.Cooldown => $"Válvula enfriando ({Mathf.CeilToInt(RemainingCooldownSeconds)} s)",
-            _ => "Abrir válvula de vapor",
+            _ => "Abrir válvula: el vapor quema y borra tu rastro",
         };
 
         protected override InteractionResult ServerCanInteract(ulong clientId)
@@ -123,6 +127,9 @@ namespace SomethingWaits.World
             activeUntil.Value = active;
             cooldownUntil.Value = cd;
             lastActivator = clientId;
+            scalded.Clear();
+            var field = TrailService.Instance != null ? TrailService.Instance.Field : null;
+            field?.Erase(CloudCenter, CloudRadius);
             nextHissPulseAt = HissPulseInterval > 0f ? now + HissPulseInterval : double.PositiveInfinity;
 
             StimulusService.TryEmit(StimulusType.Machinery, CloudCenter, clientId, OpenNoiseScale);
@@ -143,12 +150,36 @@ namespace SomethingWaits.World
                 }
             }
 
+            if (IsServer && IsCloudActive) Scald();
+
             if (wheel != null && wheelSpin > 0f)
             {
                 float step = Mathf.Min(wheelSpin, 320f * Time.deltaTime);
                 wheel.Rotate(0f, 0f, step, Space.Self);
                 wheelSpin -= step;
             }
+        }
+
+        /// <summary>Solo host: tumba a cada criatura que entra en la nube, una vez por apertura. Dentro de un conducto o de la pared no le llega.</summary>
+        private void Scald()
+        {
+            if (ScaldSeconds <= 0f) return;
+            var cloud = new SteamCloudVolume(CloudCenter, CloudRadius, ClearSightDistance);
+            foreach (var body in CreaturePresenceRegistry.All)
+            {
+                if (body == null || scalded.Contains(body) || !SteamCloudGeometry.Inside(body.position, cloud, ScaldShare)) continue;
+                var target = body.GetComponentInParent<IDartTarget>();
+                if (target == null || !target.ServerStun(ScaldSeconds)) continue;
+                scalded.Add(body);
+                ScaldedRpc(body.position);
+            }
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void ScaldedRpc(Vector3 at)
+        {
+            PlaySound(ProceduralSounds.Steam, 0.9f);
+            SoundSubtitles.ReportSpatial("El vapor quema a la criatura", at, audioSource != null ? audioSource.maxDistance : 24f);
         }
 
         private void SyncVisuals(bool force)

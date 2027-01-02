@@ -158,6 +158,8 @@ namespace SomethingWaits.Tests.PlayMode
                 // 5. Cruza Contención, llama al ascensor y escapa.
                 yield return Use(new Vector3(0f, 0.05f, 12.8f), Find<NetworkDoor>("Puerta_Contencion"));
                 Assert.IsTrue(Find<NetworkDoor>("Puerta_Contencion").IsOpen);
+                yield return Use(new Vector3(4.6f, 0.05f, 20f), Find<NetworkDoor>("Puerta_F-G"));
+                Assert.IsTrue(Find<NetworkDoor>("Puerta_F-G").IsOpen, "Con la luz de vuelta se abre el paso a Extracción");
 
                 yield return Use(new Vector3(14f, 0.05f, 24.4f), Mission.ExtractionConsole);
                 yield return Until(() => Mission.Stage == MissionStage.WaitForElevator, 2f);
@@ -403,9 +405,10 @@ namespace SomethingWaits.Tests.PlayMode
                 if (target is not NetworkDoor && target.transform.position.y > 3.9f) Assert.IsTrue(above.CanReach(south, target is NetworkContainer ? target.transform.position + target.transform.forward * 0.9f : target.transform.position, 1.6f), $"No se llega a {target.name}");
             Assert.IsFalse(new GridNavigator(area, d => !d.name.StartsWith("Puerta_Alta_Direccion"), 4f).CanReach(south, new Vector3(25f, 4f, 5.4f), 0.6f), "Dirección solo se abre con la llave");
 
-            // Sin energía, contención está cerrada; el resto tiene rutas alternativas.
+            // Sin energía, lo único cerrado es el paso a Extracción; a Contención ya se entra (usuario, 2027-01-01).
             var dark = new GridNavigator(area, d => d.HasPower);
-            Assert.IsFalse(dark.CanReach(spawn, new Vector3(0f, 0f, 20f), 0.6f), "Contención debe exigir energía");
+            Assert.IsTrue(dark.CanReach(spawn, new Vector3(0f, 0f, 20f), 0.6f), "A Contención se entra sin energía");
+            Assert.IsFalse(dark.CanReach(spawn, new Vector3(11f, 0f, 20f), 0.6f), "Extracción debe exigir energía");
             foreach (var (name, at) in zones.Where(z => z.name[0] is 'H' or 'I' or 'J' or 'K')) Assert.IsTrue(dark.CanReach(spawn, at, 0.6f), $"{name} se puede explorar sin energía");
             Vector3 lab = new Vector3(-10f, 0f, 4f), hall = new Vector3(0f, 0f, 4f), power = new Vector3(8f, 0f, 4f);
             Assert.IsTrue(new GridNavigator(area, d => d.name is "Puerta_Acceso").CanReach(spawn, lab, 0.6f), "Conducto A-C");
@@ -420,7 +423,11 @@ namespace SomethingWaits.Tests.PlayMode
             yield return TeleportLocal(new Vector3(0f, 0.05f, -25f));
             Assert.AreEqual(InteractionResult.RemoteControlled, Find<NetworkDoor>("Puerta_Acceso").ServerTryInteract(LocalClientId));
             yield return TeleportLocal(new Vector3(0f, 0.05f, 12.8f));
-            Assert.AreEqual(InteractionResult.NoPower, Find<NetworkDoor>("Puerta_Contencion").ServerTryInteract(LocalClientId));
+            Assert.AreEqual(InteractionResult.Ok, Find<NetworkDoor>("Puerta_Contencion").ServerTryInteract(LocalClientId), "A Contención se entra sin luz (usuario, 2027-01-01)");
+            yield return TeleportLocal(new Vector3(4.6f, 0.05f, 20f));
+            Assert.AreEqual(InteractionResult.NoPower, Find<NetworkDoor>("Puerta_F-G").ServerTryInteract(LocalClientId), "La que pide la corriente es la de Extracción");
+            yield return TeleportLocal(new Vector3(-10.6f, 0.05f, 20f));
+            Assert.AreEqual(InteractionResult.Ok, Find<NetworkDoor>("Puerta_K-F").ServerTryInteract(LocalClientId), "Entre Contención y Criogenia se pasa sin luz");
             yield return TeleportLocal(new Vector3(10.5f, 0.05f, 6.5f));
             Assert.AreEqual(InteractionResult.MissingFuse, Mission.Generator.ServerTryInteract(LocalClientId));
             yield return TeleportLocal(new Vector3(9f, 0.05f, -3.2f));

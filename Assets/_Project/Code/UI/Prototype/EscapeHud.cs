@@ -5,8 +5,8 @@ using UnityEngine;
 namespace SomethingWaits.UI
 {
     /// <summary>
-    /// Cinemática final en pantalla: bandas de cine, rótulos secos (respetando el tamaño de texto de Fase 1),
-    /// votación para omitir y fundido a negro antes de los resultados. Solo dibuja; la imagen la pone <see cref="EscapeCamera"/>.
+    /// Cinemática final en pantalla: bandas de cine, diálogos (FilmSubtitles), rótulos secos,
+    /// votación para omitir y el remate en negro antes de los resultados. Solo dibuja; la imagen la pone <see cref="EscapeCamera"/>.
     /// </summary>
     internal static class EscapeHud
     {
@@ -30,54 +30,42 @@ namespace SomethingWaits.UI
                 return true;
             }
 
-            float t = seq.Elapsed, d = seq.Duration;
+            float t = seq.Elapsed;
             float band = h * 0.1f;
+            bool road = MatchMaps.InForest;
+            float end = road ? ForestEscapeFilm.EndAt : EscapeCamera.EndAt;
             HudSkin.Rect(new Rect(0, 0, w, band), Color.black);
             HudSkin.Rect(new Rect(0, h - band, w, band), Color.black);
 
-            // Cortes limpios entre planos y fundido a negro final.
-            float cut = 0f;
-            bool road = MatchMaps.InForest;
-            foreach (float at in road ? ForestEscapeFilm.Cuts : EscapeCamera.Cuts) cut = Mathf.Max(cut, 1f - Mathf.Abs(t - at) / 0.12f);
-            float fade = Mathf.Max(1f - Mathf.Clamp01(t / FadeIn), Mathf.Clamp01((t - (d - seq.FadeOutSeconds)) / seq.FadeOutSeconds), cut);
-            if (!road && t >= EscapeCamera.EndAt) fade = 1f; // corte seco con la criatura en la cabina
+            // Cortes limpios entre planos; al final, corte seco a negro.
+            float fade = 1f - Mathf.Clamp01(t / FadeIn);
+            foreach (float at in road ? ForestEscapeFilm.Cuts : EscapeCamera.Cuts) fade = Mathf.Max(fade, 1f - Mathf.Abs(t - at) / 0.12f);
+            if (t >= end) fade = 1f;
             if (fade > 0f) HudSkin.Rect(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, fade)));
 
-            float x = HudSkin.S(76f);
-            float lineH = HudSkin.TS(32f);
-            Caption(road ? "MUESTRAS DEL 07 REUNIDAS · BARRERA LEVANTADA" : "MUESTRA VALIDADA · ASCENSOR EN MARCHA", t, 0.55f, (road ? ForestEscapeFilm.GateAt : EscapeCamera.CabinAt) - 0.25f, x, h - band - lineH - HudSkin.S(26f), lineH);
+            FilmSubtitles.Draw(EscapeCamera.Script, t, band);
+            FilmSubtitles.Caption(road ? "MUESTRAS DEL 07 REUNIDAS · BARRERA LEVANTADA" : "MUESTRA VALIDADA · ASCENSOR EN MARCHA", t, 0.55f, (road ? ForestEscapeFilm.GateAt : EscapeCamera.CabinAt) - 0.25f, band);
 
-            int escaped = seq.EscapedCount;
-            int total = Mathf.Max(escaped, seq.TotalPlayersAtEscape);
-            string who = escaped <= 1
-                ? (total > 1 ? $"Uno solo ha salido. Faltan {total - 1}." : "Uno solo ha salido.")
-                : escaped >= total
-                    ? "Habéis salido todos."
-                    : $"Habéis salido {escaped}. Faltan {total - escaped}.";
+            int escaped = seq.EscapedCount, total = Mathf.Max(escaped, seq.TotalPlayersAtEscape), missing = total - escaped;
+            string lost = missing <= 0 ? "" : missing == 1 ? " Falta uno." : $" Faltan {missing}.";
+            string who = escaped <= 1 ? "Uno solo ha salido." + lost : missing <= 0 ? "Salieron todos." : $"Salieron {escaped}." + lost;
+            float outAt = road ? ForestEscapeFilm.CalmAt : EscapeCamera.YardAt, outTo = (road ? ForestEscapeFilm.SignAt : EscapeCamera.RadioAt) - 0.4f;
+            FilmSubtitles.Caption(road ? "CARRETERA FORESTAL · 04:52" : "SUPERFICIE · 04:52", t, outAt + 0.35f, outTo, band);
+            FilmSubtitles.Caption(who, t, outAt + 1.25f, outTo, band, row: 1, small: true);
 
-            float subY = h - band - lineH - HudSkin.S(20f);
-            float titleY = subY - lineH - HudSkin.S(6f);
-            float outAt = road ? ForestEscapeFilm.CalmAt : EscapeCamera.YardAt, outTo = (road ? ForestEscapeFilm.EyesAt : EscapeCamera.CabinDarkAt) - 0.3f;
-            Caption(road ? "CARRETERA FORESTAL · 04:52" : "SUPERFICIE · 04:52", t, outAt + 0.35f, outTo, x, titleY, lineH);
-            Caption(who, t, outAt + 1.25f, outTo, x, subY, lineH, small: true);
-            if (road)
-                Caption("INSTALACIÓN 02 · EL BOSQUE NO TERMINA EN LA VALLA", t, ForestEscapeFilm.EyesAt + 3.1f, d - 0.6f, x, h - band - lineH - HudSkin.S(24f), lineH, small: true);
-
-            else
-                Caption("INSTALACIÓN 04 · EL ASCENSOR HA VUELTO A BAJAR", t, EscapeCamera.EndAt + 1.5f, d - 0.2f, x, h - band - lineH - HudSkin.S(24f), lineH, small: true);
+            // El remate, ya a negro y en el centro: no hay nada más que mirar.
+            Ending(road ? "EL BOSQUE NO TERMINA EN LA VALLA" : "LE HEMOS ENSEÑADO A ENCONTRARNOS", road ? "INSTALACIÓN 02" : "INSTALACIÓN 04 · YA NO ESPERA NADIE ABAJO", t, end + 0.55f, seq.Duration);
 
             DrawVote(seq, w, h);
             return true;
         }
 
-        private static void Caption(string text, float t, float from, float to, float x, float y, float height, bool small = false)
+        private static void Ending(string title, string under, float t, float from, float to)
         {
-            if (t < from || t > to) return;
-            float a = Mathf.Clamp01((t - from) / CaptionFade) * Mathf.Clamp01((to - t) / CaptionFade);
-            var color = small ? HudSkin.TextDim : HudSkin.Text;
-            color.a *= a;
-            GUI.Label(new Rect(x, y, Screen.width * 0.72f, height), text,
-                HudSkin.Label(small ? 17f : 22f, color, TextAnchor.MiddleLeft, small ? HudSkin.Weight.Medium : HudSkin.Weight.Display));
+            if (t < from) return;
+            float a = Mathf.Clamp01((t - from) / CaptionFade) * Mathf.Clamp01((to - t) / 0.4f), later = Mathf.Clamp01((t - from - 0.9f) / CaptionFade) * a, h = Screen.height;
+            GUI.Label(new Rect(0f, h * 0.44f, Screen.width, HudSkin.TS(48f)), title, HudSkin.Label(32f, FilmSubtitles.Fade(HudSkin.Text, a), TextAnchor.MiddleCenter, HudSkin.Weight.Display));
+            GUI.Label(new Rect(0f, h * 0.44f + HudSkin.TS(54f), Screen.width, HudSkin.TS(30f)), under, HudSkin.Label(16f, FilmSubtitles.Fade(HudSkin.TextDim, later), TextAnchor.MiddleCenter, HudSkin.Weight.Medium));
         }
 
         private static void DrawVote(EscapeSequence seq, float w, float h)

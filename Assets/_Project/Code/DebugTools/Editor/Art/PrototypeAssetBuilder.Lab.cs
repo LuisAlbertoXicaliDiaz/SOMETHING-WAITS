@@ -113,8 +113,9 @@ namespace SomethingWaits.DebugTools.Editor
             WithKey(shortcut);
             var officeDoor = LabDoor("Puerta_Despacho", new Vector3(-16.1f, 0f, 5f), 0f, 1.2f, -100f, locked: true);
             WithLock(officeDoor, crowbarItem, consume: false);
-            SlidingDoor("Puerta_Contencion", new Vector3(-1.2f, 0f, 14f), 0f, 2.4f, 2.5f, mission, remote: false);
-            LabDoor("Puerta_F-G", new Vector3(6f, 0f, 19.3f), -90f, 1.4f, 100f);
+            // Contención se abre sin luz; la que pide corriente es la de Extracción (usuario, 2027-01-01).
+            SlidingDoor("Puerta_Contencion", new Vector3(-1.2f, 0f, 14f), 0f, 2.4f, 2.5f, null, remote: false);
+            SlidingDoor("Puerta_F-G", new Vector3(6f, 0f, 19.3f), -90f, 1.4f, 2.2f, mission, remote: false);
 
             SetRef(GameObject.Find("Ambiente").AddComponent<PoweredAmbient>(), "source", mission);
             BuildZoneA();
@@ -493,7 +494,6 @@ namespace SomethingWaits.DebugTools.Editor
             EmergencyLight("Emergencia_B_1", new Vector3(1.82f, 2.35f, -9f), Vector3.left, generator);
             EmergencyLight("Emergencia_B_2", new Vector3(-1.82f, 2.35f, 1.2f), Vector3.right, generator);
             EmergencyLight("Emergencia_B_3", new Vector3(1.82f, 2.35f, 11.6f), Vector3.left, generator);
-            StatusLight("Estado_Contencion", new Vector3(1.45f, 1.5f, 13.82f), generator);
         }
 
         private static void BuildZoneC(MonoBehaviour generator)
@@ -647,46 +647,6 @@ namespace SomethingWaits.DebugTools.Editor
             CeilingLamp("Luz_E_3", new Vector3(8.2f, WallHeight, 0.2f), 90f, generator, warm, 6f, shadows: false);
             EmergencyLight("Emergencia_E", new Vector3(9.4f, 2.4f, 9.82f), Vector3.back, generator);
             EmergencyLight("Emergencia_E_2", new Vector3(2.18f, 2.45f, 3.6f), Vector3.right, generator);
-        }
-
-        private static void BuildZoneF(MonoBehaviour generator)
-        {
-            var m = new PropMesh();
-            P.Cell(m.At(new Vector3(-9.9f, 0f, 24.45f)), 3.4f, 2.7f, open: false);
-            P.Cell(m.At(new Vector3(-6.0f, 0f, 24.45f)), 3.4f, 2.7f, open: true);
-            P.Cell(m.At(new Vector3(-2.1f, 0f, 24.45f)), 3.4f, 2.7f, open: false);
-            P.SpecimenTank(m.At(new Vector3(-10.6f, 0f, 15.6f), 20f), broken: true);
-            P.SpecimenTank(m.At(new Vector3(-8.6f, 0f, 15.4f), 160f), broken: false, hair: true);
-            P.Desk(m.At(new Vector3(-4.6f, 0f, 18.6f), 180f), 2.6f);
-            P.Monitor(m.At(new Vector3(-5.1f, 0f, 18.45f), 0f), 0.765f, "screen_wave");
-            P.Monitor(m.At(new Vector3(-4.2f, 0f, 18.45f), 0f), 0.765f, "screen_log");
-            P.Chair(m.At(new Vector3(-4.0f, 0f, 17.0f), -120f));
-            P.Gurney(m.At(new Vector3(2.9f, 0f, 24.6f), 12f));
-            P.Locker(m.At(new Vector3(4.6f, 0f, 14.45f), 180f), 4);
-            P.Papers(m.At(new Vector3(-6f, 0f, 22.0f)), 0f, 81, 0.8f);
-            m.At(Vector3.zero);
-            // Arañazos: cristales y restos junto a la celda abierta.
-            for (int i = 0; i < 10; i++)
-                m.Box(M.Glass, new Vector3(-6.6f + i * 37 % 11 * 0.13f, 0.008f, 22.3f + i * 53 % 7 * 0.11f), new Vector3(0.14f, 0.008f, 0.09f), 0f, Quaternion.Euler(0f, i * 41f, 0f));
-            P.Duct(m, new Vector3(-11.8f, 2.9f, 20.2f), new Vector3(5.8f, 2.9f, 20.2f), 0.6f, 0.4f);
-            m.Pipe(M.MetalRed, 0.05f, new Vector3(-11.8f, 2.95f, 21.0f), new Vector3(5.8f, 2.95f, 21.0f));
-            P.CableTray(m, new Vector3(-11.8f, 2.95f, 17.0f), new Vector3(5.8f, 2.95f, 17.0f));
-            FloorStripe(m, 0f, 14.5f, 2.4f, 0.4f);
-            FloorStripe(m, -6f, 22.7f, 11.4f, 0.16f);
-            FloorStripe(m, 5.5f, 20f, 0.4f, 1.4f);
-            Sign(m, "extraccion", new Vector3(5.83f, 2.55f, 20f), Vector3.left);
-            Sign(m, "pasillo", new Vector3(0f, 2.82f, 14.17f), Vector3.forward);
-            Poster(m, "poster_contencion", new Vector3(5.84f, 1.7f, 17.8f), Vector3.left);
-            Poster(m, "poster_contencion", new Vector3(-2.2f, 1.7f, 14.16f), Vector3.forward);
-            m.Build("Zona_F", labStatic, labMeshes);
-
-            var sick = new Color(0.72f, 1f, 0.86f);
-            CeilingLamp("Luz_F_1", new Vector3(0.6f, WallHeight, 17.6f), 90f, generator, sick, 6f, shadows: true);
-            CeilingLamp("Luz_F_2", new Vector3(-6.0f, WallHeight, 18.4f), 90f, generator, sick, 5f, shadows: true, flicker: 0.5f);
-            CeilingLamp("Luz_F_3", new Vector3(2.8f, WallHeight, 22.6f), 0f, generator, sick, 5f, shadows: false);
-            foreach (float x in new[] { -9.9f, -6.0f, -2.1f }) PointGlow($"Brillo_Celda_{x:0}", new Vector3(x, 2.35f, 23.9f), new Color(1f, 0.22f, 0.12f), 2.4f, 4.5f);
-            PointGlow("Brillo_Tanque_F", new Vector3(-8.6f, 1.4f, 15.4f), new Color(0.25f, 1f, 0.55f), 2.4f, 4.5f);
-            EmergencyLight("Emergencia_F", new Vector3(-11.82f, 2.5f, 17.9f), Vector3.right, null);
         }
 
         private static void BuildZoneG(MonoBehaviour generator, NetworkConsole extraction)

@@ -72,17 +72,19 @@ namespace SomethingWaits.Tests.PlayMode
         {
             yield return Authorize();
             var intro = IntroSequence.Instance;
-            Assert.That(intro.Duration, Is.InRange(22f, 27f), "La cinemática dura unos 25 s (D-20)");
+            Assert.That(intro.Duration, Is.InRange(44f, 50f), "La cinemática dura unos 47 s (usuario, 2027-01-01)");
             yield return Frames(2);
             Assert.IsTrue(IntroCamera.IsActive, "La cámara de la cinemática debe estar activa");
             Time.timeScale = 4f;
-            for (float end = Time.realtimeSinceStartup + 30f; IntroSequence.IsPlaying && Time.realtimeSinceStartup < end;) yield return null;
+            for (float end = Time.realtimeSinceStartup + intro.Duration + 10f; IntroSequence.IsPlaying && Time.realtimeSinceStartup < end;) yield return null;
             Time.timeScale = 1f;
             Assert.IsFalse(IntroSequence.IsPlaying, "Nadie se queda bloqueado");
             Assert.IsFalse(intro.WasSkipped, "No se omitió por votación");
             yield return Frames(2);
             Assert.IsFalse(IntroCamera.IsActive, "Al terminar, la cámara vuelve al jugador");
-            Assert.IsNull(GameObject.Find("Persiana_Salida"), "El patio se recoge");
+            Assert.IsNull(GameObject.Find("Solo_Inicial"), "El patio se recoge");
+            Assert.IsNull(GameObject.Find("Reparto_Intro"), "Y los actores");
+            Assert.IsNull(IntroCamera.Script);
             Assert.IsTrue(player.GetComponent<PlayerCameraRig>().PlayerCamera.enabled, "La cámara del jugador queda activa");
             Assert.IsTrue(Find<NetworkDoor>("Puerta_Acceso").IsOpen);
         }
@@ -140,14 +142,14 @@ namespace SomethingWaits.Tests.PlayMode
                 for (int i = 0; i < IntroCamera.Shots.Length; i++)
                     foreach (float k in new[] { 0.15f, 0.55f, 0.9f })
                         takes.Add(($"{i + 1}_{IntroCamera.Shots[i].Name}_{(int)(k * 100):00}", Mathf.Lerp(IntroCamera.Shots[i].Start, IntroCamera.Shots[i].End, k)));
-                takes.Add(("9_silueta_avanza", (IntroCamera.GlimpseFrom + IntroCamera.GlimpseStop) * 0.5f));
-                takes.Add(("9_silueta_mira", (IntroCamera.GlimpseStop + IntroCamera.GlimpseBolt) * 0.5f));
-                takes.Add(("9_silueta_se_lanza", IntroCamera.GlimpseBolt + 0.4f));
-                takes.Add(("9_silueta_z_encima", IntroCamera.GlimpseTo - 0.12f));
+                takes.Add(("z_silueta_avanza", (IntroCamera.GlimpseFrom + IntroCamera.GlimpseStop) * 0.5f));
+                takes.Add(("z_silueta_mira", (IntroCamera.GlimpseStop + IntroCamera.GlimpseBolt) * 0.5f));
+                takes.Add(("z_silueta_se_lanza", IntroCamera.GlimpseBolt + 0.4f));
+                takes.Add(("z_silueta_z_encima", IntroCamera.GlimpseTo - 0.12f));
                 foreach (var (name, mid) in takes)
                 {
                     // Para la silueta, medio segundo de movimiento antes: su animación sale de la velocidad.
-                    if (name.StartsWith("9_"))
+                    if (name.Contains("_silueta_"))
                     {
                         for (float t = mid - 0.5f; t < mid; t += Time.deltaTime)
                         {
@@ -177,7 +179,7 @@ namespace SomethingWaits.Tests.PlayMode
                     yield return null;
                     Assert.IsNull(late.Shot, $"Foto {file} generada");
                     Object.Destroy(late);
-                    Assert.AreEqual(name.StartsWith("1_"), GameObject.Find("Persiana_Salida") != null, "El patio solo se monta en su plano");
+                    Assert.AreEqual(name.Contains("valla") || name.Contains("superficie") || name.Contains("caras"), GameObject.Find("Solo_Inicial") != null, "El patio solo se monta en sus planos");
                 }
             }
             finally
@@ -196,9 +198,9 @@ namespace SomethingWaits.Tests.PlayMode
             yield return Authorize();
             PlayerCameraRig.SetCursorLocked(true);
             var intro = IntroSequence.Instance;
-            yield return new WaitForSeconds(intro.FirstLineAt + intro.SecondsPerLine * 1.5f);
+            yield return new WaitForSeconds(2.4f);
             yield return Shot("ui_intro_texto");
-            yield return new WaitForSeconds(intro.ObjectiveAt + 1.2f - intro.Elapsed);
+            yield return new WaitForSeconds(IntroCamera.ObjectiveAt + 1.2f - intro.Elapsed);
             yield return Shot("ui_intro_objetivo");
             while (IntroSequence.IsPlaying) yield return null;
             yield return new WaitForSeconds(0.5f);

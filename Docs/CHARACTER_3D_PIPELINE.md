@@ -775,3 +775,22 @@ Once empleados que solo existen en las dos películas: ninguna escena los usa, a
 2. `personal_mover.py`: 17 movimientos por persona, en el formato de `MotionSet`: hablar, apuntar, saludar, aporrear, colgar, arrastrarse… Las marchas son las de `mover.py`.
 3. `brazos.py`: los brazos cruzados, cargar una caja y agarrarse a unos barrotes se posan **en Blender**, sobre el cuerpo de cada uno, y quedan en su `PE_<Quien>.blend` como acciones `SW_Cruzados`, `SW_Cargar` y `SW_Barrotes`, con pocas claves para retocarlas a mano. `personal_mover.py` exporta cualquier acción `SW_…` del `.blend` por delante de la suya. Con una carpeta en vez de `-` saca fotos sin guardar. Si se retocan a mano, no volver a pasar `brazos.py … guardar`: las rehace.
 4. En Unity, en `Tests/PlayMode`: `TapeActor` (movimientos, mirada, cara, cuerpo suelto con física y manchas), `TapeCreature` (agarres que nunca estiran el brazo) y `TapeBlood` (gotas, charcos y rastros; las manchas las dibuja `Tools/make-blood.py`).
+
+## 18. Vanesa de niña (2027-01-01)
+
+Pedida por el usuario para la cinemática inicial del bosque, donde sale con su abuelo. No es jugable. El aspecto (unos ocho años, trenzas, chaquetón, botas de goma) está **elegido por Claude, sin confirmar**.
+
+- `ArtSource/Characters/VanesaNina/nina.py` lo hace entero con Blender: `blender -b --python nina.py -- <ruta de la carpeta>` (unos 4 minutos). Con `mirar` delante de la ruta saca fotos rápidas en `BuildLogs/VanesaNina`; con `horneado` y `ATLAS=256`, un ensayo completo en baja. El ensayo escribe en los mismos archivos: después hay que repetir la versión definitiva.
+- La cara es la de la adulta (`CH_Vigia.fbx`) llevada a proporciones de niña con un solo campo (`child`), así que conserva el parpadeo, la mirada y las cejas. Si cambia la cara de la adulta, basta con repetir el guion. También reutiliza sus manos, sus lentes y su pañuelo.
+- La ropa se esculpe ahí mismo y se hornea; no hay cuerpo debajo. El pelo está en `pelo_nina.py`, y la piel y el color del pelo en `piel_nina.py`.
+- Lleva los 52 huesos `SW_…` de los demás, con los mismos ejes. Sus 23 movimientos propios, ya a su talla, los hace `nina_mover.py` (`Resources/Cine/Cine_VanesaNina.bytes`).
+- En Unity: menú «SOMETHING WAITS/Prototipo/Importar a Vanesa de niña» (`CharacterModels.Nina.cs`), que crea los materiales y `VanesaNina.prefab`. Comparte con la adulta el relieve de la cara y el material de las manos.
+
+## 19. Actuación en las cinemáticas (2027-01-01)
+
+- **Movimientos:** `ArtSource/Characters/Comun/cine.py` hace 18 por personaje, entre ellos cojear, sostener a otro, encogerse, volverse, arrodillarse y hablar por radio. Van en `CINE_<Quien>.blend` y se exportan a `Resources/Cine/*.bytes`, en el formato de `MotionSet`.
+- **Objetos:** `ArtSource/Props/Cine` (mesa, sillas, platos, radio…). El menú «SOMETHING WAITS/Prototipo/Crear los decorados de las cinemáticas» monta los prefabs de `Resources/Cine`, incluida Vanesa de niña.
+- **En Unity:** `EscapeActor.Motion.cs` encadena la actuación de cada fotograma (`Act`, `Mix`, `Look`, `Feel`, `Shine`, `HoldRadio`). Todo sale del instante de la película, así que es igual en todos los equipos. `FilmScript.cs` lleva el guion, `FilmCast.cs` el reparto y `FilmProps.cs` la mesa, el contador y las pisadas.
+- **El exterior del laboratorio:** `ArtSource/Props/Instalacion/instalacion.py` (portón, trampilla, garita, mástil, antena, cartel y la ladera). Lo monta `PrototypeAssetBuilder.Installation.cs` a 30 m sobre la cabina. Cadáveres y muebles del Nido y Contención: `ArtSource/Props/Cadaveres` y `ArtSource/Props/Laboratorio`, montados por `PrototypeAssetBuilder.Laboratory.cs`.
+- **El recuerdo:** `FilmLook.Old` gasta la imagen y `IntroHud.Flashback` cuenta los años. El pelo se asienta solo en cada corte de plano (`HairSwing.Settle`): antes recibía un latigazo y se rasgaba.
+- **Para verlas en láminas:** pruebas `FilmStripLabTests` y `FilmStripForestTests` (con `-Graphics`), que dejan los fotogramas en `BuildLogs/Captures/cine`. `SW_STRIP_CAST=Tecnico,Vigia` fija el reparto; `SW_STRIP_FROM`, `SW_STRIP_TO` y `SW_STRIP_STEP`, el trozo.

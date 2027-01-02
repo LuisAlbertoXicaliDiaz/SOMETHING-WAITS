@@ -65818,7 +65818,7 @@ MonoBehaviour:
   requiredPower: {fileID: 0}
   audioSource: {fileID: 198191968}
   title: "Encargo de ferreter\xEDa"
-  body: "Tres faroles de petr\xF3leo: uno para la acampada, otro para la caba\xF1a 3 y otro para el muelle. Los pide el guarda.\n\nPregunt\xE9 para qu\xE9. Dice que mientras ardan los tres, lo del lago mira hacia ellos y no hacia las ventanas.\n\nPreguntad vosotros qui\xE9n los apaga."
+  body: "Tres faroles de petr\xF3leo: uno para la acampada, otro para la caba\xF1a 3 y otro para el muelle. Los pide el guarda.\n\nPregunt\xE9 para qu\xE9. Dice que mientras ardan los tres, lo del lago mira hacia ellos y no hacia las ventanas.\n\nPregunten ustedes qui\xE9n los apaga."
   inside: {fileID: 0}
   mapTexture: {fileID: 0}
   mapMarkerUv: {x: 0.5, y: 0.5}
@@ -456472,7 +456472,7 @@ MonoBehaviour:
   requiredPower: {fileID: 0}
   audioSource: {fileID: 1299315234}
   title: Hoja arrancada del cuaderno
-  body: "Tres columnas, a la misma altura, sin viento. Las marqu\xE9 en la mesa: las tres l\xEDneas se cruzan en un valle que no est\xE1 en ning\xFAn mapa.\n\nLlam\xE9 por radio para dar el aviso. Contest\xF3 una voz de mujer, muy joven, y me pidi\xF3 que no mandara a nadie. Luego me dio las gracias por mi nombre.\n\nSi las hab\xE9is encendido vosotros, ya sabe que est\xE1is aqu\xED."
+  body: "Tres columnas, a la misma altura, sin viento. Las marqu\xE9 en la mesa: las tres l\xEDneas se cruzan en un valle que no est\xE1 en ning\xFAn mapa.\n\nLlam\xE9 por radio para dar el aviso. Contest\xF3 una voz de mujer, muy joven, y me pidi\xF3 que no mandara a nadie. Luego me dio las gracias por mi nombre.\n\nSi las encendieron ustedes, ya sabe que est\xE1n aqu\xED."
   inside: {fileID: 1980263721}
   mapTexture: {fileID: 0}
   mapMarkerUv: {x: 0.5, y: 0.5}
@@ -718058,7 +718058,7 @@ MonoBehaviour:
   requiredPower: {fileID: 0}
   audioSource: {fileID: 2109026553}
   title: Dentro de la caja, seco
-  body: "Si lees esto es que hab\xE9is encendido los tres.\n\nNo son para que veamos el lago. Son para que lo que hay en el lago sepa d\xF3nde est\xE1 la orilla. Lleva cuatro a\xF1os dando vueltas y cada noche deja algo en la arena, como quien paga.\n\nHoy ha dejado esta caja. Las mantas son nuestras. Las perdimos el a\xF1o que viene."
+  body: "Si lees esto es que encendieron los tres.\n\nNo son para que veamos el lago. Son para que lo que hay en el lago sepa d\xF3nde est\xE1 la orilla. Lleva cuatro a\xF1os dando vueltas y cada noche deja algo en la arena, como quien paga.\n\nHoy ha dejado esta caja. Las mantas son nuestras. Las perdimos el a\xF1o que viene."
   inside: {fileID: 411859158}
   mapTexture: {fileID: 0}
   mapMarkerUv: {x: 0.5, y: 0.5}

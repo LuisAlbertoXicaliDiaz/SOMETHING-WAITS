@@ -31,7 +31,7 @@ namespace SomethingWaits.Players
         [Tooltip("Parte del movimiento de la cabeza que el pelo acompaña sin retraso: con menos, al frenar en seco se pone de punta.")]
         [Range(0f, 1f)] public float Follow = 0.7f;
 
-        private const float MaxBend = 42f, Teleport = 0.6f, Step = 1f / 90f;
+        private const float MaxBend = 42f, Teleport = 0.6f, Step = 1f / 90f, CutSpeed = 5f, CutTurn = 24f;
 
         private bool follower, ready;
         private int chains;
@@ -41,6 +41,7 @@ namespace SomethingWaits.Players
         private bool[] behind; // en reposo cae por detrás de la línea de los hombros
         private Vector3[] at, speed;               // puntos simulados: (Joints + 1) por cadena
         private Vector3 lastHead;
+        private Quaternion lastTurn;
         private float pace; // velocidad de la cabeza, suavizada (m/s)
 
         private void Awake()
@@ -117,6 +118,7 @@ namespace SomethingWaits.Players
                 }
             }
             lastHead = Head.position;
+            lastTurn = Head.rotation;
         }
 
         private static Vector3 Nearest(Vector3 a, Vector3 b, Vector3 p)
@@ -137,15 +139,39 @@ namespace SomethingWaits.Players
             if (follower && Head == null) { Destroy(gameObject); return; }
             float dt = Time.deltaTime;
             if (dt <= 0f || Head == null) return;
-            if (!ready) Prepare();
-            if ((Head.position - lastHead).sqrMagnitude > Teleport * Teleport || dt > 0.25f) Rest();
+            if (!Head.gameObject.activeInHierarchy) { ready = false; return; } // un actor fuera de plano: al volver, el pelo empieza en su sitio
+            if (!ready) { Prepare(); Settle(); }
+            // En una película, cada corte de plano coloca al actor de golpe: sin esto el pelo recibe un latigazo y se rasga.
+            bool cut = follower && ((Head.position - lastHead).magnitude > Mathf.Max(0.06f, CutSpeed * dt) || Quaternion.Angle(Head.rotation, lastTurn) > CutTurn);
+            if (cut || (Head.position - lastHead).sqrMagnitude > Teleport * Teleport || dt > 0.25f) { Rest(); Settle(); }
+            lastTurn = Head.rotation;
 
             pace = Mathf.Lerp(pace, (Head.position - lastHead).magnitude / dt, 1f - Mathf.Exp(-8f * dt));
+            int steps = Mathf.Clamp(Mathf.CeilToInt(dt / Step), 1, 8);
+            Simulate(steps, Mathf.Min(dt, 0.1f) / steps);
+            lastHead = Head.position;
+
+            for (int c = 0; c < chains; c++)
+                for (int j = 0; j < Joints; j++)
+                {
+                    int i = c * Joints + j, p = c * (Joints + 1) + j;
+                    Bones[i].rotation = Quaternion.FromToRotation(Head.rotation * headDir[i], at[p + 1] - at[p]) * (Head.rotation * restTurn[i]);
+                }
+        }
+
+        /// <summary>Lo deja caer hasta que se queda quieto: así el primer fotograma tras un corte ya está en su sitio.</summary>
+        private void Settle()
+        {
+            pace = 0f;
+            Simulate(60, Step);
+            Array.Clear(speed, 0, speed.Length);
+        }
+
+        private void Simulate(int steps, float h)
+        {
             bool settling = pace < 0.7f;
             Vector3 ahead = Body.forward;
-            int steps = Mathf.Clamp(Mathf.CeilToInt(dt / Step), 1, 8);
-            float h = Mathf.Min(dt, 0.1f) / steps, damp = 2f * Damping * Mathf.Sqrt(Stiffness);
-            float t = Time.time;
+            float damp = 2f * Damping * Mathf.Sqrt(Stiffness), t = Time.time;
             for (int s = 1; s <= steps; s++)
                 for (int c = 0; c < chains; c++)
                 {
@@ -175,14 +201,6 @@ namespace SomethingWaits.Players
                         at[k] = at[k - 1] + dir * length[i];
                         speed[k] = Vector3.ClampMagnitude((at[k] - was) / h, 14f);
                     }
-                }
-            lastHead = Head.position;
-
-            for (int c = 0; c < chains; c++)
-                for (int j = 0; j < Joints; j++)
-                {
-                    int i = c * Joints + j, p = c * (Joints + 1) + j;
-                    Bones[i].rotation = Quaternion.FromToRotation(Head.rotation * headDir[i], at[p + 1] - at[p]) * (Head.rotation * restTurn[i]);
                 }
         }
 

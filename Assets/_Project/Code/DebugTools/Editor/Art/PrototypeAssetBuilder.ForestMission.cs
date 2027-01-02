@@ -272,12 +272,6 @@ namespace SomethingWaits.DebugTools.Editor
             BuildIntroHeadlights(missionGo.transform, introCamera);
             var intro = missionGo.AddComponent<IntroSequence>();
             SetRef(intro, "audioSource", introAudio);
-            SetStrings(intro, "lines",
-                "Central: La carretera termina en la valla. Desde ahí, a pie.",
-                "En los mapas pone Estación Forestal 02. Olvídense de eso: es la Instalación 02.",
-                "Dejó de responder hace once días. La antena sigue encendida y nadie la alimenta.",
-                "Hay seis muestras del 07 repartidas por el bosque. Las queremos todas. Después, enciendan los generadores.",
-                "Sin corriente la barrera no se levanta, y sin barrera no sale la camioneta. No se salgan de los senderos. Y si oyen que alguien los llama... no contesten.");
 
             var entry = BuildConsole("Consola_Entrada", V(5.75f, 0f, -36.6f), 90f, "screen_access", "Abrir la verja", "Verja abierta", null);
             var extraction = BuildConsole("Consola_Extraccion", V(2.95f, 0f, -43.6f), 90f, "screen_barrier", "Abrir la barrera de la carretera", "Barrera abriéndose", null);
@@ -526,7 +520,7 @@ namespace SomethingWaits.DebugTools.Editor
             ("Bosque_Enfermo", "Enfermeria", "Parte médico del guarda", "Paciente: el guarda del monte, 57 años. Dice que duerme bien. Tiene las botas mojadas cada mañana y el lago está a doscientos metros de su cama.\n\nLe hemos atado una campanilla a la puerta. Suena a las tres.\n\nHa pedido que no lo despertemos. Dice que ya vuelve solo."),
             ("Bosque_Taller", "Garaje", "Libro del todoterreno", "Lunes: 40.112 km.\nMartes, sin salir del garaje: 40.131 km.\nMiércoles, con las llaves en mi bolsillo: 40.150 km.\n\nDiecinueve kilómetros por noche. Es lo que hay de aquí a la instalación 03, y no hay carretera."),
             ("Bosque_Fria", "CamaraFria", "Etiquetas sin colgar", "Pieza 1: ciervo.\nPieza 2: ciervo.\nPieza 3: ciervo, con reloj.\n\nMe piden que vuelva a contar. Son tres. Ayer también eran tres, y ayer nos comimos una."),
-            ("Bosque_Faroles", "AlmacenGaraje", "Encargo de ferretería", "Tres faroles de petróleo: uno para la acampada, otro para la cabaña 3 y otro para el muelle. Los pide el guarda.\n\nPregunté para qué. Dice que mientras ardan los tres, lo del lago mira hacia ellos y no hacia las ventanas.\n\nPreguntad vosotros quién los apaga."),
+            ("Bosque_Faroles", "AlmacenGaraje", "Encargo de ferretería", "Tres faroles de petróleo: uno para la acampada, otro para la cabaña 3 y otro para el muelle. Los pide el guarda.\n\nPregunté para qué. Dice que mientras ardan los tres, lo del lago mira hacia ellos y no hacia las ventanas.\n\nPregunten ustedes quién los apaga."),
             ("Bosque_Pasillo", "Pasillo", "Aviso en el corcho", "Se recuerda al personal que el guardabosques NO forma parte de la instalación. No se le contesta si pregunta qué hacemos.\n\nDebajo, a lápiz y con otra letra: «No pregunta. Trae leña, firma sus relojes y mira cuántos somos. Es el único que nos cuenta bien»."),
             ("Bosque_Oeste", "GarajeOeste", "Nota en el parabrisas", "Nos vamos esta noche los cuatro. Hay gasolina para llegar a la carretera.\n\nHemos salido tres veces. El camino baja todo el rato, sin una sola curva, y acaba otra vez en este garaje.\n\nAhora somos cinco. Nadie quiere decirlo en voz alta."),
             ("Bosque_Director", "Direccion", "Última página", "La Central cree que cerramos la 02 porque fracasó. La 02 no fracasó. Aprendió.\n\nCuando se la llevaron de aquí dejaron el bosque tal cual, y el bosque ha seguido ensayando solo, cada noche, con quien pasa.\n\nMientras los seis frascos sigan separados no habrá corriente. No es una avería. Si vuelve la luz, es que alguien los ha juntado."),

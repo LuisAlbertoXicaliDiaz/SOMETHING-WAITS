@@ -150,6 +150,6 @@ MonoBehaviour:
   TrapRadius: 1.15
   TrapStunSeconds: 4
   Lantern: {fileID: 4150035050799011690, guid: 314b78771ad6ec14d938c6a43bb9ced2, type: 3}
-  LookoutRadius: 15
+  LookoutRadius: 25
   LookoutStep: 5
   LookoutSeconds: 4

@@ -62,6 +62,22 @@ namespace SomethingWaits.Players
 
         bool ICarriedInFilm.IsCarried(Renderer r) => ShowsTorch && (r.transform.IsChildOf(torch.transform) || glow != null && r.transform.IsChildOf(glow));
 
+        FilmTorchParts ICarriedInFilm.Torch
+        {
+            get
+            {
+                Vector3 palm = new(0f, 0f, grip.localPosition.z);
+                var turn = Quaternion.Inverse(rig.rotation);
+                return new FilmTorchParts
+                {
+                    Model = torch.transform,
+                    ModelAt = new Pose(rig.InverseTransformPoint(torch.transform.position) - palm, turn * torch.transform.rotation),
+                    Glow = glow,
+                    GlowAt = new Pose(beamRest - palm, Quaternion.identity),
+                };
+            }
+        }
+
         /// <summary>Dónde lleva el soporte el cuerpo visto desde fuera.</summary>
         public Pose Body { get; private set; }
         /// <summary>Muñeca derecha del cuerpo y eje de la linterna a la altura de la mano.</summary>

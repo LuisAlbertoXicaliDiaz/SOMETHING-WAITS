@@ -47,6 +47,19 @@ No hay voces en ninguna. La segunda es cruda y con sangre a petición del usuari
 
 **El personal que sale** (director, doctora, becaria, químico, ayudante, guardia, operario, recepcionista, mozo de almacén, veterinario y enfermera) no son los protagonistas, que nunca trabajaron allí, y no lleva linterna. **Elegido por Claude, sin confirmar:** que no salga ningún protagonista, los once oficios, qué pasa en cada sala y quién muere a manos de qué criatura. No tienen nombre.
 
+## Las cuatro cinemáticas (2027-01-01)
+
+Las pidió el usuario: «dignas de una buena historia de terror, con un buen final, metiendo diálogos». **El guion y los planos los eligió Claude y están sin confirmar.** Los diálogos son subtítulos: no hay voces. Todo el texto está en `World/Film/FilmScript.cs`, y cada personaje tiene una frase propia para llegar y otra para salir.
+
+Rehechas el mismo día tras su primera prueba («no parece un laboratorio secreto, parece una bodega», «se supone que debe salir hacia arriba», «no deberían entrar al ascensor corriendo», «debería explicar un poco más el lore», «un flashback de Vanesa adulta», «eso de que ya le contesté no lo entendí», los ojos «más alejados, a oscuras»):
+
+- **Laboratorio, inicial** (47,5 s): un cartel de «estación meteorológica» en una valla. Detrás, un portón blindado en la montaña. El grupo llega bajo la lluvia y tres de ellos dicen por qué han venido. Al excavar apareció una habitación sin puerta, con la mesa puesta para uno. El ascensor pasa de 0 a 1 personas a bordo y dentro no hay nadie.
+- **Laboratorio, final** (93 s): ya están en el ascensor y la puerta no cierra; el pasillo se apaga hacia ellos. Mientras suben, la Central confiesa qué había abajo: «Construimos el laboratorio encima», «Todo lo que dormía ahí aprendía a buscar gente», «Lo de esa habitación pidió seis nombres. Se los dimos». El contador marca **uno más de los que son** y todos se vuelven hacia la esquina vacía. Una trampilla se abre en el patio y la cabina **sale de la tierra**. «Nosotros contamos cuatro». La criatura aparece dentro y no sale: «No es eso lo que quería salir». La tierra se la vuelve a tragar. Abajo, la silla de la cabecera está retirada. Unas pisadas descalzas salen de la trampilla y pasan por detrás de ellos.
+- **Bosque, inicial** (61 s): hoy, Vanesa vuelve a ver el humo desde la torre. «La primera vez tenía ocho años». Los años corren hacia atrás y en el mismo sitio está ella de niña, con su abuelo Andrés. El humo se apaga y se enciende; ella le hace la misma seña con la linterna. «¡No le contestes!». Y el fuego le responde a ella: «Ya me contestó». De vuelta a hoy: «Doce años después, me sigue llamando». Después, la carretera, las caras y el campamento.
+- **Bosque, final** (61 s): la camioneta deja atrás a la criatura y pasa dos veces por el mismo cartel. La Central no conoce ese valle. En mitad de la carretera está la mesa, con un plato para cada uno. Se para el motor, el bosque se queda a oscuras, el fuego hace la misma seña tres veces y se abren ojos lejos, entre los troncos.
+
+Lo que sale del laboratorio **no se ve ni se nombra**: solo una cifra, una silla y unas pisadas. Ninguna criatura habla ni imita a nadie.
+
 ## Reglas de los textos
 
 - Nunca dicen dónde hay un objeto, qué criatura ha tocado ni cómo se comporta (D-07).

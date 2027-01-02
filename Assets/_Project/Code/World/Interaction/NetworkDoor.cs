@@ -47,6 +47,7 @@ namespace SomethingWaits.World
         private float serverWedgeRemoveSeconds = 1f;
         private GameObject wedgeVisual;
         private ILockPromptProvider lockPrompt;
+        private DoorLeafPassage passage; // solo las de bisagra
         private static readonly Collider[] OverlapBuffer = new Collider[32];
         private static readonly List<NetworkDoor> Spawned = new();
 
@@ -87,6 +88,7 @@ namespace SomethingWaits.World
             closedRotation = hinge.localRotation;
             firstClosed = hinge.localPosition;
             if (secondLeaf != null) secondClosed = secondLeaf.localPosition;
+            if (slideDistance <= 0f && !rollUp) passage = new DoorLeafPassage(hinge);
         }
 
         public override void OnNetworkSpawn()
@@ -138,7 +140,9 @@ namespace SomethingWaits.World
                 UpdateWedgeRemoval(Time.deltaTime);
 
             float target = isOpen.Value ? 1f : 0f;
-            if (Mathf.Approximately(openness, target)) return;
+            bool moving = !Mathf.Approximately(openness, target);
+            passage?.Tick(moving);
+            if (!moving) return;
             float seconds = movedSlowly.Value ? slowSwingSeconds : swingSeconds;
             openness = Mathf.MoveTowards(openness, target, Time.deltaTime / seconds);
             ApplyPose();
@@ -323,14 +327,15 @@ namespace SomethingWaits.World
         public bool IsDoorwayOccupied()
         {
             Vector3 center = transform.TransformPoint(new Vector3(doorSize.x * 0.5f, doorSize.y * 0.5f, 0f));
-            Vector3 half = new Vector3(doorSize.x * 0.5f + 0.1f, doorSize.y * 0.5f, 0.65f);
+            // Solo el hueco de la hoja cerrada: quien está detrás, pegado a la pared, tiene que poder cerrarla (usuario, 2027-01-01).
+            Vector3 half = new Vector3(doorSize.x * 0.5f - 0.02f, doorSize.y * 0.5f, 0.16f);
             int n = Physics.OverlapBoxNonAlloc(center, half, OverlapBuffer, transform.rotation, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
                 if (OverlapBuffer[i] is CharacterController || OverlapBuffer[i].GetComponentInParent<IBlocksDoors>() != null) return true;
             }
             // Los jugadores remotos no tienen colisión activa en el host: se comprueba su posición.
-            var box = new Bounds(new Vector3(doorSize.x * 0.5f, 0.9f, 0f), new Vector3(doorSize.x + 0.3f, 2.4f, 1.2f));
+            var box = new Bounds(new Vector3(doorSize.x * 0.5f, 0.9f, 0f), new Vector3(doorSize.x + 0.3f, 2.4f, 0.84f));
             foreach (var body in PreyRegistry.All) if (box.Contains(transform.InverseTransformPoint(body.Feet + Vector3.up * 0.5f))) return true;
             return false;
         }

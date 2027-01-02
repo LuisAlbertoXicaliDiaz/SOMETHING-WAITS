@@ -83,7 +83,7 @@ namespace SomethingWaits.DebugTools.Editor
             WithLock(LabDoor("Puerta_I-J", V(21.3f, 0f, 10f), 0f, 1.4f, -100f, locked: true), screwdriverItem, consume: false);
             WithKey(LabDoor("Puerta_C-K", V(-17.5f, 0f, 12f), 0f, 1.2f, -100f, locked: true));
             SlidingDoor("Puerta_J-G", V(16f, 0f, 19f), -90f, 2.0f, 2.3f, generator, remote: false);
-            SlidingDoor("Puerta_K-F", V(-12f, 0f, 19f), -90f, 2.0f, 2.3f, generator, remote: false);
+            SlidingDoor("Puerta_K-F", V(-12f, 0f, 19f), -90f, 2.0f, 2.3f, null, remote: false); // se abre sin luz
 
             BuildZoneH(generator);
             BuildZoneI(generator);
@@ -297,7 +297,6 @@ namespace SomethingWaits.DebugTools.Editor
             BuildCapsules();
             EmergencyLight("Emergencia_K", V(-12.18f, 2.5f, 23.0f), Vector3.left, generator);
             StatusLight("Estado_Criogenia", V(-14.9f, 1.6f, 25.82f), generator);
-            StatusLight("Estado_K-F", V(-12.18f, 1.6f, 21.5f), generator, 90f);
         }
 
         // ---------------- Escondites ----------------

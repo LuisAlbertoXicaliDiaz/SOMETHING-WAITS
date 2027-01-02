@@ -88,9 +88,9 @@ namespace SomethingWaits.UI
             bool leaving = f.Elevator == ElevatorState.Closing;
             if (!f.Inside) return new ExtractionLines("SUBE A LA CAMIONETA", $"{count}  ·  {Where(f.Distance, f.Bearing)}", alert, false, leaving || f.CloseIn >= 0f, -1f);
             if (leaving) return new ExtractionLines("ESTÁS EN LA CAMIONETA  ·  ARRANCANDO", "No te alejes", alert, true, false, -1f);
-            if (f.CloseIn >= 0f) return new ExtractionLines("ESTÁS EN LA CAMIONETA", $"Os vais en {Mathf.Max(1, Mathf.CeilToInt(f.CloseIn))}", alert, true, false, -1f);
+            if (f.CloseIn >= 0f) return new ExtractionLines("ESTÁS EN LA CAMIONETA", $"Saliendo en {Mathf.Max(1, Mathf.CeilToInt(f.CloseIn))}", alert, true, false, -1f);
             int missing = Mathf.Max(0, f.PlayersTotal - f.PlayersInside);
-            string wait = missing == 1 ? "Falta 1 jugador: no os vais sin él" : $"Faltan {missing} jugadores: no os vais sin ellos";
+            string wait = missing == 1 ? "Falta 1 jugador: la camioneta no sale sin él" : $"Faltan {missing} jugadores: la camioneta no sale sin ellos";
             return new ExtractionLines("ESTÁS EN LA CAMIONETA", missing > 0 ? $"{count}  ·  {wait}" : count, alert, true, false, -1f);
         }
 

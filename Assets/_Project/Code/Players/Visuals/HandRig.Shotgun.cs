@@ -7,7 +7,7 @@ namespace SomethingWaits.Players
     public sealed partial class HandRig
     {
         /// <summary>Dónde apoya la culata: desde el hombro izquierdo, en los ejes del cuerpo. Los mismos números, en mover.py (POCKET).</summary>
-        private static readonly Vector3 Pocket = new Vector3(0.035f, 0.010f, 0.085f);
+        private static readonly Vector3 Pocket = new Vector3(-0.022f, -0.018f, 0.118f);
         /// <summary>De la cantonera al punto de mira del modelo (Item_Escopeta), a su tamaño en la mano.</summary>
         private static readonly Vector3 ButtToSight = new Vector3(0f, 0.120f, 0.487f);
         /// <summary>Hacia dónde salen los codos con el arma al hombro (mover.py, shotgun).</summary>

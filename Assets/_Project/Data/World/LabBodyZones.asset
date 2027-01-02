@@ -13,6 +13,18 @@ MonoBehaviour:
   m_Name: LabBodyZones
   m_EditorClassIdentifier: SomethingWaits.World:SomethingWaits.World:DecorativeBodyZones
   bodies:
+  - Center: {x: -9.9, y: 0, z: 24.45}
+    HalfSize: {x: 1.74, y: 1.44}
+    Yaw: 0
+    Kind: CeldaCerrada
+  - Center: {x: -2.1, y: 0, z: 24.45}
+    HalfSize: {x: 1.74, y: 1.44}
+    Yaw: 0
+    Kind: CeldaCerrada
+  - Center: {x: -1.72, y: 0, z: 14.74}
+    HalfSize: {x: 0.6, y: 0.65}
+    Yaw: 180
+    Kind: Cuerpo_Sentado
   - Center: {x: 16.6, y: 4, z: -14.740001}
     HalfSize: {x: 0.44, y: 0.62}
     Yaw: 0
@@ -25,14 +37,18 @@ MonoBehaviour:
     HalfSize: {x: 0.44, y: 0.62}
     Yaw: 0
     Kind: Seated
-  - Center: {x: 26.241701, y: 4, z: -6.9474535}
-    HalfSize: {x: 1.06, y: 0.58}
-    Yaw: 335
-    Kind: Sprawled
-  - Center: {x: 24.9, y: 4, z: -2.76}
-    HalfSize: {x: 0.44, y: 0.62}
-    Yaw: 0
-    Kind: Seated
+  - Center: {x: 29.647, y: 4, z: -5.75}
+    HalfSize: {x: 0.9, y: 0.35}
+    Yaw: 90
+    Kind: Cuerpo_Pared
+  - Center: {x: 24.05, y: 3.9999998, z: -10.35}
+    HalfSize: {x: 0.4, y: 0.4}
+    Yaw: 158
+    Kind: Cuerpo_Colgado
+  - Center: {x: 24.799726, y: 4, z: -6.0447736}
+    HalfSize: {x: 0.5, y: 1.15}
+    Yaw: 84
+    Kind: Cuerpo_Arrastrado
   - Center: {x: 29.26, y: 4, z: 7.75}
     HalfSize: {x: 0.44, y: 0.62}
     Yaw: 90

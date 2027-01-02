@@ -46,6 +46,17 @@ namespace SomethingWaits.World
             return false;
         }
 
+        /// <summary>Está dentro de una nube que ahora mismo sale.</summary>
+        public static bool Covers(Vector3 point)
+        {
+            for (int i = 0; i < Sources.Count; i++)
+            {
+                var source = Sources[i];
+                if (source != null && source.TryGetActiveCloud(out var cloud) && SteamCloudGeometry.Inside(point, cloud, 1f)) return true;
+            }
+            return false;
+        }
+
         public static float PlayerObscurationAt(Vector3 eyePosition)
         {
             float best = 0f;

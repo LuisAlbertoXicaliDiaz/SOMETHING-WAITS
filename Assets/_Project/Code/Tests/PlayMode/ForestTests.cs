@@ -262,7 +262,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return null;
         }
 
-        private static readonly (float at, string name)[] EscapeShots = { (3.0f, "no_arranca"), (7.6f, "verja"), (10.1f, "barrera"), (13.0f, "persecucion"), (16.8f, "porton"), (20.8f, "se_queda"), (25.0f, "calma"), (32.6f, "ojos") };
+        private static readonly (float at, string name)[] EscapeShots = { (3.0f, "no_arranca"), (7.6f, "verja"), (10.1f, "barrera"), (13.0f, "persecucion"), (16.8f, "porton"), (20.8f, "se_queda"), (25.0f, "calma"), (31.0f, "cartel"), (44.0f, "mesa"), (55.0f, "ojos") };
 
         [UnityTest]
         public IEnumerator PhotosOfTheEscape()
@@ -354,7 +354,6 @@ namespace SomethingWaits.Tests.PlayMode
             var seq = EscapeSequence.Instance;
             var view = Object.FindAnyObjectByType<EscapeCamera>(FindObjectsInactive.Include);
             var film = Object.FindAnyObjectByType<ForestEscapeFilm>(FindObjectsInactive.Include);
-            typeof(EscapeSequence).GetField("duration", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(seq, 3600f);
             EscapeCamera.PreviewPlayerCount = 3; // al volante, en la batea y de copiloto
             var wrong = new System.Collections.Generic.List<string>();
             var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
@@ -439,7 +438,6 @@ namespace SomethingWaits.Tests.PlayMode
             var view = Object.FindAnyObjectByType<EscapeCamera>(FindObjectsInactive.Include);
             int crew = Number("SW_FILM_PLAYERS", 4), beast = Number("SW_FILM_CREATURE", 0);
             EscapeCamera.PreviewPlayerCount = crew;
-            typeof(EscapeSequence).GetField("duration", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(seq, 3600f); // aquí el tiempo lo marca la prueba, más despacio
             seq.ServerPlay(new[] { LocalClientId }, forcedCreatureIndex: (byte)beast, totalPlayersOverride: crew);
             yield return Frames(3);
             Directory.CreateDirectory("BuildLogs/Captures/final");
@@ -447,7 +445,7 @@ namespace SomethingWaits.Tests.PlayMode
             try
             {
                 float t = 0f;
-                for (float at = 0.35f; at < 34f; at += 0.7f)
+                for (float at = 0.35f; at < ForestEscapeFilm.EndAt; at += 1.1f)
                 {
                     for (; t < at; t += Mathf.Min(Time.deltaTime, 0.05f)) { EscapeCamera.PreviewTime = t; yield return null; }
                     yield return Frame(view, rt, $"BuildLogs/Captures/final/{at:00.00}.png");

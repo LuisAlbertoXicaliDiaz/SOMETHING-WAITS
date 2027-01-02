@@ -18,7 +18,7 @@ namespace SomethingWaits.World
 
         public override bool IsAvailable => mission != null && mission.IsSpawned && mission.IsActiveMission && mission.IsFree && !mission.IsComplete && mission.HolderId != Local;
 
-        public override string GetPrompt() => !IsAvailable ? string.Empty : mission.State == CapsuleState.Carried ? "Pasarte la cápsula" : "Coger la cápsula";
+        public override string GetPrompt() => !IsAvailable ? string.Empty : mission.State == CapsuleState.Carried ? "Pasarte la cápsula" : "Tomar la cápsula";
 
         protected override InteractionResult ServerCanInteract(ulong clientId)
         {

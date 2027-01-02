@@ -111,7 +111,7 @@ namespace SomethingWaits.Roles
 
         [Header("Vigía · ojo de venado")]
         [Tooltip("Hasta dónde distingue que algo se mueve.")]
-        [Min(0f)] public float LookoutRadius = 15f;
+        [Min(0f)] public float LookoutRadius = 25f;
         [Tooltip("La distancia se dice redondeada a tantos metros: es una estimación, no un radar.")]
         [Min(1f)] public float LookoutStep = 5f;
         [Tooltip("Segundos que todo el equipo ve la señal de lo que se mueve y se le abre la niebla.")]

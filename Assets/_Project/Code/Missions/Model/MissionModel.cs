@@ -134,15 +134,15 @@ namespace SomethingWaits.Missions
         // Los textos dicen qué falta y por qué importa, nunca dónde está (usuario, 2026-12-27). Lo que va tras « · » se escribe debajo, más pequeño.
 
         public static string DescribeGenerators(int running, int required) =>
-            $"Enciende los generadores ({running}/{required}) · Sin luz, el ascensor no responde. Os van a oír.";
+            $"Enciende los generadores ({running}/{required}) · Sin luz, el ascensor no responde. Se va a oír.";
 
         /// <summary>Los dos pases de Dirección. De la celda solo se habla cuando alguien ha dado con ella.</summary>
         /// <param name="mask">Bit 1: la tarjeta negra ya está. Bit 2: la credencial.</param>
         public static string DescribeCredentials(byte mask, CellClue cell) => (mask & 2) != 0 ? Passes : cell switch
         {
             CellClue.Found => "El candado de la celda tiene su llave · Alguien la guardaba cerca. Y algo ronda la celda.",
-            CellClue.KeyInHand => "Abre el candado de la celda · Tenéis su llave. Hace ruido al ceder.",
-            CellClue.Open => "Coge la credencial · Está dentro de la celda.",
+            CellClue.KeyInHand => "Abre el candado de la celda · Ya tienen su llave. Hace ruido al ceder.",
+            CellClue.Open => "Toma la credencial · Está dentro de la celda.",
             _ => Passes,
         };
 
@@ -177,14 +177,14 @@ namespace SomethingWaits.Missions
             MissionStage.FindFuse => "Abre Dirección y llévate el fusible · Sin él no hay luz.",
             MissionStage.DeliverFuse => "Coloca el fusible en el panel central · Sin él, los generadores no arrancan.",
             MissionStage.StartGenerator => "Arranca el generador",
-            MissionStage.ActivateGenerators => "Enciende los generadores · Sin luz, el ascensor no responde. Os van a oír.",
+            MissionStage.ActivateGenerators => "Enciende los generadores · Sin luz, el ascensor no responde. Se va a oír.",
             MissionStage.RestoreSystems => MatchMaps.InForest ? "Restablece los sistemas de la estación" : "Restablece los sistemas del laboratorio",
             MissionStage.CollectSpecimens => "Reúne las muestras del 07",
             MissionStage.Surprise => "Completa el objetivo pendiente",
             MissionStage.ScanSample => "Analiza una muestra · El ascensor no baja sin ella.",
-            MissionStage.ActivateExtraction => MatchMaps.InForest ? "Abre la barrera de la carretera desde la garita" : "Llama al ascensor · Tarda en llegar, y no sois los únicos que lo oyen.",
+            MissionStage.ActivateExtraction => MatchMaps.InForest ? "Abre la barrera de la carretera desde la garita" : "Llama al ascensor · Tarda en llegar, y no son los únicos que lo oyen.",
             MissionStage.WaitForElevator => MatchMaps.InForest ? "Sobrevive mientras se levanta la barrera" : "Sobrevive mientras llega el ascensor",
-            MissionStage.Gather => $"{(MatchMaps.InForest ? "Volved a la camioneta" : "Reuníos en el ascensor")} ({inside}/{connected})",
+            MissionStage.Gather => $"{(MatchMaps.InForest ? "Regresen a la camioneta" : "Reúnanse en el ascensor")} ({inside}/{connected})",
             MissionStage.Completed => "Extracción completada",
             MissionStage.Failed => "Nadie ha salido",
             MissionStage.LayoutError => "Error de distribución en el host: reinicia la partida",

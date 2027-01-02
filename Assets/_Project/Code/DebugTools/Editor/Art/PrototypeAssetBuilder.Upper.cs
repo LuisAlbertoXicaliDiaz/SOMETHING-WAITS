@@ -469,37 +469,6 @@ namespace SomethingWaits.DebugTools.Editor
             EmergencyLight("Emergencia_Alta_Cruce", U(29.82f, 2.5f, -0.6f), Vector3.left, generator);
         }
 
-        private static void BuildNest(MonoBehaviour generator)
-        {
-            // Dividido en dos mitades espaciales (Este/Oeste) + manchas sin sombra para evitar malla monolítica de 331k tris.
-            var m = new PropMesh();
-            H.Growth(m.At(U(29.84f, -8.0f), 90f), 1.7f, 11, eggs: true);
-            H.Growth(m.At(U(27.4f, -2.16f), 0f), 1.5f, 12, eggs: true);
-            foreach (var (x, z, yaw, drop, s) in new[] { (27.4f, -11.6f, -60f, 0.25f, 4), (28.0f, -5.2f, -100f, 0.05f, 5) }) H.Cocoon(m.At(U(x, z), yaw), WallHeight, drop, s);
-            m.Build("Alta_Nido_Este", upperStatic, labMeshes);
-
-            m = new PropMesh();
-            H.Growth(m.At(U(22.9f, -13.84f), 180f), 1.2f, 13, eggs: false);
-            H.Growth(m.At(U(22.16f, -3.2f), -90f), 1.0f, 14, eggs: false);
-            foreach (var (x, z, yaw, drop, s) in new[] { (24.4f, -10.6f, 20f, 0.10f, 3), (24.6f, -3.8f, 170f, 0.30f, 6) }) H.Cocoon(m.At(U(x, z), yaw), WallHeight, drop, s);
-            H.Sprawled(m.At(U(26.2f, -7.0f), -25f), M.SuitDark);
-            H.Seated(m.At(U(24.9f, -2.2f), 0f), M.GuestGown);
-            m.Build("Alta_Nido_Oeste", upperStatic, labMeshes);
-
-            var d = new PropMesh();
-            H.Floor(d, M.DecalPool, U(26.2f, -7.0f), 60f, 2.8f, 2.6f);
-            H.Floor(d, M.DecalPool, U(24.3f, -10.5f), 0f, 1.7f, 1.6f);
-            H.Floor(d, M.DecalSmear, U(26.0f, -12.0f), 2f, 1.3f, 3.4f);
-            H.Floor(d, M.DecalSmear, U(23.6f, -6.2f), 82f, 1.3f, 3.0f);
-            H.Wall(d, M.DecalClaws, U(22.16f, 1.6f, -9.6f), Vector3.right, 2.2f, 1.8f);
-            H.Wall(d, M.DecalSplat, U(28.9f, 1.7f, -13.84f), Vector3.forward, 1.9f, 1.9f);
-            BuildNoShadow(d, "Alta_Nido_Manchas", upperStatic);
-
-            PointGlow("Brillo_Nido_1", U(28.9f, 0.7f, -8.0f), new Color(1f, 0.20f, 0.10f), 2.2f, 5f);
-            PointGlow("Brillo_Nido_2", U(27.2f, 0.6f, -3.2f), new Color(1f, 0.26f, 0.12f), 1.6f, 4f);
-            CeilingLamp("Luz_Nido", U(25.8f, WallHeight, -8.4f), 90f, generator, new Color(1f, 0.74f, 0.60f), 5.12f, shadows: true, flicker: 0.75f);
-        }
-
         private static void BuildDirector(MonoBehaviour generator)
         {
             var m = new PropMesh();
@@ -577,11 +546,14 @@ namespace SomethingWaits.DebugTools.Editor
 
             // F y G: contención y extracción
             m = new PropMesh();
-            H.Cocoon(m.At(V(-4.6f, 0f, 15.6f), 160f), WallHeight, 0.15f, 21);
+            H.Cocoon(m.At(V(-7.0f, 0f, 16.3f), 160f), WallHeight, 0.15f, 21);
             H.BodyBag(m.At(V(7.2f, 0f, 16.8f), 88f), 0f);
             m.Build("Rastros_FG", labStatic, labMeshes);
             d = new PropMesh();
             H.Floor(d, M.DecalPool, V(-6f, 0f, 24.2f), 0f, 2.0f, 1.8f);
+            H.Floor(d, M.DecalPool, V(-1.75f, 0f, 14.9f), 40f, 1.6f, 1.5f);
+            H.Wall(d, M.DecalSmear, V(-1.72f, 1.05f, 14.175f), Vector3.forward, 0.8f, 1.3f);
+            H.Floor(d, M.DecalSplat, V(2.5f, 0f, 22.7f), 70f, 1.5f, 1.5f);
             H.Floor(d, M.DecalSmear, V(-5.8f, 0f, 21.4f), 4f, 1.3f, 3.4f);
             H.Wall(d, M.DecalClaws, V(5.84f, 1.4f, 22.6f), Vector3.left, 2.2f, 1.7f);
             H.Wall(d, M.DecalHands, V(13.6f, 1.3f, 25.84f), Vector3.back, 1.2f, 1.1f);

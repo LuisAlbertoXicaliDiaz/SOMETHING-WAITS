@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -12,28 +13,49 @@ namespace SomethingWaits.World
     [RequireComponent(typeof(NetworkObject))]
     public sealed class IntroSequence : NetworkBehaviour
     {
-        [Tooltip("Texto PROVISIONAL de registro de incidente (sección 22).")]
-        [SerializeField, TextArea] private string[] lines =
-        {
-            "CENTRAL: Equipo de recuperación, aquí Central. Instalación 04, once días sin contacto.",
-            "CENTRAL: La energía se cortó desde dentro. Los accesos están bloqueados y no responde nadie del personal.",
-            "CENTRAL: La única salida es el ascensor del sector norte. Necesita energía… y una muestra analizada.",
-            "CENTRAL: Los micrófonos de dentro siguen abiertos. Hay algo moviéndose que no es del personal.",
-            "CENTRAL: No os separéis. Os abrimos la compuerta.",
-        };
         [SerializeField] private string objective = "Encuentra la tarjeta roja de seguridad";
-        [Header("Prototipo")]
-        [SerializeField, Min(0.1f)] private float firstLineAt = 0.6f;
-        [SerializeField, Min(0.5f)] private float secondsPerLine = 4.2f;
-        [SerializeField, Min(0.5f)] private float objectiveSeconds = 2.5f;
         [SerializeField] private AudioSource audioSource;
 
-        /// <summary>Tiempos (s) de las marcas sonoras sincronizadas con Elapsed.</summary>
-        public static float[] SoundCueTimes => MatchMaps.InForest ? forestCues : labCues;
-        /// <summary>Un golpe lejos, se va la luz, el ascensor cruje, algo respira, falla el pasillo, se lanza, corte y compuerta.</summary>
-        private static readonly float[] labCues = { 2.6f, 4.75f, 9.4f, 14.5f, 19.95f, 21.05f, 22.03f, 23.9f };
-        /// <summary>Aullido lejano al callar el motor, la hoguera, una rama tras los árboles, la mirada, la carrera y la verja.</summary>
-        private static readonly float[] forestCues = { 3.95f, 4.75f, 12.9f, 22.0f, 22.7f, 23.9f };
+        /// <summary>Los sonidos sueltos de la película que toca, a la vez en todos los equipos. «!» delante: de los que se hacen por código.</summary>
+        private static (float at, string clip, float volume)[] Cues => MatchMaps.InForest ? forestCues ??= ForestCues() : labCues ??= LabCues();
+        private static (float at, string clip, float volume)[] labCues, forestCues;
+
+        private static (float, string, float)[] LabCues()
+        {
+            float Start(string shot) => IntroCamera.ShotNamed(shot).Start;
+            var cues = new List<(float at, string clip, float volume)> { (0.35f, "radio_ruido", 0.16f), (3.1f, "lejos_2", 0.45f) };
+            for (int i = 0; i < 12; i++) cues.Add((Start("superficie") + 0.25f + i * 0.49f, $"pisada_agua_{i % 4 + 1}", 0.15f + 0.012f * i)); // cruzan el patio
+            float room = Start("habitacion"), lift = Start("ascensor"), run = IntroCamera.GlimpseFrom;
+            cues.AddRange(new[]
+            {
+                (room - 0.1f, "!power", 0.5f), (IntroCamera.ShotNamed("habitacion").End - 0.34f, "interruptor_salta", 0.5f),
+                (lift + 0.25f, "!clang", 0.6f), (lift + IntroCamera.CountsSomeone, "interruptor_salta", 0.8f), (lift + IntroCamera.CountsSomeone + 0.1f, "ascensor_campana", 0.35f),
+                (Start("seguridad") + 0.1f, "radio_ruido", 0.18f), (Start("criogenia") + 1.2f, "rastreador_aviso", 0.4f),
+                (run - 0.2f, "!lamp", 0.8f), (IntroCamera.GlimpseBolt, "rastreador_rugido", 0.85f), (IntroCamera.GlimpseTo - 0.02f, "!hit", 0.9f), (IntroCamera.Shots[^1].End - 0.4f, "!door", 0.75f),
+            });
+            return Ordered(cues);
+        }
+
+        private static (float, string, float)[] ForestCues()
+        {
+            float Start(string shot) => IntroCamera.ShotNamed(shot).Start;
+            float road = Start("carretera");
+            return Ordered(new List<(float at, string clip, float volume)>
+            {
+                (0.1f, "bosque_viento", 0.45f), (0.3f, "radio_ruido", 0.16f), (Start("recuerdo") - 1.3f, "inquietud_cerca_2", 0.55f), (Start("recuerdo"), "golpe_mirada", 0.28f),
+                (Start("recuerdo_cara") + 1.3f, "interruptor_salta", 0.28f), (Start("recuerdo_cara") + 2.0f, "interruptor_salta", 0.28f), (Start("recuerdo_cara") + 2.7f, "interruptor_salta", 0.28f), // su linterna
+                (Start("recuerdo_cara") + 5.3f, "golpe_mirada", 0.45f), (Start("recuerdo_vuelta") - 0.1f, "bosque_viento", 0.40f),
+                (road + 3.95f, "lejos_3", 0.5f), (road + 0.5f, "radio_ruido", 0.16f), (Start("hoguera") - 0.05f, "bosque_hoguera_plano", 0.6f), (Start("hoguera") + 0.2f, "radio_ruido", 0.16f),
+                (Start("cabanas") + 0.3f, "bosque_rama_2", 0.75f), (IntroCamera.GlimpseStop + 0.1f, "bosque_rama_1", 1f), // pisa una rama y se queda quieta
+                (IntroCamera.GlimpseBolt, "golpe_mirada", 0.6f), (IntroCamera.Shots[^1].End - 0.4f, "!door", 0.75f),
+            });
+        }
+
+        private static (float, string, float)[] Ordered(List<(float at, string clip, float volume)> cues)
+        {
+            cues.Sort((a, b) => a.at.CompareTo(b.at));
+            return cues.ToArray();
+        }
 
         private readonly NetworkVariable<bool> playing = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<bool> skipped = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -58,28 +80,9 @@ namespace SomethingWaits.World
         /// <summary>Solo host: ha terminado o la han omitido todos.</summary>
         public event Action ServerFinished;
 
-        private string[] cachedLines;
-        private string cachedLinesSource;
-
-        public string[] Lines
-        {
-            get
-            {
-                var active = SurpriseMission.Active;
-                string radio = active != null && active.IsActiveMission ? SurpriseRules.RadioOf(active.Kind) : string.Empty;
-                if (lines == null || lines.Length == 0 || string.IsNullOrEmpty(radio)) return lines;
-                if (cachedLinesSource == radio && cachedLines != null && cachedLines.Length == lines.Length) return cachedLines;
-                cachedLines = (string[])lines.Clone();
-                cachedLines[cachedLines.Length - 1] = radio;
-                cachedLinesSource = radio;
-                return cachedLines;
-            }
-        }
-        public string Objective => objective;
-        public float FirstLineAt => firstLineAt;
-        public float SecondsPerLine => secondsPerLine;
-        public float ObjectiveAt => firstLineAt + lines.Length * secondsPerLine;
-        public float Duration => ObjectiveAt + objectiveSeconds;
+        public string Objective => MatchMaps.InForest ? "Reúne las seis muestras del 07" : objective;
+        /// <summary>Lo que dura la película del mapa: el guion y los planos están en <see cref="FilmScript"/> e <see cref="IntroCamera"/>.</summary>
+        public float Duration => IntroCamera.Shots[^1].End;
         public float Elapsed => playing.Value && NetworkManager != null ? Mathf.Max(0f, (float)(NetworkManager.ServerTime.Time - startedAt.Value)) : 0f;
         public int Players => players.Value;
         public int Votes => voters.Count;
@@ -127,49 +130,27 @@ namespace SomethingWaits.World
             float elapsed = Elapsed;
             nextCue = 0;
             // Si un jugador entra tarde en mitad de la intro, no dispara en cascada los sonidos pasados.
-            while (nextCue < SoundCueTimes.Length && SoundCueTimes[nextCue] < elapsed - 0.35f) nextCue++;
+            while (nextCue < Cues.Length && Cues[nextCue].at < elapsed - 0.35f) nextCue++;
         }
 
         private void UpdateSoundCues()
         {
             if (!playing.Value || audioSource == null) return;
             float t = Elapsed;
-            while (nextCue < SoundCueTimes.Length && t >= SoundCueTimes[nextCue])
+            while (nextCue < Cues.Length && t >= Cues[nextCue].at)
             {
-                PlayCue(nextCue);
-                nextCue++;
+                var (_, name, volume) = Cues[nextCue++];
+                var clip = name switch
+                {
+                    "!power" => ProceduralSounds.PowerDown,
+                    "!clang" => ProceduralSounds.DistantClang,
+                    "!lamp" => ProceduralSounds.LampCut,
+                    "!hit" => ProceduralSounds.MetalPanelHit,
+                    "!door" => ProceduralSounds.DoorSlide,
+                    _ => SoundFiles.Get(name),
+                };
+                if (clip != null) audioSource.PlayOneShot(clip, volume);
             }
-        }
-
-        private void PlayCue(int index)
-        {
-            if (MatchMaps.InForest) { PlayForestCue(index); return; }
-            var (clip, vol) = index switch
-            {
-                0 => (SoundFiles.Get("lejos_2"), 0.5f),
-                1 => (ProceduralSounds.PowerDown, 0.6f),
-                2 => (ProceduralSounds.DistantClang, 0.65f),
-                3 => (SoundFiles.Get("rastreador_aviso"), 0.4f),
-                4 => (ProceduralSounds.LampCut, 0.8f),
-                5 => (SoundFiles.Get("rastreador_rugido"), 0.85f),
-                6 => (ProceduralSounds.MetalPanelHit, 0.9f),
-                _ => (ProceduralSounds.DoorSlide, 0.75f),
-            };
-            if (clip != null) audioSource.PlayOneShot(clip, vol);
-        }
-
-        private void PlayForestCue(int index)
-        {
-            var (clip, vol) = index switch
-            {
-                0 => (SoundFiles.Get("lejos_3"), 0.5f),
-                1 => (SoundFiles.Get("bosque_hoguera_plano"), 0.6f),
-                2 => (SoundFiles.Get("bosque_rama_2"), 0.75f),
-                3 => (SoundFiles.Get("bosque_rama_1"), 1f), // pisa una rama y se queda quieta
-                4 => (SoundFiles.Get("golpe_mirada"), 0.6f),
-                _ => (ProceduralSounds.DoorSlide, 0.75f),
-            };
-            if (clip != null) audioSource.PlayOneShot(clip, vol);
         }
 
         public void ServerPlay()

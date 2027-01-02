@@ -455,7 +455,7 @@ namespace SomethingWaits.DebugTools.Editor
         {
             var chest = RewardBox("Arcon_Torre", TowerAt + V(0.50f, TowerDeck, CabinRear - 0.60f), 180f);
             errandRewards.Add((chest, new[] { dartGunItem, syringeItem, batteryItem }, "Bosque_Columnas", "Hoja arrancada del cuaderno",
-                "Tres columnas, a la misma altura, sin viento. Las marqué en la mesa: las tres líneas se cruzan en un valle que no está en ningún mapa.\n\nLlamé por radio para dar el aviso. Contestó una voz de mujer, muy joven, y me pidió que no mandara a nadie. Luego me dio las gracias por mi nombre.\n\nSi las habéis encendido vosotros, ya sabe que estáis aquí."));
+                "Tres columnas, a la misma altura, sin viento. Las marqué en la mesa: las tres líneas se cruzan en un valle que no está en ningún mapa.\n\nLlamé por radio para dar el aviso. Contestó una voz de mujer, muy joven, y me pidió que no mandara a nadie. Luego me dio las gracias por mi nombre.\n\nSi las encendieron ustedes, ya sabe que están aquí."));
             var points = SignalFires.Select((s, i) => BuildSignalFire(s.name, V(s.x, GroundHeight(s.x, s.z), s.z), i)).Append(BuildFireFinder(SignalFires.Length)).ToArray();
             Errand("Encargo_4_Columnas", "Las tres columnas", "Marcadas las tres columnas: el arcón de la torre ya se puede abrir", points, chest, null, BuildTowerLamp());
         }

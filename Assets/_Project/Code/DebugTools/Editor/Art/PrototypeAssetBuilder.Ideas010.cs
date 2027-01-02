@@ -260,7 +260,7 @@ namespace SomethingWaits.DebugTools.Editor
             var allZones = forest ? ForestZones().Select(z => z.Name).Append(OutdoorZone).ToArray() : new[]
             {
                 "Seguridad", "Pasillo", "Laboratorio", "Almacen", "Generador", "Taller", "Vestuarios", "Dormitorios",
-                "Bombas", "Archivo", "Muelle", "Bioterio", "Sotano", "Despacho", "Invernadero", "Criogenia",
+                "Bombas", "Archivo", "Muelle", "Bioterio", "Sotano", "Despacho", "Invernadero", "Criogenia", "Contencion",
                 "Recepcion", "Quirofano", "Deposito", "Nido", "Observacion", "Subestacion", "Muestras",
                 "Entreplanta", "Direccion", "OficinaMuelle", "CasetaEntreplanta",
                 "PasilloOeste", "Celdas", "Terapia", "ArchivoMedico", HoundCellZone,
@@ -291,6 +291,8 @@ namespace SomethingWaits.DebugTools.Editor
                 Edge("Main_Deposito_Nido", "Deposito", "Nido", main: true),
                 Edge("Main_Lab_Despacho", "Laboratorio", "Despacho", MissionAccessFlags.Crowbar, main: true),
                 Edge("Main_Archivo_Invernadero", "Archivo", "Invernadero", MissionAccessFlags.Screwdriver, main: true),
+                Edge("Main_Pasillo_Contencion", "Pasillo", "Contencion", main: true), // se abren sin luz (usuario, 2027-01-01)
+                Edge("Main_Contencion_Criogenia", "Contencion", "Criogenia", main: true),
                 Edge("Main_Despacho_Criogenia", "Despacho", "Criogenia", MissionAccessFlags.RedKeycard, main: true),
                 Edge("Main_Deposito_Observacion", "Deposito", "Observacion", MissionAccessFlags.RedKeycard, main: true),
                 Edge("Main_Observacion_Subestacion", "Observacion", "Subestacion", MissionAccessFlags.RedKeycard, main: true),

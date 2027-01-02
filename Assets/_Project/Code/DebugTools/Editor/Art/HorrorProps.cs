@@ -27,6 +27,9 @@ namespace SomethingWaits.DebugTools.Editor
         }
         private static Vector3 V(float x, float y, float z) => new(x, y, z);
 
+        /// <summary>Un cuerpo que no se dibuja aquí (los de Blender): ahí no cae ningún objeto.</summary>
+        public static void Reserve(Matrix4x4 matrix, Vector3 localCenter, Vector2 halfSize, string kind) => RecordBody(matrix, localCenter, halfSize, kind);
+
         // ---------------- Manchas ----------------
 
         /// <summary>Mancha en el suelo. yaw gira el dibujo.</summary>

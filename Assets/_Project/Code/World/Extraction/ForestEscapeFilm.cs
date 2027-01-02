@@ -5,16 +5,18 @@ namespace SomethingWaits.World
 {
     /// <summary>
     /// El final del bosque (usuario, 2026-12-26: «que no sea escapar en un ascensor»): la camioneta no arranca, la criatura sale por la verja,
-    /// el motor prende en el último instante y la persigue por la carretera hasta quedarse atrás; después, calma, y el bosque que abre los ojos.
+    /// el motor prende en el último instante y la persigue por la carretera hasta quedarse atrás. Después (usuario, 2027-01-01: «un buen final»), el
+    /// mismo cartel dos veces, un cruce que no existe y, en mitad de la carretera, la mesa puesta para los que van dentro; y el bosque abre los ojos.
     /// Lo dirige <see cref="EscapeCamera"/>. Todo sale del instante (nada acumulado), así que todos los equipos ven lo mismo.
     /// Metros del decorado: la carretera va hacia +Z, la camioneta espera en el origen y la verja queda detrás. Los tramos de bosque se
     /// recolocan por delante según avanza: con seis basta para no acabarse nunca.
     /// </summary>
-    public sealed class ForestEscapeFilm : MonoBehaviour
+    public sealed partial class ForestEscapeFilm : MonoBehaviour
     {
-        public const float GateAt = 4.6f, BarrierAt = 8.3f, SideAt = 11.4f, BedAt = 14.2f, LeftBehindAt = 18.3f, CalmAt = 22.0f, EyesAt = 27.4f;
+        public const float GateAt = 4.6f, BarrierAt = 8.3f, SideAt = 11.4f, BedAt = 14.2f, LeftBehindAt = 18.3f, CalmAt = 22.0f, SignAt = 27.6f, CabAt = 33.0f, TableAt = 38.2f, PlatesAt = 41.9f, EyesAt = 47.2f,
+            EndAt = 57.0f, Length = EndAt + 4.2f;
         /// <summary>Cambios de plano: un instante de negro en cada uno.</summary>
-        public static readonly float[] Cuts = { GateAt, BarrierAt, SideAt, BedAt, LeftBehindAt, CalmAt, EyesAt };
+        public static readonly float[] Cuts = { GateAt, BarrierAt, SideAt, BedAt, LeftBehindAt, CalmAt, SignAt, CabAt, TableAt, PlatesAt, EyesAt };
 
         private const float CreatureFrom = 5.5f, CreatureAtTail = 8.75f, Go = 8.95f, GivesUp = 17.9f, Cruise = 8.6f, Pull = 1.3f;
         private const float Tail = -2.46f, WheelRadius = 0.372f;
@@ -85,7 +87,9 @@ namespace SomethingWaits.World
         private static readonly (float at, string clip, float volume)[] Cues =
         {
             (0.4f, "camioneta_intento", 0.75f), (3.2f, "camioneta_intento", 0.8f), (5.7f, "!charge", 0.75f), (8.8f, "camioneta_golpe", 0.95f),
-            (9.0f, "camioneta_derrape", 0.45f), (15.35f, "camioneta_golpe", 1f), (15.5f, "camioneta_derrape", 0.25f), (16.85f, "camioneta_golpe", 0.95f), (19.9f, "!lost", 0.55f), (30.2f, "bosque_rama_1", 0.5f), (31.4f, "bosque_rama_3", 0.6f),
+            (9.0f, "camioneta_derrape", 0.45f), (15.35f, "camioneta_golpe", 1f), (15.5f, "camioneta_derrape", 0.25f), (16.85f, "camioneta_golpe", 0.95f), (19.9f, "!lost", 0.55f),
+            (CalmAt + 2.7f, "radio_ruido", 0.18f), (CabAt + 2.8f, "radio_ruido", 0.18f), (BrakeAt, "camioneta_derrape", 0.3f), (PlatesAt + 0.1f, "golpe_mirada", 0.3f),
+            (DiesAt, "interruptor_salta", 0.4f), (EyesAt + 4.9f, "bosque_rama_1", 0.5f), (EyesAt + 6.3f, "bosque_rama_3", 0.6f), (EyesAt + 7.9f, "bosque_rama_2", 0.7f),
         };
 
         public void Prepare(byte index, Camera cam)
@@ -102,6 +106,7 @@ namespace SomethingWaits.World
             }
             foreach (var c in creatures) if (c != null) c.gameObject.SetActive(false);
             foreach (var e in eyes) if (e != null) e.gameObject.SetActive(false);
+            Dress();
             if (cam != null) cam.clearFlags = CameraClearFlags.Skybox;
             if (mapFog < 0f) mapFog = RenderSettings.fogDensity;
         }
@@ -112,6 +117,7 @@ namespace SomethingWaits.World
             mapFog = -1f;
             foreach (var c in creatures) if (c != null) c.gameObject.SetActive(false);
             if (engine != null && engine.isPlaying) engine.Stop();
+            Undress();
         }
 
         /// <summary>La pista del motor (make_truck_sounds.py) está hecha a la medida de la película: arranca aquí y acaba en <see cref="CalmAt"/>.</summary>
@@ -131,12 +137,12 @@ namespace SomethingWaits.World
                 shots.PlayOneShot(SoundFiles.Get(cue.clip == "!charge" ? voice.charge : cue.clip == "!lost" ? voice.lost : cue.clip), cue.volume);
             }
             if (engine == null) return;
-            bool calm = t >= CalmAt;
+            bool calm = t >= CalmAt, stopped = t >= BrakeAt + 1.4f;
             // En la batea se oye con el escape al lado; con la criatura, alejándose; en calma, desde fuera; al final se pierde en el bosque.
             engine.volume = t < EngineFrom ? 0f : t < BedAt ? 0.80f : t < LeftBehindAt ? 0.90f : !calm ? Mathf.Lerp(0.72f, 0.2f, Mathf.InverseLerp(LeftBehindAt, CalmAt, t))
-                : t < EyesAt ? 0.6f : Mathf.Lerp(0.5f, 0f, Mathf.InverseLerp(EyesAt, 32.5f, t));
+                : t < SignAt || t >= CabAt && t < TableAt ? 0.6f : t < DiesAt ? 0.45f : Mathf.Lerp(0.4f, 0f, Mathf.InverseLerp(DiesAt, DiesAt + 0.5f, t));
             if (engine.volume <= 0f) return;
-            var clip = SoundFiles.Get(calm ? "camioneta_marcha" : "camioneta_huida");
+            var clip = SoundFiles.Get(stopped ? "camioneta_ralenti" : calm ? "camioneta_marcha" : "camioneta_huida");
             if (clip == null) return;
             bool start = engine.clip != clip || !engine.isPlaying;
             if (start)
@@ -157,13 +163,13 @@ namespace SomethingWaits.World
         /// <summary>Metros recorridos por la camioneta.</summary>
         public static float TruckZ(float t)
         {
-            float u = t - Go;
-            return u <= 0f ? 0f : Cruise * (u - Pull * (1f - Mathf.Exp(-u / Pull)));
+            float u = Mathf.Min(t, BrakeAt) - Go, braking = Mathf.Max(0f, t - BrakeAt);
+            return u <= 0f ? 0f : Cruise * (u - Pull * (1f - Mathf.Exp(-u / Pull)) + Stops * (1f - Mathf.Exp(-braking / Stops)));
         }
 
         private static float TruckX(float t)
         {
-            float x = 0.16f * Mathf.Sin((t - Go) * 0.9f) * Mathf.InverseLerp(Go + 0.5f, Go + 3f, t);
+            float x = 0.16f * Mathf.Sin((Mathf.Min(t, BrakeAt + 1.2f) - Go) * 0.9f) * Mathf.InverseLerp(Go + 0.5f, Go + 3f, t);
             for (int i = 1; i < Bangs.Length; i++) // cada golpe la saca de la línea
                 if (t > Bangs[i]) x += (i % 2 == 0 ? -1f : 1f) * 0.34f * Mathf.Sin((t - Bangs[i]) * 4.4f) * Mathf.Exp(-(t - Bangs[i]) * 1.7f);
             return x;
@@ -202,7 +208,7 @@ namespace SomethingWaits.World
         {
             float motion = AccessibilityPreferences.MotionScale, jolt = 0f;
             foreach (float b in Bangs) if (t >= b) jolt = Mathf.Max(jolt, Mathf.Exp(-(t - b) * 5.5f));
-            float running = Mathf.InverseLerp(8.4f, 8.7f, t), going = Mathf.InverseLerp(Go, Go + 1.5f, t);
+            float running = Mathf.InverseLerp(8.4f, 8.7f, t), going = Mathf.InverseLerp(Go, Go + 1.5f, t) * Mathf.InverseLerp(BrakeAt + 2.2f, BrakeAt + 0.4f, t);
 
             // ---- Camioneta: el motor la sacude, el suelo la mueve y los golpes la hunden de atrás ----
             float crank = 0f;
@@ -211,6 +217,7 @@ namespace SomethingWaits.World
             float bumps = (Mathf.PerlinNoise(t * 3.1f, 0.4f) - 0.5f) * going, sway = (Mathf.PerlinNoise(0.7f, t * 2.2f) - 0.5f) * going;
             float launch = t > Go ? 2.0f * Mathf.Exp(-(t - Go) * 1.4f) * Mathf.InverseLerp(Go, Go + 0.25f, t) : 0f;
             truck.localPosition = new Vector3(x, (bumps * 0.05f + (running * 0.002f * Mathf.Sin(t * 90f))) * motion, z);
+            launch -= 2.4f * Mathf.InverseLerp(BrakeAt, BrakeAt + 0.3f, t) * Mathf.Exp(-Mathf.Max(0f, t - BrakeAt - 0.3f) * 1.1f); // el morro se hunde al frenar
             truck.localRotation = Quaternion.Euler((bumps * 1.6f - launch - jolt * 2.6f) * motion, yaw, (sway * 2.6f + crank * 0.5f + jolt * 1.5f * Mathf.Sin(t * 22f)) * motion);
             var roll = Quaternion.Euler(z / WheelRadius * Mathf.Rad2Deg + (t > Go && t < Go + 0.8f ? (t - Go) * 900f : 0f), 0f, 0f);
             // La carrocería cabecea sobre la suspensión; las ruedas no se despegan del suelo.
@@ -243,6 +250,7 @@ namespace SomethingWaits.World
             }
             if (start != null && start.activeSelf != (t < LeftBehindAt)) start.SetActive(t < LeftBehindAt);
             PoseEyes(t, pos);
+            Props(t, pos);
 
             // ---- Cámara ----
             pos = transform.TransformPoint(pos);
@@ -260,9 +268,10 @@ namespace SomethingWaits.World
             float k = running;
             foreach (var (from, to) in Tries)
                 if (t > from && t < to) k = Mathf.Max(k, (AccessibilityPreferences.ReduceFlicker ? 0.35f : 0.25f + 0.3f * Mathf.PerlinNoise(t * 13f, 2f)) * Mathf.InverseLerp(to, to - 0.4f, t));
+            k *= Alive(t);
             for (int i = 0; i < headlights.Length; i++) headlights[i].intensity = headFull[i] * k;
-            tailLight.intensity = tailFull * (t < Go ? 1f : 0.8f + 0.5f * jolt);
-            cabLight.intensity = cabFull * (0.6f + 0.4f * k);
+            tailLight.intensity = tailFull * (t < Go ? 1f : 0.8f + 0.5f * jolt) * (t >= DiesAt - 0.9f ? Alive(t) : 1f);
+            cabLight.intensity = cabFull * (0.6f + 0.4f * k) * (t >= SignAt && t < CabAt ? 0.14f : t < DiesAt ? 1f : 0.10f);
             if (headlightLenses == null) return;
             lens ??= new MaterialPropertyBlock();
             var c = new Color(3.4f, 2.9f, 2.0f) * (0.04f + k);
@@ -297,11 +306,13 @@ namespace SomethingWaits.World
             int seat = System.Array.IndexOf(seats, a.Slot);
             bool bed = (bedMask & 1 << seat) != 0;
             float fear = t < CreatureFrom + 0.4f ? 0f : t < GivesUp ? 0.25f : 0f, flinch = Mathf.Clamp01(jolt * 0.9f + (bed ? fear : fear * 0.4f));
+            if (!bed && Mathf.Abs(a.Slot.localPosition.x) < 0.2f) crowded = true;
+            a.Alive(t, t < CalmAt ? 0.9f : t < TableAt ? 0.35f : 0.8f);
             if (bed)
             {
                 // Agachados en la batea, agarrados al borde, mirando atrás hasta que ya no hay nada que mirar.
                 float side = truck.InverseTransformPoint(a.Slot.position).x >= 0f ? 1f : -1f, calm = Mathf.InverseLerp(CalmAt - 0.5f, CalmAt + 1.5f, t);
-                float glance = Mathf.Sin(t * 0.7f + a.Order * 2f) * Mathf.Lerp(12f, 30f, calm);
+                float glance = Mathf.Lerp(Mathf.Sin(t * 0.7f + a.Order * 2f) * Mathf.Lerp(12f, 30f, calm), 0f, Mathf.InverseLerp(BrakeAt, BrakeAt + 1f, t));
                 a.Seat(t, new Vector3(0f, Mathf.Lerp(0.40f, 0.24f, calm), -0.06f), new Vector3(-0.17f, 0.10f, 0.22f), new Vector3(0.17f, 0.10f, 0.10f), Mathf.Lerp(16f, 24f, calm), glance, flinch);
                 Vector3 rail = truck.TransformPoint(new Vector3(side * 0.825f, 1.112f, truck.InverseTransformPoint(a.Slot.position).z - 0.12f));
                 a.Grip(a.Root.InverseTransformPoint(rail).x < 0f ? 0 : 1, rail, truck.TransformDirection(new Vector3(side, -0.12f, 0.25f)), -truck.up, 0.8f, 1f);
@@ -310,6 +321,7 @@ namespace SomethingWaits.World
             bool drives = seat == 0;
             float back = t > CreatureFrom + 0.5f && t < GivesUp ? Mathf.Max(0f, Mathf.Sin(t * (drives ? 1.1f : 1.7f) + a.Order)) : 0f; // de reojo, por la luna de atrás
             float turn = drives ? back * 34f : Mathf.Lerp(8f * Mathf.Sin(t * 0.6f), 82f, back) * (seat == 2 ? -1f : 1f);
+            turn += SignGlance(t) * (drives ? 30f : 46f);
             a.Sit(t, new Vector3(0f, 0.93f, drives ? -0.15f : -0.24f), new Vector3(-0.15f, 0.57f, 0.50f), new Vector3(0.14f, 0.57f, 0.54f), CabRoof - 0.025f, turn, flinch * 0.6f);
             if (!drives) return;
             float steer = Steer(t) * Mathf.Deg2Rad, key = 0f;
@@ -323,20 +335,6 @@ namespace SomethingWaits.World
                 Vector3 rim = WheelAt + out_ * WheelRim, fingers = along * 0.42f + across * 0.91f;
                 a.Grip(s, truck.TransformPoint(Vector3.Lerp(rim, new Vector3(-0.22f, 1.05f, 0.60f), turned)), truck.TransformDirection(Vector3.Lerp(fingers, new Vector3(-0.25f, 0.05f, 1f), turned)),
                     truck.TransformDirection(Vector3.Lerp(palm, new Vector3(-0.8f, -0.5f, 0f), turned)), Mathf.Lerp(0.92f, 0.6f, turned), 1f);
-            }
-        }
-
-        private void PoseEyes(float t, Vector3 camera)
-        {
-            for (int i = 0; i < eyes.Length; i++)
-            {
-                float opens = EyesAt + 2.1f + i * 0.24f, open = Mathf.Clamp01((t - opens) * 5f), blink = Mathf.Repeat(t * 0.37f + i * 0.31f, 1f) > 0.965f ? 0.1f : 1f;
-                bool show = t >= opens;
-                if (eyes[i].gameObject.activeSelf != show) eyes[i].gameObject.SetActive(show);
-                if (!show) continue;
-                Vector3 home = eyes[i].localPosition;
-                eyes[i].localScale = new Vector3(1f, open * blink, 1f);
-                eyes[i].localRotation = Quaternion.LookRotation(new Vector3(home.x, home.y, home.z) - camera);
             }
         }
 
@@ -397,22 +395,15 @@ namespace SomethingWaits.World
                 look = new Vector3(0.45f, 1.25f, stop + 1.5f);
                 (fov, fog, shake) = (46f, 0.026f, 0.12f);
             }
-            else if (t < EyesAt)
+            else if (t < SignAt)
             {
                 // 7. Calma: las caras tras el parabrisas y los de la batea, con la carretera corriendo por debajo.
-                float u = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(CalmAt, EyesAt, t));
+                float u = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(CalmAt, SignAt, t));
                 pos = Rolling(t, Vector3.Lerp(new Vector3(-1.95f, 1.72f, 4.5f), new Vector3(-1.05f, 1.66f, 3.7f), u));
                 look = Rolling(t, new Vector3(-0.05f, 1.36f, -0.5f));
                 (fov, fog, shake) = (38f, 0.030f, 0.16f);
             }
-            else
-            {
-                // 8. Sola en la carretera, haciéndose pequeña. El bosque abre los ojos, uno tras otro, hacia ella.
-                float u = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(EyesAt, 34f, t)), z = TruckZ(EyesAt);
-                pos = new Vector3(0.5f, Mathf.Lerp(1.5f, 5.6f, u), z - 5.5f);
-                look = new Vector3(0f, Mathf.Lerp(1.1f, 1.6f, u), z + 16f);
-                (fov, fog) = (Mathf.Lerp(50f, 44f, u), 0.021f);
-            }
+            else Epilogue(t, out pos, out look, out fov, out fog, out shake);
         }
 
         /// <summary>Solo para montar el decorado: dónde está la cámara del último plano, para poner los ojos a su alrededor.</summary>

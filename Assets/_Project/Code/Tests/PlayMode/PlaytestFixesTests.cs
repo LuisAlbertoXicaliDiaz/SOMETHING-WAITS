@@ -499,7 +499,15 @@ namespace SomethingWaits.Tests.PlayMode
             NavMesh.SamplePosition(lockedSide, out var lockedNav, 2f, NavMesh.AllAreas);
             bool canCrossLocked = NavMesh.CalculatePath(agent.transform.position, lockedNav.position, NavMesh.AllAreas, crossPath) &&
                                   crossPath.status == NavMeshPathStatus.PathComplete;
-            Assert.IsFalse(canCrossLocked, "La criatura no debe tener ruta completa a través de una puerta con tarjeta cerrada");
+            // A Criogenia ya se llega rodeando por Contención (usuario, 2027-01-01): lo que no puede es cruzar esa puerta.
+            if (canCrossLocked)
+                for (int i = 1; i < crossPath.corners.Length; i++)
+                {
+                    Vector3 a = lockedDoor.transform.InverseTransformPoint(crossPath.corners[i - 1]), b = lockedDoor.transform.InverseTransformPoint(crossPath.corners[i]);
+                    if (Mathf.Sign(a.z) == Mathf.Sign(b.z)) continue;
+                    float x = Mathf.Lerp(a.x, b.x, a.z / (a.z - b.z));
+                    Assert.IsFalse(x > -0.2f && x < lockedDoor.DoorSize.x + 0.2f, "La ruta de la criatura no cruza una puerta con tarjeta cerrada");
+                }
 
             // Si el agente queda solapado junto al umbral bloqueado por el lado abierto, se retira a su lado accesible sin abrir ni cruzar.
             Vector3 nearThresholdOpen = lockedDoor.DoorwayCenter - lockedDoor.transform.forward * 0.25f;
@@ -532,8 +540,8 @@ namespace SomethingWaits.Tests.PlayMode
             Assert.IsTrue(normalDoor.IsOpen);
         }
 
-        // Criogenia, tras Puerta_C-K con tarjeta roja, y un sitio abierto del pasillo.
-        private static readonly Vector3 LockedRoom = new(-15.5f, 0f, 15.0f), OpenCorridor = new(0f, 0f, -8f);
+        // Extracción, cerrada hasta que vuelve la luz, y un sitio abierto del pasillo. Criogenia ya no sirve: se entra por Contención (usuario, 2027-01-01).
+        private static readonly Vector3 LockedRoom = new(11f, 0f, 20f), OpenCorridor = new(0f, 0f, -8f);
 
         [UnityTest]
         public IEnumerator WithoutASafePointThereIsNoSpawnPosition()

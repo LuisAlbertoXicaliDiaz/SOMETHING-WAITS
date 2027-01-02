@@ -24,11 +24,11 @@ namespace SomethingWaits.World
             if (!IsSpawned || !IsServer || service == null) return;
 
             Vector3 feet = transform.position;
-            bool wet = ScentBreaker.Covers(feet);
+            bool steam = SteamCloudRegistry.Covers(feet), wet = steam || ScentBreaker.Covers(feet);
             if (wet)
             {
                 washedUntil = Time.time + service.Settings.WashedSeconds;
-                if (!inWater) WashedRpc(RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
+                if (!inWater) WashedRpc(steam, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
             }
             inWater = wet;
 
@@ -42,6 +42,6 @@ namespace SomethingWaits.World
         }
 
         [Rpc(SendTo.SpecifiedInParams)]
-        private void WashedRpc(RpcParams rpcParams) => PlayerFeedback.ShowLocal("El agua borra tu rastro");
+        private void WashedRpc(bool steam, RpcParams rpcParams) => PlayerFeedback.ShowLocal(steam ? "El vapor borra tu rastro" : "El agua borra tu rastro");
     }
 }

@@ -83,6 +83,14 @@ namespace SomethingWaits.World
             return sqrDist <= cloud.Radius * cloud.Radius;
         }
 
+        /// <summary>Un cuerpo de pie en <paramref name="feet"/> toca la nube (en horizontal, y en su misma planta).</summary>
+        public static bool Inside(Vector3 feet, in SteamCloudVolume cloud, float share)
+        {
+            Vector3 d = feet - cloud.Center;
+            float r = cloud.Radius * share;
+            return d.y > -2.2f && d.y < 1.2f && d.x * d.x + d.z * d.z <= r * r;
+        }
+
         public static bool BlocksAny(Vector3 from, Vector3 to, IReadOnlyList<SteamCloudVolume> clouds)
         {
             if (clouds == null) return false;

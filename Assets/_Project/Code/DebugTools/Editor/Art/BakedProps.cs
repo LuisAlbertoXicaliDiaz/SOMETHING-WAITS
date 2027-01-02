@@ -88,7 +88,7 @@ namespace SomethingWaits.DebugTools.Editor
             return m;
         }
 
-        private static Texture2D Map(string path, bool srgb, bool normal = false)
+        internal static Texture2D Map(string path, bool srgb, bool normal = false)
         {
             var i = AssetImporter.GetAtPath(path) as TextureImporter;
             if (i == null)

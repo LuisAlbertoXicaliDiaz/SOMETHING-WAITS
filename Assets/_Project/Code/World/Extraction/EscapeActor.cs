@@ -5,9 +5,10 @@ namespace SomethingWaits.World
 {
     /// <summary>
     /// Copia de un personaje para la cinemática final. Toda su postura sale del instante y de lo que ha andado
-    /// (nada acumulado), así todos los equipos ven lo mismo. Los pies se apoyan: no patina.
+    /// (nada acumulado), así todos los equipos ven lo mismo. Los pies se apoyan: no patina. Los movimientos de Blender, en EscapeActor.Motion.cs;
+    /// aquí, el montaje y las posturas calculadas de la camioneta.
     /// </summary>
-    public sealed class EscapeActor
+    public sealed partial class EscapeActor
     {
         private const float FootHeight = 0.10f, Stride = 1.12f;
         private readonly Transform hips, spine, chest, neck, head;
@@ -40,6 +41,7 @@ namespace SomethingWaits.World
                 leg[s * 3] = Find(side + "UpperLeg"); leg[s * 3 + 1] = Find(side + "LowerLeg"); leg[s * 3 + 2] = Find(side + "Foot");
             }
             all = new[] { hips, spine, chest, neck, head, arm[0], arm[1], arm[2], arm[3], arm[4], arm[5], leg[0], leg[1], leg[2], leg[3], leg[4], leg[5] };
+            FindBody();
             Neutral();
             if (hips == null || leg[2] == null || leg[5] == null) return;
             // La figura se copia tal como estaba al escapar (agachada, a media zancada…): se pone de pie sobre sus piernas.
@@ -50,7 +52,8 @@ namespace SomethingWaits.World
             for (int s = 0; s < 2; s++) footRest[s] = Root.InverseTransformPoint(leg[s * 3 + 2].position);
         }
 
-        public static EscapeActor Create(Transform player, Transform slot, int order)
+        /// <param name="look">Nombre en PlayerLook para que lo interprete otro personaje (Andrés, aunque nadie lo lleve); null, el que lleva.</param>
+        public static EscapeActor Create(Transform player, Transform slot, int order, string look = null)
         {
             var model = player.Find("Character");
             if (model == null || slot == null) return null;
@@ -58,6 +61,9 @@ namespace SomethingWaits.World
             copy.name = "Figura_" + order;
             copy.transform.localPosition = Vector3.zero;
             copy.transform.localRotation = Quaternion.identity;
+            if (look != null)
+                foreach (Transform t in copy.transform)
+                    if (t.name.StartsWith("Look_")) t.gameObject.SetActive(t.name == "Look_" + look);
             var hands = new System.Collections.Generic.List<IEscapeHands>();
             foreach (var h in copy.GetComponentsInChildren<IEscapeHands>()) if (h.Follower != null) hands.Add(h.Follower);
             foreach (var b in copy.GetComponentsInChildren<MonoBehaviour>(true)) Object.Destroy(b);

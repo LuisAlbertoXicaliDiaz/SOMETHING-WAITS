@@ -17,7 +17,7 @@ namespace SomethingWaits.Tests.PlayMode
             yield return WaitGrounded();
             var seq = EscapeSequence.Instance;
             var view = seq.GetComponent<EscapeCamera>();
-            Assert.LessOrEqual(seq.Duration, 38f, "Duración máxima 38 s");
+            Assert.LessOrEqual(seq.Duration, 95f, "Minuto y medio, y se puede omitir");
             Assert.IsFalse(view.Set.activeSelf, "El decorado no está en la partida");
             seq.ServerPlay(new[] { LocalClientId });
             yield return Frames(2);
@@ -45,7 +45,7 @@ namespace SomethingWaits.Tests.PlayMode
 
             // Comprueba que cada una de las 6 criaturas queda seleccionada y replicada en EscapeSequence + EscapeCamera,
             // y que omitir en distintos instantes deja todo completamente recogido.
-            float[] skipMoments = { 1.2f, 6.7f, 12.0f, 16.0f, 19.6f, 30.2f };
+            float[] skipMoments = { 1.2f, 6.7f, 16.0f, 23.0f, 28.0f, 47.0f, 54.0f, 74.0f, 86.0f };
             for (byte i = 0; i < MatchSetup.CountIn(MatchMap.Laboratorio); i++)
             {
                 seq.ServerResetForTests();
@@ -96,7 +96,7 @@ namespace SomethingWaits.Tests.PlayMode
                     Assert.IsNotNull(cam);
 
                     string id = MatchSetup.Creatures[c].Id;
-                    foreach (var (name, at) in new[] { ("run", 5.6f), ("lunge", 6.9f), ("slam", 7.4f), ("pit", 18.5f), ("climb", 19.9f), ("visit", 30.3f) })
+                    foreach (var (name, at) in new[] { ("run", 5.6f), ("lunge", 6.9f), ("slam", 7.4f), ("pit", 18.5f), ("climb", 19.9f), ("visit", 74.0f) })
                         yield return TakeShot(cam, rt, at, $"BuildLogs/Captures/p3_{c}_{id}_{name}.png");
                     seq.ServerToggleVote(LocalClientId);
                     yield return Frames(2);
@@ -114,7 +114,7 @@ namespace SomethingWaits.Tests.PlayMode
                     Assert.IsNotNull(cam);
                     Assert.AreEqual(count, view.Statues, $"Debe haber {count} personajes");
 
-                    foreach (float at in new[] { 1.2f, 2.4f, 3.6f, 12.4f, 13.7f, 25.6f, 28.4f })
+                    foreach (float at in new[] { 1.2f, 2.4f, 3.6f, 12.4f, 13.7f, 23.0f, 38.5f, 48.2f, 59.0f, 66.0f, 74.0f })
                     {
                         yield return TakeShot(cam, rt, at, $"BuildLogs/Captures/p3_p{count}_{at:00.0}.png");
                         AssertApart(view, 0.36f);

@@ -59,7 +59,7 @@ namespace SomethingWaits.DebugTools.Editor
             var t1ToolRoles = MissionItemRole.BlackKeycard | MissionItemRole.Battery; // la credencial, solo en la celda de Dogdi
             var finalRoles = MissionItemRole.Fuse | MissionItemRole.Battery;
 
-            // Contención y extracción no: sin energía no se puede entrar.
+            // Extracción no: sin energía no se puede entrar. Contención y Criogenia, sí (usuario, 2027-01-01).
             return new[]
             {
                 // Planta baja - Tier 0
@@ -80,8 +80,8 @@ namespace SomethingWaits.DebugTools.Editor
                 // Planta baja - Tier 1 (cerraduras por tarjeta roja / herramientas)
                 new ScatterZone("Despacho", -19.8f, -13.2f, 5.2f, 11.8f, locked: true, requiredAccess: MissionAccessFlags.Crowbar, allowedRoles: t1ToolRoles),
                 new ScatterZone("Invernadero", 16.2f, 29.8f, 10.2f, 23.8f, locked: true, requiredAccess: MissionAccessFlags.Screwdriver, allowedRoles: t1ToolRoles),
-                new ScatterZone("Criogenia", -19.8f, -12.2f, 12.2f, 25.8f, locked: true, requiredAccess: MissionAccessFlags.RedKeycard | MissionAccessFlags.Crowbar, // se entra por el Despacho
-                    allowedRoles: t1SecurityRoles),
+                new ScatterZone("Contencion", -11.6f, 5.6f, 14.3f, 25.6f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
+                new ScatterZone("Criogenia", -19.8f, -12.2f, 12.2f, 25.8f, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
 
                 // Planta alta - Tier 0
                 new ScatterZone("Recepcion", 12.2f, 19.8f, -23.8f, -14.2f, Upper, requiredAccess: MissionAccessFlags.None, allowedRoles: t0Roles),
@@ -201,6 +201,9 @@ namespace SomethingWaits.DebugTools.Editor
         {
             const int mask = 1 << ProbeLayer;
             at = default;
+            // Tras los barrotes de una celda cerrada se ve, pero no se llega.
+            foreach (var cell in HorrorProps.ReservedBodies)
+                if (cell.Kind == "CeldaCerrada" && cell.Overlaps(new Vector3(x, floor, z), Vector2.one * 0.05f, 0f)) return false;
             if (!Physics.Raycast(new Vector3(x, floor + 1.7f, z), Vector3.down, out var hit, 1.9f, mask)) return false;
             float height = hit.point.y - floor;
             bool onFloor = Mathf.Abs(height) < 0.012f;

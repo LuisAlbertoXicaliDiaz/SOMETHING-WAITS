@@ -22,6 +22,8 @@ namespace SomethingWaits.Players
         private readonly Dictionary<string, MotionClip> clips = new Dictionary<string, MotionClip>();
         public IEnumerable<MotionClip> Clips => clips.Values;
 
+        /// <summary>El movimiento, o null si este personaje no lo tiene.</summary>
+        public MotionClip Find(string name) => clips.TryGetValue(name, out var c) ? c : null;
         public MotionClip this[string name] => clips.TryGetValue(name, out var c) ? c : throw new KeyNotFoundException("Falta el movimiento " + name);
 
         /// <summary>Lee el archivo una vez y lo comparte entre todos los que llevan ese personaje.</summary>

@@ -12,7 +12,6 @@ namespace SomethingWaits.World
     [RequireComponent(typeof(NetworkObject))]
     public sealed class EscapeSequence : NetworkBehaviour
     {
-        [SerializeField, Min(5f)] private float duration = 34f;
         [SerializeField, Min(0.1f)] private float fadeOutSeconds = 1.6f;
 
         private readonly NetworkVariable<bool> playing = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -43,7 +42,8 @@ namespace SomethingWaits.World
         /// <summary>Solo host: ha terminado o la han omitido todos.</summary>
         public event Action ServerFinished;
 
-        public float Duration => duration;
+        /// <summary>Lo que dura la película de cada mapa; el guion y los planos están en World/Film y en sus cámaras.</summary>
+        public float Duration => MatchMaps.InForest ? ForestEscapeFilm.Length : EscapeCamera.Length;
         public float FadeOutSeconds => fadeOutSeconds;
         public float Elapsed => playing.Value && NetworkManager != null ? Mathf.Max(0f, (float)(NetworkManager.ServerTime.Time - startedAt.Value)) : 0f;
         public int Players => players.Value;
@@ -159,8 +159,8 @@ namespace SomethingWaits.World
                 for (int i = voters.Count - 1; i >= 0; i--) if (!vote.Has(voters[i])) voters.RemoveAt(i);
             }
             bool unanimous = vote.IsUnanimous(connected.Count);
-            if (Elapsed < duration && !unanimous) return;
-            ServerEnd(unanimous && Elapsed < duration);
+            if (Elapsed < Duration && !unanimous) return;
+            ServerEnd(unanimous && Elapsed < Duration);
         }
     }
 }
